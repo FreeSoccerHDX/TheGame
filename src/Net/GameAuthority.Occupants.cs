@@ -108,7 +108,7 @@ public sealed partial class GameAuthority
         _mineJobs.Remove(u.Id); // a started mine load is lost (he leaves without it)
         _alarmGuards.Remove(u.Id); // 0.40
         // 0.40: not back into the same building right after the grace (job board, substitutes, garrisons: KickedFrom).
-        _kickCooldown[u.Id] = (b.Id, JobTime + OccupantRules.KickOutCooldown);
+        BlockTarget(u.Id, b.Id, JobTime + OccupantRules.KickOutCooldown);
         if (MilitaryRules.IsSoldier(u))
         {
             TroopIdle(u); // 0.40: an archer climbs down and guards beside the tower (he was set idle like a worker)

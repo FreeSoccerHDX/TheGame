@@ -63,7 +63,7 @@ public static class Entrances39Tests
     }
 
     static void Jobs(GameAuthority a, int build = 0) =>
-        a.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = build, ["transport"] = 0 });
+        a.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = build, ["transport"] = 0, ["craft"] = build }); // 0.43: workshops are "Handwerk"
 
     static Building Add(GameAuthority a, string def, int x, int z, int rotation = 0) =>
         a.Buildings.Add(new Building { Def = def, X = x, Z = z, Rotation = rotation, Team = Team });
@@ -328,7 +328,7 @@ public static class Entrances39Tests
     {
         var a = New();
         Add(a, VillageRules.TownCenter, 0, 0);
-        a.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = JobRules.MaxPriority, ["transport"] = JobRules.MaxPriority });
+        a.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = JobRules.MaxPriority, ["transport"] = JobRules.MaxPriority, ["craft"] = JobRules.MaxPriority });
         var shop = Add(a, ToolMakingRules.Toolmaker, 16, 2, rotation);
         Unit u = null;
         if (worker)

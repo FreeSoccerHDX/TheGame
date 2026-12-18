@@ -67,7 +67,7 @@ public static class IndustryTests
     }
 
     static void Priorities(World w, int wood) =>
-        w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = wood, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = 0 });
+        w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = wood, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = 0, ["craft"] = wood });
 
     static void Run(World w, double seconds, Func<bool> until = null)
     {

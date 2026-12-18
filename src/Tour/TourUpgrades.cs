@@ -131,7 +131,7 @@ public partial class Main
             for (int i = 0; i < 5; i++) fresh.Add(_authority.SpawnWorker(team, sf.X0 - 1.5, sf.Z0 + i * 1.2));
             _authority.SetJobPriorities(team, new Dictionary<string, int>
             {
-                ["wood"] = JobRules.MaxPriority, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = JobRules.MaxPriority,
+                ["wood"] = JobRules.MaxPriority, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = JobRules.MaxPriority, ["craft"] = JobRules.MaxPriority,
             });
             int planks0 = _authority.VillageCount(team, "item.planks");
             Unit Sawyer() => _authority.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == saw.Id && u.Activity == UnitActivity.Work);
@@ -175,7 +175,7 @@ public partial class Main
             bool scaffold = UpgradeDecor.ScaffoldShown(node);
             _authority.SetJobPriorities(team, new Dictionary<string, int>
             {
-                ["wood"] = JobRules.MaxPriority, ["stone"] = 0, ["food"] = 0, ["build"] = JobRules.MaxPriority, ["transport"] = JobRules.MaxPriority,
+                ["wood"] = JobRules.MaxPriority, ["stone"] = 0, ["food"] = 0, ["build"] = JobRules.MaxPriority, ["transport"] = JobRules.MaxPriority, ["craft"] = JobRules.MaxPriority,
             });
             bool builders = false;
             await WaitUntil(() =>

@@ -128,7 +128,7 @@ public partial class Main
             S().Disabled = null;
             S().WoodReserve = null;
             var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Value);
-            prio["stone"] = prio["transport"] = JobRules.MaxPriority;
+            prio["stone"] = prio["transport"] = prio["craft"] = JobRules.MaxPriority; // 0.43: the smelter is "Handwerk"
             int cap = TransportRules.OutputCap(S(), BuildingDatabase.Get(SmeltRules.Smelter));
             _authority.InsertInto(S(), IronRules.Bar, cap - 2); // nearly full: two more bars and the carrier comes
             _authority.SetJobPriorities(team, prio);
@@ -159,7 +159,7 @@ public partial class Main
             GD.Print($"[auto] smelt39: smelter: worker inside with the fire on {inside}, first fuel {(lit.Count > 0 ? lit[0] : "-")}, {bars} bars made, {barsCarried} brought to the store ok={inside && carried && lit.Count > 0 && lit[0] == SmeltRules.Sticks}");
 
             // 4) The kiln: it takes wood only above its reserve; with the reserve above the stock it stops and says why.
-            _authority.SetJobPriorities(team, prio.ToDictionary(kv => kv.Key, kv => kv.Key is "wood" or "transport" ? JobRules.MaxPriority : 0));
+            _authority.SetJobPriorities(team, prio.ToDictionary(kv => kv.Key, kv => kv.Key is "wood" or "transport" or "craft" ? JobRules.MaxPriority : 0));
             foreach (var u in _authority.Units.All.Where(u => u.Target == sid && u.Order == UnitOrder.Work).ToList()) _authority.RemoveUnit(u.Id);
             await Wait(0.5);
             coal = 0;
@@ -285,6 +285,7 @@ public partial class Main
             }
             foreach (var job in new[] { "transport", "build", "wood" }) _session.Actions.Send(new JobPriorityCommand(job, 0));
             _session.Actions.Send(new JobPriorityCommand("stone", JobRules.MaxPriority));
+            _session.Actions.Send(new JobPriorityCommand("craft", JobRules.MaxPriority)); // 0.43: the smelter is "Handwerk"
             _session.Actions.Send(new DebugTroopsCommand("building", def.Id, s.X, s.Z));
             Building B() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == s.X && b.Z == s.Z);
             await WaitFor(() => !InGame || B() != null, 8);
@@ -330,6 +331,7 @@ public partial class Main
             if (!InGame) return;
             GD.Print(Invariant($"[mp] smelt39: smelter #{id}: settings back from the server {set}, smelts inside {inside} with {burnt ?? "-"}, bars {had} -> {_session.Village.Count(team, IronRules.Bar)} {made} ok={set && inside && burnt == SmeltRules.Sticks && made}"));
             _session.Actions.Send(new JobPriorityCommand("stone", 0));
+            _session.Actions.Send(new JobPriorityCommand("craft", 0));
         }
         catch (Exception e)
         {

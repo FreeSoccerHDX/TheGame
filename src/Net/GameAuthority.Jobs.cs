@@ -425,7 +425,7 @@ public sealed partial class GameAuthority
                     // 0.38: no way there (e.g. a worker shut in by a mine's rock fill): the board offers this workplace to the
                     // others for a while. Before, the unreachable worker took the place again on every scan (always first in
                     // the queue) and failed at once, so a reachable worker standing next to it never got it.
-                    _kickCooldown[u.Id] = (wp.Id, JobTime + JobRules.UnreachableCooldown);
+                    NoWayTo(u, wp.Id);
                     GiveUp(u, OrderReasons.NoWay);
                 }
                 return;
@@ -481,7 +481,7 @@ public sealed partial class GameAuthority
                 EndCarry(u);
                 return;
             }
-            Building src = u.Source != 0 ? Buildings.Get(u.Source) : NearestBuilding(u, DropOffCheck, double.MaxValue);
+            Building src = u.Source != 0 ? Buildings.Get(u.Source) : StoreFor(u, dst); // 0.43: the store the board scored (GameAuthority.Workers43.cs)
             if (src == null)
             {
                 EndCarry(u);
@@ -492,7 +492,11 @@ public sealed partial class GameAuthority
             if (way != WalkResult.Arrived)
             {
                 b.Handled = false;
-                if (way == WalkResult.Failed) SetIdle(u);
+                if (way == WalkResult.Failed)
+                {
+                    NoWayTo(u, src.Id); // 0.43: not this source again for a while
+                    SetIdle(u);
+                }
                 return;
             }
             StopWalking(b);
@@ -537,7 +541,11 @@ public sealed partial class GameAuthority
         var to = WalkToDoor(u, b, target, tf, dt); // 0.39: at the entrance side
         if (to != WalkResult.Arrived)
         {
-            if (to == WalkResult.Failed) Mark(u, () => u.Target = 0);
+            if (to == WalkResult.Failed)
+            {
+                NoWayTo(u, target.Id); // 0.43
+                Mark(u, () => u.Target = 0);
+            }
             return;
         }
         StopWalking(b);
@@ -676,6 +684,8 @@ public sealed partial class GameAuthority
         public int Level, Porters, PorterQuota;
         /// <summary>The number of carriers is fixed by the player: they stay carriers.</summary>
         public bool PortersFixed;
+        /// <summary>0.43: items one worker of the team carries (with research): carrier places of a job are counted in it.</summary>
+        public int Carry = UnitRules.CarryCapacity;
         /// <summary>Least and most workers per category by the if-then rules (-1 = none).</summary>
         public readonly int[] Least = new int[JobRules.CategoryCount], Most = new int[JobRules.CategoryCount];
         /// <summary>0.17: the team has squads (level 4 rules).</summary>
@@ -720,6 +730,7 @@ public sealed partial class GameAuthority
         board.Squads = TeamHasSquads(team); // 0.17: squads work even with every priority off (GameAuthority.Intelligence.cs)
         if (!board.AnyPriority && !board.Squads) return board;
         board.Level = IntelligenceOf(team);
+        board.Carry = WorkerCarryCapacity(team); // 0.43: not the base load (10) after "worker.carry" research
         int workers = 0;
         foreach (var o in Units.All)
         {
@@ -786,7 +797,7 @@ public sealed partial class GameAuthority
                 foreach (var (item, n) in b.UpgradeWait)
                     if (n > 0)
                         board.Jobs.Add(new OpenJob { Cat = JobCategory.Transport, Order = UnitOrder.Carry, Target = b.Id, Item = item, Tag = item, X = f.CenterX, Z = f.CenterZ,
-                            Slots = (n + UnitRules.CarryCapacity - 1) / UnitRules.CarryCapacity, Urgency = 1, Up = true, Boost = BuildingPriorityRules.Factor(b) });
+                            Slots = (n + board.Carry - 1) / board.Carry, Urgency = 1, Up = true, Boost = BuildingPriorityRules.Factor(b) });
             if (def.WorkerSlots > 0 && !paused && !DefenseRules.IsTower(def)) // 0.34: only Bogenschützen garrison towers (GameAuthority.TroopControl.cs)
                 board.Jobs.Add(new OpenJob { Cat = JobRules.CategoryOf(def), Order = UnitOrder.Work, Target = b.Id, Tag = "work", X = f.CenterX, Z = f.CenterZ, Slots = TowerRules.CrewSlots(b, def), Urgency = 0.8, // 0.31: crew limit
                     Boost = BuildingPriorityRules.Factor(b), // 0.36: building priority
@@ -802,7 +813,7 @@ public sealed partial class GameAuthority
                     board.Jobs.Add(new OpenJob
                     {
                         Cat = JobCategory.Transport, Order = UnitOrder.Carry, Target = b.Id, Item = input.Item, Tag = input.Item,
-                        X = f.CenterX, Z = f.CenterZ, Slots = (need + UnitRules.CarryCapacity - 1) / UnitRules.CarryCapacity,
+                        X = f.CenterX, Z = f.CenterZ, Slots = (need + board.Carry - 1) / board.Carry,
                         Urgency = 1.0 - (double)have / input.Amount, Boost = BuildingPriorityRules.Factor(b), // 0.36
                     });
                 }
@@ -820,7 +831,7 @@ public sealed partial class GameAuthority
                     board.Jobs.Add(new OpenJob
                     {
                         Cat = JobCategory.Transport, Order = UnitOrder.Carry, Source = b.Id, Item = item, Tag = "out:" + item,
-                        X = f.CenterX, Z = f.CenterZ, Slots = Math.Min(4, (count + UnitRules.CarryCapacity - 1) / UnitRules.CarryCapacity),
+                        X = f.CenterX, Z = f.CenterZ, Slots = Math.Min(4, (count + board.Carry - 1) / board.Carry),
                         Urgency = TransportRules.Applies(def) ? Math.Min(1.0, count / (double)TransportRules.OutputCap(b, def)) : 0.5, Boost = BuildingPriorityRules.Factor(b),
                     });
                 }
@@ -842,7 +853,7 @@ public sealed partial class GameAuthority
                 // and the saplings in it never reached the store, so foresters had nothing to plant.
                 string item = PileHaulItem(board.Team, pile, room);
                 board.Jobs.Add(new OpenJob { Cat = JobCategory.Transport, Order = UnitOrder.Haul, Target = pile.Id, Tag = "pile", Item = item ?? pile.Items[0].Item, X = pile.X, Z = pile.Z,
-                    Slots = Math.Clamp((goods + UnitRules.CarryCapacity - 1) / UnitRules.CarryCapacity, 1, PileCarriers), // 0.40: merged piles are big: several carriers
+                    Slots = Math.Clamp((goods + board.Carry - 1) / board.Carry, 1, PileCarriers), // 0.40: merged piles are big: several carriers
                     Urgency = item != null && ForestryRules.IsSapling(item) ? JobRules.SaplingHaulUrgency : 0.2 });
             }
         }
@@ -971,7 +982,7 @@ public sealed partial class GameAuthority
             // 0.15: idle workers help on a site beyond its slots (JobRules.SiteWorkersWhenIdle), with a lower score.
             int slots = job.Order == UnitOrder.Build ? JobRules.SiteWorkersWhenIdle(job.Slots) : job.Slots;
             if (pr <= 0 || job.Blocked || job.Taken >= slots) continue;
-            if (job.Order == UnitOrder.Work && _kickCooldown.Count > 0 && KickedFrom(u.Id, job.Target)) continue; // 0.33: kicked from this tower a moment ago
+            if (_kickCooldown.Count > 0 && JobBlockedFor(u, job)) continue; // 0.33: kicked from this tower a moment ago; 0.43: no way there (every job kind)
             if (_danger.Count > 0 && DangerAt(board.Team, job.X, job.Z)) continue; // 0.36: nobody walks back into a danger
             double d;
             long source = 0;
@@ -985,7 +996,7 @@ public sealed partial class GameAuthority
             {
                 // Input: from the stockpile (at the drop-off nearest to the building) or another building's output.
                 d = double.MaxValue;
-                if (job.StoreDrop is { } drop)
+                if (job.StoreDrop is { } drop && !KickedFrom(u.Id, drop.Id)) // 0.43: CarryStep fetches from this store too (StoreFor)
                 {
                     var df = drop.GetFootprint();
                     d = Dist(u.X, u.Z, df.CenterX, df.CenterZ) + job.StoreDistance;
@@ -994,7 +1005,7 @@ public sealed partial class GameAuthority
                 if (!job.Up && board.Outputs.TryGetValue(job.Item, out var sources))
                     foreach (var (sb, count) in sources)
                     {
-                        if (count <= 0 || sb.Id == job.Target) continue;
+                        if (count <= 0 || sb.Id == job.Target || KickedFrom(u.Id, sb.Id)) continue;
                         var sf = sb.GetFootprint();
                         double dd = Dist(u.X, u.Z, sf.CenterX, sf.CenterZ) + Dist(sf.CenterX, sf.CenterZ, job.X, job.Z);
                         if (dd < d)

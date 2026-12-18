@@ -292,7 +292,7 @@ public partial class Main
                 _authority.InsertInto(smith, "item.wood", 6);
                 _authority.InsertInto(smith, "item.stone", 2);
                 _authority.SpawnWorker(team, sf.CenterX, sf.Z0 - 1.2);
-                var prio = new Dictionary<string, int>(jobs0 ?? new Dictionary<string, int>()) { ["build"] = JobRules.MaxPriority };
+                var prio = new Dictionary<string, int>(jobs0 ?? new Dictionary<string, int>()) { ["build"] = JobRules.MaxPriority, ["craft"] = JobRules.MaxPriority }; // 0.43: the smithy is "Handwerk"
                 _authority.SetJobPriorities(team, prio);
                 _world.TeleportPlayer(sf.CenterX + 1, sf.Z1 + 3.5); // in front: the building above the hero on screen
                 rig.ZoomTo(16f, 45f);

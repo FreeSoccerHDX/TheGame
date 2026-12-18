@@ -250,7 +250,7 @@ public partial class Main
             _authority.Handle(NetConst.HostNetId, new DebugWearCommand(wid, 0, null, 0));
             _session.Actions.Send(new UnitOrderCommand(new List<long> { wid }, UnitOrder.Gather, tree.X, tree.Z, tree.Id));
             var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Value);
-            prio["build"] = prio["transport"] = JobRules.MaxPriority;
+            prio["build"] = prio["transport"] = prio["craft"] = JobRules.MaxPriority; // 0.43: the toolmaker is "Handwerk"
             _authority.SetJobPriorities(team, prio);
             spawned.Add(_authority.SpawnWorker(team, f.CenterX + 2, f.Z0 - 4));
             spawned.Add(_authority.SpawnWorker(team, f.CenterX - 2, f.Z0 - 4));
@@ -371,6 +371,7 @@ public partial class Main
                 _session.Actions.Send(new UnitOrderCommand(new List<long> { cutter }, UnitOrder.Gather, tree.X, tree.Z, tree.Id));
             }
             _session.Actions.Send(new JobPriorityCommand("build", JobRules.MaxPriority));
+            _session.Actions.Send(new JobPriorityCommand("craft", JobRules.MaxPriority)); // 0.43: the toolmaker is "Handwerk"
             Bare();
             _session.Actions.Send(new DebugSpawnWorkersCommand(1, sf.CenterX + 2, sf.Z0 - 2.5));
             // A third worker carries for the shop (sent again and again: the store may be too far for the village's own carriers).
@@ -420,6 +421,7 @@ public partial class Main
             if (InGame)
             {
                 _session.Actions.Send(new JobPriorityCommand("build", 0));
+                _session.Actions.Send(new JobPriorityCommand("craft", 0));
                 if (archer > 0) _session.Actions.Send(new DebugTroopsCommand("clear"));
                 if (cutter > 0) _session.Actions.Send(new UnitOrderCommand(new List<long> { cutter }, UnitOrder.Idle, _world.Player.WorldX, _world.Player.WorldZ));
             }

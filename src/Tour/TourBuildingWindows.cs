@@ -116,7 +116,7 @@ public partial class Main
                 GD.Print("[auto] buildingwindows: no room for the sawmill ok=False");
                 return;
             }
-            _authority.SetJobPriorities(team, new Dictionary<string, int> { ["transport"] = JobRules.VeryHigh, ["wood"] = JobRules.VeryHigh });
+            _authority.SetJobPriorities(team, new Dictionary<string, int> { ["transport"] = JobRules.VeryHigh, ["wood"] = JobRules.VeryHigh, ["craft"] = JobRules.VeryHigh });
             // A long tour may have used up the stockpile's wood: the carriers need some to fetch.
             _authority.Handle(NetConst.HostNetId, new DebugGrantCommand(SawmillRules.Wood, 30));
             var sf = saw.GetFootprint();

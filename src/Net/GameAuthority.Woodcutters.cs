@@ -41,7 +41,7 @@ public sealed partial class GameAuthority
     {
         if (u.Auto)
         {
-            if (b.HasSkip && b.Skip.Count > 0) _kickCooldown[u.Id] = (hut.Id, JobTime + JobRules.UnreachableCooldown); // trees, but no way: others may try
+            if (b.HasSkip && b.Skip.Count > 0) BlockTarget(u.Id, hut.Id, JobTime + JobRules.UnreachableCooldown); // trees, but no way: others may try
             SetIdle(u);
             return;
         }

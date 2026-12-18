@@ -1737,6 +1737,7 @@ public partial class Main : Node
         ("intelligence", TourIntelligence), // 0.17 worker intelligence levels 3-4: rules, squads, rule alarm (TourIntelligence.cs)
         ("workerlevels", TourWorkerLevels), // 0.30 worker intelligence levels 0-2: start level, ladder, held workers (TourWorkerLevels.cs)
         ("transport", TourTransport), // carriers: full output notice, "Träger schicken", number of carriers (TourTransport.cs)
+        ("workers43", TourWorkers43), // 0.43 Handwerk priority, carrier places by the researched load, no-way block (TourWorkers43.cs)
         ("playtest36h", TourPlaytest36H), // 0.36 playtest H: research costs, scout raid, harvest, event signals, store history (TourPlaytest36H.cs)
         ("modmanager", TourModManager), // 0.18 mod manager, dependencies, data check, mods per world (TourModManager.cs)
         ("assetpacks", TourAssetPacks), // 0.18 asset packs: icon, sound and glb model from a mod (TourAssetPacks.cs)

@@ -92,7 +92,7 @@ public partial class Main
             rig.ZoomTo(20f, 50f);
             rig.SnapToTarget();
             window = await OpenTownCentre();
-            if (window != null) Click(window.RulesButtonRect.GetCenter());
+            if (window != null) await ClickRulesButton(window);
             await Frames(4);
             var rules = window?.Rules;
             string line2 = window?.IntelligenceText ?? "";
@@ -131,7 +131,7 @@ public partial class Main
             // 2) "+ Vorratsregel" by click: Holz below stock + 30 -> Holz: Sehr hoch; idle workers chop with every priority off.
             AddId(ids, _authority.SpawnWorker(team, sx + 1.5, sz));
             window = await OpenTownCentre();
-            if (window != null && !window.Rules.IsOpen) Click(window.RulesButtonRect.GetCenter());
+            if (window != null && !window.Rules.IsOpen) await ClickRulesButton(window);
             await Frames(4);
             rules = window?.Rules;
             var addRect = rules?.ButtonRect("AddStock") ?? new Rect2();
@@ -153,7 +153,7 @@ public partial class Main
             _hud.Inventory.Close();
             // "×" removes the rule: the priority goes back to "Aus".
             window = await OpenTownCentre();
-            if (window != null && !window.Rules.IsOpen) Click(window.RulesButtonRect.GetCenter());
+            if (window != null && !window.Rules.IsOpen) await ClickRulesButton(window);
             await Frames(4);
             var removeRect = window?.Rules.ButtonRect("Remove_0") ?? new Rect2();
             if (removeRect.Size.X > 0) Click(removeRect.GetCenter());
@@ -188,7 +188,7 @@ public partial class Main
             var leftovers = _session.Units.All.Where(u => u.Team == team && u.Kind == UnitRules.Worker && u.Order == UnitOrder.Idle).Select(u => u.Id).ToList();
             if (leftovers.Count > 0) _session.Actions.Send(new UnitOrderCommand(leftovers, UnitOrder.Move, sx, sz + 2));
             window = await OpenTownCentre();
-            if (window != null && !window.Rules.IsOpen) Click(window.RulesButtonRect.GetCenter());
+            if (window != null && !window.Rules.IsOpen) await ClickRulesButton(window);
             await Frames(4);
             rules = window?.Rules;
             var squadRect = rules?.ButtonRect("AddSquad") ?? new Rect2();
@@ -225,7 +225,7 @@ public partial class Main
 
             // 4) "+ Alarm bei Feinden": a wolf in the village shelters the workers; all-clear by itself after 10 calm seconds.
             window = await OpenTownCentre();
-            if (window != null && !window.Rules.IsOpen) Click(window.RulesButtonRect.GetCenter());
+            if (window != null && !window.Rules.IsOpen) await ClickRulesButton(window);
             await Frames(10); // the popup settles above the window
             var alarmRect = window?.Rules.ButtonRect("AddAlarm") ?? new Rect2();
             if (alarmRect.Size.X > 0) Click(alarmRect.GetCenter());
@@ -251,7 +251,7 @@ public partial class Main
             _session.Actions.Send(new SetWorkerRulesCommand(new List<WorkerRule>()));
             await WaitFor(() => store.RulesOf(team)?.Rules.Count == 0, 3);
             window = await OpenTownCentre();
-            if (window != null && !window.Rules.IsOpen) Click(window.RulesButtonRect.GetCenter());
+            if (window != null && !window.Rules.IsOpen) await ClickRulesButton(window);
             await Frames(4);
             int wanted = 0;
             foreach (string name in new[] { "AddWorkers", "AddPause" })
