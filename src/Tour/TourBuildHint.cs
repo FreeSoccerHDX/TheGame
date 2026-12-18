@@ -42,7 +42,7 @@ public partial class Main
             await Wait(0.6);
             menu.Open();
             menu.Select(chestDef.Id);
-            while (menu.BuildRotation != 0) menu.Rotate();
+            menu.RotateTo(0); // 0.44: bounded
             int px = (int)Math.Floor(p.WorldX), pz = (int)Math.Floor(p.WorldZ);
             var pointer = CellScreen(chestDef, px, pz, 0);
             menu.PointerOverride = pointer;

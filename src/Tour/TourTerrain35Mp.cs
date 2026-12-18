@@ -139,7 +139,7 @@ public partial class Main
                 await Frames(2);
                 menu.Open();
                 menu.Select(def.Id);
-                while (menu.BuildRotation != 0) menu.Rotate();
+                menu.SetRotation(0); // 0.44: no Rotate() loop: a snapped mine preview turns back to the cliff at every update (endless loop, r44a)
                 menu.PointerOverride = GroundScreen(c.X - c.DX * 3.5, c.Z - c.DZ * 3.5);
                 await Frames(4);
                 var snap = menu.MineSnap;

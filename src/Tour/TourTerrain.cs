@@ -172,7 +172,7 @@ public partial class Main
         foreach (var c in def.Cost) inv.Add(c.Item, c.Amount);
         menu.Open();
         menu.Select(def.Id);
-        while (menu.BuildRotation != 0) menu.Rotate();
+        menu.RotateTo(0); // 0.44: bounded
         (int X, int Z)? spot = null;
         for (int r = 0; r <= 4 && spot == null; r++)
         for (int dx = -r; dx <= r && spot == null; dx++)

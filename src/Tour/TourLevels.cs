@@ -67,13 +67,13 @@ public partial class Main
             // 1) Platform [cx+2, cx+4) × [cz-3, cz-1) on +1, stairs south of it rising north.
             menu.Open();
             menu.Select(platformDef.Id);
-            while (menu.BuildRotation != 0) menu.Rotate();
+            menu.RotateTo(0); // 0.44: bounded
             int platformLevel = menu.BuildLevel;
             string pProblem = menu.PlaceAt(cx + 2, cz - 3);
             await WaitFor(() => store.All.Any(b => b.Def == platformDef.Id && b.X == cx + 2 && b.Z == cz - 3), 3);
             var platform = store.All.FirstOrDefault(b => b.Def == platformDef.Id && b.X == cx + 2 && b.Z == cz - 3);
             menu.Select(stairsDef.Id);
-            while (menu.BuildRotation != 0) menu.Rotate();
+            menu.RotateTo(0); // 0.44: bounded
             int stairsLevel = menu.BuildLevel;
             string sProblem = menu.PlaceAt(cx + 2, cz - 1);
             await WaitFor(() => store.All.Any(b => b.Def == stairsDef.Id && b.X == cx + 2 && b.Z == cz - 1), 3);
@@ -219,7 +219,7 @@ public partial class Main
                 foreach (var (sx, sz, rot) in new[] { (f.X0, f.Z1, 0), (f.X0, f.Z0 - 4, 2), (f.X1, f.Z0, 3), (f.X0 - 4, f.Z0, 1) })
                 {
                     menu.Select(stairsDef.Id);
-                    while (menu.BuildRotation != rot) menu.Rotate();
+                    menu.RotateTo(rot); // 0.44: bounded
                     if (menu.CheckPlacement(stairsDef, sx, sz, rot) != null) continue;
                     menu.PlaceAt(sx, sz);
                     await WaitFor(() => !InGame || _session.Buildings.All.Any(b => b.Def == stairsDef.Id && b.X == sx && b.Z == sz), 5);

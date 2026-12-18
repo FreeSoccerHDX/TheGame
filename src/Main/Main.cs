@@ -92,6 +92,7 @@ public partial class Main : Node
     public override void _Ready()
     {
         _args = new CmdArgs(OS.GetCmdlineUserArgs());
+        StartHangWatch(); // 0.44: a hang in a scripted run is never silent (MainHangWatch44.cs)
         UI.TooltipStyler.Install(GetTree()); // 0.31: every tooltip wraps at ~360 px (TooltipStyler.cs)
         if (_args.Has("bench-units") && !_args.Has("bench-render"))
         {
@@ -1028,6 +1029,7 @@ public partial class Main : Node
     {
         using var prof = Gnomeworks.Game.Profiler.Scope("main"); // 0.15 profiler
         _stall.Frame(); // 0.39: measurement (Tour/TourLoading39.cs)
+        HangBeat(); // 0.44 (MainHangWatch44.cs)
         TickCrashLog(delta); // 0.39 (MainCrash.cs)
         TickPortalVeil(delta); // 0.40 arrival after a portal trip (MainPortalGate.cs)
         TickSaves(); // 0.20: completions of background saves, a quit waiting for them (MainSave.cs)
@@ -1855,7 +1857,12 @@ public partial class Main : Node
     HashSet<string> TourOnly() => _tourOnly ??= KeyList(_args.Get("tour-only"));
     HashSet<string> _mpOnly;
     /// <summary>True when the multiplayer test runs this feature step (--mp-only empty = all).</summary>
-    bool MpRuns(string key) => (_mpOnly ??= KeyList(_args.Get("mp-only"))).Count == 0 || _mpOnly.Contains(key);
+    bool MpRuns(string key)
+    {
+        bool runs = (_mpOnly ??= KeyList(_args.Get("mp-only"))).Count == 0 || _mpOnly.Contains(key);
+        if (runs) HangMark("mp " + key); // 0.44: the hang watch names the step (MainHangWatch44.cs)
+        return runs;
+    }
     static HashSet<string> KeyList(string text) =>
         new((text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(k => k.ToLowerInvariant()));
 

@@ -45,7 +45,7 @@ public partial class Main
             await Frames(2);
             Click(menu.CardRect(chestDef.Id).GetCenter());
             await Frames(2);
-            while (menu.BuildRotation != 0) menu.Rotate();
+            menu.RotateTo(0); // 0.44: bounded
             bool chosen = menu.Current == BuildMenu.Mode.Place && menu.Selected == chestDef;
             int px = (int)Math.Floor(p.WorldX), pz = (int)Math.Floor(p.WorldZ);
             var placed = new List<Building>();

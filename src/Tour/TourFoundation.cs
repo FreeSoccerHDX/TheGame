@@ -54,7 +54,7 @@ public partial class Main
             foreach (var def in defs)
             {
                 menu.Select(def.Id);
-                while (menu.BuildRotation != 0) menu.Rotate();
+                menu.RotateTo(0); // 0.44: bounded
                 (int X, int Z)? spot = null;
                 float bestSpan = 0f;
                 for (int dz = -4; dz <= 2; dz++)
