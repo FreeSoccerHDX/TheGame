@@ -87,8 +87,12 @@ public static class MapLayers
     {
         _layers.Add(new MapLayer(Biome, "Biome", true, 0, c => c.Terrain?.Draw(c, MapTerrain.Kind.Biome), "Gelände, Biome, Wasser und Höhen"));
         _layers.Add(new MapLayer(Resources, "Ressourcen", false, 10, c => c.Terrain?.Draw(c, MapTerrain.Kind.Resources), "Wälder (grün) und Felsen (grau)"));
-        _layers.Add(new MapLayer(Ore, "Erz", false, 12, c => c.Terrain?.Draw(c, MapTerrain.Kind.Ore),
-            "Erz im Boden für Minen: rostrot = Eisenerz, fast schwarz = Kohle.\nJe kräftiger die Farbe, desto mehr Erz fördert eine Mine dort (bis 35 % der Ladungen).\nEin Ort hat Eisen oder Kohle, nie beides; beide liegen nie weiter als 50 m auseinander.\nBeim Platzieren einer Mine steht der Wert am Mauszeiger (z. B. „Eisen: 18 %“, „Kohle: 24 %“).")); // 0.34
+        _layers.Add(new MapLayer(Ore, OreMapRules.LayerLabel, false, 12, c =>
+            {
+                c.Terrain?.Draw(c, MapTerrain.Kind.Ore);
+                OreMapWatch45.Draw(c); // 0.45: explored rare deposits (gold) from the server
+            },
+            "Erze im Boden: rostrot = Eisenerz, fast schwarz = Kohle (von Anfang an sichtbar).\nJe kräftiger die Farbe, desto mehr Erz fördert eine Mine dort (bis 35 % der Ladungen).\nGoldene Rauten = Goldvorkommen; sie erscheinen erst, wenn dein Held oder deine Arbeiter die Gegend erkundet haben.\nBeim Platzieren einer Mine steht der Wert am Mauszeiger (z. B. „Eisen: 18 %“, „Kohle: 24 %“).")); // 0.34, 0.45 "Erze"
         _layers.Add(new MapLayer(Buildings, "Gebäude", true, 20, DrawBuildings, "Gebäude und Baustellen in Teamfarbe"));
         _layers.Add(new MapLayer(Workers, "Arbeiter", true, 30, DrawWorkers, "Arbeiter in Teamfarbe (eigene hell umrandet)"));
         _layers.Add(new MapLayer("ships", "Schiffe", true, 32, DrawShips, "Schiffe in Teamfarbe, eigene mit ihrem Ziel")); // 0.40

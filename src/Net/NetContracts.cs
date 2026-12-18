@@ -521,6 +521,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(UnitStrikeEvent), "unit-strike")] // 0.32 combat timing: an enemy starts an attack
 [JsonDerivedType(typeof(RaidWarningEvent), "raid-warning")]
 [JsonDerivedType(typeof(ThreatEvent), "threat")] // 0.44 threat line of the town centre window (GameAuthority.Threat44.cs)
+[JsonDerivedType(typeof(OreMapEvent), "ore-map")] // 0.45 rare ore deposits the clan has explored (GameAuthority.OreMap45.cs)
 [JsonDerivedType(typeof(RuinEvent), "ruin")]
 [JsonDerivedType(typeof(CampsEvent), "camps")] // 0.34 bandit camps (GameAuthority.Conquest.cs)
 [JsonDerivedType(typeof(SiegeHitEvent), "siege-hit")] // 0.34 blows on camps and settlement buildings
@@ -724,6 +725,8 @@ public sealed record RaidWarningEvent(double Seconds, double X, double Z, string
 
 /// <summary>0.44: to every player of a clan when it changes: the clan's "Bedrohung: mittel (Bewohner)" line (GameAuthority.Threat44.cs).</summary>
 public sealed record ThreatEvent(string Text) : GameEvent;
+/// <summary>0.45: to a player when his clan's explored area grew (or he joined / changed clan): all rare ore deposits the clan may see (GameAuthority.OreMap45.cs).</summary>
+public sealed record OreMapEvent(List<OreSpot> Spots) : GameEvent;
 
 /// <summary>0.17 NPC factions (GameAuthority.Factions.cs): Visit = the hero arrived at settlement Faction (first contact of
 /// the team); Trade = one trade of offer Offer from the team's stockpile. The authority checks reach, stance, stock and room.</summary>

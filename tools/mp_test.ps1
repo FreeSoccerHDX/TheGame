@@ -140,7 +140,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'heroattack44' = @('heroattack44')
-    'ages44' = @('ages44'); 'speed44' = @('speed44') }
+    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -2876,6 +2876,33 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'heroattack44') 
         }
     }
     Test-Errors 'heroattack44' @('h4a', 'h4b')
+}
+
+# ---------------------------------------------------------------- 0.45 ore map per clan
+
+# Hanna hosts, Gustl joins and founds "Erzsucher". Her hero visits a gold deposit 300 m away; her map gets it. Gustl
+# prints every deposit the server ever sent him: Hanna's must not be among them (GameAuthority.OreMap45.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'oremap45') {
+    $o5port = Get-FreeUdpPort
+    $setO5A = Write-Settings 'o5a' 'Hanna' 'a0000000000000000000000000000045'
+    $setO5B = Write-Settings 'o5b' 'Gustl' 'b0000000000000000000000000000045'
+    Start-Game 'o5a' @("--host=$o5port", '--bind=127.0.0.1', '--world=OreMap45', '--seed=4545', '--mp-test=o5a', '--mp-time=200',
+        "--saves=$RunDir\o5a_saves", "--settings=$setO5A") | Out-Null
+    $o5Open = Wait-Line 'o5a' '^\[mp\] host open' 120
+    Add-Result 'oremap45' 'Hanna opens her world' ([bool]("$o5Open" -match ': True')) "$o5Open"
+    if ($o5Open -match ': True') {
+        Start-Game 'o5b' @("--join=127.0.0.1:$o5port", '--name=Gustl', '--mp-test=o5b', '--mp-time=180', "--saves=$RunDir\o5b_saves", "--settings=$setO5B") | Out-Null
+        Wait-Exit 'o5b' 260 | Out-Null
+        Wait-Exit 'o5a' 120 | Out-Null
+        $o5Host = Get-Line 'o5a' '^\[mp\] oremap45: host: '
+        Add-Result 'oremap45' 'Hanna explores a gold deposit; it is on her map, not in the other clan''s list' ([bool]("$o5Host" -match 'ok=True')) "$o5Host"
+        $o5Guest = Get-Line 'o5b' '^\[mp\] oremap45: guest: '
+        Add-Result 'oremap45' 'Gustl founds his own clan and gets his ore map' ([bool]("$o5Guest" -match 'ok=True')) "$o5Guest"
+        $o5Spot = if ("$o5Host" -match 'gold at (-?[\d.]+,-?[\d.]+) ') { $Matches[1] } else { '' }
+        $o5Spots = if ("$o5Guest" -match 'spots=(\S*)') { @($Matches[1] -split ';') } else { @('?') }
+        Add-Result 'oremap45' 'Gustl never receives the deposit only Hanna''s clan explored' ([bool]($o5Spot -and $o5Spots -notcontains $o5Spot -and $o5Spots -notcontains '?')) "spot $o5Spot; Gustl got $($o5Spots.Count) spots"
+    }
+    Test-Errors 'oremap45' @('o5a', 'o5b')
 }
 
 # ---------------------------------------------------------------- 0.44 game speed
