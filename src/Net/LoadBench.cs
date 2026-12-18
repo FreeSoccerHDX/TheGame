@@ -54,6 +54,7 @@ public static class LoadBench
         L("entities.json", EntityDatabase.LoadFromJson);
         L("ages.json", TechDatabase.LoadAgesFromJson);
         L("enemies.json", EnemyDatabase.LoadFromJson);
+        L("troops.json", TroopDatabase.LoadFromJson); // 0.44
         L("caves.json", CaveDatabase.LoadFromJson);
         L("factions.json", FactionDatabase.LoadFromJson);
         L("events.json", EventDatabase.LoadFromJson);

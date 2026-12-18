@@ -127,6 +127,7 @@ public static class Program
         RuinTests.Register(Add); // destroyed buildings
         RaidTests.Register(Add); // threat budget and raids
         Combat43Tests.Register(Add); // 0.43 combat fixes
+        Troops44Tests.Register(Add); // 0.44 (agent B): troops from data/troops.json, attack order on foreign heroes
         TownTests.Register(Add); // faction towns
         SiegeTests.Register(Add); // 0.33: Stall, Reiter, Rammbock, unlocks, warbands
         ConquestTests.Register(Add); // 0.34: camp and settlement sieges, surrender, tribute
@@ -223,6 +224,7 @@ public static class Program
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(DataFolder, "items.json")));
         ResourceDatabase.LoadFromJson(File.ReadAllText(Path.Combine(DataFolder, "resources.json")));
         Balancing.Current = Balancing.FromJson(File.ReadAllText(Path.Combine(DataFolder, "balancing.json")));
+        TroopDatabase.LoadFromJson(File.ReadAllText(Path.Combine(DataFolder, "troops.json"))); // 0.44: troop kinds
     }
 
     /// <summary>A fresh empty folder below the temp root.</summary>

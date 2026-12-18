@@ -344,6 +344,7 @@ public partial class UnitView
         var p = _view.Player;
         var actions = _view.Session?.Actions;
         if (p == null || actions == null || _selected.Count == 0) return null;
+        if (OrderHeroAttack(screen)) return null; // 0.44: soldiers against a foreign hero at war (UnitControlHeroes44.cs)
         var ids = _selected.OrderBy(id => id).ToList();
         UnitOrderCommand cmd = null;
         double mx, mz;

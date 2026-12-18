@@ -16,13 +16,20 @@ namespace Gnomeworks.World;
 public static class TroopModels
 {
     /// <summary>True for a player troop kind drawn with its own model instead of a gnome (Reiter, Rammbock).</summary>
-    public static bool OwnModel(string kind) => kind == MilitaryRules.Cavalry || kind == MilitaryRules.Ram;
+    /// 0.44: by the kind's model key in data/troops.json (TroopDef.Model).
+    public static bool OwnModel(string kind) => MilitaryRules.Get(kind)?.Model is TroopDatabase.ModelRider or TroopDatabase.ModelRam;
 
     /// <summary>Model of a 0.33 kind, or null.</summary>
-    public static EnemyModel For(string kind) => kind switch
+    public static EnemyModel For(string kind) => MilitaryRules.Get(kind)?.Model switch
     {
-        MilitaryRules.Cavalry => new RiderModel(),
-        MilitaryRules.Ram or WarbandRules.BanditRam => new RamModel(),
+        TroopDatabase.ModelRider => new RiderModel(),
+        TroopDatabase.ModelRam => new RamModel(),
+        _ => ForEnemy(kind),
+    };
+
+    static EnemyModel ForEnemy(string kind) => kind switch
+    {
+        WarbandRules.BanditRam => new RamModel(),
         WarbandRules.BanditWarrior or TownRules.GuardSpear => new WarbandFighterModel(archer: false),
         WarbandRules.BanditArcher or TownRules.GuardBow => new WarbandFighterModel(archer: true),
         _ => null,

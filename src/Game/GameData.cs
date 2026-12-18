@@ -59,6 +59,11 @@ public static class GameData
         });
         LoadFile("ages.json", TechDatabase.LoadAgesFromJson); // 0.12: research and ages (Tech.cs)
         LoadFile("enemies.json", EnemyDatabase.LoadFromJson); // 0.14: enemies and combat (Combat.cs)
+        LoadFile("troops.json", json =>
+        {
+            TroopDatabase.LoadFromJson(json); // 0.44: troop kinds (Troops44.cs)
+            ReportWarnings("troops.json", TroopDatabase.Warnings);
+        });
         LoadFile("caves.json", CaveDatabase.LoadFromJson); // 0.16: caves, room generator, bosses (Caves.cs)
         LoadFile("factions.json", FactionDatabase.LoadFromJson); // 0.17: NPC factions and settlements (Factions.cs)
         LoadFile("events.json", json =>
