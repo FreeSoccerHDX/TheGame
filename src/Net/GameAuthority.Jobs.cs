@@ -996,11 +996,18 @@ public sealed partial class GameAuthority
             {
                 // Input: from the stockpile (at the drop-off nearest to the building) or another building's output.
                 d = double.MaxValue;
-                if (job.StoreDrop is { } drop && !KickedFrom(u.Id, drop.Id)) // 0.43: CarryStep fetches from this store too (StoreFor)
+                if (job.StoreDrop is { } drop) // 0.43: CarryStep fetches from this store too (StoreFor)
                 {
-                    var df = drop.GetFootprint();
-                    d = Dist(u.X, u.Z, df.CenterX, df.CenterZ) + job.StoreDistance;
-                    source = 0;
+                    double storeDistance = job.StoreDistance;
+                    // 0.43 fix: no way to the nearest store a moment ago: the next store (as StoreFor picks it), not no stock at all.
+                    if (KickedFrom(u.Id, drop.Id) && (drop = StoreFor(u, Buildings.Get(job.Target))) != null)
+                        storeDistance = drop.GetFootprint().DistanceTo(job.X, job.Z);
+                    if (drop != null)
+                    {
+                        var df = drop.GetFootprint();
+                        d = Dist(u.X, u.Z, df.CenterX, df.CenterZ) + storeDistance;
+                        source = 0;
+                    }
                 }
                 if (!job.Up && board.Outputs.TryGetValue(job.Item, out var sources))
                     foreach (var (sb, count) in sources)

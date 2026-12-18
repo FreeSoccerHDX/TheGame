@@ -31,7 +31,17 @@ public partial class Main
         {
             _overlay.Close();
             // 1) A cliff near the start: a flat foot and a rise of 5 m or more within 6 m.
-            var cliff = FindCliff(gen, p.WorldX, p.WorldZ);
+            // 0.43 fix: a foot without trees or rocks where the mine goes. Run alone after workers,village the nearest cliff
+            // stood in a forest: every snap spot was refused ("Hier ist kein Platz") for the trees, not for the cliff.
+            var lookup = _world.Resources != null ? new ResourceFieldLookup(_world.Resources) : null;
+            bool Clear(double x, double z)
+            {
+                if (lookup == null) return true;
+                foreach (var (id, facts) in lookup.Near(x, z, 7))
+                    if (facts.Def != null && !_session.Changes.IsDepleted(id)) return false;
+                return true;
+            }
+            var cliff = FindCliff(gen, p.WorldX, p.WorldZ, Clear);
             if (cliff is not { } c)
             {
                 GD.Print("[auto] terrain35: no cliff near the start ok=False");
@@ -235,8 +245,9 @@ public partial class Main
         return null;
     }
 
-    /// <summary>A flat cliff foot near (cx, cz) with a rise of 5 m or more within 6 m in direction (DX, DZ).</summary>
-    static (double X, double Z, double DX, double DZ)? FindCliff(WorldGenerator gen, double cx, double cz)
+    /// <summary>A flat cliff foot near (cx, cz) with a rise of 5 m or more within 6 m in direction (DX, DZ); with
+    /// <paramref name="clear"/> also free ground (no trees or rocks) 3.5 m in front of the face, where the mine goes.</summary>
+    static (double X, double Z, double DX, double DZ)? FindCliff(WorldGenerator gen, double cx, double cz, Func<double, double, bool> clear = null)
     {
         for (double r = 20; r < 1500; r += 6)
         {
@@ -255,7 +266,7 @@ public partial class Main
                     // A flat foot behind (where the hero stands and the mine goes).
                     bool flat = true;
                     for (double d = 1; d <= 10 && flat; d += 1) flat = Math.Abs(gen.Height(x - dx * d, z - dz * d) - h) < 0.4f;
-                    if (flat) return (x, z, dx, dz);
+                    if (flat && (clear == null || clear(x - dx * 3.5, z - dz * 3.5))) return (x, z, dx, dz);
                 }
             }
         }

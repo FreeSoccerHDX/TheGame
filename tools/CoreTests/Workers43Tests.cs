@@ -23,6 +23,7 @@ public static class Workers43Tests
         add("workers43: several blocked targets per worker, each with its own end, at most MaxBlocks", SeveralBlocks);
         add("workers43: workshops are \"Handwerk\": its priority staffs them, \"Bauen\" no longer does", CraftCategory);
         add("workers43: a carrier fetches from the store nearest to the building, as the board scored it", StoreChoice);
+        add("workers43: no way to the nearest store: the carrier fetches at the next one", StoreFallback);
         add("workers43: village window carrier text \"Träger 6/8, ausgelastet 75 %\"", PorterText);
     }
 
@@ -188,6 +189,29 @@ public static class Workers43Tests
         });
         Assert.True(!double.IsNaN(nearestOnFetch), "the carrier took wood");
         Assert.True(nearestOnFetch < 6, $"from the storehouse by the mill, not the town centre next to him ({nearestOnFetch:0.0} m from the storehouse)");
+    }
+
+    static void StoreFallback()
+    {
+        // As StoreChoice, but the worker found no way to the storehouse a moment ago: he fetches at the town centre
+        // instead of leaving the stock alone until the block runs out.
+        var a = Setup();
+        var tc = Add(a, VillageRules.TownCenter, -40, 0);
+        var house = Add(a, VillageRules.Storehouse, 30, 0);
+        a.VillageDeposit(Team, Wood, 100);
+        Add(a, Mill, 40, 0);
+        var u = a.Units.Get(a.SpawnWorker(Team, -33, 0));
+        var block = typeof(GameAuthority).GetMethod("BlockTarget", BindingFlags.Instance | BindingFlags.NonPublic);
+        block.Invoke(a, new object[] { u.Id, house.Id, a.JobTime + 120 });
+        a.SetJobPriorities(Team, Prios(transport: JobRules.VeryHigh));
+        double tcOnFetch = double.NaN;
+        Run(a, 20, () =>
+        {
+            if (u.CarryCount > 0 && double.IsNaN(tcOnFetch)) tcOnFetch = tc.GetFootprint().DistanceTo(u.X, u.Z);
+            return !double.IsNaN(tcOnFetch);
+        });
+        Assert.True(!double.IsNaN(tcOnFetch), $"the carrier took wood although the storehouse is blocked for him ({u.Order} {u.WaitReason})");
+        Assert.True(tcOnFetch < 6, $"from the town centre ({tcOnFetch:0.0} m from it)");
     }
 
     static void PorterText()
