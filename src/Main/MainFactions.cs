@@ -79,6 +79,7 @@ public partial class Main
         _factionActions = _session.Actions;
         RaidHud.Ensure(_hud, _factionActions).Running = () => _state != State.Paused;
         ThreatWatch44.Ensure(_hud, _factionActions); // 0.44: the threat line of the town centre window
+        OreMapWatch45.Ensure(_hud, _factionActions); // 0.45: explored rare ore deposits for the map layer "Erze"
         if (_factionActions != null) _factionActions.EventReceived += OnFactionEvent;
         var sites = _world.Generator?.Factions;
         var store = _session.Factions;

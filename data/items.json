@@ -386,7 +386,7 @@
     {
       "id": "item.iron_ore",
       "name": "Eisenerz",
-      "description": "Rostrotes Gestein mit Eisenadern. Minen an eisenhaltigen Orten fördern es neben Stein (Karte: Ebene „Erz“), auch Höhlen und Händler haben es. Im Ofen werden 2 Eisenerz zu 1 Eisenbarren.",
+      "description": "Rostrotes Gestein mit Eisenadern. Minen an eisenhaltigen Orten fördern es neben Stein (Karte: Ebene „Erze“), auch Höhlen und Händler haben es. Im Ofen werden 2 Eisenerz zu 1 Eisenbarren.",
       "category": "resource",
       "stackSize": 30,
       "icon": "iron_ore.png",
@@ -395,7 +395,7 @@
     {
       "id": "item.coal",
       "name": "Kohle",
-      "description": "Schwarze Steinkohle aus Minen an kohlehaltigen Orten (Karte: Ebene „Erz“). Brennt im Ofen länger als Holzkohle.",
+      "description": "Schwarze Steinkohle aus Minen an kohlehaltigen Orten (Karte: Ebene „Erze“). Brennt im Ofen länger als Holzkohle.",
       "category": "resource",
       "stackSize": 30,
       "icon": "coal.png",

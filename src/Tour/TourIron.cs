@@ -371,7 +371,7 @@ public partial class Main
                 await Shot(dir, "iron_map_720p");
                 window.Size = oldSize;
                 await Wait(0.4);
-                mapOk = map.IsOpen && button.Size.X > 0 && fits && MapLayers.Get(MapLayers.Ore)?.Label == "Erz";
+                mapOk = map.IsOpen && button.Size.X > 0 && fits && MapLayers.Get(MapLayers.Ore)?.Label == OreMapRules.LayerLabel;
                 map.SetLayer(MapLayers.Ore, before);
                 if (map.IsOpen) PressKey(Key.M);
                 await Frames(3);

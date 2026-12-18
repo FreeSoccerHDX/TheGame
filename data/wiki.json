@@ -179,7 +179,7 @@
       "aliases": ["Eisenkette"],
       "image": "mine.png",
       "caption": "Die Schmelze bei der Arbeit",
-      "text": "Die Mine steht mit der Rückseite an einer Felswand. Ihre Arbeiter fördern Stein und, je nach Ort, Eisenerz oder Kohle (Karte: Ebene „Erz“, Fokus-Ausbau erhöht den Anteil).\n\nTräger bringen das Erz zur Schmelze: aus 2 Eisenerz wird 1 Eisenbarren. Die Köhlerei macht aus Holz Holzkohle als Brennstoff. Eisenbarren brauchen Waffenschmiede, späte Forschung und Ausbauten.",
+      "text": "Die Mine steht mit der Rückseite an einer Felswand. Ihre Arbeiter fördern Stein und, je nach Ort, Eisenerz oder Kohle (Karte: Ebene „Erze“, Fokus-Ausbau erhöht den Anteil).\n\nTräger bringen das Erz zur Schmelze: aus 2 Eisenerz wird 1 Eisenbarren. Die Köhlerei macht aus Holz Holzkohle als Brennstoff. Eisenbarren brauchen Waffenschmiede, späte Forschung und Ausbauten.",
       "see": ["building.mine", "building.smelter", "building.charcoal_kiln"],
     },
     {

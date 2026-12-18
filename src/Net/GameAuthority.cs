@@ -289,6 +289,7 @@ public sealed partial class GameAuthority
         TickBoats(dt); prof.Lap("boats"); // 0.40: boats, routes over the water, boarding (GameAuthority.Boats.cs, .Ships.cs)
         TickPileMerging(dt); prof.Lap("piles"); // 0.40: piles close together become one (GameAuthority.Piles40.cs)
         TickFishing(dt); prof.Lap("fishing"); // 0.40: the fishers' boats (GameAuthority.Fishing.cs)
+        TickOreMap45(dt); prof.Lap("oremap"); // 0.45: explored ore deposits per clan (GameAuthority.OreMap45.cs)
         TickInterest(dt); prof.Lap("interest"); // 0.20: interest areas of the guests follow their heroes (GameAuthority.Interest.cs)
         prof.End();
     }

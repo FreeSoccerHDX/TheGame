@@ -165,7 +165,8 @@
         "ui40": 47.3,
         "ui42c": 8.2,
         "view42": 17.9,
-        "typing42": 1.6
+        "typing42": 1.6,
+        "oremap45": 15
     },
     "mp": {
         "academy": 50,
@@ -274,7 +275,8 @@
         "workerai36": 35,
         "workerlevels": 40,
         "workers": 65,
-        "workorders": 35
+        "workorders": 35,
+        "oremap45": 90
     },
     "mpDefault": 20,
     "tourDefault": 20
