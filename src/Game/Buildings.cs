@@ -118,6 +118,8 @@ public sealed class BuildingDef
     public WayDef Way { get; set; }
     /// <summary>0.40: retired type: not offered any more (not in BuildingDatabase.All); placing it gives this type instead (BuildingDatabase.Resolve).</summary>
     public string ReplacedBy { get; set; }
+    /// <summary>0.44: build menu group ("Wohnhaus", "Mauer", …): variants of one tab share one card with a drop-down (BuildMenuGroups); null = own card.</summary>
+    public string Group { get; set; }
 }
 
 /// <summary>All building types (loaded by GameData from data/buildings.json).</summary>

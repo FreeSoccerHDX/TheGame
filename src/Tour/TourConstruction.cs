@@ -70,8 +70,10 @@ public partial class Main
             await Frames(3);
             var techTeam = _session.Tech?.Of(team);
             bool schoolLater = TechDatabase.AgeIndex("age.village") > TechRules.AgeIndex(techTeam);
+            bool schoolNext = TechDatabase.AgeIndex("age.village") == TechRules.AgeIndex(techTeam) + 1; // 0.44: the next age is greyed, not hidden
             bool schoolHidden = menu.CardHidden("building.school") && !menu.VisibleCards.Contains("building.school");
-            bool hidingOk = schoolLater ? schoolHidden && menu.AgeHintShown : !schoolHidden;
+            bool schoolGrey = !schoolHidden && menu.CardLock("building.school") == BuildMenuGroups.NextAgeText(TechRules.AgeName("age.village"));
+            bool hidingOk = schoolNext ? schoolGrey : schoolLater ? schoolHidden && menu.AgeHintShown : !schoolHidden;
             bool houseShown = menu.VisibleCards.Contains(VillageRules.House);
             await Shot(dir, "construction_menu");
             GD.Print($"[auto] construction: menu age {TechRules.CurrentAge(techTeam)?.Id}, school hidden {schoolHidden} (later age {schoolLater}), hint {menu.AgeHintShown}, house shown {houseShown}, cards {string.Join(",", menu.VisibleCards)} ok={hidingOk && houseShown}");

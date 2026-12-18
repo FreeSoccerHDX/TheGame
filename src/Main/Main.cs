@@ -1841,6 +1841,7 @@ public partial class Main : Node
         ("facing", TourFacing), // workers look at what they build (TourFacing.cs)
         ("towerdoor", TourTowerDoor), ("smithy", TourSmithy), // tower doors, the low Waffenschmiede (TourEntrances.cs)
         ("ui40", TourUi40), // 0.40 free camera clicks, far windows look-only, "Rausholen", menu order and tags, arrows (TourUi40.cs)
+        ("buildmenu44", TourBuildMenu44), // 0.44 build menu groups with a drop-down of the variants, next age greyed (TourBuildMenu44.cs)
         ("ui42c", TourUi42C), // 0.42 far click walks, right click opens the store, drop on windows, sawmill reserve, Shift+click (TourUi42C.cs)
         ("view42", TourView42), // 0.42 map cache and right click orders, shadow zoom, signpost label, tower ladder, bow shot, walking home (TourView42.cs)
         ("typing42", TourTyping42), // 0.42 typing into a text field does not move the hero (TourJoin42.cs)

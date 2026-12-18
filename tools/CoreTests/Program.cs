@@ -180,6 +180,7 @@ public static class Program
         MapTypeTests.Register(Add); // 0.40: map types (Mittelmeer, Inselwelt), enemies start where they can walk
         MineBody38Tests.Register(Add); // 0.38: mine body (rock fill behind a mine is solid; paths go around)
         Ui40Tests.Register(Add); // 0.40: name Gnomeworks, build menu order and tags, "Hergestellt in", "Rausholen", look-only from afar
+        BuildMenu44Tests.Register(Add); // 0.44 (agent E): build menu groups and the age rule of its cards
         WaterTests.Register(Add); // 0.40: water depth, shore rule, routes, boats
         ShipTests.Register(Add); // 0.40: piers, harbour, ships
         Fishing40Tests.Register(Add); // 0.40: the fisher with boats
