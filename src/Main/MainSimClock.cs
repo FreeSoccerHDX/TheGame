@@ -59,8 +59,11 @@ public partial class Main
     static bool SwingAtHit(float phase, double windup) =>
         phase >= 0f && Math.Abs(phase - Gnomeworks.World.WorkerModel.HitPhase) <= Gnomeworks.World.WorkerModel.HitPhase * 2 * SimStep / Math.Max(0.15, windup) + 1e-3;
 
-    /// <summary>Whole ticks this frame runs (0 and an empty accumulator while the simulation does not run).</summary>
-    int SimSteps(double delta, bool runs)
+    /// <summary>
+    /// Whole ticks this frame runs (0 and an empty accumulator while the simulation does not run). 0.44: at game speed
+    /// <paramref name="speed"/> the caller passes the scaled delta; the catch-up limit grows with the speed.
+    /// </summary>
+    int SimSteps(double delta, bool runs, int speed = 1)
     {
         if (!runs || !(delta > 0) || !double.IsFinite(delta))
         {
@@ -69,9 +72,10 @@ public partial class Main
         }
         _simAcc += delta;
         int n = (int)Math.Floor(_simAcc / SimStep + 1e-9);
-        if (n > MaxSimCatchUp)
+        int cap = Gnomeworks.Game.GameSpeedRules.CatchUp(MaxSimCatchUp, speed);
+        if (n > cap)
         {
-            n = MaxSimCatchUp;
+            n = cap;
             _simAcc = 0; // the rest is dropped: under heavy load the game slows down
         }
         else _simAcc = Math.Max(0, _simAcc - n * SimStep);

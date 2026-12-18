@@ -110,7 +110,10 @@ public sealed partial class GameAuthority
         return units.Count;
     }
 
-    /// <summary>The nearest waiting worker, else the nearest on an automatic job with empty hands.</summary>
+    /// <summary>
+    /// The nearest waiting worker, else the nearest on an automatic job with empty hands. 0.44: never one employed at the
+    /// building itself (its smelter would stop smelting to carry its own goods).
+    /// </summary>
     Unit FreeWorkerNear(Building b, int team)
     {
         var f = b.GetFootprint();
@@ -119,6 +122,7 @@ public sealed partial class GameAuthority
         foreach (var u in Units.All)
         {
             if (u.Team != team || u.BoatTrip == Ashore || !Recruitable(u, idleOnly: false) || u.CarryCount > 0) continue;
+            if (u.Order == UnitOrder.Work && u.Target == b.Id) continue; // 0.44: works here
             double d = f.DistanceTo(u.X, u.Z) + (u.Order == UnitOrder.Idle ? 0 : 100_000) + (u.Order == UnitOrder.Work ? 100_000 : 0);
             if (d < bestD) (best, bestD) = (u, d);
         }

@@ -140,7 +140,8 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43') }
-$script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
+$script:GroupKeys['speed44'] = @('speed44') # 0.44 game speed (agent G)
+$script:MpOnlyArg = if($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
     if ($script:OnlyKeys.Count -gt 0 -and $script:GroupKeys.ContainsKey($group) -and -not ($script:GroupKeys[$group] | Where-Object { $script:OnlyKeys -contains $_ })) { return }
@@ -2842,6 +2843,34 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'combat43') {
         }
     }
     Test-Errors 'combat43' @('c4a', 'c4b')
+}
+
+# ---------------------------------------------------------------- 0.44 game speed
+
+# Hanna hosts alone and sets 3×; when Gustl joins the world runs at 1× and 2× is refused; Gustl has no speed bar
+# (MainGameSpeed44.cs, TourSpeed44.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'speed44') {
+    $s4port = Get-FreeUdpPort
+    $setS4A = Write-Settings 'sp4a' 'Hanna' 'a0000000000000000000000000000044'
+    $setS4B = Write-Settings 'sp4b' 'Gustl' 'b0000000000000000000000000000044'
+    Start-Game 'sp4a' @("--host=$s4port", '--bind=127.0.0.1', '--world=Speed44', '--seed=4444', '--mp-test=sp4a', '--mp-time=200',
+        "--saves=$RunDir\sp4a_saves", "--settings=$setS4A") | Out-Null
+    $s4Open = Wait-Line 'sp4a' '^\[mp\] host open' 120
+    Add-Result 'speed44' 'Hanna opens her world' ([bool]("$s4Open" -match ': True')) "$s4Open"
+    if ($s4Open -match ': True') {
+        $s4Alone = Wait-Line 'sp4a' '^\[mp\] speed44: host alone' 60
+        Start-Game 'sp4b' @("--join=127.0.0.1:$s4port", '--name=Gustl', '--mp-test=sp4b', '--mp-time=120', "--saves=$RunDir\sp4b_saves", "--settings=$setS4B") | Out-Null
+        Wait-Exit 'sp4b' 200 | Out-Null
+        Wait-Exit 'sp4a' 120 | Out-Null
+        Add-Result 'speed44' 'the host alone runs the world at 3x' ([bool]("$s4Alone" -match 'ok=True')) "$s4Alone"
+        foreach ($c in @(
+            @('sp4a', '^\[mp\] speed44: host with a guest', 'a guest connected: 1x, 2x refused'),
+            @('sp4b', '^\[mp\] speed44: guest ', 'the guest has no speed bar and runs at 1x'))) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'speed44' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+    }
+    Test-Errors 'speed44' @('sp4a', 'sp4b')
 }
 
 # ---------------------------------------------------------------- 0.33 world events per clan

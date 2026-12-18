@@ -67,7 +67,8 @@ public static class WaitReasons
         OnTheWay => "Andere Arbeiter bringen gerade das letzte Material.\nSobald es da ist, baut er weiter.",
         EnoughTools => "Jeder Arbeiter hat sein Werkzeug und im Lager liegt Vorrat.\nSobald eins gebraucht wird, macht er weiter.",
         Sleeping => "Er schläft in seinem Haus und kommt zur Arbeit, wenn es weitergeht.",
-        GoingToSleep => "Er hatte lange nichts zu tun und geht in ein Haus schlafen.",
+        GoingToSleep => "Er hatte lange nichts zu tun oder hat Feierabend und geht in ein Haus schlafen.",
+        NightRestRules.TextResting => NightRestRules.HintResting, // 0.44
         Fleeing => "Er wurde angegriffen und läuft zum nächsten sicheren Gebäude.",
         Sheltering => "Er bleibt in Sicherheit, bis dort 30 Sekunden lang keine Gefahr mehr war.",
         NoWork => "Das Dorf hat gerade keine Aufgabe für ihn.\nNeue Baustellen, Arbeitsplätze oder freie Lagerplätze geben ihm Arbeit.",

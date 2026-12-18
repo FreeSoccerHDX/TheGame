@@ -629,6 +629,11 @@ public sealed partial class GameAuthority
                 st.Queued = false;
                 continue;
             }
+            if (NightHoldsIdle(u)) // 0.44 Feierabend: no new job at night (GameAuthority.NightRest44.cs)
+            {
+                _jobQueue.Enqueue(id);
+                continue;
+            }
             if (JobDue(u, st)) // 0.15: resting idle units also when construction work is open
             {
                 UnitStats.BoardChecks++; // 0.19
