@@ -14,7 +14,7 @@ namespace Gnomeworks.Game;
 // experience per kill (ranks give small bonuses) and eats Nahrung from the stockpile as upkeep. Who may command
 // a soldier is decided by the team only (every member of a faction commands its troops like the founder).
 
-/// <summary>Numbers of one troop kind (built in; see <see cref="MilitaryRules.Kinds"/>).</summary>
+/// <summary>Numbers of one troop kind (0.44: data/troops.json, <see cref="TroopDatabase"/>).</summary>
 public sealed class TroopDef
 {
     public string Id { get; init; } = "";
@@ -59,6 +59,12 @@ public sealed class TroopDef
     public bool Siege { get; init; }
     /// <summary>0.33: damage of one blow on a building (siege engines).</summary>
     public float BuildingDamage { get; init; }
+    /// <summary>0.44: age the team needs at least to train it (ages.json id; null = any).</summary>
+    public string Age { get; init; }
+    /// <summary>0.44: look of the kind (TroopDatabase.ModelGnome, ModelRider, ModelRam).</summary>
+    public string Model { get; init; } = TroopDatabase.ModelGnome;
+    /// <summary>0.44: optional picture for windows (res:// path; null = none).</summary>
+    public string Icon { get; init; }
 
     public bool Ranged => Range > 0f;
 }
@@ -152,58 +158,11 @@ public static class MilitaryRules
     public const string TextPvpOff = "Diese Einheit ist kein Gegner";
     public const string TextNoSiegeTarget = "Der Rammbock greift nur Gebäude von Gegnern an (Krieg und PvP)";
 
-    static readonly TroopDef[] _kinds =
-    {
-        new()
-        {
-            Id = Warrior, Name = "Krieger", Plural = "Krieger", Building = Barracks, Health = 80, Damage = 8, AttackSeconds = 1.2f, Reach = 0.7f,
-            Armour = 2, Speed = 1.0f, Aggro = 12, TrainSeconds = 20, Upkeep = 1, Tool = "sword",
-            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 40 }, new() { Item = "item.wood", Amount = 15 }, new() { Item = "item.stone", Amount = 10 }, new() { Item = GearRules.Sword, Amount = 1 } }, // 0.34: a sword from the Waffenschmiede
-            Description = "Kämpft mit Schwert und Schild Mann gegen Mann, hält viel aus.",
-        },
-        new()
-        {
-            Id = Spearman, Name = "Speerträger", Plural = "Speerträger", Building = Barracks, Health = 70, Damage = 7, AttackSeconds = 1.3f, Reach = 2.0f, // 0.36: the long spear (was 1.5)
-           
-            Armour = 1, Speed = 1.0f, Aggro = 12, BeastBonus = 1.6f, MountedBonus = 2f, TrainSeconds = 22, Upkeep = 1, Tool = "spear", Tech = TechSpearman,
-            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 35 }, new() { Item = "item.wood", Amount = 25 }, new() { Item = "item.stone", Amount = 5 }, new() { Item = GearRules.Spear, Amount = 1 } },
-            Description = "Hält Gegner mit dem langen Speer auf Abstand, stark gegen Wölfe und Reiter.",
-        },
-        new()
-        {
-            Id = Archer, Name = "Bogenschütze", Plural = "Bogenschützen", Building = ArcheryRange, Health = 45, Damage = 6, AttackSeconds = 1.8f, Reach = 0.6f,
-            Range = 16, Armour = 0, Speed = 1.05f, Aggro = 18, TrainSeconds = 20, Upkeep = 1, Tool = "bow", Tech = TechArcher,
-            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 30 }, new() { Item = "item.wood", Amount = 30 }, new() { Item = GearRules.Bow, Amount = 1 } },
-            Description = "Schießt Pfeile aus der Ferne wie ein Wachturm, verträgt aber wenig.",
-        },
-        // 0.33 (stage 54): the Reiter of the Stall and the Rammbock of the Kaserne.
-        new()
-        {
-            Id = Cavalry, Name = "Reiter", Plural = "Reiter", Building = Stable, Health = 110, Damage = 9, AttackSeconds = 1.4f, Reach = 0.9f,
-            Armour = 1, Speed = 1.75f, Aggro = 16, ChargeBonus = 2f, Mounted = true, TrainSeconds = 30, Upkeep = 2, Tool = "sword", Tech = TechCavalry,
-            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 80 }, new() { Item = "item.wood", Amount = 40 }, new() { Item = "item.stone", Amount = 20 }, new() { Item = GearRules.Sword, Amount = 1 } },
-            Description = "Schnell zu Pferd, der erste Hieb nach einem Anritt trifft doppelt. Schwach gegen Speerträger, frisst mehr.",
-        },
-        new()
-        {
-            Id = Ram, Name = "Rammbock", Plural = "Rammböcke", Building = Barracks, Health = 300, Damage = 0, AttackSeconds = 3f, Reach = 0.4f,
-            Armour = 2, Speed = 0.55f, Aggro = 14, Siege = true, BuildingDamage = 50, TrainSeconds = 35, Upkeep = 1, Tool = "ram", Tech = TechRam,
-            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 20 }, new() { Item = "item.wood", Amount = 150 }, new() { Item = "item.stone", Amount = 20 } },
-            Description = "Ein überdachter Baumstamm, von Soldaten geschoben: bricht Mauern, Tore und Türme feindlicher Clans. Langsam; Pfeile prallen ab, Klingen nicht.",
-        },
-    };
-
-    /// <summary>Every troop kind in window order.</summary>
-    public static IReadOnlyList<TroopDef> Kinds => _kinds;
+    /// <summary>Every troop kind in window order (0.44: data/troops.json).</summary>
+    public static IReadOnlyList<TroopDef> Kinds => TroopDatabase.All;
 
     /// <summary>The troop kind with this id, or null.</summary>
-    public static TroopDef Get(string id)
-    {
-        if (id == null) return null;
-        foreach (var k in _kinds)
-            if (k.Id == id) return k;
-        return null;
-    }
+    public static TroopDef Get(string id) => TroopDatabase.Get(id);
 
     /// <summary>True for a soldier (a unit of a troop kind).</summary>
     public static bool IsSoldier(Unit u) => u != null && IsTroopKind(u.Kind);
@@ -211,10 +170,10 @@ public static class MilitaryRules
     public static bool IsTroopKind(string kind) => kind != null && kind.StartsWith("troop.", StringComparison.Ordinal) && Get(kind) != null;
 
     /// <summary>Troop kinds a building type trains (empty = none).</summary>
-    public static IEnumerable<TroopDef> TrainedAt(string buildingDef) => _kinds.Where(k => k.Building == buildingDef);
+    public static IEnumerable<TroopDef> TrainedAt(string buildingDef) => Kinds.Where(k => k.Building == buildingDef);
 
     /// <summary>True if the building type trains troops (Kaserne, Schießstand).</summary>
-    public static bool TrainsTroops(BuildingDef def) => def != null && _kinds.Any(k => k.Building == def.Id);
+    public static bool TrainsTroops(BuildingDef def) => def != null && Kinds.Any(k => k.Building == def.Id);
 
     // ---------------------------------------------------------------- ranks
 
@@ -234,10 +193,12 @@ public static class MilitaryRules
 
     /// <summary>
     /// 0.33: "Benötigt: Forschung Speerträger (Kaserne)" while the team has not researched the kind's tech, else null.
-    /// The Krieger needs nothing.
+    /// The Krieger needs nothing. 0.44: "Benötigt: Zeitalter …" while the team is below the kind's age (troops.json "age").
     /// </summary>
     public static string TroopLock(TroopDef def, TechTeamData t)
     {
+        if (def?.Age != null && TechDatabase.GetAge(def.Age) is { } age && TechRules.AgeIndex(t) < TechDatabase.AgeIndex(def.Age))
+            return $"Benötigt: Zeitalter {age.Name}";
         if (def?.Tech == null || TechDatabase.Get(def.Tech) == null || t?.Has(def.Tech) == true) return null;
         var tech = TechDatabase.Get(def.Tech);
         return $"Benötigt: Forschung {tech.Name} ({BuildingDatabase.Get(TechRules.BuildingOf(tech.Id))?.Name ?? "Kaserne"})";

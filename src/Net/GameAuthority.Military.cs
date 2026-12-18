@@ -230,6 +230,7 @@ public sealed partial class GameAuthority
             return 1;
         }
         if (c.Op == "garrison") return GarrisonCommand(netId, c); // 0.34: archers into a tower (GameAuthority.TroopControl.cs)
+        if (c.Op == HeroAttackRules.Op) return HeroAttackCommand(netId, c); // 0.44: against a foreign hero (GameAuthority.HeroAttack44.cs)
         if (c.Units == null || c.Units.Count == 0 || c.Units.Count > UnitRules.MaxOrderUnits) return 0;
         var all = c.Units.Distinct().Select(Units.Get).Where(MilitaryRules.IsSoldier).ToList();
         var units = all.Where(u => MayCommandTroops(team, u.Team)).ToList();
@@ -679,6 +680,7 @@ public sealed partial class GameAuthority
                 return;
             case UnitOrder.Attack:
             {
+                if (HeroOrderStep(u, b, s, def, dt)) return; // 0.44: ordered against a foreign hero (GameAuthority.HeroAttack44.cs)
                 var t = Units.Get(u.Target);
                 if (t == null || !IsTroopTarget(u, t) || Dist(u.X, u.Z, t.X, t.Z) > MilitaryRules.OrderedChaseLimit)
                 {
