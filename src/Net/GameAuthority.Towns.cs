@@ -248,6 +248,7 @@ public sealed partial class GameAuthority
             }
         }
         PayIntoStock(team, TownRules.TakeGoods(s, 1), site);
+        people = Math.Min(people, ArrivalRoom45(team)); // 0.45: age cap, world option
         for (int i = 0; i < people; i++)
         {
             var (ox, oz) = UnitRules.FormationOffset(i, people);

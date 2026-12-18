@@ -41,7 +41,7 @@ public static class VillageRules
     /// <summary>Most units waiting in one building's training queue.</summary>
     public const int MaxQueue = 10;
     /// <summary>Upper limit of the population of a team, whatever the houses say.</summary>
-    public const int MaxPopulation = 200;
+    public const int MaxPopulation = PopulationRules.MaxWorldLimit; // 0.45: the world option "Bevölkerung" and the age caps limit it (Population45.cs)
     /// <summary>Seconds of work one hero click cycle adds to a construction site.</summary>
     public const double HeroWorkPerCycle = 1.0;
     /// <summary>The hero adds work at most this often (seconds; the client sends one command per cycle).</summary>

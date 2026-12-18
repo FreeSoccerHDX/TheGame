@@ -280,7 +280,7 @@ public sealed partial class GameAuthority
                 case "workers" when tc != null && x.Count > 0:
                 {
                     int n = 0;
-                    for (int i = 0; i < Math.Min(x.Count, 20); i++)
+                    for (int i = 0, most = Math.Min(Math.Min(x.Count, 20), ArrivalRoom45(team)); i < most; i++) // 0.45: age cap, world option
                     {
                         var (ex, ez) = DoorExit(tc, i); // 0.39: in front of the entrance
                         if (SpawnWorker(team, ex, ez) != 0) n++;

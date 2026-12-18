@@ -192,7 +192,7 @@ public sealed partial class GameAuthority
         {
             problem = MilitaryRules.TrainProblem(kind, q.Queue.Count, WorkerCount(team),
                 VillageRules.Queued(Buildings.All, team) + MilitaryRules.Queued(Buildings.All, team),
-                VillageRules.Capacity(Buildings.All, team), Village == null ? null : PayFrom(team, p)); // 0.39: stockpile, then backpack
+                PopulationCap(team), Village == null ? null : PayFrom(team, p)); // 0.39: stockpile, then backpack
             if (problem != null || !TryPay(netId, p, team, kind.Cost, out _, out problem)) break;
             q.Queue.Add(kind.Id);
             added++;
@@ -504,7 +504,7 @@ public sealed partial class GameAuthority
                 continue;
             }
             int team = VillageRules.TeamOf(b);
-            if (WorkerCount(team) >= VillageRules.Capacity(Buildings.All, team))
+            if (WorkerCount(team) >= PopulationCap(team)) // 0.45
             {
                 if (q.Status != MilitaryRules.TextWaitingRoom)
                 {
