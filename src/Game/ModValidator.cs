@@ -77,7 +77,7 @@ public static class ModValidator
         new("recipes.json", "recipe", new[] { "id", "outputs" }, new[] { ("inputs[].item", "item"), ("outputs[].item", "item") }),
         new("buildings.json", "building", new[] { "id", "name" }, new[] { ("cost[].item", "item"), ("trainCost[].item", "item"), ("age", "age"), ("requires[]", "tech") }),
         new("entities.json", "entity", new[] { "id", "name" }, Array.Empty<(string, string)>()),
-        new("ages.json", "age", new[] { "id", "name" }, new[] { ("cost[].item", "item"), ("requires[]", "tech"), ("buildings[]", "building"), ("building", "building") }),
+        new("ages.json", "age", new[] { "id", "name" }, new[] { ("cost[].item", "item"), ("upgradeLevel2[].item", "item"), ("upgradeLevel3[].item", "item"), ("requires[]", "tech"), ("buildings[]", "building"), ("building", "building") }),
         new("techs.json", "tech", new[] { "id", "name" }, new[] { ("age", "age"), ("building", "building"), ("cost[].item", "item"), ("requires[]", "tech"), ("unlocks[]", "building|recipe"), ("icon", "item") }),
         new("events.json", "event", new[] { "id", "title" }, new[] { ("next[].event", "event"), ("choices[].next[].event", "event"), ("choices[].cost[].item", "item") }),
         new("wiki.json", "wiki", new[] { "id" }, Array.Empty<(string, string)>()), // 0.42 help wiki ("see" may name generated entries)

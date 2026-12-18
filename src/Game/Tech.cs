@@ -32,8 +32,8 @@ public sealed class TechEffect
     public double Value { get; set; }
 }
 
-/// <summary>An age from data/ages.json (file order = age order).</summary>
-public sealed class AgeDef
+/// <summary>An age from data/ages.json (file order = age order; 0.44: the values per age are in Ages44.cs).</summary>
+public sealed partial class AgeDef
 {
     public string Id { get; set; }
     public string Name { get; set; }
@@ -143,6 +143,7 @@ public static class TechDatabase
             a.Requires = CleanIds(a.Requires);
             a.Buildings = CleanIds(a.Buildings);
             a.Effects = NormalizeEffects(a.Id, a.Effects, warnings);
+            AgeRules.Normalize(a, warnings); // 0.44
             if (!(a.Seconds >= 0f) || !float.IsFinite(a.Seconds)) a.Seconds = 0f;
             result.Add(a);
         }

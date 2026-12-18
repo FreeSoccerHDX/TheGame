@@ -78,6 +78,7 @@ public partial class Main
         FactionHud.Ensure(_hud).Bind(_world, _session);
         _factionActions = _session.Actions;
         RaidHud.Ensure(_hud, _factionActions).Running = () => _state != State.Paused;
+        ThreatWatch44.Ensure(_hud, _factionActions); // 0.44: the threat line of the town centre window
         if (_factionActions != null) _factionActions.EventReceived += OnFactionEvent;
         var sites = _world.Generator?.Factions;
         var store = _session.Factions;

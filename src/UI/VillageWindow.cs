@@ -303,6 +303,7 @@ public partial class VillageWindow : Control
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
+        col.AddChild(_threatLine = ThreatLine()); // 0.44: "Bedrohung: …" on every tab (VillageWindowThreat44.cs)
 
         // 0.32: the town centre has tabs, "Dorf" (training, overview), "Arbeit" (0.39: jobs and rules) and "Lager" (the
         // stockpile); all pages share one fixed area, so the window keeps its size and never grows past a small screen.
@@ -659,6 +660,7 @@ public partial class VillageWindow : Control
         RefreshTake();
         RefreshDeposit();
         _storeUpgrade.Show(b, _session); // 0.36
+        RefreshThreat(b, def); // 0.44
         if (VillageRules.Trains(def))
         {
             RefreshTraining(b, def);
