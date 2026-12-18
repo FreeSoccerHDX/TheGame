@@ -536,16 +536,22 @@ public partial class Main
             var bdef = BuildingDatabase.Get(MilitaryRules.Barracks);
             // The server checks the hero's reach to the Kaserne (centre within StationRange + half its size).
             double reach = GameAuthority.StationRange + Math.Max(bdef.SizeX, bdef.SizeZ) * 0.5 - 0.5;
-            // 0.43 fix: first a free spot right beside the hero (within that reach, no walk); 10 m off only when there is
-            // none. In the r43a/r43c shard the spot 10 m off lay beyond a storehouse, a cliff and walls of earlier steps:
-            // the way round took longer than the wait ("Zu weit entfernt").
+            // 0.43 fix: the debug building (placed without checks) goes beside the hero, on cells no building uses, within
+            // that reach: no walk. In the r43a/r43c shard the spot 10 m off lay on the terrace below a cliff, behind a
+            // storehouse and walls of earlier steps: the way round took longer than the wait ("Zu weit entfernt").
             int hx = (int)Math.Floor(p.WorldX), hz = (int)Math.Floor(p.WorldZ);
+            var others = _session.Buildings.All.Select(o => o.GetFootprint()).ToList();
             (int X, int Z)? near = null;
-            foreach (var (ox, oz) in new[] { (2, -bdef.SizeZ / 2), (-2 - bdef.SizeX, -bdef.SizeZ / 2), (-bdef.SizeX / 2, 2), (-bdef.SizeX / 2, -2 - bdef.SizeZ) })
-                if (FreeCell(bdef, hx + ox, hz + oz) is { } nc && Dist(nc.X + bdef.SizeX * 0.5, nc.Z + bdef.SizeZ * 0.5, p.WorldX, p.WorldZ) <= reach - 1.0)
+            for (int r = 1; near == null && r <= 6; r++)
+                for (int dz = -r; dz <= r && near == null; dz++)
+                for (int dx = -r; dx <= r && near == null; dx++)
                 {
-                    near = nc;
-                    break;
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != r) continue;
+                    int cx = hx + dx - bdef.SizeX / 2, cz = hz + dz - bdef.SizeZ / 2;
+                    var nf = Footprint.Of(bdef, cx, cz, 0);
+                    if (nf.DistanceTo(p.WorldX, p.WorldZ) < 1.0 || Dist(nf.CenterX, nf.CenterZ, p.WorldX, p.WorldZ) > reach - 1.0) continue;
+                    if (others.Any(o => o.Overlaps(nf) || o.DistanceTo(nf.CenterX, nf.CenterZ) < Math.Max(bdef.SizeX, bdef.SizeZ) * 0.5 + 1.0)) continue;
+                    near = (cx, cz);
                 }
             if (near is { } nearCell) (bx, bz) = (nearCell.X, nearCell.Z);
             else if (FreeCell(bdef, bx, bz) is { } cell) (bx, bz) = (cell.X, cell.Z);
