@@ -82,6 +82,7 @@ public partial class PlayerCharacter
         _nav = new NavWorld
         {
             Ground = NavGround,
+            FillGround = MineModels.FillGround(view.Generator), // 0.44: the rock fill as the server sees it
             Natural = (x, z, r) => _obstacles.NaturalBlocks(x, z, r) || _obstacles.ExtraBlocks(x, z, r) // 0.18: NPC settlement buildings too
                                    || _obstacles.CaveBlocks(x, z, r), // 0.38: cave walls with clearance (the ground no longer rises at the cell edge)
             Buildings = view.Session?.Buildings,
@@ -386,7 +387,7 @@ public partial class PlayerCharacter
             if (LevelRules.IsWalkable(b, def) || WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue;
             bool carries = WalkwayRules.Carries(b, def);
             foreach (var part in PortalGateRules.SolidParts(b, def)) boxes.Add((part, carries)); // 0.40: the gate of a portal is open
-            foreach (var mb in MineBodyRules.BoxesOf(b, def, _nav.Ground)) boxes.Add((mb, false)); // 0.40: the rock behind a mine too (as the search)
+            foreach (var mb in MineBodyRules.BoxesOf(b, def, _nav.FillGround ?? _nav.Ground)) boxes.Add((mb, false)); // 0.40: the rock behind a mine too (as the search)
         }
         if (boxes.Count == 0) return false;
         double px = WorldX, pz = WorldZ;

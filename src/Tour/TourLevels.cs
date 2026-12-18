@@ -199,7 +199,12 @@ public partial class Main
             int needPlanks = platformDef.Cost.Concat(stairsDef.Cost).Where(c => c.Item == "item.planks").Sum(c => c.Amount);
             int needWood = platformDef.Cost.Concat(stairsDef.Cost).Where(c => c.Item == "item.wood").Sum(c => c.Amount);
             int crafts = Math.Max(0, (needPlanks - inv.Count("item.planks") + 1) / 2);
-            if (inv.Count("item.wood") < needWood + crafts) await MpGather();
+            // 0.44: a tree another player already cut gives only its rest (seen: 3 wood) – fell more until it is enough.
+            for (int g = 0; g < 3 && InGame && inv.Count("item.wood") < needWood + crafts; g++)
+            {
+                await MpGather();
+                crafts = Math.Max(0, (needPlanks - inv.Count("item.planks") + 1) / 2);
+            }
             if (!InGame) return;
             crafts = Math.Max(0, (needPlanks - inv.Count("item.planks") + 1) / 2);
             if (crafts > 0 && inv.Count("item.wood") >= crafts)
@@ -220,7 +225,12 @@ public partial class Main
                 {
                     menu.Select(stairsDef.Id);
                     menu.RotateTo(rot); // 0.44: bounded
-                    if (menu.CheckPlacement(stairsDef, sx, sz, rot) != null) continue;
+                    string why = menu.CheckPlacement(stairsDef, sx, sz, rot);
+                    if (why != null)
+                    {
+                        detail += $" r{rot}: {why};";
+                        continue;
+                    }
                     menu.PlaceAt(sx, sz);
                     await WaitFor(() => !InGame || _session.Buildings.All.Any(b => b.Def == stairsDef.Id && b.X == sx && b.Z == sz), 5);
                     stairs = _session.Buildings.All.FirstOrDefault(b => b.Def == stairsDef.Id && b.X == sx && b.Z == sz);
@@ -252,7 +262,7 @@ public partial class Main
                 await LevelWalk(footX - fz * 1.5, footZ + fx * 1.5, 5);
                 GD.Print(Inv($"[mp] level: back down level {p.Level}, on structure {p.OnStructure}"));
             }
-            else detail = $"platform #{platform?.Id ?? 0}, stairs #{stairs?.Id ?? 0} not placed";
+            else detail = $"platform #{platform?.Id ?? 0}, stairs #{stairs?.Id ?? 0} not placed (inv {InventoryText(inv.ToData())};{detail})";
         }
         catch (Exception e)
         {

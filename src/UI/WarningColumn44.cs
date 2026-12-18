@@ -129,6 +129,29 @@ public partial class WarningColumn : Control
         if (Visible != on) Visible = on;
         if (!on) return;
         if (_builtVersion != Log.Version || _builtExpanded != Expanded) Rebuild();
+        PlaceBelowTasks();
+    }
+
+    /// <summary>The top of the panel: <see cref="Top"/>, or below the task list and tip (Onboard44, top left) while they reach further down.</summary>
+    public float PanelTop => _panel.Position.Y;
+
+    void PlaceBelowTasks()
+    {
+        float top = Top;
+        float bottom = Onboard44.Find(GetParent() as Control)?.ColumnBottom ?? 0;
+        if (bottom > 0) top = Mathf.Max(Top, (GetGlobalTransform().AffineInverse() * new Vector2(0, bottom)).Y + 8);
+        if (Mathf.IsEqualApprox(_panel.Position.Y, top)) return;
+        _panel.Position = new Vector2(Left, top);
+        SizeScroll();
+    }
+
+    /// <summary>The history scrolls within 45 % of the screen, and not past its lower edge.</summary>
+    void SizeScroll()
+    {
+        float h = GetViewportRect().Size.Y;
+        float max = Mathf.Max(80f, Mathf.Min(h * 0.45f, h - _panel.Position.Y - 70f));
+        _scroll.CustomMinimumSize = new Vector2(Width, Mathf.Min(_shown.Count * 26f, max));
+        _panel.Size = Vector2.Zero; // shrink to the content
     }
 
     void Rebuild()
@@ -156,9 +179,6 @@ public partial class WarningColumn : Control
             _shown.Add((b, e));
         }
         _scroll.Visible = _shown.Count > 0;
-        float rowsHeight = _shown.Count * 26f;
-        float max = Mathf.Max(80f, GetViewportRect().Size.Y * 0.45f);
-        _scroll.CustomMinimumSize = new Vector2(Width, Mathf.Min(rowsHeight, max));
-        _panel.Size = Vector2.Zero; // shrink to the content
+        SizeScroll();
     }
 }

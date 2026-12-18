@@ -36,6 +36,16 @@ public static class MineModels
 
     const string SetName = "CliffSet";
 
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WorldGenerator, Func<double, double, float>> FillGrounds = new();
+
+    /// <summary>
+    /// 0.44: the ground every client-side user of the rock fill (MineBodyRules) asks: the generator's heights, as the
+    /// authority's GroundAt. The drawn surface (TileBuilder.SurfaceHeight) differs at the cell centres the fill samples, so
+    /// the client blocked the hero and drew rock where the server let workers walk (M5 mine38). One delegate per generator
+    /// (MineBodyRules caches per delegate).
+    /// </summary>
+    public static Func<double, double, float> FillGround(WorldGenerator gen) => gen == null ? null : FillGrounds.GetValue(gen, g => g.Height);
+
     /// <summary>0.38: the fitted exterior shown (tests).</summary>
     public static bool Fitted(Node3D buildingNode) => buildingNode?.GetNodeOrNull<Node3D>(SetName) != null;
 
@@ -61,7 +71,7 @@ public static class MineModels
             var o = basis * new Vector3((k % 3 - 1) * 3f, 0, (k / 3 - 1) * 3f + 2f);
             sig += G(f.CenterX + o.X, f.CenterZ + o.Z) * (k + 1);
         }
-        var fill = MineBodyRules.Boxes(f, b.Rotation, G);
+        var fill = MineBodyRules.Boxes(f, b.Rotation, FillGround(gen)); // 0.44: as the server and the hitbox
         string key = FormattableString.Invariant($"{f.X0},{f.Z0},{b.Rotation},{baseY:0.00},{tier},{ore},{stage},{sig:0.0}");
         foreach (var box in fill) key += FormattableString.Invariant($"|{box.X0},{box.Z0},{box.W},{box.D}"); // 0.38: a terrain edit changing the fill rebuilds
         var old = node.GetNodeOrNull<Node3D>(SetName);

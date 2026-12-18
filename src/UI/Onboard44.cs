@@ -59,6 +59,8 @@ public partial class Onboard44 : Control
     public string KeyBarText { get; private set; } = "";
     public Rect2 TaskRect => _taskPanel.GetGlobalRect();
     public Rect2 KeyBarRect => _keyBar.GetGlobalRect();
+    /// <summary>Screen y below the shown task list and tip (0 = neither shown); the warning column starts under it.</summary>
+    public float ColumnBottom => !Visible ? 0 : Mathf.Max(_taskPanel.Visible ? _taskPanel.GetGlobalRect().End.Y : 0, _tipPanel.Visible ? _tipPanel.GetGlobalRect().End.Y : 0);
     public void ClickHeader() => _header.EmitSignal(BaseButton.SignalName.Pressed);
 
     public Onboard44()

@@ -477,7 +477,8 @@ public partial class Main
     /// A free spot for a debug-placed building in rings up to 14 cells around (x, z). Unlike FreeCell it skips the build
     /// menu's age/tech lock and reach (the debug op places any building) and searches farther (crowded MP worlds).
     /// </summary>
-    (int X, int Z)? Spot38(BuildingDef def, int x, int z, int margin = 0)
+    /// 0.44: <paramref name="front"/> metres before its front (−Z, where LookAtFront38 looks from) stay free too.
+    (int X, int Z)? Spot38(BuildingDef def, int x, int z, int margin = 0, int front = 0)
     {
         var gen = _world.Generator;
         var lookup = _world.Resources != null ? new ResourceFieldLookup(_world.Resources) : null;
@@ -494,7 +495,7 @@ public partial class Main
             if (gen?.Factions?.Touching(f, _ => true) != null) continue;
             if (margin > 0)
             {
-                var around = new Footprint(f.X0 - margin, f.Z0 - margin, f.W + 2 * margin, f.D + 2 * margin);
+                var around = new Footprint(f.X0 - margin, f.Z0 - margin - front, f.W + 2 * margin, f.D + 2 * margin + front);
                 if (_session.Buildings.All.Any(o => o.GetFootprint().Overlaps(around))) continue;
             }
             if (GameAuthority.PlacementProblem(def, x + dx, z + dz, 0, (gx, gz) => gen.Height(gx, gz), lookup,
@@ -516,7 +517,9 @@ public partial class Main
             var def = BuildingDatabase.Get(ForestryRules.WoodcutterHut);
             // 0.38 fix (M4 hut38): 2 m free around it. Squeezed between the storehouse and a Werkzeugmacher (earlier
             // steps of the group), the hero found no way to its side and the window never opened.
-            var spot = Spot38(def, (int)Math.Floor(p.WorldX) + 4, (int)Math.Floor(p.WorldZ) - 2, margin: 2);
+            // 0.44 fix (M5 hut38): another Holzfällerhütte 3 m before its front stood between the camera and the hut and
+            // took the click – the view from the front stays free now.
+            var spot = Spot38(def, (int)Math.Floor(p.WorldX) + 4, (int)Math.Floor(p.WorldZ) - 2, margin: 2, front: 8);
             if (spot is not { } s)
             {
                 GD.Print("[mp] hut38: no free spot ok=False");

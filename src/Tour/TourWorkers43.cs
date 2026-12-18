@@ -139,13 +139,21 @@ public partial class Main
             units.Add(hauler);
             int given = 0, blocked = 0;
             long pileId = pile.Id;
+            // 0.44 fix (chain transport,workers43): the block is per worker – idle workers of earlier steps each try the
+            // pile once as well. So: per worker at most one try more than its blocks, and never more than two.
+            var givenTo = new Dictionary<long, int>();
+            var blockedFor = new Dictionary<long, int>();
             void OnHaul(Unit u, JobCategory c)
             {
-                if (u.Order == UnitOrder.Haul && u.Target == pileId) given++;
+                if (u.Order != UnitOrder.Haul || u.Target != pileId) return;
+                given++;
+                givenTo[u.Id] = givenTo.GetValueOrDefault(u.Id) + 1;
             }
             void OnBlock(Unit u, long target)
             {
-                if (target == -pileId) blocked++;
+                if (target != -pileId) return;
+                blocked++;
+                blockedFor[u.Id] = blockedFor.GetValueOrDefault(u.Id) + 1;
             }
             _authority.JobAssigned += OnHaul;
             _authority.NoWayBlocked += OnBlock;
@@ -155,8 +163,9 @@ public partial class Main
             _authority.JobAssigned -= OnHaul;
             _authority.NoWayBlocked -= OnBlock;
             await Shot(dir, "workers43_ring");
-            bool ok4 = blocked >= 1 && given >= 1 && given <= blocked + 1 && given <= 2;
-            GD.Print($"[auto] workers43: pile in a ring of chests handed out {given}x, blocked {blocked}x ok={ok4}");
+            bool perWorker = givenTo.All(kv => kv.Value <= blockedFor.GetValueOrDefault(kv.Key) + 1 && kv.Value <= 2);
+            bool ok4 = blocked >= 1 && given >= 1 && perWorker;
+            GD.Print($"[auto] workers43: pile in a ring of chests handed out {given}x to {givenTo.Count} workers (most {givenTo.Values.DefaultIfEmpty(0).Max()}x one), blocked {blocked}x ok={ok4}");
 
             GD.Print($"[auto] workers43: Handwerk {ok1 && ok2}, carrier places {ok3}, no-way block {ok4} ok={ok1 && ok2 && ok3 && ok4}");
         }

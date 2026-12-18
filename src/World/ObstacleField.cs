@@ -31,7 +31,7 @@ public sealed class ObstacleField
     public ObstacleField(WorldGenerator gen, WorldChanges changes = null, BuildingStore buildings = null)
     {
         _gen = gen;
-        _ground = gen == null ? null : (x, z) => TileBuilder.SurfaceHeight(gen, x, z);
+        _ground = MineModels.FillGround(gen); // 0.44: the generator's heights, as the server (was the drawn surface)
         _changes = changes;
         if (_changes != null) _changes.Changed += id => _cache.Remove(id);
         _buildings = buildings;

@@ -194,6 +194,7 @@ public partial class Main
 
             // 2) The mouse in first person: an event question frees it, closing the card takes it again.
             bool captureBefore = _caveFirstPerson.WantsCapture;
+            if (!captureBefore) GD.Print($"[auto] cavegate42: no capture: blocker '{CaveUiBlocker()}', alt {Input.IsKeyPressed(Key.Alt)}, view input {_world.InputEnabled}");
             var entry = _authority.FireEvent("event.wolf_tracks", 0, VillageRules.LocalTeam);
             var panel = EventPanel.Find(_hud);
             bool freed = await WaitFor(() => panel?.NeedsMouse == true && !_caveFirstPerson.WantsCapture, 3);

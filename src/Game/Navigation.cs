@@ -46,6 +46,8 @@ public sealed class NavWorld
 {
     /// <summary>Ground height (required).</summary>
     public Func<double, double, float> Ground { get; init; }
+    /// <summary>0.44: ground of a mine's rock fill (MineBodyRules; null = Ground). The client's hero walks on the drawn surface but must meet the server's fill.</summary>
+    public Func<double, double, float> FillGround { get; init; }
     /// <summary>True if a circle (x, z, radius) touches a tree trunk or rock; null = none.</summary>
     public Func<double, double, float, bool> Natural { get; init; }
     /// <summary>Buildings (footprints block, platforms and stairs carry); null = none.</summary>
@@ -883,7 +885,7 @@ public sealed class NavSearch
             if (WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue; // walked over (low buildings with a stepHeight)
             var (a, c) = LevelRules.Occupied(def, b.Level);
             foreach (var part in PortalGateRules.NavParts(b, def, _sx, _sz, _gx, _gz, (x, z) => CoveredAt(b, x, z))) _boxes.Add((part, a, c)); // 0.40: the gate of a portal is open for ways into or out of it
-            foreach (var mb in MineBodyRules.BoxesOf(b, def, _w.Ground)) _boxes.Add((mb, a, c)); // 0.38: the rock between a mine and its wall is solid
+            foreach (var mb in MineBodyRules.BoxesOf(b, def, _w.FillGround ?? _w.Ground)) _boxes.Add((mb, a, c)); // 0.38: the rock between a mine and its wall is solid
         }
     }
 

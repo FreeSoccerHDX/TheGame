@@ -67,11 +67,14 @@ public partial class Main
             _authority.EnemyMode = mode0;
             bool back = await WaitFor(() => w?.ThreatText == _authority.ThreatStatusText(team), 10);
             GD.Print($"[auto] ages44: follows a change '{other}' {follows}, back {back} ok={follows && back && other != line}");
-            w?.Close();
         }
         finally
         {
             _authority.EnemyMode = mode0;
+            // 0.44 fix (T4 cavegate42): the town centre opens the inventory beside its window; left open, it held the mouse
+            // in first person for the later cave steps.
+            VillageWindow.Find(_hud)?.Close();
+            _hud.Inventory.Close();
         }
     }
 
@@ -96,5 +99,6 @@ public partial class Main
         bool ok = InGame && watch.Received > 0 && line.StartsWith("Bedrohung: ") && line == watch.Text;
         GD.Print($"[mp] ages44: town centre window '{line}' from {watch.Received} server events ok={ok}");
         w?.Close();
+        _hud.Inventory.Close(); // opened beside the town centre window
     }
 }

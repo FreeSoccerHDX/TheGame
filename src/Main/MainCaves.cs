@@ -23,15 +23,21 @@ public partial class Main
     bool HeroUnderground => _caveView != null && IsInstanceValid(_caveView) && _caveView.HeroCave >= 0;
 
     /// <summary>0.31: a window, menu or the chat needs the mouse (first person frees it).</summary>
-    bool CaveUiBlocking()
+    bool CaveUiBlocking() => CaveUiBlocker() != null;
+
+    /// <summary>0.44: what holds the mouse in first person (null = nothing; the tour names it when the capture is missing).</summary>
+    string CaveUiBlocker()
     {
-        if (_state != State.Playing || _world?.InputEnabled != true || _overlay.IsOpen || _chat?.IsOpen == true) return true;
+        if (_state != State.Playing) return "state " + _state;
+        if (_world?.InputEnabled != true) return "world input off";
+        if (_overlay.IsOpen) return "overlay";
+        if (_chat?.IsOpen == true) return "chat";
         foreach (var n in _hud.GetChildren())
             if (n is Control { Visible: true } and (InventoryWindow or StorageWindow or CraftingWindow or BuildMenu or CharacterWindow or DiplomacyWindow
                 or ResearchWindow or StationWindow or MachineWindow or TroopWindow or VillageWindow or WorkerRulesPopup or DebugPanel or MapWindow
                 or PortalWindow or RuinWindow or WaypointWindow or WaypointListWindow or UpgradeWindow)) // 0.42: these need the mouse too
-                return true;
-        return PopupNeedsMouse();
+                return n.Name;
+        return PopupNeedsMouse() ? "popup" : null;
     }
 
     /// <summary>
