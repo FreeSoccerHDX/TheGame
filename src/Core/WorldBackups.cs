@@ -186,26 +186,81 @@ public static class WorldBackups
             throw new InvalidOperationException("The backup does not belong to this world.");
         var (safety, _) = Create(worldFolder, BeforeRestore, keep);
 
-        string staging = Path.Combine(worldFolder, ".restore");
+        // 0.43: atomic. The backup is unpacked and checked beside the world (same drive), then the folders swap places
+        // by two renames; the backups/ folder moves over by one more. A failure before the swap changes nothing; an
+        // interrupted swap is finished or undone by RecoverRestore (also called before the next restore and load).
+        string world = Path.TrimEndingDirectorySeparator(Path.GetFullPath(worldFolder));
+        RecoverRestore(world);
+        string staging = world + RestoreNewSuffix, old = world + RestoreOldSuffix;
         if (Directory.Exists(staging)) Directory.Delete(staging, true);
-        ZipFile.ExtractToDirectory(full, staging); // refuses entries outside the folder
         try
         {
-            foreach (var dir in Directory.GetDirectories(worldFolder))
-            {
-                string n = Path.GetFileName(dir);
-                if (n.Equals(FolderName, StringComparison.OrdinalIgnoreCase) || n == ".restore") continue;
-                Directory.Delete(dir, true);
-            }
-            foreach (var file in Directory.GetFiles(worldFolder)) File.Delete(file);
-            foreach (var dir in Directory.GetDirectories(staging)) Directory.Move(dir, Path.Combine(worldFolder, Path.GetFileName(dir)));
-            foreach (var file in Directory.GetFiles(staging)) File.Move(file, Path.Combine(worldFolder, Path.GetFileName(file)));
+            ZipFile.ExtractToDirectory(full, staging); // refuses entries outside the folder
+            var unpacked = CheckWorld(staging);
+            if (unpacked.Count > 0) throw new InvalidDataException("Die Sicherung ist beschädigt: " + string.Join("; ", unpacked));
+            string stagedBackups = Path.Combine(staging, FolderName);
+            if (Directory.Exists(stagedBackups)) Directory.Delete(stagedBackups, true);
         }
-        finally
+        catch
         {
             try { Directory.Delete(staging, true); } catch (IOException) { }
+            throw;
         }
+        Directory.Move(world, old); // fails (nothing changed) while a file of the world is still open
+        try
+        {
+            Directory.Move(staging, world);
+        }
+        catch
+        {
+            Directory.Move(old, world);
+            throw;
+        }
+        RecoverRestore(world); // moves backups/ over and removes the old state
         return safety;
+    }
+
+    /// <summary>0.43: suffixes of the folders beside a world while a restore swaps them.</summary>
+    public const string RestoreNewSuffix = ".restore-neu", RestoreOldSuffix = ".restore-alt";
+
+    /// <summary>
+    /// 0.43: finishes or undoes an interrupted <see cref="Restore"/>: without a world folder the old state comes back;
+    /// with both, backups/ moves into the world and the old state is deleted; a half-unpacked backup is removed.
+    /// True if something was done.
+    /// </summary>
+    public static bool RecoverRestore(string worldFolder)
+    {
+        string world = Path.TrimEndingDirectorySeparator(Path.GetFullPath(worldFolder));
+        string staging = world + RestoreNewSuffix, old = world + RestoreOldSuffix;
+        bool did = false;
+        if (Directory.Exists(old))
+        {
+            did = true;
+            if (!Directory.Exists(world)) Directory.Move(old, world);
+            else
+            {
+                string from = Path.Combine(old, FolderName), to = Path.Combine(world, FolderName);
+                if (Directory.Exists(from))
+                {
+                    if (!Directory.Exists(to)) Directory.Move(from, to);
+                    else
+                    {
+                        foreach (var file in Directory.GetFiles(from))
+                        {
+                            string target = Path.Combine(to, Path.GetFileName(file));
+                            if (!File.Exists(target)) File.Move(file, target);
+                        }
+                    }
+                }
+                try { Directory.Delete(old, true); } catch (IOException) { }
+            }
+        }
+        if (Directory.Exists(staging))
+        {
+            did = true;
+            try { Directory.Delete(staging, true); } catch (IOException) { }
+        }
+        return did;
     }
 
     // ---------------------------------------------------------------- health

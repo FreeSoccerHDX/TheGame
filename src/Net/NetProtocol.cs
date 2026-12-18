@@ -176,16 +176,21 @@ public static class NetCodec
     public static string ToJson(NetMessage message) => JsonSerializer.Serialize(message, Options);
 
     /// <summary>Decodes one packet; false (with a reason) for anything that is not a valid message.</summary>
-    public static bool TryDecode(ReadOnlySpan<byte> data, out NetMessage message, out string error)
+    public static bool TryDecode(ReadOnlySpan<byte> data, out NetMessage message, out string error) =>
+        TryDecode(data, out message, out error, MaxMessageBytes);
+
+    /// <summary>0.43: the same with a lower limit for the packet and its unpacked JSON (server: ConnectionGuard).</summary>
+    public static bool TryDecode(ReadOnlySpan<byte> data, out NetMessage message, out string error, int maxBytes)
     {
         message = null;
         error = null;
+        maxBytes = Math.Clamp(maxBytes, 1, MaxMessageBytes);
         if (data.Length == 0)
         {
             error = "empty packet";
             return false;
         }
-        if (data.Length > MaxMessageBytes)
+        if (data.Length > maxBytes)
         {
             error = $"packet too large ({data.Length} bytes)";
             return false;
@@ -194,7 +199,7 @@ public static class NetCodec
         {
             if (data[0] == DeflateMarker)
             {
-                byte[] json = Inflate(data[1..]);
+                byte[] json = Inflate(data[1..], maxBytes);
                 message = JsonSerializer.Deserialize<NetMessage>(json, Options);
             }
             else
@@ -215,7 +220,7 @@ public static class NetCodec
         return true;
     }
 
-    static byte[] Inflate(ReadOnlySpan<byte> compressed)
+    static byte[] Inflate(ReadOnlySpan<byte> compressed, int maxBytes)
     {
         using var input = new MemoryStream(compressed.ToArray());
         using var z = new DeflateStream(input, CompressionMode.Decompress);
@@ -224,7 +229,7 @@ public static class NetCodec
         int n;
         while ((n = z.Read(buffer, 0, buffer.Length)) > 0)
         {
-            if (output.Length + n > MaxMessageBytes) throw new InvalidDataException("decompressed message too large");
+            if (output.Length + n > maxBytes) throw new InvalidDataException("decompressed message too large");
             output.Write(buffer, 0, n);
         }
         return output.ToArray();

@@ -81,8 +81,15 @@ public static class SaveSystem
         WaitForWrites("world list"); // 0.20: no half-replaced metadata, no temp file of the writer removed below
         var list = new List<SaveInfo>();
         if (!Directory.Exists(Root)) return list;
+        // 0.43: an interrupted restore (WorldBackups.Restore) is finished or undone first; its side folders are no worlds.
+        foreach (var side in Directory.GetDirectories(Root, "*" + WorldBackups.RestoreOldSuffix))
+        {
+            try { WorldBackups.RecoverRestore(side[..^WorldBackups.RestoreOldSuffix.Length]); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.PushWarning($"[save] interrupted restore {side}: {e.Message}"); }
+        }
         foreach (var dir in Directory.GetDirectories(Root))
         {
+            if (dir.EndsWith(WorldBackups.RestoreOldSuffix, StringComparison.OrdinalIgnoreCase) || dir.EndsWith(WorldBackups.RestoreNewSuffix, StringComparison.OrdinalIgnoreCase)) continue;
             CleanTempFiles(dir);
             var info = TryRead(dir);
             if (info != null) list.Add(info);

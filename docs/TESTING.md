@@ -109,7 +109,9 @@ Signale: Strg+C, SIGTERM und SIGHUP speichern und beenden wie das Schließen des
 4. Updater: Zip kopieren, in `build_info.txt` eine höhere Version eintragen, dann
    `Gnomeworks.console.exe -- --update-auto --update-test-zip=<zip> --update-no-restart --update-dir=<o> --update-shots=<o>`
    (optional `--update-test-mbps=25` oder `--update-test-url=http://127.0.0.1:<port>/<zip>`); `update.log` zeigt den
-   Download in 10-%-Schritten und den Helfer, der Spielordner danach die neue `build_info.txt`.
+   Download in 10-%-Schritten und den Helfer, der Spielordner danach die neue `build_info.txt`. 0.43: Liegt eine
+   `SHA256SUMS` neben dem Test-Zip, wird gegen sie geprüft (falsche Summe = Abbruch); ohne sie steht „Testpaket ohne
+   SHA256SUMS“ im Log. Echte Releases ohne passende Prüfsumme werden nie installiert.
 5. Linux (ohne WSL hier nicht automatisch): auf einem Ubuntu-Rechner `./start-server.sh --world=T` und ein Client vom
    Windows-PC; `start-server.sh` lässt sich unter Git Bash mit einem Platzhalter-Zip (`GW_ZIP=…`) auf Entpacken,
    Konsole und den Neustart nach Code 75 prüfen.
