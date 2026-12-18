@@ -1060,8 +1060,9 @@ public partial class Main : Node
             case State.Paused:
             {
                 // 0.37: the authority runs in fixed ticks (MainSimClock.cs); paused single player runs none.
-                bool simRuns = _authority != null && (_state == State.Playing || _net == NetMode.Host);
-                int ticks = SimSteps(delta, simRuns);
+                int speed = TickSpeed44(); // 0.44 game speed: 0 = paused, 1–3 (MainGameSpeed44.cs)
+                bool simRuns = _authority != null && (_state == State.Playing || _net == NetMode.Host) && speed > 0;
+                int ticks = SimSteps(delta * speed, simRuns, speed);
                 TickBiomes(delta); // MainBiomes.cs
                 // As a client the world clock follows the server (NetClient) and nothing is saved.
                 if (_save != null)
@@ -1474,6 +1475,7 @@ public partial class Main : Node
             if (role is "pga" or "pgb" or "cga" or "cgb" && InGame) await MpPings42(role, dir); // 0.42 signals of the clan, through a cave gate by standing (MpPings42.cs)
             if (role is "c4a" or "c4b" && InGame) await MpCombat43(role, dir); // 0.43 combat: clan notices, towers at war, no raid offline (MpCombat43.cs)
             if (role is "h4a" or "h4b" && InGame) await MpHeroAttack44(role, dir); // 0.44 soldiers ordered against a foreign hero (MpHeroAttack44.cs)
+            if (role is "sp4a" or "sp4b" && InGame) await MpSpeed44(role, dir); // 0.44 game speed: 1× with a guest (TourSpeed44.cs)
             if (role is "eva" or "evb" && InGame) await MpClanEvents(role, dir); // 0.33 world events per clan (TourEvents33.cs)
             if (role is "sha" or "shb" or "shc" && InGame) await MpShips40(role, dir); // 0.40 ships (MpShips40.cs)
             if (role is "mma" or "mmb" && InGame) await MpMinimap(role, dir); // 0.33 minimap and waypoint list (TourMinimap.cs)
@@ -1501,6 +1503,7 @@ public partial class Main : Node
                 if (role is "pga" or "pgb" or "cga" or "cgb" && _pings42Done && (role is "pgb" or "cgb" || dir.Players.Count < 2 || up > 300)) break; // 0.42: the host waits for its guest
                 if (role is "c4a" or "c4b" && _combat43Done) break; // 0.43 (MpCombat43.cs)
                 if (role is "h4a" or "h4b" && _heroAttack44Done) break; // 0.44 (MpHeroAttack44.cs)
+                if (role is "sp4a" or "sp4b" && _speed44Done) break; // 0.44 (TourSpeed44.cs; the host waited for its guest to leave)
                 if (role is "eva" or "evb" && _clanEventsDone) break; // 0.33 clan events
                 if (role is "sha" or "shb" or "shc" && _shipsDone) break; // 0.40 ships
                 if (role is "mma" or "mmb" && _mmDone) break; // 0.33 minimap
@@ -1755,6 +1758,7 @@ public partial class Main : Node
         ("workerlevels", TourWorkerLevels), // 0.30 worker intelligence levels 0-2: start level, ladder, held workers (TourWorkerLevels.cs)
         ("transport", TourTransport), // carriers: full output notice, "Träger schicken", number of carriers (TourTransport.cs)
         ("workers43", TourWorkers43), // 0.43 Handwerk priority, carrier places by the researched load, no-way block (TourWorkers43.cs)
+        ("speed44", TourSpeed44), ("paths44", TourPaths44), ("night44", TourNight44), // 0.44 game speed, paths in the path search, Feierabend (TourSpeed44.cs)
         ("playtest36h", TourPlaytest36H), // 0.36 playtest H: research costs, scout raid, harvest, event signals, store history (TourPlaytest36H.cs)
         ("modmanager", TourModManager), // 0.18 mod manager, dependencies, data check, mods per world (TourModManager.cs)
         ("assetpacks", TourAssetPacks), // 0.18 asset packs: icon, sound and glb model from a mod (TourAssetPacks.cs)

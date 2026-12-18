@@ -169,6 +169,7 @@ public static class Program
         BuildingSizes37Tests.Register(Add); // building sizes and model scales
         Walls40Tests.Register(Add); // 0.40: one stone wall, z-fighting scan
         WaysTests.Register(Add); // 0.37: "Wege und Ebenen" (wall walks, stone stairs and ramps, paths, levelling)
+        Speed44Tests.Register(Add); // 0.44: game speed, paths in the path search, Feierabend, carriers not from the own building
         FixedTickTests.Register(Add); // 0.37: fixed-step simulation, ticks on events, timings in ticks
         Area38Tests.Register(Add); // 0.38: work area radius (levels, centre clamp, saved), saplings only on even ground
         Smith38Tests.Register(Add); // 0.38: clickable Holzfällerhütte (door), the smith works inside the Waffenschmiede

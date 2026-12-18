@@ -150,6 +150,14 @@ public sealed class NavSearch
     readonly List<Footprint> _walk = new();
     /// <summary>0.37: wall walk decks (footprint grown by WalkwayRules.Margin): the level rules apply there too.</summary>
     readonly HashSet<(int, int)> _decks = new();
+    /// <summary>0.44: finished paths ("Kiesweg") in the area: 1 m cell → speed factor (null = none). Steps on them cost less.</summary>
+    Dictionary<(int, int), float> _pathCells;
+    float _pathMax = 1f;
+    /// <summary>
+    /// 0.44: a path may give a quicker way than the straight line: the distance estimate is then scaled down to the fastest
+    /// path (and a weight above 1 dropped), or the search would run straight at the goal and never look at the path.
+    /// </summary>
+    bool _pathHelps;
 
     readonly NavLimits _limits;
     readonly Tile[] _tiles;
@@ -225,8 +233,10 @@ public sealed class NavSearch
         _tx = (_nx + TileSide - 1) >> TileShift;
         _tiles = new Tile[_tx * ((_nz + TileSide - 1) >> TileShift)];
         CollectBuildings();
-        // Straight line: no grid needed (0.36: for walkers that avoid slopes only over gentle ground).
-        if (LineOk(sx, sz, _start, gx, gz, out var end, lenient: true, gentle: true) && (goalLevel < 0 || end.Level == goalLevel))
+        // Straight line: no grid needed (0.36: for walkers that avoid slopes only over gentle ground; 0.44: not when a path
+        // nearby could make a quicker way).
+        _pathHelps = PathMayHelp(budget);
+        if (!_pathHelps && LineOk(sx, sz, _start, gx, gz, out var end, lenient: true, gentle: true) && (goalLevel < 0 || end.Level == goalLevel))
         {
             Status = NavStatus.Found;
             Path.Add(new NavPoint(gx, gz, end.Level, end.H, end.On));
@@ -276,7 +286,7 @@ public sealed class NavSearch
         t.Height[i] = at.H;
         t.Flags[i] = (byte)((at.On ? 2 : 0) | (at.Deep ? 4 : 0));
         t.Parent[i] = parent;
-        _open.Enqueue(s, g + HeuristicWeight * Heuristic(cell));
+        _open.Enqueue(s, g + (_pathHelps ? Math.Min(HeuristicWeight, 1f) / _pathMax : HeuristicWeight) * Heuristic(cell));
     }
 
     /// <summary>
@@ -431,7 +441,7 @@ public sealed class NavSearch
             int ns = n * _levels + (to.Level - _minLevel), ni = LocalState(ns, n);
             var nt = Data(n);
             if ((nt.Flags[ni] & 1) != 0) continue;
-            float g = g0 + (float)(step * (to.Deep ? 2.0 : 1.0) * SlopeFactor(from, to, step));
+            float g = g0 + (float)(step * (to.Deep ? 2.0 : 1.0) * SlopeFactor(from, to, step) * PathCost(from, to, (WorldX(cx) + WorldX(x)) * 0.5, (WorldZ(cz) + WorldZ(z)) * 0.5));
             if (g >= nt.G[ni]) continue;
             Open(n, to, g, s);
         }
@@ -445,6 +455,60 @@ public sealed class NavSearch
         if (grade <= _w.SlopeFree) return 1;
         double span = Math.Max(0.05, _w.MaxGrade - _w.SlopeFree);
         return 1 + _w.SlopeCost * Math.Min(1.5, (grade - _w.SlopeFree) / span);
+    }
+
+    /// <summary>
+    /// 0.44: speed factor of a path at (x, z) on the ground (1 off paths). A point on the edge of a path counts only if the
+    /// cells on both sides are path: the way then runs inside the path, where WayIndex.PathFactor (floor of the position)
+    /// gives the walker its speed, not along its border.
+    /// </summary>
+    float PathAt(double x, double z)
+    {
+        if (_pathCells == null) return 1f;
+        const double E = 0.02;
+        float f = At(x - E, z - E);
+        if (f <= 1f) return 1f;
+        f = Math.Min(f, At(x + E, z - E));
+        f = Math.Min(f, At(x - E, z + E));
+        return Math.Min(f, At(x + E, z + E));
+
+        float At(double a, double b) => _pathCells.TryGetValue(((int)Math.Floor(a), (int)Math.Floor(b)), out float s) ? s : 1f;
+    }
+
+    /// <summary>0.44: cost factor of a ground step whose middle lies at (x, z): 1 / the path's speed factor (walking time).</summary>
+    double PathCost(Stand from, Stand to, double x, double z) =>
+        _pathCells == null || to.On || to.Level != 0 || to.Deep ? 1 : 1.0 / PathAt(x, z);
+
+    /// <summary>0.44: walking time of a straight ground segment (metres off paths; on a path its length / the factor).</summary>
+    double SegmentCost(double ax, double az, double bx, double bz)
+    {
+        double len = Dist(ax, az, bx, bz);
+        if (_pathCells == null || len < 1e-9) return len;
+        int n = Math.Max(1, (int)Math.Ceiling(len / 0.25));
+        double sum = 0;
+        for (int i = 0; i < n; i++)
+        {
+            double t = (i + 0.5) / n;
+            sum += 1.0 / PathAt(ax + (bx - ax) * t, az + (bz - az) * t);
+        }
+        return sum * len / n;
+    }
+
+    /// <summary>
+    /// 0.44: a path cell lies where a way over it could be quicker than the straight line (the straight shortcut is then
+    /// skipped and the grid searched). A budget of 1 (CanWalkStraight) only asks for the straight line.
+    /// </summary>
+    bool PathMayHelp(int budget)
+    {
+        if (_pathCells == null || budget <= 1) return false;
+        double len = Dist(_sx, _sz, _gx, _gz);
+        if (len < 2) return false;
+        foreach (var (x, z) in _pathCells.Keys)
+        {
+            double px = x + 0.5, pz = z + 0.5;
+            if ((Dist(_sx, _sz, px, pz) + Dist(px, pz, _gx, _gz)) / _pathMax < len - 0.5) return true;
+        }
+        return false;
     }
 
     float Heuristic(int cell)
@@ -538,6 +602,14 @@ public sealed class NavSearch
         return runs;
     }
 
+    /// <summary>0.44: the straight line from corner <paramref name="a"/> to corner <paramref name="b"/> takes no longer than the corners between them.</summary>
+    bool CutKeepsTime(int a, int b)
+    {
+        double along = 0;
+        for (int k = a; k < b; k++) along += SegmentCost(_runs[k].X, _runs[k].Z, _runs[k + 1].X, _runs[k + 1].Z);
+        return SegmentCost(_runs[a].X, _runs[a].Z, _runs[b].X, _runs[b].Z) <= along + 0.05;
+    }
+
     /// <summary>Pulls the string over the corners of the found way, checking lines of at most about <paramref name="metres"/> in all; true = done.</summary>
     bool Pull(double metres)
     {
@@ -549,6 +621,7 @@ public sealed class NavSearch
                 if (metres <= 0) return false;
                 var to = _runs[_runTry + 1];
                 metres -= Dist(from.X, from.Z, to.X, to.Z);
+                if (_pathCells != null && !CutKeepsTime(_runAt, _runTry + 1)) break; // 0.44: do not cut a path's detour short
                 if (!LineOk(from.X, from.Z, from.S, to.X, to.Z, out var e, _runAt == 0, gentle: true) || !Same(e, to.S)) break;
                 _runTry++;
             }
@@ -792,6 +865,13 @@ public sealed class NavSearch
             var f = b.GetFootprint(def);
             int mm = def?.Mine != null ? MineBodyRules.MaxFill + MineBodyRules.Shoulder : 0; // 0.38: a mine's rock fill reaches beyond its footprint
             if (f.X1 + mm < x0 || f.X0 - mm > x1 || f.Z1 + mm < z0 || f.Z0 - mm > z1) continue;
+            if (b.Construction == null && b.Level == 0 && WayRules.IsPath(def)) // 0.44: walking time on paths (like WayIndex)
+            {
+                float s = WayRules.PathSpeed(def);
+                _pathCells ??= new Dictionary<(int, int), float>();
+                foreach (var cell in f.Cells()) _pathCells[cell] = s;
+                _pathMax = Math.Max(_pathMax, s);
+            }
             if (WalkwayRules.Carries(b, def)) // 0.37: a wall walk blocks the ground and carries walkers on level +1; 0.40: stone gates and towers too
                 foreach (var cell in f.Cells()) _decks.Add(cell);
             if (_w.Passable != null && _w.Passable(b)) continue; // 0.14: an open gate (the ground below its deck stays free)

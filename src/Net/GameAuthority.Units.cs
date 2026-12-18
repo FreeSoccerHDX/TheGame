@@ -421,6 +421,7 @@ public sealed partial class GameAuthority
         {
             var b = list[i];
             if (_seaUnits.Count > 0 && AtSea(b.Unit)) continue; // 0.40: a fisher on the water or the jetty (TickFishing moves him; new orders wait until he is ashore)
+            if (NightRestStep(b.Unit, b)) continue; // 0.44 Feierabend (GameAuthority.NightRest44.cs)
             if (b.Unit.Home != 0) // 0.34: asleep in a house or on the way there (GameAuthority.Sleep.cs)
             {
                 var hu = b.Unit;

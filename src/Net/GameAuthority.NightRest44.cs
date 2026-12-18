@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using Gnomeworks.Game;
+
+namespace Gnomeworks.Net;
+
+// 0.44 (agent G) Feierabend (rules and texts in src/Game/GameSpeed44.cs, NightRestRules). At night (SleepRules.IsNight,
+// a running clock) every worker whose work stops for the night (NightRestRules.Applies: not at a well, no guard, no
+// soldier, no fight or flight, no walk the player ordered) stops: with empty hands outside he goes to the nearest house
+// with a free place (GoHome: the 0.34 sleep, which keeps him there all night and wakes him in the morning); without
+// one he sleeps where he stands (Activity Rest, wait reason NightRestRules.TextResting); a worker inside his workplace
+// (mill, mine, sawmill …) stays inside and pauses. Idle workers take no new jobs from the board at night. In the
+// morning (or when the order changes so that the rule no longer applies) he goes on with his order. The far (coarse)
+// simulation does the same in its steps: it is a check before the step, the step itself is skipped.
+// Nothing new goes over the network: Activity and the wait reason travel as before (UnitUpsertEvent).
+public sealed partial class GameAuthority
+{
+    /// <summary>World option "Feierabend" (WorldConfig.NightRest; Main sets it, off in the test modes). Off = 0.43 behaviour.</summary>
+    public bool NightRestEnabled { get; set; }
+
+    /// <summary>Workers that stopped for the night so far: in a house / where they stood (tests, logs).</summary>
+    public int NightRestsHome { get; private set; }
+    public int NightRestsInPlace { get; private set; }
+
+    /// <summary>Workers sleeping where they stand or paused inside their workplace (authority only, not saved: the night check finds them again).</summary>
+    readonly HashSet<long> _nightResting = new();
+    double _nightAt = double.NaN;
+    bool _nightNow;
+
+    /// <summary>It is night for the Feierabend now (option on, a running clock).</summary>
+    public bool NightRestNow => NightRestEnabled && Clock != null && !Clock.Frozen && SleepRules.IsNight(Clock.Night);
+
+    /// <summary>Tests: the unit rests for the night where it stands (or inside its workplace).</summary>
+    public bool NightResting(long unitId) => _nightResting.Contains(unitId);
+
+    bool NightCheck()
+    {
+        if (_nightAt != JobTime)
+        {
+            _nightAt = JobTime;
+            _nightNow = NightRestNow;
+        }
+        return _nightNow;
+    }
+
+    BuildingDef NightWorkplace(Unit u) => u.Order == UnitOrder.Work ? BuildingDefOf(u.Target) : null;
+
+    /// <summary>The rule holds for this unit (Applies, and his order is the village's: a player's gathering or building order goes on).</summary>
+    bool NightRestApplies(Unit u) =>
+        NightRestRules.Applies(u, NightWorkplace(u)) && (u.Auto || u.Order is UnitOrder.Idle or UnitOrder.Work);
+
+    /// <summary>
+    /// StepUnits, before a unit's step (after the sea and the house checks): true = it rests for the night, its step is
+    /// skipped. Cheap by day (one compare) unless somebody still rests from the night.
+    /// </summary>
+    bool NightRestStep(Unit u, UnitBrain b)
+    {
+        bool night = NightCheck();
+        if (_nightResting.Count > 0 && _nightResting.Contains(u.Id))
+        {
+            if (night && NightRestApplies(u))
+            {
+                u.VX = u.VZ = 0f;
+                SetWaitReason(u, NightRestRules.TextResting);
+                return true;
+            }
+            EndNightRest(u);
+            return false;
+        }
+        if (!night || u.Home != 0 || u.Resting || !NightRestApplies(u)) return false;
+        if (u.Activity == UnitActivity.Inside)
+        {
+            // In his workplace (mill, mine …): he stays inside and pauses until the morning.
+            _nightResting.Add(u.Id);
+            NightRestsInPlace++;
+            u.VX = u.VZ = 0f;
+            SetWaitReason(u, NightRestRules.TextResting);
+            return true;
+        }
+        if (u.CarryCount > 0 || u.Fetching || u.FoodTrip) return false; // brings his load first
+        if (GoHome(u))
+        {
+            NightRestsHome++;
+            SetWaitReason(u, WaitReasons.GoingToSleep);
+            return true;
+        }
+        var st = JobOf(u);
+        st.AtWork = false; // the workplace tick walks him back in the morning
+        st.HasMove = false;
+        StopWalking(b);
+        _nightResting.Add(u.Id);
+        NightRestsInPlace++;
+        u.VX = u.VZ = 0f;
+        Mark(u, () => u.Activity = UnitActivity.Rest);
+        SetWaitReason(u, NightRestRules.TextResting);
+        return true;
+    }
+
+    /// <summary>Morning (or another order): the unit goes on.</summary>
+    void EndNightRest(Unit u)
+    {
+        if (!_nightResting.Remove(u.Id)) return;
+        if (u.Activity == UnitActivity.Rest && !u.Resting) Mark(u, () => u.Activity = UnitActivity.Idle);
+        JobOf(u).WaitSince = double.NaN;
+    }
+
+    /// <summary>TickJobs: an idle worker takes no job from the board at night (he rests where he is).</summary>
+    bool NightHoldsIdle(Unit u) => u.Order == UnitOrder.Idle && NightCheck() && NightRestApplies(u);
+}

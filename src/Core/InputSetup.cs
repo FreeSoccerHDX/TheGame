@@ -64,6 +64,10 @@ public static class InputSetup
         // 0.33: corner minimap on/off (Minimap.cs) and the list of visible waypoints (WaypointListWindow.cs).
         new("toggle_minimap", "Minikarte ein/aus", GroupInterface, new[] { "key:N" }),
         new("toggle_waypoint_list", "Wegpunkte-Liste", GroupInterface, new[] { "key:L" }),
+        // 0.44 game speed (GameSpeedBar44.cs): alone only; pause, slower, faster (1×–3×).
+        new("speed_pause", "Spiel anhalten / weiter", GroupInterface, new[] { "key:F5", "key:Pause" }),
+        new("speed_down", "Spieltempo langsamer", GroupInterface, new[] { "key:F6" }),
+        new("speed_up", "Spieltempo schneller", GroupInterface, new[] { "key:F7" }),
         // 0.16: the character window with attributes and rune slots (CharacterWindow).
         // 0.36: unbound by default – the hero is the right half of the inventory window (E, HeroInventoryDock); can still be bound.
         new("toggle_character", "Held (Inventar mit Heldenteil)", GroupInterface, Array.Empty<string>()),

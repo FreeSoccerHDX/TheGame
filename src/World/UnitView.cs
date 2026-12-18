@@ -33,6 +33,8 @@ public partial class UnitView : Node3D
     const double MaxExtrapolation = 0.3;
     /// <summary>0.36: longest report interval the extrapolation follows (s; far workers are reported once a second).</summary>
     const double MaxReportInterval = 1.2;
+    /// <summary>0.44: game seconds per real second of the local simulation (game speed; 0 = paused). Set by Main each frame.</summary>
+    public static double SimRate { get; set; } = 1;
     /// <summary>Full models only within this distance of the camera's ground point (m).</summary>
     public const float FullRadius = 45f;
     /// <summary>Most full models at a time.</summary>
@@ -397,12 +399,12 @@ public partial class UnitView : Node3D
             // 0.36: learn how often this unit is reported (5 a second near, once a second farther away on a client),
             // so the figure walks on until the next report instead of stopping after 0.3 s and jumping (playtest).
             if (!s.Fresh && !double.IsNaN(s.LastX) && s.Age > 0)
-                s.Interval = Math.Clamp(s.Interval + (s.Age + delta - s.Interval) * 0.35, 0.05, MaxReportInterval);
+                s.Interval = Math.Clamp(s.Interval + (s.Age + delta * SimRate - s.Interval) * 0.35, 0.05, MaxReportInterval);
             s.LastX = u.X;
             s.LastZ = u.Z;
             s.Age = 0;
         }
-        else s.Age += delta;
+        else s.Age += delta * SimRate; // 0.44: in game time (2× runs the reports twice as fast; paused: they stand)
         double ahead = Math.Min(s.Age, Math.Max(MaxExtrapolation, s.Interval * 1.1));
         double tx = u.X + u.VX * ahead, tz = u.Z + u.VZ * ahead;
         double ox = s.X, oz = s.Z;
