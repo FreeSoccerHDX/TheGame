@@ -570,6 +570,7 @@ public partial class Main
             await WaitFor(() => !InGame || _session.Units.All.Any(u => !known.Contains(u.Id) && u.Team == team), 10);
             var worker = _session.Units.All.FirstOrDefault(u => !known.Contains(u.Id) && u.Team == team);
             double workerDeep = 0;
+            (double X, double Z) deepAt = default;
             double Deep(double x, double z)
             {
                 double best = 0;
@@ -584,13 +585,22 @@ public partial class Main
                 while (InGame && SimMsec() < until)
                 {
                     await Frames(1);
-                    if (_session.Units.Get(worker.Id) is { } u) workerDeep = Math.Max(workerDeep, Deep(u.X, u.Z));
+                    if (_session.Units.Get(worker.Id) is { } u && Deep(u.X, u.Z) > workerDeep)
+                    {
+                        workerDeep = Deep(u.X, u.Z);
+                        deepAt = (u.X, u.Z);
+                    }
                 }
             }
             var wu = worker == null ? null : _session.Units.Get(worker.Id);
             // The hero walks into it (WASD, then a click into it).
             var (heroDeep, hx, hz) = await MineWalkInto(mine, def, w.Start.X, w.Start.Z, w.Target.X, w.Target.Z, 2.5, teleport: false);
             ok = set && worker != null && workerDeep < 0.2 && heroDeep < 0.15;
+            if (!ok)
+            {
+                var mf = mine.GetFootprint(def);
+                GD.Print(Invariant($"[mp] mine38 detail: footprint {mf.X0},{mf.Z0}..{mf.X1},{mf.Z1}, fill {string.Join(" ", MineBodyRules.BoxesOf(mine, def, G).Select(b => $"{b.X0:0.0},{b.Z0:0.0}..{b.X1:0.0},{b.Z1:0.0}"))}, start {w.Start.X:0.0},{w.Start.Z:0.0} target {w.Target.X:0.0},{w.Target.Z:0.0}, worker deepest at {deepAt.X:0.00},{deepAt.Z:0.00}"));
+            }
             result = Invariant($"mine #{mine.Id} at {mine.X},{mine.Z} turn {mine.Rotation} ({fills} fill boxes, exterior {set}): worker #{worker?.Id.ToString() ?? "-"} ordered into the {(fills > 0 ? "rock fill" : "footprint")} got {workerDeep:0.00} m in (stopped at {wu?.X:0.0},{wu?.Z:0.0}); hero {heroDeep:0.00} m in (stopped at {hx:0.0},{hz:0.0})");
         }
         finally

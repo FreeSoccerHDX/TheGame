@@ -57,13 +57,28 @@ public partial class Main
             bool tasksOk = listShown && first0 == "[ ] Holz sammeln 0/20" && first1 == "[x] Holz sammeln" && saved1 && stays
                 && ui.TasksTitle.Contains($"Aufgaben {_tasks44.Done.Count}/{OnboardDatabase.Tasks.Count}");
 
+            // 1b) The warning column (agent D, also top left) starts below the open list, moves up when it folds.
+            var column = Warnings;
+            column?.Log.Clear();
+            for (int i = 0; i < 3; i++) column?.Log.Add("test", $"Testwarnung {i}", TestClock);
+            await Frames(4);
+            bool Clear() => column != null && column.Visible && column.PanelRect.Position.Y >= ui.TaskRect.End.Y && !column.PanelRect.Intersects(ui.TaskRect);
+            bool belowOpen = Clear();
+            float topOpen = column?.PanelRect.Position.Y ?? 0;
+            await Shot(dir, "onboard44_warnings");
+
             // 2) Folding by the title line, kept in the state.
             ui.ClickHeader();
             await Wait(0.6);
             bool folded = ui.TasksCollapsed && _tasks44.Collapsed && OnboardTaskState.Load(_tasks44Path).Collapsed;
+            bool belowFolded = Clear() && (column.PanelRect.Position.Y < topOpen || topOpen <= WarningColumn.Top + 0.5f);
+            await Shot(dir, "onboard44_warnings_folded");
             ui.ClickHeader();
             await Wait(0.6);
             bool unfolded = !ui.TasksCollapsed && !_tasks44.Collapsed;
+            bool belowAgain = Clear();
+            GD.Print(Inv($"[auto] onboard44: warning column below the task list: open {belowOpen} (top {topOpen:0}, list ends {ui.TaskRect.End.Y:0}), folded moves up {belowFolded}, unfolded {belowAgain} ok={belowOpen && belowFolded && belowAgain}"));
+            column?.Log.Clear();
 
             // 3) Key bar: world keys, build menu keys; tip on the first build menu only.
             bool keysWorld = ui.KeyBarShown && ui.KeyBarText.Contains("Bauen") && ui.KeyBarText.Contains("laufen");

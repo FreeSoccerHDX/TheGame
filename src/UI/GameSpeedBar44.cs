@@ -29,6 +29,7 @@ public partial class GameSpeedBar : PanelContainer
         if (hud.GetNodeOrNull<GameSpeedBar>("GameSpeedBar") is { } bar) return bar;
         bar = new GameSpeedBar { Name = "GameSpeedBar" };
         hud.AddChild(bar);
+        HudOrder.BelowWindows(hud, bar); // the inventory (top right) covers the bar, not the other way round
         return bar;
     }
 
