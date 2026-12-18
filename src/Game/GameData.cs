@@ -65,6 +65,11 @@ public static class GameData
             ReportWarnings("troops.json", TroopDatabase.Warnings);
         });
         LoadFile("caves.json", CaveDatabase.LoadFromJson); // 0.16: caves, room generator, bosses (Caves.cs)
+        LoadFile(OnboardDatabase.FileName, json =>
+        {
+            OnboardDatabase.LoadFromJson(json); // 0.44: task list and first-time tips (Onboarding44.cs)
+            ReportWarnings(OnboardDatabase.FileName, OnboardDatabase.Warnings);
+        });
         LoadFile("factions.json", FactionDatabase.LoadFromJson); // 0.17: NPC factions and settlements (Factions.cs)
         LoadFile("events.json", json =>
         {

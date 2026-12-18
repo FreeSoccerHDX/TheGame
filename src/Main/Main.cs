@@ -568,6 +568,7 @@ public partial class Main : Node
         BindPings(); // 0.42 signals to the clan: key, wheel, markers, map, minimap, sound, chat (MainPings.cs)
         BindWindows36(); // 0.36 items to the selected worker from the inventory (MainWindows36.cs)
         BindHud42(); // 0.42 the idle worker button in the top bar (MainHud42.cs)
+        BindOnboard44(); // 0.44 task list, first-time tips, key bar (MainOnboard44.cs)
         BindBoats(); // 0.40 ships (MainBoats.cs)
         BindPortals(); // 0.37 portal window, preview check, trips (MainPortals.cs)
     }
@@ -1087,6 +1088,7 @@ public partial class Main : Node
                 using (Gnomeworks.Game.Profiler.Scope("main.hud")) _hud.UpdateFrom(_world, _worldName, _worldSeed, delta); // 0.31 profiler
                 using (Gnomeworks.Game.Profiler.Scope("main.interaction")) UpdateInteraction();
                 using (Gnomeworks.Game.Profiler.Scope("main.village")) TickVillage(delta); // 0.11: hero building work (MainVillage.cs)
+                TickOnboard44(delta); // 0.44 (MainOnboard44.cs)
                 break;
             }
             default:
@@ -1807,6 +1809,7 @@ public partial class Main : Node
         ("windows36", TourWindows36), // 0.36 inventory+hero window on E, items to workers, "," villagers, "Rausholen", work area in the window (TourWindows36.cs)
         ("combat36", TourCombat36), // 0.36 arrows hurt on arrival, walls block archers, safe respawn, spear thrust and reach, rams out of walls (TourCombat36.cs)
         ("display36", TourDisplay36), // 0.36 display feedback: tables in colour, real research totals, progress bars, missing material, Nahrung pro Stück, idle counter, key bar with F2, health rate, sapling pull bar (TourDisplay36.cs)
+        ("onboard44", TourOnboard44), // 0.44 task list ticks and folds, build menu tip once, key bar by situation and off after 30 sim minutes (TourOnboard44.cs)
         ("economy36", TourEconomy36), // 0.36 building priority, switched-off saplings, store levels, reserved upgrade materials, handling time, craft ingredients (TourEconomy36.cs)
         ("portals", TourPortals), // 0.37 portals: build menu, window, trip and fee, Heimportal, workers sent through, no portal near settlements, bandits attack (TourPortals.cs)
         ("portalgate", TourPortalGate40), // 0.40 portals 6×3: walking in, warm-up with beams, arrival in front, cancel, day and night (TourPortalGate40.cs)

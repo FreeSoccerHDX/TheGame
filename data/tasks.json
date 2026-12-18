@@ -1,0 +1,54 @@
+// 0.44 (agent C) onboarding: the task list of a new world and the first-time tips (src/Game/Onboarding44.cs).
+// JSON with comments and trailing commas, property names in camelCase. Texts German and short; keys only as
+// "{key:action}" (an input action of InputSetup, or "move" for the four movement keys).
+//
+// tasks (in this order in the list; a tick sets itself once the world state shows the goal, and stays):
+//   id      stable id, never rename (saved per world in world_state/tasks.json)
+//   text    the line in the list ("Holz sammeln")
+//   hint    tooltip: how to get there
+//   kind    what is checked for the local team:
+//           "stock"    village stockpile of item "key" at least "amount"
+//           "build"    finished buildings of one of "keys" at least "amount" (default 1)
+//           "jobs"     a job priority at the town centre changed from the start values
+//           "research" researched techs (no ages) at least "amount"
+//           "age"      age number at least "amount" (0 = first age)
+//
+// tips (each shown once per profile, "Tipps" in the options switches them off):
+//   id      the event that shows it: build_menu, cave, night, raid, research, village, map, inventory, units
+//   title   short heading; text  one to three short sentences
+{
+  "tasks": [
+    { "id": "wood", "text": "Holz sammeln", "kind": "stock", "key": "item.wood", "amount": 20,
+      "hint": "Klicke mit {key:command} auf Bäume: dein Held fällt sie, die Arbeiter helfen." },
+    { "id": "storehouse", "text": "Lager bauen", "kind": "build", "keys": ["building.storehouse"],
+      "hint": "Taste {key:toggle_build} öffnet das Baumenü. Ein Lager nah am Wald spart Wege." },
+    { "id": "house", "text": "Haus bauen", "kind": "build", "keys": ["building.house"],
+      "hint": "Ein Haus gibt Platz für neue Arbeiter. Baumenü: {key:toggle_build}." },
+    { "id": "jobs", "text": "Arbeiter einteilen", "kind": "jobs",
+      "hint": "Klicke mit {key:select} auf das Dorfzentrum und stelle bei „Arbeiten“ ein, was wichtig ist." },
+    { "id": "research", "text": "Erste Forschung", "kind": "research", "amount": 1,
+      "hint": "Im Dorfzentrum ({key:select}) unter „Forschung“ eine Neuerung starten." },
+    { "id": "age", "text": "Zeitalter aufsteigen", "kind": "age", "amount": 1,
+      "hint": "Im Forschungsfenster des Dorfzentrums den Aufstieg ins nächste Zeitalter starten." },
+  ],
+  "tips": [
+    { "id": "build_menu", "title": "Baumenü",
+      "text": "Wähle ein Gebäude und setze es mit {key:select}. {key:build_rotate} dreht es, Esc schließt das Menü." },
+    { "id": "village", "title": "Dorfzentrum",
+      "text": "Hier teilst du die Arbeiten ein und startest Forschung. Wichtige Arbeiten höher stellen." },
+    { "id": "research", "title": "Forschung",
+      "text": "Neuerungen kosten Rohstoffe aus dem Lager. Der Aufstieg ins nächste Zeitalter schaltet neue Gebäude frei." },
+    { "id": "cave", "title": "Höhle",
+      "text": "{key:select} schlägt zu und benutzt. {key:attack_nearest} greift den nächsten Gegner an. Der Ausgang steht auf der Minikarte." },
+    { "id": "night", "title": "Nacht",
+      "text": "Nachts schlafen die Arbeiter in den Häusern. Gegner sind unterwegs – bleib nah am Dorf." },
+    { "id": "raid", "title": "Überfall",
+      "text": "Ein Angriff kommt! Türme, Mauern und Soldaten schützen das Dorf. Die Anzeige oben zeigt die Richtung." },
+    { "id": "map", "title": "Karte",
+      "text": "Mausrad zoomt, Ziehen verschiebt. Rechtsklick schickt die Auswahl oder den Helden hin. {key:toggle_map} schließt die Karte." },
+    { "id": "inventory", "title": "Inventar",
+      "text": "Ziehen verschiebt Gegenstände, Rechtsklick isst. Waffen und Werkzeug gehören auf die Plätze des Helden." },
+    { "id": "units", "title": "Einheiten",
+      "text": "{key:command} schickt die Ausgewählten los. Ziehen mit {key:select} wählt mehrere aus." },
+  ],
+}

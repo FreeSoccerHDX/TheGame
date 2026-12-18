@@ -106,6 +106,9 @@ public sealed class GameSettings
     /// <summary>0.34: factor on the mouse turning speeds of before 0.34 (<see cref="MouseLookBase"/> × <see cref="MouseSensitivity"/>).</summary>
     public static float MouseLookFactor => MouseLookBase * Current.MouseSensitivity;
 
+    /// <summary>0.44 (agent C): task list, first-time tips and key bar (Game/Onboarding44.cs).</summary>
+    public Game.OnboardSettings Onboard { get; set; } = new();
+
     /// <summary>Autosave interval in minutes (0 = off).</summary>
     public int AutosaveMinutes { get; set; } = 5;
     /// <summary>0.19: minutes between automatic world backups (backups/*.zip in the world folder; 0 = off). A backup is also made when leaving a world.</summary>
@@ -366,6 +369,7 @@ public sealed class GameSettings
         MusicVolume = Volume(MusicVolume, DefaultMusicVolume);
         AmbienceVolume = Volume(AmbienceVolume, DefaultAmbienceVolume);
         SfxVolume = Volume(SfxVolume, DefaultSfxVolume);
+        (Onboard ??= new Game.OnboardSettings()).Sanitize(); // 0.44
         UiVolume = Volume(UiVolume, 1f); // 0.19
         DetailRange = Math.Clamp(DetailRange, 0, TerrainStreamer.DetailRangeNames.Length - 1);
         MinimapMetresPerPixel = Game.MinimapRules.Clean(MinimapMetresPerPixel); // 0.33
