@@ -1807,8 +1807,12 @@ if ($ready) {
     # Anna's well worker keeps filling the water stock on the server after she left: Carl may see more water.
     $waterA = if ("$finA" -match 'village\.water=(\d+)') { [int]$Matches[1] } else { 0 }
     $waterC = if ("$carlFin" -match 'village\.water=(\d+)') { [int]$Matches[1] } else { 0 }
-    $noWater = { param($s) ((Strip-Gathered $s) -replace 'village\.water=\d+ ?', '').Trim() }
-    Add-Result 'village' 'Carl (joining later) sees the stockpile Anna left' ((& $noWater $carlFin) -eq (& $noWater $finA) -and $waterC -ge $waterA -and $finA -match 'item\.') "Anna: $finA | Carl: $carlFin"
+    # 0.44: so do her gatherers and woodcutters (wood, saplings, apples). Those may be higher for Carl (wood and saplings
+    # never lower; apples are also eaten), everything else must match exactly.
+    $noWater = { param($s) ((Strip-Gathered $s) -replace 'village\.water=\d+ ?', '' -replace 'item\.(apple|sapling_broadleaf|sapling_conifer)=\d+ ?', '').Trim() }
+    $countOf = { param($s, $item) if ("$s" -match "item\.$item=(\d+)") { [int]$Matches[1] } else { 0 } }
+    $treeOk = @('wood', 'sapling_broadleaf', 'sapling_conifer') | Where-Object { (& $countOf $carlFin $_) -lt (& $countOf $finA $_) } | Measure-Object | ForEach-Object { $_.Count -eq 0 }
+    Add-Result 'village' 'Carl (joining later) sees the stockpile Anna left' ((& $noWater $carlFin) -eq (& $noWater $finA) -and $waterC -ge $waterA -and $treeOk -and $finA -match 'item\.') "Anna: $finA | Carl: $carlFin"
     # Research and ages (0.12, Main.MpTech / MpWatchTech): Anna researches Tragekoerbe and advances to Dorf;
     # Carl (joining later) gets age, techs and the unlocked school with the snapshot; the server saves tech.json.
     $techA = Get-Line 'anna' '^\[mp\] tech: '

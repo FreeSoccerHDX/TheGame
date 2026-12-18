@@ -8,6 +8,7 @@ using Gnomeworks.Game;
 using Gnomeworks.Net;
 using Gnomeworks.UI;
 using Gnomeworks.World;
+using static System.FormattableString;
 
 namespace Gnomeworks;
 
@@ -290,15 +291,48 @@ public partial class Main
             bool stored = await WaitFor(() => !InGame || GameAuthority.StoredCount(B(), FoodRules.Fish) > 0, 120);
             if (!InGame) return;
             GD.Print($"[mp] fisher40: trip hut #{id} built {built}, boat at the jetty {jetty}, fishing {fishing} with the rod {rod}, {GameAuthority.StoredCount(B(), FoodRules.Fish)} fish stored ok={built && jetty && fishing && rod && stored}");
-            await WaitFor(() => !InGame || Fishing() != null, 120);
-            if (!InGame) return;
-            long man = Fishing()?.Worker ?? 0;
+            // 0.44: "Rausholen" first, the food work off only after it. Before, "food 0" came first: it set the fisher (a
+            // worker of the job board) idle at once, so the server refused the kick in every run ("nicht (mehr) in diesem
+            // Gebäude") and the step only saw the way home of a worker whose job ended. A kick that still comes too late
+            // (he just stepped ashore between two trips) is sent again on his next trip.
+            long man = 0;
+            string kick = null;
+            void OnKick(GameEvent e)
+            {
+                if (e is NoticeEvent n && (n.Text == FishingRules.TextRowsBack || n.Text == OccupantRules.TextOut || n.Text == OccupantRules.TextNotInside)) kick ??= n.Text;
+            }
+            int tries = 0;
+            a.EventReceived += OnKick;
+            try
+            {
+                while (tries < 3 && kick != FishingRules.TextRowsBack)
+                {
+                    tries++;
+                    kick = null;
+                    await WaitFor(() => !InGame || Fishing() is { Rowers: 1 } fb && _session.Units.Get(fb.Worker)?.Activity == UnitActivity.Inside, 120);
+                    if (!InGame) return;
+                    man = Fishing()?.Worker ?? 0;
+                    if (man == 0) break;
+                    a.Send(new KickOutCommand(id, man));
+                    await WaitFor(() => !InGame || kick != null, 5);
+                    if (!InGame) return;
+                }
+            }
+            finally
+            {
+                a.EventReceived -= OnKick;
+            }
             a.Send(new JobPriorityCommand("food", 0));
-            a.Send(new KickOutCommand(id, man));
+            bool kicked = kick == FishingRules.TextRowsBack;
             bool back = await WaitFor(() => !InGame || _session.Boats.All.Any(b => b.Worker == man && b.Task == FishingTask.Back), 8);
-            bool ashore = await WaitFor(() => !InGame || _session.Units.Get(man) is { } u && u.Activity != UnitActivity.Inside && !_session.Boats.All.Any(b => b.Worker == man) && _world.Generator.Height(u.X, u.Z) > 0, 90);
+            // On land: above the water by the server's ground (GameAuthority.GroundAt).
+            bool Ashore(Unit u) => u.Activity != UnitActivity.Inside && !_session.Boats.All.Any(b => b.Worker == man) && _world.Generator.Height(u.X, u.Z) > GameAuthority.WaterLevel;
+            bool ashore = await WaitFor(() => !InGame || _session.Units.Get(man) is { } u && Ashore(u), 90);
             if (!InGame) return;
-            GD.Print($"[mp] fisher40: fetched out at sea worker {man}: rows back {back}, ashore {ashore} ok={man != 0 && back && ashore}");
+            string state = _session.Units.Get(man) is { } k
+                ? Invariant($"{k.Activity} at ({k.X:0.0}, {k.Z:0.0}) ground {_world.Generator.Height(k.X, k.Z):0.00}, boat {_session.Boats.All.FirstOrDefault(b => b.Worker == man)?.Task.ToString() ?? "none"}")
+                : "unknown";
+            GD.Print($"[mp] fisher40: fetched out at sea worker {man}: kicked {kicked} ('{kick}', try {tries}), rows back {back}, ashore {ashore} ({state}) ok={man != 0 && kicked && back && ashore}");
         }
         catch (Exception e)
         {
