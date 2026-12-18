@@ -1,0 +1,123 @@
+using System.Collections.Generic;
+using Godot;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
+
+namespace Gnomeworks;
+
+// 0.44 (agent D): the warning column (WarningColumn44.cs) and the number key rule (DigitKeyHint44.cs) in the game flow.
+// Warnings come from what the client gets anyway, nothing new on the network: an announced raid (RaidWarningEvent), own
+// buildings hit or destroyed (BuildingHitEvent), own units killed (CombatHitEvent), and own workers that start waiting
+// for no way, a full store or food (Unit.WaitReason, scanned once a second of the test clock; WarningRules.ForWaitReason).
+// A click on a line pans the camera there like the idle worker jump (CameraRig.LookAway; not underground).
+public partial class Main
+{
+    IGameActions _warnActions;
+    readonly Dictionary<long, string> _warnReasons = new();
+    readonly Dictionary<long, double> _warnHits = new();
+    double _warnScan;
+
+    /// <summary>Where the last warning jump went (tests; NaN = none).</summary>
+    public (double X, double Z) LastWarningJump { get; private set; } = (double.NaN, double.NaN);
+
+    WarningColumn Warnings => WarningColumn.Find(_hud);
+
+    /// <summary>A game started (BindGameWindows): the column starts empty and listens to this session.</summary>
+    void BindWarnings44()
+    {
+        if (_warnActions != null) _warnActions.EventReceived -= OnWarningEvent;
+        _warnActions = null;
+        _warnReasons.Clear();
+        _warnHits.Clear();
+        LastWarningJump = (double.NaN, double.NaN);
+        var column = WarningColumn.Ensure(_hud);
+        column.Log.Clear();
+        column.Allowed = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
+        column.Jump = JumpToWarning;
+        var digits = DigitKeyHint.Ensure(_hud);
+        DigitKeyHint.Probe = () => DigitKeyRules.Decide(HeroUnderground, _caveFirstPerson != null && IsInstanceValid(_caveFirstPerson) && _caveFirstPerson.Active,
+            _hud?.Build.IsOpen == true);
+        digits.Shown = () => _state == State.Playing && _session != null && !_overlay.IsOpen && _world?.Player != null;
+        digits.Menu = () => _hud.Build;
+        digits.MenuRect = () => _hud.Build.PanelRect;
+        digits.Hotbar = () => _hud.GetNodeOrNull<GearHotbar>("GearHotbar");
+        digits.Groups = () => _world?.Units?.GroupNumbers;
+        if (_session?.Actions == null) return;
+        _warnActions = _session.Actions;
+        _warnActions.EventReceived += OnWarningEvent;
+    }
+
+    /// <summary>Adds a warning with the test clock and the in-game time.</summary>
+    WarningEntry AddWarning(string kind, string text, double x, double z, long unit = 0, double merge = WarningLog.MergeSeconds) =>
+        Warnings?.Log.Add(kind, text, TestClock, x, z, unit, _session?.Clock?.ClockText ?? "", merge);
+
+    void OnWarningEvent(GameEvent e)
+    {
+        if (_session == null || Warnings == null) return;
+        int team = VillageRules.LocalTeam;
+        switch (e)
+        {
+            case RaidWarningEvent r when r.Seconds > 0:
+                AddWarning(WarningRules.KindRaid, WarningRules.TextRaid(r.Wind, r.Size), r.X, r.Z, merge: 600);
+                break;
+            case BuildingHitEvent h when _session.Buildings.Get(h.Building) is { } b && b.Team == team:
+            {
+                string name = BuildingDatabase.Get(b.Def)?.Name ?? "Gebäude";
+                if (h.Destroyed) AddWarning(WarningRules.KindDestroyed, WarningRules.TextDestroyed(name), h.X, h.Z);
+                else if (!_warnHits.TryGetValue(b.Id, out double last) || TestClock - last > WarningLog.MergeSeconds)
+                {
+                    _warnHits[b.Id] = TestClock; // one line per building and half minute, not one per blow
+                    AddWarning(WarningRules.KindAttack, WarningRules.TextAttacked(name), h.X, h.Z);
+                }
+                break;
+            }
+            case CombatHitEvent c when c.Killed && c.Target != 0 && _session.Units.Get(c.Target) is { } u && u.Team == team:
+                AddWarning(WarningRules.KindFallen, WarningRules.TextFallen(MilitaryRules.IsSoldier(u) ? "Soldat" : "Arbeiter"), c.X, c.Z);
+                break;
+        }
+    }
+
+    /// <summary>Every frame in game (Main._Process): once a second the own workers' wait reasons.</summary>
+    void TickWarnings44()
+    {
+        if (_state != State.Playing || _session == null || Warnings == null) return;
+        if (TestClock - _warnScan < 1.0 && TestClock >= _warnScan) return;
+        _warnScan = TestClock;
+        int team = VillageRules.LocalTeam;
+        var seen = new HashSet<long>();
+        foreach (var u in _session.Units.All)
+        {
+            if (u.Team != team || MilitaryRules.IsSoldier(u)) continue;
+            seen.Add(u.Id);
+            string reason = WarningRules.ForWaitReason(u.WaitReason) is { } w ? w.Text : null;
+            _warnReasons.TryGetValue(u.Id, out string before);
+            if (reason == before) continue;
+            if (reason == null) _warnReasons.Remove(u.Id);
+            else
+            {
+                _warnReasons[u.Id] = reason;
+                var (kind, text) = WarningRules.ForWaitReason(u.WaitReason).Value;
+                AddWarning(kind, text, u.X, u.Z, u.Id, WarningRules.WorkerMergeSeconds);
+            }
+        }
+        if (_warnReasons.Count > seen.Count)
+            foreach (long id in new List<long>(_warnReasons.Keys)) if (!seen.Contains(id)) _warnReasons.Remove(id);
+    }
+
+    /// <summary>A click on a warning: the camera pans to its place (following the unit while it exists).</summary>
+    void JumpToWarning(WarningEntry e)
+    {
+        if (e == null || !e.HasPlace || _world?.Rig == null || HeroUnderground) return;
+        var view = _world;
+        double x = e.X, z = e.Z;
+        long unit = e.Unit;
+        LastWarningJump = (x, z);
+        view.Rig.LookAway(() =>
+        {
+            if (unit != 0 && _session?.Units.Get(unit) is { } u) { x = u.X; z = u.Z; }
+            return new Vector3((float)(x - view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(view.Generator, x, z), 0f), (float)(z - view.OriginZ));
+        });
+    }
+}

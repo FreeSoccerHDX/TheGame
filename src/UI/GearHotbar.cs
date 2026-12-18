@@ -25,8 +25,6 @@ public partial class GearHotbar : Control
     float _swing;
     int _selected;
 
-    /// <summary>True while the hotbar takes the keys 1–4 (first person; UnitControlTroops leaves them alone).</summary>
-    public static bool TakesNumberKeys { get; private set; }
     /// <summary>The selected gear slot (0..3).</summary>
     public int Selected => _selected;
     /// <summary>The item held in the first-person hand ("" = nothing) (tests).</summary>
@@ -75,7 +73,6 @@ public partial class GearHotbar : Control
     public override void _Process(double delta)
     {
         bool on = _session?.Inventory != null && FirstPerson?.Active == true && _world.Player != null && !_world.Player.Downed;
-        TakesNumberKeys = on;
         if (on != Visible)
         {
             Visible = on;
@@ -174,7 +171,7 @@ public partial class GearHotbar : Control
         {
             var key = k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode;
             if (AbilityHasKey(key)) return; // 0.40: HeroBar uses the ability (before, the hotbar swallowed keys 1 and 2 in caves)
-            if (key >= Key.Key1 && key <= Key.Key4)
+            if (key >= Key.Key1 && key <= Key.Key4 && DigitKeyHint.Mode == DigitKeyMode.Weapons) // 0.44: one rule for 1–9 (DigitKeyRules)
             {
                 Select((int)(key - Key.Key1));
                 GetViewport().SetInputAsHandled();
@@ -220,7 +217,6 @@ public partial class GearHotbar : Control
 
     public override void _ExitTree()
     {
-        TakesNumberKeys = false;
         DropHand();
     }
 }

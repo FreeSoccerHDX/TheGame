@@ -568,6 +568,7 @@ public partial class Main : Node
         BindPings(); // 0.42 signals to the clan: key, wheel, markers, map, minimap, sound, chat (MainPings.cs)
         BindWindows36(); // 0.36 items to the selected worker from the inventory (MainWindows36.cs)
         BindHud42(); // 0.42 the idle worker button in the top bar (MainHud42.cs)
+        BindWarnings44(); // 0.44 warning column and the number key rule (MainWarnings44.cs)
         BindBoats(); // 0.40 ships (MainBoats.cs)
         BindPortals(); // 0.37 portal window, preview check, trips (MainPortals.cs)
     }
@@ -1073,6 +1074,7 @@ public partial class Main : Node
                 var me = _world.Player;
                 if (_authority != null && me != null) _authority.UpdatePosition(NetConst.HostNetId, me.WorldX, me.WorldZ, me.Swimming);
                 TickCameraFocus(delta); // 0.37: camera point for the near simulation and the unit interest (MainCameraFocus.cs)
+                TickWarnings44(); // 0.44 warning column: workers without a way, full store, hunger (MainWarnings44.cs)
                 for (int i = 0; i < ticks; i++)
                 {
                     if (_save != null)
@@ -1767,6 +1769,7 @@ public partial class Main : Node
         ("cavefp", TourCaveFirstPerson), // 0.31/0.34 caves: always first person, no map, compass without target, cave minimap (TourCaves34.cs)
         ("texts43", TourTexts43), // 0.43 key texts: loading tips, wiki, troop texts follow the bindings ({key:…}), Umschalt (TourTexts43.cs)
         ("pings42", TourPings42), // 0.42 signals: key Q, wheel, markers, edge arrows, map, minimap, chat, 8 s, spam, clan only (TourPings42.cs)
+        ("warn44", TourWarn44), ("digits44", TourDigits44), // 0.44 warning column: line, history, jump; number keys in three situations (TourWarn44.cs)
         ("cavegate42", TourCaveGate42), // 0.42 into and out of a cave by standing in the mouth or exit; the mouse in first person after an event (TourPings42.cs)
         ("caves38", TourCaves38), // 0.38 real caves: ceiling, uneven walls, flat floor, decoration, walk to the boss without sticking (TourCaves38.cs)
         ("cavefight40", TourCaveFight40), // 0.40 cave water without sun, aiming at the whole troll, abilities, telegraphs, steps, meal buff (TourCaveFight40.cs)

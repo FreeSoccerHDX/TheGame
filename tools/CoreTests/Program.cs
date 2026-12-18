@@ -48,6 +48,7 @@ public static class Program
         ModManagerTests.Register(Add); // 0.18: mod manager, dependencies, data check
         AssetPackTests.Register(Add); // 0.18: asset packs (stage 45)
         WorldTimeTests.Register(Add);
+        Warn44Tests.Register(Add); // 0.44 (agent D): warning column, number key rule
         SeasonTests.Register(Add); // 0.19: seasons and weather level 2
         LevelTests.Register(Add);
         MachineTests.Register(Add);
