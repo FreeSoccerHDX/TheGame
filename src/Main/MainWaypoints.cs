@@ -74,7 +74,7 @@ public partial class Main
 
     /// <summary>Local guess of the server's rule (the server decides): owner, or a shared one of the own team.</summary>
     bool CanEditWaypoint(Waypoint w) =>
-        w != null && (w.Owner == GameSettings.Current.PlayerId || (w.Share != WaypointShare.Me && w.Team == VillageRules.LocalTeam));
+        w != null && (w.Owner == GameSettings.Current.MyId || (w.Share != WaypointShare.Me && w.Team == VillageRules.LocalTeam));
 
     /// <summary>Using a built marker post opens its waypoint (Main.OpenBuildingWindow).</summary>
     void OpenWaypointOfBuilding(long buildingId)
@@ -119,7 +119,7 @@ public partial class Main
     {
         if (store == null || store.Count == 0) return;
         var font = ThemeDB.FallbackFont;
-        string me = GameSettings.Current.PlayerId;
+        string me = GameSettings.Current.MyId;
         float r = c.Compact ? 6f : 9f;
         foreach (var w in store.All.OrderBy(w => w.Id))
         {

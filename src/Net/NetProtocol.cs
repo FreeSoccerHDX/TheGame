@@ -45,8 +45,10 @@ public sealed record WorldInfo(string Name, int Seed, string SeedText, int Width
 public sealed record NetPlayerState(double X, double Z, float Facing, List<SlotData> Inventory, PlayerVitals Vitals = null, List<SlotData> Gear = null); // 0.34: Gear = weapon and tool slots
 
 /// <summary>Client → server, first message after connecting.</summary>
+/// <param name="PlayerId">The id the player had on this server (public; the server only trusts it together with the key).</param>
+/// <param name="Key">0.43: the player's secret key for this server (ClientSecrets; the server keeps only a hash, PlayerIdentities).</param>
 /// <param name="Password">0.19: join password of the server (null = none given).</param>
-public sealed record HelloMsg(int ProtocolVersion, string GameVersion, string PlayerId, string Name, string Password = null) : NetMessage;
+public sealed record HelloMsg(int ProtocolVersion, string GameVersion, string PlayerId, string Key, string Name, string Password = null) : NetMessage;
 
 /// <summary>
 /// Server → client: accepted. <paramref name="Players"/> includes the joining player (ordered by join
@@ -305,6 +307,7 @@ public static class NetRules
             return new RejectMsg(RejectReason.Version,
                 $"Andere Spielversion: Der Server hat {serverGameVersion} (Protokoll {NetConst.ProtocolVersion}), du hast {hello.GameVersion} (Protokoll {hello.ProtocolVersion}).");
         if (!IsValidPlayerId(hello.PlayerId)) return new RejectMsg(RejectReason.BadPlayerId, "Ungültige Spieler-Id.");
+        if (!PlayerIdentities.IsValidKey(hello.Key)) return new RejectMsg(RejectReason.BadPlayerId, "Ungültiger Spieler-Schlüssel."); // 0.43
         string name = CleanName(hello.Name);
         if (name.Length == 0) return new RejectMsg(RejectReason.NoName, "Bitte einen Spielernamen eingeben.");
         if (connected.Count >= maxPlayers) return new RejectMsg(RejectReason.Full, $"Der Server ist voll ({connected.Count} von {maxPlayers} Spielern).");

@@ -166,7 +166,7 @@ public partial class WaypointListWindow : Control
     {
         _dirty = false;
         var hero = HeroPosition?.Invoke() ?? (0, 0);
-        Entries = WaypointListRules.Entries(_store?.All, hero.X, hero.Z, Core.GameSettings.Current.PlayerId, CanEdit);
+        Entries = WaypointListRules.Entries(_store?.All, hero.X, hero.Z, Core.GameSettings.Current.MyId, CanEdit);
         long target = Target?.Invoke() ?? 0;
         while (_rowPool.Count < Entries.Count) _rowPool.Add(MakeRow());
         for (int i = 0; i < _rowPool.Count; i++)

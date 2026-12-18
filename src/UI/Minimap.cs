@@ -464,7 +464,7 @@ public partial class Minimap : Control
         if (WaypointsOn?.Invoke() == false) return;
         var store = Waypoints?.Invoke();
         if (store == null || store.Count == 0) return;
-        string me = GameSettings.Current.PlayerId;
+        string me = GameSettings.Current.MyId;
         long target = Target?.Invoke() ?? 0;
         Waypoint targetWp = null;
         foreach (var w in store.All)

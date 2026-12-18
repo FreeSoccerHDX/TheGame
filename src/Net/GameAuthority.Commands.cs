@@ -249,7 +249,7 @@ public sealed partial class GameAuthority
         if (Admin == null) return ("Rechte stehen in server.json – ohne Server-Konfiguration (Einzelspieler) gibt es keine.", true);
         if (t.Count < 3) return ($"/{cmd} <Spieler> <Recht|@Gruppe>", true);
         var (target, problem) = AdminCommands.FindPlayer(players, t[1]);
-        string id = target?.PlayerId ?? (NetRules.IsValidPlayerId(t[1]) ? t[1] : null);
+        string id = target?.PlayerId ?? Admin.OfflineId(t[1]); // 0.43: offline also by the name of an earlier join
         if (string.IsNullOrEmpty(id)) return (problem, true);
         string who = target?.Name ?? id;
         string what = t[2].Trim();
