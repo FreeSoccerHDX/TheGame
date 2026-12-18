@@ -38,11 +38,7 @@ public partial class Main
     /// <summary>Main loop (Playing/Paused): the speed of this frame; forces 1× when a guest is connected.</summary>
     int TickSpeed44()
     {
-        if (!ReferenceEquals(_speedFor, _save)) // another world: 1× again
-        {
-            _speedFor = _save;
-            _speedWanted = _speedBeforePause = 1;
-        }
+        SpeedWorld44();
         int others = SpeedOthers;
         if (others > 0 && _speedWanted != 1)
         {
@@ -58,6 +54,14 @@ public partial class Main
             _speedBar.Show(_speedNow, GameSpeedMayChange, SpeedOption && SpeedRunsWorld && !_overlay.IsOpen);
         }
         return _speedNow;
+    }
+
+    /// <summary>Another world: 1× again.</summary>
+    void SpeedWorld44()
+    {
+        if (ReferenceEquals(_speedFor, _save)) return;
+        _speedFor = _save;
+        _speedWanted = _speedBeforePause = 1;
     }
 
     GameSpeedBar BindSpeedBar44()
@@ -78,6 +82,7 @@ public partial class Main
     public bool SetGameSpeed(int speed)
     {
         speed = GameSpeedRules.Clamp(speed);
+        SpeedWorld44();
         if (!GameSpeedMayChange)
         {
             if (speed != 1) _hud?.Feed.Message(!SpeedOption ? GameSpeedRules.TextOff : GameSpeedRules.TextOnlyAlone, true);

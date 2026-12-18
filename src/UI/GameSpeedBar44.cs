@@ -41,9 +41,14 @@ public partial class GameSpeedBar : PanelContainer
         for (int i = 0; i < _buttons.Length; i++)
         {
             int step = GameSpeedRules.Steps[i];
-            var b = new Button { Name = "Speed" + step, Text = step == 0 ? "‖" : GameSpeedRules.Label(step), FocusMode = FocusModeEnum.None, Flat = true, ToggleMode = true };
+            var b = new Button { Name = "Speed" + step, Text = step == 0 ? "‖" : GameSpeedRules.Label(step), FocusMode = FocusModeEnum.None, ToggleMode = true };
             b.CustomMinimumSize = new Vector2(27, 22);
             b.AddThemeFontSizeOverride("font_size", 12);
+            b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent, 5, null, 0, 6, 2)); // the current step
+            b.AddThemeColorOverride("font_pressed_color", UiTheme.Text);
+            foreach (var s in new[] { "normal", "disabled", "focus" }) b.AddThemeStyleboxOverride(s, new StyleBoxEmpty());
+            b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.PanelLight, 5, null, 0, 6, 2));
+            b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(UiTheme.AccentHover, 5, null, 0, 6, 2));
             b.Pressed += () => Chosen?.Invoke(step);
             row.AddChild(b);
             _buttons[i] = b;
@@ -76,7 +81,7 @@ public partial class GameSpeedBar : PanelContainer
             }
         }
         if (Beside?.Invoke() is { } clock && clock.Size.X > 0)
-            Position = new Vector2(clock.Position.X, clock.End.Y + 4); // below the clock, at its left edge (the minimap is further right)
+            Position = new Vector2(clock.Position.X - Size.X - 4, clock.End.Y + 4); // under the top bar, left of the minimap
         else Position = new Vector2(GetParentAreaSize().X - Size.X - 240, 46);
     }
 
