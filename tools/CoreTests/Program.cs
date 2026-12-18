@@ -99,6 +99,7 @@ public static class Program
         WorldEventTests.Register(Add); // 0.17: events and chains
         EventTexts42Tests.Register(Add); // 0.42: no {placeholder} in event texts
         WikiTests.Register(Add); // 0.42: help wiki
+        KeyText43Tests.Register(Add); // 0.43: {key:action} placeholders, no fixed keys in texts
         IntelligenceTests.Register(Add); // 0.17: worker intelligence levels 3-4, rules, squads, rule alarm
         ScriptTests.Register(Add); // 0.18: script mods (sandbox, hooks, API)
         LoadBenchTests.Register(Add); // 0.19: load test, building index, separation, job board backlog (stage 47)

@@ -15,6 +15,7 @@ public partial class UnitStanceGroup : HBoxContainer
 {
     readonly Button[] _stances = new Button[MilitaryRules.Stances.Length];
     readonly Button _hold, _patrol;
+    string _keys;
 
     /// <summary>A stance button was pressed.</summary>
     public event Action<TroopStance> StanceRequested;
@@ -37,7 +38,7 @@ public partial class UnitStanceGroup : HBoxContainer
         MouseFilter = MouseFilterEnum.Ignore;
         var title = UiTheme.Label("Haltung:", 12, UiTheme.AccentHover, bold: true);
         title.MouseFilter = MouseFilterEnum.Pass;
-        title.TooltipText = "Wie die ausgewählten Soldaten von selbst handeln,\nwenn sie keinen Befehl ausführen. Taste V wechselt reihum.";
+        title.TooltipText = KeyText.Resolve("Wie die ausgewählten Soldaten von selbst handeln,\nwenn sie keinen Befehl ausführen. Taste {key:troop_stance} wechselt reihum.");
         AddChild(title);
         for (int i = 0; i < _stances.Length; i++)
         {
@@ -51,13 +52,13 @@ public partial class UnitStanceGroup : HBoxContainer
             _stances[i] = b;
         }
         AddChild(new VSeparator { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(8, 0) });
-        _hold = Make("Stellung halten (G)", "Hold", MilitaryRules.HoldTip);
+        _hold = Make(KeyText.Resolve("Stellung halten ({key:troop_hold})"), "Hold", MilitaryRules.HoldTip);
         _hold.Pressed += () =>
         {
             HoldRequested?.Invoke(_hold.ButtonPressed);
             AudioManager.Play(Sfx.UiClick);
         };
-        _patrol = Make("Patrouille (T)", "Patrol", MilitaryRules.PatrolTip);
+        _patrol = Make(KeyText.Resolve("Patrouille ({key:troop_patrol})"), "Patrol", MilitaryRules.PatrolTip);
         _patrol.ToggleMode = false;
         _patrol.Pressed += () =>
         {
@@ -85,7 +86,21 @@ public partial class UnitStanceGroup : HBoxContainer
             _stances[i].SetPressedNoSignal(stance == MilitaryRules.Stances[i]);
         _hold.SetPressedNoSignal(holding == true);
         _patrol.Disabled = placing;
+        RefreshKeys();
         StateText = "Haltung: " + (stance is { } s ? MilitaryRules.StanceName(s) : "gemischt")
                     + (holding == true ? " · Stellung halten" : holding == null ? " · Stellung teils gehalten" : "");
+    }
+
+    /// <summary>0.43: button texts and tooltips follow rebound keys ("{key:…}").</summary>
+    void RefreshKeys()
+    {
+        string keys = KeyText.Resolve("{key:troop_hold}|{key:troop_patrol}|{key:troop_stance}|{key:select}|{key:command}");
+        if (keys == _keys) return; // unchanged bindings (called with every panel refresh)
+        _keys = keys;
+        _hold.Text = KeyText.Resolve("Stellung halten ({key:troop_hold})");
+        _hold.TooltipText = MilitaryRules.HoldTip;
+        _patrol.Text = KeyText.Resolve("Patrouille ({key:troop_patrol})");
+        _patrol.TooltipText = MilitaryRules.PatrolTip;
+        for (int i = 0; i < _stances.Length; i++) _stances[i].TooltipText = MilitaryRules.StanceTip(MilitaryRules.Stances[i]);
     }
 }

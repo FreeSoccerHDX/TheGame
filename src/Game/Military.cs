@@ -393,16 +393,17 @@ public static class MilitaryRules
     };
 
     /// <summary>0.34: the tooltip of a stance button (several lines).</summary>
-    public static string StanceTip(TroopStance s) => StanceOf((byte)s) switch
+    /// 0.43: the keys come from the bindings ("{key:…}", <see cref="KeyText"/>).
+    public static string StanceTip(TroopStance s) => KeyText.Resolve(StanceOf((byte)s) switch
     {
-        TroopStance.Defend => "Verteidigen\nGreift nur an, wer ihn selbst angreift,\nund kehrt danach auf seinen Posten zurück.\nTaste V wechselt die Haltung.",
-        TroopStance.Flee => "Fliehen\nKämpft nie: Wird er angegriffen, läuft er ein Stück weg\nund bleibt dort stehen (auf Patrouille läuft er danach weiter).\nGut für Späher und verletzte Truppen.\nTaste V wechselt die Haltung.",
-        TroopStance.StandFast => "Standhaft\nTut nichts und bleibt, wo er ist –\nkein Angriff, kein Weglaufen, auch nicht unter Beschuss.\nTaste V wechselt die Haltung.",
-        _ => "Angreifen (Standard)\nGreift Gegner in seiner Nähe von selbst an\nund verfolgt sie ein Stück.\nTaste V wechselt die Haltung.",
-    };
+        TroopStance.Defend => "Verteidigen\nGreift nur an, wer ihn selbst angreift,\nund kehrt danach auf seinen Posten zurück.\nTaste {key:troop_stance} wechselt die Haltung.",
+        TroopStance.Flee => "Fliehen\nKämpft nie: Wird er angegriffen, läuft er ein Stück weg\nund bleibt dort stehen (auf Patrouille läuft er danach weiter).\nGut für Späher und verletzte Truppen.\nTaste {key:troop_stance} wechselt die Haltung.",
+        TroopStance.StandFast => "Standhaft\nTut nichts und bleibt, wo er ist –\nkein Angriff, kein Weglaufen, auch nicht unter Beschuss.\nTaste {key:troop_stance} wechselt die Haltung.",
+        _ => "Angreifen (Standard)\nGreift Gegner in seiner Nähe von selbst an\nund verfolgt sie ein Stück.\nTaste {key:troop_stance} wechselt die Haltung.",
+    });
 
-    public const string HoldTip = "Stellung halten (Taste G)\nDer Soldat verlässt seinen Platz nicht mehr:\nEr kämpft nur mit dem, was er von dort erreicht\n(Bogenschützen schießen so weit wie immer).\nNochmal G oder ein Klick hebt es auf.";
-    public const string PatrolTip ="Patrouille (Taste T)\nDanach mit Linksklick die Wegpunkte setzen,\nRechtsklick oder Enter beendet die Eingabe.\nDie Soldaten laufen die Punkte im Kreis ab\nund kämpfen nach ihrer Haltung. Esc bricht ab.";
+    public static string HoldTip => KeyText.Resolve("Stellung halten (Taste {key:troop_hold})\nDer Soldat verlässt seinen Platz nicht mehr:\nEr kämpft nur mit dem, was er von dort erreicht\n(Bogenschützen schießen so weit wie immer).\nNochmal {key:troop_hold} oder ein Klick hebt es auf.");
+    public static string PatrolTip => KeyText.Resolve("Patrouille (Taste {key:troop_patrol})\nDanach mit {key:select} die Wegpunkte setzen,\n{key:command} oder Enter beendet die Eingabe.\nDie Soldaten laufen die Punkte im Kreis ab\nund kämpfen nach ihrer Haltung. Esc bricht ab.");
 
     /// <summary>0.34: may this unit garrison a tower (only Bogenschützen – workers have no bow)?</summary>
     public static bool CanGarrison(Unit u) => u != null && Get(u.Kind) is { Ranged: true, Siege: false, Mounted: false };

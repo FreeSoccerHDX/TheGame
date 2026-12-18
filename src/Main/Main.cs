@@ -1754,6 +1754,7 @@ public partial class Main : Node
         ("cavemouth", TourCaveMouth), // 0.31 cave mouths in the cliff, path free (TourPlaytest31.cs)
         ("world42", TourWorld42), // 0.42 wolf tail fixed to the body without shaking, mine tunnel floor at the yard's ground (TourWorld42.cs)
         ("cavefp", TourCaveFirstPerson), // 0.31/0.34 caves: always first person, no map, compass without target, cave minimap (TourCaves34.cs)
+        ("texts43", TourTexts43), // 0.43 key texts: loading tips, wiki, troop texts follow the bindings ({key:…}), Umschalt (TourTexts43.cs)
         ("pings42", TourPings42), // 0.42 signals: key Q, wheel, markers, edge arrows, map, minimap, chat, 8 s, spam, clan only (TourPings42.cs)
         ("cavegate42", TourCaveGate42), // 0.42 into and out of a cave by standing in the mouth or exit; the mouse in first person after an event (TourPings42.cs)
         ("caves38", TourCaves38), // 0.38 real caves: ceiling, uneven walls, flat floor, decoration, walk to the boss without sticking (TourCaves38.cs)

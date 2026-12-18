@@ -11,25 +11,31 @@ public partial class LoadingScreen : Control
     readonly Label _tip;
     Tween _fade;
 
-    static readonly string[] Tips =
+    /// <summary>0.43: the loading tips; "{key:action}" becomes the current binding (KeyText).</summary>
+    public static readonly string[] Tips =
     {
-        "Tipp: Mit Q und E drehst du die Kamera, mit R und F neigst du sie.",
+        "Tipp: Halte die mittlere Maustaste gedrückt, um die Kamera zu drehen und zu neigen. Eigene Tasten dafür legst du unter „Optionen“ → Tastenbelegung fest.",
         "Tipp: Das Mausrad zoomt zwischen Nahansicht und Übersicht.",
-        "Tipp: Halte die mittlere Maustaste gedrückt, um Kamera zu drehen und zu neigen.",
         "Tipp: Gleicher Seed, gleiche Welt – teile den Seed mit Freunden.",
-        "Tipp: Mit Shift rennt deine Figur, im tiefen Wasser schwimmt sie.",
-        "Tipp: V wechselt zwischen Direktsteuerung (WASD, Blick zur Maus) und Zielklick.",
-        "Tipp: Links wählt aus und öffnet, rechts gibt den Befehl – an deine ausgewählten Leute, sonst an deinen Helden.",
-        "Tipp: Rechtsklick auf Baum, Felsen, Beutel, Baustelle oder Gegner: hinlaufen und loslegen. Auf freiem Boden läuft der Held; halte die Taste, und er folgt dem Zeiger.",
+        "Tipp: Mit {key:move_sprint} rennt deine Figur, im tiefen Wasser schwimmt sie.",
+        "Tipp: {key:troop_stance} wechselt die Haltung deiner ausgewählten Soldaten: Angreifen, Verteidigen, Fliehen oder Standhaft.",
+        "Tipp: {key:select} wählt aus und öffnet, {key:command} gibt den Befehl – an deine ausgewählten Leute, sonst an deinen Helden.",
+        "Tipp: {key:command} auf Baum, Felsen, Beutel, Baustelle oder Gegner: hinlaufen und loslegen. Auf freiem Boden läuft der Held; halte die Taste, und er folgt dem Zeiger.",
+        "Tipp: {key:attack_nearest} lässt deinen Helden den nächsten Gegner angreifen.",
         "Tipp: Doppelklick auf einen Arbeiter oder Soldaten wählt alle dieser Art auf dem Bildschirm, Umschalt fügt weitere hinzu.",
-        "Tipp: In Höhlen läufst du nur mit den Bewegungstasten. Beutel, Truhe und Ausgang benutzt du mit Linksklick, wenn du nah genug bist.",
+        "Tipp: In Höhlen läufst du nur mit den Bewegungstasten. Beutel, Truhe und Ausgang benutzt du mit {key:select}, wenn du nah genug bist.",
         "Tipp: Bäume fällst du mit einer Axt, Felsen baust du mit einer Spitzhacke ab. Gefällte Bäume wachsen nur langsam von selbst nach – ein Förster pflanzt Setzlinge schneller nach.",
         "Tipp: Tastenbelegung, Lautstärke und Grafik stellst du unter „Optionen“ im Pausen- oder Hauptmenü ein.",
         "Tipp: Am Anfang tun Arbeiter nur, was du befiehlst. Die Forschung „Arbeiter: Wiederholen“ im Dorfzentrum macht sie selbstständiger.",
         "Tipp: Ist der Ausgang eines Betriebs voll, steht er still. Öffne ihn und drücke „Träger schicken“ – ab Arbeiter-Stufe 2 holen Träger die Ware selbst.",
         "Tipp: Schickst du einen Arbeiter in ein Gebäude wie Mühle oder Mine, bleibt er dort und arbeitet, solange es etwas zu tun gibt.",
-        "Tipp: I öffnet das Inventar. Ziehe einen Stapel aus dem Fenster, um ihn abzulegen; Rechtsklick teilt einen Stapel.",
+        "Tipp: {key:toggle_inventory} öffnet das Inventar. Ziehe einen Stapel aus dem Fenster, um ihn abzulegen; Rechtsklick teilt einen Stapel.",
+        "Tipp: Mit {key:ping} setzt du ein Signal für deinen Clan an der Maus; hältst du die Taste, wählst du die Art im Auswahlrad.",
+        "Tipp: {key:toggle_help} öffnet die Hilfe mit allen Tasten, Gebäuden und Abläufen.",
     };
+
+    /// <summary>All tips as shown (keys resolved; tests).</summary>
+    public static string[] ShownTips() => System.Array.ConvertAll(Tips, Gnomeworks.Game.KeyText.Resolve);
 
     public LoadingScreen()
     {
@@ -77,7 +83,7 @@ public partial class LoadingScreen : Control
         SetWorld(worldName, detail);
         _bar.Value = 0;
         _status.Text = status;
-        _tip.Text = Tips[GD.Randi() % Tips.Length];
+        _tip.Text = Gnomeworks.Game.KeyText.Resolve(Tips[GD.Randi() % Tips.Length]);
     }
 
     public void SetProgress(float value, string status)

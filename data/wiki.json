@@ -36,7 +36,7 @@
       "title": "Held",
       "category": "grundlagen",
       "aliases": ["Helden"],
-      "text": "Deine Spielfigur. Er läuft per Rechtsklick oder mit WASD, fällt Bäume, baut Felsen ab, baut mit und kämpft. Besiegt steht er nach kurzer Zeit am Dorfzentrum wieder auf.\n\nMit Erfahrung steigt er auf und bekommt Skillpunkte; Ausrüstung und Runen machen ihn stärker. E öffnet Inventar und Heldenteil.",
+      "text": "Deine Spielfigur. Er läuft per {key:command} oder mit {key:move}, fällt Bäume, baut Felsen ab, baut mit und kämpft. Besiegt steht er nach kurzer Zeit am Dorfzentrum wieder auf.\n\nMit Erfahrung steigt er auf und bekommt Skillpunkte; Ausrüstung und Runen machen ihn stärker. {key:toggle_inventory} öffnet Inventar und Heldenteil.",
       "see": ["wiki.runes", "wiki.mouse"],
     },
     {
@@ -107,21 +107,21 @@
       "title": "Tasten",
       "category": "steuerung",
       "aliases": ["Tastenbelegung"],
-      "text": "Änderbar unter Optionen → Tastenbelegung.\n\n- WASD laufen, Umschalt rennen, Leertaste springen\n- E Inventar, C Herstellen, B Bauen, Entf Abreißen\n- M Karte, N Minikarte, L Wegpunkte\n- H Kamera zum Helden, Z freie Kamera\n- . nächster untätiger Arbeiter, , nächster Bewohner\n- T/G/V Soldaten: Patrouille, Stellung, Haltung\n- P Clans, Enter Chat, Tab Spielerliste\n- F1 diese Hilfe, F2 Debug, Esc Menü",
+      "text": "Änderbar unter Optionen → Tastenbelegung; hier stehen immer deine aktuellen Tasten.\n\n- {key:move} laufen, {key:move_sprint} rennen, {key:jump} springen\n- {key:select} auswählen und öffnen, {key:command} Befehl geben\n- {key:toggle_inventory} Inventar, {key:toggle_crafting} Herstellen, {key:toggle_build} Bauen, {key:build_rotate} Gebäude drehen, {key:toggle_demolish} Abreißen\n- {key:toggle_map} Karte, {key:toggle_minimap} Minikarte, {key:toggle_waypoint_list} Wegpunkte\n- {key:cam_to_hero} Kamera zum Helden, {key:cam_free} freie Kamera, mittlere Maustaste drehen und neigen\n- {key:select_idle_workers} nächster untätiger Arbeiter, {key:select_next_villager} nächster Bewohner\n- {key:attack_nearest} nächsten Gegner angreifen, {key:ability_1}/{key:ability_2} Fähigkeiten des Helden\n- {key:troop_patrol}/{key:troop_hold}/{key:troop_stance} Soldaten: Patrouille, Stellung, Haltung; Strg+1–9 Gruppe speichern, 1–9 wählen\n- {key:ping} Signal an den Clan (halten: Auswahlrad)\n- {key:toggle_diplomacy} Clans, {key:chat} Chat, {key:show_players} Spielerliste\n- {key:toggle_help} diese Hilfe, {key:toggle_debug} Debug, Esc Menü",
     },
     {
       "id": "wiki.camera",
       "title": "Kamera",
       "category": "steuerung",
       "aliases": ["freie Kamera", "Freie Kamera"],
-      "text": "Mausrad zoomt, mittlere Maustaste gedrückt dreht und neigt. Ein Klick auf den Kompass dreht um 90°.\n\n**Freie Kamera (Z):** WASD bewegt die Kamera statt des Helden. Z oder H bringt sie zurück.",
+      "text": "Mausrad zoomt, mittlere Maustaste gedrückt dreht und neigt. Ein Klick auf den Kompass dreht um 90°.\n\n**Freie Kamera ({key:cam_free}):** {key:move} bewegt die Kamera statt des Helden. {key:cam_free} oder {key:cam_to_hero} bringt sie zurück.",
     },
     {
       "id": "wiki.build",
       "title": "Bauen",
       "category": "steuerung",
       "aliases": ["Baumenü", "Baustelle", "Baustellen"],
-      "text": "B öffnet das Baumenü. R dreht, Linksklick setzt die Baustelle, mit Umschalt baust du mehrere hintereinander, Rechtsklick beendet.\n\nDie Kosten kommen aus dem Dorflager, den Rest aus dem Inventar. Held und freie Arbeiter bauen die Baustelle fertig. Palisaden, Mauern und Wege zieht man als Linie.",
+      "text": "{key:toggle_build} öffnet das Baumenü. {key:build_rotate} dreht, {key:select} setzt die Baustelle, mit Umschalt baust du mehrere hintereinander, {key:command} beendet.\n\nDie Kosten kommen aus dem Dorflager, den Rest aus dem Inventar. Held und freie Arbeiter bauen die Baustelle fertig. Palisaden, Mauern und Wege zieht man als Linie.",
       "see": ["wiki.demolish", "wiki.ages"],
     },
     {
@@ -135,7 +135,7 @@
       "title": "Karte und Minikarte",
       "category": "steuerung",
       "aliases": ["Karte", "Minikarte"],
-      "text": "M öffnet die Karte mit Ebenen (Biome, Erz, Höhlen, Gebäude …). Mausrad zoomt, Ziehen verschiebt. Die Minikarte oben rechts blendest du mit N aus. Unter Tage gibt es keine Karte.",
+      "text": "{key:toggle_map} öffnet die Karte mit Ebenen (Biome, Erz, Höhlen, Gebäude …). Mausrad zoomt, Ziehen verschiebt. Die Minikarte oben rechts blendest du mit {key:toggle_minimap} aus. Unter Tage gibt es keine Karte.",
       "see": ["wiki.waypoints"],
     },
     {
@@ -219,7 +219,7 @@
       "id": "wiki.idle",
       "title": "Untätige Arbeiter",
       "category": "arbeiter",
-      "text": "Taste . oder der Knopf „Untätige Arbeiter“ wählt den nächsten und schwenkt die Kamera hin. Häufige Gründe: Lager voll, kein Werkzeug, kein Weg, Stufe 0 ohne Befehl.",
+      "text": "Taste {key:select_idle_workers} oder der Knopf „Untätige Arbeiter“ wählt den nächsten und schwenkt die Kamera hin. Häufige Gründe: Lager voll, kein Werkzeug, kein Weg, Stufe 0 ohne Befehl.",
     },
     {
       "id": "wiki.tools",
@@ -259,7 +259,7 @@
       "title": "Soldaten",
       "category": "kampf",
       "aliases": ["Truppen", "Militär"],
-      "text": "Kaserne, Schießstand und Stall bilden aus; jede Ausbildung kostet eine Waffe aus dem Dorflager und Nahrung als Unterhalt. Geforscht wird in der Kriegsakademie.\n\n- Rechtsklick: bewegen oder angreifen\n- T Patrouille, G Stellung halten, V Haltung\n- Strg+1–9 Gruppe speichern, 1–9 wählen",
+      "text": "Kaserne, Schießstand und Stall bilden aus; jede Ausbildung kostet eine Waffe aus dem Dorflager und Nahrung als Unterhalt. Geforscht wird in der Kriegsakademie.\n\n- {key:command}: bewegen oder angreifen\n- {key:troop_patrol} Patrouille, {key:troop_hold} Stellung halten, {key:troop_stance} Haltung\n- Strg+1–9 Gruppe speichern, 1–9 wählen",
       "see": ["building.barracks", "building.war_academy"],
     },
     {
@@ -278,7 +278,7 @@
       "aliases": ["Höhle", "Höhleneingang", "Höhlentroll"],
       "image": "cave.png",
       "caption": "In einer Höhle (Ich-Perspektive)",
-      "text": "Jede Welt hat mehrere Höhleneingänge (Karte: Ebene „Höhlen“). Rechtsklick auf den Eingang führt hinein, drinnen siehst du in der Ich-Perspektive: WASD läuft, Linksklick schlägt und benutzt.\n\nAm Ende wartet der Höhlentroll. Seine Angriffe kündigen sich am Boden an – rechtzeitig ausweichen! Die Truhe danach enthält Erz, Gold, Kristalle und manchmal eine Rune.",
+      "text": "Jede Welt hat mehrere Höhleneingänge (Karte: Ebene „Höhlen“). {key:command} auf den Eingang führt hinein, drinnen siehst du in der Ich-Perspektive: {key:move} läuft, {key:select} schlägt und benutzt.\n\nAm Ende wartet der Höhlentroll. Seine Angriffe kündigen sich am Boden an – rechtzeitig ausweichen! Die Truhe danach enthält Erz, Gold, Kristalle und manchmal eine Rune.",
       "see": ["wiki.runes"],
     },
     {
@@ -313,7 +313,7 @@
       "title": "Clans",
       "category": "mehrspieler",
       "aliases": ["Clan"],
-      "text": "P öffnet Clans und Diplomatie. Gründe einen Clan, lade ein oder frage um Beitritt. Jeder Clan hat sein eigenes Dorf, Lager, Forschung und eigene Ereignisse; alle Mitglieder steuern mit (optional mit Rängen).\n\nZwischen Clans: Bündnis, Krieg und Handel. Kämpfe zwischen Spielern nur, wenn der Server PvP erlaubt.",
+      "text": "{key:toggle_diplomacy} öffnet Clans und Diplomatie. Gründe einen Clan, lade ein oder frage um Beitritt. Jeder Clan hat sein eigenes Dorf, Lager, Forschung und eigene Ereignisse; alle Mitglieder steuern mit (optional mit Rängen).\n\nZwischen Clans: Bündnis, Krieg und Handel. Kämpfe zwischen Spielern nur, wenn der Server PvP erlaubt.",
       "see": ["wiki.multiplayer"],
     },
     {

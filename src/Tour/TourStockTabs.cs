@@ -107,7 +107,7 @@ public partial class Main
             await Wait(0.3);
             var rStock = w.PanelRect;
             bool stockTab = w.Tab == VillageWindow.TabStock && w.StockRowRect(VillageRules.Food).Size.X > 0 && w.DepositRect.Size.X > 0 && w.TrainRect.Size.X == 0 && w.HistoryButtonRect.Size.X > 0;
-            bool hint = w.QuickHintText.Contains("Shift+Klick") && w.QuickHintText.Contains("Strg+Klick");
+            bool hint = w.QuickHintText.Contains("Umschalt+Klick") && w.QuickHintText.Contains("Strg+Klick");
             bool capLine = w.CapacityText.Contains("je Lebensmittel");
             await Shot(dir, "stocktabs_lager");
             w.Close();
