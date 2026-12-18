@@ -12,7 +12,7 @@ public sealed class WorldMetadata
     public DateTime LastPlayedUtc { get; set; }
     public double PlayTimeSeconds { get; set; }
     public int SchemaVersion { get; set; } = SaveSystem.SchemaVersion;
-    public string GameVersion { get; set; } = "0.42.0";
+    public string GameVersion { get; set; } = "0.43.0";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
     /// <summary>World clock: in-game hours since day 1, 00:00 (stage 29); null = day 1, 08:00.</summary>
