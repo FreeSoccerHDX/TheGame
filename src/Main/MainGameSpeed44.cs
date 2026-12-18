@@ -9,8 +9,9 @@ namespace Gnomeworks;
 // 0.44 (agent G) game speed (rules in src/Game/GameSpeed44.cs). The world option "Spieltempo" (WorldConfig.GameSpeed)
 // lets a single player or a host alone pause the world or run it at 2× or 3×: a frame runs that many times the
 // simulation ticks (MainSimClock.SimSteps with the scaled delta; the catch-up limit grows with it). Engine.TimeScale
-// stays 1: the hero, the camera, the UI, the network and the audio keep real time, only the world simulation (units,
-// buildings, the world clock) is faster; the unit views extrapolate in game time (UnitView.SimRate). As soon as another
+// stays 1: the camera, the UI, the network and the audio keep real time, only the world simulation (units, buildings,
+// the world clock) is faster; the unit views extrapolate in game time (UnitView.SimRate). 0.45: the hero follows the
+// speed too (PlayerCharacter.SimRate: his frame time is scaled, paused he stands still). As soon as another
 // player is connected to the host the speed falls back to 1× (and stays there). A new world starts at 1×. Nothing goes
 // over the network (only a world without guests ever runs faster).
 public partial class Main
@@ -48,6 +49,7 @@ public partial class Main
         }
         _speedNow = GameSpeedRules.Effective(_speedWanted, SpeedOption, SpeedRunsWorld, others);
         UnitView.SimRate = _speedNow;
+        if (_world?.Player != null) _world.Player.SimRate = _speedNow; // 0.45: the hero follows the game speed
         if (_hud != null)
         {
             _speedBar ??= BindSpeedBar44();
