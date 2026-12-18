@@ -35,6 +35,9 @@
 .PARAMETER NetTimeoutMs  ENet timeout of the multiplayer games (default 60000 instead of the game's 12 s): under the load of
                        ~25 games a client can stall longer than 12 s while it loads the world and was dropped.
 .PARAMETER TimeoutMinutes  A shard still running after this is stopped and counted as failed (default 45).
+.PARAMETER CpuShare    Share of the logical CPU cores the run may use (default 0.75). The script pins itself to that many
+                       cores and runs at BelowNormal priority; every Godot, dotnet and mp_test process it starts inherits
+                       both, so the PC stays usable (about 70-80 % load). 1 = all cores.
 .PARAMETER DryRun      Only print the shards.
 .PARAMETER SkipCore    Do not run tools/CoreTests (they run beside the shards by default).
 .PARAMETER ShowAll     Print progress and the whole summary. Default: only "ALLES OK" or the failed checks; the details are
@@ -58,6 +61,7 @@ param(
     [int]$PortBase = 47200,
     [int]$TimeoutMinutes = 45,
     [int]$NetTimeoutMs = 60000,
+    [double]$CpuShare = 0.75,
     [switch]$DryRun,
     [switch]$SkipCore,
     [switch]$ShowAll,
@@ -66,6 +70,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 function Write-Info([string]$text) { if ($ShowAll -or $DryRun) { Write-Host $text } }
+# 0.43: limit the run to a share of the cores (children inherit affinity and priority)
+if ($CpuShare -gt 0 -and $CpuShare -lt 1 -and -not $DryRun) {
+    $cores = [Environment]::ProcessorCount
+    $use = [Math]::Max(1, [Math]::Min($cores, [int][Math]::Floor($cores * $CpuShare)))
+    $self = [System.Diagnostics.Process]::GetCurrentProcess()
+    try { $self.ProcessorAffinity = [IntPtr]([long][Math]::Pow(2, $use) - 1); $self.PriorityClass = 'BelowNormal' } catch { Write-Info "CPU limit not set: $_" }
+    Write-Info "CPU: $use of $cores cores, priority BelowNormal"
+}
 if (-not $Project) { $Project = Split-Path -Parent $PSScriptRoot }
 $Project = (Resolve-Path $Project).Path
 if (-not (Test-Path (Join-Path $Project 'project.godot'))) { throw "no project.godot in $Project" }
