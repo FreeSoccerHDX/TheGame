@@ -248,7 +248,9 @@ public partial class Main
                 && JobRules.Priority(store.JobsOf(team), JobCategory.Food) == JobRules.VeryLow), 8);
             if (!InGame) return;
             // Wood for the site (stockpile + inventory), gathered without the "[mp] gather target" line.
-            for (int tries = 0; tries < 3 && InGame && inv.Count("item.wood") + store.Count(team, "item.wood") < need; tries++)
+            // 0.43 fix: up to 6 trees; other players may have felled part of the nearest ones (r43a: 1 + 3 + 5 = 9 of 10 wood,
+            // the storehouse was refused for its cost: "no free spot").
+            for (int tries = 0; tries < 6 && InGame && inv.Count("item.wood") + store.Count(team, "item.wood") < need; tries++)
             {
                 var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id), 60);
                 if (tree == null) break;
@@ -262,6 +264,7 @@ public partial class Main
             var menu = _hud.Build;
             menu.Open();
             menu.Select(lagerDef.Id);
+            for (int turns = 0; turns < 8 && menu.BuildRotation != 0; turns++) menu.Rotate(); // FreeCell checks turn 0
             await Frames(2);
             var spot = FreeCell(lagerDef, (int)Math.Floor(p.WorldX) - 3, (int)Math.Floor(p.WorldZ) - 3)
                        ?? FreeCell(lagerDef, (int)Math.Floor(p.WorldX) + 3, (int)Math.Floor(p.WorldZ) - 2);

@@ -555,8 +555,19 @@ public partial class Main
                 return;
             }
             var bf = barracks.GetFootprint();
-            p.WalkTo(bf.CenterX, bf.Z1 + 1.2); // walk there: the server checks the hero's reach (0.36: along a path, a straight line may hit a cliff face)
-            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, bf.CenterX, bf.Z1 + 1.2) < 1.5, 30);
+            // Walk there: the server checks the hero's reach (0.36: along a path, a straight line may hit a cliff face).
+            // 0.43 fix: to the side of the Kaserne facing him, not always its far side: in the r43a/r43c shard the far side
+            // lay behind a cliff and walls of earlier steps, the detour took longer than the wait ("Zu weit entfernt").
+            double reach = GameAuthority.StationRange + Math.Max(bdef.SizeX, bdef.SizeZ) * 0.5 - 0.5;
+            bool InReach() => StationRules.Distance(_session.Buildings.Get(barracks.Id) ?? barracks, p.WorldX, p.WorldZ) <= reach;
+            if (!InReach())
+            {
+                double nx = Math.Clamp(p.WorldX, bf.X0, bf.X1 + 1.0), nz = Math.Clamp(p.WorldZ, bf.Z0, bf.Z1 + 1.0);
+                double ox = p.WorldX - nx, oz = p.WorldZ - nz, ol = Math.Sqrt(ox * ox + oz * oz);
+                (double tx, double tz) = ol > 1e-3 ? (nx + ox / ol * 1.2, nz + oz / ol * 1.2) : (bf.CenterX, bf.Z1 + 1.2);
+                p.WalkTo(tx, tz);
+                await WaitFor(() => !InGame || InReach() && Dist(p.WorldX, p.WorldZ, tx, tz) < 1.5, 30);
+            }
             p.ClearTarget();
             await Wait(0.8);
             int n0 = notices.Count;

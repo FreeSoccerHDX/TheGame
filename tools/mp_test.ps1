@@ -616,7 +616,8 @@ function Test-Iron([string]$name, [string]$label, [string]$observer, [string]$ob
         $okL = $false
         if ("$seen" -match 'loads=(\d+) ore=(\d+)') {
             $n = [int]$Matches[1]; $o = [int]$Matches[2]
-            $okL = $n -ge 8 -and [math]::Abs($o - [math]::Floor($n * $sh / 100.0)) -le 1
+            # 0.43: within 2 like the client's own check (TourIron.cs): with the mine's stone full its miners keep only the ore (GameAuthority.Mine.cs MineNext)
+            $okL = $n -ge 8 -and [math]::Abs($o - [math]::Floor($n * $sh / 100.0)) -le 2
         }
         Add-Result 'iron' "$observerLabel's authority has the same iron share ($sh %) for ${label}'s mine and mined that share of its loads as ore" $okL "$seen"
     } else { Add-Result 'iron' "$observerLabel sees ${label}'s iron mine" $false "no mine: $m" }
@@ -626,7 +627,7 @@ function Test-Iron([string]$name, [string]$label, [string]$observer, [string]$ob
         $okC = $false
         if ("$cseen" -match 'loads=(\d+) ore=(\d+)') {
             $n = [int]$Matches[1]; $o = [int]$Matches[2]
-            $okC = $n -ge 8 -and [math]::Abs($o - [math]::Floor($n * $csh / 100.0)) -le 1
+            $okC = $n -ge 8 -and [math]::Abs($o - [math]::Floor($n * $csh / 100.0)) -le 2
         }
         Add-Result 'iron' "$observerLabel's authority has the same coal share ($csh %) for ${label}'s coal mine and mined that share of its loads as coal" $okC "$cseen"
     } else { Add-Result 'iron' "$observerLabel sees ${label}'s coal mine" $false "no mine: $c" }

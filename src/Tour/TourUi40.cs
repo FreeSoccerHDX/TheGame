@@ -409,9 +409,20 @@ public partial class Main
             rig.Focus = new Vector3((float)(tf.CenterX - _world.OriginX), p.GroundAt(tf.CenterX, tf.CenterZ), (float)(tf.CenterZ - _world.OriginZ));
             rig.ZoomTo(28, 58);
             await Wait(1.5);
-            Click(rig.Camera.UnprojectPosition(new Vector3((float)(tf.CenterX - _world.OriginX), p.GroundAt(tf.CenterX, tf.CenterZ) + 1.2f, (float)(tf.CenterZ - _world.OriginZ))));
-            await Wait(0.8);
-            string open = OpenBuildingWindows();
+            // 0.43 fix: up to three clicks; under load the camera may still glide (frame-smoothed) when the first one lands
+            // beside the town centre (r43c: nothing opened).
+            string open = "";
+            for (int tries = 0; tries < 3 && InGame && open != "village"; tries++)
+            {
+                if (tries > 0)
+                {
+                    CloseBuildingWindows();
+                    await Wait(1.0);
+                }
+                Click(rig.Camera.UnprojectPosition(new Vector3((float)(tf.CenterX - _world.OriginX), p.GroundAt(tf.CenterX, tf.CenterZ) + 1.2f, (float)(tf.CenterZ - _world.OriginZ))));
+                await Wait(0.8);
+                open = OpenBuildingWindows();
+            }
             var vw = VillageWindow.Find(_hud);
             bool look = open == "village" && vw.OutOfReach && !vw.TakeEnabled;
             int far = 0;

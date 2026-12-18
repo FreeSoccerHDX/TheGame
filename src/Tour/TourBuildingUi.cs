@@ -306,6 +306,7 @@ public partial class Main
             {
                 menu.Open();
                 menu.Select(def.Id);
+                for (int turns = 0; turns < 8 && menu.BuildRotation != 0; turns++) menu.Rotate(); // FreeCell checks turn 0; a cliff mine of an earlier step leaves the menu turned
                 await Frames(2);
                 (int X, int Z)? spot = null;
                 foreach (var (dx, dz) in offsets)
@@ -393,6 +394,11 @@ public partial class Main
             var forester = _session.Buildings.All.FirstOrDefault(b => b.Def == foDef.Id && b.Construction == null && VillageRules.TeamOf(b) == team);
             if (forester == null)
             {
+                // 0.43 fix: the cost again, right before the placement. With "Transport" on for the mill the carriers fill
+                // a running workshop of an earlier step (r43a/r43c: the Werkzeugmacher of "toolmaking" took wood and stone
+                // down to 26/1), and the forester was refused for its cost ("no finished forester").
+                foreach (var c in foDef.Cost)
+                    if (store.Count(team, c.Item) < c.Amount) _session.Actions.Send(new DebugGrantCommand(c.Item, c.Amount - store.Count(team, c.Item)));
                 await WaitFor(() => !InGame || foDef.Cost.All(c => store.Count(team, c.Item) >= c.Amount), 5);
                 var site = await Place(foDef, new[] { (-6, 5), (6, 6), (-8, -6), (8, -3), (0, 9) });
                 if (site != null && site.Construction != null)
