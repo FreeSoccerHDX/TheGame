@@ -1807,8 +1807,8 @@ if ($ready) {
     # Anna's well worker keeps filling the water stock on the server after she left: Carl may see more water.
     $waterA = if ("$finA" -match 'village\.water=(\d+)') { [int]$Matches[1] } else { 0 }
     $waterC = if ("$carlFin" -match 'village\.water=(\d+)') { [int]$Matches[1] } else { 0 }
-    # 0.44: so do her woodcutters: a felled tree brings saplings and apples along with the wood. Those may be higher for
-    # Carl (wood and saplings never lower; apples are also eaten), everything else must match exactly.
+    # 0.44: so do her gatherers and woodcutters (wood, saplings, apples). Those may be higher for Carl (wood and saplings
+    # never lower; apples are also eaten), everything else must match exactly.
     $noWater = { param($s) ((Strip-Gathered $s) -replace 'village\.water=\d+ ?', '' -replace 'item\.(apple|sapling_broadleaf|sapling_conifer)=\d+ ?', '').Trim() }
     $countOf = { param($s, $item) if ("$s" -match "item\.$item=(\d+)") { [int]$Matches[1] } else { 0 } }
     $treeOk = @('wood', 'sapling_broadleaf', 'sapling_conifer') | Where-Object { (& $countOf $carlFin $_) -lt (& $countOf $finA $_) } | Measure-Object | ForEach-Object { $_.Count -eq 0 }
