@@ -298,6 +298,18 @@ public partial class Main
                 return;
             }
             long id = smelter.Id;
+            // 0.43 fix: a storehouse beside the smelter when the village's stores are far. In shard M2 Anna stood 180 m
+            // from the store after the earlier steps: one carrier needed two minutes a trip (ore, sticks, bars), longer
+            // than the waits.
+            var sf0 = smelter.GetFootprint();
+            var lagerDef = BuildingDatabase.Get(VillageRules.Storehouse);
+            bool storeNear = _session.Buildings.All.Any(b => (b.Def == VillageRules.Storehouse || b.Def == VillageRules.TownCenter) && b.Construction == null
+                && VillageRules.TeamOf(b) == VillageRules.TeamOf(smelter) && b.GetFootprint().DistanceTo(sf0.CenterX, sf0.CenterZ) < 40);
+            if (!storeNear && lagerDef != null && Spot38(lagerDef, sf0.X0 - lagerDef.SizeX - 2, sf0.Z0) is { } ls)
+            {
+                _session.Actions.Send(new DebugTroopsCommand("building", lagerDef.Id, ls.X, ls.Z));
+                await WaitFor(() => !InGame || _session.Buildings.All.Any(b => b.Def == lagerDef.Id && b.X == ls.X && b.Z == ls.Z), 8);
+            }
             _session.Actions.Send(new BuildingSettingsCommand(id, Fuel: SmeltRules.Sticks, FuelMove: -3));
             _session.Actions.Send(new BuildingSettingsCommand(id, Toggle: SmeltRules.Coal, Off: true));
             _session.Actions.Send(new BuildingSettingsCommand(id, WoodReserve: 75));
