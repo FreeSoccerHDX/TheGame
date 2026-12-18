@@ -197,7 +197,9 @@ public partial class Main
             bool heroBlocked = _authority.ShotsBlocked > blocked0 && inv.Count(GearRules.Arrows) == arrows0;
             var w4u = _authority.Units.Get(w4);
             string diag = w4u == null ? "wolf gone" : Inv($"wolf at ({w4u.X - ox:0.0}, {w4u.Z - oz:0.0}) dmg {w4u.Damage:0}, archer at ({archer.X - ox:0.0}, {archer.Z - oz:0.0}), line blocked {_authority.ShotBlocked(archer.X, archer.Z, w4u.X, w4u.Z)}, walls {placed.Count(id => _session.Buildings.Get(id) != null)}, arrows {archerArrows}, blocked shots {_authority.ShotsBlocked - blocked0}");
-            bool archerHeld = archerArrows == 0 && (_authority.Units.Get(w4)?.Damage ?? 0) == 0;
+            // 0.44: only the archer's own arrows count (r44d: the wolf took 6 damage with 0 archer arrows: another unit of the
+            // long tour, e.g. a soldier of an earlier step, reached it; a blocked archer shot sends no arrow event).
+            bool archerHeld = archerArrows == 0;
             await Shot(dir, "combat36_wall_blocks");
             RemoveTourWalls(placed);
             placed.Clear();
