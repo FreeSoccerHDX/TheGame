@@ -36,6 +36,10 @@
   "healthMinimum": 1,
   // Real minutes of one in-game day (day/night cycle, stage 29); a new world starts at 08:00.
   "dayMinutes": 24,
+  // 0.43 clans: in-game days between two clan foundings of a player (only the first clan gets a start stock),
+  // and days an abandoned clan waits for its former members.
+  "clanFoundWaitDays": 1,
+  "clanRestDays": 7,
   // Items a new character starts with (slot = inventory slot index).
   "startKit": [
     { "slot": 0, "item": "item.stone_axe", "count": 1 },

@@ -139,7 +139,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -2370,6 +2370,56 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'clan') {
         Add-Result 'clan' 'server saves the clan with leader and setting (entities/teams.json)' ([bool]($cjson -match 'Eichenbund' -and $cjson -match '"membersMayAll":\s*true')) "$cfile"
     }
     Test-Errors 'clan' @('csrv', 'clana', 'clanb')
+}
+
+# ---------------------------------------------------------------- 0.43 clans: first-clan start stock, resting clans
+
+# Clara founds a clan (start stock) and leaves; founding again is refused (waiting time), after the wait (debug op) the
+# second clan has no start stock. Bruno (stranger) cannot join or ask the resting clan; Clara returns (former member),
+# her second clan merges with no goods (src/Tour/TourClan43.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'clan43') {
+    $kport = Get-FreeUdpPort
+    $kjoin = "127.0.0.1:$kport"
+    $setKS = Write-Settings 'ksrv' 'Server' 'f0000000000000000000000000000043'
+    $setKA = Write-Settings 'c43a' 'Clara' 'a0000000000000000000000000000043'
+    $setKB = Write-Settings 'c43b' 'Bruno' 'b0000000000000000000000000000043'
+    $kStop = Join-Path $RunDir 'clan43_stop.txt'
+    Start-Game 'ksrv' @('--server', '--world=Clan43Test', '--seed=43', '--size=4000', "--port=$kport", '--bind=127.0.0.1',
+        "--saves=$RunDir\ksrv_saves", "--settings=$setKS", "--stop-file=$kStop", '--quit-after=300', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    $kReady = Wait-Line 'ksrv' '^\[server\] ready' 90
+    Add-Result 'clan43' 'server for the 0.43 clan test starts' ([bool]$kReady) "$kReady"
+    if ($kReady) {
+        Start-Game 'c43a' @("--join=$kjoin", '--name=Clara', '--mp-test=c43a', '--mp-time=180', "--saves=$RunDir\c43a_saves", "--settings=$setKA") | Out-Null
+        Start-Game 'c43b' @("--join=$kjoin", '--name=Bruno', '--mp-test=c43b', '--mp-time=180', "--saves=$RunDir\c43b_saves", "--settings=$setKB") | Out-Null
+        Wait-Exit 'c43a' 260 | Out-Null
+        Wait-Exit 'c43b' 120 | Out-Null
+        $checks = @(
+            @('c43a', '^\[mp\] clan43: founded the first clan', 'Clara founds her first clan (start stock)'),
+            @('c43a', '^\[mp\] clan43: left, clan rests', 'Clara leaves, the clan rests, founding again at once is refused'),
+            @('c43a', '^\[mp\] clan43: second clan without start stock', 'after the wait the second clan comes without start stock'),
+            @('c43b', '^\[mp\] clan43: stranger refused', 'Bruno (stranger) cannot join or ask the resting clan; the window says so'),
+            @('c43a', '^\[mp\] clan43: former member returned', 'Clara returns to her first clan; the second merges'),
+            @('c43b', '^\[mp\] clan43: the former member is back', 'Bruno sees her back and stays outside')
+        )
+        foreach ($c in $checks) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'clan43' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+        $kFirst = Get-Line 'ksrv' "^\[diplomacy\] #\d+ founded team \d+ 'Ahornbund' .*start stock=True"
+        $kSecond = Get-Line 'ksrv' "^\[diplomacy\] #\d+ founded team \d+ 'Birkenbund' .*start stock=False"
+        $kMerge = Get-Line 'ksrv' '^\[diplomacy\] #\d+ joined team \d+ merged team \d+ into \d+: buildings=\d+ workers=\d+ goods=0'
+        $kRefused = @(Read-Log 'ksrv' | Where-Object { $_ -match '^\[diplomacy\] #\d+ refused (join|request): Dieser Clan ist verlassen' }).Count
+        Add-Result 'clan43' 'the server gives the start stock once, merges the second clan with no goods and refuses the stranger' ([bool]$kFirst -and [bool]$kSecond -and [bool]$kMerge -and $kRefused -ge 2) "$kFirst | $kSecond | $kMerge | refused $kRefused"
+    }
+    [IO.File]::WriteAllText($kStop, 'stop')
+    Wait-Exit 'ksrv' 90 | Out-Null
+    if ($kReady) {
+        $kWorld = Get-ChildItem "$RunDir\ksrv_saves" -Recurse -Directory -Filter 'World_*' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $kfile = if ($kWorld) { Join-Path $kWorld.FullName 'entities/teams.json' } else { '' }
+        $kjson = if ($kfile -and (Test-Path $kfile)) { [IO.File]::ReadAllText($kfile) } else { '' }
+        Add-Result 'clan43' 'server saves the foundings and former members (entities/teams.json)' ([bool]($kjson -match '"founded"' -and $kjson -match '"formerMembers"')) "$kfile"
+    }
+    Test-Errors 'clan43' @('ksrv', 'c43a', 'c43b')
 }
 
 # ---------------------------------------------------------------- 0.30 military (troops, Kaserne, commands by team)

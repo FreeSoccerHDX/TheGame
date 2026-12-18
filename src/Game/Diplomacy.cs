@@ -48,12 +48,17 @@ public sealed class PlayerTeam
     public Dictionary<string, string> Names { get; set; } = new();
     /// <summary>0.42: the clan's colour, an index of PlayerPalette (-1 = by id, see Net.TeamLook).</summary>
     public int Color { get; set; } = -1;
+    /// <summary>0.43: player ids that left of their own accord; only they may return while the clan rests (ClanRules).</summary>
+    public List<string> FormerMembers { get; set; } = new();
+    /// <summary>0.43: world clock (WorldChanges.Now) when the last member left; null = somebody is in the clan.</summary>
+    public double? AbandonedSince { get; set; }
 
     public PlayerTeam Clone() => new()
     {
         Id = Id, Name = Name, Founder = Founder, Members = Members.ToList(), Invites = Invites.ToList(),
         Requests = (Requests ?? new List<string>()).ToList(), MembersMayAll = MembersMayAll, Color = Color,
         Names = new Dictionary<string, string>(Names ?? new Dictionary<string, string>()),
+        FormerMembers = (FormerMembers ?? new List<string>()).ToList(), AbandonedSince = AbandonedSince,
     };
 }
 
@@ -106,7 +111,7 @@ public sealed class TeamsData
 }
 
 /// <summary>The teams of a world: authority store (entities/teams.json) and client mirror.</summary>
-public sealed class TeamStore
+public sealed partial class TeamStore
 {
     public const string FileName = "teams.json";
     const int FileVersion = 1;
@@ -190,6 +195,8 @@ public sealed class TeamStore
         public int Version { get; set; }
         public List<PlayerTeam> Teams { get; set; } = new();
         public List<TeamRelation> Relations { get; set; } = new();
+        /// <summary>0.43: when every player founded its last clan (player id → world clock); see TeamStore.Founded.</summary>
+        public Dictionary<string, double> Founded { get; set; } = new();
     }
 
     /// <summary>Loads entities/teams.json (missing file = no player factions: everybody is team 1).</summary>
@@ -200,6 +207,7 @@ public sealed class TeamStore
         bool pvp = _data.Pvp;
         _data = new TeamsData { Pvp = pvp };
         _byPlayer.Clear();
+        _founded.Clear();
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
         if (!File.Exists(path)) return;
@@ -210,6 +218,8 @@ public sealed class TeamStore
             if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
             _data.Teams = (file.Teams ?? new List<PlayerTeam>()).Where(t => t != null && t.Id > VillageRules.DefaultTeam).Select(t => t.Clone()).ToList();
             _data.Relations = (file.Relations ?? new List<TeamRelation>()).Where(r => r != null && r.A != r.B).Select(r => r.Clone()).ToList();
+            foreach (var (who, at) in file.Founded ?? new Dictionary<string, double>())
+                if (!string.IsNullOrEmpty(who) && double.IsFinite(at)) _founded[who] = at;
             Reindex();
             FromFile = true;
         }
@@ -217,6 +227,7 @@ public sealed class TeamStore
         {
             _data = new TeamsData { Pvp = pvp };
             _byPlayer.Clear();
+            _founded.Clear();
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
         }
     }
@@ -227,8 +238,12 @@ public sealed class TeamStore
     {
         if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
         string path = Path.Combine(entitiesFolder, FileName);
-        if (_data.Teams.Count == 0 && _data.Relations.Count == 0 && !File.Exists(path)) return null;
-        var file = new FileDto { Version = FileVersion, Teams = _data.Teams.Select(t => t.Clone()).ToList(), Relations = _data.Relations.Select(r => r.Clone()).ToList() };
+        if (_data.Teams.Count == 0 && _data.Relations.Count == 0 && _founded.Count == 0 && !File.Exists(path)) return null;
+        var file = new FileDto
+        {
+            Version = FileVersion, Teams = _data.Teams.Select(t => t.Clone()).ToList(), Relations = _data.Relations.Select(r => r.Clone()).ToList(),
+            Founded = new Dictionary<string, double>(_founded, StringComparer.Ordinal), // 0.43
+        };
         int count = file.Teams.Count;
         string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
         return new SaveFile(path, GameJson.Utf8(json), tmp =>

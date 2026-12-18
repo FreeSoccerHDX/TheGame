@@ -1455,6 +1455,7 @@ public partial class Main : Node
             if (role is "admin" or "user" && InGame) await MpAdmin(role, dir, Left); // 0.19 admin commands (TourAdmin.cs)
             if (role is "dipa" or "dipb" && InGame) await MpDiplomacy(role, dir); // 0.19 player factions and diplomacy (TourDiplomacy.cs)
             if (role is "clana" or "clanb" && InGame) await MpClan(role, dir); // 0.30 clans: members control everything (TourClan.cs)
+            if (role is "c43a" or "c43b" && InGame) await MpClan43(role, dir); // 0.43 first-clan start stock, resting clans (TourClan43.cs)
             if (role is "mila" or "milb" && InGame) await MpMilitary(role, dir); // 0.30 military (TourMilitary.cs)
             if (role is "sga" or "sgb" && InGame) await MpSiege(role, dir); // 0.33 Reiter, raids, Rammbock (TourCavalry.cs)
             if (role is "cqa" or "cqb" && InGame) await MpConquest(role, dir); // 0.34 camp and settlement sieges (TourConquest.cs)
@@ -1478,6 +1479,7 @@ public partial class Main : Node
                 if (role is "admin" or "user") break; // 0.19: done after MpAdmin
                 if (role is "dipa" or "dipb" && _dipDone) break; // 0.19
                 if (role is "clana" or "clanb" && _clanDone) break; // 0.30
+                if (role is "c43a" or "c43b" && _clan43Done) break; // 0.43
                 if (role is "mila" or "milb" && _milDone) break; // 0.30 military
                 if (role is "sga" or "sgb" && _siegeDone) break; // 0.33 military
                 if (role is "cqa" or "cqb" && _conquestDone) break; // 0.34 conquest

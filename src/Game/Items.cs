@@ -634,6 +634,11 @@ public sealed class Balancing
     /// <summary>Real minutes of one in-game day (stage 29, day/night cycle; a new world starts at 08:00).</summary>
     public float DayMinutes { get; set; } = 24f;
 
+    /// <summary>0.43: in-game days a player waits between founding two clans (ClanRules).</summary>
+    public float ClanFoundWaitDays { get; set; } = 1f;
+    /// <summary>0.43: in-game days an abandoned clan rests for its former members (later it becomes a village of its own).</summary>
+    public float ClanRestDays { get; set; } = 7f;
+
     /// <summary>Health lost per second while food and water are both 0.</summary>
     [JsonIgnore] public float HealthLossPerSecond => HealthEmptyMinutes > 0f ? PlayerVitals.Max / (HealthEmptyMinutes * 60f) : 0f;
     /// <summary>Health regained per second while well fed.</summary>
@@ -683,6 +688,8 @@ public sealed class Balancing
         if (!(HealthRegenAbove >= 0f) || HealthRegenAbove > PlayerVitals.Max) HealthRegenAbove = d.HealthRegenAbove;
         if (!(HealthMinimum >= 0f) || HealthMinimum > PlayerVitals.Max) HealthMinimum = d.HealthMinimum;
         if (!(DayMinutes >= 0.1f) || DayMinutes > 100000f) DayMinutes = d.DayMinutes;
+        if (!(ClanFoundWaitDays >= 0f) || ClanFoundWaitDays > 10000f) ClanFoundWaitDays = d.ClanFoundWaitDays;
+        if (!(ClanRestDays >= 0f) || ClanRestDays > 10000f) ClanRestDays = d.ClanRestDays;
         ResourceMode = string.IsNullOrWhiteSpace(ResourceMode) ? ModeExhaustible : ResourceMode.Trim().ToLowerInvariant();
         StartKit = (StartKit ?? new List<SlotData>())
             .Where(s => s != null && !string.IsNullOrEmpty(s.Item) && s.Count > 0)
