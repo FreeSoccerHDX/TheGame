@@ -25,7 +25,7 @@ public static class Guard43Tests
     {
         Assert.Equal(64 * 1024, ConnectionGuard.PacketLimit(false), "before the login");
         Assert.Equal(4 * 1024 * 1024, ConnectionGuard.PacketLimit(true), "after the login");
-        byte[] hello = NetCodec.Encode(new HelloMsg(NetConst.ProtocolVersion, "0.43.0", "abc", "Name"));
+        byte[] hello = NetCodec.Encode(new HelloMsg(NetConst.ProtocolVersion, "0.43.0", "abc", PlayerIdentities.NewKey(), "Name"));
         Assert.True(hello.Length < 1024 && NetCodec.TryDecode(hello, out _, out _, ConnectionGuard.PreLoginMaxBytes), "a Hello passes");
         var big = new byte[ConnectionGuard.PreLoginMaxBytes + 1];
         Assert.False(NetCodec.TryDecode(big, out _, out string error, ConnectionGuard.PreLoginMaxBytes), "too big before the login");
