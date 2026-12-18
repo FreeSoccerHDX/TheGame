@@ -35,6 +35,8 @@ public partial class UnitView
     public static string RallyHintText => KeyText.Resolve("Sammelpunkt: {key:select} auf den Boden setzt die Fahne · {key:command} oder Esc bricht ab");
 
     readonly Dictionary<int, List<long>> _groups = new();
+    /// <summary>0.44: numbers of the stored groups that still have an own unit (the number key line, DigitKeyHint44).</summary>
+    public IReadOnlyCollection<int> GroupNumbers => _groups.Where(kv => kv.Value.Any(id => _store.Get(id) is { } u && u.Team == LocalTeam)).Select(kv => kv.Key).ToList();
     readonly List<(double X, double Z)> _patrolPoints = new();
     bool _patrolMode;
     TroopMarkers _troopMarkers;
@@ -213,7 +215,7 @@ public partial class UnitView
     bool HandleGroupKeys(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } k || k.AltPressed) return false;
-        if (UI.GearHotbar.TakesNumberKeys && !k.CtrlPressed) return false; // 0.34: first person: 1–4 pick the hotbar slot
+        if (DigitKeyHint.Mode != DigitKeyMode.TroopGroups) return false; // 0.44: one rule for 1–9 (DigitKeyRules): cave/first person weapons, build menu tabs
         var player = _view.Player;
         if (player == null || !player.InputEnabled || player.InBuildMode) return false;
         if (GetViewport()?.GuiGetFocusOwner() is LineEdit or TextEdit) return false;

@@ -1,0 +1,173 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+
+namespace Gnomeworks;
+
+// 0.44 (agent D): tour steps of the warning column ("warn44") and the number key rule ("digits44").
+public partial class Main
+{
+    /// <summary>
+    /// Single-player tour step "warn44" (works alone after workers,village): an own building hit and destroyed, a raid
+    /// announced and a worker waiting at a full store each put a line at the top of the warning column (repeated blows
+    /// merge); the history opens (all read) and stays at 30 lines; a click on a line pans the camera to its place.
+    /// Prints "[auto] warn44: … ok=…".
+    /// </summary>
+    async Task TourWarn44(string dir)
+    {
+        var column = Warnings;
+        var p = _world?.Player;
+        var home = _session?.Buildings.All.Where(b => b.Team == VillageRules.LocalTeam).OrderBy(b => Dist(b.X, b.Z, p?.WorldX ?? 0, p?.WorldZ ?? 0)).FirstOrDefault();
+        var worker = _session?.Units.All.FirstOrDefault(u => u.Team == VillageRules.LocalTeam && !MilitaryRules.IsSoldier(u));
+        if (column == null || p == null || home == null || worker == null)
+        {
+            GD.Print($"[auto] warn44: setup column {column != null}, building {home != null}, worker {worker != null} ok=False");
+            return;
+        }
+        column.Log.Clear();
+        if (column.Expanded) column.Toggle();
+        try
+        {
+            string name = BuildingDatabase.Get(home.Def)?.Name ?? "Gebäude";
+            // 1) A blow on an own building: one line; more blows right after merge into it.
+            OnWarningEvent(new BuildingHitEvent(home.Id, 0, 1f, false, home.X, home.Z));
+            OnWarningEvent(new BuildingHitEvent(home.Id, 0, 1f, false, home.X, home.Z));
+            await Frames(3);
+            bool hit = column.Visible && column.Log.Entries.Count == 1 && column.RowTexts.FirstOrDefault()?.Contains(WarningRules.TextAttacked(name)) == true
+                       && column.HeaderText.Contains("1 neu");
+            GD.Print($"[auto] warn44: building hit shows '{column.RowTexts.FirstOrDefault()}' header '{column.HeaderText}', repeated blow merged {column.Log.Entries.Count == 1} ok={hit}");
+
+            // 2) Raid, destroyed building and a worker at a full store come on top, newest first.
+            OnWarningEvent(new RaidWarningEvent(60, home.X + 80, home.Z, "Osten", "kleine Bande"));
+            OnWarningEvent(new BuildingHitEvent(home.Id, 0, 1f, true, home.X, home.Z));
+            bool waited = await WaitFor(() =>
+            {
+                worker.WaitReason = WaitReasons.StoreFull; // the authority clears a reason nobody renews: set it each frame
+                return column.Log.Entries.FirstOrDefault()?.Kind == WarningRules.KindStoreFull;
+            }, 4);
+            await Frames(3);
+            var kinds = column.Log.Entries.Select(e => e.Kind).ToList();
+            bool order = waited && kinds.SequenceEqual(new[] { WarningRules.KindStoreFull, WarningRules.KindDestroyed, WarningRules.KindRaid, WarningRules.KindAttack });
+            bool collapsed = column.RowTexts.Count == WarningColumn.CollapsedRows && column.RowTexts[0].Contains(WarningRules.TextStoreFull);
+            await Shot(dir, "warn44_column");
+            GD.Print($"[auto] warn44: order [{string.Join(", ", kinds)}], collapsed shows {column.RowTexts.Count} newest, worker state seen {waited} ok={order && collapsed}");
+
+            // 3) History: opening shows all and marks them read; at most 30 lines.
+            column.Toggle();
+            await Frames(3);
+            bool allRead = column.Log.Unread == 0;
+            bool all = column.Expanded && column.RowTexts.Count == 4 && allRead && !column.HeaderText.Contains("neu");
+            for (int i = 0; i < 40; i++) column.Log.Add("test", $"Testwarnung {i}", TestClock);
+            await Frames(3);
+            bool capped = column.Log.Entries.Count == WarningLog.MaxEntries && column.RowTexts.Count == WarningLog.MaxEntries
+                          && column.RowTexts[0].Contains("Testwarnung 39") && column.PanelRect.End.Y <= GetViewport().GetVisibleRect().End.Y + 0.5f;
+            await Shot(dir, "warn44_history");
+            GD.Print($"[auto] warn44: history open {column.Expanded} all read {allRead}, capped at {column.Log.Entries.Count}, on screen {column.PanelRect.End.Y <= GetViewport().GetVisibleRect().End.Y + 0.5f} ok={all && capped}");
+            column.Toggle();
+
+            // 4) A click on a line pans the camera there.
+            column.Log.Clear();
+            double tx = p.WorldX + 45, tz = p.WorldZ - 30;
+            OnWarningEvent(new RaidWarningEvent(60, tx, tz, "Norden", ""));
+            await Frames(3);
+            var rect = column.RowRect(0);
+            _world.Rig.ReturnToHero();
+            if (rect.Size.X > 0) Click(rect.GetCenter());
+            await Frames(3);
+            bool jumped = Dist(LastWarningJump.X, LastWarningJump.Z, tx, tz) < 0.5 && _world.Rig.LookingAway;
+            await WaitFor(() => Dist(_world.FocusWorldX, _world.FocusWorldZ, tx, tz) < 6, 3);
+            bool there = Dist(_world.FocusWorldX, _world.FocusWorldZ, tx, tz) < 6;
+            bool read = column.Log.Entries.FirstOrDefault()?.Read == true;
+            await Shot(dir, "warn44_jump");
+            GD.Print(Inv($"[auto] warn44: click on the line jumps {jumped}, camera at {_world.FocusWorldX:0},{_world.FocusWorldZ:0} (target {tx:0},{tz:0}) {there}, read {read} ok={jumped && there && read}"));
+        }
+        finally
+        {
+            worker.WaitReason = null;
+            _world.Rig.ReturnToHero();
+            column.Log.Clear();
+            if (column.Expanded) column.Toggle();
+        }
+    }
+
+    /// <summary>
+    /// Single-player tour step "digits44" (works alone after workers,village): outside with the build menu closed 1–9 are
+    /// troop groups, with it open they pick its tabs, in a cave (first person) the hotbar slots; the small line says so
+    /// each time. Prints "[auto] digits44: … ok=…".
+    /// </summary>
+    async Task TourDigits44(string dir)
+    {
+        var p = _world?.Player;
+        var hint = DigitKeyHint.Find(_hud);
+        var menu = _hud?.Build;
+        if (p == null || hint == null || menu == null)
+        {
+            GD.Print("[auto] digits44: setup ok=False");
+            return;
+        }
+        if (menu.IsOpen) menu.Close();
+        await Frames(3);
+        // 1) Outside, no menu: troop groups.
+        bool troops = DigitKeyHint.Mode == DigitKeyMode.TroopGroups && hint.Text.Contains("Truppengruppen");
+        await Shot(dir, "digits44_troops");
+        GD.Print($"[auto] digits44: outside '{hint.Text}' mode {DigitKeyHint.Mode} ok={troops}");
+
+        // 2) Build menu open: its tabs.
+        PressKey(Key.B);
+        await WaitFor(() => menu.IsOpen, 2);
+        await Frames(3);
+        var tabs = menu.DigitCategories;
+        bool modeBuild = DigitKeyHint.Mode == DigitKeyMode.BuildCategories && hint.Text.Contains("Baumenü");
+        int keys0 = hint.CategoryKeys;
+        PressKey(Key.Key2);
+        await Frames(2);
+        bool second = tabs.Count >= 2 && menu.Category == tabs[1];
+        PressKey(Key.Key1);
+        await Frames(2);
+        bool first = tabs.Count >= 1 && menu.Category == tabs[0];
+        await Shot(dir, "digits44_build");
+        GD.Print($"[auto] digits44: build menu '{hint.Text}' tabs [{string.Join(", ", tabs)}], key 2 -> second tab {second}, key 1 -> first {first}, keys {hint.CategoryKeys - keys0} ok={modeBuild && second && first && hint.CategoryKeys - keys0 == 2}");
+        PressKey(Key.B);
+        await WaitFor(() => !menu.IsOpen, 2);
+
+        // 3) In a cave (first person): the weapon and tool slots.
+        var site = NearestMouth(out double homeX, out double homeZ);
+        var bar = _hud.GetNodeOrNull<GearHotbar>("GearHotbar");
+        if (site == null || _caveFirstPerson == null || bar == null)
+        {
+            GD.Print("[auto] digits44: cave setup ok=False");
+            return;
+        }
+        var mode0 = _authority.EnemyMode;
+        _authority.EnemyMode = EnemyMode.Off;
+        double sx = p.WorldX, sz = p.WorldZ;
+        try
+        {
+            _session.Actions.Send(new DebugCaveCommand(site.Id, "reset"));
+            _session.Actions.Send(new DebugCaveCommand(site.Id, "teleport"));
+            await WaitFor(() => Dist(p.WorldX, p.WorldZ, site.OutsidePos.X, site.OutsidePos.Z) < 1.5, 5);
+            await Wait(0.5);
+            _session.Actions.Send(new CaveCommand(site.Id, CaveAction.Enter));
+            bool inside = await WaitFor(() => _caveView.HeroCave == site.Id && _caveFirstPerson.Active && bar.Shown, 6);
+            await Frames(3);
+            bar.Select(0);
+            PressKey(Key.Key3);
+            await Frames(2);
+            bool weapons = inside && DigitKeyHint.Mode == DigitKeyMode.Weapons && hint.Text.Contains("Waffe") && bar.Selected == 2;
+            await Shot(dir, "digits44_cave");
+            GD.Print($"[auto] digits44: cave {inside} '{hint.Text}', key 3 -> slot {bar.Selected + 1} ok={weapons}");
+        }
+        finally
+        {
+            _session.Actions.Send(new DebugCaveCommand(site.Id, "teleport"));
+            await WaitFor(() => !HeroUnderground && !_caveFirstPerson.Active, 5);
+            _world.TeleportPlayer(sx, sz);
+            _authority.EnemyMode = mode0;
+            await Frames(3);
+        }
+    }
+}
