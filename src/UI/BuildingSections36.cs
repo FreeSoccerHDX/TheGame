@@ -78,7 +78,7 @@ public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
         col.AddChild(row);
         _move = CraftingStyle.SmallButton(ForestryRules.TextMoveArea, 0, 30, 14);
         _move.Name = "MoveArea";
-        _move.TooltipText = "Zeigt das Gelände von oben; die anderen Fenster gehen so lange zu.\nKlicke dann auf den Boden: dort liegt die Mitte des Bereichs.\nWASD oder Mausrand schiebt die Kamera, Rechtsklick oder Esc bricht ab.";
+        _move.TooltipText = KeyText.Resolve("Zeigt das Gelände von oben; die anderen Fenster gehen so lange zu.\nKlicke dann auf den Boden: dort liegt die Mitte des Bereichs.\n{key:move} oder Mausrand schiebt die Kamera, Rechtsklick oder Esc bricht ab.");
         _move.Pressed += () =>
         {
             Core.AudioManager.Play(Core.Sfx.UiClick);

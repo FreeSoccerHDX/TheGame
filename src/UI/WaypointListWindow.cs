@@ -115,7 +115,7 @@ public partial class WaypointListWindow : Control
         _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_empty);
 
-        _hint = CraftingStyle.Text("Ziel: Kompass und Minikarte zeigen dorthin, bis du ankommst (nochmal klicken = aus).\nUmschalt + Klick auf der Karte (M) setzt neue Wegpunkte.", 13, UiTheme.TextDim);
+        _hint = CraftingStyle.Text(KeyText.Resolve("Ziel: Kompass und Minikarte zeigen dorthin, bis du ankommst (nochmal klicken = aus).\nUmschalt + Klick auf der Karte ({key:toggle_map}) setzt neue Wegpunkte."), 13, UiTheme.TextDim);
         _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_hint);
     }

@@ -283,7 +283,7 @@ public partial class OptionsMenu : Control
                 Commit();
             });
         AddToggle(box, "canopy", "Baumkronen um die Figur ausblenden", "Kronen über der Spielfigur werden durchsichtig, wenn die Kamera nah ist.", (s, on) => s.CanopyFade = on);
-        AddToggle(box, "fps", "FPS anzeigen", "Kleine Bildraten-Anzeige oben rechts. Alle Werte zeigt das Debug-Fenster (F2).", (s, on) => s.ShowFps = on);
+        AddToggle(box, "fps", "FPS anzeigen", Game.KeyText.Resolve("Kleine Bildraten-Anzeige oben rechts. Alle Werte zeigt das Debug-Fenster ({key:toggle_debug})."), (s, on) => s.ShowFps = on);
         AddToggle(box, "weather", "Wettereffekte", "Wolken, Nebel, Regen und Regengeräusch. Aus = immer klarer Himmel (nur Optik).", (s, on) => s.WeatherEffects = on);
         return page;
     }
@@ -315,9 +315,9 @@ public partial class OptionsMenu : Control
         // 0.33: minimap and map waypoints (Minimap.cs, MainMinimap.cs).
         box.AddChild(UiTheme.Spacer(4));
         box.AddChild(Caption("Karte"));
-        AddToggle(box, "minimap", "Minikarte anzeigen", "Kleine Karte oben rechts unter dem Kompass: Gelände, dein Held, Mitspieler in der Nähe,\neigene Gebäude, Gegner und Wegpunkte. Klick darauf öffnet die große Karte.\nTaste N (Tastenbelegung) blendet sie jederzeit ein und aus.\nIn Höhlen zeigt sie als Höhlenkarte nur, was du schon erkundet hast, und den Ausgang.", (s, on) => s.ShowMinimap = on);
+        AddToggle(box, "minimap", "Minikarte anzeigen", Game.KeyText.Resolve("Kleine Karte oben rechts unter dem Kompass: Gelände, dein Held, Mitspieler in der Nähe,\neigene Gebäude, Gegner und Wegpunkte. Klick darauf öffnet die große Karte.\nTaste {key:toggle_minimap} (Tastenbelegung) blendet sie jederzeit ein und aus.\nIn Höhlen zeigt sie als Höhlenkarte nur, was du schon erkundet hast, und den Ausgang."), (s, on) => s.ShowMinimap = on);
         AddToggle(box, "minimapnorth", "Minikarte nach Norden ausrichten", "An: Norden ist auf der Minikarte immer oben.\nAus: die Minikarte dreht sich mit der Kamera – oben ist, wohin du schaust.", (s, on) => s.MinimapNorthUp = on);
-        AddToggle(box, "mapwaypoints", "Wegpunkte auf Karte und Kompass", "Zeigt deine und geteilte Wegpunkte auf Karte, Minikarte, Kompass und als Namen in der Welt.\nDasselbe wie der Schalter „Wegpunkte“ in der Karte (M); die Einstellung bleibt gespeichert.", (s, on) => s.ShowMapWaypoints = on);
+        AddToggle(box, "mapwaypoints", "Wegpunkte auf Karte und Kompass", Game.KeyText.Resolve("Zeigt deine und geteilte Wegpunkte auf Karte, Minikarte, Kompass und als Namen in der Welt.\nDasselbe wie der Schalter „Wegpunkte“ in der Karte ({key:toggle_map}); die Einstellung bleibt gespeichert."), (s, on) => s.ShowMapWaypoints = on);
 
         box.AddChild(UiTheme.Spacer(4));
         box.AddChild(Caption("Steuerung"));

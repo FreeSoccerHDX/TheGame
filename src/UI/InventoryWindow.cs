@@ -162,7 +162,7 @@ public partial class InventoryWindow : Control
         var hint = UiTheme.Label("Ziehen: verschieben · Rechtsklick: essen bzw. teilen\nShift+Rechtsklick: teilen · Aus dem Fenster ziehen: ablegen", 13, UiTheme.TextDim);
         hint.MouseFilter = MouseFilterEnum.Ignore;
         col.AddChild(hint);
-        _storageHint = UiTheme.Label("Shift+Klick: hineinlegen", 13, UiTheme.AccentHover);
+        _storageHint = UiTheme.Label("Umschalt+Klick: hineinlegen", 13, UiTheme.AccentHover);
         _storageHint.MouseFilter = MouseFilterEnum.Ignore;
         _storageHint.CustomMinimumSize = new Vector2(0, 22); // the line is always reserved, the window keeps its height
         col.AddChild(_storageHint);
@@ -323,7 +323,7 @@ public partial class InventoryWindow : Control
         if (!Visible) return;
         string giveHint = QuickMove == null ? QuickGiveHint?.Invoke() : null; // 0.36: a selected worker
         bool hintShown = QuickMove != null || !string.IsNullOrEmpty(giveHint);
-        string quickHint = !hintShown ? "" : giveHint ?? QuickMoveHint ?? "Shift+Klick oder Ziehen: hineinlegen"; // 0.32: the village window explains Shift/Ctrl+click; 0.42: drag and drop
+        string quickHint = !hintShown ? "" : giveHint ?? QuickMoveHint ?? "Umschalt+Klick oder Ziehen: hineinlegen"; // 0.32: the village window explains Shift/Ctrl+click; 0.42: drag and drop
         if (_storageHint.Text != quickHint) _storageHint.Text = quickHint;
         if (_dirty) Refresh();
         PlaceHome();

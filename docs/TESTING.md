@@ -36,12 +36,27 @@ nach jedem Lauf stehen sie in `<WorkDir>\tour_times.json`), `-TimeoutMinutes 45`
 Einen fehlgeschlagenen Teil wiederholen: die Schlüssel aus der Zusammenfassung nehmen, z. B.
 `test_parallel.ps1 -Tag rc1 -SkipBuild -Only <keys von T3> -MpShards 0`.
 
+Kopiert wird ohne `.git`, `.claude` (alte Agenten-Worktrees, mehrere GB), `.vs`/`.vscode`/`.idea`, `.godot\editor`,
+`.godot\mono\temp\obj`, `obj`, `screenshots`, Laufordner (`run*`, `mprun*`, `ptest*`) und Unterordner, die selbst ein
+Worktree (`.git`-Datei) oder ein eigenes Godot-Projekt (`project.godot`) sind (0.43).
+
+**Schrittzeiten pflegen (0.43):** `tools/test_times.json` hat zwei Teile. `tour` = gemessene Sekunden je
+Rundgang-Schritt (Zeile `[auto] tour time:` am Ende jedes Rundgangs). `mp` = Sekunden je Mehrspieler-Schlüssel;
+das sind Schätzungen (ein Schlüssel läuft im gemeinsamen Szenario mit anderen), seit 0.43 an den Teil-Laufzeiten des
+0.42-Volltests geeicht – `-SaveTimes` ändert sie nicht, sie werden von Hand gepflegt.
+- Nach einem Volltest: `-SaveTimes` beim nächsten Volltest mitgeben, oder nachträglich `<WorkDir>\tour_times.json`
+  über `tools\test_times.json` kopieren (dieselbe Form).
+- Neuer Schritt: einmal gezielt messen, z. B. `test_parallel.ps1 -Only <key> -MpShards 0 -SkipCore -SaveTimes`
+  (nur die gemessenen Schlüssel werden ersetzt, alle anderen bleiben). Bis dahin zählt er mit `tourDefault` (20 s).
+- Mehrspieler-Schlüssel ohne Eintrag zählen mit `mpDefault`; neue Schlüssel bekommen eine Schätzung in `mp`.
+
 ## Regeln für neue Schritte
 
 - Ein Tour-Schritt muss mit `--tour-only=workers,village,<key>` allein laufen **und** nach allen anderen Schritten.
   Braucht er doch einen früheren Schritt, trägt man das in `$TourNeeds` in tools/test_parallel.ps1 ein
   (`'<key>' = 'tech,jobs'`); der Teil führt die Schritte dann mit aus.
-- Neue Schritte erscheinen automatisch in der Einteilung (geschätzt mit 20 s, bis `-SaveTimes` echte Zeiten speichert).
+- Neue Schritte erscheinen automatisch in der Einteilung (geschätzt mit 20 s, bis `-SaveTimes` echte Zeiten speichert;
+  siehe „Schrittzeiten pflegen“).
 - Ein Mehrspieler-Schritt muss mit `-Only <key>` allein laufen (Verbindungs-/Sync-Prüfungen laufen in jedem Teil mit,
   die Summe der Prüfungen ist deshalb größer als im sequenziellen Lauf).
 - Wartezeiten in Prüfungen großzügig wählen: im Volltest laufen ~25 Godot-Prozesse gleichzeitig.

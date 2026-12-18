@@ -57,7 +57,7 @@ public partial class Main
                 m.Open();
                 if (m.IsOpen) m.View.CenterOn(x, z);
             };
-            mm.Toggled += on => _hud.Feed.Message(on ? "Minikarte an" : "Minikarte aus – Taste N blendet sie wieder ein", false);
+            mm.Toggled += on => _hud.Feed.Message(on ? "Minikarte an" : KeyText.Resolve("Minikarte aus – Taste {key:toggle_minimap} blendet sie wieder ein"), false);
             if (map != null) map.ListRequested += () => WaypointListWindow.Find(_hud)?.Open();
             MapWindow.LayerChanged += OnMapLayerChanged;
             GameSettings.Changed += OnMinimapSettingsChanged;

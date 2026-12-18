@@ -29,9 +29,10 @@ namespace Gnomeworks.World;
 /// </summary>
 public partial class UnitView
 {
-    public const string TroopHintText = "Rechtsklick: hingehen / angreifen / Turm besetzen · Doppelklick: alle dieser Art · T Patrouille · G Stellung halten · V Haltung · Strg+1–9 Gruppe speichern, 1–9 wählen";
-    public const string PatrolHintText = "Patrouille: Linksklick setzt Wegpunkte · Rechtsklick oder Enter: fertig · Esc bricht ab";
-    public const string RallyHintText = "Sammelpunkt: Linksklick auf den Boden setzt die Fahne · Rechtsklick oder Esc bricht ab";
+    // 0.43: keys from the bindings ("{key:…}", KeyText).
+    public static string TroopHintText => KeyText.Resolve("{key:command}: hingehen / angreifen / Turm besetzen · Doppelklick: alle dieser Art · {key:troop_patrol} Patrouille · {key:troop_hold} Stellung halten · {key:troop_stance} Haltung · Strg+1–9 Gruppe speichern, 1–9 wählen");
+    public static string PatrolHintText => KeyText.Resolve("Patrouille: {key:select} setzt Wegpunkte · {key:command} oder Enter: fertig · Esc bricht ab");
+    public static string RallyHintText => KeyText.Resolve("Sammelpunkt: {key:select} auf den Boden setzt die Fahne · {key:command} oder Esc bricht ab");
 
     readonly Dictionary<int, List<long>> _groups = new();
     readonly List<(double X, double Z)> _patrolPoints = new();

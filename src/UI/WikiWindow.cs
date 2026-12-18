@@ -82,7 +82,7 @@ public partial class WikiWindow : Control
         _hudButton = RoundButton("?", 34, 20);
         _hudButton.Name = "WikiHudButton";
         _hudButton.Position = new Vector2(14, 14);
-        _hudButton.TooltipText = "Hilfe (F1)\nAnleitungen zu Gebäuden, Arbeitern, Steuerung und mehr – mit Suche.";
+        _hudButton.TooltipText = KeyText.Resolve("Hilfe ({key:toggle_help})\nAnleitungen zu Gebäuden, Arbeitern, Steuerung und mehr – mit Suche.");
         _hudButton.Pressed += () => Toggle();
         _contextButton = RoundButton("?", 26, 16);
         _contextButton.Name = "WikiContextButton";
@@ -113,7 +113,7 @@ public partial class WikiWindow : Control
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
         close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
-        close.TooltipText = "Schließen (Esc oder F1)";
+        close.TooltipText = KeyText.Resolve("Schließen (Esc oder {key:toggle_help})");
         close.Pressed += Close;
         header.AddChild(close);
 
@@ -269,7 +269,8 @@ public partial class WikiWindow : Control
         _caption.Text = e.Caption ?? "";
         _caption.Visible = image != null && !string.IsNullOrEmpty(e.Caption);
         var links = new List<string>();
-        _text.Text = WikiRules.ToBbcode(e.Text, e.Id, WikiDatabase.LinkTerms, links);
+        _text.Text = WikiRules.ToBbcode(KeyText.Resolve(e.Text), e.Id, WikiDatabase.LinkTerms, links); // 0.43: "{key:…}" = current binding
+        _caption.Text = KeyText.Resolve(_caption.Text);
         ShownLinks = links;
         var see = e.See.Where(s => s != e.Id && WikiDatabase.Get(s) != null).Distinct().ToList();
         _see.Text = see.Count == 0 ? "" : "[color=#a1b5c4]Siehe auch:[/color] " + string.Join(" · ",

@@ -309,7 +309,7 @@ public partial class StorageWindow : Control
         _inventoryWindow = inv;
         if (inv == null) return;
         inv.QuickMoveHint = null; // 0.32: the village window sets its own hint
-        inv.QuickMove = AcceptsItems ? PutFromInventory : null; // 0.13: no "Shift+Klick: in die Kiste legen" for workplaces
+        inv.QuickMove = AcceptsItems ? PutFromInventory : null; // 0.13: no "Umschalt+Klick: in die Kiste legen" for workplaces
         inv.QuickMoveArea = OverPanel; // 0.42: dropping a slot on the window puts it in
         inv.ForeignCanDrop = IsOwnDrag;
         inv.ForeignDrop = DropOnInventory;
@@ -420,7 +420,7 @@ public partial class StorageWindow : Control
     internal bool CanAcceptInventoryDrop(Variant data) => Visible && AcceptsItems && _inventoryWindow != null && _inventoryWindow.IsOwnDrag(data, out _);
 
     /// <summary>0.13: the open building takes items from the player (chests, fuel slots); workplaces do not (BuildingUseRules).</summary>
-    const string HintPut = "Klick: nehmen\nRechtsklick: Hälfte\nShift+Klick im\nInventar: hineinlegen";
+    const string HintPut = "Klick: nehmen\nRechtsklick: Hälfte\nUmschalt+Klick im\nInventar: hineinlegen";
     const string HintTake = "Arbeiter füllen\nund leeren den Vorrat"; // 0.34: the click hint only in player storage
     const string HintSaplings = "Der Förster pflanzt\nseine Setzlinge selbst"; // 0.15: forester; 0.36: no put-in hint outside the store
     Label _hint;

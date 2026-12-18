@@ -170,7 +170,7 @@ public static class WikiDatabase
         var hits = new List<WikiHit>();
         foreach (var e in _all)
         {
-            string title = WikiRules.Fold(e.Title), alias = WikiRules.Fold(string.Join(" ", e.Aliases)), text = WikiRules.Fold(e.Text);
+            string title = WikiRules.Fold(e.Title), alias = WikiRules.Fold(string.Join(" ", e.Aliases)), text = WikiRules.Fold(KeyText.Resolve(e.Text)); // 0.43: search the shown keys
             int rank = 0;
             foreach (var w in words)
             {

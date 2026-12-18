@@ -92,6 +92,7 @@ public static class InputSetup
     public static void Register()
     {
         foreach (var a in Actions) SetEvents(a.Name, a.Defaults);
+        Game.KeyText.Describer = action => DescribeAction(action, 0, shortForm: true); // 0.43: key placeholders in texts
     }
 
     public static InputActionInfo Find(string action) => action != null && ByName.TryGetValue(action, out var a) ? a : null;
@@ -211,7 +212,7 @@ public static class InputSetup
 
     /// <summary>
     /// German display name of a binding code: the key label of the current keyboard layout
-    /// ("W", "Shift", "Leertaste", "Pfeil hoch") or the mouse button ("Linke Maustaste"; short
+    /// ("W", "Umschalt", "Leertaste", "Pfeil hoch") or the mouse button ("Linke Maustaste"; short
     /// form "Linksklick" for the hint bar). Empty for null or invalid codes.
     /// </summary>
     public static string Describe(string code, bool shortForm = false)
@@ -244,6 +245,7 @@ public static class InputSetup
                 // A display server without layout support: keep the physical name.
             }
         }
+        if (Symbols.TryGetValue(label, out var symbol)) return symbol; // 0.43: "." instead of "Period"
         string text = OS.GetKeycodeString(label);
         if (string.IsNullOrEmpty(text)) text = OS.GetKeycodeString(key);
         return text.Length == 1 ? text.ToUpperInvariant() : text;
@@ -272,7 +274,16 @@ public static class InputSetup
         }
         foreach (var (key, german) in KeyNames)
             if (Same(german, name)) return "key:" + OS.GetKeycodeString(key);
-        Key k = OS.FindKeycodeFromString(name.Length == 1 ? name.ToUpperInvariant() : name);
+        foreach (var (key, sign) in Symbols) // 0.43: "." – the physical key that shows this sign on the player's layout
+        {
+            if (sign != name) continue;
+            foreach (var candidate in Symbols.Keys.Prepend(key))
+            {
+                string code = "key:" + OS.GetKeycodeString(candidate);
+                if (IsValidCode(code) && Describe(code) == name) return code;
+            }
+        }
+        Key k =OS.FindKeycodeFromString(name.Length == 1 ? name.ToUpperInvariant() : name);
         if (k != Key.None && k != Key.Unknown && k != Key.Escape)
         {
             // Letters and digits: the typed label of the player's layout (Z on QWERTZ is physical Y).
@@ -303,9 +314,17 @@ public static class InputSetup
         return slot < codes.Count ? Describe(codes[slot], shortForm) : "";
     }
 
+    /// <summary>0.43: punctuation keys (labels of the player's layout) shown as their sign, not as Godot's name.</summary>
+    static readonly Dictionary<Key, string> Symbols = new()
+    {
+        [Key.Period] = ".", [Key.Comma] = ",", [Key.Minus] = "-", [Key.Plus] = "+", [Key.Equal] = "=", [Key.Semicolon] = ";",
+        [Key.Colon] = ":", [Key.Apostrophe] = "'", [Key.Slash] = "/", [Key.Backslash] = "\\", [Key.Bracketleft] = "[",
+        [Key.Bracketright] = "]", [Key.Quoteleft] = "`", [Key.Numbersign] = "#", [Key.Less] = "<", [Key.Greater] = ">",
+    };
+
     static readonly Dictionary<Key, string> KeyNames = new()
     {
-        [Key.Shift] = "Shift",
+        [Key.Shift] = "Umschalt", // 0.43: German key names in all game texts ("Umschalt", "Strg")
         [Key.Ctrl] = "Strg",
         [Key.Alt] = "Alt",
         [Key.Meta] = "Win",

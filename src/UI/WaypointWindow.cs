@@ -236,7 +236,7 @@ public partial class WaypointWindow : Control
         _delete.Visible = Editable && WaypointId != 0 && w?.Building == 0;
         _hint.Text = !Editable ? "Nur der Besitzer kann diesen Wegpunkt ändern – geteilte Wegpunkte auch sein Clan."
             : w?.Building != 0 && w != null ? "Dieser Wegpunkt gehört zum Pfosten: Reißt du ihn ab, verschwindet der Wegpunkt."
-            : "Tipp: Umschalt + Klick auf der Karte (M) setzt weitere Wegpunkte, ein Klick auf einen Wegpunkt öffnet ihn.";
+            : KeyText.Resolve("Tipp: Umschalt + Klick auf der Karte ({key:toggle_map}) setzt weitere Wegpunkte, ein Klick auf einen Wegpunkt öffnet ihn.");
         ShowChoices();
         Core.AudioManager.Play(Core.Sfx.InventoryOpen);
     }

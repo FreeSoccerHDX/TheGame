@@ -109,6 +109,7 @@ $mpTogether.Add(@('crafting', 'vitals')); $mpTogether.Add(@('cavalry', 'siege', 
 foreach ($g in $mpGroups) { if ($g.Count -gt 1) { $mpTogether.Add($g) } }
 
 $times = @{ tour = @{ }; mp = @{ }; tourDefault = 20.0; mpDefault = 20.0 }
+$TimesNote = 'Seconds per tour step (measured, "[auto] tour time") and per multiplayer -Only key (estimate, calibrated on the shard times of the 0.42 full run). tools/test_parallel.ps1 balances its shards by them. Update the tour part: test_parallel.ps1 -SaveTimes (full run, or -Only <keys> -MpShards 0 -SkipCore -SaveTimes for new steps; only measured keys change), or copy <WorkDir>\tour_times.json here. The mp part is kept by hand (docs/TESTING.md).'
 $timesFile = Join-Path $Project 'tools\test_times.json'
 if (Test-Path $timesFile) {
     $j = Get-Content $timesFile -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -118,6 +119,11 @@ if (Test-Path $timesFile) {
 }
 function TourSec([string]$k) { if ($times.tour.ContainsKey($k)) { return $times.tour[$k] } if ($k -eq 'intro') { return 100.0 } if ($k -eq 'outro') { return 30.0 } return $times.tourDefault }
 function MpSec([string]$k) { if ($times.mp.ContainsKey($k)) { return $times.mp[$k] } return $times.mpDefault }
+# 0.43: name the steps without a time (they count with the default; measure them with -Only <keys> -SaveTimes).
+$noTime = @($tourKeys | Where-Object { -not $times.tour.ContainsKey($_) })
+if ($noTime.Count) { Write-Info ("tour steps without a time in test_times.json ({0} s each): {1}" -f $times.tourDefault, ($noTime -join ',')) }
+$noTime = @($mpKeys | Where-Object { -not $times.mp.ContainsKey($_) })
+if ($noTime.Count) { Write-Info ("mp keys without a time in test_times.json ({0} s each): {1}" -f $times.mpDefault, ($noTime -join ',')) }
 function Split-Keys([string]$s) { return @($s -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ }) }
 
 # ---------------------------------------------------------------- tour shards
@@ -253,7 +259,14 @@ if (-not $SkipBuild) {
     } finally { Pop-Location }
     & $Godot --path $Project --import --headless *> (Join-Path $LogDir 'import.log')
     # Never copy run folders, earlier test folders or the work root itself (when it lies inside the project).
-    $xd = @('.git', 'run', 'mprun', '__pycache__', $WorkRoot) + @(Get-ChildItem $Project -Directory | Where-Object { $_.Name -match '^(run|mprun|ptest)' } | ForEach-Object { $_.FullName })
+    # 0.43: nor agent/editor folders (.claude holds old agent worktrees, GBs), the editor part of .godot, the C# build
+    # intermediates (the copies only run the built assemblies in .godot\mono\temp\bin), nor other worktrees or nested
+    # projects lying in the project (a folder with its own .git file or project.godot).
+    $xd = @('.git', '.claude', '.vs', '.vscode', '.idea', 'run', 'mprun', '__pycache__', 'screenshots', $WorkRoot,
+        (Join-Path $Project '.godot\editor'), (Join-Path $Project '.godot\mono\temp\obj'), (Join-Path $Project 'obj')) +
+        @(Get-ChildItem $Project -Directory -Force | Where-Object {
+            $_.Name -match '^(run|mprun|ptest)' -or (Test-Path (Join-Path $_.FullName '.git')) -or (Test-Path (Join-Path $_.FullName 'project.godot'))
+        } | ForEach-Object { $_.FullName })
     foreach ($s in $shards) {
         $d = $copies[$s.Name]
         robocopy $Project $d /MIR /MT:8 /XD $xd /XF *.tmp *.log /NFL /NDL /NJH /NJS /NP | Out-Null
@@ -401,7 +414,7 @@ else {
 # Measured step times (balance of the next run): <WorkDir>\tour_times.json, with -SaveTimes also tools\test_times.json.
 if ($measured.Count -gt 0) {
     foreach ($k in $measured.Keys) { $times.tour[$k] = [Math]::Round($measured[$k], 1) }
-    $obj = [ordered]@{ _note = 'Seconds per tour step (measured, "[auto] tour time") and per multiplayer -Only key (estimate: main + host scenario + own server). tools/test_parallel.ps1 balances its shards by them; -SaveTimes updates the tour part.'
+    $obj = [ordered]@{ _note = $TimesNote
         tour = [ordered]@{ }; mp = [ordered]@{ }; mpDefault = $times.mpDefault; tourDefault = $times.tourDefault }
     foreach ($k in (@('intro', 'outro') + $tourKeys)) { if ($times.tour.ContainsKey($k)) { $obj.tour[$k] = $times.tour[$k] } }
     foreach ($k in ($times.mp.Keys | Sort-Object)) { $obj.mp[$k] = $times.mp[$k] }

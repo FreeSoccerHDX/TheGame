@@ -38,9 +38,11 @@ public static class WikiTests
         foreach (var e in hand)
         {
             Assert.True(e.Title.Length > 2 && e.Text.Length > 40, $"{e.Id}: title and text");
-            Assert.True(e.Text.Length <= 700, $"{e.Id}: short ({e.Text.Length} chars)");
+            // 0.43: "{key:action}" placeholders become the binding (mostly one letter); measured and checked as shown.
+            string shown = KeyText.Resolve(e.Text, _ => "X");
+            Assert.True(shown.Length <= 700, $"{e.Id}: short ({shown.Length} chars)");
             Assert.True(WikiDatabase.Categories.Any(c => c.Id == e.Category), $"{e.Id}: known category {e.Category}");
-            Assert.False(e.Text.Contains('{') || e.Text.Contains('['), $"{e.Id}: no placeholders or markup brackets");
+            Assert.False(shown.Contains('{') || shown.Contains('['), $"{e.Id}: no other placeholders or markup brackets");
         }
         foreach (var b in BuildingDatabase.All.Where(b => string.IsNullOrEmpty(b.ReplacedBy)))
         {

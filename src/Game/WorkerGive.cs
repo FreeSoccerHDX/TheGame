@@ -31,9 +31,9 @@ public static class WorkerGiveRules
     public const string TextTooFar = "Zu weit weg – geh näher an den Arbeiter heran (6 m)";
     public const string TextSameTool = "Der Arbeiter hat dieses Werkzeug schon";
     /// <summary>The hint line of the inventory while one own worker is selected.</summary>
-    public const string TextHint = "Shift+Klick oder auf den Arbeiter ziehen: Essen und Werkzeug geben";
+    public const string TextHint = "Umschalt+Klick oder auf den Arbeiter ziehen: Essen und Werkzeug geben";
     /// <summary>The same while the hero half of the combined window covers the screen (dragging needs it folded away).</summary>
-    public const string TextHintFolded = "Shift+Klick: dem ausgewählten Arbeiter Essen und Werkzeug geben (zum Hinziehen „Held ◂“ zuklappen)";
+    public const string TextHintFolded = "Umschalt+Klick: dem ausgewählten Arbeiter Essen und Werkzeug geben (zum Hinziehen „Held ◂“ zuklappen)";
 
     /// <summary>The slot of the worker an item goes into (by meaning: food → food slot, axe/pickaxe/rake → its tool slot).</summary>
     public static WorkerGiveTarget TargetOf(string item, out int toolSlot)

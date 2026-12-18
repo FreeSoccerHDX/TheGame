@@ -53,7 +53,7 @@ public partial class FreeCameraBadge : PanelContainer
         bool units = _world.Units?.Commanded.Units == true;
         string command = InputSetup.DescribeAction("command", 0, shortForm: true);
         string hero2 = units ? $"{command}: Befehl an die Auswahl · Klick auf den Helden oder Esc: wieder der Held" : $"{command}: Befehl an deinen Helden";
-        string text = $"Freie Kamera ({free}) · WASD bewegt die Kamera · {back}: zurück zum Helden\n{hero2}";
+        string text = $"Freie Kamera ({free}) · {Gnomeworks.Game.KeyText.Resolve("{key:move}")} bewegt die Kamera · {back}: zurück zum Helden\n{hero2}";
         if (_label.Text != text) _label.Text = text;
         var size = GetViewportRect().Size;
         Size = GetCombinedMinimumSize();

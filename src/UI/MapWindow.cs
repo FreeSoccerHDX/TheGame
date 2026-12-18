@@ -326,7 +326,7 @@ public partial class MapWindow : Control
         list.Name = "WaypointList";
         list.FocusMode = FocusModeEnum.None;
         list.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        list.TooltipText = "Wegpunkte-Liste (L)\nAlle Wegpunkte, die du sehen darfst, nach Entfernung sortiert:\nals Ziel für den Kompass setzen, bearbeiten, eigene löschen.";
+        list.TooltipText = Game.KeyText.Resolve("Wegpunkte-Liste ({key:toggle_waypoint_list})\nAlle Wegpunkte, die du sehen darfst, nach Entfernung sortiert:\nals Ziel für den Kompass setzen, bearbeiten, eigene löschen.");
         list.Pressed += () => ListRequested?.Invoke();
         header.AddChild(list);
         var hero = UiTheme.Button("Zum Helden", 0, 34, 15);
