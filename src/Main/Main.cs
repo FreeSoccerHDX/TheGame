@@ -793,6 +793,7 @@ public partial class Main : Node
             int max = int.TryParse(_args.Get("max-players"), out int m) ? m : cfg.MaxPlayers;
             _server = new NetServer { Name = "NetServer" };
             if (double.TryParse(_args.Get("password-seconds"), NumberStyles.Float, CultureInfo.InvariantCulture, out double pwSeconds)) _server.PasswordSeconds = pwSeconds; // 0.42 tests
+            if (_args.Has("guard-loopback")) _server.Guard.ExemptLoopback = false; // 0.43 tests: local connections are limited per address too
             AddChild(_server);
             var err = _server.Start(new ServerOptions(port, _args.Get("bind") ?? cfg.Bind, max), _authority, save, gen);
             if (err != Error.Ok)
@@ -1466,6 +1467,7 @@ public partial class Main : Node
             if (role is "sha" or "shb" or "shc" && InGame) await MpShips40(role, dir); // 0.40 ships (MpShips40.cs)
             if (role is "mma" or "mmb" && InGame) await MpMinimap(role, dir); // 0.33 minimap and waypoint list (TourMinimap.cs)
             if (role == "pw" && InGame) await MpJoin42(); // 0.42 guest line preview, typing, clan colour (TourJoin42.cs)
+            if (role == "guard" && InGame) await MpGuard43(_args.Get("join")); // 0.43 server hardening (TourGuard43.cs)
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
             bool otherSeen = false;
@@ -1489,6 +1491,7 @@ public partial class Main : Node
                 if (role is "sha" or "shb" or "shc" && _shipsDone) break; // 0.40 ships
                 if (role is "mma" or "mmb" && _mmDone) break; // 0.33 minimap
                 if ((role == "pw" && _join42Done) || role == "pwb") break; // 0.42 (TourJoin42.cs)
+                if (role == "guard" && _guard43Done) break; // 0.43 (TourGuard43.cs)
                 if (role == "host" && otherSeen && dir.Players.Count < 2 && up > 30) break;
                 await Wait(0.25);
             }

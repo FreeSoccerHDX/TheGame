@@ -28,7 +28,7 @@
                      GW_NET_TIMEOUT_MS, src/Net/Transport/NetTimeouts.cs) instead of 12 s, so a game that stalls while it
                      loads under heavy machine load is not dropped.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, admin_web, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, portals42, camview, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, piles40, fisher40, heromove40, biomes, towns, doors, workorders, pings42, cavegate42). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, admin_web, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, portals42, camview, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, piles40, fisher40, heromove40, biomes, towns, doors, workorders, pings42, cavegate42, guard43). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -139,7 +139,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -2157,6 +2157,39 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'join42') {
         Add-Result 'join42' "0.42 guest: $check" ([bool]("$line" -match 'ok=True')) "$line"
     }
     Test-Errors 'join42' @('pwsrv', 'pwa', 'pwb', 'pwc', 'mfx')
+}
+
+# ---------------------------------------------------------------- 0.43 server hardening
+
+# A dedicated server with --guard-loopback (local connections are limited per address too). Gerd floods the chat with
+# 30 lines: a few arrive, the rest is dropped with a warning, he stays and a normal line passes later. His raw test
+# connections: a 100 KB packet before the login closes the connection; of four that never log in the fourth is closed.
+# Then a flood of 200 lines kicks him (German reason).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'guard43') {
+    $gport = Get-FreeUdpPort
+    $gjoin = "127.0.0.1:$gport"
+    $gStop = Join-Path $RunDir 'guard_stop.txt'
+    $setG = Write-Settings 'grd' 'Gerd' 'a0000000000000000000000000000043'
+    Start-Game 'grdsrv' @('--server', '--world=GuardTest', '--seed=43', '--size=4000', "--port=$gport", '--bind=127.0.0.1', "--saves=$RunDir\grd_server_saves",
+        "--settings=$(Write-Settings 'grdsrv' 'Server' 'f0000000000000000000000000000043')", "--stop-file=$gStop", '--quit-after=300', '--debug-commands', '--village-sites-only', '--guard-loopback') -Server | Out-Null
+    $gReady = Wait-Line 'grdsrv' '^\[server\] ready' 90
+    if ($gReady) {
+        Start-Game 'grd' @("--join=$gjoin", '--name=Gerd', '--mp-test=guard', '--mp-time=150', "--saves=$RunDir\grd_saves", "--settings=$setG") | Out-Null
+        Wait-Exit 'grd' 200 | Out-Null
+    }
+    [IO.File]::WriteAllText($gStop, 'stop')
+    Wait-Exit 'grdsrv' 90 | Out-Null
+    Add-Result 'guard43' 'the guard server starts' ([bool]$gReady) "$gReady"
+    foreach ($check in @('chat flood throttled', 'a normal line passes later', 'a 100 KB packet before the login closes the connection', 'four connections without login', 'a lasting flood kicks')) {
+        $line = Get-Line 'grd' ('^\[mp\] guard43: ' + [regex]::Escape($check))
+        Add-Result 'guard43' "0.43 guard: $check" ([bool]("$line" -match 'ok=True')) "$line"
+    }
+    $sBig = Get-Line 'grdsrv' '^\[guard\] #\d+ from \S+: packet of \d+ bytes before the login'
+    $sPend = Get-Line 'grdsrv' '^\[guard\] #\d+ from \S+: 3 connections of this address are still logging in, closed'
+    $sKick = Get-Line 'grdsrv' "^\[server\] 'Gerd' #\d+ left \(kicked\)"
+    $gLost = Get-Line 'grd' '^\[net\] connection lost: '
+    Add-Result 'guard43' 'the server logs the closed connections and the kick; Gerd sees the German reason' ([bool]$sBig -and [bool]$sPend -and [bool]$sKick -and "$gLost" -match 'Spam') "$sBig | $sPend | $sKick | $gLost"
+    Test-Errors 'guard43' @('grdsrv', 'grd')
 }
 
 # ---------------------------------------------------------------- 0.42 web administration

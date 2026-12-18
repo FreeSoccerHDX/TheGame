@@ -53,6 +53,10 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         /// <summary>0.42: when the server last asked this connection for the password (0 = never) and its wrong answers.</summary>
         public ulong PasswordAskedMsec;
         public int PasswordWrong;
+        /// <summary>0.43: remote address and spam limits (NetServer.Guard.cs).</summary>
+        public string Ip;
+        public SpamLimiter Spam;
+        public int PreLoginPackets;
     }
 
     const double PendingTimeout = 10.0;
@@ -330,11 +334,12 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
     void OnPeerConnected(long id)
     {
         int netId = (int)id;
-        _guests[netId] = new Guest { NetId = netId, ConnectedMsec = Time.GetTicksMsec() };
         var p = _peer.GetPeer(netId);
+        var g = _guests[netId] = new Guest { NetId = netId, ConnectedMsec = Time.GetTicksMsec(), Ip = p?.GetRemoteAddress() ?? "" };
         // Notice a vanished client after 5–12 s instead of ENet's default of up to 30 s.
         p?.SetTimeout(NetTimeouts.Limit, NetTimeouts.MinMs, NetTimeouts.MaxMs);
         GD.Print($"[server] #{netId} connected from {p?.GetRemoteAddress()}:{p?.GetRemotePort()}");
+        GuardConnect(g); // 0.43: too many connections of this address still logging in (NetServer.Guard.cs)
     }
 
     void OnPeerDisconnected(long id)
@@ -393,7 +398,8 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
     {
         int netId = (int)id;
         if (!_guests.TryGetValue(netId, out var g)) return;
-        if (!NetCodec.TryDecode(packet, out var msg, out string error))
+        if (!GuardPacket(g, packet)) return; // 0.43: 64 KB before the login, 4 MB after (NetServer.Guard.cs)
+        if (!NetCodec.TryDecode(packet, out var msg, out string error, ConnectionGuard.PacketLimit(g.Welcomed)))
         {
             if (++g.BadPackets <= 3) GD.PushWarning($"[server] #{netId}: unreadable packet ({packet.Length} bytes): {error}");
             if (g.BadPackets > 50) _peer.DisconnectPeer(netId);
@@ -405,6 +411,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
             return;
         }
         if (g.Gone && msg is not ByeMsg) return;
+        if (msg is not ByeMsg && !GuardMessage(g, msg)) return; // 0.43 spam limits (NetServer.Guard.cs)
         switch (msg)
         {
             case MoveMsg m:
@@ -451,9 +458,11 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         var reject = NetRules.CheckHello(hello, connected, _maxPlayers, SaveSystem.GameVersion());
         // 0.19: bans (bans.json) and the server password (server.json).
         if (reject == null && _authority.Admin?.BanText(hello.PlayerId) is { } banned) reject = new RejectMsg(RejectReason.Banned, banned);
+        if (reject == null) reject = GuardPasswordLocked(g); // 0.43: too many wrong passwords of this address (NetServer.Guard.cs)
         if (reject == null && _authority.Admin is { } admin) // 0.42: a missing or wrong password is asked for (JoinPassword.cs)
         {
             var verdict = admin.CheckPassword(hello.Password, g.PasswordWrong, out bool wrong);
+            GuardPasswordResult(g, wrong, verdict);
             if (wrong) g.PasswordWrong++;
             if (verdict == JoinPassword.Verdict.Refuse) reject = new RejectMsg(RejectReason.Password, JoinPassword.TextTooMany);
             else if (verdict == JoinPassword.Verdict.Ask)

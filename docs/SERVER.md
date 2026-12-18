@@ -209,6 +209,19 @@ ihn wieder); ohne `--no-restart` startet er sich selbst neu und lädt dabei die 
   `webadmin.log` neben `server.json` und als `[webadmin] audit …` im Server-Log.
 * Abschalten: `"webAdmin": { "enabled": false }` oder `--admin-port=0`.
 
+## Schutz des Servers (0.43)
+
+* **Paketgröße:** Vor der Anmeldung nimmt der Server nur Pakete bis 64 KB an, danach bis 4 MB (auch entpackt); ein
+  größeres Paket trennt die Verbindung. Vor der Anmeldung sind höchstens 40 Pakete erlaubt.
+* **Anmelden:** Wer sich nicht binnen 10 s meldet, wird getrennt (Passwortdialog: 60 s je Frage). Je Adresse dürfen
+  höchstens 3 Verbindungen gleichzeitig beim Anmelden sein, jede weitere wird sofort getrennt (lokale Adressen sind
+  frei; Tests: `--guard-loopback`).
+* **Passwort raten:** 5 falsche Beitritts-Passwörter je Adresse (über alle Verbindungen) sind frei, danach sperrt jedes
+  weitere die Adresse 30 s, jede Sperre doppelt so lang (höchstens 1 h). Das richtige Passwort hebt die Zählung auf.
+* **Spam (Stufe „mittel“):** Chat 8 Zeilen auf einmal, danach 1 je Sekunde; Befehle (auch „/…“) 300 auf einmal, danach
+  60 je Sekunde. Darüber wird verworfen und gewarnt („Du schreibst zu schnell …“), bei anhaltender Flut fliegt der
+  Spieler („Zu viele Nachrichten (Spam).“). Server-Log: `[guard] …`.
+
 ## Sicherungen
 
 * Eine Sicherung ist eine Zip-Datei der ganzen Welt in `Saves/World_###/backups/`, Name
@@ -220,6 +233,8 @@ ihn wieder); ohne `--no-restart` startet er sich selbst neu und lädt dabei die 
   „Sicherungen behalten“ (3, 5, 10, 20). Beim Verlassen der Welt kommt eine Sicherung `beenden` dazu.
 * Hauptmenü → Welt laden → **Sicherungen**: Liste mit Zeit, Art, Version und Größe; „Wiederherstellen“
   fragt nach und sichert vorher den aktuellen Stand, damit sich das Zurückspielen rückgängig machen lässt.
+  0.43: Die Sicherung wird neben der Welt (`World_###.restore-neu`) entpackt und geprüft, dann tauschen die Ordner per
+  Umbenennen; ein abgebrochener Tausch wird beim nächsten Öffnen der Weltliste fertiggestellt oder zurückgenommen.
 * Beschädigter Spielstand (unlesbares JSON, kaputtes Archiv, fehlende `metadata.json` oder
   `world_config.json`): Das Spiel zeigt die Fehler und bietet die neueste heile Sicherung an, statt
   abzustürzen. Der Server ersetzt die Welt mit `restoreCorrupt` selbst und behält den kaputten Stand als

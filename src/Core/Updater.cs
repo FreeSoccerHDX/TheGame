@@ -38,6 +38,11 @@ public sealed class ReleaseInfo
     public string AssetApiUrl { get; init; }
     /// <summary>Size in bytes, 0 if unknown.</summary>
     public long AssetSize { get; init; }
+    /// <summary>0.43: SHA-256 of the asset from GitHub's digest (hex), or null (then SHA256SUMS decides).</summary>
+    public string AssetSha256 { get; init; }
+    /// <summary>0.43: browser and REST API URL of the release's SHA256SUMS asset, or null.</summary>
+    public string SumsUrl { get; init; }
+    public string SumsApiUrl { get; init; }
     public ReleaseSource Source { get; init; }
     /// <summary>Path of the zip when the source is a local test package.</summary>
     public string LocalZip { get; init; }
@@ -589,20 +594,26 @@ public sealed class Updater
         string date = Str(root, "publishedAt") ?? Str(root, "published_at");
         if (DateTimeOffset.TryParse(date, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d)) published = d;
 
-        string assetName = null, assetUrl = null, apiUrl = null;
+        string assetName = null, assetUrl = null, apiUrl = null, sha = null, sumsUrl = null, sumsApi = null;
         long assetSize = 0;
         if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
         {
             foreach (var a in assets.EnumerateArray())
             {
                 string name = Str(a, "name");
-                if (!string.Equals(name, wanted, StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(name, ReleaseChecksums.SumsAsset, StringComparison.Ordinal)) // 0.43
+                {
+                    sumsUrl = Str(a, "browser_download_url") ?? Str(a, "url");
+                    sumsApi = Str(a, "apiUrl") ?? (Str(a, "browser_download_url") != null ? Str(a, "url") : null);
+                    continue;
+                }
+                if (assetName != null || !string.Equals(name, wanted, StringComparison.OrdinalIgnoreCase)) continue;
                 assetName = name;
                 assetUrl = Str(a, "browser_download_url") ?? Str(a, "url");
                 // gh: "apiUrl"; REST: "url" is the API address (browser_download_url the public one).
                 apiUrl = Str(a, "apiUrl") ?? (Str(a, "browser_download_url") != null ? Str(a, "url") : null);
                 if (a.TryGetProperty("size", out var size) && size.ValueKind == JsonValueKind.Number) assetSize = size.GetInt64();
-                break;
+                sha = ReleaseChecksums.FromDigest(Str(a, "digest")); // 0.43
             }
         }
         return new ReleaseInfo
@@ -616,6 +627,9 @@ public sealed class Updater
             AssetUrl = assetUrl,
             AssetApiUrl = apiUrl,
             AssetSize = assetSize,
+            AssetSha256 = sha,
+            SumsUrl = sumsUrl,
+            SumsApiUrl = sumsApi,
             Source = source,
         };
     }
@@ -666,7 +680,95 @@ public sealed class Updater
         if (release.AssetSize > 0 && length != release.AssetSize)
             throw new UpdaterException($"Download unvollständig: {UiSize(length)} statt {UiSize(release.AssetSize)}.");
         Log($"Download fertig: {UiSize(length)}");
+        await VerifyChecksum(release, target, ct);
         return target;
+    }
+
+    /// <summary>
+    /// 0.43: the download must match GitHub's digest or the release's SHA256SUMS, else it is deleted and the update
+    /// stops. A local test package is checked against a SHA256SUMS beside it (without one: logged, not checked).
+    /// </summary>
+    async Task VerifyChecksum(ReleaseInfo release, string target, CancellationToken ct)
+    {
+        string want = release.AssetSha256, from = "GitHub";
+        if (want == null)
+        {
+            want = ReleaseChecksums.Find(await FetchSums(release, ct), release.AssetName);
+            from = ReleaseChecksums.SumsAsset;
+        }
+        if (want == null)
+        {
+            if (!string.IsNullOrEmpty(release.LocalZip))
+            {
+                Log($"Testpaket ohne {ReleaseChecksums.SumsAsset} daneben – Prüfsumme nicht geprüft.");
+                return;
+            }
+            Log("Prüfsumme fehlt – Update abgebrochen.");
+            TryDeleteDir(DownloadDir);
+            throw new UpdaterException(ReleaseChecksums.TextMissing);
+        }
+        string have = ReleaseChecksums.OfFile(target);
+        if (!string.Equals(have, want, StringComparison.OrdinalIgnoreCase))
+        {
+            Log($"Prüfsumme falsch ({from}): erwartet {want}, Download {have} – Update abgebrochen.");
+            TryDeleteDir(DownloadDir);
+            throw new UpdaterException(ReleaseChecksums.TextMismatch);
+        }
+        Log($"Prüfsumme stimmt ({from}): {want}");
+    }
+
+    /// <summary>0.43: text of the release's SHA256SUMS (test package: the file beside the zip), or null.</summary>
+    async Task<string> FetchSums(ReleaseInfo release, CancellationToken ct)
+    {
+        if (!string.IsNullOrEmpty(release.LocalZip))
+        {
+            string beside = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(release.LocalZip)) ?? "", ReleaseChecksums.SumsAsset);
+            return File.Exists(beside) ? await File.ReadAllTextAsync(beside, ct) : null;
+        }
+        try
+        {
+            if (release.Source == ReleaseSource.GitHubCli && FindGitHubCli() is { } gh)
+            {
+                string token = release.SumsApiUrl != null ? await GitHubCliToken(gh, ct) : null;
+                if (token != null) return await FetchSmallText(release.SumsApiUrl, token, ct);
+                string tmp = Path.Combine(DownloadDir, "sums");
+                Directory.CreateDirectory(tmp);
+                var r = await RunProcess(gh, new[] { "release", "download", release.Tag, "--repo", Repo, "--pattern", ReleaseChecksums.SumsAsset, "--dir", tmp, "--clobber" },
+                                         CheckTimeout, ct);
+                string file = Path.Combine(tmp, ReleaseChecksums.SumsAsset);
+                string text = r.ExitCode == 0 && File.Exists(file) ? await File.ReadAllTextAsync(file, ct) : null;
+                TryDeleteDir(tmp);
+                return text;
+            }
+            return release.SumsUrl != null ? await FetchSmallText(release.SumsUrl, null, ct) : null;
+        }
+        catch (Exception e) when (e is UpdaterException or HttpRequestException or IOException or TimeoutException
+                                      or InvalidOperationException or System.ComponentModel.Win32Exception
+                                      || (e is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            Log($"{ReleaseChecksums.SumsAsset} nicht geladen: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>0.43: a small text asset (at most 1 MB) over HTTP; with a token through the REST API.</summary>
+    async Task<string> FetchSmallText(string url, string token, CancellationToken ct)
+    {
+        using var http = CreateHttp();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(ApiTimeout);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Accept.ParseAdd("application/octet-stream");
+        if (token != null)
+        {
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+        }
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        if (!response.IsSuccessStatusCode) throw new UpdaterException($"HTTP {(int)response.StatusCode}");
+        if (response.Content.Headers.ContentLength > 1 << 20) throw new UpdaterException("zu groß");
+        string text = await response.Content.ReadAsStringAsync(timeout.Token);
+        return text.Length > 1 << 20 ? null : text;
     }
 
     async Task CopyWithProgress(string source, string target, CancellationToken ct)
