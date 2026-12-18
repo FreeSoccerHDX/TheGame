@@ -18,6 +18,9 @@ namespace Gnomeworks;
 // its rock fill is stopped by the authority's path search, the hero by the client's obstacles.
 public partial class Main
 {
+    /// <summary>0.44: the ground of the rock fill, as the game asks it (MineModels.FillGround: the generator's heights).</summary>
+    Func<double, double, float> Fill38 => MineModels.FillGround(_world.Generator);
+
     /// <summary>The steepest climb (m per m) of the ground behind the middle of a mine spot's back edge (within the face depth).</summary>
     float MineSpotSteepness(BuildingDef def, WallSpot s)
     {
@@ -97,7 +100,7 @@ public partial class Main
         Func<double, double, float> G = (x, z) => p.GroundAt(x, z);
         var f = mine.GetFootprint(def);
         float baseY = node.GlobalPosition.Y;
-        var boxes = MineBodyRules.Boxes(f, mine.Rotation, G);
+        var boxes = MineBodyRules.Boxes(f, mine.Rotation, Fill38);
         var (bx, bz) = MineBodyRules.Back(mine.Rotation);
         // The band along the back edge (0.5 m deep each side of it), the width of the footprint minus 0.3 m.
         var band = bz != 0
@@ -105,8 +108,8 @@ public partial class Main
             : (X0: (bx > 0 ? f.X1 : f.X0) - 0.5, Z0: f.Z0 + 0.3, X1: (bx > 0 ? f.X1 : f.X0) + 0.5, Z1: f.Z1 - 0.3);
         var areas = new List<(double X0, double Z0, double X1, double Z1)> { band };
         foreach (var b in boxes) areas.Add((b.X0 + 0.3, b.Z0 + 0.3, b.X1 - 0.3, b.Z1 - 0.3));
-        var depths = MineBodyRules.Depths(f, mine.Rotation, G);
-        float top = MineBodyRules.BaseOf(f, G) + MineBodyRules.FillClear;
+        var depths = MineBodyRules.Depths(f, mine.Rotation, Fill38);
+        float top = MineBodyRules.BaseOf(f, Fill38) + MineBodyRules.FillClear;
         bool Open(double x, double z)
         {
             if (boxes.Any(b => b.Contains(x, z))) return false;
@@ -151,7 +154,7 @@ public partial class Main
         // sides; "late" = how far the ray runs inside the body (summed) before it meets rock or the wall.
         if (boxes.Count > 0)
         {
-            bool In(double x, double z) => MineBodyRules.InBody(mine, def, G, x, z);
+            bool In(double x, double z) => MineBodyRules.InBody(mine, def, Fill38, x, z);
             int a0 = boxes.Min(b => bz != 0 ? b.X0 : b.Z0) - 2, a1 = boxes.Max(b => bz != 0 ? b.X1 : b.Z1) + 2;
             double e0 = bz > 0 ? f.Z1 : bz < 0 ? f.Z0 : bx > 0 ? f.X1 : f.X0; // the back edge
             int depth = boxes.Max(b => bz != 0 ? b.D : b.W);
@@ -222,7 +225,7 @@ public partial class Main
         double deepest = 0;
         void Sample()
         {
-            foreach (var box in MineBodyRules.BoxesOf(mine, def, G).Append(mine.GetFootprint(def)))
+            foreach (var box in MineBodyRules.BoxesOf(mine, def, Fill38).Append(mine.GetFootprint(def)))
                 if (box.Contains(p.WorldX, p.WorldZ))
                 {
                     double d = Math.Min(Math.Min(p.WorldX - box.X0, box.X1 - p.WorldX), Math.Min(p.WorldZ - box.Z0, box.Z1 - p.WorldZ));
@@ -262,11 +265,11 @@ public partial class Main
         Func<double, double, float> G = (x, z) => p.GroundAt(x, z);
         var f = mine.GetFootprint(def);
         float baseY = MineBodyRules.BaseOf(f, G);
-        var boxes = MineBodyRules.BoxesOf(mine, def, G).ToList();
+        var boxes = MineBodyRules.BoxesOf(mine, def, Fill38).ToList();
         var (bx, bz) = MineBodyRules.Back(mine.Rotation);
         bool Walkable(double x, double z)
         {
-            if (MineBodyRules.InBody(mine, def, G, x, z, 0.8)) return false;
+            if (MineBodyRules.InBody(mine, def, Fill38, x, z, 0.8)) return false;
             float h = G(x, z);
             if (Math.Abs(h - baseY) > 1.2f) return false;
             float gx = G(x + 0.5, z) - G(x - 0.5, z), gz = G(x, z + 0.5) - G(x, z - 0.5);
@@ -440,7 +443,7 @@ public partial class Main
                     continue;
                 }
                 var (inside, ex, ez) = await MineWalkInto(mine, def, w.Start.X, w.Start.Z, w.Target.X, w.Target.Z, 2.5);
-                bool fill = MineBodyRules.BoxesOf(mine, def, (x, z) => p.GroundAt(x, z)).Any(b => b.Contains(w.Target.X, w.Target.Z));
+                bool fill = MineBodyRules.BoxesOf(mine, def, Fill38).Any(b => b.Contains(w.Target.X, w.Target.Z));
                 blockedAll &= inside < 0.15;
                 walkNotes.Add(Invariant($"#{mine.Id} into the {(fill ? "rock fill" : "footprint")} from ({w.Start.X:0.0}, {w.Start.Z:0.0}): deepest {inside:0.00} m, stopped at ({ex:0.0}, {ez:0.0})"));
             }
@@ -472,14 +475,15 @@ public partial class Main
                 }
                 if (_authority.StorageCapacity(team, "item.stone") - store.Count(team, "item.stone") < 40) store.Take(team, "item.stone", Math.Min(60, store.Count(team, "item.stone")));
                 var fresh = new List<long>();
-                for (int i = 0; i < def.WorkerSlots; i++)
+                // 0.44 (G, carrier fix): the miners no longer carry their own mine's goods – one more worker carries.
+                for (int i = 0; i <= def.WorkerSlots; i++)
                 {
                     var (wx, wz) = MineFront(mine, def, 2.0, -1.6 + i * 1.6);
                     fresh.Add(_authority.SpawnWorker(team, wx, wz));
                 }
                 _authority.SetJobPriorities(team, new Dictionary<string, int>
                 {
-                    ["wood"] = 0, ["stone"] = JobRules.MaxPriority, ["food"] = 0, ["build"] = 0, ["transport"] = 0,
+                    ["wood"] = 0, ["stone"] = JobRules.MaxPriority, ["food"] = 0, ["build"] = 0, ["transport"] = JobRules.MaxPriority,
                 });
                 var (px, pz) = MineRules.Portal(mine, def);
                 _world.TeleportPlayer(px + 3, pz + 3);
@@ -489,9 +493,8 @@ public partial class Main
                 _authority.DebugMineAdvance(mine.Id, 1000);
                 bool delivered = await WaitFor(() => produced > produced0 && store.Count(team, "item.stone") > stone0, 60);
                 // Nobody of them ever stood inside the rock fill.
-                Func<double, double, float> G = (x, z) => p.GroundAt(x, z);
                 bool noneInFill = _authority.Units.All.Where(u => fresh.Contains(u.Id) && u.Activity != UnitActivity.Inside)
-                    .All(u => !MineBodyRules.BoxesOf(mine, def, G).Any(b => b.Contains(u.X, u.Z)));
+                    .All(u => !MineBodyRules.BoxesOf(mine, def, Fill38).Any(b => b.Contains(u.X, u.Z)));
                 GD.Print($"[auto] mine38: workers go in {went} ({_authority.InsideCount(mine.Id)} inside), produced {produced - produced0}, stone {stone0} -> {store.Count(team, "item.stone")} (storehouse #{lager?.Id.ToString() ?? "-"}), none stands in the rock fill {noneInFill} ok={went && delivered && noneInFill}");
             }
         }
@@ -563,7 +566,7 @@ public partial class Main
                 return;
             }
             Func<double, double, float> G = (x, z) => p.GroundAt(x, z);
-            int fills = MineBodyRules.BoxesOf(mine, def, G).Count;
+            int fills = MineBodyRules.BoxesOf(mine, def, Fill38).Count;
             // A worker beside the body, ordered into it: the authority's path keeps it out.
             var known = _session.Units.All.Select(u => u.Id).ToHashSet();
             _session.Actions.Send(new DebugSpawnWorkersCommand(1, w.Start.X, w.Start.Z));
@@ -574,7 +577,7 @@ public partial class Main
             double Deep(double x, double z)
             {
                 double best = 0;
-                foreach (var box in MineBodyRules.BoxesOf(mine, def, G).Append(mine.GetFootprint(def)))
+                foreach (var box in MineBodyRules.BoxesOf(mine, def, Fill38).Append(mine.GetFootprint(def)))
                     if (box.Contains(x, z)) best = Math.Max(best, Math.Min(Math.Min(x - box.X0, box.X1 - x), Math.Min(z - box.Z0, box.Z1 - z)));
                 return best;
             }
@@ -599,7 +602,7 @@ public partial class Main
             if (!ok)
             {
                 var mf = mine.GetFootprint(def);
-                GD.Print(Invariant($"[mp] mine38 detail: footprint {mf.X0},{mf.Z0}..{mf.X1},{mf.Z1}, fill {string.Join(" ", MineBodyRules.BoxesOf(mine, def, G).Select(b => $"{b.X0:0.0},{b.Z0:0.0}..{b.X1:0.0},{b.Z1:0.0}"))}, start {w.Start.X:0.0},{w.Start.Z:0.0} target {w.Target.X:0.0},{w.Target.Z:0.0}, worker deepest at {deepAt.X:0.00},{deepAt.Z:0.00}"));
+                GD.Print(Invariant($"[mp] mine38 detail: footprint {mf.X0},{mf.Z0}..{mf.X1},{mf.Z1}, fill {string.Join(" ", MineBodyRules.BoxesOf(mine, def, Fill38).Select(b => $"{b.X0:0.0},{b.Z0:0.0}..{b.X1:0.0},{b.Z1:0.0}"))}, start {w.Start.X:0.0},{w.Start.Z:0.0} target {w.Target.X:0.0},{w.Target.Z:0.0}, worker deepest at {deepAt.X:0.00},{deepAt.Z:0.00}"));
             }
             result = Invariant($"mine #{mine.Id} at {mine.X},{mine.Z} turn {mine.Rotation} ({fills} fill boxes, exterior {set}): worker #{worker?.Id.ToString() ?? "-"} ordered into the {(fills > 0 ? "rock fill" : "footprint")} got {workerDeep:0.00} m in (stopped at {wu?.X:0.0},{wu?.Z:0.0}); hero {heroDeep:0.00} m in (stopped at {hx:0.0},{hz:0.0})");
         }
