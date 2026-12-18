@@ -139,7 +139,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'ident43' = @('ident43') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -2138,9 +2138,10 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'join42') {
     $asks = @(Read-Log 'pwa' | Where-Object { $_ -match '^\[join\] password asked: ' })
     $aJoin = Get-Line 'pwa' '^\[mp\] joined as'
     $aSaved = Get-Line 'pwa' '^\[join\] password saved for 127\.0\.0\.1:'
-    $setText = if (Test-Path $setPA) { [IO.File]::ReadAllText($setPA) } else { '' }
+    $secPA = Join-Path $RunDir 'pwa.settings.secrets.json' # 0.43: kept passwords are encrypted beside the settings (ClientSecrets)
+    $setText = if (Test-Path $secPA) { [IO.File]::ReadAllText($secPA) } else { '' }
     $srvAsk = @(Read-Log 'pwsrv' | Where-Object { $_ -match "'Pia': password (missing|wrong), asked" })
-    Add-Result 'join42' 'the server asks for the password, a wrong one is asked again, the right one joins and is saved' ($asks.Count -eq 2 -and "$($asks[0])" -match 'wrong=False' -and "$($asks[1])" -match 'wrong=True' -and [bool]$aJoin -and [bool]$aSaved -and $setText -match "127\.0\.0\.1:$pport" -and $srvAsk.Count -eq 2) "asks: $($asks -join ' / ') | $aJoin | $aSaved | settings has it: $($setText -match "127\.0\.0\.1:$pport") | server: $($srvAsk -join ' / ')"
+    Add-Result 'join42' 'the server asks for the password, a wrong one is asked again, the right one joins and is saved' ($asks.Count -eq 2 -and "$($asks[0])" -match 'wrong=False' -and "$($asks[1])" -match 'wrong=True' -and [bool]$aJoin -and [bool]$aSaved -and $setText -match "127\.0\.0\.1:$pport" -and $setText -notmatch 'geheim' -and $srvAsk.Count -eq 2) "asks: $($asks -join ' / ') | $aJoin | $aSaved | secrets have it (encrypted): $($setText -match "127\.0\.0\.1:$pport") $($setText -notmatch 'geheim') | server: $($srvAsk -join ' / ')"
     $bUse = Get-Line 'pwb' '^\[join\] using the saved password'
     $bAsk = Get-Line 'pwb' '^\[join\] password asked'
     $bJoin = Get-Line 'pwb' '^\[mp\] joined as'
@@ -2157,6 +2158,55 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'join42') {
         Add-Result 'join42' "0.42 guest: $check" ([bool]("$line" -match 'ok=True')) "$line"
     }
     Test-Errors 'join42' @('pwsrv', 'pwa', 'pwb', 'pwc', 'mfx')
+}
+
+# ---------------------------------------------------------------- 0.43 player identity
+
+# The public PlayerId is not enough to log in (PlayerIdentities, ClientSecrets): Vera (admin in server.json) joins and
+# leaves. Tom names her public id in his settings, but has his own secret key: he gets an own identity (new spawn, so not
+# her player file and inventory; no admin). Vera with her key is Vera again (her player file, admin).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'ident43') {
+    $iport = Get-FreeUdpPort
+    $ijoin = "127.0.0.1:$iport"
+    $idVera = 'a0000000000000000000000000000143'
+    $iData = Join-Path $RunDir 'ident server'
+    New-Item -ItemType Directory -Force $iData | Out-Null
+    [IO.File]::WriteAllText((Join-Path $iData 'server.json'), '{ "name": "Identitaet", "admins": ["' + $idVera + '"] }', (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::Copy((Write-Settings 'idsrv_tmp' 'Server' 'f0000000000000000000000000000143'), (Join-Path $iData 'settings.json'), $true)
+    $setIV = Write-Settings 'idv' 'Vera' $idVera
+    $setIT = Write-Settings 'idt' 'Tom' $idVera # her public id, his own key (idt.settings.secrets.json)
+    $iStop = Join-Path $RunDir 'ident_stop.txt'
+    Start-Game 'idsrv' @('--server', '--world=IdentTest', '--seed=43', '--size=4000', "--port=$iport", '--bind=127.0.0.1', "--data-dir=$iData",
+        "--stop-file=$iStop", '--quit-after=400', '--village-sites-only') -Server | Out-Null
+    $iReady = Wait-Line 'idsrv' '^\[server\] ready' 90
+    if ($iReady) {
+        Start-Game 'idv' @("--join=$ijoin", '--name=Vera', '--mp-test=walk', '--mp-time=8', '--mp-only=ident43', "--saves=$RunDir\idv_saves", "--settings=$setIV") | Out-Null
+        Wait-Exit 'idv' 150 | Out-Null
+        Start-Game 'idt' @("--join=$ijoin", '--name=Tom', '--mp-test=walk', '--mp-time=6', '--mp-only=ident43', "--saves=$RunDir\idt_saves", "--settings=$setIT") | Out-Null
+        Wait-Exit 'idt' 150 | Out-Null
+        Start-Game 'idv2' @("--join=$ijoin", '--name=Vera', '--mp-test=rejoin', '--mp-time=6', "--saves=$RunDir\idv_saves", "--settings=$setIV") | Out-Null
+        Wait-Exit 'idv2' 150 | Out-Null
+    }
+    [IO.File]::WriteAllText($iStop, 'stop')
+    Wait-Exit 'idsrv' 90 | Out-Null
+
+    $vFirst = Get-FirstLine 'idsrv' "^\[server\] 'Vera' #\d+ joined \(id $idVera, .*identity new, admin True\)"
+    Add-Result 'ident43' 'a new player id is bound to the key of its first join (admin from server.json)' ([bool]$vFirst) "$vFirst"
+    $tOwn = Get-Line 'idsrv' "^\[server\] #\d+ 'Tom': player id $idVera belongs to another key . own identity (\w+)"
+    $tId = if ("$tOwn" -match 'own identity (\w+)') { $Matches[1] } else { '' }
+    $tJoin = Get-Line 'idsrv' "^\[server\] 'Tom' #\d+ joined \(id (\w+), .*identity own, admin False\) at .* from new spawn"
+    $tClient = Get-Line 'idt' '^\[mp\] joined as '
+    Add-Result 'ident43' "Vera's public id with another key: an own identity, new spawn (not her player file and inventory), no admin" ([bool]$tOwn -and $tId.Length -eq 32 -and $tId -ne $idVera -and "$tJoin" -match "id $tId," -and "$tClient" -match "id=$tId ") "$tOwn | $tJoin | $tClient"
+    $vAgain = Get-Line 'idv2' '^\[mp\] joined as |^\[net\] welcome: '
+    $vSrv = Get-Line 'idsrv' "^\[server\] 'Vera' #\d+ joined \(id $idVera, .*identity known, admin True\) at .* from player file"
+    Add-Result 'ident43' 'Vera with her key is Vera again: her player file and admin rights' ([bool]$vAgain -and [bool]$vSrv) "$vAgain | $vSrv"
+    $idFile = Join-Path $iData 'identities.json'
+    $idText = if (Test-Path $idFile) { [IO.File]::ReadAllText($idFile) } else { '' }
+    $secV = Join-Path $RunDir 'idv.settings.secrets.json'
+    $secT = Join-Path $RunDir 'idt.settings.secrets.json'
+    $secText = if (Test-Path $secV) { [IO.File]::ReadAllText($secV) } else { '' }
+    Add-Result 'ident43' 'the server keeps only hashes (identities.json), the clients their keys encrypted (settings.secrets.json)' ($idText -match $idVera -and $idText -match '"hash"' -and $tId.Length -gt 0 -and $idText -match $tId -and (Test-Path $secT) -and $secText -match "127\.0\.0\.1:$iport" -and $secText -match 'dpapi:') "identities: $(Test-Path $idFile) | secrets: $(Test-Path $secV) $(Test-Path $secT)"
+    Test-Errors 'ident43' @('idsrv', 'idv', 'idt', 'idv2')
 }
 
 # ---------------------------------------------------------------- 0.42 web administration

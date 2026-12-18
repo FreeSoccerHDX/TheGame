@@ -437,17 +437,33 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         }
     }
 
+    /// <summary>0.43: who owns which PlayerId (identities.json of the server's config; only in memory without one).</summary>
+    PlayerIdentities Identities => _authority.Admin?.Identities ?? (_memoryIdentities ??= new PlayerIdentities());
+    PlayerIdentities _memoryIdentities;
+
     void HandleHello(Guest g, HelloMsg hello)
     {
+        // 0.43: the named PlayerId only counts with the key bound to it; another key (or the host's own id) gets the
+        // identity of that key instead (PlayerIdentities.cs). Everything below uses the resolved id.
+        IdentityResolution who = null;
+        if (hello != null && NetRules.IsValidPlayerId(hello.PlayerId) && PlayerIdentities.IsValidKey(hello.Key))
+        {
+            who = Identities.Resolve(hello.PlayerId, hello.Key, _hostInfo != null ? new[] { _hostInfo.PlayerId } : null);
+            if (who.PlayerId == null)
+            {
+                Refuse(g, new RejectMsg(RejectReason.BadPlayerId, "Dieser Schlüssel passt zu keiner Spieler-Id."), hello.Name);
+                return;
+            }
+            if (who.Foreign && g.PasswordAskedMsec == 0)
+                GD.Print($"[server] #{g.NetId} '{hello.Name}': player id {hello.PlayerId} belongs to another key – own identity {who.PlayerId}");
+            hello = hello with { PlayerId = who.PlayerId };
+        }
         // The same player again (after a crash, before the old connection timed out, or a second
         // game of the same installation): the old connection ends, the new one takes over - 0.42: only once the new
         // one passed every check (password included), so nobody without the password can throw a player out.
         var stale = _guests.Values.FirstOrDefault(o => o != g && o.Welcomed && !o.Gone
             && string.Equals(o.Info.PlayerId, hello?.PlayerId, StringComparison.OrdinalIgnoreCase));
-        // The host's own player is stored as players/local.json: a guest with the host's id (a second
-        // game of the same installation) does not collide with it.
-        var connected = _players.Where(p => stale == null || p.NetId != stale.NetId)
-            .Select(p => p.NetId == NetConst.HostNetId ? p with { PlayerId = "" } : p).ToList();
+        var connected = _players.Where(p => stale == null || p.NetId != stale.NetId).ToList();
         var reject = NetRules.CheckHello(hello, connected, _maxPlayers, SaveSystem.GameVersion());
         // 0.19: bans (bans.json) and the server password (server.json).
         if (reject == null && _authority.Admin?.BanText(hello.PlayerId) is { } banned) reject = new RejectMsg(RejectReason.Banned, banned);
@@ -466,10 +482,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         }
         if (reject != null)
         {
-            GD.Print($"[server] #{g.NetId} rejected ({reject.Reason}): '{hello.Name}' – {reject.Text}");
-            SendTo(g.NetId, reject);
-            g.RejectedMsec = Time.GetTicksMsec();
-            _peer.GetPeer(g.NetId)?.PeerDisconnectLater();
+            Refuse(g, reject, hello?.Name);
             return;
         }
         g.PasswordAskedMsec = 0;
@@ -484,6 +497,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         }
 
         string name = NetRules.CleanName(hello.Name);
+        if (Identities.Bind(hello.PlayerId, hello.Key, name, DateTime.UtcNow) is { } idProblem) GD.PushWarning($"[server] identity of '{name}': {idProblem}"); // 0.43
         var stored = SaveSystem.LoadPlayer(_save, hello.PlayerId);
         var inventory = new Inventory(Balancing.Current.InventorySlots);
         double x, z;
@@ -535,10 +549,18 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
             if (other.NetId != g.NetId) SendTo(other.NetId, new PlayerJoinedMsg(g.Info));
         }
         int items = inventory.ToData().Count;
-        GD.Print(FormattableString.Invariant($"[server] '{name}' #{g.NetId} joined (id {hello.PlayerId}, colour {color}, game {hello.GameVersion}) at ({x:0.0}, {z:0.0}) from {origin}, {items} inventory slots used; {GuestCount} guests"));
+        GD.Print(FormattableString.Invariant($"[server] '{name}' #{g.NetId} joined (id {hello.PlayerId}, colour {color}, game {hello.GameVersion}, identity {(who?.Foreign == true ? "own" : who?.Known == true ? "known" : "new")}, admin {_authority.IsAdmin(g.NetId)}) at ({x:0.0}, {z:0.0}) from {origin}, {items} inventory slots used; {GuestCount} guests"));
         PlayerJoined?.Invoke(g.Info);
         Changed?.Invoke();
         _authority.WelcomeAdmin(g.NetId); // 0.19: message of the day, admin list
+    }
+
+    void Refuse(Guest g, RejectMsg reject, string name)
+    {
+        GD.Print($"[server] #{g.NetId} rejected ({reject.Reason}): '{name}' – {reject.Text}");
+        SendTo(g.NetId, reject);
+        g.RejectedMsec = Time.GetTicksMsec();
+        _peer.GetPeer(g.NetId)?.PeerDisconnectLater();
     }
 
     void HandleMove(Guest g, MoveState s)

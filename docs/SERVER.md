@@ -65,7 +65,7 @@ mit den Standardwerten und meldet den Fehler im Log.
 | `bind` | leer (alle) | IP-Adresse, z. B. `127.0.0.1` nur lokal |
 | `maxPlayers` | 8 | Höchstzahl gleichzeitiger Spieler |
 | `password` | leer | Passwort zum Beitreten. 0.42: Der Server fragt beim Beitreten danach (60 s, höchstens 5 Versuche, ein falsches wird neu erfragt); Spieler können es je Server speichern |
-| `admins` | `[]` | Spieler-Ids (32 Hex-Zeichen, im Spiel unter Optionen bzw. in `settings.json`) – Gruppe `admin` |
+| `admins` | `[]` | Spieler-Ids (32 Hex-Zeichen, `/players` oder Web-Verwaltung; einfacher: `/op <Name>`) – Gruppe `admin` |
 | `permissions` | Standardgruppen | 0.31: Gruppen und Rechte je Spieler (siehe „Rollen, Rechte und Befehle“) |
 | `motd` | leer | Begrüßung im Chat bei jedem Beitritt |
 | `backupMinutes` | 30 | Sicherung alle N Minuten (0 = aus; Kommazahlen erlaubt) |
@@ -76,7 +76,9 @@ mit den Standardwerten und meldet den Fehler im Log.
 | `mods` | fehlt | Liste der Mod-Ids, die der Server aktiviert; fehlt = Auswahl bleibt wie sie ist |
 | `webAdmin` | siehe unten | 0.42: Web-Verwaltung: `enabled` (true), `port` (7780, 0 = aus), `bind` (`127.0.0.1`), `token` (beim ersten Start erzeugt), `password` (von Hand eingetragen, wird beim Start zu `passwordHash`), `sessionMinutes` (60) |
 
-Gesperrte Spieler stehen in `bans.json` neben `server.json` (Spieler-Id, Name, Grund, wer, wann).
+Gesperrte Spieler stehen in `bans.json` neben `server.json` (Spieler-Id, Name, Grund, wer, wann). 0.43: `identities.json`
+daneben bindet jede Spieler-Id an den geheimen Schlüssel ihres Spielers (nur Hashes, siehe MULTIPLAYER.md
+„Spieler-Identität“) – nicht löschen: ohne sie gehört jede Id wieder dem ersten Schlüssel, der sie nennt.
 `/op`, `/deop`, `/grant` und `/revoke` schreiben `admins` bzw. `permissions` in `server.json` zurück.
 
 ## Rollen, Rechte und Befehle (0.31)

@@ -52,6 +52,8 @@ public partial class NetClient : Node, IPlayerDirectory
     int _port;
     string _name;
     string _playerId;
+    /// <summary>0.43: this player's secret key for the server (ClientSecrets); the server binds the PlayerId to it.</summary>
+    string _key;
     string _password;
     int _resolveId = -1;
     double _elapsed;
@@ -120,13 +122,14 @@ public partial class NetClient : Node, IPlayerDirectory
     }
 
     /// <summary>Starts connecting to host:port. Raises Welcomed or Failed later.</summary>
-    public void Connect(string host, int port, string playerName, string playerId, string password = null)
+    public void Connect(string host, int port, string playerName, string playerId, string key, string password = null)
     {
         Close();
         _host = (host ?? "").Trim();
         _port = port;
         _name = NetRules.CleanName(playerName);
         _playerId = playerId;
+        _key = key;
         _password = string.IsNullOrEmpty(password) ? null : password; // 0.19
         AwaitingPassword = false;
         PasswordAsks = 0;
@@ -163,7 +166,7 @@ public partial class NetClient : Node, IPlayerDirectory
         AwaitingPassword = false;
         _password = password ?? "";
         _elapsed = 0;
-        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _name, _password));
+        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _key, _name, _password));
         GD.Print($"[net] password sent to {Address}");
     }
 
@@ -326,7 +329,7 @@ public partial class NetClient : Node, IPlayerDirectory
     {
         State = Phase.Handshake;
         _peer.GetPeer(NetConst.HostNetId)?.SetTimeout(NetTimeouts.Limit, NetTimeouts.MinMs, NetTimeouts.MaxMs);
-        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _name, _password));
+        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _key, _name, _password));
         GD.Print($"[net] connected to {Address}, hello sent");
     }
 
@@ -493,7 +496,7 @@ public partial class NetClient : Node, IPlayerDirectory
         start.Vitals = vitals.Clone();
 
         _players = w.Players?.ToList() ?? new List<PlayerInfo>();
-        _self = _players.FirstOrDefault(p => p.NetId == w.NetId) ?? new PlayerInfo(w.NetId, _playerId, _name, 1);
+        _self = _players.FirstOrDefault(p => p.NetId == w.NetId) ?? new PlayerInfo(w.NetId, "", _name, 1);
         if (!_players.Contains(_self)) _players.Add(_self);
         _serverTime = w.ServerTime;
         _serverTimeAt = Time.GetTicksMsec() / 1000.0;

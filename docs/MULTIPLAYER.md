@@ -70,7 +70,8 @@ ENet (`ENetMultiplayerPeer`) mit `SceneMultiplayer.SendBytes`, Nachrichten als J
 Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverlässig
 (Bewegung). Ablauf:
 
-1. Client → `Hello(ProtocolVersion, GameVersion, PlayerId, Name)`
+1. Client → `Hello(ProtocolVersion, GameVersion, PlayerId, Key, Name, Password)` (0.43: `Key` = geheimer Schlüssel
+   des Spielers für diesen Server, siehe „Spieler-Identität“)
 2. Server → `Welcome(NetId, Welt: Name/Seed/Größe, WorldSnapshot, eigener PlayerState mit
    Position und Inventar, Spielerliste)` oder `Reject(Grund)` (Version, voll, Name doppelt …)
 3. Danach: `PlayerJoined/PlayerLeft`, `Moves` (Sammelpaket mit Serverzeit), `Correction`,
@@ -83,6 +84,20 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
    `dayMinutes` aus `balancing.json`). `WorldSnapshot.Clock` beim Beitritt, danach alle 10 s ein
    `TimeEvent`; Clients rechnen dazwischen selbst weiter. Das Wetter (Klar, Bewölkt, Nebel, Regen,
    Gewitter; nur Optik) folgt einem festen Plan aus Seed und Zeit, alle Seiten berechnen dasselbe.
+
+## Spieler-Identität (0.43)
+
+* Die PlayerId ist öffentlich (Spielerliste, `/players`) und reicht nicht zum Anmelden. Jeder Client erzeugt pro
+  Server („host:port“) einen zufälligen geheimen Schlüssel (256 Bit) und schickt ihn mit dem `Hello`.
+* Der Server speichert nur einen gesalzenen SHA-256-Hash je PlayerId in `identities.json` neben `server.json`
+  (`PlayerIdentities.cs`). Neue Id = an den Schlüssel des ersten Beitritts gebunden; bekannte Id mit richtigem
+  Schlüssel = derselbe Spieler (Inventar, Clan, Adminrechte, Sperren); bekannte Id (oder die des Hosts) mit
+  anderem Schlüssel = eigene neue Identität (Id aus dem Schlüssel abgeleitet), nie die des anderen.
+* Client: Schlüssel und gespeicherte Passwörter in `settings.secrets.json` neben `settings.json`
+  (`ClientSecrets.cs`): unter Windows mit DPAPI für den Windows-Benutzer verschlüsselt, sonst unverschlüsselt mit
+  Dateirechten 600. Wer die Datei verliert, bekommt auf dem Server eine neue Identität.
+* Konsole und Web-Verwaltung finden Spieler über Namen (auch offline: Name des letzten Beitritts) oder Spieler-Id.
+  Test: `mp_test.ps1 -Only ident43`.
 
 ## Speichern
 
@@ -99,8 +114,8 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
 * Pausemenü → **Für Mitspieler öffnen** (Port aus den Einstellungen, Standard 7777).
   Als Client: **Verbindung trennen** statt Speichern.
 * **Tab** (halten): Spielerliste mit Ping. Namen schweben über den anderen Figuren.
-* Meldet sich jemand mit derselben PlayerId erneut an (z. B. nach einem Absturz), ersetzt die neue
-  Verbindung die alte.
+* Meldet sich jemand mit derselben PlayerId und demselben Schlüssel erneut an (z. B. nach einem Absturz), ersetzt
+  die neue Verbindung die alte.
 * Beim ersten „Für Mitspieler öffnen“ fragt Windows nach der Firewall-Freigabe; für Spieler außerhalb
   des Heimnetzes muss der Port (UDP, Standard 7777) im Router weitergeleitet werden.
 
@@ -156,7 +171,7 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
   zeigt das Passwortfeld („Passwort speichern“, Abbrechen) und schickt `Hello` mit dem Passwort erneut. Ohne
   Antwort nach 60 s (`--password-seconds`) bzw. nach 5 falschen Versuchen kommt `Reject(Password)`. Erst nach dem
   richtigen Passwort ersetzt der Server eine noch offene alte Verbindung desselben Spielers. Gespeicherte
-  Passwörter: `GameSettings.ServerPasswords` („host:port“). Test: `mp_test.ps1 -Only join42`.
+  Passwörter: 0.43 verschlüsselt in `settings.secrets.json` (`ClientSecrets`, „host:port“). Test: `mp_test.ps1 -Only join42`.
 * 0.42 Mods passend machen: Lehnt der Server nur wegen Mods ab, die der Spieler installiert hat (ein- oder
   ausschalten genügt, `ModCompat.FixFor`), bietet der Fehlerdialog „Mods passend machen und verbinden“: das
   Standardprofil wird umgestellt und der Beitritt neu gestartet (nichts wird heruntergeladen).

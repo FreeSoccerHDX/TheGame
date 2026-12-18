@@ -10,7 +10,7 @@ namespace Gnomeworks;
 // 0.42 joining a server (player feedback):
 //  * the password is asked when the server wants one (NetClient.PasswordRequested → ConnectionOverlay.ShowPassword):
 //    field, "Passwort speichern", time left; a wrong one is asked again. Kept passwords per server in the settings
-//    (GameSettings.ServerPasswords) are sent with the first Hello; the server list has no password field any more.
+//    (0.43: encrypted in settings.secrets.json, Net.ClientSecrets) are sent with the first Hello; the server list has no password field any more.
 //  * a join refused for mods that only need switching (ModCompat.FixFor) offers "Mods passend machen und verbinden":
 //    the default profile switches them and the join starts again (nothing is downloaded).
 // Tests: --password-answers=a,b (typed one after another), --password-keep, --mod-fix-auto.

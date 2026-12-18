@@ -42,7 +42,7 @@ public static class NetTests
 
     static void Messages()
     {
-        var hello = RoundTrip(new HelloMsg(NetConst.ProtocolVersion, "0.5.0", "0123456789abcdef0123456789abcdef", "Anna"));
+        var hello = RoundTrip(new HelloMsg(NetConst.ProtocolVersion, "0.5.0", "0123456789abcdef0123456789abcdef", PlayerIdentities.NewKey(), "Anna"));
         Assert.Equal("Anna", hello.Name, "hello name");
         Assert.Equal(NetConst.ProtocolVersion, hello.ProtocolVersion, "hello protocol");
 
@@ -228,7 +228,7 @@ public static class NetTests
         var host = new PlayerInfo(1, "hostid", "Host", 0);
         var anna = new PlayerInfo(5, "annaid", "Anna", 1);
         var some = new List<PlayerInfo> { host, anna };
-        HelloMsg Hello(string name, string pid = id, int proto = NetConst.ProtocolVersion) => new(proto, "0.5.0", pid, name);
+        HelloMsg Hello(string name, string pid = id, int proto = NetConst.ProtocolVersion, string key = null) => new(proto, "0.5.0", pid, key ?? PlayerIdentities.NewKey(), name);
 
         Assert.True(NetRules.CheckHello(Hello("Ben"), some, 8, "0.5.0") == null, "accepted");
         Assert.Equal(RejectReason.Version, NetRules.CheckHello(Hello("Ben", proto: NetConst.ProtocolVersion + 1), some, 8, "0.5.0")?.Reason, "other protocol");

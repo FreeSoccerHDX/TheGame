@@ -243,7 +243,7 @@ public partial class WaypointWindow : Control
 
     void UpdateInfo(Waypoint w)
     {
-        string owner = w.Owner == Core.GameSettings.Current.PlayerId ? "dir" : string.IsNullOrEmpty(w.OwnerName) ? "einem Mitspieler" : w.OwnerName;
+        string owner = w.Owner == Core.GameSettings.Current.MyId ? "dir" : string.IsNullOrEmpty(w.OwnerName) ? "einem Mitspieler" : w.OwnerName;
         _info.Text = $"Gesetzt von {owner} · bei {Math.Round(w.X):0} / {Math.Round(w.Z):0}{DistanceText(w.X, w.Z)}";
         UpdateShown();
     }

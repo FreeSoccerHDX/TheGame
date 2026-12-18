@@ -27,7 +27,8 @@ namespace Gnomeworks.Core;
 ///   "lastServer": 0, "lastJoinAddress": "192.168.0.12:7777", "hostPort": 7777 }
 /// </code>
 /// keyBindings only lists changed actions (see <see cref="InputSetup"/> for the codes).
-/// playerId is created on first start and must not change (it names the player file on servers).
+/// playerId is created on first start and must not change (it names the player file on servers). It is public: a server
+/// only accepts it together with this player's secret key for that server (0.43, settings.secrets.json, Net.ClientSecrets).
 /// servers is the list in "Mehrspieler" (lastServer = index of the last joined or selected one,
 /// -1 = none); lastJoinAddress only prefills "Direkt verbinden".
 /// </remarks>
@@ -136,21 +137,29 @@ public sealed class GameSettings
     public string LastJoinAddress { get; set; } = "127.0.0.1";
     /// <summary>Port used by "Für Mitspieler öffnen" (<see cref="MinHostPort"/>..<see cref="MaxHostPort"/>).</summary>
     public int HostPort { get; set; } = Net.NetConst.DefaultPort;
-    /// <summary>0.42: join passwords the player chose to keep ("Passwort speichern"), by server (<see cref="Net.JoinPassword.Key"/>).</summary>
-    public Dictionary<string, string> ServerPasswords { get; set; } = new();
+    /// <summary>
+    /// 0.43: the PlayerId the server of the running client game gave this player (PlayerIdentities: another one than
+    /// <see cref="PlayerId"/> when that id belongs to another key there); null outside a client game.
+    /// </summary>
+    [JsonIgnore] public string SessionPlayerId { get; set; }
+    /// <summary>0.43: the own id in the running game: <see cref="SessionPlayerId"/> as a client, else <see cref="PlayerId"/>.</summary>
+    [JsonIgnore] public string MyId => string.IsNullOrEmpty(SessionPlayerId) ? PlayerId : SessionPlayerId;
 
-    /// <summary>0.42: the kept password of a server, null = none.</summary>
-    public string PasswordFor(string host, int port) =>
-        ServerPasswords != null && ServerPasswords.TryGetValue(Net.JoinPassword.Key(host, port), out var pw) && !string.IsNullOrEmpty(pw) ? pw : null;
+    /// <summary>0.43: keys per server and kept join passwords, encrypted (Net.ClientSecrets, "&lt;settings&gt;.secrets.json").</summary>
+    [JsonIgnore] public Net.ClientSecrets Secrets => _secrets ??= Net.ClientSecrets.Load(Net.ClientSecrets.PathFor(FilePath ?? Resolve(null)));
+    Net.ClientSecrets _secrets;
 
-    /// <summary>0.42: keeps (or with null forgets) the password of a server; the caller saves the settings.</summary>
+    /// <summary>0.42: the kept password of a server, null = none (0.43: from the encrypted secrets file).</summary>
+    public string PasswordFor(string host, int port) => Secrets.PasswordFor(host, port);
+
+    /// <summary>0.42: keeps (or with null forgets) the password of a server; 0.43: written encrypted at once.</summary>
     public void RememberPassword(string host, int port, string password)
     {
-        ServerPasswords ??= new Dictionary<string, string>();
-        string key = Net.JoinPassword.Key(host, port);
-        if (string.IsNullOrEmpty(password)) ServerPasswords.Remove(key);
-        else ServerPasswords[key] = password;
+        if (Secrets.RememberPassword(host, port, password) is { } problem) GD.PushWarning($"[settings] {problem}");
     }
+
+    /// <summary>0.43: the secret key of this player for a server (made on the first join there).</summary>
+    public string KeyFor(string host, int port) => Secrets.KeyFor(host, port);
 
     /// <summary>
     /// A player name as it is stored and sent: one line (tabs and line breaks become spaces,
@@ -391,8 +400,6 @@ public sealed class GameSettings
         if (LastJoinAddress.Length > MaxJoinAddressLength) LastJoinAddress = LastJoinAddress[..MaxJoinAddressLength].Trim();
         HostPort = HostPort <= 0 ? Net.NetConst.DefaultPort : Math.Clamp(HostPort, MinHostPort, MaxHostPort);
         SanitizeServers();
-        ServerPasswords = (ServerPasswords ?? new Dictionary<string, string>()).Where(kv => !string.IsNullOrWhiteSpace(kv.Key) && !string.IsNullOrEmpty(kv.Value))
-            .GroupBy(kv => kv.Key.Trim().ToLowerInvariant()).Take(MaxServers * 2).ToDictionary(g => g.Key, g => g.Last().Value); // 0.42
     }
 
     /// <summary>

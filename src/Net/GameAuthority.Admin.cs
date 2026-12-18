@@ -214,11 +214,12 @@ public sealed partial class GameAuthority
                 string spec = t.Count > 1 ? t[1] : "";
                 string reason = AdminCommands.Rest(t, 2);
                 var (target, problem) = AdminCommands.FindPlayer(players, spec);
-                if (target == null && ban && NetRules.IsValidPlayerId(spec) && !spec.StartsWith("#") && Admin != null)
+                if (target == null && ban && Admin?.OfflineId(spec) is { } offId)
                 {
-                    // Offline ban by PlayerId.
-                    Admin.Ban(new BanEntry(spec, "", reason, name, DateTime.UtcNow));
-                    return ($"Spieler-Id {spec} ist jetzt gesperrt.", false);
+                    // Offline ban by PlayerId or (0.43) the name of an earlier join.
+                    string offName = Admin.Identities.Players.TryGetValue(offId, out var known) ? known.Name : "";
+                    Admin.Ban(new BanEntry(offId, offName, reason, name, DateTime.UtcNow));
+                    return ($"{(offName.Length > 0 ? offName : "Spieler-Id " + offId)} ist jetzt gesperrt.", false);
                 }
                 if (target == null) return (problem, true);
                 if (target.NetId == netId) return ("Du kannst dich nicht selbst hinauswerfen.", true);
@@ -249,7 +250,7 @@ public sealed partial class GameAuthority
                 if (Admin == null) return ("Adminrechte stehen in server.json – hier gibt es keine.", true);
                 string spec = AdminCommands.Rest(t, 1);
                 var (target, problem) = AdminCommands.FindPlayer(players, spec);
-                string id = target?.PlayerId ?? (NetRules.IsValidPlayerId(spec) ? spec : null);
+                string id = target?.PlayerId ?? Admin.OfflineId(spec); // 0.43: offline also by the name of an earlier join
                 if (id == null || id.Length == 0) return (problem, true);
                 string who = target?.Name ?? id;
                 if (cmd == "op")

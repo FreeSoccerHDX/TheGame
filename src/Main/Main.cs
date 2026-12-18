@@ -462,7 +462,8 @@ public partial class Main : Node
         _client.Disconnected += OnConnectionLost;
         _client.PlayerJoined += OnPlayerJoined;
         _client.PlayerLeft += OnPlayerLeft;
-        _client.Connect(request.Address, request.Port, request.PlayerName, GameSettings.Current.PlayerId, PrepareJoin42(request)); // 0.42: saved password, dialog (MainJoin42.cs)
+        _client.Connect(request.Address, request.Port, request.PlayerName, GameSettings.Current.PlayerId,
+            GameSettings.Current.KeyFor(request.Address, request.Port), PrepareJoin42(request)); // 0.42: saved password, dialog (MainJoin42.cs); 0.43: key
     }
 
     void CancelJoin()
@@ -490,6 +491,7 @@ public partial class Main : Node
         _overlay.Close();
         _mp.SetBusy(false);
         RememberJoinPassword(); // 0.42 (MainJoin42.cs)
+        GameSettings.Current.SessionPlayerId = game.Self?.PlayerId; // 0.43: the id this server gave us (PlayerIdentities)
         _mp.RememberJoin(game.World?.Name, game.ServerVersion, _client?.Players.Count ?? 0); // 0.13: server details
         StartClientGame(game);
     }
@@ -644,6 +646,7 @@ public partial class Main : Node
         // Only queued: this may run inside the client's own packet handling.
         _client.QueueFree();
         _client = null;
+        GameSettings.Current.SessionPlayerId = null; // 0.43
     }
 
     // ---------------------------------------------------------------- multiplayer: host
@@ -1280,7 +1283,7 @@ public partial class Main : Node
             IPlayerDirectory dir = _net == NetMode.Client ? _client : _server;
             var p = _world.Player;
             var self = dir.Players.FirstOrDefault(pl => pl.NetId == dir.LocalNetId);
-            GD.Print(Inv($"[mp] joined as #{dir.LocalNetId} colour {self?.ColorIndex} at x={p.WorldX:0.00} z={p.WorldZ:0.00} name={self?.Name} inv={InventoryText(_session.Inventory.ToData())}"));
+            GD.Print(Inv($"[mp] joined as #{dir.LocalNetId} colour {self?.ColorIndex} at x={p.WorldX:0.00} z={p.WorldZ:0.00} name={self?.Name} id={GameSettings.Current.MyId} inv={InventoryText(_session.Inventory.ToData())}"));
             GD.Print(Inv($"[mp] vitals at join food={_session.Vitals.Food:0.00} water={_session.Vitals.Water:0.00} health={_session.Vitals.Health:0.00}"));
             GD.Print($"[mp] mods: {ModRules.ListText(ModRegistry.Active)} | entities: {string.Join(", ", _session.Entities.All.Select(en => $"#{en.Id} {en.Type}"))}");
             _session.Changes.Changed += id =>

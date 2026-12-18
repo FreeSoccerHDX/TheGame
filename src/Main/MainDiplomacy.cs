@@ -47,12 +47,12 @@ public partial class Main
         w.CanToggle = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
         w.Players = () => (IPlayerDirectory)(_net == NetMode.Client ? _client : _server) is { } dir ? dir.Players : Array.Empty<PlayerInfo>();
         w.LocalNetId = () => _session?.Actions?.LocalNetId ?? NetConst.HostNetId;
-        w.LocalPlayerId = GameSettings.Current.PlayerId;
+        w.LocalPlayerId = GameSettings.Current.MyId;
         w.HeroPosition = () => _world?.Player is { } hero ? (hero.WorldX, hero.WorldZ) : null; // 0.31: trade goods of nearby workers
         // 0.30 clans: answer invitations / join requests at once, invite from the player list (Tab), clan tags.
         var prompt = ClanPrompt.Ensure(_hud, _session);
         prompt.Players = () => w.Players?.Invoke() ?? Array.Empty<PlayerInfo>();
-        prompt.LocalPlayerId = GameSettings.Current.PlayerId;
+        prompt.LocalPlayerId = GameSettings.Current.MyId;
         prompt.CanShow = () => _state == State.Playing && _session != null && !_overlay.IsOpen && !w.IsOpen;
         _hud.Players.ClanOf = ClanTagOf;
         _hud.Players.CanInvite = info => CanInviteToClan(info);
@@ -70,7 +70,7 @@ public partial class Main
     {
         var teams = _session?.Teams;
         if (teams == null || info == null) return null;
-        string id = string.IsNullOrEmpty(info.PlayerId) && info.NetId == (_session.Actions?.LocalNetId ?? NetConst.HostNetId) ? GameSettings.Current.PlayerId : info.PlayerId;
+        string id = string.IsNullOrEmpty(info.PlayerId) && info.NetId == (_session.Actions?.LocalNetId ?? NetConst.HostNetId) ? GameSettings.Current.MyId : info.PlayerId;
         int team = teams.TeamOfNet(info.NetId, id);
         if (team == VillageRules.DefaultTeam) return null;
         return (teams.NameOf(team), MapDrawContext.TeamColor(team));
@@ -83,7 +83,7 @@ public partial class Main
     {
         var teams = _session?.Teams;
         if (teams == null || info == null || info.NetId == (_session.Actions?.LocalNetId ?? NetConst.HostNetId)) return false;
-        string me = GameSettings.Current.PlayerId;
+        string me = GameSettings.Current.MyId;
         int mine = teams.TeamOfPlayer(me);
         var own = teams.Get(mine);
         return own != null && teams.TeamOfNet(info.NetId, info.PlayerId) != mine && !own.Invites.Contains(info.PlayerId ?? "")
@@ -101,7 +101,7 @@ public partial class Main
     void UpdateLocalTeam()
     {
         if (_session?.Teams == null) return;
-        int team = _session.Teams.TeamOfPlayer(GameSettings.Current.PlayerId);
+        int team = _session.Teams.TeamOfPlayer(GameSettings.Current.MyId);
         if (team == _shownTeam) return;
         bool first = _shownTeam < 0;
         _shownTeam = team;

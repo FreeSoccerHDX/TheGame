@@ -185,6 +185,23 @@ public sealed class ServerAdmin
         ConfigPath = configPath;
         Bans = bans ?? new BanList();
         BansPath = bansPath;
+        // 0.43: key hashes of the players (PlayerIdentities.cs), beside server.json; only in memory without one.
+        Identities = PlayerIdentities.Load(string.IsNullOrEmpty(configPath) ? null
+            : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(configPath)) ?? ".", PlayerIdentities.FileName), out string idError);
+        if (idError != null) Errors.Add(idError);
+    }
+
+    /// <summary>0.43: which key owns which PlayerId (identities.json); the server binds every accepted join here.</summary>
+    public PlayerIdentities Identities { get; }
+
+    /// <summary>
+    /// 0.43: the PlayerId meant by a console or web command for a player who is not connected: the name of an earlier
+    /// join (identities.json), else the text itself when it is a valid id; null = neither.
+    /// </summary>
+    public string OfflineId(string spec)
+    {
+        spec = (spec ?? "").Trim();
+        return Identities.FindByName(spec) ?? (NetRules.IsValidPlayerId(spec) && !spec.StartsWith("#") ? spec : null);
     }
 
     /// <summary>Reads server.json and bans.json (next to it).</summary>
