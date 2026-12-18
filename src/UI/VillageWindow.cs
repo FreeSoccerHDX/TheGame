@@ -437,6 +437,7 @@ public partial class VillageWindow : Control
         htext.AddChild(_trainCosts);
         _population = CraftingStyle.Text("", 14, UiTheme.Text);
         tcol.AddChild(_population);
+        tcol.AddChild(_popCap45 = CraftingStyle.Text("", 14, UiTheme.TextDim)); // 0.45 (VillageWindowPopCap45.cs)
         _amount = new AmountSelector { Name = "Amount" };
         _amount.Changed += v =>
         {
@@ -958,6 +959,7 @@ public partial class VillageWindow : Control
         var (workers, cap) = _village.Population(Team);
         int queued = VillageRules.Queued(_store.All, Team);
         _population.Text = DisplayTexts.Population(workers, _village.Soldiers(Team), cap) + (queued > 0 ? $" · {queued} in Ausbildung" : ""); // 0.36: clear wording
+        RefreshPopCap45(workers, cap); // 0.45
         int max = Math.Min(VillageRules.MaxQueue - t.Queued, cap - workers - queued);
         max = PayRules.Times(cost, purse, max);
         _count = Math.Clamp(_count, 1, Math.Max(1, max));

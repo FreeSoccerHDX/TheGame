@@ -259,5 +259,6 @@ public sealed partial class GameAuthority
     {
         if (Tech == null) return;
         Sink?.Broadcast(new TechEvent(Tech.Team(team).Clone()));
+        if (PopulationCapEnabled) SyncPopulation(team, force: false); // 0.45: a new age raises the population limit
     }
 }

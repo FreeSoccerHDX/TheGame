@@ -52,6 +52,8 @@ public sealed class WorldConfig
     public bool GameSpeed { get; set; } = true;
     /// <summary>0.44 world option "Feierabend": the workers sleep at night, except at wells and the guards (Game.NightRestRules); default on.</summary>
     public bool NightRest { get; set; } = true;
+    /// <summary>0.45 world option "Bevölkerung": most residents of a colony (Game.PopulationRules; the ages cap it lower until the last one).</summary>
+    public int PopulationLimit { get; set; } = Gnomeworks.Game.PopulationRules.DefaultWorldLimit;
 
     /// <summary>0.40: the terrain generator of this world (the one place that turns the settings into terrain).</summary>
     public World.WorldGenerator NewGenerator() => new(Seed, Width, Height, Game.MapTypes.Parse(MapType), LandBridges);

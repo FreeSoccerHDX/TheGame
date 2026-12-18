@@ -29,7 +29,7 @@ public sealed partial class AgeDef
 }
 
 /// <summary>The values of an age from data/ages.json (inherited from the age before when an age leaves them out).</summary>
-public static class AgeRules
+public static partial class AgeRules
 {
     public const double DefaultStoreSeconds = 0.5;
 
@@ -77,6 +77,7 @@ public static class AgeRules
         }
         a.UpgradeLevel2 = CleanCost(a.Id, "upgradeLevel2", a.UpgradeLevel2, warnings);
         a.UpgradeLevel3 = CleanCost(a.Id, "upgradeLevel3", a.UpgradeLevel3, warnings);
+        NormalizePopulation45(a, warnings); // 0.45 (Population45.cs)
     }
 
     static List<BuildCost> CleanCost(string id, string field, List<BuildCost> list, List<string> warnings)

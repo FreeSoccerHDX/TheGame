@@ -337,7 +337,7 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(VillageRules.TextQueueFull, true));
             return;
         }
-        int room = VillageRules.Capacity(Buildings.All, team) - WorkerCount(team) - VillageRules.Queued(Buildings.All, team);
+        int room = PopulationCap(team) - WorkerCount(team) - VillageRules.Queued(Buildings.All, team);
         n = Math.Min(n, room);
         if (n <= 0)
         {
@@ -418,7 +418,7 @@ public sealed partial class GameAuthority
             var def = BuildingDatabase.Get(b.Def);
             if (!VillageRules.Trains(def)) continue;
             int team = VillageRules.TeamOf(b);
-            if (WorkerCount(team) >= VillageRules.Capacity(Buildings.All, team))
+            if (WorkerCount(team) >= PopulationCap(team)) // 0.45: age cap and world option
             {
                 if (t.Status != VillageRules.TextWaiting)
                 {
@@ -540,7 +540,7 @@ public sealed partial class GameAuthority
     void SyncPopulation(int team, bool force)
     {
         if (Village == null || Buildings == null) return;
-        int workers = WorkerCount(team), cap = VillageRules.Capacity(Buildings.All, team), soldiers = SoldierCount(team);
+        int workers = WorkerCount(team), cap = PopulationCap(team), soldiers = SoldierCount(team);
         var (w0, c0) = Village.Population(team);
         if (!force && w0 == workers && c0 == cap && Village.Soldiers(team) == soldiers) return;
         Village.SetPopulation(team, workers, cap);

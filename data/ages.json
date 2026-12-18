@@ -19,6 +19,8 @@
 //   threat        raid points the age adds to a colony's worth: more age, bigger raids (0)
 //   raidArchers   raids on a colony in this age bring archers (false)
 //   storeSeconds  seconds a worker needs per item at the town centre (0.5)
+// 0.45: populationCap  most residents of a colony in this age; the last age reaches the world option "Bevölkerung"
+//                (default 2000); the housing limits it too (src/Game/Population45.cs) (no limit)
 //   upgradeLevel2 / upgradeLevel3  [{"item", "amount"}] materials of a building upgrade to level 2 / 3 for the
 //                 building types of this age (buildings.json "age"); paid from the village stockpile ([])
 {
@@ -30,6 +32,7 @@
       "threat": 0,
       "raidArchers": false,
       "storeSeconds": 0.5,
+      "populationCap": 40,
       "upgradeLevel2": [
         { "item": "item.wood", "amount": 20 },
         { "item": "item.stone", "amount": 10 },
@@ -55,6 +58,7 @@
       "threat": 0.8,
       "raidArchers": true,
       "storeSeconds": 0.35,
+      "populationCap": 120,
       "upgradeLevel2": [
         { "item": "item.wood", "amount": 10 },
         { "item": "item.planks", "amount": 10 },
@@ -81,6 +85,7 @@
       "effects": [ { "modifier": "build.speed", "value": 10 } ],
       "threat": 1.6,
       "storeSeconds": 0.25,
+      "populationCap": 500,
       "upgradeLevel2": [
         { "item": "item.planks", "amount": 20 },
         { "item": "item.stone", "amount": 15 },
@@ -106,6 +111,7 @@
       "effects": [ { "modifier": "production.speed", "value": 15 } ],
       "threat": 2.4,
       "storeSeconds": 0.15,
+      "populationCap": 2000,
     },
   ],
 }

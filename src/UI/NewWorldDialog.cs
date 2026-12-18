@@ -14,9 +14,11 @@ namespace Gnomeworks.UI;
 /// <param name="MapType">World option "Kartentyp" as a MapTypes key.</param>
 /// <param name="GameSpeed">0.44 world option "Spieltempo" (pause, 1×–3× alone).</param>
 /// <param name="NightRest">0.44 world option "Feierabend" (workers sleep at night).</param>
+/// <param name="PopulationLimit">0.45 world option "Bevölkerung" (most residents of a colony).</param>
 public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal", Gnomeworks.Game.ModSelection Mods = null,
     string Events = "normal", int SeasonDays = Gnomeworks.Game.SeasonRules.DefaultSeasonDays, int WorkerStart = Gnomeworks.Game.IntelligenceRules.StartLevel,
-    string MapType = "continent", bool LandBridges = true, bool GameSpeed = true, bool NightRest = true);
+    string MapType = "continent", bool LandBridges = true, bool GameSpeed = true, bool NightRest = true,
+    int PopulationLimit = Gnomeworks.Game.PopulationRules.DefaultWorldLimit);
 
 /// <summary>Create-world form: name, seed, size presets or separate width/height (K36).</summary>
 public partial class NewWorldDialog : Control
@@ -118,6 +120,7 @@ public partial class NewWorldDialog : Control
         _needs.TooltipText = "An: Die Figur muss essen und trinken. Aus: Sättigung und Wasser bleiben voll.";
         AddRow(grid, "Bedürfnisse", _needs);
         AddRow(grid, "Spiel", GameRow44()); // 0.44: Spieltempo, Feierabend (NewWorldDialog44.cs)
+        AddRow(grid, "Bevölkerung", PopulationRow45()); // 0.45 (NewWorldDialog45.cs)
 
         // 0.14: enemies (wolves, bandit camps); default Normal.
         _enemies = new OptionButton { Name = "Enemies", SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
@@ -250,6 +253,7 @@ public partial class NewWorldDialog : Control
         ApplyPreset(DefaultPreset);
         _needs.ButtonPressed = false;
         ResetGameRow44(); // 0.44
+        ResetPopulationRow45(); // 0.45
         _enemies.Select((int)Gnomeworks.Game.EnemyMode.Normal);
         _seasons.Select(1);
         SetMods(null);
@@ -304,7 +308,8 @@ public partial class NewWorldDialog : Control
                 ? Gnomeworks.Game.EventIntensities.All[_events.Selected] : Gnomeworks.Game.EventIntensities.Normal, // 0.18
             SeasonLengths[Math.Clamp(_seasons.Selected, 0, SeasonLengths.Length - 1)].Days, // 0.19
             Math.Max(0, _workerStart.Selected),
-            Gnomeworks.Game.MapTypes.Key(_map.Selected), _map.LandBridges, _speed44.ButtonPressed, _nightRest44.ButtonPressed));
+            Gnomeworks.Game.MapTypes.Key(_map.Selected), _map.LandBridges, _speed44.ButtonPressed, _nightRest44.ButtonPressed,
+            PopulationLimit45));
     }
 
     void ApplyPreset(int index)
