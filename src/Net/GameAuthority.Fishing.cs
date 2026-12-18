@@ -365,9 +365,29 @@ public sealed partial class GameAuthority
     (double X, double Z) LandSpot(Boat b, Unit u, FishingSite site)
     {
         site ??= _fishSites.TryGetValue(b.Home, out var last) ? last.Site : null;
-        if (site != null) return (site.FootX, site.FootZ);
+        if (site != null) return DryBeside(site.FootX, site.FootZ, Buildings.Get(b.Home));
         if (GroundAt == null || GroundAt(u.X, u.Z) > WaterLevel + 0.05f) return (u.X, u.Z);
         return WaterRules.NearestLand(GroundAt, u.X, u.Z, 200, waterLevel: WaterLevel) ?? (u.X, u.Z);
+    }
+
+    /// <summary>
+    /// 0.44: the foot of a jetty at a hut whose wall meets the water lies at the waterline (the site only walks it forward
+    /// over dry ground): he steps ashore at the nearest dry point beside it (3 m at most, not at the hut's wall), else
+    /// at the foot as before.
+    /// </summary>
+    (double X, double Z) DryBeside(double x, double z, Building hut)
+    {
+        const float Dry = 0.05f;
+        if (GroundAt == null || GroundAt(x, z) > WaterLevel + Dry) return (x, z);
+        Footprint? f = hut?.GetFootprint();
+        for (double r = 0.25; r <= 3.0; r += 0.25)
+            for (int i = 0; i < 16; i++)
+            {
+                double a = i * Math.Tau / 16, px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r;
+                if (f is { } fp && fp.DistanceTo(px, pz) < 0.45) continue;
+                if (GroundAt(px, pz) > WaterLevel + Dry) return (px, pz);
+            }
+        return (x, z);
     }
 
     int BerthOf(Boat b)

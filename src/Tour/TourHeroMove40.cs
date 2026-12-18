@@ -32,11 +32,18 @@ public partial class Main
         var w = new Walk40();
         double t0 = TestClock, x = p.WorldX, z = p.WorldZ, qx = x, qz = z, qt = t0;
         bool first = true;
+        double frame0 = GetProcessDeltaTime();
         while (InGame && !done() && TestClock - t0 < timeout)
         {
             double before = TestClock;
             await Frames(1);
-            double step = Dist(p.WorldX, p.WorldZ, x, z), dt = Math.Max(1e-3, TestClock - before);
+            // The hero moves by the frame's own delta (PlayerCharacter._Process), not by the test clock: on a client that
+            // clock follows the server's reports in steps, so one long frame can pass while it stands still (0.44 full
+            // run). The step may use the longer of both; process_frame comes before _Process, so the hero's last move
+            // used the previous frame's delta.
+            double frame = GetProcessDeltaTime();
+            double step = Dist(p.WorldX, p.WorldZ, x, z), dt = Math.Max(1e-3, Math.Max(TestClock - before, Math.Max(frame, frame0)));
+            frame0 = frame;
             // A long frame makes a long step: only what is more than running speed allows counts.
             w.MaxStep = Math.Max(w.MaxStep, step - Math.Max(0, dt - 1 / 30.0) * PlayerCharacter.RunSpeed);
             w.Walked += step;
