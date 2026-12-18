@@ -207,7 +207,7 @@ public sealed partial class GameAuthority
                 n++;
             }
         }
-        if (n > 0 || on) Sink?.Broadcast(new NoticeEvent(on ? CombatRules.TextAlarmOn : CombatRules.TextAlarmOff, on));
+        if (n > 0 || on) ClanNotice(team, on ? CombatRules.TextAlarmOn : CombatRules.TextAlarmOff, on); // 0.43: only the clan
         AlarmTowers(team, on); // 0.14: sheltering workers also man the towers (GameAuthority.Defense.cs)
         FlushUnits();
     }
@@ -286,7 +286,7 @@ public sealed partial class GameAuthority
         {
             if (u.CarryCount > 0 && u.Carry != null) drops.Add(new ItemStack(u.Carry, u.CarryCount));
             JobsOnReset(u);
-            Sink?.Broadcast(new NoticeEvent(MilitaryRules.IsSoldier(u) ? $"{MilitaryRules.Get(u.Kind).Name} ist gefallen" : CombatRules.TextWorkerKilled, true)); // 0.30
+            ClanNotice(ClanOfUnit(u), MilitaryRules.IsSoldier(u) ? $"{MilitaryRules.Get(u.Kind).Name} ist gefallen" : CombatRules.TextWorkerKilled); // 0.30; 0.43: only the clan
         }
         TroopKill(u, byUnit); // 0.30: experience for the soldier that slew it (GameAuthority.Military.cs)
         if (drops.Count > 0)
@@ -835,15 +835,16 @@ public sealed partial class GameAuthority
         c.TargetUnit = bestUnit?.Id ?? 0;
         c.TargetNet = bestUnit == null ? bestNet : 0;
         c.HasChase = false;
-        NoticeAttack(kind);
+        NoticeAttack(kind, bestUnit != null ? ClanOfUnit(bestUnit) : TeamOf(bestNet)); // 0.43: only the attacked clan
     }
 
-    /// <summary>"Wölfe greifen an!" to everybody, at most once a minute per kind.</summary>
-    void NoticeAttack(EnemyKindDef kind)
+    /// <summary>"Wölfe greifen an!" to the attacked clan, at most once a minute per kind and clan.</summary>
+    void NoticeAttack(EnemyKindDef kind, int team)
     {
-        if (_attackNotice.TryGetValue(kind.Id, out double last) && _combatClock - last < 60) return;
-        _attackNotice[kind.Id] = _combatClock;
-        Sink?.Broadcast(new NoticeEvent($"{(kind.Plural.Length > 0 ? kind.Plural : kind.Name)} greifen an!", true));
+        string key = $"{kind.Id}:{team}";
+        if (_attackNotice.TryGetValue(key, out double last) && _combatClock - last < 60) return;
+        _attackNotice[key] = _combatClock;
+        ClanNotice(team, $"{(kind.Plural.Length > 0 ? kind.Plural : kind.Name)} greifen an!");
     }
 
     bool NearestThreat(Unit u, double radius, out double x, out double z)
@@ -905,7 +906,7 @@ public sealed partial class GameAuthority
     bool Raiding(Unit u, out double x, out double z)
     {
         x = z = 0;
-        if (!CombatRules.Aggressive(EnemyMode) || !WarbandRules.Raids(u, Changes.Now) || RaidCentre(u) is not { } tc) return false;
+        if (!CombatRules.Aggressive(EnemyMode) || !WarbandRules.Raids(u, Changes.Now) || RaidCentre(u) is not { } tc || RaidPaused(u, tc)) return false; // 0.43: the clan is offline (GameAuthority.Combat43.cs)
         var f = tc.GetFootprint();
         (x, z) = (f.CenterX, f.CenterZ);
         return true;

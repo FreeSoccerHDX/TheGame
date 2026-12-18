@@ -19,7 +19,7 @@
 //   buildingDamage  0.33: damage of one blow on a building (0 = damage)
 // spawn: when and where enemies appear (rounds every intervalSeconds of play)
 // raids: the threat budget of a colony (src/Game/Threat.cs): its economy (workers, buildings, age) attracts points, a colony
-//   without defence meets only undefendedShare of them, defence worth (soldiers, towers, walls) adds defenceShare of itself
+//   without defence meets undefendedShare of them (0.43: 0.9 - defence attracts only a little more), defence worth (soldiers, towers, walls) adds defenceShare of itself
 //   up to the full budget; one raid buys its attackers at "cost". Camps, factions and events share it; warnSeconds before
 //   the arrival the raid is announced. modes raidMinSeconds/raidMinWorkers/raidMinBuildings: no raid before;
 //   raidPauseSeconds: quiet time after a raid; raidFactor multiplies the budget; raidAfterSeconds: pause of one camp.
@@ -301,7 +301,7 @@
     "towerPoints": 2,
     "palisadePoints": 1,
     "stonePoints": 2,
-    "undefendedShare": 0.7,
+    "undefendedShare": 0.9,
     "defenceShare": 0.35,
     "firstShare": 0.6,       // the first raid is weaker, every further one adds raidStep
     "raidStep": 0.2,

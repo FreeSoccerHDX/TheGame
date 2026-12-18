@@ -121,6 +121,7 @@ public static class Program
         FollowUpTests.Register(Add); // after an attack order
         RuinTests.Register(Add); // destroyed buildings
         RaidTests.Register(Add); // threat budget and raids
+        Combat43Tests.Register(Add); // 0.43 combat fixes
         TownTests.Register(Add); // faction towns
         SiegeTests.Register(Add); // 0.33: Stall, Reiter, Rammbock, unlocks, warbands
         ConquestTests.Register(Add); // 0.34: camp and settlement sieges, surrender, tribute

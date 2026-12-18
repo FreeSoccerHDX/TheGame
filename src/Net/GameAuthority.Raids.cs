@@ -103,7 +103,7 @@ public sealed partial class GameAuthority
         ThreatRules.Plan(FactsOf(team, fresh: true), EnemyMode, sourcePoints) ?? new RaidPlan { Scouts = 1 };
 
     /// <summary>May something attack the team now (established, nothing announced or running, pause over)?</summary>
-    bool MayRaid(int team) => ThreatRules.MayRaid(RaidOf(team), FactsOf(team), EnemyMode, Changes.Now);
+    bool MayRaid(int team) => ClanOnline(team) && ThreatRules.MayRaid(RaidOf(team), FactsOf(team), EnemyMode, Changes.Now);
 
     /// <summary>Announces a raid on a team from (fromX, fromZ); with 0 seconds of warning it is there at once. False = no town centre.</summary>
     bool AnnounceRaid(int team, RaidPlan plan, string source, int sourceId, double fromX, double fromZ, double warn)
@@ -113,9 +113,11 @@ public sealed partial class GameAuthority
         var r = RaidOf(team);
         (r.Plan, r.Source, r.SourceId, r.FromX, r.FromZ) = (plan, source, sourceId, fromX, fromZ);
         r.ArrivesAt = Math.Max(1e-3, Changes.Now + warn);
+        r.HasSpawn = false;
         if (warn <= 0) return LaunchRaid(r) > 0;
         var f = tc.GetFootprint();
-        TeamNotice(team, ThreatRules.TextWarning(plan, RaidName(r), ThreatRules.Wind(fromX - f.CenterX, fromZ - f.CenterZ), warn));
+        if (RaidSpawn(r, f) is { } sp) (r.SpawnX, r.SpawnZ, r.SpawnSea, r.HasSpawn) = (sp.X, sp.Z, sp.Sea, true); // 0.43: the warning names the side they really come from
+        TeamNotice(team, ThreatRules.TextWarning(plan, RaidName(r), RaidWind(r, f), warn) + " · " + ThreatText(team));
         SendRaidWarning(r);
         RaidAnnounced?.Invoke(team, plan, source);
         MilitaryChanged?.Invoke(FormattableString.Invariant($"raid ({source} {sourceId}) on team {team} announced for {warn:0} s: {plan.Text()}"));
@@ -132,11 +134,30 @@ public sealed partial class GameAuthority
         var tc = NearestTownCentre(r.Team, r.FromX, r.FromZ);
         if (tc == null && !over) return;
         var f = tc?.GetFootprint() ?? default;
-        var e = new RaidWarningEvent(over ? 0 : Math.Round(Math.Max(0.1, r.ArrivesAt - Changes.Now), 1), Math.Round(r.FromX, 1), Math.Round(r.FromZ, 1),
-            over ? "" : ThreatRules.Wind(r.FromX - f.CenterX, r.FromZ - f.CenterZ), over ? "" : ThreatRules.RoughSize(r.Plan));
+        var (sx, sz) = r.HasSpawn ? (r.SpawnX, r.SpawnZ) : (r.FromX, r.FromZ);
+        var e = new RaidWarningEvent(over ? 0 : Math.Round(Math.Max(0.1, r.ArrivesAt - Changes.Now), 1), Math.Round(sx, 1), Math.Round(sz, 1),
+            over ? "" : RaidWind(r, f), over ? "" : ThreatRules.RoughSize(r.Plan) + " · " + ThreatText(r.Team)); // 0.43: where they appear; "Bedrohung"
         foreach (int id in _players.Keys)
             if (TeamOf(id) == r.Team) Sink.Send(id, e);
     }
+
+    /// <summary>
+    /// 0.43: where the attackers of a raid appear: on the village's land (GameAuthority.LandReach.cs), out of sight of the
+    /// colony's buildings and heroes (0.42; not a debug raid: tests put it where they want it). Null = nowhere.
+    /// </summary>
+    (double X, double Z, bool Sea)? RaidSpawn(TeamRaid r, Footprint f)
+    {
+        double d = Dist(r.FromX, r.FromZ, f.CenterX, f.CenterZ);
+        double dist = Math.Min(EnemyDatabase.Raids.SpawnDistance, Math.Max(20, d));
+        if (AttackStart(f.CenterX, f.CenterZ, r.FromX, r.FromZ, dist) is not { } start) return null;
+        var clear = r.Source == "debug" ? (start.X, start.Z) : ClearSpawn(start.X, start.Z, f.CenterX, f.CenterZ);
+        var (x, z) = FreeSpot(clear.X, clear.Z);
+        return (x, z, start.Sea);
+    }
+
+    /// <summary>0.43: the side the raid comes from, seen from the town centre: its spawn point when known, else its home.</summary>
+    static string RaidWind(TeamRaid r, Footprint f) =>
+        r.HasSpawn ? ThreatRules.Wind(r.SpawnX - f.CenterX, r.SpawnZ - f.CenterZ) : ThreatRules.Wind(r.FromX - f.CenterX, r.FromZ - f.CenterZ);
 
     /// <summary>The announced raid arrives: its attackers appear and raid at once. Returns how many came.</summary>
     int LaunchRaid(TeamRaid r)
@@ -149,13 +170,21 @@ public sealed partial class GameAuthority
         var f = tc.GetFootprint();
         double d = Dist(r.FromX, r.FromZ, f.CenterX, f.CenterZ);
         double dist = Math.Min(EnemyDatabase.Raids.SpawnDistance, Math.Max(20, d));
-        if (AttackStart(f.CenterX, f.CenterZ, r.FromX, r.FromZ, dist) is not { } start) return 0; // on the village's land (GameAuthority.LandReach.cs)
-        // 0.42: out of sight of the colony's buildings and heroes (not a debug raid: tests put it where they want it).
-        var clear = r.Source == "debug" ? (start.X, start.Z) : ClearSpawn(start.X, start.Z, f.CenterX, f.CenterZ);
-        var (x, z) = FreeSpot(clear.X, clear.Z);
+        // 0.43: where the warning said (pushed out again if the colony grew there meanwhile), else found now.
+        double x, z;
+        bool sea;
+        if (r.HasSpawn)
+        {
+            var again = r.Source == "debug" ? (r.SpawnX, r.SpawnZ) : ClearSpawn(r.SpawnX, r.SpawnZ, f.CenterX, f.CenterZ);
+            (x, z) = FreeSpot(again.Item1, again.Item2);
+            sea = r.SpawnSea;
+            r.HasSpawn = false;
+        }
+        else if (RaidSpawn(r, f) is { } sp) (x, z, sea) = (sp.X, sp.Z, sp.Sea);
+        else return 0;
         double extraWalk = Math.Max(0, Dist(x, z, f.CenterX, f.CenterZ) - dist) / RaidWalkSpeed; // the longer walk does not eat the raid time
         // Home: the camp or settlement; the landing place of boats, or where they appeared when home is too far to walk.
-        var (hx, hz) = start.Sea || d > 320 ? (x, z) : (r.FromX, r.FromZ);
+        var (hx, hz) = sea || d > 320 ? (x, z) : (r.FromX, r.FromZ);
         var kinds = plan.Kinds();
         r.Units.Clear();
         r.StartedAt = Math.Max(1e-3, Changes.Now);
@@ -170,7 +199,7 @@ public sealed partial class GameAuthority
             r.Units.Add(u.Id);
             _raidOf[u.Id] = r;
         }
-        TeamNotice(r.Team, ThreatRules.TextArrived(plan, RaidName(r), ThreatRules.Wind(r.FromX - f.CenterX, r.FromZ - f.CenterZ), start.Sea));
+        TeamNotice(r.Team, ThreatRules.TextArrived(plan, RaidName(r), ThreatRules.Wind(x - f.CenterX, z - f.CenterZ), sea)); // 0.43: from where they appeared
         if (r.Source == "camp" && FactionStates.Camp(r.SourceId) is { } camp) camp.RaidAt = Changes.Now + EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
         if (r.Source == "faction") FactionRaidCame(r, x, z);
         WarbandSent?.Invoke(r.Team, plan, r.Source);
@@ -237,7 +266,7 @@ public sealed partial class GameAuthority
                 if (r.Units.Count == 0) EndRaid(r, _raidersSlain.Contains(r.Team) ? null : ThreatRules.TextLeft);
             }
             if (!r.Announced) continue;
-            if (!CombatRules.Aggressive(EnemyMode) || !SourceStillRaids(r))
+            if (!CombatRules.Aggressive(EnemyMode) || !SourceStillRaids(r) || RaidHeld(r)) // 0.43: nobody of the clan online (GameAuthority.Combat43.cs)
             {
                 r.ArrivesAt = 0;
                 SendRaidWarning(r, over: true);

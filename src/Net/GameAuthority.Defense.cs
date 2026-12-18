@@ -250,23 +250,23 @@ public sealed partial class GameAuthority
         if (dealt <= 0 && !destroyed) return false;
         var f = b.GetFootprint(def);
         SendNear(new BuildingHitEvent(b.Id, byUnit, dealt, destroyed, f.CenterX, f.CenterZ), f.CenterX, f.CenterZ);
-        if (byUnit != 0) DefenseNotice($"hit:{VillageRules.TeamOf(b)}", DefenseRules.TextWallHit);
+        if (byUnit != 0) DefenseNotice($"hit:{VillageRules.TeamOf(b)}", DefenseRules.TextWallHit, VillageRules.TeamOf(b));
         if (destroyed) DestroyBuilding(b, def);
         else
         {
             MarkBuildingDirty(b);
-            if (def?.Id == VillageRules.TownCenter && DefenseRules.Wrecked(b)) DefenseNotice($"towncentre:{VillageRules.TeamOf(b)}", RuinRules.TextTownCentre);
+            if (def?.Id == VillageRules.TownCenter && DefenseRules.Wrecked(b)) DefenseNotice($"towncentre:{VillageRules.TeamOf(b)}", RuinRules.TextTownCentre, VillageRules.TeamOf(b));
         }
         BuildingHit?.Invoke(b, dealt, destroyed);
         return destroyed;
     }
 
-    /// <summary>A notice to everybody, at most every DefenseRules.NoticeInterval seconds per key.</summary>
-    void DefenseNotice(string key, string text)
+    /// <summary>A notice to the clan, at most every DefenseRules.NoticeInterval seconds per key (0.43: no longer to everybody).</summary>
+    void DefenseNotice(string key, string text, int team)
     {
         if (_defenseNotice.TryGetValue(key, out double last) && _defenseClock - last < DefenseRules.NoticeInterval && _defenseClock >= last) return;
         _defenseNotice[key] = _defenseClock;
-        Sink?.Broadcast(new NoticeEvent(text, true));
+        ClanNotice(team, text);
     }
 
     /// <summary>An event to the players within DefenseRules.EventRadius of (x, z).</summary>
@@ -319,7 +319,7 @@ public sealed partial class GameAuthority
                 {
                     string text = string.Format(DefenseRules.TextRepairMissing, $"{ItemDatabase.NameOf(item)} ({PayFrom(team, PlayerOf(netId)).Places(item)})");
                     if (netId != 0) Sink?.Send(netId, new NoticeEvent(text, true));
-                    else DefenseNotice($"repair:{team}:{item}", text);
+                    else DefenseNotice($"repair:{team}:{item}", text, team);
                     return -1;
                 }
         var keys = new List<string>();
@@ -424,15 +424,17 @@ public sealed partial class GameAuthority
                 _hostileScratch.Clear();
                 foreach (var u in Units.All)
                     if (CombatRules.IsHostile(u)) _hostileScratch.Add(u);
+                ListWarTroops(); // 0.43: troops of clans at war (GameAuthority.Combat43.cs)
             }
-            if (_hostileScratch.Count == 0)
+            var foes = TowerFoes(VillageRules.TeamOf(t));
+            if (foes.Count == 0)
             {
                 st.Cooldown = 0;
                 continue;
             }
             var def = BuildingDatabase.Get(t.Def);
             var f = t.GetFootprint(def);
-            var target = DefenseRules.TowerTarget(f.CenterX, f.CenterZ, TowerRange(t, TowerRules.Range(t, def.Defense)) * SightFactor(t.X, t.Z), _hostileScratch); // 0.15: "tower.range"; 0.19: fog shortens the sight
+            var target = DefenseRules.TowerTarget(f.CenterX, f.CenterZ, TowerRange(t, TowerRules.Range(t, def.Defense)) * SightFactor(t.X, t.Z), foes); // 0.15: "tower.range"; 0.19: fog shortens the sight
             if (target == null)
             {
                 st.Cooldown = 0;
@@ -456,7 +458,7 @@ public sealed partial class GameAuthority
             st.Cooldown = FarTowerStep;
             damage = (float)(damage * FarTowerStep / interval);
             ArrowShot?.Invoke(t, target);
-            if (HurtUnit(target, damage, guard, 0)) _hostileScratch.Remove(target);
+            if (HurtUnit(target, damage, guard, 0)) TowerFoeGone(target);
         }
     }
 
