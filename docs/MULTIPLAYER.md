@@ -327,3 +327,11 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Beitreten:** `PasswordAskMsg` (`pwask`) fragt nach dem Passwort statt sofort abzulehnen (60 s, 5 Versuche).
 * **Clans:** `PlayerTeam.Color` in `TeamsEvent` und `WorldSnapshot.Teams`; `DiplomacyCommand` Op `color`.
 * **Tests:** `mp_test.ps1 -Only portals42,pings42,cavegate42,ui42c,join42,admin_web`.
+
+## 0.43 – Protokoll 30
+
+* **Identität:** `HelloMsg` hat das Pflichtfeld `Key` (geheimer Schlüssel pro Server, siehe „Spieler-Identität“); ohne gültigen Schlüssel `BadPlayerId`.
+* **Clans:** `PlayerTeam.FormerMembers` und `AbandonedSince` in `TeamsEvent` und `WorldSnapshot.Teams`; `DiplomacyCommand` Op `debug-found-wait` (nur mit Debug-Befehlen).
+* **Überfälle:** `RaidWarningEvent` X/Z ist jetzt der Erscheinungspunkt, `Size` enthält „· Bedrohung: …“ (Format gleich).
+* **Arbeit:** neuer Prioritätsschlüssel `craft` (Handwerk) in `JobConfigEvent` / `VillageTeamData.Jobs`.
+* **Tests:** `mp_test.ps1 -Only ident43,guard43,clan43,combat43`.

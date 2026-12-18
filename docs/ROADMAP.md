@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.42.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.43.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -280,6 +280,14 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Signale und Höhlen:** Ping-Rad auf Q mit Ton und Kartenmarke; Höhlen betreten/verlassen durch kurzes Stehenbleiben, auch in der Ich-Ansicht.
 - **Mehrspieler und Server:** Passwort erst beim Beitreten (speicherbar), Serverdaten im Ordner `Server/` neben dem Startskript, Clanfarben und Fahnen über Dorfzentren, Web-Verwaltung auf 127.0.0.1:7780.
 - **Linux:** Wayland als Standard (X11 wählbar), Prüfsummen für Downloads (`SHA256SUMS`), Speichern bei SIGTERM/Strg+C, Menüeintrag mit Icons und AppStream-Daten, kleinere Laufzeit.
+
+**0.43 – Sicherheit und Fehler.** Erstes Update des Plans 0.43–0.47 (zehn Zeitalter, Drohnen, große Städte), Protokoll 30.
+- **Spieler-Identität:** geheimer Schlüssel pro Server statt der öffentlichen Id; gespeicherte Passwörter verschlüsselt (Windows: DPAPI).
+- **Server-Schutz:** kleine Pakete vor dem Login, Passwort-Sperre pro IP, Grenze für halboffene Verbindungen, Spam-Bremse (mittel), Updater prüft Prüfsummen, Wiederherstellen atomar.
+- **Clans:** Startlager nur für den ersten Clan, 1 Spieltag Wartezeit beim Gründen, verlassene Clans ruhen für frühere Mitglieder (später KI-Dorf).
+- **Kampf:** keine Überfälle auf Clans ohne Spieler online, Türme schießen auf Kriegsgegner, Kampfmeldungen nur an den Clan, Soldaten greifen fremde Helden an (halber Schaden), Anzeige „Bedrohung“, Ruinen verlieren nur eine Ausbaustufe.
+- **Arbeiter:** Trägerzahl nach echter Traglast, „kein Weg“-Sperre für alle Aufträge, neue Kategorie „Handwerk“, Träger-Auslastung im Dorfzentrum.
+- **Texte und Tests:** Tasten in Wiki, Ladetipps und Tooltips folgen der Belegung, „Umschalt“ statt „Shift“; Testlauf ohne alte Worktrees und mit 75 % CPU.
 
 ## Reihenfolge der nächsten Schritte
 
