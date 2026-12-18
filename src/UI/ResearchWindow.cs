@@ -37,6 +37,13 @@ public partial class ResearchWindow : Control
     readonly HBoxContainer _queue;
     readonly Label _queueTitle, _queueEmpty;
     readonly ScrollContainer _scroll;
+    // 0.44: the page is a tree of nodes per age (left) and the details of the chosen node (right)
+    readonly HBoxContainer _body;
+    readonly ScrollContainer _detailScroll;
+    readonly VBoxContainer _detail;
+    readonly Dictionary<string, Button> _nodes = new();
+    string _selected;
+    const float DetailWidth = 262;
     readonly Dictionary<string, Button> _buttons = new();
     readonly Dictionary<string, Button> _tabButtons = new();
     readonly Dictionary<string, ProgressBar> _bars = new();
@@ -122,12 +129,25 @@ public partial class ResearchWindow : Control
         _info.ClipText = true;
         col.AddChild(_info);
 
-        _scroll = new ScrollContainer { Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _body = CraftingStyle.Quiet(UiTheme.HBox(10));
+        _body.Name = "Body";
+        _body.SizeFlagsVertical = SizeFlags.ExpandFill;
+        col.AddChild(_body);
+        _scroll = new ScrollContainer { Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Auto };
         _scroll.SizeFlagsVertical = SizeFlags.ExpandFill;
-        col.AddChild(_scroll);
+        _scroll.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _body.AddChild(_scroll);
         _rows = CraftingStyle.Quiet(UiTheme.VBox(12));
         _rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _scroll.AddChild(_rows);
+        _detailScroll = new ScrollContainer { Name = "DetailScroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _detailScroll.CustomMinimumSize = new Vector2(DetailWidth, 0);
+        _detailScroll.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _body.AddChild(_detailScroll);
+        _detail = CraftingStyle.Quiet(UiTheme.VBox(8));
+        _detail.Name = "Detail";
+        _detail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _detailScroll.AddChild(_detail);
 
         var qbox = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
         qbox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
@@ -211,7 +231,11 @@ public partial class ResearchWindow : Control
         var b = buildingId != 0 ? _store?.Get(buildingId) : null;
         if (b == null || b.Def != target)
             b = _store?.All.Where(x => x.Def == target && VillageRules.TeamOf(x) == Team).OrderBy(x => x.Construction == null ? 0 : 1).ThenBy(x => x.Id).FirstOrDefault();
-        if (!was || target != _building) _ageTab = -1; // a new page starts at the current age
+        if (!was || target != _building)
+        {
+            _ageTab = -1; // a new page starts at the current age
+            _selected = null;
+        }
         _building = target;
         _buildingId = b?.Id ?? 0;
         _scroll.ScrollVertical = 0;
@@ -224,23 +248,22 @@ public partial class ResearchWindow : Control
         if (!was) AudioManager.Play(Sfx.InventoryOpen);
     }
 
-    /// <summary>0.31: the ages with a tab on this page (the town centre: all; other buildings: those they have techs in).</summary>
-    public List<AgeDef> TabAges()
-    {
-        bool town = _building == VillageRules.TownCenter;
-        var techs = TechRules.TechsOf(_building);
-        var list = TechDatabase.Ages.Where(a => town || techs.Any(t => Math.Max(0, TechDatabase.AgeIndex(t.Age)) == a.Index)).ToList();
-        return list.Count > 0 ? list : TechDatabase.Ages.Take(1).ToList();
-    }
+    /// <summary>
+    /// 0.31: the ages with a tab on this page (the town centre: all; other buildings: those they have techs in).
+    /// 0.44: like the build menu only up to the next age (grey); later ages are hidden.
+    /// </summary>
+    public List<AgeDef> TabAges() => ResearchTree.TabAges(_building, TechRules.AgeIndex(State));
 
     /// <summary>0.31: shows the tab of an age (index in the age order; tab clicks, tests).</summary>
     public void ShowAge(int ageIndex)
     {
         if (ageIndex == _ageTab || TabAges().All(a => a.Index != ageIndex)) return;
         _ageTab = ageIndex;
+        _selected = null;
         _dirty = true;
         _shownKey = "";
         _scroll.ScrollVertical = 0;
+        _scroll.ScrollHorizontal = 0;
         if (IsOpen) Refresh();
     }
 
@@ -281,7 +304,7 @@ public partial class ResearchWindow : Control
         var size = GetViewportRect().Size;
         var fixedSize = new Vector2(Math.Min(PanelWidth, size.X - 40), Math.Min(PanelHeight, size.Y - 40));
         _panel.CustomMinimumSize = fixedSize;
-        _scroll.CustomMinimumSize = new Vector2(Math.Max(300, fixedSize.X - 40), 0);
+        _scroll.CustomMinimumSize = new Vector2(Math.Max(300, fixedSize.X - 40 - (_detailScroll.Visible ? DetailWidth + 10 : 0)), 0);
         _panel.Size = fixedSize;
         WindowPlacement.CenterAvoiding(_panel, size, new Rect2());
     }
@@ -292,19 +315,35 @@ public partial class ResearchWindow : Control
     // ---------------------------------------------------------------- test hooks
 
     /// <summary>Screen rectangle of the action button of a tech or age ("Erforschen", "Aufsteigen", "Abbrechen"); empty if none.</summary>
-    public Rect2 ButtonRect(string id) => IsOpen && _buttons.TryGetValue(id, out var b) && IsInstanceValid(b) && b.IsVisibleInTree() ? b.GetGlobalRect() : new Rect2();
+    /// 0.44: the button is in the details of the chosen node, so this chooses the node first (on its tab).
+    public Rect2 ButtonRect(string id)
+    {
+        Focus(id);
+        return IsOpen && _buttons.TryGetValue(id, out var b) && IsInstanceValid(b) && b.IsVisibleInTree() ? b.GetGlobalRect() : new Rect2();
+    }
 
     /// <summary>Text of the action button of a tech or age ("" if none).</summary>
-    public string ButtonText(string id) => _buttons.TryGetValue(id, out var b) && IsInstanceValid(b) ? b.Text : "";
+    public string ButtonText(string id)
+    {
+        Focus(id);
+        return _buttons.TryGetValue(id, out var b) && IsInstanceValid(b) ? b.Text : "";
+    }
 
     /// <summary>Screen rectangle of the tab of an age ("age.village"; 0.31: tabs are ages, not buildings); empty if none.</summary>
     public Rect2 TabRect(string ageId) => IsOpen && _tabButtons.TryGetValue(ageId, out var b) && IsInstanceValid(b) ? b.GetGlobalRect() : new Rect2();
+
+    /// <summary>0.44 (tests): the tab of an age is shown grey (the next age, not reached yet).</summary>
+    public bool TabGrey(string ageId) => _tabButtons.TryGetValue(ageId, out var b) && IsInstanceValid(b) && b.Modulate.R < 0.9f;
 
     /// <summary>0.31: the texts of the tabs shown ("Stufe 1 · Siedlung", …).</summary>
     public List<string> TabTexts => _tabButtons.Values.Where(IsInstanceValid).Select(b => b.Text).ToList();
 
     /// <summary>Tooltip of a tech card (0.15: effect before/after) or "" when the card is not shown.</summary>
-    public string CardTooltip(string id) => _cards.TryGetValue(id, out var c) && IsInstanceValid(c) ? c.TooltipText : "";
+    public string CardTooltip(string id)
+    {
+        Focus(id);
+        return _cards.TryGetValue(id, out var c) && IsInstanceValid(c) ? c.TooltipText : "";
+    }
 
     /// <summary>Texts of all labels of a tech or age card (0.15 tests: cost lines with stockpile and hero share).</summary>
     public List<string> CardTexts(string id)
@@ -315,12 +354,50 @@ public partial class ResearchWindow : Control
             if (n is Label l) list.Add(l.Text);
             foreach (var c in n.GetChildren()) Walk(c);
         }
+        Focus(id);
         if (_cards.TryGetValue(id, out var card) && IsInstanceValid(card)) Walk(card);
         return list;
     }
 
-    /// <summary>Ids of the techs shown on the current page.</summary>
-    public IEnumerable<string> ShownTechs => _cards.Keys.Where(k => TechDatabase.Get(k) != null).ToList();
+    /// <summary>Ids of the techs shown on the current page (0.44: the tree's nodes).</summary>
+    public IEnumerable<string> ShownTechs => _nodes.Keys.Concat(_cards.Keys).Distinct().Where(k => TechDatabase.Get(k) != null).ToList();
+
+    /// <summary>0.44 (tests): ids of the nodes of the tree shown.</summary>
+    public List<string> NodeIds => _nodes.Keys.ToList();
+
+    /// <summary>0.44 (tests): screen rectangle of a node of the tree (empty if not shown).</summary>
+    public Rect2 NodeRect(string id) => IsOpen && _nodes.TryGetValue(id, out var b) && IsInstanceValid(b) && b.IsVisibleInTree() ? b.GetGlobalRect() : new Rect2();
+
+    /// <summary>0.44 (tests): the state line of a node ("Erforscht", "Verfügbar", "Gesperrt", "Läuft" …; "" if not shown).</summary>
+    public string NodeState(string id) => _nodes.TryGetValue(id, out var b) && IsInstanceValid(b) ? b.GetNodeOrNull<Label>("Col/State")?.Text ?? "" : "";
+
+    /// <summary>0.44 (tests): the node of a running or waiting research shows a progress bar.</summary>
+    public bool NodeHasProgress(string id) => _bars.TryGetValue("node:" + id, out var bar) && IsInstanceValid(bar) && bar.IsVisibleInTree();
+
+    /// <summary>0.44: the node whose details are shown (null = none).</summary>
+    public string Selected => _selected;
+
+    /// <summary>0.44 (tests): the lines of the tree shown (from the prerequisite to the tech).</summary>
+    public List<ResearchTreeEdge> TreeEdges { get; } = new();
+
+    /// <summary>0.44: chooses a node (its details with costs and "Erforschen" appear on the right), like a click on it.</summary>
+    public void Select(string id)
+    {
+        if (id == null || id == _selected) return;
+        _selected = id;
+        _dirty = true;
+        if (IsOpen) Refresh();
+    }
+
+    /// <summary>0.44 (test hooks): shows the tab of an entry and chooses its node, at once.</summary>
+    void Focus(string id)
+    {
+        if (!IsOpen || IsTree || id == null) return;
+        int tab = TabOf(id);
+        if (tab >= 0 && tab != _ageTab && TabAges().Any(a => a.Index == tab)) ShowAge(tab);
+        if (_selected != id && (TechDatabase.Get(id) != null || TechDatabase.GetAge(id) != null)) Select(id);
+        else if (_dirty) Refresh();
+    }
 
     /// <summary>0.31: index of the age tab a tech or age advance is on (-1 = unknown).</summary>
     static int TabOf(string id) => TechDatabase.GetAge(id)?.Index ?? (TechDatabase.Get(id) is { } t ? Math.Max(0, TechDatabase.AgeIndex(t.Age)) : -1);
@@ -334,7 +411,10 @@ public partial class ResearchWindow : Control
             ShowAge(tab);
             Refresh();
         }
-        if (_buttons.TryGetValue(id, out var b) && IsInstanceValid(b)) _scroll.EnsureControlVisible(b);
+        Focus(id);
+        if (_nodes.TryGetValue(id, out var n) && IsInstanceValid(n)) _scroll.EnsureControlVisible(n);
+        if (_buttons.TryGetValue(id, out var b) && IsInstanceValid(b) && !IsTree) _detailScroll.EnsureControlVisible(b);
+        else if (_buttons.TryGetValue(id, out b) && IsInstanceValid(b)) _scroll.EnsureControlVisible(b);
     }
 
     /// <summary>Presses the action button of a tech or age like a click (MP test: pushed clicks can miss an unfocused window).</summary>
@@ -343,6 +423,7 @@ public partial class ResearchWindow : Control
         if (!IsOpen) return false;
         int tab = TabOf(id);
         if (tab >= 0 && tab != _ageTab) ShowAge(tab); // 0.31: the card is on its age's tab
+        Focus(id); // 0.44: the button is in the node's details
         Refresh();
         if (!_buttons.TryGetValue(id, out var b) || !IsInstanceValid(b) || b.Disabled || !b.Visible) return false;
         b.EmitSignal(BaseButton.SignalName.Pressed);
@@ -393,11 +474,17 @@ public partial class ResearchWindow : Control
         var t = State;
         var age = TechRules.CurrentAge(t);
         _subtitle.Text = age == null ? "" : $"Zeitalter: {age.Name}";
-        if (key == _shownKey) return;
+        if (key == _shownKey)
+        {
+            if (_selected != _shownSelected && !IsTree) RefreshDetail(t, TechRules.AgeIndex(t)); // 0.44: only the details change
+            return;
+        }
         _shownKey = key;
         _buttons.Clear();
         _bars.Clear();
         _cards.Clear();
+        _nodes.Clear();
+        TreeEdges.Clear();
         foreach (var c in _rows.GetChildren())
         {
             _rows.RemoveChild(c);
@@ -419,31 +506,215 @@ public partial class ResearchWindow : Control
         bool town = _building == VillageRules.TownCenter;
         var a = TechDatabase.Ages.FirstOrDefault(x => x.Index == _ageTab);
         _tabs.Visible = !IsTree; // 0.37: the Kriegsakademie shows all its ages at once as a tree
+        _detailScroll.Visible = !IsTree;
+        _scroll.HorizontalScrollMode = IsTree ? ScrollContainer.ScrollMode.Disabled : ScrollContainer.ScrollMode.Auto;
         if (IsTree) _rows.AddChild(Tree(t, current));
         else if (a != null)
         {
-            var techs = TechRules.TechsOf(_building).Where(x => Math.Max(0, TechDatabase.AgeIndex(x.Age)) == a.Index).ToList();
-            // Each age is a band of its own colour (0.12 user feedback: the ages must be easy to tell apart).
+            // 0.44: each age tab is a tree (nodes = techs, lines to what they need), coloured band of the age around it
             var band = AgeBand(a, current);
             _rows.AddChild(band);
             var row = CraftingStyle.Quiet(UiTheme.HBox(10));
             row.Name = "Age_" + a.Id;
             band.AddChild(row);
-            row.AddChild(town ? AgeCard(a, t, current) : AgeLabel(a, current));
-            var cards = new HFlowContainer { Name = "Cards", MouseFilter = MouseFilterEnum.Ignore };
-            cards.AddThemeConstantOverride("h_separation", 8);
-            cards.AddThemeConstantOverride("v_separation", 8);
-            cards.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            row.AddChild(cards);
-            if (techs.Count == 0)
-            {
-                var none = CraftingStyle.Text(town ? "In dieser Stufe gibt es hier nur den Aufstieg." : "Keine Forschung in dieser Stufe.", 13, UiTheme.TextDim);
-                none.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-                cards.AddChild(none);
-            }
-            foreach (var tech in techs) cards.AddChild(TechCard(tech, t));
+            if (!town) row.AddChild(AgeLabel(a, current));
+            row.AddChild(AgeTree(a, t, current));
         }
+        if (!IsTree) RefreshDetail(t, current);
         RefreshQueue(t);
+    }
+
+    // ---------------------------------------------------------------- 0.44: the tree of an age tab
+
+    string _shownSelected;
+
+    /// <summary>0.44: the node chosen by default (running, else researchable, else the first not done, else the first).</summary>
+    string DefaultNode(TechTeamData t)
+    {
+        var techs = _nodes.Keys.Select(TechDatabase.Get).Where(x => x != null).ToList();
+        var pick = techs.FirstOrDefault(x => TechRules.StatusOf(x, t, out _) is TechStatus.Researching or TechStatus.Queued)
+            ?? techs.FirstOrDefault(x => TechRules.StatusOf(x, t, out _) == TechStatus.Available)
+            ?? techs.FirstOrDefault(x => TechRules.StatusOf(x, t, out _) != TechStatus.Done);
+        if (pick != null) return pick.Id;
+        var age = _nodes.Keys.FirstOrDefault(k => TechDatabase.GetAge(k) != null);
+        return age ?? _nodes.Keys.FirstOrDefault();
+    }
+
+    Control AgeTree(AgeDef a, TechTeamData t, int current)
+    {
+        var layout = ResearchTree.ForAge(_building, a);
+        var area = new Control { Name = "Tree", MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(layout.Width, layout.Height) };
+        if (layout.Nodes.Count == 0)
+        {
+            var none = CraftingStyle.Text("Keine Forschung in dieser Stufe.", 13, UiTheme.TextDim);
+            none.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            return none;
+        }
+        // lines first, so the nodes cover their ends
+        foreach (var e in layout.Edges)
+        {
+            var from = layout.Get(e.From);
+            var to = layout.Get(e.To);
+            if (from == null || to == null) continue;
+            TreeEdges.Add(e);
+            bool done = IsDone(e.From, t, current);
+            float x0 = from.X + ResearchTree.NodeWidth, y0 = from.Y + ResearchTree.NodeHeight / 2;
+            float x1 = to.X, y1 = to.Y + ResearchTree.NodeHeight / 2, mid = x0 + ResearchTree.GapX / 2;
+            var line = new Line2D
+            {
+                Name = $"Edge_{e.From}_{e.To}",
+                Width = 2,
+                Antialiased = true,
+                DefaultColor = done ? UiTheme.Positive with { A = 0.75f } : new Color(1, 1, 1, 0.22f),
+                Points = new[] { new Vector2(x0, y0), new Vector2(mid, y0), new Vector2(mid, y1), new Vector2(x1, y1) },
+            };
+            area.AddChild(line);
+        }
+        foreach (var n in layout.Nodes)
+        {
+            var node = TreeNode(n.Id, t, current);
+            if (node == null) continue;
+            node.Position = new Vector2(n.X, n.Y);
+            node.Size = new Vector2(ResearchTree.NodeWidth, ResearchTree.NodeHeight);
+            area.AddChild(node);
+        }
+        if (_selected == null || !_nodes.ContainsKey(_selected)) _selected = DefaultNode(t);
+        return area;
+    }
+
+    static bool IsDone(string id, TechTeamData t, int current) =>
+        TechDatabase.GetAge(id) is { } age ? age.Index <= current : t.Researched.Contains(id);
+
+    /// <summary>0.44: a node: picture, name and state (erforscht, verfügbar, gesperrt, läuft with progress); a click shows its details.</summary>
+    Button TreeNode(string id, TechTeamData t, int current)
+    {
+        var tech = TechDatabase.Get(id);
+        var age = TechDatabase.GetAge(id);
+        if (tech == null && age == null) return null;
+        string name, state, icon = null;
+        Color accent;
+        bool running = false, dim = false;
+        string tooltip;
+        if (tech != null)
+        {
+            var status = TechRules.StatusOf(tech, t, out _);
+            name = tech.Name;
+            icon = tech.Icon;
+            tooltip = TechTooltip(tech, t, status == TechStatus.Done);
+            (state, accent) = status switch
+            {
+                TechStatus.Done => ("✓ Erforscht", UiTheme.Positive),
+                TechStatus.Researching => ("Läuft", UiTheme.AccentHover),
+                TechStatus.Queued => ("Wartet in der Schlange", UiTheme.AccentHover),
+                TechStatus.Available => ("Verfügbar", UiTheme.Warning),
+                _ => ("Gesperrt", UiTheme.TextDim),
+            };
+            running = status is TechStatus.Researching or TechStatus.Queued;
+            dim = status == TechStatus.Locked;
+        }
+        else
+        {
+            bool job = t.Queue.Any(j => j.Id == id);
+            name = $"Zeitalter {Roman(age.Index + 1)}: {age.Name}";
+            tooltip = age.Description + MilestoneText(age);
+            (state, accent) = age.Index == current ? ("Aktuelles Zeitalter", UiTheme.Positive)
+                : age.Index < current ? ("✓ Erreicht", UiTheme.Positive)
+                : job ? ("Aufstieg läuft", UiTheme.AccentHover)
+                : age.Index == current + 1 ? ("Aufstieg möglich?", UiTheme.Warning)
+                : ("Gesperrt", UiTheme.TextDim);
+            if (age.Index == current + 1 && !job)
+                state = TechRules.AgeProblem(age, t, _store?.All, Team) == null && TechRules.MissingCost(age.Cost, StockOf, HeroOf) == null ? "Aufstieg möglich" : "Nächstes Zeitalter";
+            running = job;
+            dim = age.Index > current + 1;
+        }
+        bool selected = id == _selected;
+        var b = new Button { Name = "Node_" + id, FocusMode = FocusModeEnum.None, TooltipText = tooltip, ClipContents = true };
+        StyleNode(b, accent, selected, tech == null ? AgeColor(age.Index) : (Color?)null);
+        var col = CraftingStyle.Quiet(UiTheme.VBox(2));
+        col.Name = "Col";
+        col.SetAnchorsPreset(LayoutPreset.FullRect);
+        col.OffsetLeft = 10; col.OffsetTop = 6; col.OffsetRight = -8; col.OffsetBottom = -6;
+        b.AddChild(col);
+        var head = CraftingStyle.Quiet(UiTheme.HBox(6));
+        col.AddChild(head);
+        if (!string.IsNullOrEmpty(icon)) head.AddChild(CraftingStyle.Icon(icon, 26));
+        var title = CraftingStyle.Text(name, 14, dim ? UiTheme.TextDim : UiTheme.Text, bold: true);
+        title.ClipText = true;
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        title.CustomMinimumSize = new Vector2(10, 0);
+        head.AddChild(title);
+        var line = CraftingStyle.Text(state, 12, accent);
+        line.Name = "State";
+        col.AddChild(line);
+        if (running)
+        {
+            var bar = UiTheme.WorkBar(ResearchTree.NodeWidth - 20, 6);
+            bar.Name = "Progress";
+            col.AddChild(bar);
+            _bars["node:" + id] = bar;
+        }
+        foreach (var c in AllChildren(b)) if (c is Control cc) cc.MouseFilter = MouseFilterEnum.Ignore;
+        if (dim) b.Modulate = new Color(1, 1, 1, 0.7f);
+        b.Pressed += () =>
+        {
+            Select(id);
+            AudioManager.Play(Sfx.UiClick);
+        };
+        _nodes[id] = b;
+        return b;
+    }
+
+    static IEnumerable<Node> AllChildren(Node n)
+    {
+        foreach (var c in n.GetChildren())
+        {
+            yield return c;
+            foreach (var d in AllChildren(c)) yield return d;
+        }
+    }
+
+    static void StyleNode(Button b, Color accent, bool selected, Color? ageColor)
+    {
+        var bg = ageColor is { } ac ? ac.Darkened(0.7f) with { A = 0.95f } : new Color(0.07f, 0.11f, 0.14f, 0.96f);
+        var border = selected ? UiTheme.AccentHover : accent with { A = 0.55f };
+        var normal = UiTheme.Box(bg, 8, border, selected ? 3 : 1, 0, 0);
+        normal.BorderWidthLeft = 5;
+        b.AddThemeStyleboxOverride("normal", normal);
+        var hover = UiTheme.Box(bg.Lightened(0.08f), 8, selected ? UiTheme.AccentHover : accent, selected ? 3 : 1, 0, 0);
+        hover.BorderWidthLeft = 5;
+        b.AddThemeStyleboxOverride("hover", hover);
+        b.AddThemeStyleboxOverride("pressed", hover);
+    }
+
+    /// <summary>0.44: the details of the chosen node on the right: the full card (effects, costs, time, "Erforschen"/"Aufsteigen").</summary>
+    void RefreshDetail(TechTeamData t, int current)
+    {
+        _shownSelected = _selected;
+        foreach (var c in _detail.GetChildren())
+        {
+            _detail.RemoveChild(c);
+            c.QueueFree();
+        }
+        // only the detail card's buttons, cards and bars belong to it
+        foreach (var k in _buttons.Keys.ToList()) _buttons.Remove(k);
+        foreach (var k in _cards.Keys.ToList()) _cards.Remove(k);
+        foreach (var k in _bars.Keys.Where(k => !k.StartsWith("node:") && !k.StartsWith("queue:")).ToList()) _bars.Remove(k);
+        foreach (var (id, b) in _nodes)
+        {
+            if (!IsInstanceValid(b)) continue;
+            var tech = TechDatabase.Get(id);
+            var age = TechDatabase.GetAge(id);
+            var accent = b.GetNodeOrNull<Label>("Col/State")?.GetThemeColor("font_color") ?? UiTheme.TextDim;
+            StyleNode(b, accent, id == _selected, tech == null && age != null ? AgeColor(age.Index) : null);
+        }
+        if (_selected == null) return;
+        Control card = TechDatabase.Get(_selected) is { } tech2 ? TechCard(tech2, t)
+            : TechDatabase.GetAge(_selected) is { } age2 ? AgeCard(age2, t, current) : null;
+        if (card == null) return;
+        card.CustomMinimumSize = new Vector2(DetailWidth - 12, 0);
+        _detail.AddChild(card);
+        if (TechDatabase.Get(_selected) is { } tech3 && tech3.Requires.Count > 0)
+            _detail.AddChild(Wrapped("Braucht: " + string.Join(", ", tech3.Requires.Select(r => (t.Researched.Contains(r) ? "✓ " : "") + TechRules.NameOf(r))), 12, UiTheme.TextDim, DetailWidth - 12));
     }
 
     // ---------------------------------------------------------------- 0.37: Kriegsakademie as a tree
@@ -464,7 +735,8 @@ public partial class ResearchWindow : Control
     Control Tree(TechTeamData t, int current)
     {
         TreeRows.Clear();
-        var ages = TabAges();
+        var techsAll = TechRules.TechsOf(_building); // 0.44: the branch tree keeps every age with techs (it has no tabs)
+        var ages = TechDatabase.Ages.Where(a => techsAll.Any(t => Math.Max(0, TechDatabase.AgeIndex(t.Age)) == a.Index)).ToList();
         var techs = WarAcademyRules.Techs();
         var grid = new GridContainer { Name = "Tree", Columns = 1 + ages.Count * 2 - 1, MouseFilter = MouseFilterEnum.Ignore };
         grid.AddThemeConstantOverride("h_separation", 6);
@@ -546,8 +818,8 @@ public partial class ResearchWindow : Control
             b.AddThemeStyleboxOverride("normal", UiTheme.Box(c, 6, selected ? AgeColor(a.Index) : new Color(1, 1, 1, 0.08f), selected ? 2 : 1, 12, 3));
             b.AddThemeStyleboxOverride("hover", UiTheme.Box(c.Lightened(0.1f), 6, AgeColor(a.Index), selected ? 2 : 1, 12, 3));
             b.AddThemeStyleboxOverride("pressed", UiTheme.Box(c, 6, AgeColor(a.Index), 2, 12, 3));
-            if (a.Index > current) b.Modulate = new Color(1, 1, 1, 0.7f);
-            b.TooltipText = a.Index < current ? $"{a.Name}: erreicht" : a.Index == current ? $"{a.Name}: aktuelle Stufe" : $"{a.Name}: noch nicht erreicht";
+            if (a.Index > current) b.Modulate = new Color(0.6f, 0.6f, 0.6f, 0.85f); // 0.44: the next age is grey (later ages have no tab)
+            b.TooltipText = a.Index < current ? $"{a.Name}: erreicht" : a.Index == current ? $"{a.Name}: aktuelle Stufe" : $"{a.Name}: ab Zeitalter {Roman(a.Index + 1)}, noch nicht erreicht";
             int index = a.Index;
             b.Pressed += () =>
             {
@@ -566,7 +838,8 @@ public partial class ResearchWindow : Control
         1 => new Color(0.95f, 0.74f, 0.30f),
         2 => new Color(0.90f, 0.47f, 0.30f),
         3 => new Color(0.48f, 0.66f, 0.95f),
-        _ => new Color(0.75f, 0.55f, 0.95f),
+        4 => new Color(0.75f, 0.55f, 0.95f),
+        _ => Color.FromHsv((0.62f + index * 0.17f) % 1f, 0.45f, 0.92f), // 0.44: any number of ages (ages.json)
     };
 
     static string Roman(int n) => n switch { 1 => "I", 2 => "II", 3 => "III", 4 => "IV", 5 => "V", 6 => "VI", 7 => "VII", 8 => "VIII", _ => n.ToString() };
@@ -782,7 +1055,7 @@ public partial class ResearchWindow : Control
         foreach (var (key, bar) in _bars)
         {
             if (!IsInstanceValid(bar)) continue;
-            string id = key.StartsWith("queue:") ? key[6..] : key;
+            string id = key.StartsWith("queue:") ? key[6..] : key.StartsWith("node:") ? key[5..] : key;
             var job = t.Queue.FirstOrDefault(j => j.Id == id);
             if (job == null) { bar.Value = 0; continue; }
             // 0.36: moves on at the server's speed between updates, never backwards (ProgressClock).

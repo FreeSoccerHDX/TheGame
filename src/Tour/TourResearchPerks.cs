@@ -68,7 +68,8 @@ public partial class Main
             research.OpenFor("building.laboratory");
             research.ShowAge(TechDatabase.AgeIndex("age.craft"));
             await Wait(0.4);
-            bool labCard = research.IsOpen && research.Building == "building.laboratory" && research.TabAges().Any(x => x.Id == "age.craft");
+            bool labCard = research.IsOpen && research.Building == "building.laboratory" && research.TabAges().Any(x => x.Id == "age.craft")
+                           == (TechDatabase.AgeIndex("age.craft") <= TechRules.AgeIndex(_session.Tech.Of(VillageRules.LocalTeam)) + 1); // 0.44: later ages have no tab
             await Shot(dir, "perks_lab_card");
             research.OpenFor(VillageRules.TownCenter);
             research.ShowAge(TechDatabase.Ages.Count - 1);

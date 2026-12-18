@@ -1721,7 +1721,7 @@ public partial class Main : Node
         ("entrances39", TourEntrances39), // 0.39 units use the entrance side of turned buildings, gate of the Schießstand (TourEntrances39.cs)
         ("toolmaker39", TourToolmaker39), // 0.39 the toolmaker works inside, on demand (TourEntrances39.cs)
         ("sapling38", TourSapling38), // 0.38 saplings only on even ground (TourF38.cs)
-        ("techtree", TourResearchTree), // 0.15 research buildings, costs from the hero, storage fix (TourResearch.cs)
+        ("techtree", TourResearchTree), ("research44", TourResearch44), // 0.15 research buildings, costs from the hero, storage fix (TourResearch.cs)
         ("foodstock", TourFoodStock), // 0.15 food as items, worker hunger (TourFoodStock.cs)
         ("toolmaking", TourToolmaking), // 0.15 workers make their own tools, Werkzeugmacher, rake (TourToolmaking.cs)
         ("controls", TourControls), // 0.15: orders in the hero mode, orange far placement, compass, age banner (TourControls.cs)
