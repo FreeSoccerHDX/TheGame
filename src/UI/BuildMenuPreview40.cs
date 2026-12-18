@@ -136,12 +136,12 @@ public partial class BuildMenu
             if (built >= limit) return;
             var card = _cardList[_staleCard];
             if (limit != int.MaxValue && !card.Visible) continue; // another tab: brought up to date when it is shown (ShowCategory)
-            if (card.Update(_session?.Inventory, stock, LockOf?.Invoke(card.Def))) built++;
+            if (card.Update(_session?.Inventory, stock, CardLockText(card.Def))) built++; // 0.44: "ab Dorf" for the next age
         }
         _costsStale = false;
         _staleCard = 0;
         // 0.13: an age change shows new cards.
-        string hidden = string.Concat(_cardList.ConvertAll(c => AgeHidden(c) ? '1' : '0'));
+        string hidden = string.Concat(_cardList.ConvertAll(c => AgeHidden(c) ? '1' : c.LockText != null ? '2' : '0')); // 0.44: unlocks change the group cards
         if (hidden == _hiddenShown) return;
         _hiddenShown = hidden;
         if (_category != null) ShowCategory(_category);

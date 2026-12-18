@@ -60,7 +60,7 @@ public partial class BuildMenu : Control
     public Mode Current { get; private set; }
     public bool IsOpen => Visible;
     /// <summary>True while the mouse is over the panel (the world hover and clicks ignore it).</summary>
-    public bool IsPointerOver => IsOpen && _panel.GetGlobalRect().HasPoint(_pointer);
+    public bool IsPointerOver => IsOpen && (_panel.GetGlobalRect().HasPoint(_pointer) || PointerOverDrop); // 0.44: and the group drop-down
     /// <summary>Building type chosen for placing, or null.</summary>
     public BuildingDef Selected => Current == Mode.Place ? _selected : null;
     public int BuildRotation => _rotation;
@@ -142,7 +142,7 @@ public partial class BuildMenu : Control
         _cards.AddThemeConstantOverride("v_separation", 6);
         _placeBox.AddChild(_cardScroll);
         _cardScroll.AddChild(_cards);
-        _ageHint = CraftingStyle.Text("Weitere Gebäude im nächsten Zeitalter", 13, UiTheme.TextDim);
+        _ageHint = CraftingStyle.Text("Weitere Gebäude in späteren Zeitaltern", 13, UiTheme.TextDim); // 0.44: the next age is shown greyed
         _ageHint.Visible = false;
         _placeBox.AddChild(_ageHint);
         BuildMarkRow(col); // 0.39: help and count of the demolish tool (BuildMenuMarks.cs)
@@ -324,6 +324,7 @@ public partial class BuildMenu : Control
     {
         if (!Visible) return;
         SetMode(Mode.None);
+        CloseGroup(); // 0.44
         Visible = false;
         AudioManager.Play(Sfx.InventoryClose);
     }
@@ -334,7 +335,7 @@ public partial class BuildMenu : Control
         var card = _cardList.FirstOrDefault(c => c.Def.Id == defId);
         if (!IsOpen || card == null) return new Rect2();
         ShowCategory(CategoryOf(card.Def));
-        return card.GetGlobalRect();
+        return VariantRect(card) ?? card.GetGlobalRect(); // 0.44: a variant behind its group card: opens the drop-down
     }
 
     /// <summary>Screen rectangle of a category tab (empty if unknown or closed; for tests).</summary>
@@ -349,8 +350,10 @@ public partial class BuildMenu : Control
     /// <summary>0.34: the text on a category tab ("" if unknown; tests).</summary>
     public string TabText(string category) => _tabList.FirstOrDefault(t => t.Category == category).Button?.Text ?? "";
 
-    /// <summary>The building types whose cards the chosen tab shows.</summary>
-    public IEnumerable<string> VisibleCards => _cardList.Where(c => c.Visible).Select(c => c.Def.Id);
+    /// <summary>The building types the chosen tab offers, in card order (0.44: with the variants behind group cards; the grid: VisibleEntries).</summary>
+    public IEnumerable<string> VisibleCards => _cardList.Where(c => c.Visible || (GroupKeyOf(c.Def) != null && CategoryOf(c.Def) == _category && !AgeHidden(c) && TabShown(_category))).Select(c => c.Def.Id);
+
+    bool TabShown(string category) => _tabList.Any(t => t.Category == category && t.Button.Visible);
 
     /// <summary>Screen rectangle of the „Abreißen“ toggle (for tests).</summary>
     public Rect2 RemoveToggleRect => IsOpen ? _removeButton.GetGlobalRect() : new Rect2();
@@ -368,6 +371,8 @@ public partial class BuildMenu : Control
         _selected = def;
         _rotation = BuildAngle.Normalize(_rotation, def); // 0.36: only gates keep a 45° turn
         _level = LevelRules.DefaultLevel(def, PlayerLevel);
+        RememberVariant(def); // 0.44: the group card shows it from now on
+        CloseGroup();
         if (_cardList.Any(c => c.Def == def)) ShowCategory(CategoryOf(def));
         SetMode(Mode.Place);
     }
@@ -635,6 +640,7 @@ public partial class BuildMenu : Control
     public override void _Input(InputEvent e)
     {
         if (e is InputEventMouse m) _pointer = m.Position;
+        GroupPointerPress(e); // 0.44: a press elsewhere closes the group drop-down
     }
 
     public override void _Process(double delta)
@@ -649,6 +655,7 @@ public partial class BuildMenu : Control
             UpdatePayLine();
         }
         PlaceUnitPanels();
+        TickGroupDrop(); // 0.44
         UpdateCursorHint(); // 0.13
         if (!Visible || Current == Mode.None) return;
         var player = _world?.Player;
@@ -860,7 +867,7 @@ public partial class BuildMenu : Control
             _tabs.AddChild(tab);
             _tabList.Add((category, tab));
         }
-        _widestTab = Math.Max(1, BuildingDatabase.All.GroupBy(CategoryOf).Select(g => g.Count()).DefaultIfEmpty(1).Max());
+        _widestTab = Math.Max(1, BuildingDatabase.All.GroupBy(CategoryOf).Select(BuildMenuGroups.EntryCount).DefaultIfEmpty(1).Max()); // 0.44: one card per group
         LayOut();
         if (_category == null || !_tabList.Any(t => t.Category == _category)) _category = _tabList.Count > 0 ? _tabList[0].Category : null;
         ShowCategory(_category);
@@ -878,9 +885,10 @@ public partial class BuildMenu : Control
         foreach (var (c, b) in _tabList) BuildCard.SetTabActive(b, c == category);
         foreach (var card in _cardList)
         {
-            card.Visible = CategoryOf(card.Def) == category && !AgeHidden(card);
-            if (card.Visible) card.Update(_session?.Inventory, Stock, LockOf?.Invoke(card.Def)); // 0.40: cards of hidden tabs wait until here
+            card.Visible = CategoryOf(card.Def) == category && !AgeHidden(card) && IsFront(card); // 0.44: one card per group
+            if (card.Visible) card.Update(_session?.Inventory, Stock, CardLockText(card.Def)); // 0.40: cards of hidden tabs wait until here; 0.44: "ab Dorf"
         }
+        UpdateGroupArrows(); // 0.44
         _ageHint.Visible = _cardList.Any(AgeHidden);
         // Lay the cards out right away (tests read card rectangles in the same frame).
         _cardScroll.ScrollVertical = 0;
@@ -889,6 +897,7 @@ public partial class BuildMenu : Control
 
     void BuildCards()
     {
+        ClearGroupParts(); // 0.44
         foreach (var c in _cardList) c.QueueFree();
         _cardList.Clear();
         foreach (var def in BuildMenuOrder.Sort(BuildingDatabase.All)) // 0.40: explicit order per tab; 0.15: others player buildings first, then village buildings (stable)
@@ -901,6 +910,7 @@ public partial class BuildMenu : Control
             };
             _cards.AddChild(card);
             _cardList.Add(card);
+            AddGroupParts(card); // 0.44: arrow and drop-down copy of a group's variant
         }
         BuildTabs();
         RefreshCosts();

@@ -53,6 +53,7 @@ public partial class Main
     {
         CancelAutoBuild();
         _hud.Build.HiddenOf = LocalAgeHidden;
+        _hud.Build.NextAgeOf = LocalNextAge; // 0.44: the next age greyed ("ab Dorf")
         if (_constructionBound) return;
         _constructionBound = true;
         _hud.Build.PlacedByClick += OnPlacedByClick;
@@ -76,12 +77,20 @@ public partial class Main
         _autoQueue.Add(new AutoEntry { Site = buildingId, Await = Time.GetTicksMsec() + 4000 });
     }
 
-    /// <summary>A building of a later age than the team's (same filter as the tech gating): its card is hidden.</summary>
+    /// <summary>A building two or more ages after the team's (same filter as the tech gating): its card is hidden (0.44: the next age is greyed).</summary>
     bool LocalAgeHidden(BuildingDef def)
     {
         if (def == null || _session?.Tech == null) return false;
         if (TechTestGating && !VillageRules.TestVillageBuilding(def)) return false;
-        return TechDatabase.AgeIndex(def.Age) > TechRules.AgeIndex(_session.Tech.Of(VillageRules.LocalTeam));
+        return BuildMenuGroups.Hidden(def, TechRules.AgeIndex(_session.Tech.Of(VillageRules.LocalTeam)));
+    }
+
+    /// <summary>0.44: "ab Dorf" for a building of the age after the team's (greyed card), else null.</summary>
+    string LocalNextAge(BuildingDef def)
+    {
+        if (def == null || _session?.Tech == null) return null;
+        if (TechTestGating && !VillageRules.TestVillageBuilding(def)) return null;
+        return BuildMenuGroups.NextAge(def, TechRules.AgeIndex(_session.Tech.Of(VillageRules.LocalTeam)));
     }
 
     void HookBuildStrike(PlayerCharacter p)

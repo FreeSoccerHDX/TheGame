@@ -17,7 +17,7 @@ public partial class Main
 
     /// <summary>
     /// Single-player tour step (--shots), runs after the village step: the world starts in "Siedlung" (resource
-    /// bar), the school is greyed in the build menu ("Benötigt: Zeitalter Dorf") and the authority refuses it;
+    /// bar), the school is greyed in the build menu ("ab Dorf", 0.44) and the authority refuses it ("Benötigt: Zeitalter Dorf");
     /// T does nothing any more (0.13), the "Forschung" button of the town centre window opens the research window, "Erforschen" (real clicks) queues Tragekörbe (cost from the stockpile,
     /// screenshot "research"), a second tech is queued and cancelled (refund), Tragekörbe finishes (+5 carry),
     /// "Aufsteigen" advances to Dorf (announcement, bar, screenshot "age_up") and the school becomes
@@ -64,7 +64,7 @@ public partial class Main
             _session.Actions.Send(new PlaceBuildingCommand(TechSchool, (int)Math.Floor(p.WorldX) + 3, (int)Math.Floor(p.WorldZ), 0));
             await Frames(2);
             bool refused = notices.Contains("Benötigt: Zeitalter Dorf") && !_session.Buildings.All.Any(b => b.Def == TechSchool);
-            GD.Print($"[auto] research: age '{_hud.Resources.AgeText}', school card '{cardLock}', local check '{localCheck}', authority refused {refused} ok={first && cardLock == "Benötigt: Zeitalter Dorf" && localCheck == cardLock && refused}");
+            GD.Print($"[auto] research: age '{_hud.Resources.AgeText}', school card '{cardLock}', local check '{localCheck}', authority refused {refused} ok={first && cardLock == BuildMenuGroups.NextAgeText("Dorf") && localCheck == "Benötigt: Zeitalter Dorf" && refused}");
 
             // 2) Stockpile for Tragekörbe, Steinwerkzeuge and Dorf; T does nothing any more (0.13), the
             //    "Forschung" button of the town centre window opens the research window (real click).
