@@ -82,23 +82,26 @@ public partial class Main
             var tabTexts = w.TabTexts;
             var shown = new List<string>();
             var sizes = new List<Vector2> { w.PanelSize };
-            bool fiveMin = TechRules.AgeIndex(tech.Of(team)) >= TechDatabase.AgeIndex("age.craft");
-            foreach (var age in TechDatabase.Ages)
+            bool fiveMin = TechRules.AgeIndex(tech.Of(team)) >= TechDatabase.AgeIndex("age.village");
+            var tabAges = w.TabAges(); // 0.44: the ages so far and the next one (later ages have no tab)
+            foreach (var age in tabAges)
             {
                 Click(w.TabRect(age.Id).GetCenter());
                 await Frames(3);
                 shown.AddRange(w.ShownTechs);
                 sizes.Add(w.PanelSize);
-                if (age.Id == "age.craft")
+                if (age.Id == "age.village")
                 {
-                    fiveMin |= w.CardTexts("age.craft").Contains("Dauer: 5:00 min");
-                    await Shot(dir, "techtree_town_stage3");
+                    fiveMin |= w.CardTexts("age.village").Contains("Dauer: 5:00 min");
+                    await Shot(dir, "techtree_town_stage2");
                 }
             }
             bool onlyTown = shown.Count > 0 && shown.All(id => TechRules.BuildingOf(id) == VillageRules.TownCenter) && shown.Contains(TechStoragePits);
-            bool tabsOk = tabTexts.Count == TechDatabase.Ages.Count && tabTexts.All(x => x.StartsWith("Stufe ")) && TechDatabase.Ages.All(a => w.TabRect(a.Id).Size.X > 0);
+            int ageNow = TechRules.AgeIndex(tech.Of(team));
+            bool tabsOk = tabTexts.Count == Math.Min(TechDatabase.Ages.Count, ageNow + 2) && tabTexts.All(x => x.StartsWith("Stufe ")) && tabAges.All(a => w.TabRect(a.Id).Size.X > 0)
+                && TechDatabase.Ages.Where(a => a.Index > ageNow + 1).All(a => w.TabRect(a.Id).Size.X == 0);
             bool fixedSize = sizes.All(x => x == sizes[0]);
-            GD.Print($"[auto] techtree: town centre page techs {string.Join(",", shown.Distinct())}, tabs {string.Join(" | ", tabTexts)}, size {sizes[0]} fixed {fixedSize}, Handwerk card 5 min {fiveMin} ok={onlyTown && fiveMin && tabsOk && fixedSize}");
+            GD.Print($"[auto] techtree: town centre page techs {string.Join(",", shown.Distinct())}, tabs {string.Join(" | ", tabTexts)}, size {sizes[0]} fixed {fixedSize}, Dorf card 5 min {fiveMin} ok={onlyTown && fiveMin && tabsOk && fixedSize}");
 
             // 2) Vorratsgruben: the stockpile has the food but no wood, the hero carries the wood.
             var cost = TechDatabase.Get(TechStoragePits).Cost;

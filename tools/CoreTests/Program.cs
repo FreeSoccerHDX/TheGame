@@ -65,6 +65,7 @@ public static class Program
         VillageTests.Register(Add); // 0.11
         TechTests.Register(Add); // 0.12: research and ages
         ResearchTests.Register(Add); // 0.15: research buildings, costs from the hero, storage fix, effect hooks
+        ResearchTree44Tests.Register(Add); // 0.44 (agent F): research window as a tree per age tab
         JobTests.Register(Add); // 0.12: job board
         FoodTests.Register(Add); // 0.12: food chain and forestry
         ConstructionTests.Register(Add); // 0.13: construction flow
