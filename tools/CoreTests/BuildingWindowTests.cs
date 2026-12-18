@@ -133,7 +133,7 @@ public static class BuildingWindowTests
         Assert.Near(0.5, recipe.Share(SawmillRules.SawSeconds / 2), 1e-9, "batch bar share");
         Assert.True(BuildingStock.Inputs(BuildingDatabase.Get(SawmillRules.Sawmill)).SequenceEqual(new[] { SawmillRules.Wood }), "input: wood");
         // Carriers fetch wood from the stockpile into an empty sawmill, the sawyer makes planks.
-        a.SetJobPriorities(Team, new Dictionary<string, int> { ["transport"] = JobRules.VeryHigh, ["wood"] = JobRules.VeryHigh });
+        a.SetJobPriorities(Team, new Dictionary<string, int> { ["transport"] = JobRules.VeryHigh, ["wood"] = JobRules.VeryHigh, ["craft"] = JobRules.VeryHigh });
         a.Village.Add(Team, SawmillRules.Wood, 60);
         var saw = a.Buildings.Add(new Building { Def = SawmillRules.Sawmill, X = 8, Z = 0, Team = Team });
         UpgradeRules.GrowStorage(saw, BuildingDatabase.Get(SawmillRules.Sawmill));

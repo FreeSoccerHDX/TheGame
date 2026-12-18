@@ -216,7 +216,10 @@ public static class TransportRules
         return Math.Clamp((int)Math.Ceiling(workers * share - 1e-9), 1, workers);
     }
 
-    /// <summary>"3 Träger (2 unterwegs) von höchstens 5" for the village window.</summary>
+    /// <summary>0.43: "Träger 6/8, ausgelastet 75 % · automatisch" for the village window (carriers now / quota, share of them at work).</summary>
     public static string PortersText(int porters, int busy, int quota, bool automatic) =>
-        $"{porters} Träger" + (porters > 0 ? $", {busy} unterwegs" : "") + (automatic ? $" · das Dorf stellt bei Bedarf bis zu {quota} ab" : $" · Soll: {quota}");
+        $"Träger {porters}/{quota}" + (porters > 0 ? $", ausgelastet {Load(porters, busy)} %" : "") + (automatic ? " · automatisch nach Vorrang" : " · fest eingestellt");
+
+    /// <summary>Share of the carriers at work in percent (0..100).</summary>
+    public static int Load(int porters, int busy) => porters <= 0 ? 0 : (int)Math.Round(100.0 * Math.Clamp(busy, 0, porters) / porters);
 }

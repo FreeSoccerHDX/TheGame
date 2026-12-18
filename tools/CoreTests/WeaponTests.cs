@@ -347,7 +347,7 @@ public static class WeaponTests
 
         var w = Setup();
         w.A.Village = new VillageStore();
-        w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = JobRules.MaxPriority, ["transport"] = 0 });
+        w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = JobRules.MaxPriority, ["transport"] = 0, ["craft"] = JobRules.MaxPriority });
         var smith = w.A.Buildings.Add(new Building { Def = WeaponRules.Smith, X = 20, Z = 20, Team = Team, Storage = new List<SlotData>() });
         var f = smith.GetFootprint();
         w.A.SpawnWorker(Team, f.CenterX, f.Z0 - 1.0);

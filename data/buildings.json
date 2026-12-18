@@ -936,7 +936,7 @@
       // 0.39: a workplace like the Waffenschmiede (src/Net/GameAuthority.Weapons.cs, ToolMaking.cs)
       "storageSlots": 6,
       "workerSlots": 1,
-      "jobCategory": "build",
+      "jobCategory": "craft",
       "inputs": [
         { "item": "item.wood", "amount": 4 },
         { "item": "item.stone", "amount": 6 },
@@ -963,7 +963,7 @@
       "outputCap": 40,
       "workerSlots": 2,
       "powerUse": 15, // 0.16: with power it saws twice as fast
-      "jobCategory": "wood",
+      "jobCategory": "craft",
       "inputs": [
         { "item": "item.wood", "amount": 10 },
       ],
@@ -990,7 +990,7 @@
       "buildSeconds": 40,
       "storageSlots": 4,
       "workerSlots": 1,
-      "jobCategory": "wood",
+      "jobCategory": "craft",
       "powerOutput": 50,
       "inputs": [
         { "item": "item.coal", "amount": 10 },
@@ -1181,7 +1181,7 @@
       "health": 500,
       "storageSlots": 6,
       "workerSlots": 1,
-      "jobCategory": "build",
+      "jobCategory": "craft",
       "inputs": [
         { "item": "item.wood", "amount": 10 },
         { "item": "item.stone", "amount": 4 },
@@ -1210,7 +1210,7 @@
       "storageSlots": 4,
       "outputCap": 20,
       "workerSlots": 1,
-      "jobCategory": "wood",
+      "jobCategory": "craft",
       "inputs": [
         { "item": "item.wood", "amount": 16 },
       ],
@@ -1235,7 +1235,7 @@
       "storageSlots": 8,
       "outputCap": 10,
       "workerSlots": 1,
-      "jobCategory": "stone",
+      "jobCategory": "craft",
       "inputs": [
         { "item": "item.iron_ore", "amount": 20 },
         { "item": "item.coal", "amount": 10 },
@@ -1281,7 +1281,7 @@
       "buildSeconds": 40,
       "health": 500,
       "workerSlots": 2,
-      "jobCategory": "build",
+      "jobCategory": "craft",
     },
     {
       "id": "building.pier",

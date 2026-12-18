@@ -16,20 +16,22 @@ public enum JobCategory : byte
     Food = 2,
     Build = 3,
     Transport = 4,
+    /// <summary>0.43: workshops (Werkzeugmacher, Waffenschmiede, Schmelze, Köhlerei, Sägewerk, Dampfmaschine, Hafen).</summary>
+    Craft = 5,
 }
 
 /// <summary>Numbers and texts of the job board.</summary>
 public static class JobRules
 {
-    public const int CategoryCount = 5;
+    public const int CategoryCount = 6;
     /// <summary>Keys of the categories (JobPriorityCommand, VillageTeamData.Jobs), in enum order.</summary>
-    public static readonly string[] Keys = { "wood", "stone", "food", "build", "transport" };
+    public static readonly string[] Keys = { "wood", "stone", "food", "build", "transport", "craft" };
     public const int Off = 0, VeryLow = 1, Low = 2, Normal = 3, High = 4, VeryHigh = 5;
     public const int MaxPriority = VeryHigh;
     /// <summary>Priorities of a new game ("Normal" for most, "Niedrig" for stone, "Hoch" for building).</summary>
     public static readonly IReadOnlyDictionary<string, int> DefaultPriorities = new Dictionary<string, int>
     {
-        ["wood"] = Normal, ["stone"] = Low, ["food"] = Normal, ["build"] = High, ["transport"] = Normal,
+        ["wood"] = Normal, ["stone"] = Low, ["food"] = Normal, ["build"] = High, ["transport"] = Normal, ["craft"] = Normal,
     };
 
     /// <summary>
@@ -48,7 +50,7 @@ public static class JobRules
     /// <summary>All off (the test modes): idle workers stay idle.</summary>
     public static readonly IReadOnlyDictionary<string, int> OffPriorities = new Dictionary<string, int>
     {
-        ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = 0,
+        ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = 0, ["craft"] = 0,
     };
 
     // ---- timing (seconds of play time; the authority's JobTime)
@@ -94,7 +96,7 @@ public static class JobRules
     public const double MaxJobDistance = 150;
     /// <summary>Longest way (m) to such a job around a river or cliff.</summary>
     public const double MaxJobWay = 800;
-    /// <summary>0.38: a worker that found no way to a workplace does not take that workplace again for this long (seconds of JobTime).</summary>
+    /// <summary>0.38: a worker that found no way to a workplace does not take that workplace again for this long (seconds of JobTime); 0.43: every job kind (site, pile, carry source and target).</summary>
     public const double UnreachableCooldown = 30;
 
     // ---- texts
@@ -109,6 +111,7 @@ public static class JobRules
         JobCategory.Stone => "Stein",
         JobCategory.Food => "Nahrung",
         JobCategory.Build => "Bauen",
+        JobCategory.Craft => "Handwerk",
         _ => "Transport",
     };
 

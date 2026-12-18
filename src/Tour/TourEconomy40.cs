@@ -170,7 +170,7 @@ public partial class Main
 
             // … and it burns the first allowed fuel (a second worker carries it to the stoker).
             _session.Actions.Send(new BuildingSettingsCommand(engine.Id, Toggle: SmeltRules.Coal, Off: true));
-            var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Key is "wood" or "transport" ? JobRules.MaxPriority : kv.Value);
+            var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Key is "wood" or "transport" or "craft" ? JobRules.MaxPriority : kv.Value);
             _authority.SetJobPriorities(team, prio);
             var ef = engine.GetFootprint();
             spawned.Add(_authority.SpawnWorker(team, ef.CenterX, ef.Z0 - 2));

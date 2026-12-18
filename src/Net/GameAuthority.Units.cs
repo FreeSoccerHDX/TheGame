@@ -897,7 +897,11 @@ public sealed partial class GameAuthority
         }
         b.Timer = 0;
         var (sx, sz) = (PierRules.IsPier(site.Def) ? PierStand(f, u.X, u.Z) : null) ?? StandAt(u, f); // 0.40
-        if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed) GiveUp(u, OrderReasons.NoWay);
+        if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed)
+        {
+            NoWayTo(u, site.Id); // 0.43: the board does not send him there again at once (GameAuthority.Workers43.cs)
+            GiveUp(u, OrderReasons.NoWay);
+        }
     }
 
     void HaulStep(Unit u, UnitBrain b, double dt)
@@ -924,7 +928,11 @@ public sealed partial class GameAuthority
             if (u.CarryCount == 0) GoodsDone(u, b); // nothing it can carry
             return;
         }
-        if (Walk(u, b, pile.X, pile.Z, reach * 0.6, dt) == WalkResult.Failed) GiveUp(u, OrderReasons.NoWay);
+        if (Walk(u, b, pile.X, pile.Z, reach * 0.6, dt) == WalkResult.Failed)
+        {
+            NoWayTo(u, PileTarget(pile.Id)); // 0.43
+            GiveUp(u, OrderReasons.NoWay);
+        }
     }
 
     /// <summary>The pile is cleared: level 0 waits, level 1 takes the next one nearby, a builder goes back to building.</summary>

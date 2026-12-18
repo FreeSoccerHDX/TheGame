@@ -20,24 +20,7 @@ public sealed partial class GameAuthority
     /// <summary>0.33: an archer was swapped out by "Hinauswerfen" (building, kicked unit, replacement or 0; tests).</summary>
     public event Action<Building, long, long> CrewSwapped;
 
-    /// <summary>0.33: unit → (building it was kicked from, JobTime until it may work there again).</summary>
-    readonly System.Collections.Generic.Dictionary<long, (long Building, double Until)> _kickCooldown = new();
-
-    /// <summary>0.33: the unit was kicked from this building a moment ago and may not take a place there yet.</summary>
-    bool KickedFrom(long unitId, long buildingId)
-    {
-        if (_kickCooldown.Count == 0 || !_kickCooldown.TryGetValue(unitId, out var k)) return false;
-        if (k.Until <= JobTime)
-        {
-            _kickCooldown.Remove(unitId);
-            return false;
-        }
-        return k.Building == buildingId;
-    }
-
-    /// <summary>0.33: seconds until the unit may work at the building again after "Hinauswerfen" (0 = free; tests, UI).</summary>
-    public double KickCooldownLeft(long unitId, long buildingId) =>
-        KickedFrom(unitId, buildingId) ? Math.Max(0, _kickCooldown[unitId].Until - JobTime) : 0;
+    // 0.33 "Hinauswerfen" cooldown: KickedFrom / BlockTarget (0.43: several targets per unit, GameAuthority.Workers43.cs).
 
     bool HandleTowers(int netId, Player p, GameCommand command)
     {
@@ -75,7 +58,7 @@ public sealed partial class GameAuthority
             _unitsDirty.Add(u.Id);
             if (id == release)
             {
-                _kickCooldown[id] = (b.Id, JobTime + TowerRules.KickCooldownSeconds); // 0.33
+                BlockTarget(id, b.Id, JobTime + TowerRules.KickCooldownSeconds); // 0.33
                 kicked = true;
             }
         }

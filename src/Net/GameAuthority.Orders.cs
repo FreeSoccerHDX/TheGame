@@ -102,7 +102,7 @@ public sealed partial class GameAuthority
     void Displace(Unit u, Building b)
     {
         _mineJobs.Remove(u.Id);
-        _kickCooldown[u.Id] = (b.Id, JobTime + OccupantRules.KickOutCooldown);
+        BlockTarget(u.Id, b.Id, JobTime + OccupantRules.KickOutCooldown);
         SetIdle(u);
         OrderDisplaceCount++;
         if (!IntelligenceRules.UsesBoard(WorkerLevel(u))) KeepOrderReason(u, OrderReasons.Displaced);

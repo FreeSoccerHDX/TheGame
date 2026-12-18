@@ -53,7 +53,7 @@ public static class ShipTests
         return (a, s);
     }
 
-    static void Jobs(GameAuthority a, int build) => a.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = build, ["transport"] = 0 });
+    static void Jobs(GameAuthority a, int build) => a.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = build, ["transport"] = 0, ["craft"] = build });
 
     static Unit Man(GameAuthority a, double x, double z) => a.Units.Get(a.SpawnWorker(Team, x, z));
 

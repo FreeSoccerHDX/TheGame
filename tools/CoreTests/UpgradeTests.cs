@@ -63,7 +63,7 @@ public static class UpgradeTests
     }
 
     static void Priorities(World w, int build = 0, int wood = 0, int transport = 0, int food = 0) =>
-        w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = wood, ["stone"] = 0, ["food"] = food, ["build"] = build, ["transport"] = transport });
+        w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = wood, ["stone"] = 0, ["food"] = food, ["build"] = build, ["transport"] = transport, ["craft"] = wood });
 
     static void Run(World w, double seconds, Func<bool> until = null)
     {
@@ -237,7 +237,7 @@ public static class UpgradeTests
         Assert.True(def.Inputs?.Any(i => i.Item == Wood) == true, "logs are its input");
         Assert.True(def.Cost.All(c => c.Item == Wood || c.Item == Stone), "built from raw materials");
         Assert.True(File.Exists(Path.Combine(Program.DataFolder, "..", "assets", "icons", def.Icon)), "icon");
-        Assert.Equal(JobCategory.Wood, JobRules.CategoryOf(def), "job category wood");
+        Assert.Equal(JobCategory.Craft, JobRules.CategoryOf(def), "job category Handwerk (0.43)");
         var mill = w.A.Buildings.Add(new Building { Def = def.Id, X = 0, Z = 0, Team = Team });
         int sawn = 0;
         w.A.PlanksSawn += (b, n) => sawn += n;

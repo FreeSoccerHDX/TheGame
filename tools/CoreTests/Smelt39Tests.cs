@@ -69,7 +69,7 @@ public static class Smelt39Tests
         a.Village = new VillageStore();
         a.SetJobPriorities(Team, new Dictionary<string, int>
         {
-            ["wood"] = JobRules.MaxPriority, ["stone"] = JobRules.MaxPriority, ["food"] = 0, ["build"] = 0, ["transport"] = transport ? JobRules.MaxPriority : 0,
+            ["wood"] = JobRules.MaxPriority, ["stone"] = JobRules.MaxPriority, ["food"] = 0, ["build"] = 0, ["transport"] = transport ? JobRules.MaxPriority : 0, ["craft"] = JobRules.MaxPriority,
         });
         var b = a.Buildings.Add(new Building { Def = id, X = 20, Z = 4, Team = Team, Storage = new List<SlotData>() });
         return (a, b, sink);

@@ -116,7 +116,7 @@ public partial class Main
             for (int i = 0; i < 6; i++) _authority.SpawnWorker(team, sf.X0 + i, sf.Z0 - 2.0);
             _authority.SetJobPriorities(team, new Dictionary<string, int>
             {
-                ["wood"] = JobRules.MaxPriority, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = JobRules.MaxPriority,
+                ["wood"] = JobRules.MaxPriority, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = JobRules.MaxPriority, ["craft"] = JobRules.MaxPriority,
             });
             await WaitUntil(() => engine.Power > 0.5f && saw.Food?.Working == true && saw.Power > 0.99f, 60);
             double speed = _authority.PowerSpeed(saw);
@@ -346,6 +346,7 @@ public partial class Main
             // felling and no one carried the logs from the stockpile to the engine and the sawmill.
             _session.Actions.Send(new JobPriorityCommand("wood", JobRules.MaxPriority - 1));
             _session.Actions.Send(new JobPriorityCommand("transport", JobRules.MaxPriority));
+            _session.Actions.Send(new JobPriorityCommand("craft", JobRules.MaxPriority - 1)); // 0.43: sawmill and engine are "Handwerk"
             Building M(long id) => _session.Buildings.Get(id);
             bool running = await WaitFor(() => !InGame || (M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && M(saw.Id)?.Food?.Working == true), 180); // 0.34: 180 s (workers bring the logs; slower under parallel test load)
             if (!InGame) return;
@@ -382,6 +383,7 @@ public partial class Main
                 // stockpile turns into planks and the woodcutters fell the trees later steps planted (full run).
                 _session.Actions.Send(new JobPriorityCommand("wood", 0));
                 _session.Actions.Send(new JobPriorityCommand("transport", 0));
+                _session.Actions.Send(new JobPriorityCommand("craft", 0));
                 await Wait(1.0);
             }
         }

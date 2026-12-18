@@ -59,7 +59,7 @@ public static class Ui42CTests
         a.Village = new VillageStore();
         a.SetJobPriorities(Team, new Dictionary<string, int>
         {
-            ["wood"] = JobRules.MaxPriority, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = JobRules.MaxPriority,
+            ["wood"] = JobRules.MaxPriority, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = JobRules.MaxPriority, ["craft"] = JobRules.MaxPriority,
         });
         var saw = a.Buildings.Add(new Building { Def = SawmillRules.Sawmill, X = 20, Z = 4, Team = Team, Storage = new List<SlotData>() });
         Assert.Equal(0, SmeltRules.ReserveOf(saw), "a new sawmill keeps nothing back");

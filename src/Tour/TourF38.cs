@@ -319,7 +319,7 @@ public partial class Main
             _authority.VillageDeposit(team, "item.wood", 200);
             _authority.VillageDeposit(team, "item.stone", 100);
             var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Value);
-            prio["build"] = JobRules.MaxPriority; // the smith's job; carriers come later
+            prio["build"] = prio["craft"] = JobRules.MaxPriority; // the smith's job ("Handwerk" since 0.43); carriers come later
             _authority.SetJobPriorities(team, prio);
             var open = OpenGround(def, p.WorldX - 20, p.WorldZ + 14, 7, 220, noUnits: true) ?? OpenGround(def, p.WorldX - 20, p.WorldZ + 14, 5, 240);
             if (open is not { } o)
@@ -577,6 +577,7 @@ public partial class Main
             }
             _session.Actions.Send(new JobPriorityCommand("transport", JobRules.MaxPriority));
             _session.Actions.Send(new JobPriorityCommand("build", JobRules.MaxPriority));
+            _session.Actions.Send(new JobPriorityCommand("craft", JobRules.MaxPriority)); // 0.43: the smithy is "Handwerk"
             _session.Actions.Send(new DebugTroopsCommand("building", def.Id, s.X, s.Z));
             Building Smith() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == s.X && b.Z == s.Z);
             await WaitFor(() => !InGame || Smith() != null, 8);
@@ -614,6 +615,7 @@ public partial class Main
             GD.Print($"[mp] smith38: smithy #{sid}: a carrier brought wood {fetched}, the smith #{uid} works inside hidden with the fire on {hidden}, carrier #{by?.Id} takes a weapon ({by?.Carry ?? "-"}) {carries} ok={fetched && hidden && carries && by.Id != uid}");
             _session.Actions.Send(new JobPriorityCommand("transport", 0));
             _session.Actions.Send(new JobPriorityCommand("build", 0));
+            _session.Actions.Send(new JobPriorityCommand("craft", 0));
         }
         catch (Exception e)
         {

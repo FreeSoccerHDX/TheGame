@@ -79,7 +79,7 @@ public static class Economy40Tests
     }
 
     internal static void Jobs(World w, int build = 0, int transport = 0, int wood = 0) =>
-        w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = wood, ["stone"] = 0, ["food"] = 0, ["build"] = build, ["transport"] = transport });
+        w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = wood, ["stone"] = 0, ["food"] = 0, ["build"] = build, ["transport"] = transport, ["craft"] = Math.Max(wood, build) });
 
     internal static bool Run(World w, double seconds, Func<bool> until)
     {
@@ -387,7 +387,7 @@ public static class Economy40Tests
                 all += n;
                 if (item == IronRules.Ore) ore += n;
             };
-            v.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = JobRules.MaxPriority, ["food"] = 0, ["build"] = 0, ["transport"] = 0 });
+            v.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = JobRules.MaxPriority, ["food"] = 0, ["build"] = 0, ["transport"] = 0, ["craft"] = JobRules.MaxPriority });
             for (int i = 0; i < 3; i++) Worker(v, 27 + i, -4);
             for (int i = 0; i < 40; i++)
             {
@@ -408,7 +408,7 @@ public static class Economy40Tests
         full.FocusLevel = 1;
         x.A.InsertInto(full, Stone, TransportRules.OutputCap(full, BuildingDatabase.Get(full.Def)));
         x.A.Village.Add(Team, Stone, x.A.StorageCapacity(Team, Stone));
-        x.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = JobRules.MaxPriority, ["food"] = 0, ["build"] = 0, ["transport"] = 0 });
+        x.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = JobRules.MaxPriority, ["food"] = 0, ["build"] = 0, ["transport"] = 0, ["craft"] = JobRules.MaxPriority });
         Worker(x, 28, -4);
         Assert.True(Run(x, 900, () => GameAuthority.StoredCount(full, Coal) >= 20), $"coal although the stone is full ({GameAuthority.StoredCount(full, Coal)})");
     }

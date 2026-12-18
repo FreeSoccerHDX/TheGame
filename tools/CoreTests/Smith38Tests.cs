@@ -57,7 +57,7 @@ public static class Smith38Tests
         };
         a.Buildings.Add(new Building { Def = VillageRules.TownCenter, X = 0, Z = 0, Team = Team });
         a.Village = new VillageStore();
-        a.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = JobRules.MaxPriority, ["transport"] = transport ? JobRules.MaxPriority : 0 });
+        a.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = JobRules.MaxPriority, ["transport"] = transport ? JobRules.MaxPriority : 0, ["craft"] = JobRules.MaxPriority });
         var smith = a.Buildings.Add(new Building { Def = WeaponRules.Smith, X = 20, Z = 4, Rotation = rotation, Team = Team, Storage = new List<SlotData>() });
         return (a, smith);
     }

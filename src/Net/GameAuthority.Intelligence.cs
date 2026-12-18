@@ -20,9 +20,10 @@ public sealed partial class GameAuthority
     sealed class TeamIntel
     {
         public int Level = IntelligenceRules.StartLevel;
-        public readonly int[] Override = { -1, -1, -1, -1, -1 };
+        public readonly int[] Override = Unset();
         /// <summary>Least and most workers per category by the holding rules (-1 = none).</summary>
-        public int[] Least = { -1, -1, -1, -1, -1 }, Most = { -1, -1, -1, -1, -1 };
+        public int[] Least = Unset(), Most = Unset();
+        static int[] Unset() { var a = new int[JobRules.CategoryCount]; Array.Fill(a, -1); return a; } // 0.43: one per category (6 with "Handwerk")
         public HashSet<string> Paused;
         public double PullAt;
         /// <summary>Workers per category, counted at most once a second (SurplusWorker).</summary>
