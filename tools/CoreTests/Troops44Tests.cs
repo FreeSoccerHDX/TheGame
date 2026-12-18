@@ -16,6 +16,7 @@ public static class Troops44Tests
     {
         add("troops44: troops.json holds the numbers of the old table in Military.cs", OldNumbers);
         add("troops44: a new kind needs only an entry in troops.json (building, tech, age, model)", NewKindByData);
+        add("troops45: troops.json is a mod data file (merged, checked by ModValidator)", ModData);
         add("troops44: attack order on a hero: rules (own clan, no war, PvP off)", OrderRules);
         add("troops44: soldiers ordered against a foreign hero only at war; he takes the blows", OrderAtWar);
     }
@@ -82,6 +83,49 @@ public static class Troops44Tests
                 Assert.True(locked != null && locked.StartsWith("Benötigt: Zeitalter "), $"needs its age: {locked}");
                 Assert.Equal(null, MilitaryRules.TroopLock(k, new TechTeamData { Team = Team, Age = age }), "open in that age");
             }
+        }
+        finally
+        {
+            Program.LoadRealData();
+        }
+    }
+
+    static void ModData()
+    {
+        Assert.Equal("troops", ModRules.WrapperKey("troops.json"), "troops.json is a mod data file");
+        var baseData = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in ModRules.DataFiles) baseData[f] = File.ReadAllText(Path.Combine(Program.DataFolder, f));
+        string own = baseData["troops.json"];
+        string troops = "{ \"troops\": [\n {\"id\": \"troop.knight\", \"name\": \"Ritter\", \"building\": \"building.stable\", \"age\": \"age.nope\",\n" +
+                        "  \"tech\": \"tech.nope\", \"cost\": [ {\"item\": \"item.nope\", \"amount\": 1}, {\"item\": \"village.food\", \"amount\": 5} ] },\n" +
+                        " {\"id\": \"troop.warrior\", \"name\": \"Krieger\", \"building\": \"building.nope\"},\n {\"id\": \"troop.nameless\"}\n] }";
+        ModSource Src(string id, string json)
+        {
+            var s = new ModSource { Folder = "C:/mods/" + id, Origin = "user", ManifestJson = $"{{\"id\": \"{id}\", \"version\": \"1.0.0\"}}" };
+            s.DataFiles["troops.json"] = json;
+            return s;
+        }
+        var r = ModResolver.Resolve(new[] { Src("knights", troops), Src("self", own) }, null, "0.45.0", baseData);
+        var m = r.Get("knights").Messages;
+        string all = string.Join("\n", m);
+        Assert.False(m.Any(x => x.Text.Contains("keine bekannte Datendatei")), "troops.json is not ignored:\n" + all);
+        Assert.True(m.Any(x => x.Text.Contains("„troop.knight“ verweist auf unbekannte(n) Forschung „tech.nope“")), "unknown tech:\n" + all);
+        Assert.True(m.Any(x => x.Text.Contains("„troop.knight“ verweist auf unbekannte(n) Zeitalter „age.nope“")), "unknown age:\n" + all);
+        Assert.True(m.Any(x => x.Text.Contains("„troop.knight“ verweist auf unbekannte(n) Gegenstand „item.nope“") && x.Line == 3), "unknown item with line:\n" + all);
+        Assert.True(m.Any(x => x.Text.Contains("„troop.warrior“ verweist auf unbekannte(n) Gebäude „building.nope“")), "unknown building:\n" + all);
+        Assert.True(m.Any(x => x.Severity == ModSeverity.Info && x.Text.Contains("„troop.warrior“ ersetzt")), "override of a game troop noted:\n" + all);
+        Assert.True(m.Any(x => x.Text.Contains("„troop.nameless“ ohne Pflichtfeld „name“")), "missing name:\n" + all);
+        Assert.False(m.Any(x => x.Text.Contains("village.food") || x.Text.Contains("building.stable")), "known references pass:\n" + all);
+        var self = r.Get("self").Messages;
+        Assert.False(self.Any(x => x.Severity != ModSeverity.Info), "the game's own troops.json passes the check: " + string.Join("; ", self));
+
+        // Merged like the other files: a mod adds a kind and keeps the others.
+        try
+        {
+            var warnings = new List<string>();
+            var mod = new LoadedMod { Manifest = ModRules.ParseManifest(Src("k", "").ManifestJson, "k", warnings), Source = Src("k", "{ \"troops\": [ {\"id\": \"troop.knight\", \"name\": \"Ritter\", \"plural\": \"Ritter\", \"building\": \"building.stable\"} ] }"), Hash = "x" };
+            TroopDatabase.LoadFromJson(ModRules.Merge("troops.json", own, new[] { mod }, warnings));
+            Assert.True(MilitaryRules.Get("troop.knight") != null && MilitaryRules.Get(MilitaryRules.Warrior) != null && MilitaryRules.Kinds.Count == 6, "mod kind added, game kinds stay");
         }
         finally
         {

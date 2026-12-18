@@ -79,6 +79,7 @@ public static class ModValidator
         new("entities.json", "entity", new[] { "id", "name" }, Array.Empty<(string, string)>()),
         new("ages.json", "age", new[] { "id", "name" }, new[] { ("cost[].item", "item"), ("upgradeLevel2[].item", "item"), ("upgradeLevel3[].item", "item"), ("requires[]", "tech"), ("buildings[]", "building"), ("building", "building") }),
         new("techs.json", "tech", new[] { "id", "name" }, new[] { ("age", "age"), ("building", "building"), ("cost[].item", "item"), ("requires[]", "tech"), ("unlocks[]", "building|recipe"), ("icon", "item") }),
+        new("troops.json", "troop", new[] { "id", "name", "building" }, new[] { ("building", "building"), ("tech", "tech"), ("age", "age"), ("cost[].item", "item") }), // 0.45
         new("events.json", "event", new[] { "id", "title" }, new[] { ("next[].event", "event"), ("choices[].next[].event", "event"), ("choices[].cost[].item", "item") }),
         new("wiki.json", "wiki", new[] { "id" }, Array.Empty<(string, string)>()), // 0.42 help wiki ("see" may name generated entries)
     };
@@ -100,6 +101,7 @@ public static class ModValidator
         "wiki" => "Hilfe-Eintrag",
         "resource" => "Rohstoff",
         "entity" => "Objekt",
+        "troop" => "Truppe",
         "building|recipe" => "Gebäude oder Rezept",
         _ => kind,
     };

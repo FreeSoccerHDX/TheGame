@@ -51,6 +51,13 @@ public partial class PlayerCharacter : Node3D
     public double TargetZ { get; private set; }
     /// <summary>Measured speed over ground in m/s (smoothed).</summary>
     public float GroundSpeed { get; private set; }
+    /// <summary>
+    /// 0.45: game speed of the world (Main sets it from GameSpeed44: 0 = paused, 1–3; always 1 for a client or a host
+    /// with guests). His frame time is scaled by it, so he walks, works and animates with the workers.
+    /// </summary>
+    public float SimRate { get; set; } = 1f;
+    /// <summary>His own game time in seconds (frame time × <see cref="SimRate"/>; tests).</summary>
+    public double HeroTime => _time;
     public bool InputEnabled { get; set; }
     /// <summary>Test hook: hover and click at this screen position instead of the mouse cursor.</summary>
     public Vector2? AimOverride { get; set; }
@@ -250,6 +257,7 @@ public partial class PlayerCharacter : Node3D
     public override void _Process(double delta)
     {
         using var prof = Gnomeworks.Game.Profiler.Scope("hero"); // 0.15 profiler; 0.31 with sub-sections
+        delta *= SimRate; // 0.45: the game speed (paused: he stands still)
         float dt = (float)delta;
         _time += dt;
         if (UpdateAboard(dt, delta)) // 0.40: the ship carries him (PlayerAboard.cs)

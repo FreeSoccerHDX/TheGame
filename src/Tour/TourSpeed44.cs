@@ -24,7 +24,8 @@ public partial class Main
 
     /// <summary>
     /// Tour step "speed44": the bar left of the clock shows 1×; F7 twice gives 3× (the simulation runs three times the
-    /// ticks of the frame time, the day clock with it), F5 pauses (no tick) and goes on, a click on "1×" goes back; with
+    /// ticks of the frame time, the day clock with it; 0.45: the hero walks three times as fast), F5 pauses (no tick,
+    /// the hero stands) and goes on, a click on "1×" goes back; with
     /// the world option off the bar is hidden and 1× stays. Prints "[auto] speed44: … ok=…".
     /// </summary>
     async Task TourSpeed44(string dir)
@@ -53,6 +54,16 @@ public partial class Main
             await Shot(dir, "speed44_3x");
             bool frozen0 = _authority.Clock?.Frozen ?? false;
             if (_authority.Clock != null) _authority.Clock.Frozen = false;
+            // 0.45: the hero walks meanwhile (away from the town centre, out of the village) and follows the speed.
+            var hero = _world?.Player;
+            double hx0 = hero?.WorldX ?? 0, hz0 = hero?.WorldZ ?? 0, heroT0 = hero?.HeroTime ?? 0;
+            var town = _session?.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == VillageRules.DefaultTeam);
+            if (hero != null)
+            {
+                double ax = hx0 - (town?.GetFootprint().CenterX ?? hx0 - 1), az = hz0 - (town?.GetFootprint().CenterZ ?? hz0);
+                double al = Math.Max(1e-3, Math.Sqrt(ax * ax + az * az));
+                hero.WalkTo(hx0 + ax / al * 40, hz0 + az / al * 40);
+            }
             long t0 = _authority.SimTick;
             double hours0 = _authority.Clock?.TotalHours ?? 0;
             double real = 0;
@@ -62,6 +73,13 @@ public partial class Main
                 await Frames(1);
                 real += GetProcessDeltaTime();
                 frames++;
+            }
+            if (hero != null)
+            {
+                double heroRate = real > 0 ? (hero.HeroTime - heroT0) / real : 0;
+                double walked = Dist(hero.WorldX, hero.WorldZ, hx0, hz0), walkRate = real > 0 ? walked / real : 0;
+                bool heroFast = hero.SimRate == 3 && heroRate > 2.4 && heroRate < 3.4 && walkRate > 1.6 * Gnomeworks.World.PlayerCharacter.WalkSpeed;
+                GD.Print(Invariant($"[auto] speed44: hero at 3×: his time ×{heroRate:0.00}, walked {walked:0.0} m in {real:0.00} s = {walkRate:0.0} m/s (walk speed {Gnomeworks.World.PlayerCharacter.WalkSpeed}) ok={heroFast}"));
             }
             long ticks = _authority.SimTick - t0;
             double rate = real > 0 ? ticks * SimStep / real : 0;
@@ -75,8 +93,13 @@ public partial class Main
             PressKey44(Key.F5);
             await Frames(2);
             long p0 = _authority.SimTick;
+            double px0 = hero?.WorldX ?? 0, pz0 = hero?.WorldZ ?? 0, pt0 = hero?.HeroTime ?? 0;
+            if (hero != null && hero.HasTarget == false) hero.WalkTo(px0 + 20, pz0);
             await Frames(20);
-            bool paused = GameSpeedNow == 0 && bar.Shown == 0 && _authority.SimTick == p0;
+            bool heroStands = hero == null || (hero.SimRate == 0 && hero.HeroTime == pt0 && Dist(hero.WorldX, hero.WorldZ, px0, pz0) < 1e-3);
+            bool paused = GameSpeedNow == 0 && bar.Shown == 0 && _authority.SimTick == p0 && heroStands;
+            hero?.ClearTarget();
+            if (hero != null) _world.TeleportPlayer(hx0, hz0);
             PressKey44(Key.F5);
             await Frames(3);
             bool resumed = GameSpeedNow == 3;
@@ -89,7 +112,7 @@ public partial class Main
             if (one != null) Click(one.GetGlobalRect().GetCenter());
             await Frames(3);
             bool clicked = GameSpeedNow == 1 && bar.Shown == 1;
-            GD.Print($"[auto] speed44: F5 paused {paused} (tick stood), F5 again {resumed}, click on 1× {clicked} ok={paused && resumed && clicked}");
+            GD.Print($"[auto] speed44: F5 paused {paused} (tick and hero {heroStands} stood), F5 again {resumed}, click on 1× {clicked} ok={paused && resumed && clicked}");
 
             // The world option off: no bar, always 1×.
             _save.Config.GameSpeed = false;

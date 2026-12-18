@@ -291,19 +291,39 @@ public partial class Main
         _session.Actions.Send(new PortalCommand("bind", bId, aId));
         await WaitFor(() => !InGame || _session.Buildings.Get(aId)?.PortalHome == bId && _session.Buildings.Get(bId)?.PortalHome == aId, 5);
         await Wait(1.0);
-        int Stone() => _session.Village.Count(myTeam, "item.stone");
+        // 0.45: the fee is proven by the server's notice to the traveller ("Durch das Portal gereist (… 10 Stein …)"), sent
+        // only after it took the fee from the store; the stock itself may grow meanwhile (a worker delivers stone).
+        var paidNotices = new List<string>();
+        void OnEvent(GameEvent e)
+        {
+            if (e is NoticeEvent n && n.Text.StartsWith("Durch das Portal gereist (", StringComparison.Ordinal)) paidNotices.Add(n.Text);
+        }
+        _session.Actions.EventReceived += OnEvent;
+        try
+        {
+            await MpPortalGateWalks(aId, bId, me, p, paidNotices);
+        }
+        finally
+        {
+            if (_session != null) _session.Actions.EventReceived -= OnEvent;
+        }
+    }
+
+    async Task MpPortalGateWalks(long aId, long bId, int me, PlayerCharacter p, List<string> paidNotices)
+    {
         bool ok = true;
         string text = "";
         foreach (var (from, to) in new[] { (aId, bId), (bId, aId) })
         {
             if (!InGame || _session.Buildings.Get(from) is not { } f || _session.Buildings.Get(to) is not { } t) return;
-            int stone0 = Stone();
+            int notices0 = paidNotices.Count;
             p.WalkIntoPortal(f);
             bool warm = await WaitFor(() => !InGame || FxOf(me) is { Warming: true }, 12);
             bool there = await WaitFor(() => !InGame || t.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) < 6, 10);
             if (!InGame) return;
             var g = BeforeGate(t);
-            bool paid = await WaitFor(() => !InGame || stone0 - Stone() == 10, 4);
+            bool paid = await WaitFor(() => !InGame || paidNotices.Count > notices0, 4)
+                        && paidNotices.Count == notices0 + 1 && paidNotices[^1].Contains("10 Stein", StringComparison.Ordinal);
             await Wait(1.5);
             bool stays = InGame && t.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) < 6 && FxOf(me) == null;
             text += Invariant($" warm-up {warm}, there {there} ({g.Side:0.00} m beside, {g.Out:0.00} m in front, {g.Turn:0}° off), paid {paid}, stays {stays};");
@@ -312,7 +332,7 @@ public partial class Main
         }
         GD.Print($"[mp] portals: walked into the gate:{text} ok={ok}");
         if (!InGame || _session.Buildings.Get(aId) is not { } a) return;
-        int s0 = Stone(), trips = _portalOwnTrips;
+        int s0 = paidNotices.Count, trips = _portalOwnTrips;
         double hx = p.WorldX, hz = p.WorldZ;
         p.WalkIntoPortal(a);
         bool started = await WaitFor(() => !InGame || FxOf(me) is { Warming: true }, 12);
@@ -321,7 +341,7 @@ public partial class Main
         bool off = await WaitFor(() => !InGame || FxOf(me) == null, 5);
         await Wait(3);
         if (!InGame) return;
-        GD.Print($"[mp] portals: walked away during the warm-up {started}: ended {off}, no trip {_portalOwnTrips == trips}, no fee {Stone() == s0} ok={started && off && _portalOwnTrips == trips && Stone() == s0}");
+        GD.Print($"[mp] portals: walked away during the warm-up {started}: ended {off}, no trip {_portalOwnTrips == trips}, no fee {paidNotices.Count == s0} ok={started && off && _portalOwnTrips == trips && paidNotices.Count == s0}");
     }
 
     /// <summary>Every multiplayer process: logs the portal trips of other heroes as it shows them (both beams, warm-up length, arrival).</summary>
