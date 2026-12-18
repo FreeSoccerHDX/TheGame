@@ -390,6 +390,19 @@ public partial class BuildMenu : Control
         UpdatePreview();
     }
 
+    /// <summary>
+    /// 0.44 (tests, scripts): turns with <see cref="Rotate"/> until the turn is <paramref name="rotation"/>, at most one full
+    /// round. A mine snapped to a cliff turns back to the face at every preview update, so an open-ended loop never ended
+    /// (r44a: the client hung silently); now it stops and says so. False = not reached.
+    /// </summary>
+    public bool RotateTo(int rotation)
+    {
+        for (int i = 0; i < 8 && _rotation != rotation; i++) Rotate();
+        if (_rotation == rotation) return true;
+        GD.Print($"[build] turn {rotation} not reached for {_selected?.Id ?? "-"} (stays {_rotation}{(_snap != null ? ", snapped to a cliff" : "")})");
+        return false;
+    }
+
     public void SetMode(Mode mode)
     {
         if (mode == Mode.Place && _selected == null) mode = Mode.None;

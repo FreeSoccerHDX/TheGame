@@ -178,7 +178,7 @@ public partial class Main
             store.Add(team, "item.planks", 20);
             menu.Open();
             menu.Select(lagerDef.Id);
-            while (menu.BuildRotation != 0) menu.Rotate();
+            menu.RotateTo(0); // 0.44: bounded
             await Frames(2);
             int px = (int)Math.Floor(p.WorldX), pz = (int)Math.Floor(p.WorldZ);
             (int X, int Z)? far = null;

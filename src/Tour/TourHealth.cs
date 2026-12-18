@@ -29,6 +29,7 @@ public partial class Main
     void TourHealthStep(string key)
     {
         if (_tourHealth != null) _tourHealth.Step = key;
+        HangMark("tour " + key); // 0.44 (MainHangWatch44.cs)
         // 0.34 (agent T): seconds per step for tools/test_parallel.ps1, which balances its tour shards by them.
         ulong now = Time.GetTicksMsec();
         if (_tourStepKey != null) _tourStepSeconds[_tourStepKey] = (now - _tourStepStart) / 1000.0;

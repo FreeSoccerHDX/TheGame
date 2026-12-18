@@ -60,6 +60,14 @@ public static class Profiler
 
     static bool Recording => Enabled && Environment.CurrentManagedThreadId == _thread;
 
+    /// <summary>0.44: the scopes open right now, outermost first ("" while off); read by the hang watch from its own thread.</summary>
+    public static string OpenPath()
+    {
+        var names = new List<string>();
+        for (var s = Enabled ? _open : null; s != null && names.Count < 32; s = s.Parent) names.Insert(0, s.Name);
+        return string.Join(" > ", names);
+    }
+
     /// <summary>
     /// Measures until disposed. Use with <c>using var</c>. 0.31: a scope opened inside another one
     /// is its child (the overlay can zoom into a section and show its children with the same columns).

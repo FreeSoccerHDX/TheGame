@@ -59,7 +59,7 @@ public partial class Main
             _world.Rig.SnapToTarget();
             menu.Open();
             menu.Select(chestDef.Id);
-            while (menu.BuildRotation != 0) menu.Rotate();
+            menu.RotateTo(0); // 0.44: bounded
             menu.PlaceAt(cx + 6, cz);
             await WaitFor(() => store.All.Any(b => b.Def == chestDef.Id && b.X == cx + 6 && b.Z == cz), 3);
             var chest = store.All.FirstOrDefault(b => b.Def == chestDef.Id && b.X == cx + 6 && b.Z == cz);
