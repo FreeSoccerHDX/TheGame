@@ -283,9 +283,11 @@ public partial class Main
                 GD.Print("[mp] smelt39: no free spot ok=False");
                 return;
             }
-            foreach (var job in new[] { "transport", "build", "wood" }) _session.Actions.Send(new JobPriorityCommand(job, 0));
-            _session.Actions.Send(new JobPriorityCommand("stone", JobRules.MaxPriority));
-            _session.Actions.Send(new JobPriorityCommand("craft", JobRules.MaxPriority)); // 0.43: the smelter is "Handwerk"
+            // 0.43: the smelter is "Handwerk"; "Stein" stays off. With "Stein" on (the smelter's category up to 0.42) the
+            // second worker went for the rocks around the smelter with stone in his hands, so "Träger schicken" took the
+            // smelter's own worker (FreeWorkerNear) and nobody smelted for minutes (r43a/r43c, shard M2).
+            foreach (var job in new[] { "transport", "build", "wood", "stone" }) _session.Actions.Send(new JobPriorityCommand(job, 0));
+            _session.Actions.Send(new JobPriorityCommand("craft", JobRules.MaxPriority));
             _session.Actions.Send(new DebugTroopsCommand("building", def.Id, s.X, s.Z));
             Building B() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == s.X && b.Z == s.Z);
             await WaitFor(() => !InGame || B() != null, 8);
@@ -296,6 +298,18 @@ public partial class Main
                 return;
             }
             long id = smelter.Id;
+            // 0.43 fix: a storehouse beside the smelter when the village's stores are far. In shard M2 Anna stood 180 m
+            // from the store after the earlier steps: one carrier needed two minutes a trip (ore, sticks, bars), longer
+            // than the waits.
+            var sf0 = smelter.GetFootprint();
+            var lagerDef = BuildingDatabase.Get(VillageRules.Storehouse);
+            bool storeNear = _session.Buildings.All.Any(b => (b.Def == VillageRules.Storehouse || b.Def == VillageRules.TownCenter) && b.Construction == null
+                && VillageRules.TeamOf(b) == VillageRules.TeamOf(smelter) && b.GetFootprint().DistanceTo(sf0.CenterX, sf0.CenterZ) < 40);
+            if (!storeNear && lagerDef != null && Spot38(lagerDef, sf0.X0 - lagerDef.SizeX - 2, sf0.Z0) is { } ls)
+            {
+                _session.Actions.Send(new DebugTroopsCommand("building", lagerDef.Id, ls.X, ls.Z));
+                await WaitFor(() => !InGame || _session.Buildings.All.Any(b => b.Def == lagerDef.Id && b.X == ls.X && b.Z == ls.Z), 8);
+            }
             _session.Actions.Send(new BuildingSettingsCommand(id, Fuel: SmeltRules.Sticks, FuelMove: -3));
             _session.Actions.Send(new BuildingSettingsCommand(id, Toggle: SmeltRules.Coal, Off: true));
             _session.Actions.Send(new BuildingSettingsCommand(id, WoodReserve: 75));
@@ -313,9 +327,18 @@ public partial class Main
             string burnt = null;
             int looks = 0;
             // The free one is sent as carrier again and again (the store may be too far for the village's own carriers).
+            double nextState = 0;
             void Carry()
             {
                 if (++looks % 300 == 0 && Man() != null && !_session.Units.All.Any(u => u.Order == UnitOrder.Carry && u.PorterAt == id)) _session.Actions.Send(new TransportCommand(TransportCommand.Send, id));
+                if (TestClock >= nextState) // 0.43: what the smelter's people do (diagnostics of a failed run)
+                {
+                    nextState = TestClock + 20;
+                    var team0 = VillageRules.TeamOf(B());
+                    string people = string.Join(" ", _session.Units.All.Where(u => u.Team == team0 && u.Kind == UnitRules.Worker && (u.Target == id || u.PorterAt == id || u.Source == id))
+                        .Select(u => Invariant($"#{u.Id}:{u.Order}/{u.Activity}/t{u.Target}/p{u.PorterAt}/w{u.WaitReason ?? "-"}@({u.X:0},{u.Z:0})")));
+                    GD.Print(Invariant($"[mp] smelt39-state t={TestClock:0} man=#{Man()?.Id} working={B()?.Food?.Working} burn={B()?.BurnItem ?? "-"} people={people}"));
+                }
             }
             bool inside = await WaitFor(() =>
             {

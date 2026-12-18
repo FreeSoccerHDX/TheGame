@@ -375,6 +375,9 @@ public partial class Main
         var p = _world.Player;
         var menu = _hud.Build;
         menu.Select(def.Id);
+        // 0.43 fix: FreeCell checked the spot at turn 0, PlaceAt places at the menu's turn, which a cliff mine of an earlier
+        // step leaves set (BuildMenuMine.cs): r43a refused the woodcutter's hut with "Der Eingang wäre versperrt".
+        for (int turns = 0; turns < 8 && menu.BuildRotation != 0; turns++) menu.Rotate();
         string problem = menu.PlaceAt(s.X, s.Z);
         if (problem != null)
         {

@@ -534,7 +534,27 @@ public partial class Main
             // Training pays a sword from the stockpile; cancel refunds it.
             int bx = (int)Math.Floor(p.WorldX) - 10, bz = (int)Math.Floor(p.WorldZ) + 6;
             var bdef = BuildingDatabase.Get(MilitaryRules.Barracks);
-            if (FreeCell(bdef, bx, bz) is { } cell) (bx, bz) = (cell.X, cell.Z);
+            // The server checks the hero's reach to the Kaserne (centre within StationRange + half its size).
+            double reach = GameAuthority.StationRange + Math.Max(bdef.SizeX, bdef.SizeZ) * 0.5 - 0.5;
+            // 0.43 fix: the debug building (placed without checks) goes beside the hero, on cells no building uses, within
+            // that reach: no walk. In the r43a/r43c shard the spot 10 m off lay on the terrace below a cliff, behind a
+            // storehouse and walls of earlier steps: the way round took longer than the wait ("Zu weit entfernt").
+            int hx = (int)Math.Floor(p.WorldX), hz = (int)Math.Floor(p.WorldZ);
+            var others = _session.Buildings.All.Select(o => o.GetFootprint()).ToList();
+            (int X, int Z)? near = null;
+            for (int r = 1; near == null && r <= 6; r++)
+                for (int dz = -r; dz <= r && near == null; dz++)
+                for (int dx = -r; dx <= r && near == null; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != r) continue;
+                    int cx = hx + dx - bdef.SizeX / 2, cz = hz + dz - bdef.SizeZ / 2;
+                    var nf = Footprint.Of(bdef, cx, cz, 0);
+                    if (nf.DistanceTo(p.WorldX, p.WorldZ) < 1.0 || Dist(nf.CenterX, nf.CenterZ, p.WorldX, p.WorldZ) > reach - 1.0) continue;
+                    if (others.Any(o => o.Overlaps(nf) || o.DistanceTo(nf.CenterX, nf.CenterZ) < Math.Max(bdef.SizeX, bdef.SizeZ) * 0.5 + 1.0)) continue;
+                    near = (cx, cz);
+                }
+            if (near is { } nearCell) (bx, bz) = (nearCell.X, nearCell.Z);
+            else if (FreeCell(bdef, bx, bz) is { } cell) (bx, bz) = (cell.X, cell.Z);
             // 0.36: after the cave step the hero stands among cliffs and may find no way to a spot 10 m off; the debug
             // building (placed without checks) goes right beside him, within his reach, so no walk is needed.
             else (bx, bz) = ((int)Math.Floor(p.WorldX) + 2, (int)Math.Floor(p.WorldZ) - bdef.SizeZ / 2);
@@ -555,8 +575,21 @@ public partial class Main
                 return;
             }
             var bf = barracks.GetFootprint();
-            p.WalkTo(bf.CenterX, bf.Z1 + 1.2); // walk there: the server checks the hero's reach (0.36: along a path, a straight line may hit a cliff face)
-            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, bf.CenterX, bf.Z1 + 1.2) < 1.5, 30);
+            // Out of reach: walk there (0.36: along a path, a straight line may hit a cliff face). 0.43: to the nearest free
+            // point around it, only until he is in reach, the next point when that one takes too long (r43a/r43c: the far
+            // side lay behind a cliff and walls, the near side behind a storehouse of earlier steps).
+            bool InReach() => StationRules.Distance(_session.Buildings.Get(barracks.Id) ?? barracks, p.WorldX, p.WorldZ) <= reach;
+            double ring = Math.Max(bdef.SizeX, bdef.SizeZ) * 0.5 + 1.5;
+            var around = Enumerable.Range(0, 8)
+                .Select(k => (X: bf.CenterX + Math.Cos(k * Math.PI / 4) * ring, Z: bf.CenterZ + Math.Sin(k * Math.PI / 4) * ring))
+                .Where(q => !_session.Buildings.All.Any(o => o.GetFootprint().DistanceTo(q.X, q.Z) < 0.8))
+                .OrderBy(q => Dist(q.X, q.Z, p.WorldX, p.WorldZ)).Take(3).ToList();
+            foreach (var (tx, tz) in around)
+            {
+                if (!InGame || InReach()) break;
+                p.WalkTo(tx, tz);
+                await WaitFor(() => !InGame || InReach(), 15);
+            }
             p.ClearTarget();
             await Wait(0.8);
             int n0 = notices.Count;
@@ -566,7 +599,7 @@ public partial class Main
             _session.Actions.Send(new TrainTroopsCommand(barracks.Id, MilitaryRules.Warrior, -1));
             bool refunded = await WaitFor(() => !InGame || _session.Village.Count(team, GearRules.Sword) == swords0, 8);
             if (!InGame) return;
-            GD.Print(Inv($"[mp] weapons: Krieger at #{barracks.Id} paid a sword {paid}, cancel refunded {refunded}, swords {swords0} -> {_session.Village.Count(team, GearRules.Sword)} ok={paid && refunded}{(paid ? "" : " notices: " + string.Join(" | ", notices.Skip(n0)))}"));
+            GD.Print(Inv($"[mp] weapons: Krieger at #{barracks.Id} paid a sword {paid}, cancel refunded {refunded}, swords {swords0} -> {_session.Village.Count(team, GearRules.Sword)} ok={paid && refunded}{(paid ? "" : $" notices: {string.Join(" | ", notices.Skip(n0))}; hero {StationRules.Distance(barracks, p.WorldX, p.WorldZ):0.0} m from its centre (reach {reach:0.0})")}"));
         }
         catch (Exception e)
         {
