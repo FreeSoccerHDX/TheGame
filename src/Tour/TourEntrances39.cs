@@ -222,6 +222,10 @@ public partial class Main
         _authority.WorkplaceEntered += OnEnter;
         if (_hud.Storage.IsOpen) _hud.Storage.Close();
         _authority.ClearEnemies();
+        // 0.43 fix: the chest test hooks of TourWorkers off (like TourToolmaking): its DepositOverride takes only what
+        // VillageDeposit takes, and that refuses tools, so every axe carried to the store vanished and the woodcutter never got one.
+        _authority.DropOffOverride = null;
+        _authority.DepositOverride = null;
         int woodParked = 0;
         try
         {
