@@ -491,11 +491,19 @@ public partial class Main
                 int stone0 = store.Count(team, "item.stone");
                 int produced0 = produced;
                 _authority.DebugMineAdvance(mine.Id, 1000);
+                // 0.45: the spare worker is sent as the mine's carrier. Left to the board he may take a free slot in one of
+                // the other two mines of this step instead (seen after the step "mine": the load stayed in the mine).
+                await WaitFor(() => produced > produced0, 10);
+                var spare = fresh.Where(id => _authority.Units.Get(id) is { } su && !(su.Order == UnitOrder.Work && su.Target == mine.Id)).Take(1).ToList();
+                int sent = spare.Count > 0 ? _authority.SendPorter(NetConst.HostNetId, mine.Id, spare) : 0;
                 bool delivered = await WaitFor(() => produced > produced0 && store.Count(team, "item.stone") > stone0, 60);
                 // Nobody of them ever stood inside the rock fill.
                 bool noneInFill = _authority.Units.All.Where(u => fresh.Contains(u.Id) && u.Activity != UnitActivity.Inside)
                     .All(u => !MineBodyRules.BoxesOf(mine, def, Fill38).Any(b => b.Contains(u.X, u.Z)));
-                GD.Print($"[auto] mine38: workers go in {went} ({_authority.InsideCount(mine.Id)} inside), produced {produced - produced0}, stone {stone0} -> {store.Count(team, "item.stone")} (storehouse #{lager?.Id.ToString() ?? "-"}), none stands in the rock fill {noneInFill} ok={went && delivered && noneInFill}");
+                if (!delivered)
+                    GD.Print("[auto] mine38 carriers: " + string.Join("; ", _authority.Units.All.Where(u => u.Team == team && (u.Porter != 0 || u.PorterAt != 0 || fresh.Contains(u.Id)))
+                        .Select(u => Invariant($"#{u.Id}{(fresh.Contains(u.Id) ? "*" : "")} porter {u.Porter} at {u.PorterAt} {u.Order}->{u.Target} {u.Activity} carry {u.CarryCount} d {mine.GetFootprint().DistanceTo(u.X, u.Z):0}"))));
+                GD.Print($"[auto] mine38: workers go in {went} ({_authority.InsideCount(mine.Id)} inside), produced {produced - produced0}, carrier sent {sent}, stone {stone0} -> {store.Count(team, "item.stone")} (storehouse #{lager?.Id.ToString() ?? "-"}), none stands in the rock fill {noneInFill} ok={went && sent == 1 && delivered && noneInFill}");
             }
         }
         catch (Exception e)
