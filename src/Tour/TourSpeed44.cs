@@ -80,7 +80,11 @@ public partial class Main
             PressKey44(Key.F5);
             await Frames(3);
             bool resumed = GameSpeedNow == 3;
-            // A click on "1×".
+            // A click on "1×". 0.44 fix (T4): windows cover the bar (HudOrder.BelowWindows); an earlier step may have left the
+            // town centre window with the inventory beside it open over the bar, so close them like a player would.
+            VillageWindow.Find(_hud)?.Close();
+            _hud.Inventory.Close();
+            await Frames(2);
             var one = bar.FindChild("Speed1", true, false) as Button;
             if (one != null) Click(one.GetGlobalRect().GetCenter());
             await Frames(3);
@@ -264,7 +268,12 @@ public partial class Main
             _authority.InsertInto(mill, FoodRules.Grain, 60);
             var mf = mill.GetFootprint();
             var house = Spawn(VillageRules.House, 28, -16);
-            // Only this house has room tonight: other houses of the tour village are left alone (the miller goes to the nearest).
+            // 0.44 fix (T4): at 22:00 every worker of the tour village goes home too; with this the only house they filled it
+            // before the miller came. Houses on the far side of the town centre give them all a place (the miller still
+            // takes the nearest free one).
+            int others = _authority.Units.All.Count(x => x.Team == team);
+            int places = Math.Max(1, SleepRules.Places(BuildingDatabase.Get(VillageRules.House)));
+            for (int i = 0; i * places < others; i++) Spawn(VillageRules.House, -18 - 8 * (i % 4), 16 + 8 * (i / 4));
             long id = _authority.SpawnWorker(team, mf.CenterX, mf.Z0 - 2.5);
             units.Add(id);
             _authority.OrderUnits(NetConst.HostNetId, new UnitOrderCommand(new List<long> { id }, UnitOrder.Build, mf.CenterX, mf.CenterZ, null, mill.Id));
