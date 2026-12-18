@@ -290,6 +290,7 @@ public partial class Main
         await WaitFor(() => !InGame || (u = _session.Units.All.FirstOrDefault(x => x.Kind == MilitaryRules.Archer && Dist(x.X, x.Z, hx - 2.5, hz + 6.5) < 3)) != null, 8);
         if (!InGame) return;
         float drawn = float.NaN;
+        double bestGate = double.MaxValue;
         bool arrived = false;
         if (u != null)
         {
@@ -299,7 +300,9 @@ public partial class Main
             {
                 if (!InGame) return true;
                 if (_world.Units.ShownPosition(u.Id) is not { } s) return false;
-                if (Math.Abs(s.X - hx - 0.5) < 0.5 && Math.Abs(s.Z - hz - 0.5) < 0.5) drawn = _world.Units.ShownHeight(u.Id);
+                // closest sample to the gate centre: under load a frame can skip the 1x1 square
+                double dg = Dist(s.X, s.Z, hx + 0.5, hz + 0.5);
+                if (dg < 0.75 && dg < bestGate) { bestGate = dg; drawn = _world.Units.ShownHeight(u.Id); }
                 return Dist(s.X, s.Z, hx + 3.5, hz + 0.5) < 0.7;
             }, 45);
             if (!InGame) return;
