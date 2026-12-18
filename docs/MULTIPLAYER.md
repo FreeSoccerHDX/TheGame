@@ -335,3 +335,10 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Überfälle:** `RaidWarningEvent` X/Z ist jetzt der Erscheinungspunkt, `Size` enthält „· Bedrohung: …“ (Format gleich).
 * **Arbeit:** neuer Prioritätsschlüssel `craft` (Handwerk) in `JobConfigEvent` / `VillageTeamData.Jobs`.
 * **Tests:** `mp_test.ps1 -Only ident43,guard43,clan43,combat43`.
+
+## 0.44 – Protokoll 31
+
+* **Bedrohung:** neues `ThreatEvent(Text)` (`threat`) an alle Spieler eines Clans, wenn sich seine Zeile „Bedrohung: …“ ändert.
+* **Truppen:** `TroopCommand` Op `attack_hero` (Value = Id des fremden Helden); abgelehnt ohne eigene Kämpfer oder wenn der Held nicht angegriffen werden darf.
+* **Welt:** `WorldConfig.GameSpeed` und `NightRest` (Feierabend: Arbeiter ruhen nachts im Haus oder vor Ort).
+* **Tests:** `mp_test.ps1 -Only ages44,heroattack44,speed44`.

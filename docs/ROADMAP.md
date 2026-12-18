@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.43.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.44.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -288,6 +288,14 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Kampf:** keine Überfälle auf Clans ohne Spieler online, Türme schießen auf Kriegsgegner, Kampfmeldungen nur an den Clan, Soldaten greifen fremde Helden an (halber Schaden), Anzeige „Bedrohung“, Ruinen verlieren nur eine Ausbaustufe.
 - **Arbeiter:** Trägerzahl nach echter Traglast, „kein Weg“-Sperre für alle Aufträge, neue Kategorie „Handwerk“, Träger-Auslastung im Dorfzentrum.
 - **Texte und Tests:** Tasten in Wiki, Ladetipps und Tooltips folgen der Belegung, „Umschalt“ statt „Shift“; Testlauf ohne alte Worktrees und mit 75 % CPU.
+
+**0.44 – Fundament und Einstieg.** Zweites Update des Plans 0.43–0.47, Protokoll 31.
+- **Zeitalter:** Bedrohung, Bogenschützen bei Überfällen, Lagerzeit und Ausbaustufen 2/3 kommen aus `ages.json`; Zeile „Bedrohung“ im Dorfzentrum; nächstes Zeitalter im Baumenü ausgegraut.
+- **Truppen:** Werte in `troops.json`; ausdrücklicher Angriffsbefehl auf fremde Helden.
+- **Einstieg:** Aufgabenliste mit Tipps (`tasks.json`), Tastenleiste, Warnspalte links, die unter die Aufgabenliste rutscht.
+- **Bedienung:** Ziffern wählen in Höhlen Waffen, im Baumenü Reiter, sonst Truppengruppen; Baumenü mit Gruppen; Forschungsfenster mit Reitern und Baum.
+- **Tempo und Feierabend:** Spieltempo (F5/F6/F7) und Feierabend bei Nacht, beides im Dialog „Neue Welt“ einstellbar; Wegkosten in der Wegsuche, freie Arbeiter in der Nähe werden zuverlässiger gefunden.
+- **Fehler:** Minen-Fels auf Client und Server mit derselben Höhe; Tempoleiste nicht mehr über Fenstertiteln; Testlauf meldet hängende Clients sofort (`[hang]`).
 
 ## Reihenfolge der nächsten Schritte
 
