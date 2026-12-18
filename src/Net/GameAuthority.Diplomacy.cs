@@ -10,7 +10,8 @@ namespace Gnomeworks.Net;
 // - Team of a player: TeamStore by the stable player id (HeroKey); without a faction team 1 (co-op, as before 0.19).
 //   Everything that was already per team (stockpile, buildings, workers, research, job board, NPC faction relations)
 //   now simply works per faction.
-// - DiplomacyCommand: found (new faction with town centre and start stock near the hero), invite, join, leave,
+// - DiplomacyCommand: found (new faction with town centre and start stock near the hero; 0.43: start stock only for a
+//   player's first clan, waiting time between foundings, resting abandoned clans: GameAuthority.Clans43.cs), invite, join, leave,
 //   alliance (propose / accept), peace, war, accept, decline. Every change goes to everybody as TeamsEvent.
 // - Ownership: commands on a building of another team are refused (TextNotYours) before any other rule runs; unit
 //   orders were already limited to the own team (GameAuthority.Units.cs).
@@ -181,6 +182,7 @@ public sealed partial class GameAuthority
         string key = HeroKey(netId);
         int mine = TeamOf(netId);
         var own = Teams.Get(mine);
+        if (ClanDebug(netId, d)) return; // 0.43
         switch (d.Op)
         {
             case "found":
@@ -192,18 +194,21 @@ public sealed partial class GameAuthority
                 if (name.Equals(DiplomacyRules.DefaultTeamName, StringComparison.OrdinalIgnoreCase)
                     || Teams.Teams.Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
                 { DiplomacyRefuse(netId, DiplomacyRules.TextNameTaken, "found"); return; }
+                if (ClanFoundProblem(netId) is { } wait) { DiplomacyRefuse(netId, wait, "found"); return; } // 0.43
+                bool firstClan = ClanFounded(netId); // 0.43: only the first clan gets the start stock
                 int id = Teams.NextId();
                 var team = new PlayerTeam { Id = id, Name = name, Founder = key, Members = { key }, Color = TeamLook.FreeColor(Teams, id) }; // 0.42: a colour of its own
                 team.Names[key] = NameOfNet(netId);
                 foreach (var t in Teams.Teams) t.Invites.Remove(key);
                 Teams.Data.Teams.Add(team);
                 Teams.Reindex();
-                SetUpTeam(team.Id, p.X, p.Z);
+                SetUpTeam(team.Id, p.X, p.Z, firstClan);
                 // 0.42: say where the clan's town centre stands; the old one stays with everybody without a clan.
                 var tc = Buildings?.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team.Id);
                 string where = tc == null ? "" : $" – euer Clanhaus steht {ClanHouseDirection(p.X, p.Z, tc)}; das alte Dorfzentrum gehört weiter der {DiplomacyRules.DefaultTeamName}";
                 Sink?.Send(netId, new NoticeEvent($"Clan „{name}“ gegründet – du bist Anführer{where}", false));
-                PublishTeams($"#{netId} founded team {team.Id} '{name}' colour {team.Color}");
+                if (!firstClan) Sink?.Send(netId, new NoticeEvent(ClanRules.TextNoStartStock, false));
+                PublishTeams($"#{netId} founded team {team.Id} '{name}' colour {team.Color} start stock={firstClan}");
                 return;
             }
             case "color": // 0.42: Name = palette index; no two clans share a colour
@@ -238,7 +243,7 @@ public sealed partial class GameAuthority
             {
                 var team = Teams.Get(d.Team);
                 if (team == null || team.Id == mine) return;
-                if (!team.Invites.Contains(key) && team.Members.Count > 0) { DiplomacyRefuse(netId, DiplomacyRules.TextNoInvite, "join"); return; }
+                if (ClanJoinProblem(netId, team) is { } problem) { DiplomacyRefuse(netId, problem, "join"); return; } // 0.43: resting clans
                 JoinClan(netId, p, team, d.Travel, $"#{netId} joined team {team.Id}");
                 return;
             }
@@ -255,7 +260,8 @@ public sealed partial class GameAuthority
             {
                 var team = Teams.Get(d.Team);
                 if (team == null || team.Id == mine || team.Requests.Contains(key)) return;
-                if (team.Invites.Contains(key) || team.Members.Count == 0) { JoinClan(netId, p, team, d.Travel, $"#{netId} joined team {team.Id}"); return; }
+                if (ClanJoinProblem(netId, team) == null) { JoinClan(netId, p, team, d.Travel, $"#{netId} joined team {team.Id}"); return; }
+                if (team.Members.Count == 0) { DiplomacyRefuse(netId, ClanJoinProblem(netId, team), "request"); return; } // 0.43: nobody to ask
                 team.Requests.Add(key);
                 Sink?.Send(netId, new NoticeEvent($"Beitrittsanfrage an „{team.Name}“ gesendet", false));
                 NoticeTeam(team.Id, $"{NameOfNet(netId)} möchte eurem Clan beitreten (Taste P)");
@@ -291,7 +297,9 @@ public sealed partial class GameAuthority
             {
                 if (own == null) { DiplomacyRefuse(netId, DiplomacyRules.TextNotMember, "leave"); return; }
                 LeaveTeam(key);
+                ClanMemberLeft(own, netId); // 0.43: may return; the last one leaves the clan resting
                 CancelTradesOf(netId);
+                if (own.Members.Count == 0) Sink?.Send(netId, new NoticeEvent($"„{own.Name}“ ruht jetzt – nur frühere Mitglieder können zurück", false));
                 NoticeTeam(own.Id, $"{NameOfNet(netId)} hat den Clan verlassen{(own.Members.Count > 0 && Teams.Get(own.Id)?.Founder is { Length: > 0 } l ? $" – Anführer ist jetzt {NameOfKey(l)}" : "")}");
                 PublishTeams($"#{netId} left team {own.Id} leader={own.Founder}");
                 return;
@@ -304,6 +312,7 @@ public sealed partial class GameAuthority
                 if (string.IsNullOrEmpty(who) || !own.Members.Contains(who) || who == key) { DiplomacyRefuse(netId, TeamRules.TextNotInClan, "kick"); return; }
                 if (TeamRules.IsLeader(own, who)) { DiplomacyRefuse(netId, TeamRules.TextKickLeader, "kick"); return; }
                 LeaveTeam(who);
+                ClanRules.MemberKicked(own, who); // 0.43: no way back alone
                 if (NetOfKey(who) is int gone)
                 {
                     CancelTradesOf(gone);
@@ -427,11 +436,13 @@ public sealed partial class GameAuthority
         int old = TeamOf(netId);
         var oldTeam = Teams.Get(old);
         LeaveTeam(key);
+        if (oldTeam != null && oldTeam.Members.Count > 0) ClanMemberLeft(oldTeam, netId); // 0.43 (an emptied clan merges below)
         foreach (var t in Teams.Teams)
         {
             t.Invites.Remove(key);
             t.Requests.Remove(key);
         }
+        ClanRules.MemberJoined(team, key); // 0.43: active again
         team.Members.Add(key);
         team.Names[key] = NameOfNet(netId);
         if (string.IsNullOrEmpty(team.Founder)) team.Founder = key;
@@ -529,12 +540,13 @@ public sealed partial class GameAuthority
             if (TeamOf(id) == team) Sink?.Send(id, new NoticeEvent(text, false));
     }
 
-    /// <summary>A new faction gets what a new village gets: start stock, job priorities and a town centre near the founder.</summary>
-    void SetUpTeam(int team, double x, double z)
+    /// <summary>A new faction gets what a new village gets: start stock (0.43: only a player's first clan), job priorities
+    /// and a town centre near the founder.</summary>
+    void SetUpTeam(int team, double x, double z, bool startStock)
     {
         if (Village != null)
         {
-            SeedStartStock(team);
+            if (startStock) SeedStartStock(team);
             EnsureJobPriorities(team, Village.JobsOf(VillageRules.DefaultTeam) ?? JobRules.DefaultPriorities);
         }
         var tc = EnsureTownCenter(team, x, z);

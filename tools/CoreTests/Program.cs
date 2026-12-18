@@ -108,6 +108,7 @@ public static class Program
         Linux42Tests.Register(Add); // 0.42: German formats, UI scale damping, display driver, engine errors
         DiplomacyTests.Register(Add); // 0.19: player factions, ownership, stances, trade, PvP setting
         ClanTests.Register(Add); // 0.30: clans - members control everything like the leader, invitations, requests, ranks
+        Clan43Tests.Register(Add); // 0.43: start stock only for the first clan, founding wait, resting abandoned clans
         Join42Tests.Register(Add); // 0.42: server data folder, clan colours
         AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)
         SaveWriterTests.Register(Add); // 0.20: asynchronous saving (capture on the main thread, background writer)

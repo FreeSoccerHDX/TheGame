@@ -309,7 +309,12 @@ public partial class DiplomacyWindow : Control
             if (team != null && multi && !team.Members.Contains(LocalPlayerId) && !team.Invites.Contains(LocalPlayerId))
             {
                 bool asked = team.Requests.Contains(LocalPlayerId);
-                Btn(row, asked ? "Anfrage gesendet" : "Beitritt anfragen", () => Send(new DiplomacyCommand("request", t, Travel: true)), !asked);
+                if (ClanRules.IsAbandoned(team)) // 0.43: a resting clan takes back its former members only
+                {
+                    bool former = ClanRules.IsFormerMember(team, LocalPlayerId);
+                    Btn(row, former ? "Zurückkehren" : "Verlassen – kein Beitritt", () => Send(new DiplomacyCommand("request", t, Travel: true)), former);
+                }
+                else Btn(row, asked ? "Anfrage gesendet" : "Beitritt anfragen", () => Send(new DiplomacyCommand("request", t, Travel: true)), !asked);
             }
             if (stance == DiplomacyStance.Neutral)
             {
