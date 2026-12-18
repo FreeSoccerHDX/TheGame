@@ -766,7 +766,7 @@ public sealed partial class GameAuthority
             t = FindTroopTarget(u, def, holding ? notice + MilitaryRules.Leash(stance, true) : MilitaryRules.Leash(stance), postX, postZ, notice);
         }
         s.Target = t?.Id ?? 0;
-        if (t == null) return false;
+        if (t == null) return WarHeroStep(u, b, s, def, holding, postX, postZ, notice, keep, dt); // 0.43: foreign heroes in a war (GameAuthority.Combat43.cs)
         return Fight(u, b, s, def, t, canMove: !holding, dt);
     }
 

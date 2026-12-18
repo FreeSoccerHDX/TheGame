@@ -423,7 +423,7 @@ public partial class Main
             var band = _session.Units.All.Where(u => WarbandRules.IsMember(u)).ToList();
             var plan = sent.Count > 0 ? sent[0].Plan : new RaidPlan();
             var facts = _authority.FactsOf(team);
-            bool notice = await WaitFor(() => notices.Any(n => n.Contains("aus Süden")), 5);
+            bool notice = await WaitFor(() => notices.Any(n => n.Contains("aus Süd")), 5); // 0.43: from where they really appeared (Süden, Südosten or Südwesten)
             double d0 = band.Count == 0 ? 0 : band.Average(u => tf.DistanceTo(u.X, u.Z));
             if (band.Count > 0)
             {
@@ -437,7 +437,7 @@ public partial class Main
             await Wait(4);
             bool home = _session.Units.All.Count(u => u.Kind == CombatRules.Bandit && !WarbandRules.IsMember(u) && Dist(u.X, u.Z, cx, cz) < 25) == 3;
             double d1 = band.Count == 0 ? 0 : band.Where(u => _session.Units.Get(u.Id) != null).DefaultIfEmpty(band[0]).Average(u => tf.DistanceTo(u.X, u.Z));
-            GD.Print($"[auto] raids: warband came {came} ({(sent.Count > 0 ? sent[0].Source : "-")}: {plan.Text()}; budget for {facts}), camp at home {home}, members {band.Count}, warned {warned}, notice '{notices.LastOrDefault(n => n.Contains("aus Süden"))}', distance to the town centre {d0:0} -> {d1:0} m ok={came && sent[0].Source == "camp" && band.Count == plan.Total && plan.Total >= 1 && warned && home && notice && d1 < d0}");
+            GD.Print($"[auto] raids: warband came {came} ({(sent.Count > 0 ? sent[0].Source : "-")}: {plan.Text()}; budget for {facts}), camp at home {home}, members {band.Count}, warned {warned}, notice '{notices.LastOrDefault(n => n.Contains("aus Süd"))}', distance to the town centre {d0:0} -> {d1:0} m ok={came && sent[0].Source == "camp" && band.Count == plan.Total && plan.Total >= 1 && warned && home && notice && d1 < d0}");
             _world.TeleportPlayer(tf.CenterX - 4, tf.CenterZ - 8);
         }
         catch (Exception e)

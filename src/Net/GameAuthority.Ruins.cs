@@ -111,7 +111,7 @@ public sealed partial class GameAuthority
             ruin = Ruins.Add(RuinRules.Of(b, Changes.Now));
             Sink?.Broadcast(new RuinEvent(ruin.Id, ruin.Clone(), Fresh: true));
         }
-        DefenseNotice($"destroyed:{b.Def}", string.Format(ruin != null ? RuinRules.TextFallen : DefenseRules.TextDestroyed, def?.Name ?? b.Def));
+        DefenseNotice($"destroyed:{VillageRules.TeamOf(b)}:{b.Def}", string.Format(ruin != null ? RuinRules.TextFallen : DefenseRules.TextDestroyed, def?.Name ?? b.Def), VillageRules.TeamOf(b));
         BuildingFell?.Invoke(b, ruin);
     }
 

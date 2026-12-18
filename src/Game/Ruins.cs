@@ -17,7 +17,7 @@ namespace Gnomeworks.Game;
 public sealed class Ruin
 {
     public long Id { get; set; }
-    /// <summary>The building as it can be rebuilt: type, place, owner and what belongs to the place (a mine's vein). No contents, no upgrades.</summary>
+    /// <summary>The building as it can be rebuilt: type, place, owner and what belongs to the place (a mine's vein); its upgrades one step lower (0.43). No contents.</summary>
     public Building Of { get; set; }
     /// <summary>World seconds when it fell.</summary>
     public double At { get; set; }
@@ -52,13 +52,17 @@ public static class RuinRules
     public static List<BuildCost> Cost(BuildingDef def) =>
         (def?.Cost ?? new List<BuildCost>()).Where(c => c != null && c.Amount > 0).Select(c => new BuildCost { Item = c.Item, Amount = (int)Math.Ceiling(c.Amount * RebuildShare) }).ToList();
 
-    /// <summary>The ruin of a building: a copy without contents, orders and upgrades.</summary>
+    /// <summary>The ruin of a building: a copy without contents and orders; 0.43: every upgrade keeps all but its last step.</summary>
     public static Ruin Of(Building b, double now)
     {
         return new Ruin
         {
             At = now,
-            Of = new Building { Def = b.Def, X = b.X, Z = b.Z, Rotation = b.Rotation, Owner = b.Owner, Team = VillageRules.TeamOf(b), Ore = b.Ore, OreShare = b.OreShare, Priority = b.Priority },
+            Of = new Building
+            {
+                Def = b.Def, X = b.X, Z = b.Z, Rotation = b.Rotation, Owner = b.Owner, Team = VillageRules.TeamOf(b), Ore = b.Ore, OreShare = b.OreShare, Priority = b.Priority,
+                Tier = Combat43Rules.StepDown(b.Tier), StoreLevel = Combat43Rules.StepDown(b.StoreLevel), SpeedLevel = Combat43Rules.StepDown(b.SpeedLevel), FocusLevel = Combat43Rules.StepDown(b.FocusLevel),
+            },
         };
     }
 }

@@ -35,7 +35,7 @@ public sealed class RaidRules
     public double PalisadePoints { get; set; } = 1;
     public double StonePoints { get; set; } = 2;
     /// <summary>Share of the economic worth a colony without any defence meets, and the share of its defence worth added to it.</summary>
-    public double UndefendedShare { get; set; } = 0.7;
+    public double UndefendedShare { get; set; } = 0.9;
     public double DefenceShare { get; set; } = 0.35;
     /// <summary>Share of the budget of the first raid; every raid survived adds RaidStep until the full budget.</summary>
     public double FirstShare { get; set; } = 0.6;
@@ -126,6 +126,11 @@ public sealed class TeamRaid
     public int SourceId { get; set; } = -1;
     public double FromX { get; set; }
     public double FromZ { get; set; }
+    /// <summary>0.43: where the attackers of the announced raid will appear (found at the warning; HasSpawn = known).</summary>
+    public double SpawnX { get; set; }
+    public double SpawnZ { get; set; }
+    public bool SpawnSea { get; set; }
+    public bool HasSpawn { get; set; }
     /// <summary>Attackers still in the world.</summary>
     public List<long> Units { get; set; } = new();
 
