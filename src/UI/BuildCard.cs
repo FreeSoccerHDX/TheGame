@@ -12,12 +12,17 @@ public partial class BuildCard : Button
     public const float CardWidth = Width;
 
     readonly VBoxContainer _cost;
+    /// <summary>0.45: the name ends before the arrow of a group card.</summary>
+    readonly Control _arrowRoom = new() { Name = "ArrowRoom", CustomMinimumSize = new Vector2(20, 0), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
     string _costTip = ""; // 0.36: coloured cost lines of the tooltip
     bool _active;
 
     public BuildingDef Def { get; }
     /// <summary>Why the building is still locked ("Benötigt: Zeitalter Dorf"; 0.12), null = available.</summary>
     public string LockText { get; private set; }
+
+    /// <summary>The card shows the arrow of its group (BuildMenuGroups44.cs).</summary>
+    public bool HasArrow { set => _arrowRoom.Visible = value; }
 
     public BuildCard(BuildingDef def)
     {
@@ -56,7 +61,11 @@ public partial class BuildCard : Button
         var name = CraftingStyle.Text(def.Name, 13, UiTheme.Text, bold: true);
         name.ClipText = true;
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        col.AddChild(name);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var title = CraftingStyle.Quiet(UiTheme.HBox(0));
+        title.AddChild(name);
+        title.AddChild(_arrowRoom);
+        col.AddChild(title);
         _cost = CraftingStyle.Quiet(UiTheme.VBox(0));
         col.AddChild(_cost);
         AddRoleBadge(def); // 0.15

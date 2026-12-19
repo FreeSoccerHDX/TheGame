@@ -48,6 +48,16 @@ public static class BuildMenuGroups
     public static int EntryCount(IEnumerable<BuildingDef> defs) =>
         defs.Where(d => d != null).Select(d => Key(d) ?? "#" + d.Id).Distinct().Count();
 
+    /// <summary>
+    /// 0.45: columns of a group's drop-down: one, or as many as keep all rows inside <paramref name="room"/> (the space above
+    /// the card), but no more than fit the width; the drop-down then grows sideways instead of over the screen's edge.
+    /// </summary>
+    public static int DropColumns(int cards, float cardHeight, float gap, float room, int widest)
+    {
+        int rows = Math.Max(1, (int)((room + gap) / (cardHeight + gap)));
+        return Math.Clamp((cards + rows - 1) / rows, 1, Math.Max(1, widest));
+    }
+
     /// <summary>The buildings of a group key in card order (BuildMenuOrder).</summary>
     public static List<BuildingDef> Variants(IEnumerable<BuildingDef> all, string key) =>
         key == null ? new List<BuildingDef>() : BuildMenuOrder.Sort(all.Where(d => Key(d) == key)).ToList();
