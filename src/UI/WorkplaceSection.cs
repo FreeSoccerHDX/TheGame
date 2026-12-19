@@ -415,7 +415,7 @@ public partial class WorkplaceSection : PanelContainer
         // A worker at the door says it best (the authority knows the open orders).
         var here = _session?.Units?.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == b.Id && u.Home == 0);
         int Stock(string item) => (_session?.Village?.Count(team, item) ?? 0) + FoodStoredCount(b, item);
-        if (here?.WaitReason == WaitReasons.EnoughTools || here == null && open.All(p => Stock(p.Item) >= ToolMakingRules.ReserveLow)) return ToolMakingRules.TextFull;
+        if (here?.WaitReason == WaitReasons.EnoughTools || here == null && open.All(p => CartRules.IsCart(p.Item) || Stock(p.Item) >= ToolMakingRules.ReserveLow)) return ToolMakingRules.TextFull;
         var lack = open[0].Inputs.Where(c => FoodStoredCount(b, c.Item) < c.Amount).ToList();
         if (lack.Count == 0) return here == null ? ToolMakingRules.TextIdle : ToolMakingRules.TextFull;
         string names = string.Join(", ", lack.Select(c => ItemDatabase.NameOf(c.Item)));

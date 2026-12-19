@@ -952,12 +952,13 @@
       "icon": "toolmaker.png",
       "buildSeconds": 12,
       // 0.39: a workplace like the Waffenschmiede (src/Net/GameAuthority.Weapons.cs, ToolMaking.cs)
-      "storageSlots": 6,
+      "storageSlots": 8,
       "workerSlots": 1,
       "jobCategory": "craft",
       "inputs": [
         { "item": "item.wood", "amount": 4 },
         { "item": "item.stone", "amount": 6 },
+        { "item": "item.planks", "amount": 10 }, // 0.45: only while a handcart is wanted (GameAuthority.Carts45.cs)
       ],
     },
     // 0.15 sawmill (src/Game/Sawmill.cs): carriers bring logs from the stockpile, the workers saw them into planks

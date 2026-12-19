@@ -146,6 +146,24 @@
         { "modifier": "worker.moveSpeed", "value": 10 },
       ],
     },
+    // 0.45 (src/Game/Carts45.cs): transport.cart = percent more load with a cart; without it nobody makes or takes one
+    {
+      "id": "tech.handcart",
+      "name": "Handkarren",
+      "description": "Der Werkzeugmacher baut Handkarren aus Holz und Brettern. Träger nehmen sie sich aus dem Lager und tragen viel mehr; abseits der Wege sind sie etwas langsamer.",
+      "area": "logistics",
+      "age": "age.craft",
+      "building": "building.school",
+      "icon": "item.handcart",
+      "requires": [ "tech.wheelbarrow" ],
+      "cost": [
+        { "item": "village.food", "amount": 120 },
+        { "item": "item.stone", "amount": 50 },
+        { "item": "item.planks", "amount": 60 },
+      ],
+      "seconds": 60,
+      "effects": [ { "modifier": "transport.cart", "value": 200 } ],
+    },
     {
       "id": "tech.felling",
       "name": "Fälltechnik",

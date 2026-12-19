@@ -63,6 +63,9 @@ public partial class UnitView : Node3D
         /// <summary>Terrain corner heights of the 1 m cell the unit stands in (the generator is expensive).</summary>
         public double CellX = double.NaN, CellZ = double.NaN;
         public float Ha, Hb, Hc, Hd;
+        /// <summary>0.45: direction of his handcart (UnitViewCarts45.cs); Flat: not on the ground of his cell (deck, stairs).</summary>
+        public float CartYaw = float.NaN;
+        public bool Flat;
     }
 
     /// <summary>A pooled full model: root, gnome, selection ring, idle marker.</summary>
@@ -317,7 +320,9 @@ public partial class UnitView : Node3D
             }
             Smooth(s, delta, dt);
             s.Up = ways.AnyGate && ways.StaysUp(s.X, s.Z, s.Up);
-            float ground = ways.Any && ways.Elevated(s.X, s.Z, s.Up) is { } up ? up : Surface(s); // 0.37: on a wall walk or stairs (WayIndex)
+            float? way = ways.Any ? ways.Elevated(s.X, s.Z, s.Up) : null;
+            s.Flat = way != null;
+            float ground = way ?? Surface(s); // 0.37: on a wall walk or stairs (WayIndex)
             if (ground < 1.2f && _view.Fishers?.DeckAt(s.X, s.Z) is { } deck && deck > ground) ground = deck; // 0.40: on a fisher's jetty
             s.Pos = new Vector3((float)(s.X - _view.OriginX), Mathf.Max(ground, -0.5f), (float)(s.Z - _view.OriginZ));
             s.Visible = true;
@@ -334,6 +339,7 @@ public partial class UnitView : Node3D
         float full2 = FullRadius * FullRadius;
         int full = 0, inst = 0;
         foreach (var c in _crowds.Values) c.Count = 0;
+        BeginCarts(); // 0.45 (UnitViewCarts45.cs)
         foreach (var s in _order)
         {
             bool wantFull = full < MaxFullModels && s.Dist2 <= full2;
@@ -355,6 +361,8 @@ public partial class UnitView : Node3D
                 DrawInstance(s, crowd, crowd.Count++, dt);
                 inst++;
             }
+            if (s.Unit.Cart) DrawCart(s, dt);
+            else s.CartYaw = float.NaN;
         }
         _full = full;
         _instanced = inst;
@@ -366,6 +374,7 @@ public partial class UnitView : Node3D
             RenderingServer.MultimeshSetBuffer(c.Body.Multimesh.GetRid(), c.BodyBuf);
             RenderingServer.MultimeshSetBuffer(c.Cap.Multimesh.GetRid(), c.CapBuf);
         }
+        EndCarts();
         ProcessControl(delta);
         ProcessCombat(delta); // 0.14: dying enemies, hover ring, health bars, hit feedback (UnitViewCombat.cs)
         LastProcessMs = (Time.GetTicksUsec() - t0) / 1000.0;
@@ -465,8 +474,9 @@ public partial class UnitView : Node3D
         }
         f.Root.Position = s.Pos;
         f.Model.Rotation = new Vector3(0f, s.Facing, 0f);
-        f.Model.SetTool(u.Tool);
-        f.Model.SetLoad(u.CarryCount > 0 ? u.Carry : null);
+        f.Model.SetTool(u.Cart ? null : u.Tool);
+        f.Model.SetLoad(u.CarryCount > 0 && !u.Cart ? u.Carry : null); // 0.45: on the handcart
+        f.Model.Pulls = u.Cart;
         SoldierLook.Apply(f.Model, u); // 0.33: helmet, armour, shield, rank marks (cached; workers: cap again)
         bool working = u.Activity == UnitActivity.Work;
         bool fighter = MilitaryRules.IsSoldier(u) || u.Order == UnitOrder.Attack; // 0.33: swings once per UnitStrikeEvent

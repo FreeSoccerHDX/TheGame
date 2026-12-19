@@ -54,6 +54,21 @@
       "workerStation": "building.toolmaker",
       "workerSeconds": 6
     },
+    // 0.45 (src/Game/Carts45.cs): carriers take it from the stockpile; made on demand by the Werkzeugmacher (tech.handcart)
+    {
+      "id": "item.handcart",
+      "name": "Handkarren",
+      "description": "Träger holen ihn sich selbst aus dem Dorflager und tragen damit dreimal so viel. Auf Wegen rollt er am besten.",
+      "category": "tool",
+      "stackSize": 5,
+      "icon": "handcart.png",
+      "workerCost": [
+        { "item": "item.wood", "amount": 2 },
+        { "item": "item.planks", "amount": 10 },
+      ],
+      "workerStation": "building.toolmaker",
+      "workerSeconds": 15
+    },
     {
       "id": "item.wood",
       "name": "Holz",

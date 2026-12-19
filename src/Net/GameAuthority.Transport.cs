@@ -175,6 +175,7 @@ public sealed partial class GameAuthority
         JobOf(u).PorterIdleSince = JobTime;
         _unitsDirty.Add(u.Id);
         if (was != (role != 0)) PorterChanged?.Invoke(u, role != 0);
+        CheckCart(u); // 0.45
     }
 
     // ---------------------------------------------------------------- ordered carriers
@@ -193,7 +194,7 @@ public sealed partial class GameAuthority
         var served = br.PorterServed ??= new HashSet<string>();
         bool loaded = u.CarryCount > 0 && u.Carry != null; // what he has in his hands goes to the store first
         string item = null;
-        bool output = false, trip = !loaded && CarryTrip(b, served, WorkerCarryCapacity(u.Team), out item, out output);
+        bool output = false, trip = !loaded && CarryTrip(b, served, CarryCapacityOf(u), out item, out output);
         Reset(u, UnitOrder.Carry);
         u.PorterAt = b.Id;
         u.PorterOnce = once;
@@ -223,7 +224,7 @@ public sealed partial class GameAuthority
             return;
         }
         bool once = u.PorterOnce, ends = once || DoesOnce(u);
-        if (ends && !CarryTrip(b, Brain(u).PorterServed, WorkerCarryCapacity(u.Team), out _, out _))
+        if (ends && !CarryTrip(b, Brain(u).PorterServed, CarryCapacityOf(u), out _, out _))
         {
             if (once) SetIdle(u);
             else OrderDone(u);
@@ -270,7 +271,7 @@ public sealed partial class GameAuthority
         if (post == null || b.Timer >= TransportRules.ScanSeconds)
         {
             b.Timer = 0;
-            if (post == null || post.Construction != null || u.PorterOnce || DoesOnce(u) || CarryTrip(post, b.PorterServed, WorkerCarryCapacity(u.Team), out _, out _))
+            if (post == null || post.Construction != null || u.PorterOnce || DoesOnce(u) || CarryTrip(post, b.PorterServed, CarryCapacityOf(u), out _, out _))
             {
                 EndCarry(u);
                 return;
@@ -297,6 +298,7 @@ public sealed partial class GameAuthority
         _transportCrew.Clear();
         foreach (var u in Units.All)
         {
+            CheckCart(u); // 0.45: other work: the handcart goes back
             if (u.Kind != UnitRules.Worker) continue;
             if (u.Order == UnitOrder.Work) _transportCrew[u.Target] = _transportCrew.GetValueOrDefault(u.Target) + 1;
             else if (u.Order == UnitOrder.Carry)

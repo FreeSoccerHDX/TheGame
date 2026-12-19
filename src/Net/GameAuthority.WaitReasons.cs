@@ -81,7 +81,7 @@ public sealed partial class GameAuthority
                 if (job.Item != null && job.Order is UnitOrder.Carry or UnitOrder.Haul && board.Priority[(int)job.Cat] > 0) full ??= OrderReasons.StoreFullOf(job.Item);
                 continue;
             }
-            if (board.Priority[(int)job.Cat] > 0 || job.MinPriority > 0 || job.Taken >= job.Slots) continue;
+            if (board.Priority[(int)job.Cat] > 0 || job.MinPriority > 0 || job.Full(job.Slots)) continue;
             if (job.Order == UnitOrder.Carry && job.Source == 0 && job.StoreDrop == null) continue; // the item is missing anyway
             return OrderReasons.CategoryOff(job.Cat);
         }

@@ -83,7 +83,7 @@ public static class VillageRules
     {
         var def = ItemDatabase.Get(item);
         return def != null && (def.Category == "resource" || def.Category == "seed" || FoodValue(item) > 0 // 0.13: saplings go into the store too
-            || GearRules.IsVillageWeapon(item)); // 0.34: swords, spears and bows of the Waffenschmiede (troop training)
+            || CartRules.IsCart(item) || GearRules.IsVillageWeapon(item)); // 0.45: handcarts; 0.34: swords, spears and bows of the Waffenschmiede (troop training)
     }
 
     /// <summary>0.39: what workers bring into the stockpile from a workplace: everything it stores (CanDeposit) and the toolmaker's tools.</summary>

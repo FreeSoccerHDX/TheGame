@@ -467,6 +467,7 @@ public sealed partial class GameAuthority
     void TakeAboard(Unit u, Boat b)
     {
         Reset(u, UnitOrder.Idle);
+        ReturnCart(u); // 0.45: before the copy goes aboard
         u.Activity = UnitActivity.Idle;
         (u.X, u.Z, u.WaitReason) = (b.X, b.Z, null);
         (b.Crew ??= new List<Unit>()).Add(u.Clone());

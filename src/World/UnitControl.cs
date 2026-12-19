@@ -446,8 +446,9 @@ public partial class UnitView
             _panel.SetUnit(null, 0); // 0.13
             return;
         }
-        // 0.13: one worker selected: its tool and carry slots.
-        _panel.SetUnit(units.Count == 1 && !MilitaryRules.IsSoldier(units[0]) ? units[0] : null, UnitRules.CarryCapacityWith(_view.Session?.Tech?.Modifier(LocalTeam, TechRules.KeyCarry) ?? 0));
+        // 0.13: one worker selected: its tool and carry slots; 0.45: with a handcart he carries more.
+        _panel.SetUnit(units.Count == 1 && !MilitaryRules.IsSoldier(units[0]) ? units[0] : null, CartRules.Capacity(
+            UnitRules.CarryCapacityWith(_view.Session?.Tech?.Modifier(LocalTeam, TechRules.KeyCarry) ?? 0), units[0].Cart, _view.Session?.Tech?.Modifier(LocalTeam, CartRules.KeyLoad) ?? 0));
         string title = TroopSelectionTitle(units) ?? (units.Count == 1 ? "1 Arbeiter ausgewählt" : $"{units.Count} Arbeiter ausgewählt"); // 0.30 military
         var jobs = units.GroupBy(UnitRules.StatusText).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()}× {g.Key}"); // 0.36: with the wait reason
         var reasons = units.Select(u => u.WaitReason).Where(r => !string.IsNullOrEmpty(r)).Distinct().Take(3)

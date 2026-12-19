@@ -58,7 +58,7 @@ public sealed partial class GameAuthority
     long _unitSearchTicks;
 
     /// <summary>Walking speed factor: research ("worker.moveSpeed") times the optional hook.</summary>
-    double SpeedOf(Unit u) => ModifierFactor(u.Team, TechRules.KeyMove) * (UnitSpeedFactor == null ? 1.0 : Math.Clamp(UnitSpeedFactor(u), 0.05, 10)) * CombatSpeed(u) * WeatherMoveFactor(u) * PathFactor(u); // 0.37: paths (GameAuthority.Ways.cs); 0.14: enemies run at their own speed; 0.19: snow and mud (GameAuthority.Seasons.cs)
+    double SpeedOf(Unit u) => ModifierFactor(u.Team, TechRules.KeyMove) * (UnitSpeedFactor == null ? 1.0 : Math.Clamp(UnitSpeedFactor(u), 0.05, 10)) * CombatSpeed(u) * WeatherMoveFactor(u) * PathFactor(u) * CartSpeed(u); // 0.45: handcarts; 0.37: paths (GameAuthority.Ways.cs); 0.14: enemies run at their own speed; 0.19: snow and mud (GameAuthority.Seasons.cs)
     /// <summary>Gather speed factor: research ("worker.gatherSpeed") times the optional hook.</summary>
     double GatherSpeedOf(Unit u, ResourceKind kind) => GatherFactor(u.Team, kind) * JobRules.WorkerGatherFactor(kind) // 0.15: workers chop at a quarter of the speed
         * (UnitGatherFactor == null ? 1.0 : Math.Clamp(UnitGatherFactor(u), 0.05, 10))
@@ -144,6 +144,11 @@ public sealed partial class GameAuthority
     /// <summary>Removes a unit (everybody is told). Returns false if there is no such unit.</summary>
     public bool RemoveUnit(long id)
     {
+        if (Units.Get(id) is { Cart: true } carter) // 0.45: dead or gone: the handcart goes back into the stock
+        {
+            ReturnCart(carter);
+            _unitsDirty.Remove(id);
+        }
         if (!Units.Remove(id)) return false;
         _brains.Remove(id);
         Sink?.Broadcast(new UnitRemovedEvent(id));

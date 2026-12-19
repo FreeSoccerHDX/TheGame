@@ -70,7 +70,7 @@ public static class ToolMakingRules
     public const string TextDetail = "Macht Werkzeug, wenn ein Arbeiter eins braucht, und hält wenige auf Vorrat:";
 
     /// <summary>True if workers can make this tool (it has a worker cost).</summary>
-    public static bool Makeable(ItemDef def) => def != null && def.IsTool && def.WorkerCost is { Count: > 0 };
+    public static bool Makeable(ItemDef def) => def != null && (def.IsTool || CartRules.IsCart(def.Id)) && def.WorkerCost is { Count: > 0 }; // 0.45: the handcart too
 
     /// <summary>Seconds a worker needs for the tool.</summary>
     public static double Seconds(ItemDef def) => def != null && def.WorkerSeconds > 0 ? def.WorkerSeconds : DefaultSeconds;

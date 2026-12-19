@@ -110,7 +110,7 @@ public partial class VillageWindow
         _porterText = CraftingStyle.Text("", 14, UiTheme.Text);
         _porterText.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _porterText.MouseFilter = MouseFilterEnum.Pass;
-        _porterText.TooltipText = "Träger holen volle Ausgänge ab und bringen Material. Nur sie tragen Ware für das Dorf.\nAutomatisch: so viele, wie der Vorrang von „Transport“ erlaubt.\nEinzelne Arbeiter machst du in ihrer Leiste zum Träger.";
+        _porterText.TooltipText = "Träger holen volle Ausgänge ab und bringen Material. Nur sie tragen Ware für das Dorf.\nAutomatisch: so viele, wie der Vorrang von „Transport“ erlaubt.\nEinzelne Arbeiter machst du in ihrer Leiste zum Träger.\nHandkarren holen sie sich selbst aus dem Dorflager; der Werkzeugmacher baut sie (Forschung „Handkarren“).";
         row.AddChild(_porterText);
         Button Add(string name, string text, float width, Func<int> count)
         {
@@ -133,10 +133,11 @@ public partial class VillageWindow
     void RefreshPorters()
     {
         var rules = _village.RulesOf(Team);
-        int level = rules?.Level ?? IntelligenceRules.StartLevel, workers = 0, porters = 0, busy = 0, waiting = 0;
+        int level = rules?.Level ?? IntelligenceRules.StartLevel, workers = 0, porters = 0, busy = 0, waiting = 0, carts = 0;
         foreach (var u in _session?.Units?.All ?? (IEnumerable<Unit>)Array.Empty<Unit>())
         {
             if (u.Team != Team || u.Kind != UnitRules.Worker) continue;
+            if (u.Cart) carts++;
             if (IntelligenceRules.UsesBoard(IntelligenceRules.Effective(level, u.Mind))) workers++;
             if (u.Porter == 0) continue;
             porters++;
@@ -147,6 +148,7 @@ public partial class VillageWindow
         bool board = IntelligenceRules.UsesBoard(level);
         _porterQuota = TransportRules.Quota(workers, JobRules.Priority(_village.JobsOf(Team), JobCategory.Transport), rules?.Porters);
         _porterText.Text = (board ? TransportRules.PortersText(porters, busy, _porterQuota, rules?.Porters == null) : TransportRules.TextNeedsVillage)
+            + (CartRules.Text(carts, _village.Count(Team, CartRules.Item), CartRules.Unlocked(_session?.Tech?.Of(Team))) is { Length: > 0 } cartText ? "\n" + cartText : "") // 0.45
             + (waiting > 0 ? $"\n{(waiting == 1 ? "1 Betrieb steht still" : $"{waiting} Betriebe stehen still")}: {TransportRules.TextOutputFull}" : "");
         _porterText.AddThemeColorOverride("font_color", waiting > 0 ? UiTheme.Warning : UiTheme.Text);
         bool can = board && _session?.Actions != null;

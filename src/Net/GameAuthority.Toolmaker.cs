@@ -72,6 +72,7 @@ public sealed partial class GameAuthority
     int ShopOver(Building b, SmithProduct p, int reserve = ToolMakingRules.Reserve)
     {
         if (b.Def != ToolMakingRules.Toolmaker) return (Village?.Count(VillageRules.TeamOf(b), p.Item) ?? 0) + StoredCount(b, p.Item) - WeaponRules.StockCap;
+        if (CartRules.IsCart(p.Item)) return CartsOver(VillageRules.TeamOf(b), reserve == ToolMakingRules.Reserve); // 0.45 (GameAuthority.Carts45.cs)
         string cls = ItemDatabase.Get(p.Item)?.ToolClass;
         if (cls == null) return 0;
         var (orders, used) = ToolNeedOf(VillageRules.TeamOf(b), cls);
