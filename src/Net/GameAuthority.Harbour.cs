@@ -93,7 +93,7 @@ public sealed partial class GameAuthority
         int team = VillageRules.TeamOf(b);
         if (ShipToRepair(b) is not { } s || !PlanksFor(s, team)) return false;
         double mend = Math.Min(s.Damage, work * HarbourRules.RepairPerSecond), paid = _shipRepairPaid.GetValueOrDefault(s.Id);
-        while (paid < mend && (Village == null || Village.Count(team, HarbourRules.PlankItem) > 0))
+        while (paid < mend - 1e-3 && (Village == null || Village.Count(team, HarbourRules.PlankItem) > 0))
         {
             Village?.Take(team, HarbourRules.PlankItem, 1);
             SyncVillage(team, HarbourRules.PlankItem);

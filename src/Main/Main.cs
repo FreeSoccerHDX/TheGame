@@ -1477,6 +1477,7 @@ public partial class Main : Node
             if (role is "pga" or "pgb" or "cga" or "cgb" && InGame) await MpPings42(role, dir); // 0.42 signals of the clan, through a cave gate by standing (MpPings42.cs)
             if (role is "c4a" or "c4b" && InGame) await MpCombat43(role, dir); // 0.43 combat: clan notices, towers at war, no raid offline (MpCombat43.cs)
             if (role is "h4a" or "h4b" && InGame) await MpHeroAttack44(role, dir); // 0.44 soldiers ordered against a foreign hero (MpHeroAttack44.cs)
+            if (role is "l5a" or "l5b" && InGame) await MpLeader45(role, dir); // 0.45 the hero as leader: clan mate sees the order, another clan gets nothing (TourLeader45.cs)
             if (role is "o5a" or "o5b" && InGame) await MpOreMap45(role, dir); // 0.45 ore map per clan (TourOreMap45.cs)
             if (role is "sp4a" or "sp4b" && InGame) await MpSpeed44(role, dir); // 0.44 game speed: 1× with a guest (TourSpeed44.cs)
             if (role is "eva" or "evb" && InGame) await MpClanEvents(role, dir); // 0.33 world events per clan (TourEvents33.cs)
@@ -1506,6 +1507,7 @@ public partial class Main : Node
                 if (role is "pga" or "pgb" or "cga" or "cgb" && _pings42Done && (role is "pgb" or "cgb" || dir.Players.Count < 2 || up > 300)) break; // 0.42: the host waits for its guest
                 if (role is "c4a" or "c4b" && _combat43Done) break; // 0.43 (MpCombat43.cs)
                 if (role is "h4a" or "h4b" && _heroAttack44Done) break; // 0.44 (MpHeroAttack44.cs)
+                if (role is "l5a" or "l5b" && _leader45Done) break; // 0.45 (TourLeader45.cs)
                 if (role is "o5a" or "o5b" && _oreMap45Done) break; // 0.45 (TourOreMap45.cs)
                 if (role is "sp4a" or "sp4b" && _speed44Done) break; // 0.44 (TourSpeed44.cs; the host waited for its guest to leave)
                 if (role is "eva" or "evb" && _clanEventsDone) break; // 0.33 clan events
@@ -1783,6 +1785,7 @@ public partial class Main : Node
         ("texts43", TourTexts43), // 0.43 key texts: loading tips, wiki, troop texts follow the bindings ({key:…}), Umschalt (TourTexts43.cs)
         ("ages44", TourAges44), // 0.44 threat line in the town centre window (TourAges44.cs)
         ("popcap45", TourPopCap45), // 0.45 population limit per age (TourPopCap45.cs)
+        ("leader45", TourLeader45), // 0.45 the hero as leader: aura ring, Sammeln, Angriff, Halten (TourLeader45.cs)
         ("oremap45", TourOreMap45), // 0.45 ore map: gold only after exploring (TourOreMap45.cs)
         ("pings42", TourPings42), // 0.42 signals: key Q, wheel, markers, edge arrows, map, minimap, chat, 8 s, spam, clan only (TourPings42.cs)
         ("warn44", TourWarn44), ("digits44", TourDigits44), // 0.44 warning column: line, history, jump; number keys in three situations (TourWarn44.cs)

@@ -16,8 +16,8 @@ namespace Gnomeworks.Net;
 // building, production buildings); Wirbelschlag hits every enemy around the hero. The owner gets HeroProgressEvent.
 public sealed partial class GameAuthority
 {
-    /// <summary>Radius of the "Anführer-Aura" around the hero (m).</summary>
-    public const double WorkAuraRadius = 12;
+    /// <summary>Radius of the "Anführer-Aura" around the hero (m; 0.45: data/skills.json "leader").</summary>
+    public static double WorkAuraRadius => LeaderRules.Data.Radius;
     const double WorkAuraInterval = 0.5;
 
     readonly record struct WorkAura(int Team, double X, double Z, double R2, double Factor);
@@ -93,6 +93,9 @@ public sealed partial class GameAuthority
                 return true;
             case UseAbilityCommand c:
                 UseAbility(netId, p, c.Ability);
+                return true;
+            case HeroOrderCommand c: // 0.45 (GameAuthority.HeroLeader45.cs)
+                HeroOrder(netId, p, c.Order);
                 return true;
             case DebugHeroXpCommand c:
                 if (AllowDebugCommands) DebugHeroXp(netId, c.Amount);
@@ -285,6 +288,7 @@ public sealed partial class GameAuthority
             if (left > 1e-6) cooldowns[a.Id] = Math.Round(left, 2);
         }
         if (_warCryUntil.TryGetValue(netId, out double until) && until > Changes.Now) active[AbilityDef.WarCry] = Math.Round(until - Changes.Now, 2);
+        AddLeaderProgress(netId, cooldowns, active); // 0.45
         return ProgressOf(netId).ToData(cooldowns, active);
     }
 
@@ -302,6 +306,7 @@ public sealed partial class GameAuthority
         if (_workAuraTimer < WorkAuraInterval) return;
         _workAuraTimer = 0;
         RebuildWorkAuras();
+        TickLeaders(); // 0.45
     }
 
     void RebuildWorkAuras()
@@ -311,10 +316,8 @@ public sealed partial class GameAuthority
         var cry = SkillDatabase.Ability(AbilityDef.WarCry);
         foreach (var (netId, p) in _players)
         {
-            if (HeroIsDown(netId)) continue;
-            var g = ProgressOf(netId);
+            if (!HeroLeads(netId, p)) continue; // 0.45: not while down or in a cave
             bool crying = cry != null && _warCryUntil.TryGetValue(netId, out double until) && until > now;
-            if (g.Skills.Count == 0 && g.Equipment.All(e => e == null) && !crying) continue; // no source of an aura: skip the pipeline
             double aura = Math.Max(0, HeroValue(netId, HeroStats.WorkAura).Total);
             int team = TeamOf(netId);
             if (aura > 1e-9) _workAuras.Add(new WorkAura(team, p.X, p.Z, WorkAuraRadius * WorkAuraRadius, 1 + aura / 100.0));

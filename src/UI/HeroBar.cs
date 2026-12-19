@@ -26,6 +26,16 @@ public partial class HeroBar : Control
         public Label Key;
         public Label Cooldown;
         public ColorRect Shade;
+        public string Action;
+
+        /// <summary>Key and tooltip by the current binding.</summary>
+        public void Label()
+        {
+            string key = Core.InputSetup.DescribeAction(Action, 0, shortForm: true);
+            if (Key.Text == key && Button.TooltipText.Length > 0) return;
+            Key.Text = key;
+            Button.TooltipText = $"{Def.Name} (Taste {KeyText.Resolve($"{{key:{Action}}}")})\n{Def.Description}\nAbklingzeit {AttributeFormat.Number(Def.Cooldown, 0)} s";
+        }
     }
 
     readonly PanelContainer _panel;
@@ -34,7 +44,9 @@ public partial class HeroBar : Control
     readonly Label _xpText;
     readonly Label _points;
     readonly HBoxContainer _abilities;
-    readonly List<AbilityView> _views = new();
+    readonly HBoxContainer _orders;
+    readonly List<AbilityView> _views = new(), _orderViews = new();
+    double _orderScan;
 
     WorldSession _session;
     IGameActions _actions;
@@ -100,6 +112,10 @@ public partial class HeroBar : Control
         _abilities = UiTheme.HBox(6);
         _abilities.MouseFilter = MouseFilterEnum.Ignore;
         row.AddChild(_abilities);
+        _orders = UiTheme.HBox(6); // 0.45: orders to the soldiers near the hero
+        _orders.MouseFilter = MouseFilterEnum.Ignore;
+        _orders.Visible = false;
+        row.AddChild(_orders);
     }
 
     public void Bind(WorldSession session)
@@ -131,6 +147,12 @@ public partial class HeroBar : Control
     public override void _UnhandledInput(InputEvent e)
     {
         if (!Visible || e.IsEcho()) return;
+        if (_orders.Visible && CanUse?.Invoke() == true && LeaderRules.Data.Orders.FirstOrDefault(o => e.IsActionPressed(LeaderRules.ActionOf(o.Id))) is { } order)
+        {
+            UseOrder(order.Id);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         int key = e.IsActionPressed("ability_1") ? 1 : e.IsActionPressed("ability_2") ? 2 : 0;
         if (key == 0 || CanUse?.Invoke() != true) return;
         var a = SkillDatabase.AbilityOnKey(key);
@@ -147,9 +169,39 @@ public partial class HeroBar : Control
         Used++;
     }
 
+    /// <summary>0.45: sends HeroOrderCommand (key, click, tests).</summary>
+    public void UseOrder(string order)
+    {
+        if (_session?.Actions == null) return;
+        _session.Actions.Send(new HeroOrderCommand(order));
+        Used++;
+    }
+
+    /// <summary>0.45: the orders show while the clan has soldiers and the hero is on the surface (twice a second).</summary>
+    void RefreshOrders(double delta)
+    {
+        _orderScan -= delta;
+        if (_orderScan > 0) return;
+        _orderScan = 0.5;
+        if (_orderViews.Count == 0)
+            foreach (var o in LeaderRules.Data.Orders)
+            {
+                var v = AddAbility(new AbilityDef { Id = LeaderRules.ProgressKey(o.Id), Name = o.Name, Description = $"{o.Description}\nImmer: Soldaten nah am Helden haben {LeaderRules.AuraText()}.", Icon = o.Icon, Cooldown = o.Cooldown },
+                    _orders, LeaderRules.ActionOf(o.Id), () => UseOrder(o.Id));
+                _orderViews.Add(v);
+            }
+        bool cave = HeroUnderground?.Invoke() == true;
+        _orders.Visible = !cave && _session.Units.All.Any(u => u.Team == VillageRules.LocalTeam && MilitaryRules.IsSoldier(u));
+        foreach (var v in _views.Concat(_orderViews)) v.Label(); // rebound keys
+    }
+
+    /// <summary>0.45 (Main): the hero is in a cave.</summary>
+    public Func<bool> HeroUnderground { get; set; }
+
     // ---------------------------------------------------------------- display
 
-    static double Now => Time.GetTicksMsec() / 1000.0;
+    /// <summary>The world clock (0.45: the cooldowns follow the game speed like on the server).</summary>
+    double Now => _session?.Changes.Now ?? 0;
 
     /// <summary>Seconds until an ability is ready as this display counts them (0 = ready).</summary>
     public double CooldownLeft(string ability) => _cooldowns.TryGetValue(ability, out double s) ? Math.Max(0, s - (Now - _stamp)) : 0;
@@ -174,7 +226,7 @@ public partial class HeroBar : Control
     /// <summary>Screen rectangle of an ability button ("warcry", "whirl"), empty if not shown (tests).</summary>
     public Rect2 ButtonRect(string ability)
     {
-        var v = _views.FirstOrDefault(x => x.Def.Id == ability);
+        var v = _views.Concat(_orderViews).FirstOrDefault(x => x.Def.Id == ability);
         return Visible && v != null && IsInstanceValid(v.Button) && v.Button.IsVisibleInTree() ? v.Button.GetGlobalRect() : new Rect2();
     }
 
@@ -200,7 +252,9 @@ public partial class HeroBar : Control
             _active = g.Active.ToDictionary(kv => kv.Key, kv => kv.Value);
             ShowProgress(g);
         }
+        RefreshOrders(delta);
         foreach (var v in _views) ShowAbility(v);
+        if (_orders.Visible) foreach (var v in _orderViews) ShowAbility(v);
         // Just above the health display (its panel grows upwards from the bottom left corner).
         var vitals = (GetParent() as Hud)?.Vitals;
         float bottom = vitals != null && vitals.Visible ? vitals.Panel.GetGlobalRect().Position.Y - 8 : GetViewportRect().Size.Y - 150;
@@ -235,20 +289,18 @@ public partial class HeroBar : Control
             c.QueueFree();
         }
         _views.Clear();
-        foreach (var a in unlocked) _views.Add(AddAbility(a));
+        foreach (var a in unlocked) _views.Add(AddAbility(a, _abilities, "ability_" + a.Key, () => Use(a.Id)));
     }
 
-    AbilityView AddAbility(AbilityDef a)
+    AbilityView AddAbility(AbilityDef a, Container parent, string action, Action use)
     {
-        var v = new AbilityView { Def = a };
+        var v = new AbilityView { Def = a, Action = action };
         v.Button = new Button { Name = "Ability_" + a.Id, CustomMinimumSize = new Vector2(46, 46), FocusMode = FocusModeEnum.None, ClipContents = true };
         v.Button.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.06f, 0.11f, 0.15f, 0.95f), 7, new Color(1, 1, 1, 0.14f), 1, 0, 0));
         v.Button.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.12f, 0.22f, 0.29f, 0.95f), 7, UiTheme.AccentHover, 1, 0, 0));
         v.Button.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(0.12f, 0.22f, 0.29f, 0.95f), 7, UiTheme.AccentHover, 2, 0, 0));
-        v.Button.TooltipText = $"{a.Name} (Taste {Core.InputSetup.DescribeAction("ability_" + a.Key, 0, shortForm: true)})\n{a.Description}\nAbklingzeit {AttributeFormat.Number(a.Cooldown, 0)} s";
-        string id = a.Id;
-        v.Button.Pressed += () => Use(id);
-        _abilities.AddChild(v.Button);
+        v.Button.Pressed += use;
+        parent.AddChild(v.Button);
         var icon = new TextureRect
         {
             Texture = GameData.IconFile(a.Icon), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -268,11 +320,12 @@ public partial class HeroBar : Control
         v.Cooldown.MouseFilter = MouseFilterEnum.Ignore;
         UiTheme.Outlined(v.Cooldown, 4);
         v.Button.AddChild(v.Cooldown);
-        v.Key = UiTheme.Label(Core.InputSetup.DescribeAction("ability_" + a.Key, 0, shortForm: true), 11, UiTheme.Text, bold: true);
+        v.Key = UiTheme.Label("", 11, UiTheme.Text, bold: true);
         v.Key.Position = new Vector2(4, 1);
         v.Key.MouseFilter = MouseFilterEnum.Ignore;
         UiTheme.Outlined(v.Key, 3);
         v.Button.AddChild(v.Key);
+        v.Label();
         return v;
     }
 

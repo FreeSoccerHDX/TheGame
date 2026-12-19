@@ -180,6 +180,7 @@ public sealed partial class GameAuthority
             return 0;
         }
         if (!ReferenceEquals(_jobsPrimedFor, Units)) PrimeJobs();
+        LeaderFree(units); // 0.45: a new command ends "Sammeln!" and "Halten!" of the hero
         if (c.Order == UnitOrder.Build && PortalOrder(netId, units, c.Target) is int through) // 0.37: units onto an own portal step through to its Heimportal (GameAuthority.Portals.cs)
         {
             FlushUnits();

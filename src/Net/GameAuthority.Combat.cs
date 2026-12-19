@@ -394,7 +394,7 @@ public sealed partial class GameAuthority
     /// <summary>Walking speed factor of the combat orders (enemies run at their kind's speed, wander slower).</summary>
     double CombatSpeed(Unit u)
     {
-        if (MilitaryRules.IsSoldier(u)) return MilitaryRules.Get(u.Kind).Speed; // 0.30 military
+        if (MilitaryRules.IsSoldier(u)) return MilitaryRules.Get(u.Kind).Speed * LeaderSpeed(u); // 0.30 military; 0.45: "Angriff!" of the hero
         if (u.Order == UnitOrder.Flee) return 1.15;
         if (u.Order != UnitOrder.Roam) return 1.0;
         var k = EnemyDatabase.Get(u.Kind);

@@ -37,7 +37,7 @@
       "category": "grundlagen",
       "aliases": ["Helden"],
       "text": "Deine Spielfigur. Er läuft per {key:command} oder mit {key:move}, fällt Bäume, baut Felsen ab, baut mit und kämpft. Besiegt steht er nach kurzer Zeit am Dorfzentrum wieder auf.\n\nMit Erfahrung steigt er auf und bekommt Skillpunkte; Ausrüstung und Runen machen ihn stärker. {key:toggle_inventory} öffnet Inventar und Heldenteil.",
-      "see": ["wiki.runes", "wiki.mouse"],
+      "see": ["wiki.runes", "wiki.leader", "wiki.mouse"],
     },
     {
       "id": "wiki.stock",
@@ -276,7 +276,15 @@
       "category": "kampf",
       "aliases": ["Truppen", "Militär"],
       "text": "Kaserne, Schießstand und Stall bilden aus; jede Ausbildung kostet eine Waffe aus dem Dorflager und Nahrung als Unterhalt. Geforscht wird in der Kriegsakademie.\n\n- {key:command}: bewegen oder angreifen\n- {key:troop_patrol} Patrouille, {key:troop_hold} Stellung halten, {key:troop_stance} Haltung\n- Strg+1–9 Gruppe speichern, 1–9 wählen",
-      "see": ["building.barracks", "building.war_academy"],
+      "see": ["wiki.leader", "building.barracks", "building.war_academy"],
+    },
+    {
+      "id": "wiki.leader",
+      "title": "Der Held als Anführer",
+      "category": "kampf",
+      "aliases": ["Anführer-Aura"],
+      "text": "Soldaten deines Clans im Umkreis von 15 m um den Helden machen 10 % mehr Schaden und haben 1 Rüstung mehr, Arbeiter dort arbeiten 5 % schneller. Mehrere Helden zählen nicht doppelt. Am Boden oder in einer Höhle wirkt der Held nicht.\n\n**Befehle** (Knöpfe unten links, sobald du Soldaten hast):\n- {key:hero_rally} Sammeln: Soldaten kommen und folgen dir.\n- {key:hero_charge} Angriff: kurz stärker und schneller.\n- {key:hero_hold} Halten: Platz halten, weniger Schaden.\n\nTürme, Patrouillen und Soldaten mit „Stellung halten“ bleiben, wo sie sind.",
+      "see": ["wiki.hero", "wiki.soldiers"],
     },
     {
       "id": "wiki.runes",

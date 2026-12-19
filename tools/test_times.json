@@ -176,7 +176,8 @@
         "digits44": 2.4,
         "onboard44": 9.7,
         "buildmenu44": 0.9,
-        "oremap45": 15
+        "oremap45": 15,
+        "leader45": 11.5
     },
     "mp": {
         "academy": 50,
@@ -289,7 +290,8 @@
         "workerlevels": 40,
         "workers": 65,
         "workorders": 35,
-        "oremap45": 90
+        "oremap45": 90,
+        "leader45": 60
     },
     "mpDefault": 20,
     "tourDefault": 20

@@ -130,7 +130,7 @@ public partial class Main
             await Frames(3);
             hud = bar.Describe();
             await Shot(dir, "heroskills_warcry");
-            bool cryOk = cry && Math.Abs(aura - 1.4) < 1e-9 && Math.Abs(far - 1) < 1e-9 && hud.Contains("Kampfschrei 9") && bar.ActiveLeft(AbilityDef.WarCry) > 25;
+            bool cryOk = cry && Math.Abs(aura - 1.45) < 1e-9 && Math.Abs(far - 1) < 1e-9 && hud.Contains("Kampfschrei 9") && bar.ActiveLeft(AbilityDef.WarCry) > 25;
             GD.Print(Inv($"[auto] heroskills: key 1 Kampfschrei active {_authority.WarCryActive(me)}, aura x{aura:0.##} at 3 m, x{far:0.##} at 40 m, HUD '{hud}' ok={cryOk}"));
 
             // 5) Key 2: Wirbelschlag hits both wolves next to the hero.
