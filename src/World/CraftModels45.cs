@@ -112,14 +112,14 @@ public static class CraftModels45
         foreach (float s in new[] { -1f, 1f }) Box(root, 1.2f, wall, 0.14f, Plaster, s * 1.1f, 0.1f + wall / 2, front);
         Box(root, 1.1f, 0.3f, 0.14f, Plaster, 0, wall - 0.05f, front);
         foreach (float x in new[] { -1.7f, 1.7f })
-            foreach (float z in new[] { front, 1.7f }) Box(root, 0.2f, wall, 0.2f, SmeltModels.WoodDark, x, 0.1f + wall / 2, z);
+            foreach (float z in new[] { front, 1.7f }) Box(root, 0.2f, wall + 0.03f, 0.2f, SmeltModels.WoodDark, x, 0.1f + (wall + 0.03f) / 2, z); // a little above the plaster
         foreach (float x in new[] { -1.78f, 1.78f })
         {
             Box(root, 0.06f, 0.12f, 2.0f, SmeltModels.WoodDark, x, 1.1f, 0.7f);
             Box(root, 0.06f, 0.12f, 1.7f, SmeltModels.WoodDark, x, 1.6f, 0.7f, new Vector3(38, 0, 0));
         }
         Box(root, 3.5f, 0.12f, 0.06f, SmeltModels.WoodDark, 0, 1.1f, 1.8f);
-        SmeltModels.Door(root, front - 0.05f, 0.85f, 1.75f);
+        SmeltModels.Door(root, front - 0.04f, 0.85f, 1.75f);
         // Roof along X, drawn forward over the porch on two posts.
         Box(root, 4.0f, 0.12f, 2.5f, SmeltModels.Roof, 0, 2.72f, -0.85f, new Vector3(-26, 0, 0));
         Box(root, 4.0f, 0.12f, 1.9f, SmeltModels.Roof, 0, 2.85f, 1.08f, new Vector3(30, 0, 0));
@@ -146,7 +146,7 @@ public static class CraftModels45
         var cloth = new Node3D { Name = ClothName, Position = new Vector3(0, 0.42f, -0.01f), Scale = new Vector3(1, 0.6f, 1) };
         loom.AddChild(cloth);
         Box(cloth, 0.94f, 0.7f, 0.03f, ClothRed, 0, 0.35f, 0);
-        foreach (float y in new[] { 0.15f, 0.45f }) Box(cloth, 0.95f, 0.05f, 0.035f, ClothOchre, 0, y, 0);
+        foreach (float y in new[] { 0.15f, 0.45f }) Box(cloth, 0.96f, 0.05f, 0.044f, ClothOchre, 0, y, 0);
         var beater = new Node3D { Name = BeaterName, Position = new Vector3(0, 1.5f, -0.06f) };
         loom.AddChild(beater);
         foreach (float x in new[] { -0.5f, 0.5f }) Box(beater, 0.05f, 0.36f, 0.05f, SmeltModels.WoodDark, x, -0.18f, 0);
@@ -162,7 +162,7 @@ public static class CraftModels45
         for (int i = 0; i < 3; i++)
         {
             float y = 0.4f + i * 0.36f;
-            Box(root, 0.8f, 0.05f, 0.4f, SmeltModels.Wood, 1.15f, y, -0.65f);
+            Box(root, 0.8f, 0.05f, 0.36f, SmeltModels.Wood, 1.15f, y, -0.65f);
             SmeltModels.Cyl(root, 0.12f, 0.12f, 0.62f, rolls[i], new Vector3(1.15f, y + 0.15f, -0.68f), new Vector3(0, 0, 90), 10);
         }
         return root;
