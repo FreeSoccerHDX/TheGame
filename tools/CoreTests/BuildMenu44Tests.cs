@@ -42,7 +42,7 @@ public static class BuildMenu44Tests
         foreach (var g in BuildingDatabase.All.Where(d => BuildMenuGroups.GroupOf(d) != null).GroupBy(BuildMenuGroups.GroupOf))
             Assert.Equal(1, g.Select(d => (d.Category ?? "").Trim()).Distinct().Count(), $"group {g.Key} in one tab");
         var defense = BuildingDatabase.All.Where(d => d.Category == "Verteidigung").ToList();
-        Assert.Equal(defense.Count - 4, BuildMenuGroups.EntryCount(defense), "Verteidigung: Mauer 3→1, Tor 2→1, Turm 2→1");
+        Assert.Equal(defense.Count - 6, BuildMenuGroups.EntryCount(defense), "Verteidigung: Mauer 3→1, Tor 2→1, Turm 4→1");
         Assert.Equal(2, BuildMenuGroups.EntryCount(new[] { Def("building.barracks"), Def("building.stable") }), "no group: one card each");
         Assert.True(BuildMenuGroups.Key(Def("building.gate")) != BuildMenuGroups.Key(new BuildingDef { Id = "x", Category = "Dorf", Group = "Tor" }), "same name in another tab = another card");
     }

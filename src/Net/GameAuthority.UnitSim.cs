@@ -219,7 +219,7 @@ public sealed partial class GameAuthority
         b.HasGoal = false;
         b.Tries = 0;
         b.Stuck = 0;
-        var (fx, fz) = FreeSpot(u.X, u.Z);
+        var (fx, fz) = FlightRules.Flies(u) ? (u.X, u.Z) : FreeSpot(u.X, u.Z);
         if (fx != u.X || fz != u.Z)
         {
             u.X = fx;
@@ -819,7 +819,7 @@ public sealed partial class GameAuthority
                 {
                     if (j <= i) continue;
                     double dx = sx[j] - sx[i], dz = sz[j] - sz[i], d2 = dx * dx + dz * dz;
-                    if (d2 >= min2) continue;
+                    if (d2 >= min2 || FlightRules.Flies(_sepUnit[i]) != FlightRules.Flies(_sepUnit[j])) continue; // 0.46: a drone flies over the others
                     double d = Math.Sqrt(d2);
                     if (d < 1e-4) (dx, dz, d) = ((_sepId[i] - _sepId[j]) % 2 == 0 ? 1 : -1, 0.5, 1.1);
                     double m = Math.Min(push, (min - d) * 0.5);

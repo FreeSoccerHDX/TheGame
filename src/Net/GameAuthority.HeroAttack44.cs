@@ -84,7 +84,7 @@ public sealed partial class GameAuthority
         (u.GoalX, u.GoalZ) = (p.X, p.Z);
         s.Target = 0;
         double reach = MilitaryRules.AttackReach(def, PlayerRadius, TroopRangeFactor(u, def));
-        bool blocked = def.Ranged ? ShotBlockedFor(u.Id, u.X, u.Z, p.X, p.Z, u.Up, p.Up) : HeightGap(u.X, u.Z, p.X, p.Z, u.Up, p.Up);
+        bool blocked = def.Ranged ? !FlightRules.Flies(u) && ShotBlockedFor(u.Id, u.X, u.Z, p.X, p.Z, u.Up, p.Up) : HeightGap(u.X, u.Z, p.X, p.Z, u.Up, p.Up);
         if (Dist(u.X, u.Z, p.X, p.Z) <= reach && !blocked)
         {
             StopWalking(b);

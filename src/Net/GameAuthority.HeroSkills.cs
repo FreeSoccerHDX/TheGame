@@ -215,7 +215,7 @@ public sealed partial class GameAuthority
         {
             var weapon = CombatRules.HeroWeapon(p.Inventory);
             float damage = (float)(HeroDamage(netId, weapon.Damage) * Math.Max(0, a.Value));
-            var targets = Units.All.Where(u => CombatRules.IsHostile(u) && Distance(p, u.X, u.Z) <= a.Radius + CombatRules.RadiusOf(u)).ToList();
+            var targets = Units.All.Where(u => CombatRules.IsHostile(u) && !FlightRules.Flies(u) && Distance(p, u.X, u.Z) <= a.Radius + CombatRules.RadiusOf(u)).ToList();
             if (targets.Count == 0) // 0.40: nobody there: nothing is used up (before: the cooldown ran for nothing)
             {
                 Sink?.Send(netId, new NoticeEvent($"{a.Name}: {SkillRules.TextAbilityNoEnemy}", true));

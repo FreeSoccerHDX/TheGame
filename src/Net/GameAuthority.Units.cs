@@ -1039,6 +1039,7 @@ public sealed partial class GameAuthority
             u.Activity = UnitActivity.Idle;
             return WalkResult.Arrived;
         }
+        if (FlightRules.Flies(u)) return FlyWalk(u, b, x, z, reach, dt); // 0.46 (GameAuthority.LateMilitary46.cs)
         if (_unitCoarseMode) return CoarseWalk(u, b, x, z, reach, dt);
         if (b.HasGoal && b.Way != null && !b.LegLast && Dist(b.WayX, b.WayZ, x, z) <= RouteGoalSlack) (b.GoalX, b.GoalZ) = (x, z); // still far away: the route stays
         if (!b.HasGoal || Dist(b.GoalX, b.GoalZ, x, z) > 0.5)

@@ -168,7 +168,8 @@ public sealed partial class GameAuthority
         double now = Changes.Now;
         if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return; // 0.16: "Angriffstempo"
         bool ranged = HeroRanged(w);
-        if (ranged && ShotBlocked(p.X, p.Z, u.X, u.Z, p.Up, u.Up)) { CountBlocked(netId); return; } // 0.36: no shot through walls (no arrow used)
+        if (!ranged && TooHigh(netId, u)) return; // 0.46
+        if (ranged && !FlightRules.Flies(u) && ShotBlocked(p.X, p.Z, u.X, u.Z, p.Up, u.Up)) { CountBlocked(netId); return; } // 0.36: no shot through walls (no arrow used)
         _lastHit[netId] = now;
         var (ax, az, flight) = ranged ? AimAtUnit(p.X, p.Z, u) : (u.X, u.Z, 0.0);
         if (!UseArrow(netId, p, w, ax, az, u.Id)) return; // 0.34: a bow shot uses an arrow (GameAuthority.Gear.cs)
@@ -226,6 +227,7 @@ public sealed partial class GameAuthority
         {
             if (CombatRules.IsHostile(u)) continue;
             if (!hostile && !(MilitaryRules.IsSoldier(u) && IsTroopTarget(u, t))) continue;
+            if (!FlightRules.CanHit(u, t)) continue; // 0.46
             Reset(u, UnitOrder.Attack);
             NewAttackOrder(u);
             u.Target = t.Id;
@@ -245,11 +247,11 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- damage and death
 
     /// <summary>Takes health from a unit and tells the players near it; at 0 it dies. Returns true if it died.</summary>
-    bool HurtUnit(Unit u, float amount, long byUnit, int byNet)
+    bool HurtUnit(Unit u, float amount, long byUnit, int byNet, float pierce = 0f)
     {
         if (u == null || amount <= 0 || Units.Get(u.Id) != u) return false;
-        amount = MilitaryRules.SiegeTaken(u, amount, IsRangedHit(byUnit, byNet)); // 0.33: arrows glance off a ram, blades cut it (GameAuthority.Warbands.cs)
-        amount = TroopDamageTaken(u, amount, byUnit); // 0.30: armour of soldiers (GameAuthority.Military.cs)
+        if (pierce < HeavyPierce) amount = MilitaryRules.SiegeTaken(u, amount, IsRangedHit(byUnit, byNet)); // 0.46: not balls and flashes;  0.33: arrows glance off a ram, blades cut it (GameAuthority.Warbands.cs)
+        amount = TroopDamageTaken(u, amount, byUnit, pierce); // 0.30: armour of soldiers (GameAuthority.Military.cs)
         var c = CombatOf(u);
         c.LastHurt = _combatClock;
         c.Regen = 0;
@@ -384,6 +386,7 @@ public sealed partial class GameAuthority
             return;
         }
         if (c.TargetUnit != 0 || c.TargetNet != 0) return;
+        if (byUnit != 0 && !FlightRules.CanHit(enemy, Units.Get(byUnit))) return; // 0.46: it cannot reach a drone: goes on with what it does
         c.TargetUnit = byUnit;
         c.TargetNet = byNet;
         c.Returning = false;
@@ -575,7 +578,7 @@ public sealed partial class GameAuthority
                 double reach = EnemyReach(u, kind, tr); // 0.33: bandit archers shoot from afar (GameAuthority.Warbands.cs)
                 double d = Dist(u.X, u.Z, tx, tz);
                 c.Running = true;
-                bool blocked = kind.Range > 0 && d <= reach && ShotBlockedFor(u.Id, u.X, u.Z, tx, tz, u.Up, TargetUp(c)); // 0.36: a wall in the way: close in instead
+                bool blocked = kind.Range > 0 && d <= reach && !FlightRules.Over(u, tu) && ShotBlockedFor(u.Id, u.X, u.Z, tx, tz, u.Up, TargetUp(c)); // 0.36: a wall in the way: close in instead
                 if (blocked) reach = kind.Reach + kind.Radius + tr;
                 if (d <= reach && !blocked && !(kind.Range <= 0 && HeightGap(u.X, u.Z, tx, tz, u.Up, TargetUp(c)))) // 0.37: no melee up onto a wall walk
                 {
@@ -657,7 +660,7 @@ public sealed partial class GameAuthority
                 || Dist(u.X, u.Z, t.X, t.Z) > EnemyReach(u, kind, CombatRules.RadiusOf(t)) + CombatRules.StrikeSlack) { StrikesMissed++; return; }
             if (kind.Range > 0) // 0.33: the bandit archer's arrow; 0.36: no shot through walls, the damage lands when it arrives
             {
-                if (ShotBlocked(u.X, u.Z, t.X, t.Z, u.Up, t.Up)) { StrikesMissed++; CountBlocked(); return; }
+                if (ShotBlocked(u, t)) { StrikesMissed++; CountBlocked(); return; }
                 var (ax, az, flight) = AimAtUnit(u.X, u.Z, t);
                 SendEnemyArrow(u, t.Id, ax, az);
                 long by = u.Id;
@@ -673,7 +676,7 @@ public sealed partial class GameAuthority
                 || Dist(u.X, u.Z, p.X, p.Z) > EnemyReach(u, kind, (float)PlayerRadius) + CombatRules.StrikeSlack) { StrikesMissed++; return; }
             if (kind.Range > 0) // 0.36: aimed where the hero walks to; turning away dodges it
             {
-                if (ShotBlocked(u.X, u.Z, p.X, p.Z, u.Up, p.Up)) { StrikesMissed++; CountBlocked(); return; }
+                if (!FlightRules.Flies(u) && ShotBlocked(u.X, u.Z, p.X, p.Z, u.Up, p.Up)) { StrikesMissed++; CountBlocked(); return; }
                 var (ax, az, flight) = AimAtHero(u.X, u.Z, c.StrikeNet, p);
                 SendEnemyArrow(u, 0, ax, az);
                 int net = c.StrikeNet;
@@ -717,7 +720,7 @@ public sealed partial class GameAuthority
     void Chase(Unit u, UnitBrain b, CombatState c, double tx, double tz, double reach, double dt)
     {
         double d = Dist(u.X, u.Z, tx, tz);
-        if (d < 8 && ClearLine(u.X, u.Z, tx, tz))
+        if (d < 8 && !FlightRules.Flies(u) && ClearLine(u.X, u.Z, tx, tz))
         {
             StopWalking(b);
             c.HasChase = false;
@@ -824,7 +827,7 @@ public sealed partial class GameAuthority
         foreach (var w in WorkersNear(u.X, u.Z, aggro))
         {
             double d = Dist(u.X, u.Z, w.X, w.Z);
-            if (d < best && !GuardSpares(u, w.Team) && CombatRules.WithinLeash(hx, hz, w.X, w.Z, leash) && !BehindWalls(u, w.X, w.Z)) // 0.14
+            if (d < best && FlightRules.CanHit(u, w) && !GuardSpares(u, w.Team) && CombatRules.WithinLeash(hx, hz, w.X, w.Z, leash) && !BehindWalls(u, w.X, w.Z)) // 0.14
             {
                 best = d;
                 bestUnit = w;

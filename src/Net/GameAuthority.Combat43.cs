@@ -118,7 +118,7 @@ public sealed partial class GameAuthority
                 if (!IsHeroTarget(u, id, out var q)) continue;
                 double d = Dist(u.X, u.Z, q.X, q.Z);
                 if (d > best || !CombatRules.WithinLeash(postX, postZ, q.X, q.Z, keep)) continue;
-                if (def.Ranged && ShotBlocked(u.X, u.Z, q.X, q.Z, u.Up, q.Up)) continue;
+                if (def.Ranged && !FlightRules.Flies(u) && ShotBlocked(u.X, u.Z, q.X, q.Z, u.Up, q.Up)) continue;
                 (best, net, p) = (d, id, q);
             }
         }
@@ -130,7 +130,7 @@ public sealed partial class GameAuthority
         _troopHero[u.Id] = net;
         double reach = MilitaryRules.AttackReach(def, PlayerRadius, TroopRangeFactor(u, def));
         double dist = Dist(u.X, u.Z, p.X, p.Z);
-        bool blocked = def.Ranged ? ShotBlockedFor(u.Id, u.X, u.Z, p.X, p.Z, u.Up, p.Up) : HeightGap(u.X, u.Z, p.X, p.Z, u.Up, p.Up);
+        bool blocked = def.Ranged ? !FlightRules.Flies(u) && ShotBlockedFor(u.Id, u.X, u.Z, p.X, p.Z, u.Up, p.Up) : HeightGap(u.X, u.Z, p.X, p.Z, u.Up, p.Up);
         if (dist <= reach && !blocked)
         {
             StopWalking(b);

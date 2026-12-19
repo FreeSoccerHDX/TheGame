@@ -19,7 +19,7 @@ public sealed class TroopData
 public static class TroopDatabase
 {
     /// <summary>Model keys of <see cref="TroopDef.Model"/>.</summary>
-    public const string ModelGnome = "gnome", ModelRider = "rider", ModelRam = "ram", ModelCatapult = "catapult";
+    public const string ModelGnome = "gnome", ModelRider = "rider", ModelRam = "ram", ModelCatapult = "catapult", ModelDrone = "drone";
 
     static List<TroopDef> _kinds = new();
     static Dictionary<string, TroopDef> _byId = new(StringComparer.Ordinal);
@@ -65,7 +65,7 @@ public static class TroopDatabase
         Upkeep = Math.Max(0, k.Upkeep), Tool = k.Tool ?? "sword", Description = k.Description ?? "", Tech = string.IsNullOrWhiteSpace(k.Tech) ? null : k.Tech,
         Age = string.IsNullOrWhiteSpace(k.Age) ? null : k.Age, Mounted = k.Mounted, MountedBonus = Math.Max(0f, k.MountedBonus),
         ChargeBonus = Math.Max(1f, k.ChargeBonus), Siege = k.Siege, BuildingDamage = Math.Max(0f, k.BuildingDamage),
-        ArmourPierce = Math.Max(0f, k.ArmourPierce), MinRange = Math.Clamp(k.MinRange, 0f, Math.Max(0f, k.Range - 1f)),
+        ArmourPierce = Math.Max(0f, k.ArmourPierce), Flying = k.Flying, MinRange = Math.Clamp(k.MinRange, 0f, Math.Max(0f, k.Range - 1f)),
         SplashDamage = Math.Max(0f, k.SplashDamage), SplashRadius = Math.Max(0f, k.SplashRadius),
         Model = string.IsNullOrWhiteSpace(k.Model) ? ModelGnome : k.Model, Icon = string.IsNullOrWhiteSpace(k.Icon) ? null : k.Icon,
     };

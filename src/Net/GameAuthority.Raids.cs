@@ -92,7 +92,7 @@ public sealed partial class GameAuthority
                 int tier = DefenseRules.TierOf(def);
                 if (tier >= 0) f = f with { WallPieces = f.WallPieces + 1, WallTier = Math.Max(f.WallTier, tier) }; // a wattle fence is no wall
             }
-            else if (DefenseRules.IsTower(def)) f = f with { Towers = f.Towers + (b.Garrison > 0 ? 1 : 0) + (CastleRules.IsCastle(def) ? 1 : 0) }; // 0.45: the Burg counts empty too
+            else if (DefenseRules.IsTower(def)) f = f with { Towers = f.Towers + (b.Garrison > 0 || LateTowerRules.Crewless(def) && HasRequiredPower(b) ? 1 : 0) + (CastleRules.IsCastle(def) ? 1 : 0) }; // 0.45: the Burg counts empty too
             else if (def?.Category is not ("Deko" or "Wege") && DefenseRules.Blocks(def, friendly: false)) f = f with { Buildings = f.Buildings + 1 };
             _colonyFacts[team] = f;
         }

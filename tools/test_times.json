@@ -188,6 +188,7 @@
         "shoptools45": 90,
         "leader45": 11.5,
         "caves45": 14.3,
+        "military46": 80,
         "castle45": 60
     },
     "mp": {
@@ -313,6 +314,7 @@
         "brickworks45": 60,
         "power46": 60,
         "leader45": 60,
+        "military46": 80,
         "castle45": 70
     },
     "mpDefault": 20,

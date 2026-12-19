@@ -61,6 +61,8 @@ public sealed class TroopDef
     public float BuildingDamage { get; init; }
     /// <summary>0.45: so much of the target's armour does not count against its hits (Armbrustschütze).</summary>
     public float ArmourPierce { get; init; }
+    /// <summary>0.46: flies over walls, water and houses; only shooters and towers hit it (FlightRules).</summary>
+    public bool Flying { get; init; }
     /// <summary>0.45: cannot hit closer than this (m; Katapult).</summary>
     public float MinRange { get; init; }
     /// <summary>0.45: damage of a catapult's stone to enemy units within <see cref="SplashRadius"/> (m) of where it lands.</summary>
@@ -381,7 +383,7 @@ public static class MilitaryRules
     public static string PatrolTip => KeyText.Resolve("Patrouille (Taste {key:troop_patrol})\nDanach mit {key:select} die Wegpunkte setzen,\n{key:command} oder Enter beendet die Eingabe.\nDie Soldaten laufen die Punkte im Kreis ab\nund kämpfen nach ihrer Haltung. Esc bricht ab.");
 
     /// <summary>0.34: may this unit garrison a tower (Bogenschützen, 0.45 Armbrustschützen – workers have no bow)?</summary>
-    public static bool CanGarrison(Unit u) => u != null && Get(u.Kind) is { Ranged: true, Siege: false, Mounted: false };
+    public static bool CanGarrison(Unit u) => u != null && Get(u.Kind) is { Ranged: true, Siege: false, Mounted: false, Flying: false };
 
     /// <summary>0.34: the patrol route of a soldier as points (null = none).</summary>
     public static List<(double X, double Z)> PatrolRoute(Unit u)
@@ -483,6 +485,7 @@ public static class MilitaryRules
         if (def.MinRange > 0f) s += $" · Reichweite {def.MinRange:0} bis {def.Range:0} m"; // 0.45
         else if (def.Ranged) s += $" · Reichweite {def.Range:0} m";
         else if (!def.Siege) s += $" · Angriffsreichweite {def.Reach:0.0#} m"; // 0.36: Speerträger reach farther
+        if (def.Flying) s += " · fliegt: nur Schützen und Türme treffen sie"; // 0.46
         if (def.ArmourPierce > 0f) s += $" · durchschlägt {def.ArmourPierce:0} Rüstung"; // 0.45
         if (def.SplashDamage > 0f) s += $" · {def.SplashDamage:0} Schaden an Gegnern am Einschlag";
         if (def.BeastBonus > 1f) s += $" · +{(def.BeastBonus - 1f) * 100:0} % gegen Wölfe";

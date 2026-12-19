@@ -61,6 +61,10 @@ public sealed class EnemyKindDef
     public float Range { get; set; }
     /// <summary>0.45: so much of a soldier's armour does not count against its hits (crossbowmen).</summary>
     public float ArmourPierce { get; set; }
+    /// <summary>0.46: so much is taken off every hit (Panzerbandit).</summary>
+    public float Armour { get; set; }
+    /// <summary>0.46: flies over walls and houses; only shooters and towers hit it (FlightRules).</summary>
+    public bool Flying { get; set; }
     /// <summary>0.33: a siege engine (the bandits' Rammbock): only attacks buildings, never heroes or units.</summary>
     public bool Siege { get; set; }
     /// <summary>0.33: damage of one blow on a building (0 = its Damage).</summary>
