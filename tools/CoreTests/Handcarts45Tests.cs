@@ -22,6 +22,8 @@ public static class Handcarts45Tests
         add("handcarts45: a carrier takes a cart at the store and brings three loads at once", TakesAndCarries);
         add("handcarts45: carrier places count the real load (one cart instead of three carriers)", Places);
         add("handcarts45: back into the stock on a role change, other work, death and boarding – none lost, none doubled", ComesBack);
+        add("handcarts45: stairs – half speed, also on the way of a real walk; normal again beside them", Stairs);
+        add("handcarts45: a clan joins another: its carts come along, in use and in the stock, none lost, none doubled", ClanChange);
         add("handcarts45: many carriers and few carts over time: the number stays the same", Conserved);
         add("handcarts45: the Werkzeugmacher makes them only after the research, one per carrier and a spare", Workshop);
         add("handcarts45: saved and copied with the unit, the load is not cut", SaveLoad);
@@ -225,6 +227,87 @@ public static class Handcarts45Tests
         var ship = a.SpawnBoat(BoatRules.Small, Team, 8, 0);
         typeof(GameAuthority).GetMethod("TakeAboard", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(a, new object[] { u, ship });
         Assert.True(ship.Crew.Count == 1 && !ship.Crew[0].Cart && Carts(a) == 1, "boarding: the cart stays ashore, once");
+    }
+
+    static void Stairs()
+    {
+        var a = Setup();
+        var u = Porter(a);
+        var stairs = Add(a, "building.stairs", 20, 20);
+        var f = stairs.GetFootprint();
+        var speed = typeof(GameAuthority).GetMethod("CartSpeed", BindingFlags.Instance | BindingFlags.NonPublic);
+        double Speed() => (double)speed.Invoke(a, new object[] { u });
+        (u.X, u.Z) = (f.CenterX, f.CenterZ);
+        Assert.Equal(1.0, Speed(), "by hand: as always");
+        u.Cart = true;
+        Assert.Equal(0.5, CartRules.StairSpeed, "the rule");
+        Assert.Equal(0.5, Speed(), "on the stairs");
+        u.X = f.CenterX + 3;
+        Assert.Equal(CartRules.GroundSpeed, Speed(), "beside them");
+        // A real walk over the steps: half as fast as the same steps without a cart.
+        double cart = 0, hand = 0;
+        foreach (bool with in new[] { false, true })
+        {
+            u.Cart = with;
+            double steps = 0;
+            (u.X, u.Z) = (f.CenterX, stairs.Z - 2);
+            a.Handle(Me, new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Move, f.CenterX, stairs.Z + 3.5));
+            double z = u.Z;
+            Run(a, 30, () => u.Order == UnitOrder.Idle, () =>
+            {
+                if (a.Ways.Elevated(u.X, u.Z, u.Up) != null && a.Ways.Elevated(u.X, z, u.Up) != null) steps = Math.Max(steps, Math.Abs(u.Z - z) / GameAuthority.TickSeconds);
+                z = u.Z;
+            });
+            if (with) cart = steps;
+            else hand = steps;
+        }
+        Assert.True(hand > 0, "the walk led over the stairs");
+        Assert.Near(0.5, cart / hand, 0.02, $"walking speed on the stairs ({cart:0.00} of {hand:0.00} m/s)");
+    }
+
+    static void ClanChange()
+    {
+        foreach (bool known in new[] { true, false })
+        {
+            const int Friend = 2;
+            var a = Setup(tech: false);
+            a.AddPlayer(Friend, new Inventory(24), 60, 0);
+            a.SetPlayerId(Me, "p1");
+            a.SetPlayerId(Friend, "p2");
+            string log = "";
+            a.DiplomacyChanged += x => log += x + "; ";
+            a.Handle(Me, new DiplomacyCommand("found", Name: "Südbund"));
+            a.Handle(Friend, new DiplomacyCommand("found", Name: "Nordbund"));
+            int mine = a.TeamOf(Me), old = a.TeamOf(Friend);
+            Assert.True(mine != old && mine > 0 && old > 0, $"two clans ({log})");
+            if (known)
+            {
+                a.Tech.Team(mine).Researched.Add(CartRules.Tech);
+                a.Tech.Raise(mine);
+            }
+            a.Tech.Team(old).Researched.Add(CartRules.Tech);
+            a.Tech.Raise(old);
+            a.Village.Add(old, Cart, 2);
+            a.Village.Add(mine, Cart, 1);
+            var u = a.Units.Get(a.SpawnWorker(old, 64, -4));
+            a.Handle(Friend, new TransportCommand(TransportCommand.Role, Units: new List<long> { u.Id }, Value: 1));
+            Assert.True(u.Porter != 0, "a carrier of the other clan");
+            Assert.Equal(1, a.Village.Take(old, Cart, 1), "his cart");
+            (u.Cart, u.Carry, u.CarryCount) = (true, Wood, 30);
+            int All() => a.Village.Count(mine, Cart) + a.Village.Count(old, Cart) + a.Units.All.Count(x => x.Cart)
+                + a.Units.All.Where(x => x.Carry == Cart).Sum(x => x.CarryCount) + a.Piles.All.Sum(p => p.Items.Where(i => i.Item == Cart).Sum(i => i.Count));
+            Assert.Equal(3, All(), "before");
+            a.Handle(Me, new DiplomacyCommand("invite", Player: Friend));
+            a.Handle(Friend, new DiplomacyCommand("join", mine));
+            string how = known ? "both know carts" : "the new clan does not know carts";
+            Assert.True(a.TeamOf(Friend) == mine && a.Teams.Get(old) == null && u.Team == mine, $"{how}: joined, the carrier too ({log})");
+            Assert.True(All() == 3 && a.Village.Count(old, Cart) == 0, $"{how}: right after ({All()})");
+            Run(a, 30, each: () => Assert.Equal(3, All(), how));
+            Assert.Equal(known, u.Cart, $"{how}: he keeps it only if it helps");
+            a.Handle(Me, new TransportCommand(TransportCommand.Role, Units: new List<long> { u.Id }, Value: 0));
+            Run(a, 60, () => !u.Cart, () => Assert.Equal(3, All(), how));
+            Assert.Equal(3, a.Village.Count(mine, Cart), $"{how}: no carrier any more, all in the new clan's stock");
+        }
     }
 
     static void Conserved()
