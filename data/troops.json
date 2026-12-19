@@ -92,8 +92,7 @@
       "health": 65, "damage": 10, "attackSeconds": 1.8, "reach": 0.6, "range": 14, "armour": 0, "speed": 1.5, "aggro": 20,
       "armourPierce": 2, "flying": true,
       "trainSeconds": 50, "upkeep": 1, "tool": "bow", "model": "drone",
-      // Gears and coils belong here as soon as they exist.
-      "cost": [ { "item": "village.food", "amount": 40 }, { "item": "item.planks", "amount": 20 }, { "item": "item.iron_bar", "amount": 12 } ],
+      "cost": [ { "item": "village.food", "amount": 40 }, { "item": "item.planks", "amount": 10 }, { "item": "item.gear", "amount": 8 }, { "item": "item.coil", "amount": 4 } ],
       "description": "Fliegt schnell und geradeaus über Mauern, Häuser und Wasser. Klingen erreichen sie nicht, Schützen und Türme schon."
     },
   ],

@@ -198,13 +198,13 @@ public static class Wonder46Tests
         b.Damage = DefenseRules.MaxHealth(b) * 0.3f; // repaired
         Pay(w, 5);
         Assert.True(w.A.StartUpgrade(Me, b.Id), "built again");
-        int half = b.UpgradeMissing["item.iron_bar"] / 2;
-        b.UpgradeMissing["item.iron_bar"] -= half;
-        b.UpgradeWait["item.iron_bar"] -= half; // half of the iron is at the site, the rest in the stockpile
-        int total = WonderRules.Cost(Def, 5).First(c => c.Item == "item.iron_bar").Amount;
+        int half = b.UpgradeMissing["item.steel"] / 2;
+        b.UpgradeMissing["item.steel"] -= half;
+        b.UpgradeWait["item.steel"] -= half; // half of the steel is at the site, the rest in the stockpile
+        int total = WonderRules.Cost(Def, 5).First(c => c.Item == "item.steel").Amount;
         w.A.HurtBuilding(b, 1e6f, 0);
         Assert.True(b.Upgrade == null && b.UpgradeMissing == null && WonderRules.Done(b) == 4, "only the running section is lost");
-        Assert.Equal(total - half, w.A.VillageCount(Team, "item.iron_bar"), "what was not at the site yet stays");
+        Assert.Equal(total - half, w.A.VillageCount(Team, "item.steel"), "what was not at the site yet stays");
         b.Damage = 0;
         b.Tier = 0;
         w.A.HurtBuilding(b, 1e6f, 0);

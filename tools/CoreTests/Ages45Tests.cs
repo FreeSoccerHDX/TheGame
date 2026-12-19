@@ -74,6 +74,8 @@ public static class Ages45Tests
                 more = false;
                 foreach (var p in built.Keys.SelectMany(SmeltRules.AllOf).Where(p => Power(BuildingDatabase.Get(p.Building)) && p.Inputs.All(i => items.Contains(i.Item)) && (!FactoryRules.Is(p.Building) || FactoryRules.Lock(p.Output, TechRules.AgeIndex(team)) == null)))
                     more |= items.Add(p.Output); // 0.46: workshops (gears, steel, coils)
+                foreach (var p in built.Keys.SelectMany(WeaponRules.ProductsOf).Where(p => (p.Tech == null || team.Has(p.Tech)) && p.Inputs.All(i => items.Contains(i.Item))))
+                    more |= items.Add(p.Item); // the Waffenschmiede and the Werkzeugmacher
                 if (built.ContainsKey(MineRules.Mine)) more |= items.Add(IronRules.Ore) | items.Add(VeinRules.Coal);
                 foreach (var r in RecipeDatabase.All.Where(r => (r.Handcraft || Station(r.Station)) && TechRules.RecipeLock(r.Id, team) == null && r.Inputs.All(i => items.Contains(i.Item))))
                     foreach (var o in r.Outputs) more |= items.Add(o.Item);
@@ -113,7 +115,7 @@ public static class Ages45Tests
                     Assert.True(Has(l.Cost), $"{b.Id}: materials for {l.Name} in {age.Id}");
         }
         foreach (var k in TroopDatabase.All)
-            Assert.True(MilitaryRules.TroopLock(k, team) == null && built.ContainsKey(k.Building), $"{k.Id} can be trained in the end");
+            Assert.True(MilitaryRules.TroopLock(k, team) == null && built.ContainsKey(k.Building) && Has(k.Cost), $"{k.Id} can be trained in the end");
     }
 
     static void Unlocks()
@@ -123,7 +125,7 @@ public static class Ages45Tests
         {
             int buildings = BuildingDatabase.All.Count(b => AgeRules.BuildingAge(b) == age.Index);
             int techs = TechDatabase.All.Count(t => Math.Max(0, TechDatabase.AgeIndex(t.Age)) == age.Index);
-            if (age.Id == "age.gnometech") buildings = 2; // TODO 0.46: drop this line when the packages E, F and G have brought their buildings
+            if (age.Id == "age.gnometech" && buildings == 1) buildings++; // TODO 0.46: drop this line with the Drohnenhafen (package E); until then only the Weltenuhr
             Assert.True(buildings >= 2 && techs >= 3, $"{age.Id}: {buildings} buildings, {techs} techs");
         }
     }
