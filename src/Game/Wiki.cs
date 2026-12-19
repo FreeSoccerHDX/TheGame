@@ -212,7 +212,7 @@ public static class WikiFacts
         if (b.WorkerSlots > 0) facts.Add($"**Arbeitsplätze:** {b.WorkerSlots}");
         if (b.Population > 0) facts.Add(HousingRules.HasLevels(b) ? $"**Wohnraum:** {string.Join(" / ", b.Housing.Levels.Select(l => l.Places))} (Ausbau)" : $"**Wohnraum:** {b.Population}"); // 0.45
         if (b.PowerOutput > 0) facts.Add($"**Strom:** liefert {b.PowerOutput:0.#} kW");
-        if (b.PowerUse > 0) facts.Add($"**Strom:** braucht {b.PowerUse:0.#} kW");
+        if (b.PowerUse > 0) facts.Add($"**Strom:** braucht {b.PowerUse:0.#} kW" + (b.RequiresPower ? ", steht ohne Strom still" : ""));
         facts.Add($"**Größe:** {b.SizeX} × {b.SizeZ} m");
         sb.Append(string.Join("\n", facts.Select(f => "- " + f)));
         return sb.ToString();

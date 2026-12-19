@@ -54,7 +54,7 @@ public sealed partial class GameAuthority
         if (u.Order != UnitOrder.Work || _insideWork.Count == 0) return false;
         var b = Buildings.Get(u.Target);
         if (b == null || !_insideWork.TryGetValue(b.Def, out var w)) return false;
-        if (b.Construction != null || ShopToolWaits(u, b) || !w.Step(this, u, b, dt * RestFactor(u) * ShopToolSpeed(u, b))) // 0.45: with a hammer he works faster
+        if (b.Construction != null || !HasRequiredPower(b) || ShopToolWaits(u, b) || !w.Step(this, u, b, dt * RestFactor(u) * ShopToolSpeed(u, b))) // 0.45: with a hammer he works faster
         {
             LeaveWorkplace(u, b);
             return false;

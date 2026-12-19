@@ -49,6 +49,8 @@ public static class SmeltRules
     public const double FuelAhead = 60;
     /// <summary>0.40: the same for the Dampfmaschine (ten logs at level 1, as before).</summary>
     public const double EngineFuelAhead = 300;
+    /// <summary>0.46: the same for the Kraftwerk: enough for a night without carriers.</summary>
+    public const double PlantFuelAhead = 900;
 
     public const string TextNoOre = "Wartet auf Eisenerz";
     public const string TextNoWood = "Wartet auf Holz";
@@ -65,7 +67,7 @@ public static class SmeltRules
     public static bool Is(string defId) => Of(defId) != null;
 
     /// <summary>0.40: a building run by workers that burns fuel of the stockpile: fuel order, fuels on/off (Schmelze, Dampfmaschine).</summary>
-    public static bool HasFuelOrder(string defId) => defId == Net.PowerRules.SteamEngine || Of(defId)?.NeedsFuel == true;
+    public static bool HasFuelOrder(string defId) => Net.PowerRules.IsBoiler(defId) || Of(defId)?.NeedsFuel == true;
     /// <summary>0.40: takes wood only above its reserve (Schmelze, Köhlerei, Dampfmaschine, Ziegelei).</summary>
     public static bool HasReserve(string defId) => HasFuelOrder(defId) || Of(defId)?.Input == Wood;
     /// <summary>0.45: carriers bring what <see cref="Wants"/> says, no switches per material (also the Weberei, which takes no wood).</summary>
@@ -86,7 +88,7 @@ public static class SmeltRules
 
     /// <summary>0.40: seconds one item burns in this building (Dampfmaschine: longer, by its level).</summary>
     public static double BurnSeconds(Building b, string item) =>
-        b?.Def == Net.PowerRules.SteamEngine ? Net.PowerRules.FuelSecondsOf(b, BuildingDatabase.Get(b.Def), item) : BurnSeconds(item);
+        Net.PowerRules.IsBoiler(b?.Def) ? Net.PowerRules.FuelSecondsOf(b, BuildingDatabase.Get(b.Def), item) : BurnSeconds(item);
 
     // ---------------------------------------------------------------- settings
 
@@ -114,7 +116,7 @@ public static class SmeltRules
         return true;
     }
 
-    public static int ReserveOf(Building b) => Math.Clamp(b?.WoodReserve ?? (b?.Def is Net.PowerRules.SteamEngine or SawmillRules.Sawmill ? 0 : DefaultReserve), 0, MaxReserve); // 0.40: an engine starts at 0; 0.42: the Sägewerk too
+    public static int ReserveOf(Building b) => Math.Clamp(b?.WoodReserve ?? (b?.Def is Net.PowerRules.SteamEngine or Net.PowerRules.PowerPlant or SawmillRules.Sawmill ? 0 : DefaultReserve), 0, MaxReserve); // 0.40: an engine starts at 0; 0.42: the Sägewerk too
 
     // ---------------------------------------------------------------- what to take
 
@@ -132,7 +134,7 @@ public static class SmeltRules
     /// </summary>
     public static string NextToFetch(Building b, Func<string, int> stored, Func<string, int> village)
     {
-        double ahead = 0, enough = b?.Def == Net.PowerRules.SteamEngine ? EngineFuelAhead : FuelAhead;
+        double ahead = 0, enough = b?.Def == Net.PowerRules.PowerPlant ? PlantFuelAhead : b?.Def == Net.PowerRules.SteamEngine ? EngineFuelAhead : FuelAhead;
         foreach (var f in OrderOf(b))
         {
             if (!BuildingToggleRules.Enabled(b, f)) continue;
@@ -197,7 +199,7 @@ public static class SmeltRules
     public static string FuelTooltip(Building b, string item)
     {
         string name = BuildingDatabase.Get(b?.Def)?.Name ?? "Schmelze"; // 0.40: Schmelze, Dampfmaschine (both "die")
-        string use = b?.Def == Net.PowerRules.SteamEngine ? "Es brennt nur, solange Strom gebraucht wird." : b?.Def == CraftRules45.Brickworks ? $"{Bricks.OutputCount} Ziegel brauchen {Bricks.Seconds:0.#} s Feuer." : $"Ein Eisenbarren braucht {Smelting.Seconds:0.#} s Feuer.";
+        string use = Net.PowerRules.IsBoiler(b?.Def) ? "Es brennt nur, solange Strom gebraucht wird." : b?.Def == CraftRules45.Brickworks ? $"{Bricks.OutputCount} Ziegel brauchen {Bricks.Seconds:0.#} s Feuer." : $"Ein Eisenbarren braucht {Smelting.Seconds:0.#} s Feuer.";
         return $"{ItemDatabase.NameOf(item)} brennt {BurnSeconds(b, item):0.#} s.\n{use}\nAn = die {name} darf es verfeuern.\nAus = gesperrt; was noch in der {name} liegt, kommt ins Lager.";
     }
 }

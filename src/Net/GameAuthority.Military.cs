@@ -367,10 +367,13 @@ public sealed partial class GameAuthority
             case "upkeep":
                 PayUpkeep();
                 break;
+            case "requirepower": // 0.46 tests: the type Kind needs Value kW (0 = none again) and may be placed with "building"
+                if (double.IsFinite(d.Value)) PowerNeedRules.SetForTest(d.Kind, (float)d.Value);
+                break;
             case "building": // a finished troop building or (0.37) Kriegsakademie (Kind = its def id) at (X, Z) for the sender's team
             {
                 var bdef = BuildingDatabase.Get(d.Kind);
-                if (!(MilitaryRules.TrainsTroops(bdef) || bdef?.Id == WarAcademyRules.WarAcademy || bdef?.Id is WeaponRules.Smith or ForestryRules.WoodcutterHut or ToolMakingRules.Toolmaker or CraftRules45.Brickworks or CraftRules45.Weaving or VillageRules.Storehouse or SmeltRules.Smelter or SmeltRules.Kiln or VillageRules.House or PowerRules.SteamEngine or FoodRules.Mill or SawmillRules.Sawmill /* 0.42 tests */ or DefenseRules.StoneWall or "building.stairs") || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return; // 0.38 tests: Waffenschmiede, Holzfällerhütte
+                if (!(MilitaryRules.TrainsTroops(bdef) || PowerNeedRules.Requires(bdef) || bdef?.Id == WarAcademyRules.WarAcademy || bdef?.Id is WeaponRules.Smith or ForestryRules.WoodcutterHut or ToolMakingRules.Toolmaker or CraftRules45.Brickworks or CraftRules45.Weaving or VillageRules.Storehouse or SmeltRules.Smelter or SmeltRules.Kiln or VillageRules.House or PowerRules.SteamEngine or PowerRules.PowerPlant or PowerRules.Pole or FoodRules.Mill or SawmillRules.Sawmill /* 0.42 tests */ or DefenseRules.StoneWall or "building.stairs") || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return; // 0.38 tests: Waffenschmiede, Holzfällerhütte
                 var b = Buildings.Add(new Building { Def = bdef.Id, X = (int)Math.Floor(d.X), Z = (int)Math.Floor(d.Z), Rotation = Math.Clamp(d.Count, 0, 3) /* 0.39 tests: turned */, Team = team, Owner = $"net:{netId}" });
                 Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), netId));
                 MilitaryChanged?.Invoke($"#{netId} team {team} debug {bdef.Id} #{b.Id}");

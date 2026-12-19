@@ -12,10 +12,14 @@ namespace Gnomeworks.Net;
 // faster (PowerSpeed); unpowered it keeps its base speed, so power never breaks the economy.
 public sealed partial class GameAuthority
 {
-    void RegisterIndustryWorkplaces() => RegisterWorkplace(PowerRules.SteamEngine, (a, u, b, dt) => a.SteamWork(u, b, dt));
+    void RegisterIndustryWorkplaces()
+    {
+        RegisterWorkplace(PowerRules.SteamEngine, (a, u, b, dt) => a.SteamWork(u, b, dt));
+        RegisterWorkplace(PowerRules.PowerPlant, (a, u, b, dt) => a.SteamWork(u, b, dt)); // 0.46 (GameAuthority.Power46.cs)
+    }
 
     /// <summary>The steam engine runs: logs in its storage and a stoker at work.</summary>
-    bool SteamRunning(Building b) => b != null && b.Construction == null && !b.Off && b.BurnLeft > 0 && WorkersAt(b.Id) > 0; // 0.32: a log burns (lit from the storage), not switched off
+    bool SteamRunning(Building b) => b != null && b.Construction == null && !b.Off && b.BurnLeft > 0 && BoilerStaffed(b); // 0.32: a log burns (lit from the storage), not switched off
 
     /// <summary>0.40: something burns or an allowed fuel lies in the engine.</summary>
     bool SteamFuelReady(Building b) => b.BurnLeft > 0 || SmeltRules.NextToBurn(b, i => StoredCount(b, i)) != null;

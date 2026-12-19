@@ -10,7 +10,7 @@ public sealed class WarningEntry
     public long Id { get; init; }
     /// <summary>Kind of warning (<see cref="WarningRules"/>.Kind…); with the text it decides which lines merge.</summary>
     public string Kind { get; init; } = "";
-    public string Text { get; init; } = "";
+    public string Text { get; set; } = "";
     /// <summary>Place of the warning in world metres (NaN = none: no jump).</summary>
     public double X { get; set; } = double.NaN;
     public double Z { get; set; } = double.NaN;
@@ -76,6 +76,28 @@ public sealed class WarningLog
         return entry;
     }
 
+    /// <summary>
+    /// 0.46: the one line of a lasting state (kind only): its text and place are updated in place. <paramref name="raise"/>:
+    /// it happened (again), the line comes to the top unread, or a new one starts when the player has none.
+    /// </summary>
+    public WarningEntry Standing(string kind, string text, double now, bool raise, double x, double z, string clock = "")
+    {
+        int i = _entries.FindIndex(e => e.Kind == kind);
+        if (i < 0) return raise ? Add(kind, text, now, x, z, clock: clock) : null;
+        var entry = _entries[i];
+        if (!raise && entry.Text == text) return entry;
+        entry.Text = text;
+        if (double.IsFinite(x) && double.IsFinite(z)) (entry.X, entry.Z) = (x, z);
+        if (raise)
+        {
+            (entry.Time, entry.Clock, entry.Read) = (double.IsFinite(now) ? now : 0, clock ?? "", false);
+            _entries.RemoveAt(i);
+            _entries.Insert(0, entry);
+        }
+        Version++;
+        return entry;
+    }
+
     public WarningEntry Get(long id) => _entries.FirstOrDefault(e => e.Id == id);
 
     public void MarkRead(long id)
@@ -102,7 +124,7 @@ public sealed class WarningLog
 public static class WarningRules
 {
     public const string KindRaid = "raid", KindAttack = "attack", KindDestroyed = "destroyed", KindFallen = "fallen",
-        KindNoWay = "noway", KindStoreFull = "storefull", KindHunger = "hunger";
+        KindNoWay = "noway", KindStoreFull = "storefull", KindHunger = "hunger", KindPower = "power"; // 0.46: power
 
     public const string Title = "Warnungen";
     /// <summary>Seconds the worker states merge (they come and go often; one line per few minutes is enough).</summary>
@@ -117,6 +139,10 @@ public static class WarningRules
     public const string TextNoStore = "Arbeiter erreichen kein Lager";
     public const string TextStoreFull = "Lager voll – Arbeiter warten";
     public const string TextHunger = "Arbeiter hungern – kein Essen im Lager";
+
+    /// <summary>0.46: "Kein Strom: Fabrik steht still" / "Zu wenig Strom: 5 Gebäude stehen still".</summary>
+    public static string TextPower(bool shortage, int count, string name) =>
+        $"{(shortage ? PowerNeedRules.TextShortage : PowerNeedRules.TextNoPower)}: " + (count == 1 ? $"{name ?? "Gebäude"} steht still" : $"{count} Gebäude stehen still");
 
     /// <summary>The warning (kind, text) for a worker's wait reason (WaitReasons), or null when it is none.</summary>
     public static (string Kind, string Text)? ForWaitReason(string reason) => reason switch

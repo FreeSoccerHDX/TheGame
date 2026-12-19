@@ -47,7 +47,7 @@ public sealed partial class GameAuthority
         if (u.Order != UnitOrder.Work) return false;
         var b = Buildings.Get(u.Target);
         if (b?.Def != FoodRules.Mill) return false;
-        if (b.Construction != null || !MillCanGrind(b) || ShopToolWaits(u, b)) // 0.45: out for a hammer
+        if (b.Construction != null || !HasRequiredPower(b) || !MillCanGrind(b) || ShopToolWaits(u, b)) // 0.45: out for a hammer
         {
             MillComeOut(u, b);
             return false;

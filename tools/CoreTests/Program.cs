@@ -54,6 +54,7 @@ public static class Program
         LevelTests.Register(Add);
         MachineTests.Register(Add);
         PowerTests.Register(Add);
+        Power46Tests.Register(Add); // 0.46: required power
         FoundationTests.Register(Add);
         NavigationTests.Register(Add);
         LandRouteTests.Register(Add);

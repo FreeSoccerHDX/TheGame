@@ -25,6 +25,12 @@ public partial class PowerView : Node3D
     /// <summary>0.16: lines drawn for the ghost or the selected building this frame (tests).</summary>
     public int HighlightCount { get; private set; }
 
+    /// <summary>0.46: the signs over buildings without power.</summary>
+    public PowerSigns Signs { get; private set; }
+    static PowerSigns _current;
+    /// <summary>0.46: the sign over this building is shown (tests).</summary>
+    public static bool SignsShown(long buildingId) => _current != null && IsInstanceValid(_current) && _current.Shown(buildingId);
+
     readonly PowerGraph _graph = new();
 
     WorldView _view;
@@ -64,6 +70,7 @@ public partial class PowerView : Node3D
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.85f, 0.2f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, NoDepthTest = true },
         };
         AddChild(_preview);
+        AddChild(Signs = _current = new PowerSigns(_view, _store)); // 0.46
         if (_store != null)
         {
             _store.Added += OnChanged;
@@ -100,6 +107,7 @@ public partial class PowerView : Node3D
                 if (b.Power > 0.5f && ModelOf(b)?.GetNodeOrNull<Node3D>("Wheel") is { } wheel) wheel.RotateX((float)delta * 1.2f);
             }
             else if (b.Def == PowerRules.SteamEngine) SteamModels.Animate(ModelOf(b), b.Power > 0.5f, delta); // 0.16
+            else if (b.Def == PowerRules.PowerPlant) PowerPlantModels.Animate(ModelOf(b), b.Power > 0.5f, delta); // 0.46
             else if (b.Def == CraftRules45.Weaving) CraftModels45.AnimateLoom(ModelOf(b), b.Food?.Working == true, delta); // 0.45
             else if (SmeltRules.Is(b.Def)) SmeltModels.Animate(ModelOf(b), b.Food?.Working == true, delta); // 0.39 fire and smoke
             else if (b.Def == PowerRules.Lamp || b.Def == PowerRules.BurnerGenerator)

@@ -142,7 +142,7 @@ public sealed partial class GameAuthority
     {
         var b = u.Order == UnitOrder.Work ? Buildings.Get(u.Target) : null;
         var def = BuildingDatabase.Get(b?.Def);
-        if (b == null || b.Construction != null || !MineRules.IsMine(def))
+        if (b == null || b.Construction != null || !MineRules.IsMine(def) || !HasRequiredPower(b)) // 0.46
         {
             PlaceAtDoor(u, b); // 0.39
             Mark(u, () => u.Activity = UnitActivity.Idle); // visible again where he went in

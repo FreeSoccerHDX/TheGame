@@ -348,10 +348,13 @@ public partial class Main
             _session.Actions.Send(new JobPriorityCommand("transport", JobRules.MaxPriority));
             _session.Actions.Send(new JobPriorityCommand("craft", JobRules.MaxPriority - 1)); // 0.43: sawmill and engine are "Handwerk"
             Building M(long id) => _session.Buildings.Get(id);
+            // 0.46: the generator of the step "generator" may still burn its log in the same network: its power counts too.
+            float Others() => (PowerInfo.Graph(_session.Buildings.All).NetworkIds(saw.Id) ?? Array.Empty<long>()).Where(id => id != engine.Id)
+                .Select(M).Where(b => b?.Power > 0.01f && BuildingDatabase.Get(b.Def)?.PowerOutput > 0).Sum(b => GeneratorRules.Output(b, BuildingDatabase.Get(b.Def)));
             bool running = await WaitFor(() => !InGame || (M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && M(saw.Id)?.Food?.Working == true), 180); // 0.34: 180 s (workers bring the logs; slower under parallel test load)
             if (!InGame) return;
             string net = PowerInfo.NetworkLine(M(saw.Id), _session.Buildings.All);
-            ok = running && M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && net.Contains($"Erzeugung {steamDef.PowerOutput:0} kW");
+            ok = running && M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && net.Contains($"Erzeugung {steamDef.PowerOutput + Others():0} kW");
             if (!ok) // diagnostics: what the workers do (mirror)
                 foreach (var u in _session.Units.All.Where(u => u.Team == team))
                     GD.Print(Inv($"[mp] industry-unit #{u.Id} at ({u.X:0.0}, {u.Z:0.0}) order={u.Order} act={u.Activity} target={u.Target} home={u.Home} auto={u.Auto} carry={u.Carry}x{u.CarryCount}"));
@@ -367,7 +370,7 @@ public partial class Main
             {
                 if (!InGame) return true;
                 upNet = PowerInfo.NetworkLine(M(saw.Id), _session.Buildings.All);
-                return UpgradeRules.Level(M(engine.Id)) == 2 && upNet.Contains($"Erzeugung {GeneratorRules.Output(M(engine.Id), steamDef):0} kW") && GeneratorRules.Output(M(engine.Id), steamDef) > 69;
+                return UpgradeRules.Level(M(engine.Id)) == 2 && upNet.Contains($"Erzeugung {GeneratorRules.Output(M(engine.Id), steamDef) + Others():0} kW") && GeneratorRules.Output(M(engine.Id), steamDef) > 69;
             }, 15);
             if (!InGame) return;
             ok &= upgraded;
