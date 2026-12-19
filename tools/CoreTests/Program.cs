@@ -135,6 +135,7 @@ public static class Program
         Population45Tests.Register(Add); // 0.45 (agent P): population limit per age and world option
         HeroLeader45Tests.Register(Add); // 0.45 (agent B): the hero as leader
         Ages45Tests.Register(Add); // 0.45 (agent A): seven ages without dead ends, save format
+        Cave45Tests.Register(Add); // 0.45 (agent C): cave levels by distance, more caves in bigger worlds
         OreMap45Tests.Register(Add); // 0.45 (agent Q): ore map, gold only where the clan explored
         TownTests.Register(Add); // faction towns
         SiegeTests.Register(Add); // 0.33: Stall, Reiter, Rammbock, unlocks, warbands

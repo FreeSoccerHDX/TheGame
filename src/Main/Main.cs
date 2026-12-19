@@ -1798,6 +1798,7 @@ public partial class Main : Node
         ("popcap45", TourPopCap45), // 0.45 population limit per age (TourPopCap45.cs)
         ("leader45", TourLeader45), // 0.45 the hero as leader: aura ring, Sammeln, Angriff, Halten (TourLeader45.cs)
         ("oremap45", TourOreMap45), // 0.45 ore map: gold only after exploring (TourOreMap45.cs)
+        ("caves45", TourCaves45), // 0.45 cave levels by distance: mouth, map, entry text, stronger monsters (TourCaves45.cs)
         ("pings42", TourPings42), // 0.42 signals: key Q, wheel, markers, edge arrows, map, minimap, chat, 8 s, spam, clan only (TourPings42.cs)
         ("warn44", TourWarn44), ("digits44", TourDigits44), // 0.44 warning column: line, history, jump; number keys in three situations (TourWarn44.cs)
         ("cavegate42", TourCaveGate42), // 0.42 into and out of a cave by standing in the mouth or exit; the mouse in first person after an event (TourPings42.cs)

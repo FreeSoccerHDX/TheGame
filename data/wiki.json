@@ -302,7 +302,7 @@
       "aliases": ["Höhle", "Höhleneingang", "Höhlentroll"],
       "image": "cave.png",
       "caption": "In einer Höhle (Ich-Perspektive)",
-      "text": "Jede Welt hat mehrere Höhleneingänge (Karte: Ebene „Höhlen“). {key:command} auf den Eingang führt hinein, drinnen siehst du in der Ich-Perspektive: {key:move} läuft, {key:select} schlägt und benutzt.\n\nAm Ende wartet der Höhlentroll. Seine Angriffe kündigen sich am Boden an – rechtzeitig ausweichen! Die Truhe danach enthält Erz, Gold, Kristalle und manchmal eine Rune.",
+      "text": "Jede Welt hat mehrere Höhleneingänge (Karte: Ebene „Höhlen“), große Welten mehr. Je weiter vom Start, desto höher die Stufe: stärkere und mehr Gegner, bessere Beute. Die Höhle am Start ist immer Stufe 1. {key:command} auf den Eingang führt hinein, drinnen siehst du in der Ich-Perspektive: {key:move} läuft, {key:select} schlägt und benutzt.\n\nAm Ende wartet der Höhlentroll. Seine Angriffe kündigen sich am Boden an – rechtzeitig ausweichen! Die Truhe danach enthält Erz, Gold, Kristalle und manchmal eine Rune.",
       "see": ["wiki.runes"],
     },
     {

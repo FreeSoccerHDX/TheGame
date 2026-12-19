@@ -148,7 +148,7 @@ public partial class CaveView : Node3D
         StaticBatch.Bake(arch); // 0.31: boulders and torch sticks as one mesh per look (StaticBatch.cs)
         var label = new Label3D
         {
-            Text = CaveRules.Label(s.Id, _session?.Caves?.Get(s.Id)),
+            Text = CaveRules.Label(s, _session?.Caves?.Get(s.Id)),
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             FontSize = 48, PixelSize = 0.01f, OutlineSize = 10, Position = new Vector3(0f, 5.2f, 0f),
             Modulate = new Color(1f, 0.92f, 0.75f),
@@ -160,7 +160,7 @@ public partial class CaveView : Node3D
     void OnState(CaveState state)
     {
         if (state == null) return;
-        if (_mouths.TryGetValue(state.Id, out var m)) m.Label.Text = CaveRules.Label(state.Id, state);
+        if (_mouths.TryGetValue(state.Id, out var m)) m.Label.Text = CaveRules.Label(_caves?.Get(state.Id), state);
         if (state.Id == _insideSite) UpdateChest();
     }
 

@@ -53,6 +53,8 @@ public sealed class WorldSession
     public WaypointStore Waypoints { get; set; }
     /// <summary>0.39: marked trees and rocks of every clan (authority side only; entities/clearmarks.json). Null on a client.</summary>
     public ClearMarkStore ClearMarks { get; set; }
+    /// <summary>0.45: the explored chunks of every clan (authority side only; entities/oremap.json). Null on a client.</summary>
+    public OreExplored OreExplored { get; set; }
     /// <summary>0.40: boats (the authority's store on a host, entities/boats.json; the mirror's on a client).</summary>
     public BoatStore Boats { get; set; } = new();
     /// <summary>Hunger and thirst are on in this world (0.11 world setting).</summary>
