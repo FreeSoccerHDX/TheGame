@@ -59,6 +59,8 @@ public sealed class EnemyKindDef
     public List<EnemyLoot> Loot { get; set; } = new();
     /// <summary>0.33: shooting range in metres (0 = melee): bandit archers shoot arrows from afar.</summary>
     public float Range { get; set; }
+    /// <summary>0.45: so much of a soldier's armour does not count against its hits (crossbowmen).</summary>
+    public float ArmourPierce { get; set; }
     /// <summary>0.33: a siege engine (the bandits' Rammbock): only attacks buildings, never heroes or units.</summary>
     public bool Siege { get; set; }
     /// <summary>0.33: damage of one blow on a building (0 = its Damage).</summary>

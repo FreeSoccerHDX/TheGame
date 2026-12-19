@@ -56,6 +56,11 @@ public partial class Main
         _workplaceHooked = true;
         var w = _hud.Storage.Workplace;
         w.HeroWorkId = () => _world?.Player?.HeroWorkId ?? 0;
+        TroopWindow.RepairPressed = id => // 0.45: "Selbst reparieren" in the window of the Burg
+        {
+            var t = _session?.Buildings?.Get(id);
+            if (t != null && _state == State.Playing && DefenseRules.NeedsRepair(t)) StartHeroBuild(t);
+        };
         _hud.Storage.Tower.RepairPressed += id => // 0.31: "Selbst reparieren" in the watchtower window
         {
             var t = _session?.Buildings?.Get(id);

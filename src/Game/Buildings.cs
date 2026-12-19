@@ -112,6 +112,8 @@ public sealed class BuildingDef
     public MineDef Mine { get; set; }
     /// <summary>0.14: hit points (0 = from the footprint, DefenseRules.MaxHealth).</summary>
     public float Health { get; set; }
+    /// <summary>0.45: most buildings of this type a clan may have (0 = no limit; CastleRules.LimitProblem).</summary>
+    public int MaxPerClan { get; set; }
     /// <summary>0.14: wall, gate or tower (src/Game/Defense.cs); null = no defence building.</summary>
     public DefenseDef Defense { get; set; }
     /// <summary>0.37: path, wall walk, stone stairs, ramp or levelling tool (src/Game/Ways.cs); null = none.</summary>

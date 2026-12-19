@@ -30,6 +30,8 @@ public partial class TowerSection : PanelContainer
     /// <summary>"Selbst reparieren" was pressed for the tower (Main starts the hero's repair work).</summary>
     public event Action<long> RepairPressed;
 
+    readonly Label _heading = CraftingStyle.Text("Wachturm", 13, UiTheme.AccentHover, bold: true);
+
     public TowerSection()
     {
         Name = "Tower";
@@ -39,7 +41,7 @@ public partial class TowerSection : PanelContainer
         var col = UiTheme.VBox(6);
         col.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(col);
-        col.AddChild(CraftingStyle.Text("Wachturm", 13, UiTheme.AccentHover, bold: true));
+        col.AddChild(_heading);
         _stats = CraftingStyle.Text("", 14, UiTheme.Text);
         _stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _stats.CustomMinimumSize = new Vector2(280, 0);
@@ -135,9 +137,10 @@ public partial class TowerSection : PanelContainer
         Visible = b != null && b.Construction == null && DefenseRules.IsTower(def);
         _buildingId = Visible ? b.Id : 0;
         if (!Visible) return;
+        _heading.Text = CastleRules.IsCastle(def) ? "Verteidigung" : "Wachturm"; // 0.45
         var d = def.Defense;
         int slots = UpgradeRules.WorkerSlots(b, def), crew = TowerRules.CrewSlots(b, def);
-        _stats.Text = $"Stufe {UpgradeRules.Level(b)}: Reichweite {TowerRules.Range(b, d):0} m · {TowerRules.Damage(b, d):0.#} Schaden je Pfeil · ein Pfeil je {d.Seconds:0.#} s und Schütze";
+        _stats.Text = $"{(UpgradeRules.CanUpgrade(def) ? $"Stufe {UpgradeRules.Level(b)}: " : "")}Reichweite {TowerRules.Range(b, d):0} m · {TowerRules.Damage(b, d):0.#} Schaden je Pfeil · ein Pfeil je {d.Seconds:0.#} s und Schütze";
         _stats.TooltipText = "Forschung (Kaserne) und Nebel ändern Reichweite und Schaden noch.\nBei Alarm steigen freie Bogenschützen in der Nähe auf alle Plätze.\nNur Bogenschützen besetzen Türme – Arbeiter haben keinen Bogen.";
 
         // Archers employed here (up or on the way).

@@ -25,6 +25,8 @@ public sealed partial class GameAuthority
         public Action<Unit> HitUnit;
         public Action<Player> HitHero;
         public Action<Building> HitBuilding;
+        /// <summary>0.45: a stone: it lands at its aim point whatever is there (GameAuthority.Siege45.cs).</summary>
+        public Action Land;
     }
 
     readonly List<Projectile> _projectiles = new();
@@ -113,6 +115,11 @@ public sealed partial class GameAuthority
                 hit = true;
                 a.HitHero?.Invoke(p);
             }
+        }
+        else if (a.Land != null)
+        {
+            hit = true;
+            a.Land();
         }
         else if (a.Building != 0 && Buildings?.Get(a.Building) is { } b)
         {

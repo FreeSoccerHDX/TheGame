@@ -139,6 +139,7 @@ public static class Program
         OreMap45Tests.Register(Add); // 0.45 (agent Q): ore map, gold only where the clan explored
         TownTests.Register(Add); // faction towns
         SiegeTests.Register(Add); // 0.33: Stall, Reiter, Rammbock, unlocks, warbands
+        Castle45Tests.Register(Add); // 0.45: Armbrustschützen, Ritter, Katapult, Burg
         ConquestTests.Register(Add); // 0.34: camp and settlement sieges, surrender, tribute
         ChatCommandTests.Register(Add); // 0.31: permissions, command registry, completion, /hilfe pages, rich chat
         WallTests.Register(Add); // 0.31: wall joints, the hero's line building, stone defence, upgrade costs by age, ramp site

@@ -209,6 +209,9 @@ public partial class BuildingView
                 ArrowsSeen++;
                 ShootTroopArrow(ta);
                 break;
+            case StoneThrowEvent stone: // 0.45 Katapult (StoneView.cs)
+                ThrowStone(stone);
+                break;
             case BuildingHitEvent h:
                 BuildingHitsSeen++;
                 var at = new Vector3((float)(h.X - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, h.X, h.Z), 0f) + 1.0f, (float)(h.Z - _view.OriginZ));
@@ -265,6 +268,7 @@ public partial class BuildingView
 
     void AnimateArrows(float dt)
     {
+        AnimateStones(dt); // 0.45
         for (int i = _arrows.Count - 1; i >= 0; i--)
         {
             var a = _arrows[i];

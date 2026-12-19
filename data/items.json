@@ -567,6 +567,23 @@
       "attackSeconds": 1.4,
       "reach": 14
     },
+    // 0.45: gear of the Waffenschmiede for the troops only (the hero carries neither).
+    {
+      "id": "item.crossbow",
+      "name": "Armbrust",
+      "description": "Ein kurzer Stahlbogen auf einem Holzschaft. Damit bildet der Schießstand Armbrustschützen aus.",
+      "category": "tool",
+      "stackSize": 5,
+      "icon": "crossbow.png"
+    },
+    {
+      "id": "item.plate_armour",
+      "name": "Plattenrüstung",
+      "description": "Geschmiedete Platten für Brust, Arme und Beine. Die Burg rüstet damit Ritter aus.",
+      "category": "tool",
+      "stackSize": 5,
+      "icon": "plate_armour.png"
+    },
     {
       "id": "item.arrows",
       "name": "Pfeile",

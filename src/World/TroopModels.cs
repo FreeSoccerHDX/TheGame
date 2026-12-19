@@ -17,13 +17,14 @@ public static class TroopModels
 {
     /// <summary>True for a player troop kind drawn with its own model instead of a gnome (Reiter, Rammbock).</summary>
     /// 0.44: by the kind's model key in data/troops.json (TroopDef.Model).
-    public static bool OwnModel(string kind) => MilitaryRules.Get(kind)?.Model is TroopDatabase.ModelRider or TroopDatabase.ModelRam;
+    public static bool OwnModel(string kind) => MilitaryRules.Get(kind)?.Model is TroopDatabase.ModelRider or TroopDatabase.ModelRam or TroopDatabase.ModelCatapult;
 
     /// <summary>Model of a 0.33 kind, or null.</summary>
     public static EnemyModel For(string kind) => MilitaryRules.Get(kind)?.Model switch
     {
         TroopDatabase.ModelRider => new RiderModel(),
         TroopDatabase.ModelRam => new RamModel(),
+        TroopDatabase.ModelCatapult => new CatapultModel(), // 0.45
         _ => ForEnemy(kind),
     };
 
@@ -31,6 +32,7 @@ public static class TroopModels
     {
         WarbandRules.BanditRam => new RamModel(),
         WarbandRules.BanditWarrior or TownRules.GuardSpear => new WarbandFighterModel(archer: false),
+        WarbandRules.BanditCrossbow => new WarbandFighterModel(archer: true, crossbow: true), // 0.45
         WarbandRules.BanditArcher or TownRules.GuardBow => new WarbandFighterModel(archer: true),
         _ => null,
     };
@@ -41,7 +43,7 @@ public static class TroopModels
         if (m is not TroopModelBase t || u == null) return;
         t.SetTeam(u.Team);
         t.SetSelected(selected, time);
-        if (!CombatRules.IsHostile(u)) t.AutoSwing(dt, u.Activity == UnitActivity.Work, MilitaryRules.Get(u.Kind)?.AttackSeconds ?? 1.4f);
+        if (!CombatRules.IsHostile(u) && m is not CatapultModel /* 0.45: throws with its UnitStrikeEvent */) t.AutoSwing(dt, u.Activity == UnitActivity.Work, MilitaryRules.Get(u.Kind)?.AttackSeconds ?? 1.4f);
     }
 }
 
@@ -306,7 +308,7 @@ public partial class RamModel : TroopModelBase
 /// <summary>A warband fighter of the bandits: a red tabard; the warrior with iron cap, sword and round shield, the archer with hood, bow and quiver.</summary>
 public partial class WarbandFighterModel : TroopModelBase
 {
-    readonly bool _archer;
+    readonly bool _archer, _crossbow;
     static readonly Color Pants = new(0.28f, 0.25f, 0.2f), Boots = new(0.18f, 0.12f, 0.08f), Skin = new(0.78f, 0.58f, 0.45f),
         Leather = new(0.4f, 0.27f, 0.15f), Iron = new(0.55f, 0.57f, 0.6f), Wood = new(0.5f, 0.34f, 0.2f), Hood = new(0.2f, 0.24f, 0.17f),
         Str = new(0.92f, 0.9f, 0.84f);
@@ -314,7 +316,7 @@ public partial class WarbandFighterModel : TroopModelBase
     Node3D _torso, _armR, _armL;
     readonly Node3D[] _legs = new Node3D[2];
 
-    public WarbandFighterModel(bool archer) => _archer = archer;
+    public WarbandFighterModel(bool archer, bool crossbow = false) => (_archer, _crossbow) = (archer, crossbow);
 
     public override float ImpactPhase => _archer ? 0.62f : 0.52f;
     public override float Height => 1.8f;
@@ -351,7 +353,14 @@ public partial class WarbandFighterModel : TroopModelBase
         Part(_armL, new CapsuleMesh { Radius = 0.06f, Height = 0.6f, RadialSegments = 8, Rings = 2 }, Leather, 0f, -0.28f, 0f);
         _armR = Pivot(_torso, 0.24f, 0.55f, 0f);
         Part(_armR, new CapsuleMesh { Radius = 0.06f, Height = 0.6f, RadialSegments = 8, Rings = 2 }, Leather, 0f, -0.28f, 0f);
-        if (_archer)
+        if (_crossbow)
+        {
+            // 0.45: the stock along the forearm, the steel bow across its end.
+            Part(_armL, new BoxMesh { Size = new Vector3(0.05f, 0.6f, 0.06f) }, Wood, 0f, -0.62f, -0.06f);
+            Part(_armL, new BoxMesh { Size = new Vector3(0.62f, 0.035f, 0.05f) }, Iron, 0f, -0.86f, -0.08f);
+            Part(_armL, new BoxMesh { Size = new Vector3(0.56f, 0.01f, 0.01f) }, Str, 0f, -0.74f, -0.09f);
+        }
+        else if (_archer)
         {
             // Bow in the left hand (string towards the body).
             Part(_armL, new CylinderMesh { TopRadius = 0.018f, BottomRadius = 0.018f, Height = 1.0f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.58f, -0.12f, rotation: new Vector3(0f, 0f, 0f));

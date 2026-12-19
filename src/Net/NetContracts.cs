@@ -520,6 +520,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(CommandListEvent), "commands")] // 0.31 command registry and permissions (GameAuthority.Commands.cs)
 [JsonDerivedType(typeof(TeamsEvent), "teams")] // 0.19 player factions and diplomacy
 [JsonDerivedType(typeof(InterestEvent), "interest")] // 0.20 interest management (NetInterest.cs)
+[JsonDerivedType(typeof(StoneThrowEvent), "stone-throw")] // 0.45 Katapult
 [JsonDerivedType(typeof(TroopArrowEvent), "troop-arrow")] // 0.30 military
 [JsonDerivedType(typeof(WaypointsEvent), "waypoints")] // 0.32 map waypoints
 [JsonDerivedType(typeof(UnitStrikeEvent), "unit-strike")] // 0.32 combat timing: an enemy starts an attack
@@ -902,6 +903,8 @@ public sealed record TrainTroopsCommand(long BuildingId, string Kind, int Count)
 public sealed record TroopCommand(List<long> Units, string Op, double X = 0, double Z = 0, long Target = 0, int Value = 0, List<double> Points = null) : GameCommand;
 /// <summary>Tests only (AllowDebugCommands): Op "spawn" (Count soldiers of Kind at (X, Z) for the sender's team), "advance" (Value seconds of training at Building), "upkeep" (pay now), "xp" (Value experience to the unit Building), "clear" (remove the team's soldiers and queues), "building" (a finished troop building Kind at (X, Z)), 0.34 "tower" (a finished watchtower, Kind = its def or null, at (X, Z)).</summary>
 public sealed record DebugTroopsCommand(string Op, string Kind = null, double X = 0, double Z = 0, int Count = 0, long Building = 0, double Value = 0) : GameCommand;
+/// <summary>0.45: a Katapult threw a stone that lands at (ToX, ToZ) after Flight seconds (to the players near either end; the authority applies the damage then).</summary>
+public sealed record StoneThrowEvent(long Unit, double FromX, double FromZ, double ToX, double ToZ, double Flight) : GameEvent;
 /// <summary>An archer shot an arrow from (FromX, FromZ) at a unit (to the players near it; the damage is applied at once like a tower's).</summary>
 public sealed record TroopArrowEvent(long Unit, long Target, double FromX, double FromZ, double ToX, double ToZ) : GameEvent;
 

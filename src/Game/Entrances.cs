@@ -23,7 +23,7 @@ public static class EntranceRules
     /// </summary>
     public static bool HasEntrance(BuildingDef def)
     {
-        if (def == null || def.Defense != null || def.Role != null || def.StepHeight > 0 || def.PowerRange > 0) return false;
+        if (def == null || def.Defense != null && !CastleRules.IsCastle(def) /* 0.45: knights come out of the Burg's gate */ || def.Role != null || def.StepHeight > 0 || def.PowerRange > 0) return false;
         return def.Population > 0 || def.DropOff || def.WorkerSlots > 0 || def.Trains != null || def.Inputs != null
             || def.Mine != null || def.Id == "building.school"
             || def.Id == ForestryRules.WoodcutterHut // 0.38: the Holzfällerhütte got a door (WoodcutterModels)

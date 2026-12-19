@@ -173,6 +173,14 @@ public partial class WorkerModel : Node3D
                 Part(root, new CylinderMesh { TopRadius = 0.015f, BottomRadius = 0.017f, Height = 1.1f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.1f, 0.1f, rotation: new Vector3(1.25f, 0f, 0f));
                 Part(root, new CylinderMesh { TopRadius = 0.0f, BottomRadius = 0.035f, Height = 0.14f, RadialSegments = 6, Rings = 1 }, Metal, 0f, 0.07f, 0.64f, rotation: new Vector3(1.25f, 0f, 0f));
                 break;
+            case "crossbow": // 0.45 Armbrustschütze (stock along the aim, the steel bow across its front end)
+                Part(root, new BoxMesh { Size = new Vector3(0.045f, 0.06f, 0.5f) }, Wood, 0f, -0.05f, 0.12f);
+                Part(root, new BoxMesh { Size = new Vector3(0.04f, 0.1f, 0.12f) }, Wood, 0f, -0.08f, -0.15f);
+                foreach (float cx in new[] { -1f, 1f })
+                    Part(root, new BoxMesh { Size = new Vector3(0.27f, 0.03f, 0.04f) }, Metal, cx * 0.13f, -0.03f, 0.31f, rotation: new Vector3(0f, cx * 0.3f, 0f));
+                Part(root, new BoxMesh { Size = new Vector3(0.5f, 0.008f, 0.008f) }, Rope, 0f, -0.015f, 0.24f);
+                Part(root, new BoxMesh { Size = new Vector3(0.014f, 0.014f, 0.3f) }, Metal, 0f, -0.01f, 0.2f); // the bolt
+                break;
             case "bow": // 0.30 military: Bogenschütze (upright bow with its string, quiver on the back is the load)
                 Part(root, new CylinderMesh { TopRadius = 0.018f, BottomRadius = 0.018f, Height = 0.12f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.05f, 0.08f);
                 Part(root, new CylinderMesh { TopRadius = 0.01f, BottomRadius = 0.016f, Height = 0.3f, RadialSegments = 6, Rings = 1 }, Wood, 0f, 0.13f, 0.05f, rotation: new Vector3(-0.35f, 0f, 0f));
@@ -322,7 +330,7 @@ public partial class WorkerModel : Node3D
 
         // Swing keys of the right arm (X: + = forward/up) and the wrist: ready, wind-up, hit, back.
         float armR, wrist, lean, armL = 0f, armLz = 0f;
-        bool bow = _tool == "bow", spear = _tool == "spear";
+        bool bow = _tool is "bow" or "crossbow", spear = _tool == "spear";
         float push = 0f;
         if (bow) BowDraw(_workPhase, out armR, out armL, out armLz, out wrist, out lean); // 0.33: archers draw and loose
         else if (spear) Thrust(_workPhase, out armR, out wrist, out lean, out push); // 0.36: Speerträger thrust

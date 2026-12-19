@@ -358,6 +358,41 @@
       "unlocks": [ "troop.ram" ],
     },
     {
+      "id": "tech.troop_catapult", // 0.45
+      "name": "Wurfmaschinen",
+      "description": "Ein Wurfarm unter Spannung: die Kaserne baut Katapulte, die Gebäude aus großer Entfernung mit Steinen treffen.",
+      "area": "combat",
+      "age": "age.castle",
+      "building": "building.war_academy",
+      "icon": "tech_catapult.png",
+      "requires": [ "tech.troop_ram" ],
+      "cost": [
+        { "item": "item.wood", "amount": 150 },
+        { "item": "item.stone", "amount": 250 },
+        { "item": "item.planks", "amount": 120 },
+        { "item": "item.iron_bar", "amount": 14 },
+      ],
+      "seconds": 90,
+      "unlocks": [ "troop.catapult" ],
+    },
+    {
+      "id": "tech.troop_knight", // 0.45
+      "name": "Rittertum",
+      "description": "Plattenrüstungen aus der Waffenschmiede: die Burg bildet schwer gepanzerte Ritter aus.",
+      "area": "combat",
+      "age": "age.castle",
+      "building": "building.war_academy",
+      "icon": "tech_knight.png",
+      "cost": [
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 200 },
+        { "item": "item.planks", "amount": 80 },
+        { "item": "item.iron_bar", "amount": 15 },
+      ],
+      "seconds": 80,
+      "unlocks": [ "troop.knight" ],
+    },
+    {
       "id": "tech.troop_cavalry",
       "name": "Reiterei",
       "description": "Gezähmte Pferde, Sättel und Zaumzeug: der Stall bildet Reiter aus.",
@@ -489,7 +524,7 @@
     {
       "id": "tech.crossbows",
       "name": "Armbrüste",
-      "description": "Gespannte Armbrüste auf den Wachtürmen: jeder Treffer richtet mehr Schaden an.",
+      "description": "Der Schießstand bildet Armbrustschützen aus, der Waffenschmied fertigt Armbrüste. Auch die Schützen auf den Türmen treffen härter.",
       "area": "combat",
       "age": "age.iron",
       "building": "building.war_academy",
@@ -503,6 +538,7 @@
       ],
       "seconds": 60,
       "effects": [ { "modifier": "tower.damage", "value": 30 } ],
+      "unlocks": [ "troop.crossbow" ],
     },
     {
       "id": "tech.stone_walls",

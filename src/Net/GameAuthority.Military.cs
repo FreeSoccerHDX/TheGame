@@ -59,6 +59,11 @@ public sealed partial class GameAuthority
         /// <summary>0.34: a fleeing soldier (stance Fliehen): seconds of running left.</summary>
         public bool Fleeing;
         public double FleeLeft;
+        /// <summary>0.45: a Katapult drives to this spot to throw at SpotFor; how many spots it tried.</summary>
+        public double SpotX, SpotZ;
+        public long SpotFor;
+        public int SpotTry;
+        public bool HasSpot;
         /// <summary>0.34: patrol points in a row it could not reach (all of them: it stops).</summary>
         public int PatrolFails;
     }
@@ -598,8 +603,8 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>HurtUnit hook: armour of a soldier (research "troop.armour", Elite +1).</summary>
-    float TroopDamageTaken(Unit u, float amount) =>
-        MilitaryRules.IsSoldier(u) ? MilitaryRules.DamageTaken(amount, MilitaryRules.ArmourOf(u, Modifier(u.Team, MilitaryRules.KeyArmour) + LeaderArmour(u))) * (float)LeaderTaken(u) : amount; // 0.45: the leader (GameAuthority.HeroLeader45.cs)
+    float TroopDamageTaken(Unit u, float amount, long byUnit = 0) =>
+        MilitaryRules.IsSoldier(u) ? MilitaryRules.DamageTaken(amount, MilitaryRules.ArmourOf(u, Modifier(u.Team, MilitaryRules.KeyArmour) + LeaderArmour(u)) - MilitaryRules.PierceOf(Units.Get(byUnit)) /* 0.45: crossbows */) * (float)LeaderTaken(u) : amount; // 0.45: the leader (GameAuthority.HeroLeader45.cs)
 
     /// <summary>HurtUnit hook: a hurt soldier turns on its attacker (unless it fights already); 0.34: by stance – Fliehen runs away, Standhaft does nothing.</summary>
     void OnTroopHurt(Unit u, Unit attacker)
@@ -639,6 +644,7 @@ public sealed partial class GameAuthority
             u.Activity = UnitActivity.Idle;
             return;
         }
+        if (CatapultRules.IsCatapult(def) && CatapultStep(u, b, s, def, dt)) return; // 0.45: the Katapult throws from afar (GameAuthority.Siege45.cs)
         if (u.Order == UnitOrder.Build && ConquestRules.IsSiegeTarget(u.Target) && ConquestStep(u, b, s, def, dt)) return; // 0.34: camps and settlements (GameAuthority.Conquest.cs)
         if (def.Siege && RamStep(u, b, s, def, dt)) return; // 0.33: the Rammbock attacks only buildings (GameAuthority.Warbands.cs)
         if (u.Order == UnitOrder.Work)

@@ -12,7 +12,7 @@ public static class HeroAttackRules
     public const string TextPvpOff = "PvP ist aus – Helden können nicht angegriffen werden";
     public const string TextOwnHero = "Das ist kein fremder Held";
     public const string TextHeroOut = "Dieser Held kann gerade nicht angegriffen werden";
-    public const string TextNoFighter = "Rammböcke greifen keine Helden an";
+    public const string TextNoFighter = "Belagerungsgeräte greifen keine Helden an";
 
     /// <summary>
     /// Null if soldiers of <paramref name="ownTeam"/> may be ordered against a hero of <paramref name="heroTeam"/>, else the

@@ -50,6 +50,7 @@ public static class DisplayTexts
         ["building.barracks"] = "In der Kaserne",
         ["building.archery_range"] = "Im Schießstand",
         ["building.stable"] = "Im Stall",
+        ["building.castle"] = "In der Burg",
         ["building.laboratory"] = "Im Labor",
         ["building.toolmaker"] = "Beim Werkzeugmacher",
         ["building.sawmill"] = "Im Sägewerk",

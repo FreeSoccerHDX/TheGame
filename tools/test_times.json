@@ -180,7 +180,8 @@
         "oremap45": 15,
         "handcart45": 40,
         "leader45": 11.5,
-        "caves45": 14.3
+        "caves45": 14.3,
+        "castle45": 60
     },
     "mp": {
         "academy": 50,
@@ -299,7 +300,8 @@
         "workorders": 35,
         "oremap45": 90,
         "handcart45": 70,
-        "leader45": 60
+        "leader45": 60,
+        "castle45": 70
     },
     "mpDefault": 20,
     "tourDefault": 20

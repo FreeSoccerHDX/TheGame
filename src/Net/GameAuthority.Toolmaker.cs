@@ -71,6 +71,7 @@ public sealed partial class GameAuthority
     /// <summary>How many of a product the village has above what it wants (WeaponRules.Pick): the smith up to StockCap, the toolmaker on demand.</summary>
     int ShopOver(Building b, SmithProduct p, int reserve = ToolMakingRules.Reserve)
     {
+        if (!WeaponRules.Unlocked(p, Tech?.Of(VillageRules.TeamOf(b)))) return 0; // 0.45: crossbows and plate armour wait for their research
         if (b.Def != ToolMakingRules.Toolmaker) return (Village?.Count(VillageRules.TeamOf(b), p.Item) ?? 0) + StoredCount(b, p.Item) - WeaponRules.StockCap;
         if (CartRules.IsCart(p.Item)) return CartsOver(VillageRules.TeamOf(b), reserve == ToolMakingRules.Reserve); // 0.45 (GameAuthority.Carts45.cs)
         string cls = ItemDatabase.Get(p.Item)?.ToolClass;

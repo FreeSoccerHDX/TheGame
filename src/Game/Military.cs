@@ -59,6 +59,13 @@ public sealed class TroopDef
     public bool Siege { get; init; }
     /// <summary>0.33: damage of one blow on a building (siege engines).</summary>
     public float BuildingDamage { get; init; }
+    /// <summary>0.45: so much of the target's armour does not count against its hits (Armbrustschütze).</summary>
+    public float ArmourPierce { get; init; }
+    /// <summary>0.45: cannot hit closer than this (m; Katapult).</summary>
+    public float MinRange { get; init; }
+    /// <summary>0.45: damage of a catapult's stone to enemy units within <see cref="SplashRadius"/> (m) of where it lands.</summary>
+    public float SplashDamage { get; init; }
+    public float SplashRadius { get; init; }
     /// <summary>0.44: age the team needs at least to train it (ages.json id; null = any).</summary>
     public string Age { get; init; }
     /// <summary>0.44: look of the kind (TroopDatabase.ModelGnome, ModelRider, ModelRam).</summary>
@@ -115,6 +122,9 @@ public static class MilitaryRules
     public const string Barracks = "building.barracks", ArcheryRange = "building.archery_range";
     /// <summary>0.33 (roadmap stage 54): the Reiter (Stall) and the Rammbock (Kaserne).</summary>
     public const string Cavalry = "troop.cavalry", Ram = "troop.ram", Stable = "building.stable";
+    /// <summary>0.45: Armbrustschütze (Schießstand), Ritter (Burg) and Katapult (Kaserne); src/Game/Siege45.cs.</summary>
+    public const string Crossbow = "troop.crossbow", Knight = "troop.knight", Catapult = "troop.catapult";
+    public const string TechCrossbow = "tech.crossbows", TechKnight = "tech.troop_knight", TechCatapult = "tech.troop_catapult";
     /// <summary>0.33: techs that unlock the troop kinds (each researched at the building that trains the kind).</summary>
     public const string TechSpearman = "tech.troop_spearman", TechArcher = "tech.troop_archer", TechCavalry = "tech.troop_cavalry", TechRam = "tech.troop_ram";
     /// <summary>0.33: a Reiter that ran at least this far (m) since its last blow charges (ChargeBonus).</summary>
@@ -156,7 +166,7 @@ public static class MilitaryRules
     public const string TextNotYourTroops = "Diese Truppen gehören einer anderen Fraktion";
     public const string TextRallySet = "Sammelpunkt gesetzt";
     public const string TextPvpOff = "Diese Einheit ist kein Gegner";
-    public const string TextNoSiegeTarget = "Der Rammbock greift nur Gebäude von Gegnern an (Krieg und PvP)";
+    public const string TextNoSiegeTarget = "Belagerungsgeräte greifen nur Gebäude von Gegnern an (Krieg und PvP)";
 
     /// <summary>Every troop kind in window order (0.44: data/troops.json).</summary>
     public static IReadOnlyList<TroopDef> Kinds => TroopDatabase.All;
@@ -264,6 +274,10 @@ public static class MilitaryRules
         return Math.Max(0f, def.Armour + (float)researchArmour + (RankOf(u.Xp) >= RankXp.Length - 1 ? 1f : 0f));
     }
 
+    /// <summary>0.45: how much armour the hits of this unit ignore (Armbrustschütze; enemies: EnemyKindDef.ArmourPierce).</summary>
+    public static float PierceOf(Unit attacker) =>
+        attacker == null ? 0f : Get(attacker.Kind)?.ArmourPierce ?? EnemyDatabase.Get(attacker.Kind)?.ArmourPierce ?? 0f;
+
     /// <summary>Damage a soldier takes from a hit of <paramref name="amount"/> with this armour.</summary>
     public static float DamageTaken(float amount, float armour) => amount <= 0 ? 0f : Math.Max(Math.Min(amount, MinDamage), amount - Math.Max(0f, armour));
 
@@ -316,9 +330,9 @@ public static class MilitaryRules
     /// <summary>0.34: idle archers this close (m) come when a tower calls for its crew.</summary>
     public const double GarrisonCallRange = 80;
 
-    public const string TextArchersOnly = "Nur Bogenschützen können einen Turm besetzen";
+    public const string TextArchersOnly = "Nur Bogen- und Armbrustschützen können einen Turm besetzen";
     public const string TextTowerFull = "Der Turm ist schon voll besetzt";
-    public const string TextNoArcherNear = "Kein freier Bogenschütze in der Nähe – bilde welche am Schießstand aus";
+    public const string TextNoArcherNear = "Kein freier Schütze in der Nähe – bilde welche am Schießstand aus";
 
     /// <summary>0.34: the stance of a soldier (the old stance 2 "Stellung halten" of a save reads as Angreifen; unknown values too).</summary>
     public static TroopStance StanceOf(Unit u) => StanceOf(u?.Stance ?? 0);
@@ -366,7 +380,7 @@ public static class MilitaryRules
     public static string HoldTip => KeyText.Resolve("Stellung halten (Taste {key:troop_hold})\nDer Soldat verlässt seinen Platz nicht mehr:\nEr kämpft nur mit dem, was er von dort erreicht\n(Bogenschützen schießen so weit wie immer).\nNochmal {key:troop_hold} oder ein Klick hebt es auf.");
     public static string PatrolTip => KeyText.Resolve("Patrouille (Taste {key:troop_patrol})\nDanach mit {key:select} die Wegpunkte setzen,\n{key:command} oder Enter beendet die Eingabe.\nDie Soldaten laufen die Punkte im Kreis ab\nund kämpfen nach ihrer Haltung. Esc bricht ab.");
 
-    /// <summary>0.34: may this unit garrison a tower (only Bogenschützen – workers have no bow)?</summary>
+    /// <summary>0.34: may this unit garrison a tower (Bogenschützen, 0.45 Armbrustschützen – workers have no bow)?</summary>
     public static bool CanGarrison(Unit u) => u != null && Get(u.Kind) is { Ranged: true, Siege: false, Mounted: false };
 
     /// <summary>0.34: the patrol route of a soldier as points (null = none).</summary>
@@ -466,8 +480,11 @@ public static class MilitaryRules
         string s = def.Siege
             ? $"{def.Health:0} Leben · {def.BuildingDamage:0} Schaden an Gebäuden alle {def.AttackSeconds:0.0} s · Rüstung {def.Armour:0}"
             : $"{def.Health:0} Leben · {def.Damage:0} Schaden alle {def.AttackSeconds:0.0} s · Rüstung {def.Armour:0}";
-        if (def.Ranged) s += $" · Reichweite {def.Range:0} m";
+        if (def.MinRange > 0f) s += $" · Reichweite {def.MinRange:0} bis {def.Range:0} m"; // 0.45
+        else if (def.Ranged) s += $" · Reichweite {def.Range:0} m";
         else if (!def.Siege) s += $" · Angriffsreichweite {def.Reach:0.0#} m"; // 0.36: Speerträger reach farther
+        if (def.ArmourPierce > 0f) s += $" · durchschlägt {def.ArmourPierce:0} Rüstung"; // 0.45
+        if (def.SplashDamage > 0f) s += $" · {def.SplashDamage:0} Schaden an Gegnern am Einschlag";
         if (def.BeastBonus > 1f) s += $" · +{(def.BeastBonus - 1f) * 100:0} % gegen Wölfe";
         if (def.MountedBonus > 1f) s += $" · +{(def.MountedBonus - 1f) * 100:0} % gegen Reiter"; // 0.33
         if (def.ChargeBonus > 1f) s += $" · Anritt ×{def.ChargeBonus:0}";

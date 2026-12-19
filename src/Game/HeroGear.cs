@@ -17,6 +17,8 @@ namespace Gnomeworks.Game;
 public static class GearRules
 {
     public const int Weapon = 0, Axe = 1, Pickaxe = 2, Tool = 3, SlotCount = 4;
+    /// <summary>0.45: made by the Waffenschmiede for the troops only.</summary>
+    public const string Crossbow = "item.crossbow", PlateArmour = "item.plate_armour";
     public const string Sword = "item.sword", Bow = "item.bow", Arrows = "item.arrows", Spear = "item.spear";
     /// <summary>Shared with agent E (smelting): iron bars, needed for swords.</summary>
     public const string IronBar = "item.iron_bar";
@@ -71,7 +73,7 @@ public static class GearRules
     public static float Rank(ItemDef def) => def == null ? 0f : def.Damage > 0 ? def.Damage : def.ToolPower;
 
     /// <summary>Weapons the village stock takes and troops are trained with (Waffenschmiede, carriers).</summary>
-    public static bool IsVillageWeapon(string item) => item == Sword || item == Spear || item == Bow;
+    public static bool IsVillageWeapon(string item) => item == Sword || item == Spear || item == Bow || item == Crossbow || item == PlateArmour; // 0.45: the gear of Armbrustschützen and Ritter
 
     /// <summary>Compact line of all four slots for logs ("Waffe=item.sword Axt=item.stone_axe …").</summary>
     public static string LogText(Inventory inv)

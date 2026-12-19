@@ -289,6 +289,8 @@ public partial class Main
                 }
                 _authority.WeaponForged += OnForged;
                 _authority.ClearEnemies(); // 0.35: wolves left from earlier steps scared the smith away (he flees enemies)
+                // 0.45: the smith forges what the stockpile has least of; weapons left by an earlier step ("military") would change his choice.
+                foreach (var product in WeaponRules.Products) _authority.Village.Take(team, product.Item, _authority.Village.Count(team, product.Item));
                 _authority.InsertInto(smith, "item.wood", 6);
                 _authority.InsertInto(smith, "item.stone", 2);
                 _authority.SpawnWorker(team, sf.CenterX, sf.Z0 - 1.2);

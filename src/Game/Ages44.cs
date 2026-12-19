@@ -20,6 +20,8 @@ public sealed partial class AgeDef
     public double? Threat { get; set; }
     /// <summary>0.44: raids on a colony in this age bring archers (null = as the age before).</summary>
     public bool? RaidArchers { get; set; }
+    /// <summary>0.45: some of these archers carry crossbows (null = as the age before).</summary>
+    public bool? RaidCrossbows { get; set; }
     /// <summary>0.44: seconds per item a worker needs at the town centre (null = as the age before).</summary>
     public double? StoreSeconds { get; set; }
     /// <summary>0.44: materials of a building upgrade to level 2 of building types of this age (null = as the age before).</summary>
@@ -47,6 +49,9 @@ public static partial class AgeRules
 
     /// <summary>Do raids on a colony in this age bring archers?</summary>
     public static bool RaidArchers(int age) => Find(age, a => a.RaidArchers != null)?.RaidArchers ?? false;
+
+    /// <summary>0.45: do raids on a colony in this age bring crossbowmen?</summary>
+    public static bool RaidCrossbows(int age) => Find(age, a => a.RaidCrossbows != null)?.RaidCrossbows ?? false;
 
     /// <summary>Seconds per item a worker needs at the town centre in this age.</summary>
     public static double StoreSeconds(int age) => Find(age, a => a.StoreSeconds != null)?.StoreSeconds ?? DefaultStoreSeconds;
