@@ -276,6 +276,19 @@
       "duration": 6.0,
       "station": "workbench",
     },
+    // 0.45: the first use of cloth (Weberei)
+    {
+      "id": "recipe.cloth_vest",
+      "inputs": [
+        { "item": "item.cloth", "count": 6 },
+        { "item": "item.hide", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.cloth_vest", "count": 1 },
+      ],
+      "duration": 8.0,
+      "station": "workbench",
+    },
     {
       "id": "recipe.lucky_charm",
       "inputs": [

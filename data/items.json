@@ -54,6 +54,41 @@
       "workerStation": "building.toolmaker",
       "workerSeconds": 6
     },
+    // 0.45 (src/Game/Crafts45.cs): tools of the workshops (mill, sawmill, smelter …); made on demand by the Werkzeugmacher
+    {
+      "id": "item.stone_hammer",
+      "name": "Steinhammer",
+      "description": "Werkzeug für Betriebe wie Sägewerk und Schmelze. Die Arbeiter dort holen ihn sich aus dem Dorflager und arbeiten damit schneller.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "stone_hammer.png",
+      "toolClass": "hammer",
+      "toolPower": 1,
+      "durability": 150,
+      "workerCost": [
+        { "item": "item.wood", "amount": 2 },
+        { "item": "item.stone", "amount": 3 },
+      ],
+      "workerStation": "building.toolmaker",
+      "workerSeconds": 8
+    },
+    {
+      "id": "item.iron_hammer",
+      "name": "Eisenhammer",
+      "description": "Besseres Werkzeug für Betriebe: noch schnellere Arbeit, und er hält viel länger als ein Steinhammer.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "iron_hammer.png",
+      "toolClass": "hammer",
+      "toolPower": 2,
+      "durability": 400,
+      "workerCost": [
+        { "item": "item.wood", "amount": 2 },
+        { "item": "item.iron_bar", "amount": 1 },
+      ],
+      "workerStation": "building.toolmaker",
+      "workerSeconds": 12
+    },
     // 0.45 (src/Game/Carts45.cs): carriers take it from the stockpile; made on demand by the Werkzeugmacher (tech.handcart)
     {
       "id": "item.handcart",
@@ -213,7 +248,7 @@
     {
       "id": "item.stone_brick",
       "name": "Steinziegel",
-      "description": "Im Ofen gebrannter Ziegel aus Stein, ein festes Baumaterial für Mauern.",
+      "description": "Aus Stein gebrannter Ziegel, ein festes Baumaterial. Die Ziegelei brennt ihn für das Dorflager, der Ofen für dich.",
       "category": "resource",
       "stackSize": 50,
       "icon": "stone_brick.png"
@@ -279,10 +314,19 @@
     {
       "id": "item.wool",
       "name": "Wolle",
-      "description": "Geschorene Schafwolle. Später wird daraus Stoff.",
+      "description": "Geschorene Schafwolle. Die Weberei macht Tuch daraus.",
       "category": "resource",
       "stackSize": 50,
       "icon": "wool.png"
+    },
+    // 0.45 (src/Game/Crafts45.cs)
+    {
+      "id": "item.cloth",
+      "name": "Tuch",
+      "description": "Fester Wollstoff aus der Weberei. An der Werkbank wird daraus ein Tuchwams.",
+      "category": "resource",
+      "stackSize": 50,
+      "icon": "cloth.png"
     },
     // 0.14 combat (data/enemies.json): weapons have "damage" (per hit), "attackSeconds" (per swing) and
     // "reach" (metres beyond the figure); toolClass names the model in the hand ("club", "spear").
@@ -521,6 +565,14 @@
       "category": "equipment",
       "stackSize": 1,
       "icon": "hide_vest.png",
+    },
+    {
+      "id": "item.cloth_vest",
+      "name": "Tuchwams",
+      "description": "Ein dick gefüttertes, gestepptes Wams aus Wolltuch. Schützt besser als Fell.",
+      "category": "equipment",
+      "stackSize": 1,
+      "icon": "cloth_vest.png",
     },
     {
       "id": "item.wolf_tooth_amulet",

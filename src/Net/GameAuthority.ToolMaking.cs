@@ -53,7 +53,7 @@ public sealed partial class GameAuthority
     {
         station = null;
         var list = ToolDefs(toolClass);
-        if (list == null || Village == null) return null;
+        if (list == null || Village == null || toolClass == ShopToolRules.Class) return null; // 0.45: hammers come from the Werkzeugmacher only
         foreach (var def in list)
         {
             if (!ToolMakingRules.Affordable(def, item => Village.Count(u.Team, item))) continue;

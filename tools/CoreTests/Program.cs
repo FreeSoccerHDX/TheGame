@@ -175,6 +175,7 @@ public static class Program
         FixedTickTests.Register(Add); // 0.37: fixed-step simulation, ticks on events, timings in ticks
         Area38Tests.Register(Add); // 0.38: work area radius (levels, centre clamp, saved), saplings only on even ground
         Smith38Tests.Register(Add); // 0.38: clickable Holzfällerhütte (door), the smith works inside the Waffenschmiede
+        Crafts45Tests.Register(Add); // 0.45: Ziegelei, Weberei, tools in workshops
         Smelt39Tests.Register(Add); // 0.39: Schmelze and Köhlerei (fuel order, wood reserve)
         FacingTests.Register(Add); // workers look at what they work on
         DoorRulesTests.Register(Add); // towers turn their door, no door is shut in

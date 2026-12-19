@@ -100,6 +100,7 @@ public partial class PowerView : Node3D
                 if (b.Power > 0.5f && ModelOf(b)?.GetNodeOrNull<Node3D>("Wheel") is { } wheel) wheel.RotateX((float)delta * 1.2f);
             }
             else if (b.Def == PowerRules.SteamEngine) SteamModels.Animate(ModelOf(b), b.Power > 0.5f, delta); // 0.16
+            else if (b.Def == CraftRules45.Weaving) CraftModels45.AnimateLoom(ModelOf(b), b.Food?.Working == true, delta); // 0.45
             else if (SmeltRules.Is(b.Def)) SmeltModels.Animate(ModelOf(b), b.Food?.Working == true, delta); // 0.39 fire and smoke
             else if (b.Def == PowerRules.Lamp || b.Def == PowerRules.BurnerGenerator)
             {

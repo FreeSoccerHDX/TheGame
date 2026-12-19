@@ -58,6 +58,8 @@ public static class DisplayTexts
         ["building.woodcutter_hut"] = "In der Holzfällerhütte",
         ["building.smelter"] = "In der Schmelze", // 0.39
         ["building.charcoal_kiln"] = "In der Köhlerei",
+        ["building.brickworks"] = "In der Ziegelei", // 0.45
+        ["building.weaving_mill"] = "In der Weberei",
         ["building.harbour"] = "Im Hafen", // 0.40
     };
 

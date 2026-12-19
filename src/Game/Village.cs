@@ -99,6 +99,7 @@ public static class VillageRules
         if (s.IsEmpty || s.Wear != 0) return false;
         var def = ItemDatabase.Get(s.Item);
         if (def == null || !def.IsTool) return false;
+        if (def.ToolClass == ShopToolRules.Class) return true; // 0.45: only workshop workers use it
         if (inv.GearSlotOf(def.ToolClass) >= 0 || (GearRules.SlotFor(def) == GearRules.Weapon && !inv.Gear(GearRules.Weapon).IsEmpty)) return true; // 0.34: the hero works with his gear slots
         return inv.BestToolSlot(def.ToolClass) != slot;
     }

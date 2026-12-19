@@ -198,6 +198,7 @@ public partial class WorkplaceSection : PanelContainer
         int bringing = 0;
         foreach (var n in carriers.Values) bringing += n;
         if (bringing > 0) workers += $" · {bringing} Träger unterwegs";
+        if (ShopToolText(b) is { Length: > 0 } tools) workers += "\n" + tools; // 0.45
         _workers.Text = workers;
 
         // 0.31: the storage as input → product entries (no slot grid any more).
@@ -321,6 +322,23 @@ public partial class WorkplaceSection : PanelContainer
         return result;
     }
 
+    /// <summary>0.45: who of a workshop works with a hammer ("" = no such workshop, or the tools are not researched).</summary>
+    string ShopToolText(Building b)
+    {
+        if (!ShopToolRules.UsesTool(b.Def) || _session?.Tech?.Of(VillageRules.TeamOf(b))?.Has(ShopToolRules.Tech) != true) return "";
+        int employed = 0, with = 0;
+        ItemDef best = null;
+        foreach (var u in _session.Units?.All ?? Enumerable.Empty<Unit>())
+        {
+            if (u.Order != UnitOrder.Work || u.Target != b.Id) continue;
+            employed++;
+            if (ItemDatabase.Get(u.ToolIn(ShopToolRules.Slot)) is not { } tool) continue;
+            with++;
+            if (best == null || tool.ToolPower > best.ToolPower) best = tool;
+        }
+        return ShopToolRules.WindowText(with, employed, best);
+    }
+
     string StatusOf(Building b, BuildingDef def, double now, Dictionary<string, int> carriers)
     {
         if (MineRules.IsMine(def))
@@ -412,10 +430,11 @@ public partial class WorkplaceSection : PanelContainer
         int team = VillageRules.TeamOf(b);
         var open = WeaponRules.ProductsOf(b.Def).Where(p => BuildingToggleRules.Enabled(b, p.Item)).ToList();
         if (open.Count == 0) return BuildingToggleRules.TextAllOff;
+        open = open.OrderBy(p => ShopToolRules.IsShopTool(p.Item)).ToList(); // 0.45: hammers are extra, the workers' tools say what is missing
         // A worker at the door says it best (the authority knows the open orders).
         var here = _session?.Units?.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == b.Id && u.Home == 0);
         int Stock(string item) => (_session?.Village?.Count(team, item) ?? 0) + FoodStoredCount(b, item);
-        if (here?.WaitReason == WaitReasons.EnoughTools || here == null && open.All(p => CartRules.IsCart(p.Item) || Stock(p.Item) >= ToolMakingRules.ReserveLow)) return ToolMakingRules.TextFull;
+        if (here?.WaitReason == WaitReasons.EnoughTools || here == null && open.All(p => CartRules.IsCart(p.Item) || ShopToolRules.IsShopTool(p.Item) || Stock(p.Item) >= ToolMakingRules.ReserveLow)) return ToolMakingRules.TextFull;
         var lack = open[0].Inputs.Where(c => FoodStoredCount(b, c.Item) < c.Amount).ToList();
         if (lack.Count == 0) return here == null ? ToolMakingRules.TextIdle : ToolMakingRules.TextFull;
         string names = string.Join(", ", lack.Select(c => ItemDatabase.NameOf(c.Item)));
@@ -432,6 +451,8 @@ public partial class WorkplaceSection : PanelContainer
         SawmillRules.Sawmill => "Träger bringen das Holz aus dem Dorflager und holen die Bretter ab.",
         WeaponRules.Smith => "Schmiedet immer die Waffe, von der im Dorflager am wenigsten liegt (bis " + WeaponRules.StockCap + " je Sorte):\n" + string.Join("\n", WeaponRules.RecipeLines()), // 0.34
         SmeltRules.Kiln => $"4 Holz brennen {4 * SmeltRules.BurnSeconds(SmeltRules.Wood):0} s, 3 Holzkohle {3 * SmeltRules.BurnSeconds(SmeltRules.Charcoal):0} s.", // 0.39
+        CraftRules45.Brickworks => "Steinziegel sind Baustoff für steinerne Häuser.", // 0.45
+        CraftRules45.Weaving => "Wolle geben die Schafe der Weide.",
         ToolMakingRules.Toolmaker => ToolMakingRules.TextDetail + "\n" + string.Join("\n", WeaponRules.RecipeLines(def.Id)), // 0.39
         _ when MineRules.IsMine(def) => "Die Bergleute arbeiten drinnen. Träger holen die Ladungen ab.",
         _ => "",

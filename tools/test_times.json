@@ -177,7 +177,10 @@
         "onboard44": 9.7,
         "buildmenu44": 0.9,
         "oremap45": 15,
-        "handcart45": 40
+        "handcart45": 40,
+        "brickworks45": 60,
+        "weaving45": 50,
+        "shoptools45": 90
     },
     "mp": {
         "academy": 50,
@@ -291,7 +294,8 @@
         "workers": 65,
         "workorders": 35,
         "oremap45": 90,
-        "handcart45": 70
+        "handcart45": 70,
+        "brickworks45": 60
     },
     "mpDefault": 20,
     "tourDefault": 20

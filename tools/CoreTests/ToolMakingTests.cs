@@ -122,7 +122,7 @@ public static class ToolMakingTests
     static void SlotData()
     {
         var u = new Unit();
-        Assert.True(u.Tool2 == Rake && UnitRules.ToolSlots == 3 && UnitRules.ToolSlotClass(2) == ToolMakingRules.Rake, "a new worker has the stone rake in slot 2");
+        Assert.True(u.Tool2 == Rake && UnitRules.ToolSlots == 4 && UnitRules.ToolSlotClass(2) == ToolMakingRules.Rake, "a new worker has the stone rake in slot 2");
         Assert.True(u.ToolsData == null, "the basic kit is left out");
         u.SetTool(2, WoodRake, 7);
         u.Fetching = true;

@@ -17,6 +17,8 @@
       "modifiers": [ { "attribute": "hero.armor", "op": "flat", "value": 6 } ] },
     { "item": "item.hide_vest", "slot": "body",
       "modifiers": [ { "attribute": "hero.armor", "op": "flat", "value": 12 }, { "attribute": "hero.health", "op": "flat", "value": 10 } ] },
+    { "item": "item.cloth_vest", "slot": "body",
+      "modifiers": [ { "attribute": "hero.armor", "op": "flat", "value": 18 }, { "attribute": "hero.health", "op": "flat", "value": 20 } ] },
     { "item": "item.wolf_tooth_amulet", "slot": "amulet",
       "modifiers": [ { "attribute": "hero.damage", "op": "percent", "value": 12 }, { "attribute": "hero.attackSpeed", "op": "percent", "value": 5 } ] },
     { "item": "item.lucky_charm", "slot": "amulet",
