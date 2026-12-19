@@ -18,6 +18,7 @@ public static class Handcarts45Tests
     public static void Register(Action<string, Action> add)
     {
         add("handcarts45: data – item, research in age.craft, workshop, texts", Data);
+        add("handcarts45: the carriers the player set are the workers near a store", NearCarriers);
         add("handcarts45: load three times as much, ground slower than path, stairs half speed", Rules);
         add("handcarts45: a carrier takes a cart at the store and brings three loads at once", TakesAndCarries);
         add("handcarts45: carrier places count the real load (one cart instead of three carriers)", Places);
@@ -101,6 +102,16 @@ public static class Handcarts45Tests
         a.Handle(Me, new TransportCommand(TransportCommand.Role, Units: new List<long> { u.Id }, Value: 1));
         Assert.True(u.Porter != 0, "a carrier");
         return u;
+    }
+
+    static void NearCarriers()
+    {
+        var a = Setup();
+        foreach (var u in a.Units.All.ToList()) a.RemoveUnit(u.Id);
+        long far = a.SpawnWorker(Team, 149, 20), near = a.SpawnWorker(Team, 8, 0);
+        a.Handle(Me, new TransportCommand(TransportCommand.Count, Value: 1));
+        Run(a, 10, () => a.Units.All.Any(u => u.Porter != 0));
+        Assert.True(a.Units.Get(near).Porter != 0 && a.Units.Get(far).Porter == 0, "the worker beside the store, not the first of the list 149 m away");
     }
 
     static void Data()
