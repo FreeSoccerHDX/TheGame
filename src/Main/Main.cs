@@ -259,7 +259,7 @@ public partial class Main : Node
         {
             DeleteSave(save);
             _loadWorld.Open(SaveSystem.ListWorlds());
-            _menu.SetContinueTarget(SaveSystem.ListWorlds().FirstOrDefault()?.Meta.Name);
+            _menu.SetContinueTarget(SaveSystem.LatestPlayable()?.Meta.Name);
             _loadWorld.FocusSelected();
         };
 
@@ -345,7 +345,7 @@ public partial class Main : Node
     {
         _newWorld.Visible = false;
         _menu.Visible = true;
-        _menu.SetContinueTarget(SaveSystem.ListWorlds().FirstOrDefault()?.Meta.Name);
+        _menu.SetContinueTarget(SaveSystem.LatestPlayable()?.Meta.Name);
         _menu.RefreshPage(); // 0.13: the world/server list of the current menu page
         _menu.FocusFirst();
     }
@@ -762,6 +762,13 @@ public partial class Main : Node
                 ModLoader.SaveWorldSelection(save, ModLoader.Profile); // 0.18
                 SaveSystem.Save(save, null, 0);
                 GD.Print($"[server] created world '{name}' (seed '{seedText}', {config.Width} x {config.Height}, map {config.MapType})");
+            }
+            else if (save.FormatProblem is { } problem) // 0.45: stop before anything is written into the old world
+            {
+                GD.PrintErr($"[server] {WorldFormat.Title}: {problem}");
+                GD.PrintErr("[server] Neue Welt anlegen: mit --world=<neuer Name> starten oder in server.json bei \"world\" einen neuen Namen eintragen.");
+                GetTree().Quit(3);
+                return;
             }
             else GD.Print($"[server] loaded world '{save.Meta.Name}' from {save.FolderPath} (play time {save.Meta.PlayTimeSeconds:0} s)");
             save = PrepareServerWorld(save); // 0.19: damaged save → newest healthy backup; older version → backup
@@ -1787,6 +1794,7 @@ public partial class Main : Node
         ("cavefp", TourCaveFirstPerson), // 0.31/0.34 caves: always first person, no map, compass without target, cave minimap (TourCaves34.cs)
         ("texts43", TourTexts43), // 0.43 key texts: loading tips, wiki, troop texts follow the bindings ({key:…}), Umschalt (TourTexts43.cs)
         ("ages44", TourAges44), // 0.44 threat line in the town centre window (TourAges44.cs)
+        ("ages45", TourAges45), // 0.45 seven ages in the research window and the build menu, worlds of older versions (TourAges45.cs)
         ("popcap45", TourPopCap45), // 0.45 population limit per age (TourPopCap45.cs)
         ("leader45", TourLeader45), // 0.45 the hero as leader: aura ring, Sammeln, Angriff, Halten (TourLeader45.cs)
         ("oremap45", TourOreMap45), // 0.45 ore map: gold only after exploring (TourOreMap45.cs)

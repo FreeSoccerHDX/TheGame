@@ -500,6 +500,7 @@ public partial class Main
     {
         var save = SaveSystem.FindWorld(Clean(name, 60));
         if (save == null) return WebResponse.Done($"Keine Welt „{name}“.", true);
+        if (save.FormatProblem is { } problem) return WebResponse.Done(problem, true); // 0.45: the next start would stop there
         _serverConfig.World = _webNextWorld = save.Meta.Name;
         SaveWebConfig();
         _web.Audit(ip, $"active world: '{save.Meta.Name}' (after restart)");

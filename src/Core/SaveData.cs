@@ -11,7 +11,8 @@ public sealed class WorldMetadata
     public DateTime CreatedUtc { get; set; }
     public DateTime LastPlayedUtc { get; set; }
     public double PlayTimeSeconds { get; set; }
-    public int SchemaVersion { get; set; } = SaveSystem.SchemaVersion;
+    /// <summary>Format of the save (Game.WorldFormat), set when the world is created; missing = 0 = too old.</summary>
+    public int SchemaVersion { get; set; }
     public string GameVersion { get; set; } = "0.44.0";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
@@ -114,4 +115,6 @@ public sealed class SaveInfo
     public WorldMetadata Meta { get; init; } = new();
     public WorldConfig Config { get; init; } = new();
     public bool Recovered { get; init; }
+    /// <summary>0.45: why this world cannot be loaded (another save format, Game.WorldFormat), null = it can.</summary>
+    public string FormatProblem => Game.WorldFormat.Problem(Meta.SchemaVersion, Meta.Name, Meta.GameVersion);
 }

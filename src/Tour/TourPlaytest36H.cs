@@ -127,6 +127,7 @@ public partial class Main
             await SetPerkForTest(StockHistoryRules.Tech, false);
             await SetWorkerTechs(0);
             var tf = tc.GetFootprint();
+            _session.Actions.Send(new DebugTroopsCommand("age", TechDatabase.Get(TechWorkersCoordination).Age)); // both cards have a tab
 
             // 1) + 2) research cards.
             var rw = ResearchWindow.Ensure(_hud, _session);

@@ -70,7 +70,7 @@ public static class WorkerResearchTests
         Assert.True(techs.All(d => TechRules.BuildingOf(d.Id) == VillageRules.TownCenter), "researched in the town centre");
         Assert.Equal(techs[3], TechRules.WorkerTech(4), "WorkerTech(4)");
         // World start 2: levels 1 and 2 are done, 3 is open, 4 needs 3.
-        var t = new TechTeamData { Team = Team, WorkerLevel = 2, Age = "age.craft" };
+        var t = new TechTeamData { Team = Team, WorkerLevel = 2, Age = "age.iron" };
         Assert.Equal(TechStatus.Done, TechRules.StatusOf(techs[0], t, out _), "start 2: Gewohnheit counts as done");
         Assert.Equal(TechStatus.Done, TechRules.StatusOf(techs[1], t, out _), "start 2: Selbstständige Arbeiter counts as done");
         Assert.True(TechRules.TechProblem(techs[0], t)?.StartsWith("Nicht nötig") == true, "and cannot be queued");
@@ -85,7 +85,7 @@ public static class WorkerResearchTests
         Assert.Equal(1, TechRules.ResearchedWorkerLevel(t0), "researched level 1");
         Assert.True(IntelligenceRules.NextText(2).Contains("Forschung im Dorfzentrum") && IntelligenceRules.NextText(2).Contains("Arbeiter: Selbstständig"), "next step text");
         Assert.True(ResearchPerks.Lines(techs[2].Id).Any(l => l.Contains("Stufe 3 – Selbstständig")), "effect line in the research window");
-        Assert.True(TechDatabase.Get(techs[2].Id).Age == "age.village" && TechDatabase.Get(techs[3].Id).Age == "age.craft", "ages: planning Dorf, coordination Handwerk");
+        Assert.True(TechDatabase.Get(techs[2].Id).Age == "age.village" && TechDatabase.Get(techs[3].Id).Age == "age.iron", "ages: planning Dorf, coordination Eisenzeit");
         // The authority: research gives the level; the research window learns the team's level.
         var a = new GameAuthority(new WorldChanges(3) { Now = 10 }, new PileStore(), new FakeNodes()) { Sink = new Sink(), Events = new EventBus() };
         a.Buildings.Add(new Building { Def = VillageRules.TownCenter, X = 0, Z = 0, Team = Team });

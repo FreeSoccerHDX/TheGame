@@ -52,7 +52,7 @@
       "title": "Zeitalter",
       "category": "grundlagen",
       "aliases": ["Forschung"],
-      "text": "Vier Zeitalter: Siedlung, Dorf, Handwerk, Industrie. Jedes schaltet neue Gebäude frei; gesperrte sind im Baumenü grau.\n\n**Forschung:** im Dorfzentrum „Forschung und Zeitalter“. Jede Forschung läuft in ihrem Gebäude (Dorfzentrum, Schule, Labor, Kriegsakademie) und kostet aus dem Dorflager.",
+      "text": "Sieben Zeitalter: Siedlung, Dorf, Handwerk, Eisenzeit, Ritterzeit, Gildenzeit, Industrie. Jedes schaltet neue Gebäude und Forschungen frei und erlaubt mehr Bewohner. Das Baumenü zeigt die Gebäude des nächsten Zeitalters grau, spätere noch nicht.\n\n**Forschung:** im Dorfzentrum „Forschung und Zeitalter“. Jede Forschung läuft in ihrem Gebäude (Dorfzentrum, Schule, Labor, Kriegsakademie) und kostet aus dem Dorflager.",
       "see": ["building.school", "building.laboratory"],
     },
     {
@@ -187,7 +187,7 @@
       "title": "Strom",
       "category": "zusammenspiel",
       "aliases": ["Stromnetz"],
-      "text": "Ab dem Zeitalter Industrie. Erzeuger: Wasserrad, Holzgenerator, Dampfmaschine. Strommasten verbinden alles im Umkreis von 8 m von selbst, Hochspannungsmasten überbrücken 20 m.\n\nMühle und Sägewerk arbeiten mit Strom doppelt so schnell. Reicht der Strom nicht, bekommen alle Verbraucher anteilig weniger.",
+      "text": "Ab der Gildenzeit mit Wasserrad und Strommast; Holzgenerator, Dampfmaschine und Lampe kommen in der Industrie. Strommasten verbinden alles im Umkreis von 8 m von selbst, Hochspannungsmasten überbrücken 20 m.\n\nMühle und Sägewerk arbeiten mit Strom doppelt so schnell. Reicht der Strom nicht, bekommen alle Verbraucher anteilig weniger.",
       "see": ["building.power_pole", "building.steam_engine", "building.water_wheel"],
     },
     // ---------------------------------------------------------------- Arbeiter

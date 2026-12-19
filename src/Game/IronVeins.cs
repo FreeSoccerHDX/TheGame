@@ -7,7 +7,7 @@ namespace Gnomeworks.Game;
 // instead of its normal yield; the ore loads are spread evenly over the mine's loads (IsVeinLoad: at 20 % exactly every
 // fifth load). The build menu shows "Eisen: 31 %" / "Kohle: 24 %" / "Kein Erz" while a mine is being placed, the map has
 // the layer "Erz" (rust red iron, near-black coal), the mine's window repeats it. Iron ore is smelted in the furnace into
-// iron bars (recipe.iron_bar, Industrie research and level-3 upgrades need them); coal is a long-burning furnace fuel.
+// iron bars (recipe.iron_bar, research from the Eisenzeit on and level-3 upgrades need them); coal is a long-burning furnace fuel.
 // 0.36 (playtest: "wie eine Noise-Funktion, nicht kleine runde Punkte im Grid"): the deposits are smooth, irregular
 // patches of seed noise instead of one round dot per 16 m cell. Domain-warped gradient noise gives a richness field
 // (patches of ~20–60 m, 0–35 %) and a slow kind field (iron where it is positive, coal where it is negative; the

@@ -165,7 +165,7 @@ public partial class ModManagerWindow : Control
         _onApply = null;
         _scope.Clear();
         _scope.AddItem("Standard (neue Welten, Mehrspieler)");
-        _worlds = SaveSystem.ListWorlds().ToList();
+        _worlds = SaveSystem.ListWorlds().Where(w => w.FormatProblem == null).ToList(); // 0.45: worlds that cannot be loaded stay untouched
         foreach (var w in _worlds) _scope.AddItem($"Welt: {w.Meta.Name}");
         _scope.Disabled = false;
         _scope.Select(0);

@@ -141,7 +141,7 @@ public static class WallTests
         Assert.True(wall != null && gate != null && tower != null, "three stone defence buildings");
         Assert.True(DefenseRules.IsWall(wall) && DefenseRules.IsGate(gate) && DefenseRules.IsTower(tower), "kinds");
         Assert.True(DefenseRules.TierOf(wall) == 1 && DefenseRules.TierOf(gate) == 1 && DefenseRules.TierOf(tower) == 1 && DefenseRules.TierOf(pal) == 0, "tiers");
-        Assert.True(wall.Age == "age.craft" && gate.Age == "age.craft" && tower.Age == "age.craft", "later age (Handwerk)");
+        Assert.True(wall.Age == "age.iron" && gate.Age == "age.iron" && tower.Age == "age.castle", "later ages (Eisenzeit, tower Ritterzeit)");
         Assert.True(TechRules.BuildingLock(wall, new TechTeamData()) != null, "locked in the first age");
         Assert.True(wall.SizeX == 1 && wall.SizeZ == 1 && gate.SizeX == 3 && gate.SizeZ == 1 && tower.SizeX == 2 && tower.SizeZ == 2, "same sizes as the wooden ones");
         Assert.True(DefenseRules.MaxHealth(wall) >= 2.5f * DefenseRules.MaxHealth(pal) && DefenseRules.MaxHealth(gate) >= 2.5f * DefenseRules.MaxHealth(wgate) && DefenseRules.MaxHealth(tower) > 2f * DefenseRules.MaxHealth(wtower), "much more health");
@@ -210,7 +210,8 @@ public static class WallTests
             Assert.True(l2.All(c => c.Item is "item.wood" or "item.planks" or "item.stone") && l3.All(c => c.Item is "item.wood" or "item.planks" or "item.stone"), $"{def.Id}: stockpile materials only");
             Assert.True(l3.Sum(c => c.Amount) > l2.Sum(c => c.Amount), $"{def.Id}: level 3 dearer");
             if (!PortalRules.IsPortal(def)) // 0.42: a portal's range is dear (PortalRules.UpgradeCost, PortalTests42)
-                Assert.True(l2.Sum(c => c.Amount) is >= 25 and <= 40 && l3.Sum(c => c.Amount) is >= 55 and <= 80, $"{def.Id}: sane sums ({l2.Sum(c => c.Amount)}, {l3.Sum(c => c.Amount)})");
+                Assert.True(l2.Sum(c => c.Amount) >= 25 && l2.Sum(c => c.Amount) <= 40 + 10 * Math.Max(0, age - 2)
+                            && l3.Sum(c => c.Amount) >= 55 && l3.Sum(c => c.Amount) <= 80 + 15 * Math.Max(0, age - 2), $"{def.Id}: sane sums ({l2.Sum(c => c.Amount)}, {l3.Sum(c => c.Amount)})");
             Assert.True(Of(l3, "item.planks") > 0 && Of(l3, "item.stone") > 0, $"{def.Id}: level 3 takes planks and stone");
             Assert.True(Of(l3, "item.wood") < Of(l2, "item.wood") || Of(l3, "item.wood") == 0, $"{def.Id}: less raw wood at the higher level");
             if (age == 0) Assert.True(Of(l2, "item.planks") == 0 && Of(l2, "item.wood") > 0, $"{def.Id}: first age: level 2 without planks (no sawmill yet)");

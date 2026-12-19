@@ -68,7 +68,7 @@ public static class ResearchPerkTests
         Assert.True(lore != null, "Wetterkunde exists");
         Assert.Equal("Wetterkunde", lore.Name, "name");
         Assert.Equal("building.laboratory", TechRules.BuildingOf(lore.Id), "researched in the Labor");
-        Assert.Equal("age.craft", lore.Age, "age Handwerk (user decision 0.34)");
+        Assert.Equal("age.guild", lore.Age, "age Gildenzeit, like the Labor (0.45)");
         Assert.True(TechRules.TechsOf("building.laboratory").Any(t => t.Id == lore.Id), "on the Labor's page");
         var mind = TechDatabase.Get(ResearchPerks.MindControl);
         Assert.True(mind != null, "Gedankenlenkung exists");
@@ -78,11 +78,11 @@ public static class ResearchPerkTests
         Assert.True(TechRules.EffectLines(lore).Any(l => l.Contains("vorhersage")), "card line of Wetterkunde");
         Assert.True(TechRules.EffectLines(mind).Any(l => l.Contains("ohne Reichweite")), "card line of Gedankenlenkung");
         Assert.False(TechRules.EffectLines(TechDatabase.Get("tech.baskets")).Any(l => l.Contains("Reichweite")), "other techs keep their lines");
-        // Researching them follows the normal rules: Wetterkunde needs age Handwerk.
+        // Researching them follows the normal rules: Wetterkunde needs the Gildenzeit.
         var t = new TechTeamData { Team = Team, Age = "age.village" };
-        Assert.True(TechRules.TechProblem(lore, t)?.Contains("Handwerk") == true, "Wetterkunde locked in Dorf");
-        t.Age = "age.craft";
-        Assert.Equal(null, TechRules.TechProblem(lore, t), "Wetterkunde open in Handwerk");
+        Assert.True(TechRules.TechProblem(lore, t)?.Contains("Gildenzeit") == true, "Wetterkunde locked in Dorf");
+        t.Age = "age.guild";
+        Assert.Equal(null, TechRules.TechProblem(lore, t), "Wetterkunde open in the Gildenzeit");
         Assert.True(TechRules.TechProblem(mind, t) != null, "Gedankenlenkung locked before the last age");
         Assert.False(ResearchPerks.HasForecast(t) || ResearchPerks.NoReachLimit(t), "nothing yet");
         t.Researched.Add(ResearchPerks.WeatherLore);

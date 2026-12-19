@@ -59,10 +59,9 @@ public static class Playtest36HTests
                 Assert.True(Sum(t, "item.planks") > 0, $"{t.Id}: planks from Handwerk");
                 Assert.True(Sum(t, "item.stone") > Sum(t, "item.wood"), $"{t.Id}: more stone than wood");
             }
-            if (age == 3) Assert.True(Sum(t, IronRules.Bar) > 0, $"{t.Id}: Industrie keeps its iron bars (0.34)");
         }
         Assert.Equal(100, Sum(TechDatabase.Get("tech.granary"), "item.wood") + 20, "Vorratskammern: 80 wood (was 100)");
-        Assert.True(Sum(TechDatabase.Get("tech.chain_mail"), IronRules.Bar) > 0 && Sum(TechDatabase.Get("tech.masonry"), IronRules.Bar) == 0, "iron only for the big Handwerk techs");
+        Assert.True(Sum(TechDatabase.Get("tech.chain_mail"), IronRules.Bar) > 0 && Sum(TechDatabase.Get("tech.masonry"), IronRules.Bar) == 0, "iron from the Eisenzeit on (0.45), none in Handwerk");
     }
 
     static void Scout()
