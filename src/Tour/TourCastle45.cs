@@ -257,16 +257,18 @@ public partial class Main
         int theirs = a.TeamOf(guest);
         double gx = 0, gz = 0;
         bool near = await WaitFor(() => !InGame || _world.Remotes?.TryGetPosition(guest, out gx, out gz) == true, 20);
-        var spot = OpenGround(BuildingDatabase.Get(CastleRules.Castle), gx + 12, gz, 10, 60, noUnits: true);
+        var spot = OpenGround(BuildingDatabase.Get(DefenseRules.StoneTower), gx + 12, gz, 12, 200, noUnits: true);
         if (spot is not { } s)
         {
             GD.Print("[mp] castle45: host: free ground ok=False");
             return;
         }
         _world.TeleportPlayer(s.X, s.Z + 2);
-        await Wait(1);
+        await Wait(8); // the guest follows
         a.PvpEnabled = true;
-        var tower = _session.Buildings.Add(new Building { Def = DefenseRules.StoneTower, X = (int)Math.Floor(s.X) + 8, Z = (int)Math.Floor(s.Z), Team = theirs, Owner = "mp:guest" });
+        a.AllowDebugCommands = true;
+        a.Handle(guest, new DebugTroopsCommand("tower", DefenseRules.StoneTower, s.X + 8, s.Z)); // tells every player about it
+        var tower = _session.Buildings.All.Last(b => b.Def == DefenseRules.StoneTower && VillageRules.TeamOf(b) == theirs);
         var cat = a.SpawnSoldier(team, MilitaryRules.Catapult, s.X - 8, s.Z);
         await Wait(1);
         var order = new UnitOrderCommand(new List<long> { cat.Id }, UnitOrder.Build, tower.X, tower.Z, null, tower.Id);
@@ -280,7 +282,7 @@ public partial class Main
 
         // One Burg per clan, also by command.
         var cdef = BuildingDatabase.Get(CastleRules.Castle);
-        _session.Buildings.Add(new Building { Def = cdef.Id, X = (int)s.X - 80, Z = (int)s.Z, Team = team, Owner = GameSettings.Current.PlayerId });
+        a.Handle(dir.LocalNetId, new DebugTroopsCommand("tower", cdef.Id, s.X - 80, s.Z));
         int n0 = _session.Buildings.All.Count(b => b.Def == cdef.Id);
         _session.Actions.Send(new PlaceBuildingCommand(cdef.Id, (int)s.X - 4, (int)s.Z + 8, 0));
         await Wait(2);
@@ -295,13 +297,35 @@ public partial class Main
         bool own = await WaitFor(() => !InGame || VillageRules.LocalTeam != VillageRules.DefaultTeam, 30);
         var view = _world.Buildings;
         Building Tower() => _session.Buildings.All.FirstOrDefault(b => b.Def == DefenseRules.StoneTower && VillageRules.TeamOf(b) == VillageRules.LocalTeam);
+        // The host looks for open ground and goes there: stand beside him.
+        double hx = 0, hz = 0;
+        await Wait(5);
+        if (_world.Remotes?.TryGetPosition(host, out hx, out hz) == true) _world.TeleportPlayer(hx + 2, hz + 2);
         bool there = await WaitFor(() => !InGame || Tower() != null, 60);
-        bool flies = await WaitFor(() => !InGame || view.StonesSeen > 0, 60);
-        float before = Tower()?.Damage ?? -1;
-        bool landed = await WaitFor(() => !InGame || view.StonesLanded > 0, 15);
-        bool hurt = await WaitFor(() => !InGame || Tower()?.Damage >= 70, 15);
+        // The order in the server's simulation ticks (GameEvent.Tick): the stone leaves, its flight later the tower is hit.
+        long leftAt = -1, hitAt = -1;
+        double flight = 0;
+        float damage0 = Tower()?.Damage ?? -1;
+        void OnEvent(GameEvent e)
+        {
+            if (e is StoneThrowEvent t && leftAt < 0) (leftAt, flight) = (t.Tick, t.Flight);
+            else if (e is BuildingHitEvent h && h.Building == Tower()?.Id && hitAt < 0) hitAt = h.Tick;
+        }
+        _session.Actions.EventReceived += OnEvent;
+        bool landed, hurt;
+        try
+        {
+            landed = await WaitFor(() => !InGame || view.StonesLanded > 0 && hitAt >= 0, 60);
+            hurt = await WaitFor(() => !InGame || Tower()?.Damage >= 70, 15);
+        }
+        finally
+        {
+            _session.Actions.EventReceived -= OnEvent;
+        }
+        double late = (hitAt - leftAt) * GameAuthority.TickSeconds;
+        bool flies = view.StonesSeen > 0 && leftAt >= 0 && Math.Abs(late - flight) <= 0.15;
         bool unit = _session.Units.All.Any(u => u.Kind == MilitaryRules.Catapult && u.Team != VillageRules.LocalTeam);
-        GD.Print(Invariant($"[mp] castle45: guest: own clan {own}, tower {there}, sees the Katapult {unit}, its stone {flies}, damage before {before:0}, landed {landed}, tower damage {Tower()?.Damage ?? 0:0} ok={own && there && unit && flies && before == 0 && landed && hurt}"));
+        GD.Print(Invariant($"[mp] castle45: guest: own clan {own}, tower {there} (damage {damage0:0}), sees the Katapult {unit}, its stone {flies} (hit {late:0.00} s after the throw, flight {flight:0.00} s), landed {landed}, tower damage {Tower()?.Damage ?? 0:0} ok={own && there && damage0 == 0 && unit && flies && landed && hurt}"));
         await Wait(5);
     }
 }

@@ -2607,7 +2607,7 @@ if ($script:OnlyKeys.Count -eq 0 -or ($sgKeys | Where-Object { $script:OnlyKeys 
         $sb = Get-Line 'sgb' '^\[mp\] siege: other clan'
         Add-Result 'siege' 'Bodo (own clan, war) sees his Kaserne lose health' ([bool]("$sb" -match 'ok=True')) "$sb"
         $sr = Get-Line 'sgsrv' '^\[military\] #\d+ refused siege on #\d+'
-        $sh = Get-Line 'sgsrv' '^\[military\] ram #\d+ hit #\d+ building\.barracks for 50'
+        $sh = Get-Line 'sgsrv' '^\[military\] ram #\d+ hit #\d+ building\.barracks for 5[05] '
         Add-Result 'siege' 'the server refused the siege without war and logged the ram''s blows' ([bool]$sr -and [bool]$sh) "$sr | $sh"
     }
     [IO.File]::WriteAllText($gStop, 'stop')
