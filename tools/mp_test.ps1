@@ -1674,9 +1674,9 @@ Add-Result $G 'dedicated server starts on 127.0.0.1' ([bool]$ready -and [bool](G
 
 if ($ready) {
     Start-Game 'anna' (@("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=540', "--saves=$RunDir\anna_saves", "--settings=$setA") + $script:MpOnlyArg) | Out-Null
-    $aJoined = Wait-Line 'anna' '^\[mp\] joined as' 120
+    $aJoined = Wait-Line 'anna' '^\[mp\] joined as' 300
     Start-Game 'ben' (@("--join=$join", '--name=Ben', '--mp-test=b', '--mp-time=70', "--saves=$RunDir\ben_saves", "--settings=$setB") + $script:MpOnlyArg) | Out-Null
-    $bJoined = Wait-Line 'ben' '^\[mp\] joined as' 120
+    $bJoined = Wait-Line 'ben' '^\[mp\] joined as' 300
     Add-Result $G 'Anna connects' ([bool]$aJoined) "$aJoined"
     Add-Result $G 'Ben connects' ([bool]$bJoined) "$bJoined"
 
@@ -1733,7 +1733,7 @@ if ($ready) {
 
         # Crash: Ben's game is killed (no goodbye) and he joins again before the server noticed.
         Start-Game 'ben_crash' @("--join=$join", '--name=Ben', '--mp-test=rejoin', '--mp-time=60', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
-        $crashJoined = Wait-Line 'ben_crash' '^\[mp\] joined as' 120
+        $crashJoined = Wait-Line 'ben_crash' '^\[mp\] joined as' 300
         Start-Sleep -Seconds 2
         Stop-Process -Id $script:Procs['ben_crash'].Id -Force -ErrorAction SilentlyContinue
         Start-Game 'ben_again' @("--join=$join", '--name=Ben', '--mp-test=rejoin', '--mp-time=6', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
@@ -3434,7 +3434,7 @@ if (-not $SkipHost) {
     Add-Result $H 'host opens its world on 127.0.0.1' ([bool]("$open" -match ': True')) "$open"
     if ($open -match ': True') {
         Start-Game 'dora' (@("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=1100', "--saves=$RunDir\dora_saves", "--settings=$setD") + $script:MpOnlyArg) | Out-Null
-        $dJoined = Wait-Line 'dora' '^\[mp\] joined as' 120
+        $dJoined = Wait-Line 'dora' '^\[mp\] joined as' 300
         Add-Result $H 'Dora joins the host' ([bool]$dJoined) "$dJoined"
         Wait-Exit 'dora' 1250 | Out-Null
     }

@@ -365,7 +365,7 @@ public partial class Main
             {
                 var pf = ps.GetFootprint();
                 p.WalkTo(pf.CenterX - 3, pf.CenterZ);
-                await WaitFor(() => !InGame || !p.HasTarget, 15);
+                await WaitFor(() => !InGame || !p.HasTarget, 30); // 0.46: 15 s were too few for a long way round
                 if (!InGame) return;
             }
             if (_session.Buildings.Get(pad.Site) is { } cs) cancelAt = Inv($"{cs.GetFootprint().DistanceTo(p.WorldX, p.WorldZ):0.0}m");

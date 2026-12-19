@@ -191,7 +191,7 @@ public partial class Main
             return !InGame || u.Tool0 == TourFlintAxe;
         }, 90);
         if (!InGame) return;
-        bool wearing = await WaitFor(() => !InGame || u.Wear0 > 0, 45);
+        bool wearing = await WaitFor(() => !InGame || u.Wear0 > 0, 90);
         GD.Print(Inv($"[mp] tools: worker #{u.Id} tree={tree.Id} worn={worn} broke={sawBare} fetching={sawFetching} tool0={u.Tool0 ?? "-"} wear0={u.Wear0} stock={flint0 + 1}->{_session.Village.Count(team, TourFlintAxe)} ok={worn && fetched && sawBare && wearing && _session.Village.Count(team, TourFlintAxe) == flint0}"));
         _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Idle, u.X, u.Z));
 

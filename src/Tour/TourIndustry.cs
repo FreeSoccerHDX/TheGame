@@ -46,6 +46,7 @@ public partial class Main
             _authority.VillageDeposit(team, "item.wood", 200);
             _authority.VillageDeposit(team, "item.stone", 120);
             _authority.VillageDeposit(team, "item.planks", 40);
+            _authority.VillageDeposit(team, "item.gear", 20); // 0.46: the steam engine costs gears
             _authority.InventoryOf(NetConst.HostNetId)?.Add("item.sticks", 6); // the pole costs sticks (paid by the hero)
             async Task<Building> Place(BuildingDef def, int x, int z)
             {
@@ -266,7 +267,7 @@ public partial class Main
             var defs = new[] { sawDef, steamDef, poleDef };
             int Need(string item) => defs.SelectMany(d => d.Cost).Where(c => c.Item == item).Sum(c => c.Amount);
             _session.Actions.Send(new DebugHeroItemsCommand("item.sticks", Need("item.sticks") + 2)); // the pole costs sticks
-            foreach (var item in new[] { "item.wood", "item.planks", "item.stone" })
+            foreach (var item in defs.SelectMany(d => d.Cost).Select(c => c.Item).Where(i => i != "item.sticks").Distinct())
                 _session.Actions.Send(new DebugGrantCommand(item, Need(item) + (item == "item.wood" ? 40 : 5)));
             await WaitFor(() => !InGame || (defs.SelectMany(d => d.Cost).Where(c => c.Item != "item.sticks").All(c => store.Count(team, c.Item) >= Need(c.Item))
                 && _session.Inventory.Count("item.sticks") >= Need("item.sticks")), 5);

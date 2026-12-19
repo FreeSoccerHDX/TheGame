@@ -113,12 +113,14 @@ public partial class Main
             window = VillageWindow.Find(_hud);
             window?.ShowTab(VillageWindow.TabWork);
             await Wait(0.6);
-            string text = (window?.PortersText ?? "").Split('\n').FirstOrDefault(l => l.StartsWith("Handkarren")) ?? "-";
+            // 0.46: a carrier may end his trip just now: the line must follow the carts, whatever their number.
+            string Line() => (window?.PortersText ?? "").Split('\n').FirstOrDefault(l => l.StartsWith("Handkarren")) ?? "-";
+            bool ok3 = await WaitFor(() => _authority.CartsInUse(team) is var use && use > 0 && Line() == CartRules.Text(use, 2 - use, true), 20);
+            string text = Line();
             for (Node n = window?.PorterMore; n != null; n = n.GetParent())
                 if (n is ScrollContainer sc) sc.EnsureControlVisible(window.PorterMore);
             await Frames(3);
             await Shot(dir, "handcart45_window");
-            bool ok3 = text == CartRules.Text(2, 0, true);
             GD.Print($"[auto] handcart45: village window '{text}' ok={ok3}");
             window?.Close();
 

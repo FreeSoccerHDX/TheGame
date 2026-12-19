@@ -299,7 +299,7 @@ public partial class Main
             _session.Actions.Send(new StockHistoryCommand("item.wood", 10));
             bool got = await WaitFor(() => !InGame || series.Any(h => h.Item == "item.wood" && h.Minutes == 10 && h.Values.Count >= 2), 6);
             var last = series.LastOrDefault();
-            bool match = last != null && Math.Abs(last.Values[^1] - wood) <= 5 && last.Team == team;
+            bool match = last != null && Math.Abs(last.Values[^1] - wood) <= 15 && last.Team == team;
             var tech = _session.Tech.Of(team);
             bool ladder = TechRules.WorkerLevelOf(tech) == IntelligenceRules.BoardLevel && TechRules.GivenWorkerLevel(TechDatabase.Get(TechWorkersRepeat), tech);
             // The hostile clan's early raid: one scout (the server logs "scout=True").

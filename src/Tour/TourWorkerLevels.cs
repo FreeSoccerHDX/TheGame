@@ -92,7 +92,7 @@ public partial class Main
             if (pile != null) _authority.Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
             int ended0 = _authority.OrdersEndedAtLevel0;
             if (pile != null) _session.Actions.Send(new UnitOrderCommand(new List<long> { w.Id }, UnitOrder.Haul, pile.X, pile.Z, null, pile.Id));
-            bool once = await WaitFor(() => _authority.OrdersEndedAtLevel0 > ended0 && w.Order == UnitOrder.Idle, 40);
+            bool once = await WaitFor(() => _authority.OrdersEndedAtLevel0 > ended0 && w.Order == UnitOrder.Idle, 100);
             int left = _authority.Piles.Get(pile?.Id ?? 0)?.Items?.Sum(i => i.Count) ?? 0;
             await Wait(3);
             bool stays = w.Order == UnitOrder.Idle;

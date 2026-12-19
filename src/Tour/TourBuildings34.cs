@@ -146,9 +146,12 @@ public partial class Main
             _hud.Storage.Close();
             if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
             bool started = await WaitFor(() => saw.Upgrade != null, 3);
+            // 0.46: every job is off here, so he brings the material himself (it used to depend on what earlier steps left in his backpack).
+            foreach (var kv in (saw.UpgradeMissing ?? new Dictionary<string, int>()).ToList()) _authority.InventoryOf(NetConst.HostNetId)?.Add(kv.Key, kv.Value);
             bool hammering = await WaitFor(() => p.IsBuilding && p.BuildSiteId == saw.Id, 8);
             int strikes0 = p.BuildStrikeCount;
             await WaitFor(() => p.BuildStrikeCount > strikes0 + 1, 6);
+            await WaitFor(() => (_world.Buildings.SiteBarValue(saw.Id) ?? 0f) > 0f, 10);
             string upBar = _world.Buildings.SiteBarText(saw.Id) ?? "";
             float upValue = _world.Buildings.SiteBarValue(saw.Id) ?? -1f;
             Look(sf);

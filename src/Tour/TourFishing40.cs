@@ -278,11 +278,21 @@ public partial class Main
             if (!InGame) return;
             a.Send(new PlaceBuildingCommand(def.Id, shore.X, shore.Z, shore.Rotation));
             Building B() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == shore.X && b.Z == shore.Z);
+            refused = null;
+            a.EventReceived += OnEvent;
             await WaitFor(() => !InGame || B() != null, 8);
+            for (int i = 0; i < 3 && InGame && B() == null; i++) // 0.46: someone stood in the way or the teleport came late: ask again
+            {
+                GD.Print($"[mp] fisher40: hut not placed yet '{refused}'");
+                await Wait(3);
+                a.Send(new PlaceBuildingCommand(def.Id, shore.X, shore.Z, shore.Rotation));
+                await WaitFor(() => !InGame || B() != null, 8);
+            }
+            a.EventReceived -= OnEvent;
             if (!InGame) return;
             if (B() is not { } hut)
             {
-                GD.Print("[mp] fisher40: trip hut missing ok=False");
+                GD.Print($"[mp] fisher40: trip hut missing '{refused}' ok=False");
                 return;
             }
             // Her workers finish the site, then one of them works there.
