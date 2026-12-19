@@ -33,7 +33,7 @@ public static class UpgradeRules
 
     /// <summary>A single work building (workers employed there; no wall, tower, field or pasture).</summary>
     public static bool CanUpgrade(BuildingDef def) =>
-        def != null && ((def.WorkerSlots > 0 && (def.Defense == null || DefenseRules.IsTower(def)) && !(def.StepHeight > 0) && def.Role == null) // 0.31: watchtowers too
+        def != null && !CastleRules.IsCastle(def) /* 0.45: the Burg is big enough */ && ((def.WorkerSlots > 0 && (def.Defense == null || DefenseRules.IsTower(def)) && !(def.StepHeight > 0) && def.Role == null) // 0.31: watchtowers too
             || GeneratorRules.UpgradesEfficiency(def) // 0.32: the Holzgenerator (more kW, longer burn per log)
             || PortalRules.IsPortal(def) // 0.42: a portal's range
             || HousingRules.HasLevels(def)); // 0.45: Hütte → Haus → Großes Haus

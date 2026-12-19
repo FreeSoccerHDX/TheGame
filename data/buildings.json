@@ -28,6 +28,7 @@
 //                 "connector" = stairs from their level to "connectsTo", rising towards the front (−Z at rotation 0)
 //   levels        levels the building may stand on, e.g. [1]; missing = every level of "levels.min..max"
 //   connectsTo    connector only: the level the stairs lead to (default +1)
+//   maxPerClan    0.45: a clan may have at most this many of it (sites count; missing = no limit; the Burg: 1)
 //   buildSeconds  village (0.11): seconds of work a construction site needs (workers or the hero);
 //                 missing = ½ s per cost item, 3..60 s. Placed buildings start as sites and do not work yet.
 //   population    village: population limit the finished building adds (town centre, house)
@@ -895,11 +896,35 @@
       "defense": { "kind": "tower", "range": 28, "damage": 12, "seconds": 1.5, "tier": 1 },
       "way": { "kind": "passage" },
     },
+    // 0.45: the Burg (src/Game/Siege45.cs): a tower with many archers that trains knights; one per clan, leaves a ruin.
+    {
+      "id": "building.castle",
+      "name": "Burg",
+      "description": "Vier Türme um einen hohen Bergfried: bildet Ritter aus und bietet sechs Schützen Platz, die auf Gegner in 30 m Umkreis schießen.\nHält sehr viel aus. Jeder Clan kann nur eine Burg haben, und sie lockt etwas stärkere Überfälle an.",
+      "category": "Verteidigung",
+      "age": "age.castle",
+      "sizeX": 8,
+      "sizeZ": 8,
+      "height": 9.0,
+      "cost": [
+        { "item": "item.stone", "amount": 400 },
+        { "item": "item.wood", "amount": 200 },
+        { "item": "item.planks", "amount": 120 },
+        { "item": "item.iron_bar", "amount": 20 },
+      ],
+      "icon": "castle.png",
+      "buildSeconds": 150,
+      "health": 4000,
+      "maxPerClan": 1,
+      "workerSlots": 6,
+      "jobCategory": "build",
+      "defense": { "kind": "tower", "range": 30, "damage": 12, "seconds": 2.4, "tier": 1 },
+    },
     // 0.15 research buildings (techs.json "building"): each has its own research window and queue.
     {
       "id": "building.barracks",
       "name": "Kaserne",
-      "description": "Bildet Krieger, Speerträger und Rammböcke aus. Geforscht wird seit 0.37 in der Kriegsakademie.",
+      "description": "Bildet Krieger, Speerträger, Rammböcke und Katapulte aus. Geforscht wird seit 0.37 in der Kriegsakademie.",
       "category": "Verteidigung", // 0.36: military buildings in the "Verteidigung" tab (agent B)
       "age": "age.village",
       "sizeX": 5,
@@ -917,7 +942,7 @@
     {
       "id": "building.archery_range",
       "name": "Schießstand",
-      "description": "Bildet Bogenschützen aus, die Gegner aus der Ferne mit Pfeilen beschießen.",
+      "description": "Bildet Bogenschützen und ab der Eisenzeit Armbrustschützen aus, die Gegner aus der Ferne beschießen.",
       "category": "Verteidigung",
       "age": "age.village",
       "sizeX": 6,
@@ -1238,7 +1263,7 @@
     {
       "id": "building.weapon_smith",
       "name": "Waffenschmiede",
-      "description": "Eine Schmiede mit Esse und Amboss. Ein Schmied fertigt Schwerter (Eisenbarren und Holz), Speere (Holz und Stein) und Bögen (Holz) für das Dorflager – immer die Waffe, von der am wenigsten da ist. Krieger und Reiter brauchen ein Schwert, Speerträger einen Speer, Bogenschützen einen Bogen.",
+      "description": "Eine Schmiede mit Esse und Amboss. Ein Schmied fertigt Schwerter (Eisenbarren und Holz), Speere (Holz und Stein) und Bögen (Holz) für das Dorflager, mit der passenden Forschung auch Armbrüste und Plattenrüstungen – immer die Waffe, von der am wenigsten da ist. Krieger und Reiter brauchen ein Schwert, Speerträger einen Speer, Bogenschützen einen Bogen.",
       "category": "Produktion",
       "age": "age.iron",
       "sizeX": 5,

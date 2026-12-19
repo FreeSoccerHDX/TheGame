@@ -20,6 +20,7 @@
 // the age before it (the first age: the default in brackets).
 //   threat        raid points the age adds to a colony's worth: more age, bigger raids (0)
 //   raidArchers   raids on a colony in this age bring archers (false)
+//   raidCrossbows 0.45: a few of them carry crossbows (false)
 //   storeSeconds  seconds a worker needs per item at the town centre (0.5)
 // 0.45: populationCap  most residents of a colony in this age; the last age reaches the world option "Bevölkerung"
 //                (default 2000); the housing limits it too (src/Game/Population45.cs) (no limit)
@@ -128,7 +129,7 @@
     {
       "id": "age.castle",
       "name": "Ritterzeit",
-      "description": "Reiter, Rammböcke und steinerne Türme: Aus dem Dorf wird eine befestigte Stadt.",
+      "description": "Burg, Ritter und Katapulte, Reiter und steinerne Türme: Aus dem Dorf wird eine befestigte Stadt.",
       "cost": [
         { "item": "village.food", "amount": 600 },
         { "item": "item.wood", "amount": 300 },
@@ -141,6 +142,7 @@
       "buildings": [ "building.smelter" ],
       "effects": [ { "modifier": "troop.health", "value": 10 } ],
       "threat": 2.0,
+      "raidCrossbows": true,
       "storeSeconds": 0.22,
       "populationCap": 600,
       "upgradeLevel2": [

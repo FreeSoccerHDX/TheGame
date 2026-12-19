@@ -13,10 +13,14 @@
 //   reach         melee reach between the bodies (m); range: shooting range in metres (0 = melee)
 //   speed         walking speed as a factor of a worker; aggro: notices enemies this close (stance Angreifen)
 //   beastBonus    damage factor against wolves; mountedBonus: against mounted units; chargeBonus: first blow after a run
-//   mounted       a mounted unit (spears hit it harder); siege: attacks only buildings (buildingDamage per blow)
+//   armourPierce  0.45: so much of the target's armour does not count against its hits (Armbrust)
+//   minRange      0.45: cannot hit closer than this (m; Katapult); splashDamage/splashRadius: its stone also hurts enemy
+//                 units this close to where it lands (m)
+//   mounted       a mounted unit (spears hit it harder); siege: a siege engine, beats buildings (buildingDamage per blow);
+//                 with a range it throws stones (Katapult, src/Game/Siege45.cs), without one it rams
 //   trainSeconds  training time; cost: paid from the stockpile (items; "village.food" = Nahrung); upkeep: Nahrung per minute
-//   tool          weapon in the hand of a gnome ("sword", "spear", "bow", "ram")
-//   model         look: "gnome" (a gnome with gear by its tool), "rider" (gnome on a horse), "ram" (roofed log on wheels)
+//   tool          weapon in the hand of a gnome ("sword", "spear", "bow", "crossbow", "ram")
+//   model         look: "gnome" (a gnome with gear by its tool), "rider" (gnome on a horse), "ram" (roofed log on wheels), "catapult" (0.45)
 //   icon          optional picture for windows (res:// path; missing = none)
 {
   "troops": [
@@ -57,6 +61,30 @@
       "trainSeconds": 35, "upkeep": 1, "tool": "ram", "model": "ram",
       "cost": [ { "item": "village.food", "amount": 20 }, { "item": "item.wood", "amount": 150 }, { "item": "item.stone", "amount": 20 } ],
       "description": "Ein überdachter Baumstamm, von Soldaten geschoben: bricht Mauern, Tore und Türme feindlicher Clans. Langsam; Pfeile prallen ab, Klingen nicht."
+    },
+    // 0.45: the iron age (Armbrust) and the age of the knights (Ritter, Katapult).
+    {
+      "id": "troop.crossbow", "name": "Armbrustschütze", "plural": "Armbrustschützen", "building": "building.archery_range", "tech": "tech.crossbows",
+      "health": 55, "damage": 17, "attackSeconds": 3.4, "reach": 0.6, "range": 18, "armour": 1, "speed": 0.95, "aggro": 20,
+      "armourPierce": 4,
+      "trainSeconds": 28, "upkeep": 1, "tool": "crossbow", "model": "gnome",
+      "cost": [ { "item": "village.food", "amount": 45 }, { "item": "item.wood", "amount": 30 }, { "item": "item.crossbow", "amount": 1 } ],
+      "description": "Schießt langsamer als ein Bogenschütze, aber viel härter. Seine Bolzen gehen durch Rüstungen – stark gegen Ritter und Krieger."
+    },
+    {
+      "id": "troop.knight", "name": "Ritter", "plural": "Ritter", "building": "building.castle", "tech": "tech.troop_knight",
+      "health": 120, "damage": 12, "attackSeconds": 1.5, "reach": 0.8, "armour": 4, "speed": 0.85, "aggro": 12,
+      "trainSeconds": 45, "upkeep": 2, "tool": "sword", "model": "gnome",
+      "cost": [ { "item": "village.food", "amount": 100 }, { "item": "item.sword", "amount": 1 }, { "item": "item.plate_armour", "amount": 1 } ],
+      "description": "Schwer gepanzert zu Fuß: Pfeile und Klingen richten wenig aus. Teuer und langsam, Armbrüste durchschlagen seine Rüstung."
+    },
+    {
+      "id": "troop.catapult", "name": "Katapult", "plural": "Katapulte", "building": "building.barracks", "tech": "tech.troop_catapult",
+      "health": 140, "damage": 0, "attackSeconds": 7, "reach": 0.4, "range": 36, "armour": 0, "speed": 0.45, "aggro": 36,
+      "siege": true, "buildingDamage": 80, "minRange": 9, "splashDamage": 16, "splashRadius": 1.6,
+      "trainSeconds": 60, "upkeep": 2, "tool": "ram", "model": "catapult",
+      "cost": [ { "item": "village.food", "amount": 40 }, { "item": "item.wood", "amount": 200 }, { "item": "item.stone", "amount": 80 }, { "item": "item.iron_bar", "amount": 4 } ],
+      "description": "Wirft Steine weiter, als Türme schießen, und trifft Gebäude hart. Sehr langsam, in der Nähe wehrlos und gegen einzelne Gegner schwach."
     },
   ],
 }

@@ -25,7 +25,7 @@ namespace Gnomeworks.World;
 /// </summary>
 public static class SoldierLook
 {
-    public enum Style { Worker, Warrior, Spearman, Archer, Generic }
+    public enum Style { Worker, Warrior, Spearman, Archer, Generic, Crossbow, Knight }
 
     /// <summary>Gear meshes of a look (null = nothing on that limb).</summary>
     public sealed record Gear(ArrayMesh Head, ArrayMesh Torso, ArrayMesh LeftArm, ArrayMesh RightArm);
@@ -57,10 +57,12 @@ public static class SoldierLook
             case MilitaryRules.Warrior: return Style.Warrior;
             case MilitaryRules.Spearman: return Style.Spearman;
             case MilitaryRules.Archer: return Style.Archer;
+            case MilitaryRules.Crossbow: return Style.Crossbow; // 0.45
+            case MilitaryRules.Knight: return Style.Knight;
         }
         var def = MilitaryRules.Get(kind);
         if (def == null) return Style.Worker;
-        return def.Tool switch { "sword" => Style.Warrior, "spear" => Style.Spearman, "bow" => Style.Archer, _ => Style.Generic };
+        return def.Tool switch { "sword" => Style.Warrior, "spear" => Style.Spearman, "bow" => Style.Archer, "crossbow" => Style.Crossbow, _ => Style.Generic };
     }
 
     /// <summary>The soldier look of a unit on a gnome (workers: the worker look again). Cheap to call every frame.</summary>
@@ -227,6 +229,48 @@ public static class SoldierLook
                 Add(Slot.LeftArm, Cyl(0.066f, 0.066f, 0.1f, 10), Leather, 0f, -0.18f, 0f);
                 chestZ = -0.236f;
                 back = false; // the quiver is there
+                break;
+            case Style.Crossbow: // 0.45
+                // Quilted jack and a broad kettle hat with a team band; a bolt case at the belt.
+                Add(Slot.Torso, Sphere(0.27f, 0.25f, 14, 6, half: true), Leather, 0f, 0.25f, 0f, scale: new Vector3(1f, 0.92f, 0.95f));
+                foreach (float bx in new[] { -0.1f, 0f, 0.1f }) Add(Slot.Torso, Box(0.014f, 0.2f, 0.014f), LeatherDark, bx, 0.33f, -0.25f);
+                chestZ = -0.262f;
+                backZ = 0.262f;
+                Add(Slot.Head, Sphere(0.17f, 0.19f, 14, 6, half: true), Metal, 0f, 0.19f, 0f);
+                Add(Slot.Head, Cyl(0.18f, 0.27f, 0.05f, 16), goldRim ? Gold : Iron, 0f, 0.19f, 0f);
+                Team(Slot.Head, Cyl(0.178f, 0.182f, 0.04f), 0f, 0.232f, 0f);
+                Add(Slot.Torso, Box(0.1f, 0.2f, 0.07f), LeatherDark, 0.26f, 0.08f, 0.06f, rot: new Vector3(0.25f, 0f, 0f));
+                for (int i = 0; i < 3; i++) Add(Slot.Torso, Cyl(0.008f, 0.008f, 0.1f, 4), Wood, 0.235f + i * 0.025f, 0.21f, 0.04f);
+                Add(Slot.LeftArm, Cyl(0.068f, 0.068f, 0.1f, 10), Iron, 0f, -0.18f, 0f);
+                sleeve = Leather;
+                teamSleeve = false;
+                if (elite) Add(Slot.Head, Sphere(0.035f, 0.07f, 8, 4), Gold, 0f, 0.39f, 0f);
+                break;
+            case Style.Knight: // 0.45
+                // Plate from the neck to the hips, a closed helm with an eye slit and a plume, big pauldrons, a tall shield in the team colour.
+                Add(Slot.Torso, Sphere(0.282f, 0.5f), Metal, 0f, 0.235f, 0f, scale: new Vector3(1f, 1f, 0.95f));
+                Add(Slot.Torso, Cyl(0.262f, 0.3f, 0.1f), Iron, 0f, 0.05f, 0f, scale: new Vector3(1f, 1f, 0.95f));
+                Team(Slot.Torso, Box(0.15f, 0.3f, 0.03f), 0f, 0.2f, -0.262f); // a strip of the surcoat
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    Add(Slot.Torso, Sphere(0.118f, 0.17f, 12, 6), goldRim ? Gold : Iron, sx * 0.25f, 0.41f, 0f);
+                    Add(Slot.Torso, Sphere(0.1f, 0.12f, 12, 6), Metal, sx * 0.26f, 0.44f, 0f);
+                }
+                chestZ = -0.285f;
+                backZ = 0.272f;
+                Add(Slot.Head, Cyl(0.178f, 0.186f, 0.3f), Metal, 0f, 0.12f, 0f);
+                Add(Slot.Head, Sphere(0.178f, 0.15f, 14, 6, half: true), Metal, 0f, 0.265f, 0f);
+                Add(Slot.Head, Cyl(0.192f, 0.192f, 0.03f), goldRim ? Gold : Iron, 0f, 0.27f, 0f);
+                Add(Slot.Head, Box(0.23f, 0.026f, 0.03f), LeatherDark, 0f, 0.15f, -0.178f); // the eye slit
+                Add(Slot.Head, Box(0.028f, 0.22f, 0.024f), goldRim ? Gold : Iron, 0f, 0.09f, -0.19f);
+                Team(Slot.Head, Sphere(0.06f, 0.3f, 10, 6), 0f, 0.45f, 0.08f, rot: new Vector3(0.6f, 0f, 0f));
+                if (elite) Add(Slot.Head, Sphere(0.04f, 0.08f, 8, 4), Gold, 0f, 0.35f, 0f);
+                Team(Slot.LeftArm, Box(0.03f, 0.4f, 0.32f), -0.085f, -0.12f, -0.02f);
+                Team(Slot.LeftArm, Cyl(0.16f, 0.01f, 0.18f, 4), -0.085f, -0.4f, -0.02f, scale: new Vector3(0.13f, 1f, 1.4f));
+                Add(Slot.LeftArm, Box(0.036f, 0.42f, 0.04f), elite ? Gold : Metal, -0.09f, -0.13f, -0.02f);
+                Add(Slot.LeftArm, Box(0.036f, 0.04f, 0.3f), elite ? Gold : Metal, -0.09f, -0.06f, -0.02f);
+                sleeve = Metal;
+                teamSleeve = false;
                 break;
             default:
                 Add(Slot.Head, Sphere(0.176f, 0.18f, 14, 6, half: true), Metal, 0f, 0.168f, 0f);

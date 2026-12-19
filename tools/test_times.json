@@ -184,7 +184,8 @@
         "weaving45": 50,
         "shoptools45": 90,
         "leader45": 11.5,
-        "caves45": 14.3
+        "caves45": 14.3,
+        "castle45": 60
     },
     "mp": {
         "academy": 50,
@@ -305,7 +306,8 @@
         "handcart45": 70,
         "housing45": 100,
         "brickworks45": 60,
-        "leader45": 60
+        "leader45": 60,
+        "castle45": 70
     },
     "mpDefault": 20,
     "tourDefault": 20

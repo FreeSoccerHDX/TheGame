@@ -46,7 +46,7 @@ public static class RuinRules
 
     /// <summary>Leaves a ruin: village buildings on the ground; walls, gates, towers, paths and decoration just vanish.</summary>
     public static bool LeavesRuin(Building b, BuildingDef def) =>
-        b != null && Falls(def) && b.Level == 0 && def.Defense == null && !WayRules.IsStrip(def) && def.Category is not ("Deko" or "Wege");
+        b != null && Falls(def) && b.Level == 0 && (def.Defense == null || CastleRules.IsCastle(def)) && /* 0.45: the Burg too */ !WayRules.IsStrip(def) && def.Category is not ("Deko" or "Wege");
 
     /// <summary>What a rebuild costs.</summary>
     public static List<BuildCost> Cost(BuildingDef def) =>

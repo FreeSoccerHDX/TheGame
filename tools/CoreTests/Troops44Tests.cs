@@ -40,7 +40,7 @@ public static class Troops44Tests
     static void OldNumbers()
     {
         Assert.True(TroopDatabase.Warnings.Count == 0, "no warnings: " + string.Join("; ", TroopDatabase.Warnings));
-        Assert.Equal(string.Join(",", Old.Select(o => (string)o[0])), string.Join(",", MilitaryRules.Kinds.Select(k => k.Id)), "kinds in the old window order");
+        Assert.Equal(string.Join(",", Old.Select(o => (string)o[0])), string.Join(",", MilitaryRules.Kinds.Take(Old.Length).Select(k => k.Id)), "kinds in the old window order");
         foreach (var o in Old)
         {
             var k = MilitaryRules.Get((string)o[0]);
@@ -55,8 +55,8 @@ public static class Troops44Tests
                 Assert.True(Equals(o[i], got[i]), $"{o[0]} field {i}: was {o[i] ?? "null"}, now {got[i] ?? "null"}");
             Assert.True(k.Age == null && k.Description.Length > 10, $"{k.Id}: no age, a description");
         }
-        Assert.True(MilitaryRules.TrainsTroops(new BuildingDef { Id = MilitaryRules.Stable }) && MilitaryRules.TrainedAt(MilitaryRules.Barracks).Count() == 3, "buildings that train");
-        Assert.True(MilitaryRules.IsTroopKind(MilitaryRules.Archer) && !MilitaryRules.IsTroopKind("troop.knight"), "kinds by data");
+        Assert.True(MilitaryRules.TrainsTroops(new BuildingDef { Id = MilitaryRules.Stable }) && MilitaryRules.TrainedAt(MilitaryRules.Barracks).Count() == 4, "buildings that train");
+        Assert.True(MilitaryRules.IsTroopKind(MilitaryRules.Archer) && !MilitaryRules.IsTroopKind("troop.lancer"), "kinds by data");
     }
 
     static void NewKindByData()
@@ -66,16 +66,16 @@ public static class Troops44Tests
             TechDatabase.LoadAgesFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "ages.json")));
             string json = File.ReadAllText(Path.Combine(Program.DataFolder, "troops.json"));
             string age = TechDatabase.Ages.Count > 1 ? TechDatabase.Ages[1].Id : null;
-            string knight = "{ \"id\": \"troop.knight\", \"name\": \"Ritter\", \"plural\": \"Ritter\", \"building\": \"building.stable\", \"health\": 160, \"damage\": 12, " +
+            string knight = "{ \"id\": \"troop.lancer\", \"name\": \"Ritter\", \"plural\": \"Ritter\", \"building\": \"building.stable\", \"health\": 160, \"damage\": 12, " +
                 "\"attackSeconds\": 1.3, \"armour\": 4, \"speed\": 1.5, \"mounted\": true, \"model\": \"rider\", " + (age != null ? $"\"age\": \"{age}\", " : "") +
                 "\"cost\": [ { \"item\": \"village.food\", \"amount\": 90 } ] },\n    { \"id\": \"bad\" },\n  ],";
             int end = json.LastIndexOf("],", StringComparison.Ordinal);
             TroopDatabase.LoadFromJson(json[..end] + knight + json[(end + 2)..]);
-            var k = MilitaryRules.Get("troop.knight");
+            var k = MilitaryRules.Get("troop.lancer");
             Assert.True(k != null && k.Health == 160 && k.Mounted && k.Model == TroopDatabase.ModelRider && k.Reach > 0 && k.TrainSeconds > 0, "the knight from the file (defaults filled)");
-            Assert.True(MilitaryRules.TrainedAt(MilitaryRules.Stable).Any(d => d.Id == "troop.knight") && MilitaryRules.Kinds.Count == 6, "trained at the Stall, six kinds");
+            Assert.True(MilitaryRules.TrainedAt(MilitaryRules.Stable).Any(d => d.Id == "troop.lancer") && MilitaryRules.Kinds.Count == 9, "trained at the Stall, nine kinds");
             Assert.True(TroopDatabase.Warnings.Count == 1 && MilitaryRules.Get("bad") == null, "an entry without a troop id is skipped with a warning");
-            var u = new Unit { Kind = "troop.knight", Team = Team };
+            var u = new Unit { Kind = "troop.lancer", Team = Team };
             Assert.True(MilitaryRules.IsSoldier(u) && MilitaryRules.IsMounted(u) && MilitaryRules.MaxHealth(u) == 160, "a soldier with the file's numbers");
             if (age != null)
             {
@@ -96,7 +96,7 @@ public static class Troops44Tests
         var baseData = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in ModRules.DataFiles) baseData[f] = File.ReadAllText(Path.Combine(Program.DataFolder, f));
         string own = baseData["troops.json"];
-        string troops = "{ \"troops\": [\n {\"id\": \"troop.knight\", \"name\": \"Ritter\", \"building\": \"building.stable\", \"age\": \"age.nope\",\n" +
+        string troops = "{ \"troops\": [\n {\"id\": \"troop.lancer\", \"name\": \"Ritter\", \"building\": \"building.stable\", \"age\": \"age.nope\",\n" +
                         "  \"tech\": \"tech.nope\", \"cost\": [ {\"item\": \"item.nope\", \"amount\": 1}, {\"item\": \"village.food\", \"amount\": 5} ] },\n" +
                         " {\"id\": \"troop.warrior\", \"name\": \"Krieger\", \"building\": \"building.nope\"},\n {\"id\": \"troop.nameless\"}\n] }";
         ModSource Src(string id, string json)
@@ -109,9 +109,9 @@ public static class Troops44Tests
         var m = r.Get("knights").Messages;
         string all = string.Join("\n", m);
         Assert.False(m.Any(x => x.Text.Contains("keine bekannte Datendatei")), "troops.json is not ignored:\n" + all);
-        Assert.True(m.Any(x => x.Text.Contains("„troop.knight“ verweist auf unbekannte(n) Forschung „tech.nope“")), "unknown tech:\n" + all);
-        Assert.True(m.Any(x => x.Text.Contains("„troop.knight“ verweist auf unbekannte(n) Zeitalter „age.nope“")), "unknown age:\n" + all);
-        Assert.True(m.Any(x => x.Text.Contains("„troop.knight“ verweist auf unbekannte(n) Gegenstand „item.nope“") && x.Line == 3), "unknown item with line:\n" + all);
+        Assert.True(m.Any(x => x.Text.Contains("„troop.lancer“ verweist auf unbekannte(n) Forschung „tech.nope“")), "unknown tech:\n" + all);
+        Assert.True(m.Any(x => x.Text.Contains("„troop.lancer“ verweist auf unbekannte(n) Zeitalter „age.nope“")), "unknown age:\n" + all);
+        Assert.True(m.Any(x => x.Text.Contains("„troop.lancer“ verweist auf unbekannte(n) Gegenstand „item.nope“") && x.Line == 3), "unknown item with line:\n" + all);
         Assert.True(m.Any(x => x.Text.Contains("„troop.warrior“ verweist auf unbekannte(n) Gebäude „building.nope“")), "unknown building:\n" + all);
         Assert.True(m.Any(x => x.Severity == ModSeverity.Info && x.Text.Contains("„troop.warrior“ ersetzt")), "override of a game troop noted:\n" + all);
         Assert.True(m.Any(x => x.Text.Contains("„troop.nameless“ ohne Pflichtfeld „name“")), "missing name:\n" + all);
@@ -123,9 +123,9 @@ public static class Troops44Tests
         try
         {
             var warnings = new List<string>();
-            var mod = new LoadedMod { Manifest = ModRules.ParseManifest(Src("k", "").ManifestJson, "k", warnings), Source = Src("k", "{ \"troops\": [ {\"id\": \"troop.knight\", \"name\": \"Ritter\", \"plural\": \"Ritter\", \"building\": \"building.stable\"} ] }"), Hash = "x" };
+            var mod = new LoadedMod { Manifest = ModRules.ParseManifest(Src("k", "").ManifestJson, "k", warnings), Source = Src("k", "{ \"troops\": [ {\"id\": \"troop.lancer\", \"name\": \"Ritter\", \"plural\": \"Ritter\", \"building\": \"building.stable\"} ] }"), Hash = "x" };
             TroopDatabase.LoadFromJson(ModRules.Merge("troops.json", own, new[] { mod }, warnings));
-            Assert.True(MilitaryRules.Get("troop.knight") != null && MilitaryRules.Get(MilitaryRules.Warrior) != null && MilitaryRules.Kinds.Count == 6, "mod kind added, game kinds stay");
+            Assert.True(MilitaryRules.Get("troop.lancer") != null && MilitaryRules.Get(MilitaryRules.Warrior) != null && MilitaryRules.Kinds.Count == 9, "mod kind added, game kinds stay");
         }
         finally
         {

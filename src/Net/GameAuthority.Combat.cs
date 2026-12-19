@@ -249,7 +249,7 @@ public sealed partial class GameAuthority
     {
         if (u == null || amount <= 0 || Units.Get(u.Id) != u) return false;
         amount = MilitaryRules.SiegeTaken(u, amount, IsRangedHit(byUnit, byNet)); // 0.33: arrows glance off a ram, blades cut it (GameAuthority.Warbands.cs)
-        amount = TroopDamageTaken(u, amount); // 0.30: armour of soldiers (GameAuthority.Military.cs)
+        amount = TroopDamageTaken(u, amount, byUnit); // 0.30: armour of soldiers (GameAuthority.Military.cs)
         var c = CombatOf(u);
         c.LastHurt = _combatClock;
         c.Regen = 0;
@@ -951,6 +951,7 @@ public sealed partial class GameAuthority
     {
         _combatClock += dt;
         TickBlows(dt); // 0.33: blows of workers and soldiers land after their wind-up (GameAuthority.Blows.cs)
+        TickCatapults(dt); // 0.45: stones leave the arm (GameAuthority.Siege45.cs)
         TickProjectiles(dt); // 0.36: arrows hurt when they arrive (GameAuthority.Projectiles.cs)
         _regenTimer += dt;
         if (_regenTimer >= 1.0)

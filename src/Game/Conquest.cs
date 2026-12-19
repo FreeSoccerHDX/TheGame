@@ -86,10 +86,10 @@ public static class ConquestRules
 
     public const string TextCampGone = "Dieses Banditenlager ist bereits zerstört";
     public const string TextCampDestroyed = "Banditenlager zerstört! Die übrigen Banditen fliehen – die Beute liegt am Lagerfeuer.";
-    public const string TextRamOnly = "Nur der Rammbock kann die Häuser einer Siedlung beschädigen";
+    public const string TextRamOnly = "Nur Rammbock und Katapult können die Häuser einer Siedlung beschädigen";
     public const string TextNoHouse = "Hier steht kein Gebäude der Siedlung mehr";
     public const string TextWarButton = "Krieg erklären";
-    public const string TextWarTooltip = "Erklärt dieser Siedlung den Krieg (Beziehung feindlich).\nDanach können eure Rammböcke ihre Häuser belagern;\nfällt die Halle und steht keine Wache mehr, ergibt sich die Siedlung.\nDann zahlt sie Tribut, oder ihr übernehmt sie ganz.\nAchtung: feindliche Fraktionen handeln nicht und können euer Dorf überfallen.";
+    public const string TextWarTooltip = "Erklärt dieser Siedlung den Krieg (Beziehung feindlich).\nDanach können eure Rammböcke und Katapulte ihre Häuser belagern;\nfällt die Halle und steht keine Wache mehr, ergibt sich die Siedlung.\nDann zahlt sie Tribut, oder ihr übernehmt sie ganz.\nAchtung: feindliche Fraktionen handeln nicht und können euer Dorf überfallen.";
 
     public static string TextNotAtWar(string name) => $"Ihr seid nicht im Krieg mit {name} – erkläre im Siedlungsfenster den Krieg";
     public static string TextAlreadyWar(string name) => $"Ihr seid bereits im Krieg mit {name}";

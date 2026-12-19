@@ -115,6 +115,27 @@
       ],
     },
     {
+      "id": "bandit_crossbow", // 0.45: a few come with the raids from the age "raidCrossbows" of ages.json on
+      "name": "Banditen-Armbrustschütze",
+      "plural": "Banditen-Armbrustschützen",
+      "health": 50,
+      "damage": 11,
+      "attackSeconds": 3.6,
+      "range": 15,
+      "armourPierce": 3,
+      "reach": 0.8,
+      "radius": 0.3,
+      "speed": 0.95,
+      "aggroDay": 17,
+      "aggroNight": 17,
+      "leash": 45,
+      "wanderRadius": 6,
+      "loot": [
+        { "item": "item.sticks", "min": 2, "max": 4 },
+        { "item": "item.iron_bar", "min": 1, "max": 1, "chance": 0.3 },
+      ],
+    },
+    {
       // Guards of a faction settlement (GameAuthority.Towns.cs): come out when a team at war attacks it.
       "id": "guard_spear",
       "name": "Stadtwächter",
@@ -310,10 +331,12 @@
     "smallUnits": 3,
     "trainedPoints": 4,      // warriors and archers only from this budget on
     "archerShare": 0.35,
+    "crossbowShare": 0.6,    // 0.45: share of the archers' budget for crossbowmen, at most maxCrossbows of them (ages.json "raidCrossbows")
+    "maxCrossbows": 2,
     "ramWalls": 12,          // a ram only against this many palisade or stone wall pieces (a wattle fence does not count)
     "ramWorkers": 30,
     "ramPoints": 6,
-    "cost": { "bandit_scout": 0.5, "bandit": 1, "bandit_warrior": 1.6, "bandit_archer": 1.4, "bandit_ram": 3 },
+    "cost": { "bandit_scout": 0.5, "bandit": 1, "bandit_warrior": 1.6, "bandit_archer": 1.4, "bandit_crossbow": 2.2, "bandit_ram": 3 },
   },
   "modes": {
     "peaceful": { "health": 1, "damage": 1, "wolvesPerRegion": 3, "wolvesPerRegionNight": 4, "banditCamps": 0, "raidAfterSeconds": 900, "maxEnemies": 30 },

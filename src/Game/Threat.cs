@@ -49,6 +49,9 @@ public sealed class RaidRules
     public double TrainedPoints { get; set; } = 4;
     /// <summary>Share of the budget spent on archers (after the ram).</summary>
     public double ArcherShare { get; set; } = 0.35;
+    /// <summary>0.45: share of the archers' budget for crossbowmen (ages with AgeRules.RaidCrossbows) and the most of them in one raid.</summary>
+    public double CrossbowShare { get; set; } = 0.6;
+    public int MaxCrossbows { get; set; } = 2;
     /// <summary>A ram comes only against real walls (palisade or stone, at least RamWalls pieces) of a colony with RamWorkers and a budget of RamPoints; a second one at twice the budget against stone.</summary>
     public int RamWalls { get; set; } = 12;
     public int RamWorkers { get; set; } = 30;
@@ -56,7 +59,7 @@ public sealed class RaidRules
     /// <summary>Price of an attacker by enemy kind.</summary>
     public Dictionary<string, double> Cost { get; set; } = new()
     {
-        [WarbandRules.BanditScout] = 0.5, [CombatRules.Bandit] = 1, [WarbandRules.BanditWarrior] = 1.6, [WarbandRules.BanditArcher] = 1.4, [WarbandRules.BanditRam] = 3,
+        [WarbandRules.BanditScout] = 0.5, [CombatRules.Bandit] = 1, [WarbandRules.BanditWarrior] = 1.6, [WarbandRules.BanditArcher] = 1.4, [WarbandRules.BanditCrossbow] = 2.2, [WarbandRules.BanditRam] = 3,
     };
 
     public double CostOf(string kind) => Cost != null && Cost.TryGetValue(kind ?? "", out double c) ? Math.Max(0.1, c) : 1;
@@ -70,8 +73,10 @@ public sealed class RaidPlan
     public int Warriors { get; set; }
     public int Archers { get; set; }
     public int Rams { get; set; }
+    /// <summary>0.45: crossbowmen.</summary>
+    public int Crossbows { get; set; }
 
-    public int Total => Scouts + Bandits + Warriors + Archers + Rams;
+    public int Total => Scouts + Bandits + Warriors + Archers + Crossbows + Rams;
     public bool OnlyScouts => Total > 0 && Total == Scouts;
 
     /// <summary>Enemy kinds in spawn order (rams last: they walk behind).</summary>
@@ -86,6 +91,7 @@ public sealed class RaidPlan
         Put(WarbandRules.BanditWarrior, Warriors);
         Put(CombatRules.Bandit, Bandits);
         Put(WarbandRules.BanditArcher, Archers);
+        Put(WarbandRules.BanditCrossbow, Crossbows);
         Put(WarbandRules.BanditRam, Rams);
         return list;
     }
@@ -223,7 +229,15 @@ public static class ThreatRules
         }
         if (AgeRules.RaidArchers(c.Age)) // 0.44: "raidArchers" of ages.json
         {
-            p.Archers = Math.Min((int)(left * Math.Clamp(r.ArcherShare, 0, 1) / archer), r.MaxUnits / 3);
+            double shots = left * Math.Clamp(r.ArcherShare, 0, 1);
+            if (AgeRules.RaidCrossbows(c.Age)) // 0.45: "raidCrossbows" of ages.json
+            {
+                double crossbow = r.CostOf(WarbandRules.BanditCrossbow);
+                p.Crossbows = Math.Clamp((int)(shots * Math.Clamp(r.CrossbowShare, 0, 1) / crossbow), 0, Math.Max(0, r.MaxCrossbows));
+                shots -= p.Crossbows * crossbow;
+                left -= p.Crossbows * crossbow;
+            }
+            p.Archers = Math.Min((int)(shots / archer), r.MaxUnits / 3);
             left -= p.Archers * archer;
         }
         p.Warriors = Math.Min((int)(left / warrior), Math.Max(0, r.MaxUnits - p.Total));

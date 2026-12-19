@@ -15,8 +15,8 @@ namespace Gnomeworks.Game;
 // Godot-free: the worker tick is in src/Net/GameAuthority.Weapons.cs; FoodState.Stage holds the weapon being forged
 // (index + 1, 0 = none), FoodState.Progress the seconds of work.
 
-/// <summary>One weapon of the Waffenschmiede: what it needs from the building's store and how long it takes.</summary>
-public sealed record SmithProduct(string Item, IReadOnlyList<BuildCost> Inputs, double Seconds);
+/// <summary>One weapon of the Waffenschmiede: what it needs from the building's store and how long it takes; 0.45: the research it waits for (null = none).</summary>
+public sealed record SmithProduct(string Item, IReadOnlyList<BuildCost> Inputs, double Seconds, string Tech = null);
 
 /// <summary>Ids, numbers and German texts of the weapon buildings.</summary>
 public static class WeaponRules
@@ -33,7 +33,13 @@ public static class WeaponRules
         new SmithProduct(GearRules.Sword, new[] { new BuildCost { Item = GearRules.IronBar, Amount = 1 }, new BuildCost { Item = "item.wood", Amount = 1 } }, 30),
         new SmithProduct(GearRules.Spear, new[] { new BuildCost { Item = "item.wood", Amount = 2 }, new BuildCost { Item = "item.stone", Amount = 1 } }, 20),
         new SmithProduct(GearRules.Bow, new[] { new BuildCost { Item = "item.wood", Amount = 3 } }, 20),
+        // 0.45: for the Armbrustschützen and the Ritter, only after their research (a village without it keeps its iron for swords).
+        new SmithProduct(GearRules.Crossbow, new[] { new BuildCost { Item = GearRules.IronBar, Amount = 1 }, new BuildCost { Item = "item.wood", Amount = 3 } }, 35, MilitaryRules.TechCrossbow),
+        new SmithProduct(GearRules.PlateArmour, new[] { new BuildCost { Item = GearRules.IronBar, Amount = 3 } }, 50, MilitaryRules.TechKnight),
     };
+
+    /// <summary>0.45: may a village with this research make the product?</summary>
+    public static bool Unlocked(SmithProduct p, TechTeamData t) => p?.Tech == null || t?.Has(p.Tech) == true;
 
     public const string TextIdle = "Wartet auf einen Schmied";
     public const string TextFull = "Genug Waffen im Dorflager – der Schmied wartet";
@@ -58,7 +64,7 @@ public static class WeaponRules
     /// the one with the fewest; ties in list order (Schwert, Speer, Bogen). -1 = nothing.
     /// </summary>
     public static int Choose(Func<string, int> stored, Func<string, int> stock, Func<string, bool> enabled = null) =>
-        Pick(Products, stored, p => (stock?.Invoke(p.Item) ?? 0) + (stored?.Invoke(p.Item) ?? 0) - StockCap, enabled);
+        Pick(Products, stored, p => (stock?.Invoke(p.Item) ?? 0) + (stored?.Invoke(p.Item) ?? 0) - StockCap, enabled ?? (item => Products.First(p => p.Item == item).Tech == null)); // 0.45: without a filter only what needs no research
 
     /// <summary>0.39: the same for any workshop: <paramref name="over"/> = how many the village has of a product above what it wants (negative = it lacks some; the most lacking first).</summary>
     public static int Pick(IReadOnlyList<SmithProduct> products, Func<string, int> stored, Func<SmithProduct, int> over, Func<string, bool> enabled = null)
@@ -87,5 +93,5 @@ public static class WeaponRules
 
     /// <summary>"Schwert: 1 Eisenbarren, 1 Holz · 30 s" lines for the building window.</summary>
     public static IEnumerable<string> RecipeLines(string defId = Smith) =>
-        ProductsOf(defId).Select(p => $"{ItemDatabase.NameOf(p.Item)}: {VillageRules.CostText(p.Inputs)} · {p.Seconds:0} s{(CartRules.IsCart(p.Item) ? $" (Forschung {TechRules.NameOf(CartRules.Tech)})" : "")}");
+        ProductsOf(defId).Select(p => $"{ItemDatabase.NameOf(p.Item)}: {VillageRules.CostText(p.Inputs)} · {p.Seconds:0} s{(CartRules.IsCart(p.Item) ? $" (Forschung {TechRules.NameOf(CartRules.Tech)})" : p.Tech != null ? $" (Forschung {TechRules.NameOf(p.Tech)})" : "")}");
 }

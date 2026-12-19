@@ -61,6 +61,23 @@ public partial class TroopWindow : Control
         return w;
     }
 
+    ScrollContainer _cardScroll;
+
+    /// <summary>0.45: the cards scroll when the window would not fit on the screen.</summary>
+    void FitCards()
+    {
+        float rest = _panel.GetCombinedMinimumSize().Y - _cardScroll.GetCombinedMinimumSize().Y;
+        float height = Mathf.Max(160f, Mathf.Min(_cards.GetCombinedMinimumSize().Y, GetViewportRect().Size.Y - rest - 24f));
+        if (Mathf.Abs(_cardScroll.CustomMinimumSize.Y - height) < 0.5f) return;
+        _cardScroll.CustomMinimumSize = new Vector2(0f, height);
+        _panel.ResetSize();
+    }
+
+    /// <summary>0.45: crew, range and repairs of the Burg (hidden for other buildings); the game starts the hero's repair.</summary>
+    readonly TowerSection _tower = new();
+    public TowerSection Tower => _tower;
+    public static System.Action<long> RepairPressed { get; set; }
+
     public TroopWindow()
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
@@ -105,7 +122,17 @@ public partial class TroopWindow : Control
         col.AddChild(_population);
 
         _cards = CraftingStyle.Quiet(UiTheme.VBox(8));
-        col.AddChild(_cards);
+        _cardScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; // 0.45: four kinds at the Kaserne
+        _cards.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _cardScroll.AddChild(_cards);
+        col.AddChild(_cardScroll);
+
+        _tower.RepairPressed += id => // 0.45: the Burg: who defends it
+        {
+            Close();
+            RepairPressed?.Invoke(id);
+        };
+        col.AddChild(_tower);
 
         var qbox = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
         qbox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
@@ -154,6 +181,7 @@ public partial class TroopWindow : Control
         OpenBuilding = buildingId; // 0.34
         _shownKey = "";
         Refresh();
+        FitCards();
         WindowPlacement.CenterAvoiding(_panel, GetViewportRect().Size, new Rect2());
         if (!was) AudioManager.Play(Sfx.InventoryOpen);
     }
@@ -189,6 +217,7 @@ public partial class TroopWindow : Control
             _refresh = 0.2;
             Refresh();
         }
+        FitCards();
         WindowPlacement.CenterAvoiding(_panel, GetViewportRect().Size, new Rect2());
     }
 
@@ -210,6 +239,7 @@ public partial class TroopWindow : Control
             BuildCards(kinds);
         }
         _title.Text = def.Name;
+        _tower.Show(b, _session); // 0.45
         _subtitle.Text = string.Join(", ", kinds.Select(k => k.Plural)) + " ausbilden";
         _research.Visible = WarAcademyRules.Techs().Count > 0; // 0.37: always the Kriegsakademie's page
 
@@ -274,6 +304,7 @@ public partial class TroopWindow : Control
         _rally.Text = q?.Rally == true ? $"Sammelpunkt: gesetzt ({q.RallyX:0}, {q.RallyZ:0}) – Fahne in der Welt" : "Sammelpunkt: keiner – neue Truppen bleiben an der Kaserne";
         if (q?.Rally != true && def.Id == MilitaryRules.ArcheryRange) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben am Schießstand";
         if (q?.Rally != true && def.Id == MilitaryRules.Stable) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben am Stall";
+        if (q?.Rally != true && CastleRules.IsCastle(def)) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben an der Burg"; // 0.45
         _rallyButton.Text = q?.Rally == true ? "Sammelpunkt versetzen" : "Sammelpunkt setzen"; // 0.34
     }
 
@@ -304,9 +335,9 @@ public partial class TroopWindow : Control
             costs.Name = "Costs";
             text.AddChild(costs);
             _costs[k.Id] = costs;
-            if (k.Cost.FirstOrDefault(c => GearRules.IsVillageWeapon(c.Item)) is { } weapon) // 0.34: troops need a weapon from the stockpile
+            if (string.Join(" und ", k.Cost.Where(c => GearRules.IsVillageWeapon(c.Item)).Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}")) is { Length: > 0 } weapons) // 0.34: troops need a weapon from the stockpile
             {
-                var wl = CraftingStyle.Text($"Braucht {weapon.Amount} {ItemDatabase.NameOf(weapon.Item)} aus dem Dorflager oder deinem Rucksack – die Waffenschmiede fertigt Waffen", 12, UiTheme.TextDim);
+                var wl = CraftingStyle.Text($"Braucht {weapons} aus dem Dorflager oder deinem Rucksack – die Waffenschmiede fertigt Waffen", 12, UiTheme.TextDim);
                 wl.Name = "WeaponNeed";
                 wl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 text.AddChild(wl);

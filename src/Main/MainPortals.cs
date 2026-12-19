@@ -33,6 +33,7 @@ public partial class Main
     /// <summary>The build preview: a portal near an NPC settlement, a camp or a clan at war is refused like on the server.</summary>
     string PortalPreviewProblem(BuildingDef def, Footprint f)
     {
+        if (def?.MaxPerClan > 0 && CastleRules.LimitProblem(def, VillageRules.LocalTeam, _session?.Buildings?.All) is { } limit) return limit; // 0.45: one Burg per clan
         if (!PortalRules.IsPortal(def) || _session == null) return null;
         var teams = _session.Teams;
         return PortalRules.NearProblem(f, VillageRules.LocalTeam, _world?.Generator?.Factions?.Sites,

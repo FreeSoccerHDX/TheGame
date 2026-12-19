@@ -23,6 +23,7 @@ public static class ConquestTests
         add("conquest 0.34: ram and soldiers destroy a bandit camp: blows, the bandits flee, loot, ruin; no new orders on it", CampSiege);
         add("conquest 0.34: soldiers alone beat a camp at half their blow; camps mend after a quiet while", TroopsAndMending);
         add("conquest 0.34: settlement siege only at war (refusals), the ram breaks building after building, the settlement surrenders", SettlementSiege);
+        add("castle45: a Katapult throws at a bandit camp and, at war only, at a settlement's houses, both from afar", StoneSiege);
         add("conquest 0.34: a subjugated settlement: no raids, trade like friends, tribute every 5 ticks, war again ends it", Subjugated);
         add("conquest 0.34: events: hit scoped to the region, the mirror follows, snapshot holds the camps", Sync);
         add("conquest 0.34: factions.json with camps and damage: sync = capture, round trip; old saves get camps from their bandits", Saves);
@@ -221,6 +222,37 @@ public static class ConquestTests
         float hurt = camp.Damage;
         Run(w, ConquestRules.MendDelay + ConquestRules.MendSeconds * 2 + 1, step: 0.5);
         Assert.True(camp.Damage < hurt, $"mended ({hurt:0} -> {camp.Damage:0})");
+    }
+
+    /// <summary>0.45: the Katapult (GameAuthority.Siege45.cs) against camps and settlements.</summary>
+    static void StoneSiege()
+    {
+        var w = Flat();
+        var a = w.A;
+        a.Handle(Me, new DebugConquestCommand("camp", 40, 0, Value: 0));
+        var camp = a.FactionStates.Camps.Single();
+        long cat = Spawn(w, MilitaryRules.Catapult, 5, 0, 1).Single();
+        a.Handle(Me, new UnitOrderCommand(new List<long> { cat }, UnitOrder.Build, camp.X, camp.Z, null, ConquestRules.CampTarget(camp.Id)));
+        Run(w, 60, () => camp.Damage > 0);
+        Assert.True(camp.Damage > 0 && a.StonesThrown == 1 && a.StoneHits == 1, $"the stone hurts the camp ({a.StonesThrown}, {camp.Damage})");
+        Assert.True(Math.Abs(a.Units.Get(cat).X - camp.X) > 20, "from afar");
+        Run(w, 300, () => camp.Destroyed);
+        Assert.True(camp.Destroyed, "in the end the camp falls");
+        Run(w, 2);
+        Assert.True(a.Units.Get(cat).Order == UnitOrder.Idle, "then it rests");
+
+        var (w2, site) = WithSettlements("farmers");
+        a = w2.A;
+        a.FactionStates.Get(site.Id).Strength = 0;
+        var hall = site.Hall.Footprint;
+        cat = Spawn(w2, MilitaryRules.Catapult, hall.CenterX, hall.Z1 + 14, 1).Single();
+        var order = new UnitOrderCommand(new List<long> { cat }, UnitOrder.Build, hall.CenterX, hall.CenterZ, null, ConquestRules.HouseTarget(site.Id, site.Buildings.IndexOf(site.Hall)));
+        a.Handle(Me, order);
+        Assert.True(a.Units.Get(cat).Order != UnitOrder.Build, "no war: refused");
+        a.Handle(Me, new FactionCommand(site.Id, FactionAction.War));
+        a.Handle(Me, order);
+        Run(w2, 60, () => a.StoneHits > 0);
+        Assert.True(a.StoneHits > 0, $"at war it throws at the hall ({a.StonesThrown})");
     }
 
     static void SettlementSiege()

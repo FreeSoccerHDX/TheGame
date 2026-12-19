@@ -153,6 +153,7 @@ public sealed partial class GameAuthority
         var def = BuildingDatabase.Get(r.Of.Def);
         if (def == null) return BuildRules.TextNoRoom;
         int team = r.Of.Team;
+        if (CastleRules.LimitProblem(def, team, Buildings.All) is { } limit) return limit; // 0.45
         var positions = _players.Values.Select(o => (o.X, o.Z)).ToList();
         if (PlacementProblem(def, r.Of.X, r.Of.Z, r.Of.Rotation, GroundAt, Nodes, Changes, Buildings, positions) is { } problem) return problem;
         var cost = RuinRules.Cost(def);

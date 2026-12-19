@@ -759,7 +759,7 @@ public sealed partial class GameAuthority
             _sepUnit[active] = u;
             _sepX[active] = u.X;
             _sepZ[active] = u.Z;
-            _sepW[active] = u.Kind == WarbandRules.BanditRam || u.Kind == MilitaryRules.Ram ? 0.02 : u.Activity == UnitActivity.Work ? 0.2 : 1; // working units stand their ground; walking ones step aside; 0.36: rams are not shoved (into walls)
+            _sepW[active] = MilitaryRules.IsSiege(u) ? 0.02 : u.Activity == UnitActivity.Work ? 0.2 : 1; // working units stand their ground; walking ones step aside; 0.36: rams are not shoved (into walls)
             _sepId[active] = u.Id;
             active++;
             int cx = (int)Math.Floor(u.X), cz = (int)Math.Floor(u.Z);

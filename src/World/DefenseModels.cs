@@ -40,6 +40,7 @@ public static partial class DefenseModels
         WayRules.WallWalk or "wall_walk" => Joined(id, WallJoin.E | WallJoin.W), // 0.37 (DefenseModelsWays.cs)
         DefenseRules.StoneGate or "stone_gate" => Baked("stone_gate", StoneGate(WayRules.Deck(def)), "DoorL", "DoorR"),
         DefenseRules.StoneTower or "stone_tower" => Baked($"stone_tower:{def?.Height ?? 7.2f}", StoneTower(def?.Height ?? 7.2f), "Guard"),
+        CastleRules.Castle or "castle" => Baked($"castle:{def?.Height ?? 10f}", Castle(def?.Height ?? 10f), "Guard"), // 0.45 (CastleModel.cs)
         DefenseRules.Gate or "gate" => Baked("gate", Gate(), "DoorL", "DoorR"),
         DefenseRules.Watchtower or "watchtower" => Baked($"tower:{def?.Height ?? 5.4f}", Watchtower(def?.Height ?? 5.4f), "Guard"),
         _ => null,

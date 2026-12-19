@@ -394,8 +394,9 @@ public partial class WorkplaceSection : PanelContainer
         if (b.Food?.Working == true) return WeaponRules.StatusText(b);
         int team = VillageRules.TeamOf(b);
         int stock(string item) => _session?.Village?.Count(team, item) ?? 0;
-        if (WeaponRules.Products.All(p => stock(p.Item) + FoodStoredCount(b, p.Item) >= WeaponRules.StockCap)) return WeaponRules.TextFull;
-        if (WeaponRules.Choose(item => FoodStoredCount(b, item), stock) >= 0) return WeaponRules.TextIdle;
+        var made = WeaponRules.Products.Where(p => WeaponRules.Unlocked(p, _session?.Tech?.Of(team))).ToList(); // 0.45
+        if (made.All(p => stock(p.Item) + FoodStoredCount(b, p.Item) >= WeaponRules.StockCap)) return WeaponRules.TextFull;
+        if (WeaponRules.Choose(item => FoodStoredCount(b, item), stock, item => made.Any(p => p.Item == item)) >= 0) return WeaponRules.TextIdle;
         var missing = BuildingStock.Inputs(BuildingDatabase.Get(b.Def)).Where(i => FoodStoredCount(b, i) == 0).Select(ItemDatabase.NameOf).ToList();
         return missing.Count == 0 ? WeaponRules.TextIdle : $"Wartet auf Material ({string.Join(", ", missing)}) – Träger holen es aus dem Dorflager";
     }

@@ -140,7 +140,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'heroattack44' = @('heroattack44')
-    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45') }
+    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -2617,7 +2617,7 @@ if ($script:OnlyKeys.Count -eq 0 -or ($sgKeys | Where-Object { $script:OnlyKeys 
         $sb = Get-Line 'sgb' '^\[mp\] siege: other clan'
         Add-Result 'siege' 'Bodo (own clan, war) sees his Kaserne lose health' ([bool]("$sb" -match 'ok=True')) "$sb"
         $sr = Get-Line 'sgsrv' '^\[military\] #\d+ refused siege on #\d+'
-        $sh = Get-Line 'sgsrv' '^\[military\] ram #\d+ hit #\d+ building\.barracks for 50'
+        $sh = Get-Line 'sgsrv' '^\[military\] ram #\d+ hit #\d+ building\.barracks for 5[05] '
         Add-Result 'siege' 'the server refused the siege without war and logged the ram''s blows' ([bool]$sr -and [bool]$sh) "$sr | $sh"
     }
     [IO.File]::WriteAllText($gStop, 'stop')
@@ -2915,6 +2915,33 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'leader45') {
         }
     }
     Test-Errors 'leader45' @('l5a', 'l5b')
+}
+
+# ---------------------------------------------------------------- 0.45 Katapult and Burg
+
+# Hanna hosts, Gustl joins and founds "Burgfeind". Her Katapult throws at his tower: nothing in peace, at war he sees the
+# stone fly and then the damage; a second Burg of her clan is refused (GameAuthority.Siege45.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'castle45') {
+    $c5port = Get-FreeUdpPort
+    $setC5A = Write-Settings 'c5a' 'Hanna' 'a0000000000000000000000000004545'
+    $setC5B = Write-Settings 'c5b' 'Gustl' 'b0000000000000000000000000004545'
+    Start-Game 'c5a' @("--host=$c5port", '--bind=127.0.0.1', '--world=Castle45', '--seed=4545', '--mp-test=c5a', '--mp-time=300',
+        "--saves=$RunDir\c5a_saves", "--settings=$setC5A") | Out-Null
+    $c5Open = Wait-Line 'c5a' '^\[mp\] host open' 120
+    Add-Result 'castle45' 'Hanna opens her world' ([bool]("$c5Open" -match ': True')) "$c5Open"
+    if ($c5Open -match ': True') {
+        Start-Game 'c5b' @("--join=127.0.0.1:$c5port", '--name=Gustl', '--mp-test=c5b', '--mp-time=280', "--saves=$RunDir\c5b_saves", "--settings=$setC5B") | Out-Null
+        Wait-Exit 'c5b' 380 | Out-Null
+        Wait-Exit 'c5a' 200 | Out-Null
+        foreach ($c in @(
+            @('c5a', '^\[mp\] castle45: host: guest clan ', 'her Katapult hits his tower only at war'),
+            @('c5b', '^\[mp\] castle45: guest: own clan ', 'the second player sees the stone fly, then the damage of his tower'),
+            @('c5a', '^\[mp\] castle45: host: second Burg ', 'a second Burg of the clan is refused'))) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'castle45' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+    }
+    Test-Errors 'castle45' @('c5a', 'c5b')
 }
 
 # ---------------------------------------------------------------- 0.45 ore map per clan

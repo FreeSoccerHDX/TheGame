@@ -134,6 +134,7 @@ public static class TransportRules
         {
             foreach (var p in WeaponRules.Products)
             {
+                if (p.Tech != null) continue; // 0.45: it may not be researched; its material is the same iron and wood
                 if (!BuildingToggleRules.Enabled(b, p.Item) || Stock(p.Item) + Stored(p.Item) >= WeaponRules.StockCap) continue;
                 string lack = null;
                 bool there = true;

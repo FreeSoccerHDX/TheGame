@@ -275,7 +275,7 @@
       "title": "Verteidigung",
       "category": "kampf",
       "aliases": ["Alarm"],
-      "text": "Palisaden und Steinmauern hält Gegner auf, Tore lassen nur deine Leute durch. Wachtürme und Steintürme schießen mit Bogenschützen.\n\n**Alarm** im Dorfzentrum schickt alle Arbeiter hinein, nochmal = Entwarnung. Arbeiter und Held reparieren beschädigte Gebäude.",
+      "text": "Palisaden und Steinmauern hält Gegner auf, Tore lassen nur deine Leute durch. Wachtürme, Steintürme und die Burg schießen mit Bogen- oder Armbrustschützen.\n\n**Alarm** im Dorfzentrum schickt alle Arbeiter hinein, nochmal = Entwarnung. Arbeiter und Held reparieren beschädigte Gebäude.",
       "see": ["building.palisade", "building.stone_wall", "building.watchtower"],
     },
     {
@@ -283,8 +283,16 @@
       "title": "Soldaten",
       "category": "kampf",
       "aliases": ["Truppen", "Militär"],
-      "text": "Kaserne, Schießstand und Stall bilden aus; jede Ausbildung kostet eine Waffe aus dem Dorflager und Nahrung als Unterhalt. Geforscht wird in der Kriegsakademie.\n\n- {key:command}: bewegen oder angreifen\n- {key:troop_patrol} Patrouille, {key:troop_hold} Stellung halten, {key:troop_stance} Haltung\n- Strg+1–9 Gruppe speichern, 1–9 wählen",
-      "see": ["wiki.leader", "building.barracks", "building.war_academy"],
+      "text": "Kaserne, Schießstand, Stall und Burg bilden aus; jede Ausbildung kostet Waffen aus dem Dorflager und Nahrung als Unterhalt. Geforscht wird in der Kriegsakademie.\n\n- {key:command}: bewegen oder angreifen\n- {key:troop_patrol} Patrouille, {key:troop_hold} Stellung halten, {key:troop_stance} Haltung\n- Strg+1–9 Gruppe speichern, 1–9 wählen",
+      "see": ["wiki.leader", "wiki.siege", "building.barracks", "building.war_academy"],
+    },
+    {
+      "id": "wiki.siege",
+      "title": "Ritter und Belagerung",
+      "category": "kampf",
+      "aliases": ["Katapult", "Ritter", "Armbrustschütze", "Belagerung"],
+      "text": "- **Armbrustschütze** (Eisenzeit): schießt langsam, seine Bolzen durchschlagen Rüstung.\n- **Ritter** (Ritterzeit, aus der Burg): zäh und teuer, schwach gegen Armbrüste.\n- **Katapult** (Ritterzeit, Kaserne): wirft Steine bis 36 m, unter 9 m nicht. Rechtsklick auf ein feindliches Gebäude oder Lager. Steht eine feindliche Mauer davor, trifft der Stein zuerst die Mauer; über eigene Mauern wirft es nicht.\n\nSchütze Katapulte mit Speerträgern: gegen einzelne Gegner sind sie schwach, Klingen zerstören sie schnell.",
+      "see": ["wiki.soldiers", "building.castle"],
     },
     {
       "id": "wiki.leader",

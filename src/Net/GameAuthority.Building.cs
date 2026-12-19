@@ -132,6 +132,11 @@ public sealed partial class GameAuthority
             BuildRejected(netId, locked);
             return;
         }
+        if (CastleRules.LimitProblem(def, TeamOf(netId), Buildings.All) is { } limit) // 0.45: one Burg per clan
+        {
+            BuildRejected(netId, limit);
+            return;
+        }
         var f = Footprint.Of(def, c.X, c.Z, c.Rotation);
         bool remote = NoReachLimit(TeamOf(netId)); // 0.34 "Gedankenlenkung": anywhere, also while swimming (GameAuthority.ResearchPerks.cs)
         if (p.Swimming && !remote)
