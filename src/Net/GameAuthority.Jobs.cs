@@ -820,7 +820,7 @@ public sealed partial class GameAuthority
             if (DemolishJobOpen(b)) // 0.34: a tear-down is worked like a site ("Bauen"; GameAuthority.Demolish.cs)
                 board.Jobs.Add(new OpenJob { Cat = JobCategory.Build, Order = UnitOrder.Build, Target = b.Id, Tag = "build", X = f.CenterX, Z = f.CenterZ, Slots = UpgradeRules.Builders, Urgency = 0.55 });
             else if (UpgradeJobOpen(b)) // 0.15: a running upgrade is built like a site ("Bauen"; GameAuthority.Upgrades.cs)
-                board.Jobs.Add(new OpenJob { Cat = JobCategory.Build, Order = UnitOrder.Build, Target = b.Id, Tag = "build", X = f.CenterX, Z = f.CenterZ, Slots = UpgradeRules.Builders, Urgency = 0.6 });
+                board.Jobs.Add(new OpenJob { Cat = JobCategory.Build, Order = UnitOrder.Build, Target = b.Id, Tag = "build", X = f.CenterX, Z = f.CenterZ, Slots = UpgradeRules.BuildersOf(def), Urgency = 0.6 });
             else if (UpgradeRunning(b) && !UpgradeWaits(b) && b.UpgradeWait != null) // 0.36: reserved materials go from a store to the building (GameAuthority.Economy36.cs)
                 foreach (var (item, n) in b.UpgradeWait)
                     if (n > 0)

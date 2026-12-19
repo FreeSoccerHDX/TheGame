@@ -265,6 +265,7 @@ public sealed partial class GameAuthority
         TickUnits(dt); prof.Lap("units"); // 0.11: worker units
         TickFood(dt); prof.Lap("food"); // 0.12: field growth, saplings, mill (GameAuthority.Food.cs)
         TickEconomy36(dt); prof.Lap("economy"); // 0.36: old store levels, lost upgrade materials (GameAuthority.Economy36.cs)
+        TickWonders(dt); // 0.46 (GameAuthority.Wonder46.cs)
         TickForestry(dt); prof.Lap("forestry"); // 0.13: planted saplings grow, stumps vanish (GameAuthority.Forestry.cs)
         TickHerds(dt); prof.Lap("herds"); // 0.14: herds grow, wool and eggs (GameAuthority.Herds.cs)
         TickTerrain(dt); prof.Lap("terrain"); // 0.14: finished ramp sites change the ground (GameAuthority.Terrain.cs)

@@ -131,6 +131,14 @@
       "text": "Entf öffnet das Abreißen-Werkzeug. Abreißen dauert eine Weile und gibt Material zurück. Bäume und Felsen kannst du einzeln oder mit einem Rahmen zum Räumen markieren.",
     },
     {
+      "id": "wiki.wonder",
+      "title": "Wunder",
+      "category": "zusammenspiel",
+      "aliases": ["Wunders", "Endziel"],
+      "text": "Das große Ziel der Gnomen-Hochtechnik ist die **Weltenuhr**. Jeder Clan kann eine bauen.\n\n**Fünf Abschnitte:** Das Fundament setzt du wie jedes Gebäude. Jeden weiteren Abschnitt beginnst du im Fenster der Weltenuhr, sobald das Material im Dorflager liegt. Er braucht bis zu 1500 Stück einer Ware: Baue genug Lager und baue sie aus.\n\n**Angriffe:** Niedergekämpft verliert sie höchstens einen Abschnitt. Repariert sie, dann geht es weiter.\n\n**Vollendet:** Betriebe und Forschung laufen dauerhaft 5 % schneller, und du kannst normal weiterspielen. Die Zahlen eures Dorfes stehen im Fenster der Weltenuhr.",
+      "see": ["building.wonder", "building.storehouse", "wiki.ages"],
+    },
+    {
       "id": "wiki.map",
       "title": "Karte und Minikarte",
       "category": "steuerung",
@@ -387,6 +395,7 @@
     { "id": "building.field", "aliases": ["Felder"], "see": ["wiki.bread"] },
     { "id": "building.power_pole", "aliases": ["Strommasten"], "see": ["wiki.power"] },
     { "id": "building.portal", "see": ["wiki.portals"] },
+    { "id": "building.wonder", "aliases": ["Weltenuhren"], "see": ["wiki.wonder"] }, // 0.46
     { "id": "building.town_center", "see": ["wiki.workers", "wiki.ages", "wiki.jobs"] },
   ],
 }

@@ -118,7 +118,7 @@ public sealed partial class GameAuthority
         if (b.Construction != null || DemolishRules.Running(b) || NoWorkplace(b, def, units[0].Team, out _) != null) return units;
         var f = b.GetFootprint(def);
         int there = Units.All.Count(o => o.Order == UnitOrder.Build && o.Target == b.Id && !units.Contains(o));
-        int open = System.Math.Max(0, UpgradeRules.Builders - there);
+        int open = System.Math.Max(0, UpgradeRules.BuildersOf(def) - there);
         if (units.Count <= open) return units;
         var byWay = units.OrderBy(u => f.DistanceTo(u.X, u.Z)).ToList();
         var hired = EmployOrdered(b, def, byWay.Skip(open).ToList(), netId, out _);

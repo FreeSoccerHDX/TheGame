@@ -58,7 +58,7 @@ public static class CollectiveRules
         {
             if (b == null || b.Construction != null || VillageRules.TeamOf(b) != team) continue;
             var def = BuildingDatabase.Get(b.Def);
-            if (def == null) continue;
+            if (def == null || WonderRules.Is(def)) continue; // 0.46: a section of the wonder is started at the wonder
             foreach (var kind in UpgradeLines.Kinds)
             {
                 if (!Open(b, def, kind, storeMax, seed, teamAge)) continue;

@@ -12,6 +12,8 @@
 //           "jobs"     a job priority at the town centre changed from the start values
 //           "research" researched techs (no ages) at least "amount"
 //           "age"      age number at least "amount" (0 = first age)
+//           "wonder"   finished sections of the wonder at least "amount" (0.46)
+//   fromAge age number from which the task is in the list (0.46; missing = from the start)
 //
 // tips (each shown once per profile, "Tipps" in the options switches them off):
 //   id      the event that shows it: build_menu, cave, night, raid, research, village, map, inventory, units
@@ -30,6 +32,8 @@
       "hint": "Im Dorfzentrum ({key:select}) unter „Forschung“ eine Neuerung starten." },
     { "id": "age", "text": "Zeitalter aufsteigen", "kind": "age", "amount": 1,
       "hint": "Im Forschungsfenster des Dorfzentrums den Aufstieg ins nächste Zeitalter starten." },
+    { "id": "wonder", "text": "Weltenuhr vollenden", "kind": "wonder", "amount": 5, "fromAge": 9,
+      "hint": "Erforsche die Weltenuhr im Labor und baue sie ({key:toggle_build}, Dorf). Die Abschnitte beginnst du in ihrem Fenster." },
   ],
   "tips": [
     { "id": "build_menu", "title": "Baumenü",

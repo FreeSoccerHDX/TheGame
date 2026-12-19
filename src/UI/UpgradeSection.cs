@@ -85,7 +85,7 @@ public partial class UpgradeSection : PanelContainer
     {
         _session = session;
         var def = BuildingDatabase.Get(b?.Def);
-        Visible = b != null && UpgradeRules.CanUpgrade(def) && b.Construction == null;
+        Visible = b != null && UpgradeRules.CanUpgrade(def) && b.Construction == null && !WonderRules.Is(def); // 0.46: WonderSection
         _buildingId = Visible ? b.Id : 0;
         if (!Visible) return;
         int level = UpgradeRules.Level(b);

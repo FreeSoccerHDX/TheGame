@@ -107,7 +107,7 @@ public static class Onboard44Tests
         Assert.Equal("research", string.Join(",", Run()), "first tech");
         tech.Age = ageId;
         Assert.Equal("age", string.Join(",", Run()), "second age");
-        Assert.True(state.AllDone(tasks), "all done");
+        Assert.True(state.AllDone(OnboardRules.Visible(tasks, tech)), "all done (the goal of the last age is not listed yet)");
     }
 
     static void StateFile()

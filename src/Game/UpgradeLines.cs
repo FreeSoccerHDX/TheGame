@@ -126,5 +126,5 @@ public static class UpgradeLines
     }
 
     /// <summary>"Ausbau Stufe 2", "Lagerplatz Stufe 1", "Fokus Stufe 3": the step a building is being upgraded to.</summary>
-    public static string StepText(Building b) => $"{NameOf(b?.UpgradeKind)} Stufe {ShownLevel(b?.UpgradeKind, Done(b, b?.UpgradeKind) + 1)}";
+    public static string StepText(Building b) => WonderRules.Is(b?.Def) ? WonderRules.SectionText(BuildingDatabase.Get(b.Def), Done(b, null) + 2) /* 0.46 */ : $"{NameOf(b?.UpgradeKind)} Stufe {ShownLevel(b?.UpgradeKind, Done(b, b?.UpgradeKind) + 1)}";
 }

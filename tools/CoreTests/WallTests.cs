@@ -198,7 +198,7 @@ public static class WallTests
     {
         LoadData();
         int Of(List<BuildCost> c, string item) => c.Where(x => x.Item == item).Sum(x => x.Amount);
-        foreach (var def in BuildingDatabase.All.Where(d => UpgradeRules.CanUpgrade(d) && !HousingRules.HasLevels(d)))
+        foreach (var def in BuildingDatabase.All.Where(d => UpgradeRules.CanUpgrade(d) && !HousingRules.HasLevels(d) && !WonderRules.Is(d))) // the wonder has costs of its own
         {
             int age = UpgradeRules.AgeOf(def);
             var l2 = UpgradeRules.Cost(def, 2);

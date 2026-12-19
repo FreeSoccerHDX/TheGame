@@ -35,7 +35,7 @@ public partial class Main
         foreach (var n in _hud.GetChildren())
             if (n is Control { Visible: true } and (InventoryWindow or StorageWindow or CraftingWindow or BuildMenu or CharacterWindow or DiplomacyWindow
                 or ResearchWindow or StationWindow or MachineWindow or TroopWindow or VillageWindow or WorkerRulesPopup or DebugPanel or MapWindow
-                or PortalWindow or RuinWindow or WaypointWindow or WaypointListWindow or UpgradeWindow)) // 0.42: these need the mouse too
+                or PortalWindow or RuinWindow or WaypointWindow or WaypointListWindow or UpgradeWindow or WonderWindow)) // 0.42: these need the mouse too
                 return n.Name;
         return PopupNeedsMouse() ? "popup" : null;
     }

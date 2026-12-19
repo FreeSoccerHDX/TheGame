@@ -43,7 +43,7 @@ public static class UpgradeDecor
         PowerPlantModels.Refresh(node.GetNodeOrNull<Node3D>("Model"), b); // 0.46: boilers and coils per level
         ToolmakerModels.Refresh(node.GetNodeOrNull<Node3D>("Model"), b); // 0.39: light in the workshop
         IndustryModels46.Refresh(node.GetNodeOrNull<Node3D>("Model"), b); // 0.46: more machines per level
-        int tier = b.Construction == null && UpgradeRules.CanUpgrade(def) && !HousingRules.HasLevels(def) && !DrillRules.IsDrill(def) ? UpgradeRules.Tier(b) : 0; // 0.45: a house has a look per level
+        int tier = b.Construction == null && UpgradeRules.CanUpgrade(def) && !HousingRules.HasLevels(def) && !DrillRules.IsDrill(def) && !WonderRules.Is(def) ? UpgradeRules.Tier(b) : 0; // 0.45: a house has a look per level
         var marks = node.GetNodeOrNull<Node3D>(MarksName);
         if (marks != null && (int)marks.GetMeta("tier", 0) != tier)
         {
@@ -59,7 +59,7 @@ public static class UpgradeDecor
             node.RemoveChild(sc);
             sc.QueueFree();
         }
-        else if (sc == null && scaffold) node.AddChild(ScaffoldFor(def));
+        else if (sc == null && scaffold) node.AddChild(ScaffoldFor(def, b));
     }
 
     static MeshInstance3D Box(Node3D parent, Vector3 size, Material mat, Vector3 pos, Vector3? rotDeg = null)
@@ -111,8 +111,15 @@ public static class UpgradeDecor
         return root;
     }
 
-    static Node3D ScaffoldFor(BuildingDef def)
+    static Node3D ScaffoldFor(BuildingDef def, Building b)
     {
+        if (WonderRules.Is(def)) // 0.46: as high as the section being built
+        {
+            var high = WonderModels.Scaffold(def, UpgradeRules.Tier(b));
+            StaticBatch.Bake(high);
+            high.Name = ScaffoldName;
+            return high;
+        }
         var root = new Node3D { Name = ScaffoldName };
         float w = def?.SizeX ?? 1, d = def?.SizeZ ?? 1, h = Mathf.Clamp(def?.Height ?? 2f, 1.5f, 4.5f) * 0.85f;
         float x0 = w / 2 + 0.15f, z0 = d / 2 + 0.15f;
