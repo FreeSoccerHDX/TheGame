@@ -185,6 +185,7 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
                 return $"Ohne Strom: normale Geschwindigkeit. Mit Strom ({def.PowerUse:0} kW, Strommast zu einer Dampfmaschine) arbeitet es doppelt so schnell.";
             return $"Mit Strom: arbeitet ×{f:0.0} so schnell ({def.PowerUse:0} kW während der Arbeit)".Replace('.', ',');
         }
+        if (SleepRules.IsHouse(def)) return HousingRules.PowerText(b, def); // 0.46
         if (def.PowerUse > 0) return b.Power > 0.01f ? $"Bekommt {(int)Math.Round(b.Power * 100)} % Strom ({def.PowerUse:0} kW)" : $"Kein Strom ({def.PowerUse:0} kW nötig)";
         return "";
     }

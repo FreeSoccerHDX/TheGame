@@ -7,7 +7,7 @@ namespace Gnomeworks.Net;
 // 0.44 (agent G) Feierabend (rules and texts in src/Game/GameSpeed44.cs, NightRestRules). At night (SleepRules.IsNight,
 // a running clock) every worker whose work stops for the night (NightRestRules.Applies: not at a well, no guard, no
 // soldier, no fight or flight, no walk the player ordered) stops: with empty hands outside he goes to the nearest house
-// with a free place (GoHome: the 0.34 sleep, which keeps him there all night and wakes him in the morning); without
+// with a free place nearby (0.46: SleepRules.HomeReach; GoHome: the 0.34 sleep, which keeps him there all night and wakes him in the morning); without
 // one he sleeps where he stands (Activity Rest, wait reason NightRestRules.TextResting); a worker inside his workplace
 // (mill, mine, sawmill …) stays inside and pauses. Idle workers take no new jobs from the board at night. In the
 // morning (or when the order changes so that the rule no longer applies) he goes on with his order. The far (coarse)

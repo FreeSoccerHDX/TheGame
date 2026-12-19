@@ -41,6 +41,8 @@ public static partial class VillageModels
         "building.house" or "house" => tier switch { 0 => Hut(), 1 => House(), _ => BigHouse() }, // 0.45: a look per level (HouseModels45.cs)
         HousingRules.Longhouse or "longhouse" => LongHouse(),
         HousingRules.StoneHouse or "stone_house" => StoneHouse(),
+        HousingRules.Tenement or "tenement" => Tenement(tier), // 0.46 (HouseModels46.cs)
+        HousingRules.ApartmentBlock or "apartment_block" => ApartmentBlock(tier),
         "building.school" or "school" => School(), // 0.12: research building
         _ => null,
     };

@@ -140,7 +140,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'heroattack44' = @('heroattack44')
-    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45') }
+    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -3026,6 +3026,35 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'housing45') {
         }
     }
     Test-Errors 'housing45' @('ho5a', 'ho5b')
+}
+
+# ---------------------------------------------------------------- 0.46 late dwellings
+
+# Gustl orders level 2 of Hanna's Mietshaus and sees places and look, the need for electricity turns green with a net, a
+# worker sleeps there, one far away rests where he is (GameAuthority.Sleep.cs, TourHousing46.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'housing46') {
+    $ho6port = Get-FreeUdpPort
+    $setHo6A = Write-Settings 'ho6a' 'Hanna' 'a0000000000000000000000000000146'
+    $setHo6B = Write-Settings 'ho6b' 'Gustl' 'b0000000000000000000000000000146'
+    Start-Game 'ho6a' @("--host=$ho6port", '--bind=127.0.0.1', '--world=Wohnen46', '--seed=4646', '--mp-test=ho6a', '--mp-time=300',
+        "--saves=$RunDir\ho6a_saves", "--settings=$setHo6A") | Out-Null
+    $ho6Open = Wait-Line 'ho6a' '^\[mp\] host open' 120
+    Add-Result 'housing46' 'Hanna opens her world' ([bool]("$ho6Open" -match ': True')) "$ho6Open"
+    if ($ho6Open -match ': True') {
+        Start-Game 'ho6b' @("--join=127.0.0.1:$ho6port", '--name=Gustl', '--mp-test=ho6b', '--mp-time=280', "--saves=$RunDir\ho6b_saves", "--settings=$setHo6B") | Out-Null
+        Wait-Exit 'ho6b' 320 | Out-Null
+        Wait-Exit 'ho6a' 120 | Out-Null
+        foreach ($c in @(
+            @('ho6a', '^\[mp\] housing46: host upgrade', 'the guest orders the upgrade of the host''s house, level 2'),
+            @('ho6b', '^\[mp\] housing46: guest upgrade', 'the guest sees 40 places, the capacity and the new look'),
+            @('ho6b', '^\[mp\] housing46: guest needs', 'the need for electricity is met once the house is on the net'),
+            @('ho6a', '^\[mp\] housing46: host worker', 'a worker sleeps in the Mietshaus and is rested, one 300 m away rests where he is'),
+            @('ho6b', '^\[mp\] housing46: guest sees', 'the guest sees the house bonus of the worker'))) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'housing46' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+    }
+    Test-Errors 'housing46' @('ho6a', 'ho6b')
 }
 
 # ---------------------------------------------------------------- 0.44 game speed

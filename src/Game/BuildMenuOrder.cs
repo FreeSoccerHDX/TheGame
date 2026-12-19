@@ -19,7 +19,7 @@ public static class BuildMenuOrder
         ["Lager"] = new[] { "building.chest", "building.workbench", "building.campfire", "building.weapon_bench", "building.furnace", "building.saw" },
         // Ways on the ground, then up: platform and its stairs, earth ramp, stone stairs and ramp; tools last.
         ["Wege"] = new[] { "building.path", "building.level_site", "building.platform", "building.stairs", "building.ramp", "building.stone_stairs", "building.stone_ramp", "building.waypoint" },
-        ["Dorf"] = new[] { "building.town_center", "building.house", "building.longhouse", "building.stone_house", "building.storehouse", "building.school", "building.laboratory", "building.portal" },
+        ["Dorf"] = new[] { "building.town_center", "building.house", "building.longhouse", "building.stone_house", "building.tenement", "building.apartment_block", "building.storehouse", "building.school", "building.laboratory", "building.portal" },
         // Water and collected food (no chain), then grain → bread, then the animals.
         ["Nahrung"] = new[] { "building.well", "building.gatherer", "building.hunter", "building.field", "building.mill", "building.coop", "building.pasture" },
         ["Wasser"] = new[] { "building.fisher", "building.pier", "building.harbour" },

@@ -20,6 +20,18 @@ public static class SleepRules
     /// <summary>Seconds (play time) between two wake checks of a sleeping worker.</summary>
     public const double CheckSeconds = 3.0;
 
+    // 0.46: how far a worker goes to sleep. The night (Night >= 0.5) lasts about 11.5 game hours (8.5 in summer), at 24 real
+    // minutes a day 690 s (510 s). At UnitRules.Speed (3.4 m/s) and 1.3 times the straight line as real way, 144 m take 55 s:
+    // a tenth of the shortest night, and less than the 75 s of work a day with the +10 % house bonus gains, so the way back
+    // in the morning never costs more than the bed brings. Shorter days shorten the night and so the way; farther away he
+    // rests where he is.
+    /// <summary>Metres (straight line) to the house per real minute of a day.</summary>
+    public const double HomeMetresPerDayMinute = 6.0;
+    public const double MinHomeMetres = 40.0, MaxHomeMetres = 200.0;
+
+    /// <summary>0.46: farthest house (straight line to its footprint, metres) a worker goes to sleep in.</summary>
+    public static double HomeReach(double dayMinutes) => System.Math.Clamp(dayMinutes * HomeMetresPerDayMinute, MinHomeMetres, MaxHomeMetres);
+
     public const string TextAsleep = "Schläft im Haus";
     public const string TextGoingHome = "Geht nach Hause schlafen";
 

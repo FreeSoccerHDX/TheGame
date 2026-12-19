@@ -39,6 +39,8 @@ public static class DisplayTexts
         ["building.house"] = "Im Haus",
         ["building.longhouse"] = "Im Langhaus",
         ["building.stone_house"] = "Im Steinhaus",
+        ["building.tenement"] = "Im Mietshaus", // 0.46
+        ["building.apartment_block"] = "Im Wohnblock",
         ["building.school"] = "In der Schule",
         ["building.mill"] = "In der Mühle",
         ["building.fisher"] = "Auf dem Wasser",
