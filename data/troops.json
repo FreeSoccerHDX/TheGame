@@ -16,11 +16,12 @@
 //   armourPierce  0.45: so much of the target's armour does not count against its hits (Armbrust)
 //   minRange      0.45: cannot hit closer than this (m; Katapult); splashDamage/splashRadius: its stone also hurts enemy
 //                 units this close to where it lands (m)
+//   flying        0.46: flies straight over walls, buildings and water; only ranged units, towers and ranged heroes can hit it
 //   mounted       a mounted unit (spears hit it harder); siege: a siege engine, beats buildings (buildingDamage per blow);
 //                 with a range it throws stones (Katapult, src/Game/Siege45.cs), without one it rams
 //   trainSeconds  training time; cost: paid from the stockpile (items; "village.food" = Nahrung); upkeep: Nahrung per minute
 //   tool          weapon in the hand of a gnome ("sword", "spear", "bow", "crossbow", "ram")
-//   model         look: "gnome" (a gnome with gear by its tool), "rider" (gnome on a horse), "ram" (roofed log on wheels), "catapult" (0.45)
+//   model         look: "gnome" (a gnome with gear by its tool), "rider" (gnome on a horse), "ram" (roofed log on wheels), "catapult" (0.45), "drone" (0.46)
 //   icon          optional picture for windows (res:// path; missing = none)
 {
   "troops": [
@@ -85,6 +86,15 @@
       "trainSeconds": 60, "upkeep": 2, "tool": "ram", "model": "catapult",
       "cost": [ { "item": "village.food", "amount": 40 }, { "item": "item.wood", "amount": 200 }, { "item": "item.stone", "amount": 80 }, { "item": "item.iron_bar", "amount": 4 } ],
       "description": "Wirft Steine weiter, als Türme schießen, und trifft Gebäude hart. Sehr langsam, in der Nähe wehrlos und gegen einzelne Gegner schwach."
+    },
+    {
+      "id": "troop.combat_drone", "name": "Kampfdrohne", "plural": "Kampfdrohnen", "building": "building.archery_range", "tech": "tech.combat_drone",
+      "health": 65, "damage": 10, "attackSeconds": 1.8, "reach": 0.6, "range": 14, "armour": 0, "speed": 1.5, "aggro": 20,
+      "armourPierce": 2, "flying": true,
+      "trainSeconds": 50, "upkeep": 1, "tool": "bow", "model": "drone",
+      // Gears and coils belong here as soon as they exist.
+      "cost": [ { "item": "village.food", "amount": 40 }, { "item": "item.planks", "amount": 20 }, { "item": "item.iron_bar", "amount": 12 } ],
+      "description": "Fliegt schnell und geradeaus über Mauern, Häuser und Wasser. Klingen erreichen sie nicht, Schützen und Türme schon."
     },
   ],
 }

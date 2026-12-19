@@ -360,7 +360,7 @@ public static class UnitRules
     public static bool CountsAsIdle(Unit u) => u != null && !MilitaryRules.IsSoldier(u) && (u.IsIdle || u.Resting); // 0.30: soldiers on guard are not idle workers
 
     /// <summary>0.40: goes aboard ships (everything but a battering ram).</summary>
-    public static bool CanSail(Unit u) => u != null && !MilitaryRules.IsSiege(u); // 0.45: nor the Katapult
+    public static bool CanSail(Unit u) => u != null && !MilitaryRules.IsSiege(u) && !FlightRules.Flies(u); // 0.45: nor the Katapult; 0.46: a drone flies over the water
 
     /// <summary>German job name for the panel ("Holz fällen", "Bauen", …).</summary>
     /// <summary>0.36: job text plus the reason the worker waits ("Arbeitet – Wartet auf Setzlinge"); the panel shows it.</summary>

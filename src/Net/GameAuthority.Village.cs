@@ -109,7 +109,7 @@ public sealed partial class GameAuthority
         IReadOnlyList<Footprint> boxes = def.Mine != null ? MineBodyRules.BoxesOf(b, def, GroundAt) : Array.Empty<Footprint>();
         foreach (var u in Units.All)
         {
-            if (u.Activity == UnitActivity.Inside) continue;
+            if (u.Activity == UnitActivity.Inside || FlightRules.Flies(u)) continue;
             Footprint? hit = foot.Contains(u.X, u.Z) ? foot : null;
             if (hit == null)
                 foreach (var box in boxes)

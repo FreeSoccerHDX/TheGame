@@ -521,6 +521,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(TeamsEvent), "teams")] // 0.19 player factions and diplomacy
 [JsonDerivedType(typeof(InterestEvent), "interest")] // 0.20 interest management (NetInterest.cs)
 [JsonDerivedType(typeof(StoneThrowEvent), "stone-throw")] // 0.45 Katapult
+[JsonDerivedType(typeof(TeslaFlashEvent), "tesla-flash")] // 0.46 Teslaturm
 [JsonDerivedType(typeof(TroopArrowEvent), "troop-arrow")] // 0.30 military
 [JsonDerivedType(typeof(WaypointsEvent), "waypoints")] // 0.32 map waypoints
 [JsonDerivedType(typeof(UnitStrikeEvent), "unit-strike")] // 0.32 combat timing: an enemy starts an attack
@@ -908,6 +909,8 @@ public sealed record TroopCommand(List<long> Units, string Op, double X = 0, dou
 public sealed record DebugTroopsCommand(string Op, string Kind = null, double X = 0, double Z = 0, int Count = 0, long Building = 0, double Value = 0) : GameCommand;
 /// <summary>0.45: a Katapult threw a stone that lands at (ToX, ToZ) after Flight seconds (to the players near either end; the authority applies the damage then).</summary>
 public sealed record StoneThrowEvent(long Unit, double FromX, double FromZ, double ToX, double ToZ, double Flight) : GameEvent;
+/// <summary>0.46: the flash of a Teslaturm hit these units one after the other (to the players near it; the damage is applied at once).</summary>
+public sealed record TeslaFlashEvent(long Tower, List<long> Units) : GameEvent;
 /// <summary>An archer shot an arrow from (FromX, FromZ) at a unit (to the players near it; the damage is applied at once like a tower's).</summary>
 public sealed record TroopArrowEvent(long Unit, long Target, double FromX, double FromZ, double ToX, double ToZ) : GameEvent;
 

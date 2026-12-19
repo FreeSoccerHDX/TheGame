@@ -7,7 +7,7 @@ namespace Gnomeworks.Game;
 /// <summary>Enemy kinds and marks of the raiding troops.</summary>
 public static class WarbandRules
 {
-    public const string BanditWarrior = "bandit_warrior", BanditArcher = "bandit_archer", BanditRam = "bandit_ram", BanditScout = "bandit_scout", BanditCrossbow = "bandit_crossbow";
+    public const string BanditWarrior = "bandit_warrior", BanditArcher = "bandit_archer", BanditRam = "bandit_ram", BanditScout = "bandit_scout", BanditCrossbow = "bandit_crossbow", BanditIronclad = "bandit_ironclad", BanditDrone = FlightRules.BanditDrone;
     /// <summary>Unit.Want of an attacker: it raids, then goes home and vanishes.</summary>
     public const string Want = "warband";
     /// <summary>World seconds an attacker that cannot get home stays after the raid.</summary>

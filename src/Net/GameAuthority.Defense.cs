@@ -411,7 +411,9 @@ public sealed partial class GameAuthority
                 MarkBuildingDirty(t);
             }
             if (!_towerStates.TryGetValue(t.Id, out var st)) _towerStates[t.Id] = st = new TowerState();
-            if (garrison <= 0 || DefenseRules.Wrecked(t)) // 0.36: a tower below 20 % does not shoot
+            var def = BuildingDatabase.Get(t.Def);
+            bool crewless = LateTowerRules.Crewless(def); // 0.46: the Teslaturm (GameAuthority.LateMilitary46.cs)
+            if (garrison <= 0 && !crewless || DefenseRules.Wrecked(t)) // 0.36: a tower below 20 % does not shoot
             {
                 st.Cooldown = 0;
                 continue;
@@ -421,26 +423,36 @@ public sealed partial class GameAuthority
             if (!hostilesListed)
             {
                 hostilesListed = true;
-                _hostileScratch.Clear();
-                foreach (var u in Units.All)
-                    if (CombatRules.IsHostile(u)) _hostileScratch.Add(u);
-                ListWarTroops(); // 0.43: troops of clans at war (GameAuthority.Combat43.cs)
+                ListTowerFoes();
             }
             var foes = TowerFoes(VillageRules.TeamOf(t));
+            if (crewless)
+            {
+                TeslaWatch(t, def, foes);
+                if (!HasRequiredPower(t))
+                {
+                    st.Cooldown = 0;
+                    continue;
+                }
+            }
             if (foes.Count == 0)
             {
                 st.Cooldown = 0;
                 continue;
             }
-            var def = BuildingDatabase.Get(t.Def);
             var f = t.GetFootprint(def);
+            long guard = _employed.TryGetValue(t.Id, out var set) ? set.FirstOrDefault() : 0;
+            if (LateTowerRules.IsLate(def))
+            {
+                if (!LateTowerShot(t, def, st, foes, garrison, guard)) st.Cooldown = 0;
+                continue;
+            }
             var target = DefenseRules.TowerTarget(f.CenterX, f.CenterZ, TowerRange(t, TowerRules.Range(t, def.Defense)) * SightFactor(t.X, t.Z), foes); // 0.15: "tower.range"; 0.19: fog shortens the sight
             if (target == null)
             {
                 st.Cooldown = 0;
                 continue;
             }
-            long guard = _employed.TryGetValue(t.Id, out var set) ? set.FirstOrDefault() : 0;
             double interval = DefenseRules.ShotSeconds(def.Defense, garrison);
             float damage = TowerDamage(t, TowerRules.Damage(t, def.Defense)); // 0.31: tower level; 0.15: "tower.damage" (GameAuthority.Research.cs)
             if (NearAnyPlayer(f.CenterX, f.CenterZ, UnitLod.ActiveRadius))
@@ -570,7 +582,7 @@ public sealed partial class GameAuthority
     /// </summary>
     public bool BehindWalls(Unit enemy, double x, double z)
     {
-        if (enemy == null || Buildings == null) return false;
+        if (enemy == null || Buildings == null || FlightRules.Flies(enemy)) return false; // 0.46
         RefreshEnclosures();
         foreach (var e in _enclosed)
             if (e.Contains(x, z) != e.Contains(enemy.X, enemy.Z)) return true;
@@ -691,7 +703,7 @@ public sealed partial class GameAuthority
         int team = VillageRules.TeamOf(tc);
         var tf = tc.GetFootprint();
         var e = EnclosureOf(tc);
-        bool walled = e.Enclosed && !e.Contains(u.X, u.Z);
+        bool walled = e.Enclosed && !e.Contains(u.X, u.Z) && !FlightRules.Flies(u); // 0.46: drones fly over it
         if (!walled && tf.DistanceTo(u.X, u.Z) > DefenseRules.RaidBuildingRadius * 0.6) return null; // on its way to the village
         Building best = null, any = null;
         double bestD = double.MaxValue, anyD = double.MaxValue;

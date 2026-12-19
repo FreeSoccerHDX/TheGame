@@ -17,7 +17,7 @@ public static class TroopModels
 {
     /// <summary>True for a player troop kind drawn with its own model instead of a gnome (Reiter, Rammbock).</summary>
     /// 0.44: by the kind's model key in data/troops.json (TroopDef.Model).
-    public static bool OwnModel(string kind) => MilitaryRules.Get(kind)?.Model is TroopDatabase.ModelRider or TroopDatabase.ModelRam or TroopDatabase.ModelCatapult;
+    public static bool OwnModel(string kind) => MilitaryRules.Get(kind)?.Model is TroopDatabase.ModelRider or TroopDatabase.ModelRam or TroopDatabase.ModelCatapult or TroopDatabase.ModelDrone;
 
     /// <summary>Model of a 0.33 kind, or null.</summary>
     public static EnemyModel For(string kind) => MilitaryRules.Get(kind)?.Model switch
@@ -25,12 +25,15 @@ public static class TroopModels
         TroopDatabase.ModelRider => new RiderModel(),
         TroopDatabase.ModelRam => new RamModel(),
         TroopDatabase.ModelCatapult => new CatapultModel(), // 0.45
+        TroopDatabase.ModelDrone => new CombatDroneModel(), // 0.46
         _ => ForEnemy(kind),
     };
 
     static EnemyModel ForEnemy(string kind) => kind switch
     {
         WarbandRules.BanditRam => new RamModel(),
+        WarbandRules.BanditIronclad => new IroncladModel(), // 0.46
+        WarbandRules.BanditDrone => new CombatDroneModel(bandit: true),
         WarbandRules.BanditWarrior or TownRules.GuardSpear => new WarbandFighterModel(archer: false),
         WarbandRules.BanditCrossbow => new WarbandFighterModel(archer: true, crossbow: true), // 0.45
         WarbandRules.BanditArcher or TownRules.GuardBow => new WarbandFighterModel(archer: true),

@@ -21,6 +21,8 @@
 //   threat        raid points the age adds to a colony's worth: more age, bigger raids (0)
 //   raidArchers   raids on a colony in this age bring archers (false)
 //   raidCrossbows 0.45: a few of them carry crossbows (false)
+//   raidIronclads / raidDrones  0.46: at most so many Panzerbanditen and Räuberdrohnen come with a raid (0)
+//   raidMaxPoints / raidMaxUnits  0.46: the biggest raid on a colony in this age (maxPoints, maxUnits of enemies.json)
 //   storeSeconds  seconds a worker needs per item at the town centre (0.5)
 // 0.45: populationCap  most residents of a colony in this age; the last age reaches the world option "Bevölkerung"
 //                (default 2000); the housing limits it too (src/Game/Population45.cs) (no limit)
@@ -199,6 +201,9 @@
       "buildings": [ "building.laboratory" ],
       "effects": [ { "modifier": "production.speed", "value": 15 } ],
       "threat": 2.8,
+      "raidIronclads": 2,
+      "raidMaxPoints": 36,
+      "raidMaxUnits": 20,
       "storeSeconds": 0.15,
       "populationCap": 1250,
       "upgradeLevel2": [
@@ -228,6 +233,9 @@
       "buildings": [ "building.burner_generator", "building.mechanics_workshop" ],
       "effects": [ { "modifier": "production.speed", "value": 10 } ],
       "threat": 3.2,
+      "raidIronclads": 3,
+      "raidMaxPoints": 42,
+      "raidMaxUnits": 22,
       "storeSeconds": 0.13,
       "populationCap": 1500,
       "upgradeLevel2": [
@@ -259,6 +267,9 @@
       "buildings": [ "building.blast_furnace" ],
       "effects": [ { "modifier": "research.speed", "value": 10 } ],
       "threat": 3.6,
+      "raidIronclads": 4,
+      "raidMaxPoints": 48,
+      "raidMaxUnits": 24,
       "storeSeconds": 0.12,
       "populationCap": 1750,
       "upgradeLevel2": [
@@ -291,6 +302,10 @@
       "buildings": [ "building.factory" ],
       "effects": [ { "modifier": "production.speed", "value": 10 } ],
       "threat": 4.0,
+      "raidIronclads": 5,
+      "raidDrones": 3,
+      "raidMaxPoints": 56,
+      "raidMaxUnits": 26,
       "storeSeconds": 0.11,
       "populationCap": 2000,
       "upgradeLevel2": [

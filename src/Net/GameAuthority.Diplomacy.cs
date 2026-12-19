@@ -567,7 +567,8 @@ public sealed partial class GameAuthority
         double now = Changes.Now;
         if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return;
         bool ranged = HeroRanged(w);
-        if (ranged && ShotBlocked(p.X, p.Z, u.X, u.Z, p.Up, u.Up)) { CountBlocked(netId); return; } // 0.36
+        if (!ranged && TooHigh(netId, u)) return; // 0.46
+        if (ranged && !FlightRules.Flies(u) && ShotBlocked(p.X, p.Z, u.X, u.Z, p.Up, u.Up)) { CountBlocked(netId); return; } // 0.36
         _lastHit[netId] = now;
         var (ax, az, flight) = ranged ? AimAtUnit(p.X, p.Z, u) : (u.X, u.Z, 0.0);
         if (!UseArrow(netId, p, w, ax, az, u.Id)) return; // 0.34

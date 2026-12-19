@@ -28,7 +28,7 @@ public static class BuildMenuOrder
         // The player's own list (playtest 0.39).
         ["Verteidigung"] = new[]
         {
-            "building.wattle_fence", "building.palisade", "building.watchtower", "building.gate", "building.stone_wall", "building.stone_tower", "building.stone_gate",
+            "building.wattle_fence", "building.palisade", "building.watchtower", "building.gate", "building.stone_wall", "building.stone_tower", "building.cannon_tower", "building.tesla_tower", "building.stone_gate",
             "building.archery_range", "building.barracks", "building.stable", "building.castle", "building.war_academy",
         },
         // Generators by size, the net, then what uses it.

@@ -75,6 +75,7 @@ public sealed partial class GameAuthority
         RegisterWorkplace(DefenseRules.Watchtower, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.14: watchtower (GameAuthority.Defense.cs)
         RegisterWorkplace(DefenseRules.StoneTower, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.31: stone tower
         RegisterWorkplace(CastleRules.Castle, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.45: the Burg
+        RegisterLateMilitary(); // 0.46: Kanonenturm, Teslaturm (GameAuthority.LateMilitary46.cs)
         RegisterSawmillWorkplace(); // 0.15: sawmill (GameAuthority.Upgrades.cs)
         RegisterIndustryWorkplaces(); // 0.16: steam engine (GameAuthority.Industry.cs)
         RegisterWeaponSmith(); // 0.34: Waffenschmiede; 0.38: the smith works inside (GameAuthority.Weapons.cs)

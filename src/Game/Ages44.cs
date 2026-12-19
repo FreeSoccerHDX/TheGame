@@ -22,6 +22,12 @@ public sealed partial class AgeDef
     public bool? RaidArchers { get; set; }
     /// <summary>0.45: some of these archers carry crossbows (null = as the age before).</summary>
     public bool? RaidCrossbows { get; set; }
+    /// <summary>0.46: most Panzerbanditen and drones in one raid on a colony in this age (null = as the age before).</summary>
+    public int? RaidIronclads { get; set; }
+    public int? RaidDrones { get; set; }
+    /// <summary>0.46: most points and attackers of one raid in this age (null = as the age before; none = "raids" of enemies.json).</summary>
+    public double? RaidMaxPoints { get; set; }
+    public int? RaidMaxUnits { get; set; }
     /// <summary>0.44: seconds per item a worker needs at the town centre (null = as the age before).</summary>
     public double? StoreSeconds { get; set; }
     /// <summary>0.44: materials of a building upgrade to level 2 of building types of this age (null = as the age before).</summary>
@@ -52,6 +58,14 @@ public static partial class AgeRules
 
     /// <summary>0.45: do raids on a colony in this age bring crossbowmen?</summary>
     public static bool RaidCrossbows(int age) => Find(age, a => a.RaidCrossbows != null)?.RaidCrossbows ?? false;
+
+    /// <summary>0.46: most Panzerbanditen and drones in one raid on a colony in this age.</summary>
+    public static int RaidIronclads(int age) => Math.Max(0, Find(age, a => a.RaidIronclads != null)?.RaidIronclads ?? 0);
+    public static int RaidDrones(int age) => Math.Max(0, Find(age, a => a.RaidDrones != null)?.RaidDrones ?? 0);
+
+    /// <summary>0.46: most points and attackers of one raid in this age.</summary>
+    public static double RaidMaxPoints(int age, RaidRules r) => Find(age, a => a.RaidMaxPoints != null)?.RaidMaxPoints ?? r.MaxPoints;
+    public static int RaidMaxUnits(int age, RaidRules r) => Find(age, a => a.RaidMaxUnits != null)?.RaidMaxUnits ?? r.MaxUnits;
 
     /// <summary>Seconds per item a worker needs at the town centre in this age.</summary>
     public static double StoreSeconds(int age) => Find(age, a => a.StoreSeconds != null)?.StoreSeconds ?? DefaultStoreSeconds;

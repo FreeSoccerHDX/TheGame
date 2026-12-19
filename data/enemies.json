@@ -14,6 +14,8 @@
 //   leash         gives up a chase this far from its home (raids: + 30 m around the town centre) and walks home to heal
 //   wanderRadius  wanders this far around its home; fleeDistance: "Friedlich" wolves run from anybody this close
 //   loot          dropped on a pile when it dies: item, min..max, chance
+//   armour        0.46: taken damage per hit is reduced by it (balls, flashes and armour piercing ignore it)
+//   flying        0.46: flies straight over walls and water, blades cannot hit it
 //   range         0.33: shooting range in metres (0 = melee; bandit archers)
 //   siege         0.33: a siege engine (the bandits' ram): attacks only buildings, never heroes or units
 //   buildingDamage  0.33: damage of one blow on a building (0 = damage)
@@ -133,6 +135,45 @@
       "loot": [
         { "item": "item.sticks", "min": 2, "max": 4 },
         { "item": "item.iron_bar", "min": 1, "max": 1, "chance": 0.3 },
+      ],
+    },
+    {
+      "id": "bandit_ironclad", // 0.46: comes with the raids from the age "raidIronclads" of ages.json on
+      "name": "Panzerbandit",
+      "plural": "Panzerbanditen",
+      "health": 130,
+      "armour": 5,
+      "damage": 15,
+      "attackSeconds": 2.0,
+      "reach": 1.0,
+      "radius": 0.4,
+      "speed": 0.75,
+      "aggroDay": 13,
+      "aggroNight": 13,
+      "leash": 45,
+      "wanderRadius": 6,
+      "loot": [
+        { "item": "item.iron_bar", "min": 1, "max": 3 },
+      ],
+    },
+    {
+      "id": "bandit_drone", // 0.46: age "raidDrones"; flies over walls, blades do not reach it
+      "name": "Räuberdrohne",
+      "plural": "Räuberdrohnen",
+      "flying": true,
+      "health": 60,
+      "damage": 8,
+      "attackSeconds": 2.2,
+      "range": 11,
+      "reach": 0.8,
+      "radius": 0.4,
+      "speed": 1.3,
+      "aggroDay": 17,
+      "aggroNight": 17,
+      "leash": 60,
+      "wanderRadius": 8,
+      "loot": [
+        { "item": "item.iron_bar", "min": 1, "max": 2 },
       ],
     },
     {
@@ -336,7 +377,7 @@
     "ramWalls": 12,          // a ram only against this many palisade or stone wall pieces (a wattle fence does not count)
     "ramWorkers": 30,
     "ramPoints": 6,
-    "cost": { "bandit_scout": 0.5, "bandit": 1, "bandit_warrior": 1.6, "bandit_archer": 1.4, "bandit_crossbow": 2.2, "bandit_ram": 3 },
+    "cost": { "bandit_scout": 0.5, "bandit": 1, "bandit_warrior": 1.6, "bandit_archer": 1.4, "bandit_crossbow": 2.2, "bandit_ram": 3, "bandit_ironclad": 3.5, "bandit_drone": 3 },
   },
   "modes": {
     "peaceful": { "health": 1, "damage": 1, "wolvesPerRegion": 3, "wolvesPerRegionNight": 4, "banditCamps": 0, "raidAfterSeconds": 900, "maxEnemies": 30 },

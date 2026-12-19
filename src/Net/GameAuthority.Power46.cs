@@ -71,18 +71,17 @@ public sealed partial class GameAuthority
 
     // ---------------------------------------------------------------- Kraftwerk
 
-    /// <summary>Seconds the Kraftwerk keeps its steam after the last stoker left (meals, a change of shift, the way back in the morning).</summary>
+    /// <summary>Seconds a boiler keeps its steam after the last stoker left (meals, a change of shift, the way back in the morning).</summary>
     public const double PlantCoastSeconds = 120;
     readonly Dictionary<long, double> _plantStaffed = new();
 
     /// <summary>
-    /// Somebody tends the fire: a stoker at work. The Kraftwerk also runs through the night on the fuel in its bunker while
-    /// its stokers sleep (Feierabend), and for <see cref="PlantCoastSeconds"/> after the last one left.
+    /// Somebody tends the fire of a Dampfmaschine or a Kraftwerk: a stoker at work. Both also run through the night on the fuel
+    /// in the bunker (SmeltRules.BoilerFuelAhead) while the stokers sleep (Feierabend), and for <see cref="PlantCoastSeconds"/> after the last one left.
     /// </summary>
     bool BoilerStaffed(Building b)
     {
         bool here = WorkersAt(b.Id) > 0;
-        if (b.Def != PowerRules.PowerPlant) return here;
         if (!here) here = (NightCheck() || SleepNight) && _employed.TryGetValue(b.Id, out var set) && set.Count > 0;
         if (here || !_plantStaffed.ContainsKey(b.Id) && b.Power > 0.5f) _plantStaffed[b.Id] = _powerClock; // a loaded world goes on
         return here || _plantStaffed.TryGetValue(b.Id, out double at) && _powerClock - at <= PlantCoastSeconds;
@@ -95,7 +94,7 @@ public sealed partial class GameAuthority
     {
         if (!_powerClaims.TryGetValue(b.Id, out var c)) _powerClaims[b.Id] = c = new PowerClaim { Id = b.Id, On = PowerNeedRules.Powered(b, def) }; // a loaded world goes on
         c.Need = def.PowerUse;
-        c.Priority = b.Priority;
+        c.Priority = b.Priority + (def.Defense != null ? 1000 : 0); // a Teslaturm wants power only in a fight: then before every factory
         c.Wants = !DefenseRules.Wrecked(b) && WantsPower(b, def, c.On);
         if (b.PowerDraw != c.Wants)
         {

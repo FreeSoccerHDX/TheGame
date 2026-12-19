@@ -606,8 +606,9 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>HurtUnit hook: armour of a soldier (research "troop.armour", Elite +1).</summary>
-    float TroopDamageTaken(Unit u, float amount, long byUnit = 0) =>
-        MilitaryRules.IsSoldier(u) ? MilitaryRules.DamageTaken(amount, MilitaryRules.ArmourOf(u, Modifier(u.Team, MilitaryRules.KeyArmour) + LeaderArmour(u)) - MilitaryRules.PierceOf(Units.Get(byUnit)) /* 0.45: crossbows */) * (float)LeaderTaken(u) : amount; // 0.45: the leader (GameAuthority.HeroLeader45.cs)
+    float TroopDamageTaken(Unit u, float amount, long byUnit = 0, float pierce = 0f) =>
+        EnemyDatabase.Get(u.Kind) is { Armour: > 0 } k ? MilitaryRules.DamageTaken(amount, k.Armour - pierce - MilitaryRules.PierceOf(Units.Get(byUnit))) : // 0.46: Panzerbandit
+        MilitaryRules.IsSoldier(u) ? MilitaryRules.DamageTaken(amount, MilitaryRules.ArmourOf(u, Modifier(u.Team, MilitaryRules.KeyArmour) + LeaderArmour(u)) - pierce - MilitaryRules.PierceOf(Units.Get(byUnit)) /* 0.45: crossbows */) * (float)LeaderTaken(u) : amount; // 0.45: the leader (GameAuthority.HeroLeader45.cs)
 
     /// <summary>HurtUnit hook: a hurt soldier turns on its attacker (unless it fights already); 0.34: by stance – Fliehen runs away, Standhaft does nothing.</summary>
     void OnTroopHurt(Unit u, Unit attacker)
@@ -633,6 +634,7 @@ public sealed partial class GameAuthority
     bool IsTroopTarget(Unit u, Unit t)
     {
         if (u == null || t == null || t.Id == u.Id || Units.Get(t.Id) != t || t.Activity == UnitActivity.Inside) return false;
+        if (!FlightRules.CanHit(u, t)) return false; // 0.46: blades do not reach a drone
         if (CombatRules.IsHostile(t)) return true;
         return PvpEnabled && t.Team != u.Team && t.Team > 0 && StanceOf(u.Team, t.Team) == DiplomacyStance.War;
     }
@@ -795,7 +797,7 @@ public sealed partial class GameAuthority
             double d = Dist(u.X, u.Z, t.X, t.Z);
             if (d > bestD) continue;
             if (!CombatRules.WithinLeash(postX, postZ, t.X, t.Z, leash)) continue;
-            if (def.Ranged && ShotBlocked(u.X, u.Z, t.X, t.Z, u.Up, t.Up)) continue; // 0.36: no archer picks a target behind a wall
+            if (def.Ranged && ShotBlocked(u, t)) continue; // 0.36: no archer picks a target behind a wall
             bestD = d;
             best = t;
         }
@@ -807,7 +809,7 @@ public sealed partial class GameAuthority
     {
         double reach = MilitaryRules.AttackReach(def, CombatRules.RadiusOf(t), TroopRangeFactor(u, def));
         double d = Dist(u.X, u.Z, t.X, t.Z);
-        bool blocked = def.Ranged && d <= reach && ShotBlockedFor(u.Id, u.X, u.Z, t.X, t.Z, u.Up, t.Up);
+        bool blocked = def.Ranged && d <= reach && ShotBlockedFor(u, t);
         bool gap = !def.Ranged && HeightGap(u.X, u.Z, t.X, t.Z, u.Up, t.Up); // 0.37: no strike between a wall walk and the ground below
         if (gap && (!canMove || u.Order != UnitOrder.Attack))
         {

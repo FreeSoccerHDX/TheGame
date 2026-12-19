@@ -234,6 +234,14 @@ public sealed partial class GameAuthority
                 DebugRaid(team, plan, "debug", -1, d.X, d.Z, 0);
                 break;
             }
+            case "raid-plan": // 0.46: Kind = the RaidPlan as JSON
+            {
+                RaidPlan wanted = null;
+                try { wanted = System.Text.Json.JsonSerializer.Deserialize<RaidPlan>(d.Kind ?? ""); }
+                catch (System.Text.Json.JsonException) { }
+                if (wanted is { Total: > 0 and <= 60 } && double.IsFinite(d.X) && double.IsFinite(d.Z)) DebugRaid(team, wanted, "debug", -1, d.X, d.Z, 0);
+                break;
+            }
             case "camp-raid": // Value = seconds of warning (0 = they are here at once)
                 if (!double.IsFinite(d.X) || !double.IsFinite(d.Z)) return;
                 DebugCampRaid(d.X, d.Z, Math.Max(0, d.Value));

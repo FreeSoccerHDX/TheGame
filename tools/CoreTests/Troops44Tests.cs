@@ -73,7 +73,7 @@ public static class Troops44Tests
             TroopDatabase.LoadFromJson(json[..end] + knight + json[(end + 2)..]);
             var k = MilitaryRules.Get("troop.lancer");
             Assert.True(k != null && k.Health == 160 && k.Mounted && k.Model == TroopDatabase.ModelRider && k.Reach > 0 && k.TrainSeconds > 0, "the knight from the file (defaults filled)");
-            Assert.True(MilitaryRules.TrainedAt(MilitaryRules.Stable).Any(d => d.Id == "troop.lancer") && MilitaryRules.Kinds.Count == 9, "trained at the Stall, nine kinds");
+            Assert.True(MilitaryRules.TrainedAt(MilitaryRules.Stable).Any(d => d.Id == "troop.lancer") && MilitaryRules.Kinds.Count == 10, "trained at the Stall, ten kinds");
             Assert.True(TroopDatabase.Warnings.Count == 1 && MilitaryRules.Get("bad") == null, "an entry without a troop id is skipped with a warning");
             var u = new Unit { Kind = "troop.lancer", Team = Team };
             Assert.True(MilitaryRules.IsSoldier(u) && MilitaryRules.IsMounted(u) && MilitaryRules.MaxHealth(u) == 160, "a soldier with the file's numbers");
@@ -125,7 +125,7 @@ public static class Troops44Tests
             var warnings = new List<string>();
             var mod = new LoadedMod { Manifest = ModRules.ParseManifest(Src("k", "").ManifestJson, "k", warnings), Source = Src("k", "{ \"troops\": [ {\"id\": \"troop.lancer\", \"name\": \"Ritter\", \"plural\": \"Ritter\", \"building\": \"building.stable\"} ] }"), Hash = "x" };
             TroopDatabase.LoadFromJson(ModRules.Merge("troops.json", own, new[] { mod }, warnings));
-            Assert.True(MilitaryRules.Get("troop.lancer") != null && MilitaryRules.Get(MilitaryRules.Warrior) != null && MilitaryRules.Kinds.Count == 9, "mod kind added, game kinds stay");
+            Assert.True(MilitaryRules.Get("troop.lancer") != null && MilitaryRules.Get(MilitaryRules.Warrior) != null && MilitaryRules.Kinds.Count == 10, "mod kind added, game kinds stay");
         }
         finally
         {
