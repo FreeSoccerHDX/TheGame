@@ -335,6 +335,7 @@ public sealed partial class GameAuthority
     bool WorkplaceBlocked(Building b, BuildingDef def)
     {
         if (!TransportRules.Applies(def) || b.Storage == null) return false;
+        if (DrillEmpty(b, def)) return true; // 0.46: used up
         if (MineRules.IsMine(def) && MineVein(b) is { Share: > 0 } vein && VeinRules.ItemOf(vein.Kind) is { } ore && Room(b, ore) > 0) return false; // the ore can still be dug
         bool output = false;
         foreach (var s in b.Storage)
@@ -436,6 +437,12 @@ public sealed partial class GameAuthority
         {
             u.Activity = UnitActivity.Idle;
             SetWaitReason(u, IntelligenceRules.TextPaused);
+            return;
+        }
+        if (!u.Auto && DrillEmpty(wp, def)) // 0.46: sent there by the player: stays and says why
+        {
+            u.Activity = UnitActivity.Idle;
+            SetWaitReason(u, DrillRules.TextEmpty);
             return;
         }
         if (WorkplaceBlocked(wp, def))

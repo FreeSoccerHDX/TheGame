@@ -24,7 +24,7 @@ public partial class BuildMenu
     /// <summary>The origin cell for the preview: snapped to a cliff for mines (also sets the rotation), else unchanged.</summary>
     (int X, int Z) SnapMine(int x, int z)
     {
-        if (!MineRules.IsMine(_selected) || _world?.Generator == null || Cache == null)
+        if (!MineRules.IsWallMine(_selected) || _world?.Generator == null || Cache == null)
         {
             _snap = null;
             return (x, z);

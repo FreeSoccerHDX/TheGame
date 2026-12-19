@@ -153,6 +153,7 @@ public sealed partial class GameAuthority
         foreach (var other in _players.Values) positions.Add((other.X, other.Z));
         string problem = PlacementProblem(def, c.X, c.Z, c.Rotation, GroundAt, Nodes, Changes, Buildings, positions, c.Level)
             ?? ShoreBuildingProblem(def, f, c.Rotation) // 0.40: the harbour faces deep water (GameAuthority.Harbour.cs)
+            ?? DrillPlacementProblem(def, f, TeamOf(netId)) // 0.46: deposits the clan knows (GameAuthority.Drill46.cs)
             ?? FisherPlacementProblem(def, f, c.Rotation); // 0.40: boats need navigable water (GameAuthority.Fishing.cs)
         if (problem != null)
         {

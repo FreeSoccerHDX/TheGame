@@ -12,6 +12,8 @@ public partial class Main
     {
         session.OreExplored ??= new OreExplored();
         authority.OreExplored = session.OreExplored;
+        session.OreDug ??= new OreDug(); // 0.46: what was dug out (entities/oredug.json)
+        authority.OreDug = session.OreDug;
         authority.OreGround = gen == null ? null : (x, z) => !gen.InCave(x, z) && !gen.AtCaveMouth(x, z) && !gen.InSettlement(x, z) && OreMapRules.GoodGround(gen.BaseHeight, x, z);
     }
 }

@@ -16,7 +16,7 @@ public static class MineModels
 {
     /// <summary>Model of a mine id (or any def with a "mine" block), or null.</summary>
     public static Node3D Create(string id, BuildingDef def) =>
-        id == MineRules.Mine || id == "mine" || MineRules.IsMine(def) ? Mine(def) : null;
+        id == MineRules.Mine || id == "mine" || MineRules.IsWallMine(def) ? Mine(def) : null;
 
     static Node3D Mine(BuildingDef def)
     {

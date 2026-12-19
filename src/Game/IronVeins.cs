@@ -24,6 +24,10 @@ public enum VeinKind
     None = 0,
     Iron = 1,
     Coal = 2,
+    /// <summary>0.46: bare rock under a drill (DrillRules; never a mine's vein).</summary>
+    Stone = 3,
+    /// <summary>0.46: a gold deposit under a drill (OreMapRules).</summary>
+    Gold = 4,
 }
 
 /// <summary>Ore veins (iron or coal): kind and share by world seed and position, texts, the mine's ore loads.</summary>
@@ -231,6 +235,8 @@ public static class VeinRules
     {
         VeinKind.Iron => IronRules.Ore,
         VeinKind.Coal => Coal,
+        VeinKind.Stone => MineRules.Stone,
+        VeinKind.Gold => OreMapRules.Gold,
         _ => null,
     };
 
@@ -239,6 +245,8 @@ public static class VeinRules
     {
         VeinKind.Iron => "Eisen",
         VeinKind.Coal => "Kohle",
+        VeinKind.Stone => "Stein",
+        VeinKind.Gold => "Gold",
         _ => "Erz",
     };
 

@@ -163,6 +163,7 @@ public sealed partial class GameAuthority
         if (def.Id == VillageRules.Well) return FreeOfKey(team, VillageRules.Water) <= 0;
         if (def.Id == HarbourRules.Harbour) return !HarbourNeeded(b); // 0.40: nobody waits in a harbour without orders
         if (def.Id == ToolMakingRules.Toolmaker) return !ToolmakerNeeded(b); // 0.39: nobody goes there while no tool is needed
+        if (DrillRules.IsDrill(def)) return FreeOf(team, VeinRules.ItemOf(MineRules.Vein(def.Mine, 0, b, def).Kind), fresh: false) <= 0; // 0.46
         if (def.Mine?.Produces is { Count: > 0 } list)
         {
             foreach (var y in list)

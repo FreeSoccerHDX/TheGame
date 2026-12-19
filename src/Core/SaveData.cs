@@ -55,6 +55,8 @@ public sealed class WorldConfig
     public bool NightRest { get; set; } = true;
     /// <summary>0.45 world option "Bevölkerung": most residents of a colony (Game.PopulationRules; the ages cap it lower until the last one).</summary>
     public int PopulationLimit { get; set; } = Gnomeworks.Game.PopulationRules.DefaultWorldLimit;
+    /// <summary>0.46 world option "Vorkommen" (DepositRules: 0 = Klein, 1 = Normal, 2 = Groß, 3 = Unendlich).</summary>
+    public int OreDeposits { get; set; } = Gnomeworks.Game.DepositRules.DefaultOption;
 
     /// <summary>0.40: the terrain generator of this world (the one place that turns the settings into terrain).</summary>
     public World.WorldGenerator NewGenerator() => new(Seed, Width, Height, Game.MapTypes.Parse(MapType), LandBridges);

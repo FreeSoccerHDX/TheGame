@@ -626,6 +626,40 @@
         "veins": true,
       },
     },
+    {
+      // 0.46 Bohrturm (src/Game/Drill46.cs): a mine without a tunnel. Brings up the one thing under it; "produces" = per worker
+      // and minute on the richest ground, without research. Near a rock wall, later anywhere on the explored ore map.
+      "id": "building.drill",
+      "name": "Bohrturm",
+      "description": "Ein Turm mit Bohrgestänge. Zwei Arbeiter bohren sehr langsam nach dem, was darunter liegt: Eisenerz, Kohle oder Stein (beim Bauen angezeigt). Steht nahe einer Felswand; Forschung erlaubt später auch andere erkundete Orte und macht ihn schneller. Ab der Dampfzeit verdoppelt Strom das Tempo.",
+      "category": "Produktion",
+      "group": "Mine",
+      "age": "age.mechanics",
+      "sizeX": 4,
+      "sizeZ": 4,
+      "height": 6.1,
+      "cost": [
+        { "item": "item.planks", "amount": 60 },
+        { "item": "item.stone", "amount": 60 },
+        { "item": "item.iron_bar", "amount": 15 },
+      ],
+      "icon": "drill.png",
+      "buildSeconds": 45,
+      "storageSlots": 3,
+      "outputCap": 20,
+      "workerSlots": 2,
+      "powerUse": 15, // only a helper, and only from the Dampfzeit on (DrillRules.PowerAge)
+      "jobCategory": "stone",
+      "mine": {
+        "drill": true,
+        "produces": [
+          { "item": "item.stone", "perMinute": 2 },
+          { "item": "item.coal", "perMinute": 1.5 },
+          { "item": "item.iron_ore", "perMinute": 1.2 },
+          { "item": "item.gold_nugget", "perMinute": 0.15 },
+        ],
+      },
+    },
     // 0.13: the well draws water into the village water stock while its worker works (GameAuthority.TownCentre.cs).
     // 0.31: the hero drinks at the well (left click, free); the town centre only until the village has a well.
     {

@@ -38,9 +38,10 @@ public static class UpgradeDecor
         if (node == null || b == null) return;
         var def = BuildingDatabase.Get(b.Def);
         SawmillModels.Refresh(node.GetNodeOrNull<Node3D>("Model"), b);
+        DrillModels.Refresh(node.GetNodeOrNull<Node3D>("Model"), b); // 0.46: the drill turns
         WeaponModels.Refresh(node.GetNodeOrNull<Node3D>("Model"), b); // 0.34: the forge glows
         ToolmakerModels.Refresh(node.GetNodeOrNull<Node3D>("Model"), b); // 0.39: light in the workshop
-        int tier = b.Construction == null && UpgradeRules.CanUpgrade(def) && !HousingRules.HasLevels(def) ? UpgradeRules.Tier(b) : 0; // 0.45: a house has a look per level
+        int tier = b.Construction == null && UpgradeRules.CanUpgrade(def) && !HousingRules.HasLevels(def) && !DrillRules.IsDrill(def) ? UpgradeRules.Tier(b) : 0; // 0.45: a house has a look per level
         var marks = node.GetNodeOrNull<Node3D>(MarksName);
         if (marks != null && (int)marks.GetMeta("tier", 0) != tier)
         {

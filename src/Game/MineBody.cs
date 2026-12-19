@@ -116,7 +116,7 @@ public static class MineBodyRules
     /// </summary>
     public static IReadOnlyList<Footprint> BoxesOf(Building b, BuildingDef def, Func<double, double, float> ground)
     {
-        if (b == null || ground == null || def?.Mine == null || b.Level != 0 || BuildAngle.Diagonal(b.Rotation)) return Array.Empty<Footprint>();
+        if (b == null || ground == null || !MineRules.IsWallMine(def) || b.Level != 0 || BuildAngle.Diagonal(b.Rotation)) return Array.Empty<Footprint>();
         var f = b.GetFootprint(def);
         var cache = Caches.GetValue(ground, _ => new Cache()); // keep the delegate (NavWorld.Ground, ObstacleField) to hit the cache
         var key = (f.X0, f.Z0, f.W, f.D, ((b.Rotation % 4) + 4) % 4);
@@ -145,9 +145,9 @@ public static class MineBodyRules
     {
         if (b == null || ground == null || b.Level != 0) return false;
         var bf = b.GetFootprint(bdef);
-        var theirs = bdef?.Mine != null && !BuildAngle.Diagonal(b.Rotation) ? Boxes(bf, b.Rotation, ground) : new List<Footprint>();
+        var theirs = MineRules.IsWallMine(bdef) && !BuildAngle.Diagonal(b.Rotation) ? Boxes(bf, b.Rotation, ground) : new List<Footprint>();
         if (theirs.Any(x => x.Overlaps(f))) return true;
-        if (def?.Mine == null || BuildAngle.Diagonal(rotation)) return false;
+        if (!MineRules.IsWallMine(def) || BuildAngle.Diagonal(rotation)) return false;
         foreach (var mine in Boxes(f, rotation, ground))
             if (mine.Overlaps(bf) || theirs.Any(x => x.Overlaps(mine))) return true;
         return false;

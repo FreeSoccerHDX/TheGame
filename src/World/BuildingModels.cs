@@ -32,6 +32,7 @@ public static class BuildingModels
         model ??= VillageModels.Create(id, def, tier); // town centre, storehouse, house (0.11)
         model ??= FoodModels.Create(id, def); // field, mill, huts, forester (0.12)
         model ??= WoodcutterModels.Create(id, def); // Holzfällerhütte (0.36)
+        model ??= DrillModels.Create(id, def, tier); // Bohrturm (0.46)
         model ??= MineModels.Create(id, def); // mine (0.13)
         model ??= WellModels.Create(id, def); // well (0.13)
         model ??= HerdModels.Create(id, def); // pasture, chicken coop (0.14)

@@ -373,6 +373,7 @@
     { "id": "building.apartment_block", "aliases": ["Wohnblöcke", "Hoher Wohnblock", "Wohnturm"], "see": ["wiki.housing"] },
     { "id": "building.storehouse", "aliases": ["Lagern"], "see": ["wiki.carriers", "wiki.stock"] },
     { "id": "building.mine", "aliases": ["Minen"], "see": ["wiki.iron"] },
+    { "id": "building.drill", "aliases": ["Bohrtürme", "Vorkommen"], "see": ["building.mine", "wiki.iron", "wiki.power"] }, // 0.46
     { "id": "building.smelter", "see": ["wiki.iron"] },
     { "id": "building.brickworks", "aliases": ["Ziegler"], "see": ["item.stone_brick", "wiki.tools"] }, // 0.45
     { "id": "building.weaving_mill", "aliases": ["Weber", "Webstuhl"], "see": ["item.cloth", "item.wool", "building.pasture"] },

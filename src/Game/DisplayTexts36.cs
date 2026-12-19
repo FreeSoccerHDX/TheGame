@@ -48,6 +48,7 @@ public static class DisplayTexts
         ["building.gatherer"] = "In der Sammlerhütte",
         ["building.forester"] = "Im Försterhaus",
         ["building.mine"] = "In der Mine",
+        ["building.drill"] = "Am Bohrturm", // 0.46
         ["building.well"] = "Am Brunnen",
         ["building.pasture"] = "Auf der Weide",
         ["building.coop"] = "Im Hühnerstall",

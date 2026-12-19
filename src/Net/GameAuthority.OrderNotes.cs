@@ -84,6 +84,7 @@ public sealed partial class GameAuthority
     {
         if (def.Id == ToolMakingRules.Toolmaker) return ToolmakerNeeded(b) ? null : WaitReasons.EnoughTools;
         if (def.Id != HarbourRules.Harbour && WorkplaceStoreFull(b, def)) return OrderReasons.StoreFullOf(ProductOf(b, def));
+        if (DrillEmpty(b, def)) return DrillRules.TextEmpty; // 0.46
         if (WorkplaceBlocked(b, def)) return WaitReasons.OutputFull;
         if (def.Id == FoodRules.Field && SeasonRules.CropGrowth(Season) <= 0 && FoodRules.FieldStage(b.Food, Changes.Now) != FoodRules.RipeStage) return WaitReasons.Winter;
         if (def.Inputs is { Count: > 0 } inputs)

@@ -80,6 +80,7 @@ public static class WaitReasons
         Starving => "Er hat Hunger und im Lager ist nichts zu essen.\nSorge für Nahrung (Sammler, Jäger, Felder).",
         Storm => "Bei Unwetter arbeitet niemand auf dem Feld.",
         NothingThere => "Im Arbeitsbereich ist gerade nichts zu holen.\nEs wächst nach; du kannst den Bereich verschieben.",
+        DrillRules.TextEmpty => "Unter diesem Gebäude ist kein Erz mehr.\nDie Forschung „Vorkommen auffrischen“ lässt es nachwachsen.", // 0.46
         SmeltRules.TextNoOre => "Im Lager liegt kein Eisenerz.\nEine Mine an einer Erzader liefert es.", // 0.39 Schmelze, Köhlerei
         SmeltRules.TextNoWood => "Im Lager liegt kein Holz.",
         SmeltRules.TextNoStone => "Im Lager liegt kein Stein.\nSteinbrecher und Minen liefern ihn.", // 0.45 Ziegelei, Weberei

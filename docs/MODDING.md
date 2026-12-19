@@ -191,6 +191,9 @@ den Faktor `ModifierFactor(team, key)` = 1 + Summe / 100 ab. Eigene Schlüssel s
 | `tower.range`, `tower.damage` | + % | Reichweite bzw. Pfeilschaden der Wachtürme (0.15) |
 | `wall.health` | + % | Haltbarkeit von Palisaden, Toren und Türmen (Schaden ÷ Faktor) (0.15) |
 | `hero.damage` | + % | Waffenschaden des Helden (0.15) |
+| `drill.speed` | + % | 0.46: Tempo der Bohrtürme |
+| `drill.survey`, `drill.gold` | Schalter (> 0) | 0.46: Bohrtürme abseits von Felswänden (nur erkundet) bzw. an Goldvorkommen |
+| `deposit.refresh` | % je Stunde | 0.46: angegriffene Vorkommen im erkundeten Gebiet wachsen nach |
 | `transport.cart` | + % | 0.45: Mehrladung eines Trägers mit Handkarren (200 = dreifach, höchstens zehnfach); erst ab > 0 werden Karren gebaut und genommen |
 | `portal.fee`, `portal.range` | ± % | 0.37: Reisekosten der Portale (negativ = billiger, höchstens bis 20 %) bzw. ihre Reichweite (Grund 400 m) |
 
