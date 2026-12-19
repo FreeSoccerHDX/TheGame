@@ -55,7 +55,7 @@ public partial class NewWorldDialog : Control
     readonly Label _mods; // 0.18
     readonly OptionButton _events; // 0.18
     readonly VBoxContainer _box;
-    readonly Label _note;
+    readonly BoundedScroll _settings; // 0.45: the rows on the left
     readonly MapTypeBox _map; // 0.40: map type with a live preview
     /// <summary>0.40: the seed used when the field stays empty, so the preview shows the world that will be created.</summary>
     string _emptySeed = RandomSeed();
@@ -74,11 +74,14 @@ public partial class NewWorldDialog : Control
         grid.AddThemeConstantOverride("v_separation", 6);
         grid.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var columns = UiTheme.HBox(28); // 0.40: settings left, map type and preview right
-        columns.AddChild(grid);
+        // 0.45: only the settings scroll (when the window is lower than the dialog); the map type stays in view.
+        _settings = UiDialogs.Scroll(grid, 1f);
+        columns.AddChild(_settings);
         _map = new MapTypeBox { Name = "MapTypeBox" };
         _map.Changed += UpdateInfo;
         columns.AddChild(_map);
-        box.AddChild(UiDialogs.Scroll(columns, 1f)); // scrolls only when the window is lower than the dialog
+        _settings.Beside = _map;
+        box.AddChild(columns);
 
         _name = new LineEdit { PlaceholderText = "Name der Welt", MaxLength = 40, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _name.TextSubmitted += _ => Submit();
@@ -172,24 +175,24 @@ public partial class NewWorldDialog : Control
         AddRow(grid, "", _workerText);
         SelectWorkerStart(Gnomeworks.Game.IntelligenceRules.StartLevel);
 
-        _info = UiTheme.Label("", 14, UiTheme.TextDim);
-        _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _map.AddChild(_info); // 0.40: below the description of the map type
-
         var buttons = UiTheme.HBox(12);
         buttons.Alignment = BoxContainer.AlignmentMode.End;
-        // 0.40: the note and, in its place, an error stand left of the buttons: the dialog keeps its height (720 px screens).
-        _note = UiTheme.Label("Kartentyp, Seed und Größe sind danach nicht mehr änderbar.", 15, UiTheme.TextDim);
+        // 0.40: the size of the world with the note and, in their place, an error stand left of the buttons: the dialog keeps its height (720 px screens).
+        var notes = UiTheme.VBox(0);
+        notes.Alignment = BoxContainer.AlignmentMode.Center;
+        _info = UiTheme.Label("", 14, UiTheme.TextDim);
+        notes.AddChild(_info);
+        notes.AddChild(UiTheme.Label("Kartentyp, Seed und Größe sind danach nicht mehr änderbar.", 14, UiTheme.TextDim));
         _error = UiTheme.Label("", 15, UiTheme.Danger);
         _error.Visible = false;
-        foreach (var l in new[] { _note, _error })
+        _error.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _error.VerticalAlignment = VerticalAlignment.Center;
+        foreach (var c in new Control[] { notes, _error })
         {
-            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            l.VerticalAlignment = VerticalAlignment.Center;
-            buttons.AddChild(l);
+            c.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            buttons.AddChild(c);
         }
-        _error.VisibilityChanged += () => _note.Visible = !_error.Visible;
+        _error.VisibilityChanged += () => notes.Visible = !_error.Visible;
         var back = UiTheme.Button("Zurück", 150);
         back.Pressed += () => BackRequested?.Invoke();
         buttons.AddChild(back);
@@ -260,6 +263,7 @@ public partial class NewWorldDialog : Control
         _events.Select(Array.IndexOf(Gnomeworks.Game.EventIntensities.All, Gnomeworks.Game.EventIntensities.Normal)); // 0.18
         SelectWorkerStart(Gnomeworks.Game.IntelligenceRules.StartLevel);
         _error.Visible = false;
+        _settings.ScrollVertical = 0; // 0.45: opens at the top
         Visible = true;
         _name.GrabFocus();
         _name.SelectAll();
@@ -352,6 +356,9 @@ public partial class NewWorldDialog : Control
 
     /// <summary>0.40 (tests): the map type column.</summary>
     internal MapTypeBox MapBox => _map;
+    /// <summary>0.45 (tests): the scrolling rows on the left, and the last one.</summary>
+    internal BoundedScroll Settings => _settings;
+    internal Control LastRow => _workerText;
 
     /// <summary>0.18: the mods for the new world (null = default profile); updates the summary line.</summary>
     public void SetMods(Gnomeworks.Game.ModSelection selection)

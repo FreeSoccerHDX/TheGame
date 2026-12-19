@@ -14,7 +14,7 @@ namespace Gnomeworks.UI;
 /// </summary>
 public partial class MapTypeBox : VBoxContainer
 {
-    const int Side = 264, Width = 304;
+    const int Side = 256, Width = 304;
     /// <summary>Pixels of the picture (one height sample each: about 0.1 s on a worker thread).</summary>
     const int Px = 240;
     /// <summary>Seconds without a change before drawing starts.</summary>

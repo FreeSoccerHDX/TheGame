@@ -49,6 +49,8 @@ public partial class BoundedScroll : ScrollContainer
     public float Share { get; set; } = UiDialogs.TextShare;
     /// <summary>Smallest height when content is present (two lines stay readable even on tiny screens).</summary>
     public float MinHeight { get; set; } = 48;
+    /// <summary>0.45: a control in the same row that does not scroll; the area is at least as high.</summary>
+    public Control Beside { get; set; }
 
     Control _content;
 
@@ -97,13 +99,14 @@ public partial class BoundedScroll : ScrollContainer
         float want = _content.GetCombinedMinimumSize().Y;
         float screenH = GetViewportRect().Size.Y;
         float max = screenH * Share;
+        float beside = Beside is { Visible: true } ? Beside.GetCombinedMinimumSize().Y : 0;
         // The rest of the dialog (title, buttons, margins) must stay on screen below and above the area.
         if (FindPanel() is { } panel)
         {
-            float rest = Mathf.Max(0, panel.GetCombinedMinimumSize().Y - CustomMinimumSize.Y);
+            float rest = Mathf.Max(0, panel.GetCombinedMinimumSize().Y - Mathf.Max(CustomMinimumSize.Y, beside));
             max = Mathf.Min(max, screenH - 2 * UiDialogs.ScreenRoom - rest);
         }
-        float h = Mathf.Max(Mathf.Min(want, MinHeight), Mathf.Min(want, max));
+        float h = Mathf.Max(Mathf.Min(want, Mathf.Max(MinHeight, beside)), Mathf.Min(want, max));
         h = Mathf.Ceil(h); // never a fraction too low, that alone would show the bar
         if (Mathf.Abs(CustomMinimumSize.Y - h) > 0.5f) CustomMinimumSize = new Vector2(CustomMinimumSize.X, h);
     }

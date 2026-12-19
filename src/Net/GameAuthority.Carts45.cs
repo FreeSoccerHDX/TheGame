@@ -54,10 +54,12 @@ public sealed partial class GameAuthority
         CartChanged?.Invoke(u, false);
     }
 
-    /// <summary>The cart goes back once its carrier has other work (TickTransport, SetPorter).</summary>
+    /// <summary>The cart goes back once its carrier has other work, or belongs to a clan that does not know carts (it joined another one) (TickTransport, SetPorter).</summary>
     void CheckCart(Unit u)
     {
-        if (u.Cart && !CartRules.Keeps(u, WorkerCarryCapacity(u.Team))) ReturnCart(u);
+        if (!u.Cart) return;
+        int normal = WorkerCarryCapacity(u.Team);
+        if (!CartRules.Keeps(u, normal) || u.CarryCount <= normal && !CartsUnlocked(u.Team)) ReturnCart(u);
     }
 
     /// <summary>Walking speed factor of a carrier with a cart.</summary>

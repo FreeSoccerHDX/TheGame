@@ -20,6 +20,7 @@ public static class HeroLeader45Tests
         add("leader45: Angriff!: damage and speed for its time, idle soldiers attack, cooldown, only the own clan hears it", Charge);
         add("leader45: Halten!: soldiers stop, hold and take less damage; a new command frees them; patrols and G stay", Hold);
         add("leader45: Sammeln!: soldiers come and follow, then guard; a down hero or a cave ends and refuses orders", Rally);
+        add("leader45: a hero in a cave: no aura for soldiers and workers (outside or beside him), orders refused, a running Sammeln! ends; back outside all is as before", InCave);
     }
 
     sealed class Sink : IEventSink
@@ -201,5 +202,53 @@ public static class HeroLeader45Tests
         Assert.True(troops.All(u => a.LeaderOrderOf(u) == null), "a fallen hero leads nobody");
         a.Handle(Me, new HeroOrderCommand(LeaderOrder.Hold));
         Assert.True(s.Orders(Me) == 2 && s.LastNotice(Me).Contains(SkillRules.TextAbilityDown), "no orders while down");
+    }
+
+    static void InCave()
+    {
+        var (a, s) = World();
+        CaveDatabase.LoadFromJson(Read("caves.json"));
+        a.Caves = new Gnomeworks.World.WorldGenerator(1234, 4096, 4096).Caves;
+        var site = a.Caves.Open.First();
+        var (ox, oz) = site.OutsidePos;
+        var (ix, iz) = site.InsidePos(0);
+        Assert.True(a.InCaveSpace(ix, iz) && !a.InCaveSpace(ox, oz), "inside and outside");
+        a.UpdatePosition(Me, ox, oz, false);
+        var outside = a.SpawnSoldier(Team, MilitaryRules.Warrior, ox + 1, oz);
+        var worker = a.Units.Get(a.SpawnWorker(Team, ox - 1, oz));
+        double full = 1 + LeaderRules.Data.TroopDamage / 100;
+        Run(a, 0.6);
+        Assert.True(a.InLeaderAura(outside) && a.WorkAuraFactor(worker) > 1, "before: aura at the entrance");
+        Assert.Near(full, a.LeaderDamage(outside), 1e-9, "before: stronger");
+        a.Handle(Me, new HeroOrderCommand(LeaderOrder.Rally));
+        Assert.True(s.Orders(Me) == 1 && a.LeaderOrderOf(outside) == LeaderOrder.Rally, "before: the order counts");
+
+        a.UpdatePosition(Me, ix, iz, false);
+        var inside = a.SpawnSoldier(Team, MilitaryRules.Warrior, ix + 1, iz);
+        var miner = a.Units.Get(a.SpawnWorker(Team, ix - 1, iz));
+        Run(a, 0.6);
+        foreach (var u in new[] { outside, inside })
+            Assert.True(!a.InLeaderAura(u) && a.LeaderDamage(u) == 1 && a.LeaderSpeed(u) == 1 && a.LeaderTaken(u) == 1, $"no bonus ({(u == inside ? "beside him" : "outside")})");
+        Assert.True(a.WorkAuraFactor(worker) == 1 && a.WorkAuraFactor(miner) == 1, "no work aura");
+        Assert.True(a.LeaderOrderOf(outside) == null, "Sammeln! is over");
+        double cooldown = a.AbilityCooldown(Me, LeaderRules.ProgressKey(LeaderOrder.Rally));
+        var (x, z) = (outside.X, outside.Z);
+        foreach (var o in LeaderRules.Data.Orders)
+        {
+            a.Handle(Me, new HeroOrderCommand(o.Id));
+            Assert.True(s.LastNotice(Me).Contains(LeaderRules.TextCave), $"{o.Id}: told why ({s.LastNotice(Me)})");
+            Assert.True(a.LeaderOrderOf(inside) == null && a.LeaderOrderOf(outside) == null, $"{o.Id}: nobody is under it");
+            if (o.Id != LeaderOrder.Rally) Assert.Near(0, a.AbilityCooldown(Me, LeaderRules.ProgressKey(o.Id)), 1e-9, $"{o.Id}: no cooldown used up");
+        }
+        Assert.True(s.Orders(Me) == 1 && a.AbilityCooldown(Me, LeaderRules.ProgressKey(LeaderOrder.Rally)) <= cooldown, "no order went out");
+        Run(a, 5);
+        Assert.True(Math.Abs(outside.X - x) < 1 && Math.Abs(outside.Z - z) < 1, "nobody runs after him");
+
+        a.RemoveUnit(inside.Id);
+        a.UpdatePosition(Me, ox, oz, false);
+        Run(a, 0.6);
+        Assert.Near(full, a.LeaderDamage(outside), 1e-9, "outside again: aura back");
+        a.Handle(Me, new HeroOrderCommand(LeaderOrder.Hold));
+        Assert.True(s.Orders(Me) == 2 && a.LeaderOrderOf(outside) == LeaderOrder.Hold, "outside again: orders count");
     }
 }

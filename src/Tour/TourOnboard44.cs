@@ -29,8 +29,13 @@ public partial class Main
         var saved = settings.Onboard;
         int wood0 = _session.Village.RawCount(team, "item.wood");
         var menu = _hud.Build;
+        // Earlier steps may have built, researched and reached ages already: then every task but the wood ticks at once, the
+        // list ends with the wood and hides (as it should). One goal out of reach keeps it open, whatever ran before.
+        var open = OnboardDatabase.Tasks.First(t => t.Kind == OnboardRules.Age);
+        int amount0 = open.Amount;
         try
         {
+            open.Amount = 1000;
             menu.Close();
             _world.Units?.Select(null);
             settings.Onboard = new OnboardSettings();
@@ -119,13 +124,23 @@ public partial class Main
             await Wait(0.6);
             bool tasksOff = !ui.TasksShown;
             settings.Onboard.Tasks = true;
+            await Wait(0.6);
+            bool tasksOn = ui.TasksShown;
 
-            bool ok = tasksOk && folded && unfolded && noTipYet && tip1 && once && keyBarOk && tasksOff;
+            // 6) All tasks done: the list hides.
+            var kept = _tasks44;
+            _tasks44 = new OnboardTaskState { Done = OnboardDatabase.Tasks.Select(t => t.Id).ToList() };
+            await Wait(0.6);
+            bool allDone = tasksOn && !ui.TasksShown;
+            _tasks44 = kept;
+
+            bool ok = allDone && tasksOk && folded && unfolded && noTipYet && tip1 && once && keyBarOk && tasksOff;
             GD.Print($"[auto] onboard44: list {listShown} '{first0}' -> '{first1}' saved {saved1} stays {stays} title '{ui.TasksTitle}', folded {folded} unfolded {unfolded}, " +
-                     $"no tip before {noTipYet}, tip {tip1} once {once}, keys world {keysWorld} build {keysBuild}, key bar before {before} hidden {hidden} after {ticks} ticks, on {on} off {off}, list off {tasksOff} ok={ok}");
+                     $"no tip before {noTipYet}, tip {tip1} once {once}, keys world {keysWorld} build {keysBuild}, key bar before {before} hidden {hidden} after {ticks} ticks, on {on} off {off}, list off {tasksOff}, hidden when all are done {allDone} ok={ok}");
         }
         finally
         {
+            open.Amount = amount0;
             menu.Close();
             ui.CloseTip();
             settings.Onboard = saved;
