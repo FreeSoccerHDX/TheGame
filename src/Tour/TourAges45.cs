@@ -72,6 +72,17 @@ public partial class Main
                 }
                 w.Close();
             }
+            // The Kriegsakademie shows its ages side by side: the page scrolls, the window keeps its size and stays on the screen.
+            w.OpenFor(TechRules.BuildingOf("tech.combat_drone"));
+            await Frames(4);
+            await Shot(dir, "ages45_academy");
+            w.ShowEntry("tech.combat_drone");
+            await Frames(4);
+            await Shot(dir, "ages45_academy_last");
+            var view45 = w.GetViewportRect().Size;
+            var card45 = w.ButtonRect("tech.combat_drone");
+            GD.Print($"[auto] ages45: Kriegsakademie window {w.PanelSize} on {view45}, last age scrolled in at {card45} ok={w.PanelSize.X <= view45.X - 40 && card45.Size.X > 0 && card45.Position.X > 0 && card45.End.X < view45.X - 20}");
+            w.Close();
             await SetLayout38(layout0);
             GD.Print($"[auto] ages45: {ages.Count} tabs inside the research window:{text} ok={tabsOk && ages.Count >= 7}");
 
