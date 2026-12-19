@@ -417,10 +417,12 @@ public partial class Main
                 // a slope he can stand on (he slides down a cliff)
                 if (slope == null && Grade(_world.Generator, x, z) is > 0.2f and < 0.7f && !ForestryRules.EvenGround(ground, x, z))
                 {
+                    // 0.45.1 fix (r45b, shard T2): a 0.5 m grid missed a small even spot that the server's search (rings around
+                    // the hero) found, so the sapling was planted. Finer, and 0.5 m farther than he reaches.
                     bool allSteep = true;
-                    for (double dx = -4; dx <= 4 && allSteep; dx += 0.5)
-                    for (double dz = -4; dz <= 4 && allSteep; dz += 0.5)
-                        if (dx * dx + dz * dz <= 16 && ForestryRules.EvenGround(ground, x + dx, z + dz)) allSteep = false;
+                    for (double dx = -4.5; dx <= 4.5 && allSteep; dx += 0.2)
+                    for (double dz = -4.5; dz <= 4.5 && allSteep; dz += 0.2)
+                        if (dx * dx + dz * dz <= 20.25 && ForestryRules.EvenGround(ground, x + dx, z + dz)) allSteep = false;
                     if (allSteep) slope = (x, z);
                 }
             }

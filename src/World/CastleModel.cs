@@ -27,8 +27,8 @@ public static partial class DefenseModels
         }
         // Gatehouse: two pillars, arch beam, dark opening with a portcullis.
         foreach (float x in new[] { -1.0f, 1.0f }) Box(root, new Vector3(0.7f, wall + 1.1f, 1.2f), StoneMid, new Vector3(x, (wall + 1.1f) * 0.5f, -half - 0.1f));
-        Box(root, new Vector3(2.7f, 1.0f, 1.2f), StoneLight, new Vector3(0, wall + 0.4f, -half - 0.1f));
-        foreach (float x in new[] { -1.1f, -0.37f, 0.37f, 1.1f }) Box(root, new Vector3(0.4f, 0.4f, 1.2f), StoneMid, new Vector3(x, wall + 1.1f, -half - 0.1f));
+        Box(root, new Vector3(2.78f, 1.0f, 1.28f), StoneLight, new Vector3(0, wall + 0.4f, -half - 0.1f));
+        foreach (float x in new[] { -1.1f, -0.37f, 0.37f, 1.1f }) Box(root, new Vector3(0.4f, 0.4f, 1.12f), StoneMid, new Vector3(x, wall + 1.1f, -half - 0.1f));
         Box(root, new Vector3(1.4f, 2.5f, 0.1f), StakeDark, new Vector3(0, 1.25f, -half - 0.68f));
         foreach (float x in new[] { -0.5f, -0.25f, 0f, 0.25f, 0.5f }) Box(root, new Vector3(0.06f, 2.4f, 0.06f), Iron, new Vector3(x, 1.25f, -half - 0.75f));
         foreach (float y in new[] { 0.6f, 1.3f, 2.0f }) Box(root, new Vector3(1.35f, 0.06f, 0.05f), Iron, new Vector3(0, y, -half - 0.75f));
@@ -44,7 +44,7 @@ public static partial class DefenseModels
             var w = new Node3D { Position = new Vector3(0, 0, KeepZ), RotationDegrees = new Vector3(0, side * 90, 0) };
             root.AddChild(w);
             foreach (float x in new[] { -1.35f, -0.67f, 0f, 0.67f, 1.35f }) Box(w, new Vector3(0.38f, 0.5f, 0.28f), StoneMid, new Vector3(x, keep + 0.4f, -1.5f));
-            foreach (float x in new[] { -0.65f, 0.65f }) Box(w, new Vector3(0.24f, 0.7f, 0.06f), StoneDark, new Vector3(x, keep - 1.3f, -1.42f));
+            foreach (float x in new[] { -0.65f, 0.65f }) Box(w, new Vector3(0.24f, 0.7f, 0.06f), StoneDark, new Vector3(x, keep - 1.4f, -1.42f));
         }
         Cyl(root, 0.05f, 0.05f, 2.2f, Beam, new Vector3(0, keep + 1.2f, KeepZ), null, 6);
         Box(root, new Vector3(1.1f, 0.62f, 0.03f), Cloth, new Vector3(0.57f, keep + 1.95f, KeepZ));
