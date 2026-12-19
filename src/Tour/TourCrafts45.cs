@@ -140,6 +140,18 @@ public partial class Main
         }
     });
 
+    /// <summary>Hero at the front of the building, then its window (a window closes when the hero is moved away).</summary>
+    async Task<bool> OpenNear45(long id)
+    {
+        await LookAtFront38(_session.Buildings.Get(id), 13f, 28f);
+        var f = _session.Buildings.Get(id).GetFootprint();
+        _world.TeleportPlayer(f.X0 + 0.5, f.Z0 - 1.5);
+        await Wait(0.8);
+        UseBuildingNow(_session.Buildings.Get(id));
+        await Wait(0.6);
+        return _hud.Storage.IsOpen && _hud.Storage.BuildingId == id;
+    }
+
     async Task Wiki45(string dir, string shot, string entry, string title)
     {
         string key = shot[..shot.IndexOf('_')];
@@ -232,17 +244,15 @@ public partial class Main
             GD.Print($"[auto] shoptools45: ordered {ordered ?? "-"}, forged {string.Join(", ", forged)}, #{sawyer} took {taken ?? "-"} {got}, works inside again {back} ok={got && back && ordered != null && taken == ShopToolRules.IronHammer}");
             var w = _session.Units.Get(sawyer);
             int wear0 = w?.Wear3 ?? 0;
-            await LookAtFront38(_session.Buildings.Get(id), 13f, 28f);
-            _hud.Storage.Open(id);
-            await Wait(0.6);
+            bool shown = await OpenNear45(id);
             string workers = Workplace45()?.WorkersText ?? "";
             await Shot(dir, "shoptools45_window");
             _hud.Storage.Close();
             bool wears = await WaitFor(() => (_session.Units.Get(sawyer)?.Wear3 ?? 0) > wear0, 40);
             GD.Print($"[auto] shoptools45: window '{workers.Replace("\n", " / ")}', the hammer wears {wears} ok={wears && workers.Contains("Werkzeug: ")}");
-            _hud.Storage.Open(shop.Id);
-            await Wait(0.6);
+            shown &= await OpenNear45(shop.Id);
             await Shot(dir, "shoptools45_toolmaker");
+            GD.Print($"[auto] shoptools45: both windows open {shown} ok={shown}");
             _hud.Storage.Close();
             // The worker panel shows the hammer in its own slot only for who has one.
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
