@@ -350,6 +350,12 @@ public sealed class Building
     /// <summary>0.36: the share (0..VeinRules.MaxShare) of <see cref="Ore"/>.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public double OreShare { get; set; }
+    /// <summary>0.46: percent of the ore left in the area of a mine or drill (null = full or endless; GameAuthority.Drill46.cs).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? OreLeft { get; set; }
+    /// <summary>0.46: a drill turns right now (its workers are at it).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Drilling { get; set; }
 
     /// <summary>0.37: the bound "Heimportal" of a portal (building id; 0 = none); PortalRules.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
@@ -418,6 +424,8 @@ public sealed class Building
         UpgradeWait = UpgradeWait == null ? null : new Dictionary<string, int>(UpgradeWait, StringComparer.Ordinal),
         Ore = Ore, // 0.36
         OreShare = OreShare,
+        OreLeft = OreLeft,
+        Drilling = Drilling,
         PortalHome = PortalHome, // 0.37
         PortalName = PortalName, // 0.42
         FuelOrder = FuelOrder == null ? null : new List<string>(FuelOrder), // 0.39

@@ -9,7 +9,7 @@ namespace Gnomeworks.Net;
 // each hero (outside caves), worker and soldier as explored by their clan (OreExplored) and sends a player the rare ore
 // deposits of his clan's explored chunks (OreMapEvent, full list) when that area grew, when he joined or changed clan.
 // Iron and coal are not sent: clients draw them from the seed (VeinRules). The explored chunks are saved per clan (entities/oremap.json) and
-// never sent: no client learns what another clan has seen. Deposits lie only on dry ground one can walk to (OreGround).
+// sent to its own members only (0.46, OreSeenEvent): no client learns what another clan has seen. Deposits lie only on dry ground one can walk to (OreGround).
 public sealed partial class GameAuthority
 {
     double _oreMapScan;
@@ -62,12 +62,14 @@ public sealed partial class GameAuthority
                 if ((u.Kind == UnitRules.Worker || MilitaryRules.IsSoldier(u)) && u.Team > 0 && Caves?.SiteAt(u.X, u.Z) == null)
                     OreExplored.Reveal(u.Team, u.X, u.Z);
         foreach (int gone in _oreMapSent.Keys.Where(id => !_players.ContainsKey(id)).ToList()) _oreMapSent.Remove(gone);
+        foreach (int gone in _oreSeenSent.Keys.Where(id => !_players.ContainsKey(id)).ToList()) _oreSeenSent.Remove(gone);
         if (Sink == null) return;
         var lists = new Dictionary<int, List<OreSpot>>();
         foreach (int netId in _players.Keys)
         {
             int team = TeamOf(netId);
             int version = OreExplored.Version(team);
+            SendOreSeen(netId, team); // 0.46: for the build preview of the drill (GameAuthority.Drill46.cs)
             if (_oreMapSent.TryGetValue(netId, out var sent) && sent == (team, version)) continue;
             _oreMapSent[netId] = (team, version);
             if (!lists.TryGetValue(team, out var spots)) lists[team] = spots = OreSpotsOf(team);

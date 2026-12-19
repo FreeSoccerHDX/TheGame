@@ -62,6 +62,7 @@ public static class HeroWorkRules
         FoodRules.Forester => "Setzlinge pflanzen",
         HerdRules.Pasture => "Schafe versorgen", // 0.14
         HerdRules.Coop => "Hühner versorgen",
+        DrillRules.Drill => "Bohren", // 0.46
         _ when IsMine(defId) => "Stein hauen",
         _ => "Mitarbeiten",
     };

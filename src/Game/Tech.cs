@@ -648,6 +648,10 @@ public static class TechRules
             KeyTowerDamage => $"{v} % Schaden der Wachtürme",
             KeyWallHealth => $"{v} % Haltbarkeit von Palisaden, Toren und Türmen",
             KeyHeroDamage => $"{v} % Waffenschaden des Helden",
+            DrillRules.KeySpeed => $"{v} % Tempo der Bohrtürme", // 0.46
+            DrillRules.KeySurvey => "Bohrtürme auch abseits von Felswänden, wo der Boden erkundet ist",
+            DrillRules.KeyGold => "Bohrtürme erreichen Goldvorkommen der Erz-Karte",
+            DepositRules.KeyRefresh => $"Vorkommen im erkundeten Gebiet wachsen um {v.Replace("+", "")} % je Stunde nach",
             CartRules.KeyLoad => $"{v} % Tragkraft mit Handkarren", // 0.45
             MilitaryRules.KeyDamage => $"{v} % Schaden der Truppen", // 0.30 military
             MilitaryRules.KeyArmour => $"{v} Rüstung der Truppen",

@@ -95,7 +95,7 @@ public sealed partial class GameAuthority
     {
         if (info.Other[side] is { } known) return known;
         var def = BuildingDatabase.Get(b.Def);
-        bool mine = def?.Mine != null;
+        bool mine = MineRules.IsWallMine(def);
         if (side > 0 && mine) return info.Other[side] = Array.Empty<(double, double)>(); // rock on the other sides
         var f = b.GetFootprint(def);
         Buildings.Near(f.CenterX, f.CenterZ, Math.Max(f.W, f.D) * 0.5 + 2.5, _doorNear);

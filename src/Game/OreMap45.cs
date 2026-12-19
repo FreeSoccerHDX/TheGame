@@ -169,14 +169,32 @@ public sealed class OreExplored
 
     readonly Dictionary<int, HashSet<long>> _byTeam = new();
     readonly Dictionary<int, int> _version = new();
+    /// <summary>0.46: the chunks of a team in the order they were found (OreSeenEvent sends the new ones); another list after a merge or load.</summary>
+    readonly Dictionary<int, List<long>> _log = new();
+
+    /// <summary>0.46: the team's chunks in the order they were found; only grows, a new object when it starts over.</summary>
+    public IReadOnlyList<long> Log(int team)
+    {
+        if (!_log.TryGetValue(team, out var log)) _log[team] = log = Chunks(team).OrderBy(k => k).ToList();
+        return log;
+    }
+
+    public IEnumerable<int> Teams => _byTeam.Keys;
+
+    public bool Has(int team, long chunk) => _byTeam.TryGetValue(team, out var set) && set.Contains(chunk);
 
     /// <summary>Marks the chunks seen from (x, z) as explored by <paramref name="team"/>; returns how many were new.</summary>
     public int Reveal(int team, double x, double z)
     {
         if (!_byTeam.TryGetValue(team, out var set)) _byTeam[team] = set = new HashSet<long>();
         int added = 0;
+        var log = _log.GetValueOrDefault(team);
         foreach (long k in OreMapRules.SeenFrom(x, z))
-            if (set.Add(k)) added++;
+        {
+            if (!set.Add(k)) continue;
+            log?.Add(k);
+            added++;
+        }
         if (added > 0) _version[team] = _version.GetValueOrDefault(team) + 1;
         return added;
     }
@@ -208,6 +226,8 @@ public sealed class OreExplored
     {
         if (from == to || !_byTeam.Remove(from, out var gone)) return;
         _version.Remove(from);
+        _log.Remove(from);
+        _log.Remove(to);
         if (!_byTeam.TryGetValue(to, out var set)) _byTeam[to] = set = new HashSet<long>();
         int before = set.Count;
         set.UnionWith(gone);
@@ -223,7 +243,8 @@ public sealed class OreExplored
         public Dictionary<string, List<string>> Teams { get; set; } = new();
     }
 
-    static List<string> Pack(IEnumerable<long> chunks)
+    /// <summary>Chunks as runs along z ("cx:cz", "cx:cz+n"), for the file and for OreSeenEvent.</summary>
+    public static List<string> Pack(IEnumerable<long> chunks)
     {
         var list = new List<string>();
         (long Cx, long Cz, long N) run = (0, 0, -1);
@@ -245,7 +266,7 @@ public sealed class OreExplored
         return list;
     }
 
-    static HashSet<long> Unpack(IEnumerable<string> runs)
+    public static HashSet<long> Unpack(IEnumerable<string> runs)
     {
         var set = new HashSet<long>();
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -268,6 +289,7 @@ public sealed class OreExplored
         LastError = null;
         _byTeam.Clear();
         _version.Clear();
+        _log.Clear();
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
         if (!File.Exists(path)) return;

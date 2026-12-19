@@ -16,6 +16,13 @@ public partial class OreMapWatch45 : Node
 
     /// <summary>The deposits the map draws (the last list the server sent; empty before the first).</summary>
     public static IReadOnlyList<OreSpot> Known { get; private set; } = Array.Empty<OreSpot>();
+    /// <summary>0.46: the chunks the own clan has explored (OreMapRules.Key; OreSeenEvent), for the build preview of the drill.</summary>
+    public static HashSet<long> Seen { get; } = new();
+    public static bool IsSeen(double x, double z)
+    {
+        var (cx, cz) = OreMapRules.ChunkOf(x, z);
+        return Seen.Contains(OreMapRules.Key(cx, cz));
+    }
     /// <summary>Ore map events received (tests).</summary>
     public int Received { get; private set; }
 
@@ -29,6 +36,7 @@ public partial class OreMapWatch45 : Node
         w._actions = actions;
         if (actions != null) actions.EventReceived += w.OnEvent;
         Known = Array.Empty<OreSpot>();
+        Seen.Clear();
         w.Received = 0;
         return w;
     }
@@ -41,6 +49,11 @@ public partial class OreMapWatch45 : Node
 
     void OnEvent(GameEvent e)
     {
+        if (e is OreSeenEvent seen) // 0.46
+        {
+            if (seen.Reset) Seen.Clear();
+            Seen.UnionWith(OreExplored.Unpack(seen.Chunks));
+        }
         if (e is not OreMapEvent m) return;
         Received++;
         Known = m.Spots ?? new List<OreSpot>();

@@ -347,8 +347,8 @@ public sealed partial class GameAuthority
         if (!MineRules.IsMine(def)) return BuildingLod.Probe;
         var j = MineJobOf(u, b);
         if (j.Item == null) return BuildingLod.Probe;
-        double r = j.Rate * GatherSpeedOf(u, ResourceKind.Rock);
-        return r > 1e-9 ? (WorkerCarryCapacity(u.Team) - j.Progress) / r : BuildingLod.Interval;
+        double r = j.Rate * GatherSpeedOf(u, ResourceKind.Rock) * DrillSpeed(b, def);
+        return r > 1e-9 ? (MineLoad(def, u.Team) - j.Progress) / r : BuildingLod.Interval;
     }
 
     // ---------------------------------------------------------------- tests (DebugInterestCommand "farsim-…")

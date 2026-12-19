@@ -61,7 +61,7 @@ public partial class BuildingView
         BuildingModels.FitToFootprint(node.GetNodeOrNull<Node3D>("Model"), def); // 0.37: a size change (conversion) rescales the model
         UpdateSupports(node, b, def, y, sy);
         // 0.35: a mine at a cliff is set into the face; 0.38: the whole exterior fitted to the terrain, also while it is built (MineModels.Fit); not the preview.
-        if (MineRules.IsMine(def) && node != _ghost && _view?.Generator is { } gen) MineModels.Fit(node, b, def, gen, y);
+        if (MineRules.IsWallMine(def) && node != _ghost && _view?.Generator is { } gen) MineModels.Fit(node, b, def, gen, y);
     }
 
     /// <summary>Lower end of the pick and highlight box (platforms: just below the deck).</summary>

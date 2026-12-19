@@ -36,8 +36,10 @@ public partial class BuildingView
             house.SetMeta(HouseTierMeta, tier);
             return house;
         }
-        var model = b?.Construction != null ? VillageModels.Site(def, VillageRules.Progress(b, def)) : CreateModel(def);
+        bool drill = DrillRules.IsDrill(def) && b != null; // 0.46: a look per level too; not a copy: its moving parts are a script
+        var model = b?.Construction != null ? VillageModels.Site(def, VillageRules.Progress(b, def)) : CreateModel(def, drill ? UpgradeRules.Tier(b) : 0);
         StaticBatch.Bake(model); // 0.31: the plain parts as one mesh per look (StaticBatch.cs)
+        if (drill) model.SetMeta(HouseTierMeta, UpgradeRules.Tier(b));
         return model;
     }
 
@@ -58,7 +60,7 @@ public partial class BuildingView
             return;
         }
         if (model != null && isSite == (b.Construction != null)
-            && (isSite || !HousingRules.HasLevels(def) || (int)model.GetMeta(HouseTierMeta, 0) == UpgradeRules.Tier(b))) return; // 0.45: a new house level
+            && (isSite || !HousingRules.HasLevels(def) && !DrillRules.IsDrill(def) || (int)model.GetMeta(HouseTierMeta, 0) == UpgradeRules.Tier(b))) return; // 0.45: a new house level
         if (model != null)
         {
             node.RemoveChild(model);

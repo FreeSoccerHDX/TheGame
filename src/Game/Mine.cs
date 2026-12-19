@@ -26,6 +26,8 @@ public sealed class MineDef
     public List<MineYield> Produces { get; set; }
     /// <summary>0.34: the mine taps the ore vein under it (VeinRules.At at the mine: iron ore or coal); that share of the loads is ore.</summary>
     public bool Veins { get; set; }
+    /// <summary>0.46: a Bohrturm (Drill46.cs): no tunnel and no wall behind it, brings up only what lies under it; "produces" = its rate per kind.</summary>
+    public bool Drill { get; set; }
 }
 
 /// <summary>Ids, numbers and texts of the mine.</summary>
@@ -38,6 +40,8 @@ public static class MineRules
     public const double PortalGap = 0.45;
 
     public static bool IsMine(BuildingDef def) => def?.Mine != null;
+    /// <summary>0.46: a mine with a tunnel in a rock wall (not a drill).</summary>
+    public static bool IsWallMine(BuildingDef def) => def?.Mine is { Drill: false };
 
     /// <summary>0.42: "3/3" above a building with workers inside (a worker symbol beside it, MineView; null for none).</summary>
     public static string InsideText(int n, int places) => n <= 0 ? null : $"{n}/{Math.Max(n, places)}";
@@ -102,6 +106,7 @@ public static class MineRules
     /// <summary>0.40: the vein under a placed mine without its "Fokus" levels (<see cref="FocusRules"/>; <see cref="Vein(MineDef, int, Building, BuildingDef)"/> = what it mines).</summary>
     public static (VeinKind Kind, double Share) BaseVein(MineDef mine, int seed, Building b, BuildingDef def = null)
     {
+        if (mine?.Drill == true && b != null) return (b.Ore ?? VeinKind.Stone, b.Ore == null ? DrillRules.FlatStone : b.OreShare); // 0.46: kind and richness
         if (mine?.Veins != true || b == null) return (VeinKind.None, 0);
         return b.Ore is { } k ? (k, k == VeinKind.None ? 0 : b.OreShare) : Vein(mine, seed, b.GetFootprint(def));
     }
@@ -120,7 +125,7 @@ public static class MineRules
     /// </summary>
     public static string PlacementProblem(BuildingDef def, Footprint f, int rotation, Func<double, double, float> groundAt)
     {
-        if (def?.Mine == null || groundAt == null) return null;
+        if (!IsWallMine(def) || groundAt == null) return null;
         return CliffFit(def, f, rotation, (x, z) => groundAt(x, z), out _, out _) ? null : TextNeedsRock;
     }
 

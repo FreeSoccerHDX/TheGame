@@ -341,10 +341,12 @@ public partial class WorkplaceSection : PanelContainer
 
     string StatusOf(Building b, BuildingDef def, double now, Dictionary<string, int> carriers)
     {
+        if (DrillRules.IsDrill(def)) return DrillStatus(b, def); // 0.46 (WorkplaceDrill46.cs)
         if (MineRules.IsMine(def))
             return !def.Mine.Veins || _session?.Changes == null
                 ? "Bergwerk – Arbeiter hauen drinnen Stein, Träger holen ihn ab"
-                : "Bergwerk – Arbeiter hauen drinnen Stein, Träger holen ihn ab\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b, def)); // 0.34: iron or coal
+                : "Bergwerk – Arbeiter hauen drinnen Stein, Träger holen ihn ab\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b, def)) // 0.34: iron or coal
+                    + (DepositRules.LeftText(b.OreLeft) is { } left ? "\n" + left : ""); // 0.46
         if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager).\nDurst? Rechtsklick auf den Brunnen: dein Held trinkt hier."; // 0.31
         if (World.FisherView.Current?.StatusText(b) is { } fishing) return fishing; // 0.40: boats and fishing ground
         if (def.Id == ToolMakingRules.Toolmaker) return ToolmakerStatus(b); // 0.39
@@ -455,6 +457,7 @@ public partial class WorkplaceSection : PanelContainer
         CraftRules45.Brickworks => "Steinziegel sind Baustoff für steinerne Häuser.", // 0.45
         CraftRules45.Weaving => "Wolle geben die Schafe der Weide.",
         ToolMakingRules.Toolmaker => ToolMakingRules.TextDetail + "\n" + string.Join("\n", WeaponRules.RecipeLines(def.Id)), // 0.39
+        _ when DrillRules.IsDrill(def) => "Mehr Forschung macht ihn schneller, ab der Dampfzeit auch Strom.", // 0.46
         _ when MineRules.IsMine(def) => "Die Bergleute arbeiten drinnen. Träger holen die Ladungen ab.",
         _ => "",
     };

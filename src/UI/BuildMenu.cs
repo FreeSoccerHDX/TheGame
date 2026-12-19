@@ -203,6 +203,7 @@ public partial class BuildMenu : Control
         }
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && VeinHere() is { } vein)
             text = text == null ? VeinRules.Text(vein.Kind, vein.Share) : $"{text}\n{VeinRules.Text(vein.Kind, vein.Share)}"; // 0.34: the ore (iron or coal) of a mine at this spot, at the cursor
+        if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && DrillHere() is { } drill) text = text == null ? drill : $"{text}\n{drill}"; // 0.46: what a drill brings up there and how fast
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && FishHere() is { } fish) text = text == null ? fish : $"{text}\n{fish}"; // 0.40: what the water there yields
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && PreviewFootprint is { } pf && ExtraHint?.Invoke(_selected, pf) is { } extraHint)
             text = text == null ? extraHint : $"{text}\n{extraHint}"; // 0.42: e.g. how far the other portals are (MainPortals42.cs)
@@ -642,6 +643,7 @@ public partial class BuildMenu : Control
         string problem = cache != null ? cache.Problem(def, x, z, rotation, lvl) ?? GameAuthority.PlayerProblem(def, f, lvl, players) // 0.40
             : GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup,
             _session.Changes, _session.Buildings, players, lvl);
+        problem ??= DrillProblem(def, x, z, rotation); // 0.46 (BuildMenuDrill46.cs)
         problem ??= ShoreProblemOf(def, f, rotation); // 0.40: the harbour faces deep water (BuildMenuWater.cs, remembers its answers)
         if (problem != null) return problem;
         if (def.Id == FoodRules.Fisher && _world.Fishers is { } fishers && fishers.Preview(def, x, z, rotation) is { Site: null } no) return no.Problem; // 0.40: boats need navigable water
@@ -966,6 +968,7 @@ public partial class BuildMenu : Control
                 }
                 else if (_hasCell && _farSpot) text = $"{_selected?.Name} · weit weg: Held läuft hin · Umschalt: mehrere"; // 0.13; 0.42 shorter
                 else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")}{StairsStatus()} · Umschalt: mehrere · {KeyLabel("build_rotate")}: drehen{(BuildAngle.AllowsDiagonal(_selected) ? $" ({BuildAngle.Degrees(_rotation)}°)" : "")} · Rechtsklick: fertig"; // 0.42 shorter
+                if (DrillHere() is { } drill) text = $"{drill} · {text}"; // 0.46
                 if (FishHere(rate: true) is { } fish) text = $"{fish} · {text}"; // 0.40
                 if (_hasCell && VeinHere() is { } vein) text = $"{VeinRules.Text(vein.Kind, vein.Share)} · {text}"; // 0.34: the ore of a mine at this spot
                 break;

@@ -178,6 +178,7 @@ public partial class Main
             GameSpeed = request.GameSpeed, // 0.44
             NightRest = request.NightRest, // 0.44
             PopulationLimit = request.PopulationLimit, // 0.45
+            OreDeposits = request.OreDeposits, // 0.46
         };
         BeginLoading(request.Name, WorldDetail(config), "Lege Welt an …", "Die Welt konnte nicht angelegt werden", async run =>
         {

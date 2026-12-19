@@ -36,16 +36,26 @@ public sealed partial class GameAuthority
     public (VeinKind Kind, double Share) MineVein(Building b)
     {
         var def = BuildingDatabase.Get(b?.Def);
-        return def?.Mine == null ? (VeinKind.None, 0) : MineRules.Vein(def.Mine, Changes?.Seed ?? 0, b, def); // 0.36: the vein fixed at placement
+        if (def?.Mine == null) return (VeinKind.None, 0);
+        var vein = MineRules.Vein(def.Mine, Changes?.Seed ?? 0, b, def); // 0.36: the vein fixed at placement
+        return OreEmpty(b, def, vein.Kind) ? (VeinKind.None, 0) : vein; // 0.46: dug out (GameAuthority.Drill46.cs)
     }
 
     /// <summary>0.36: fixes the vein of a mine being placed now (VeinRules.At, the noise patches); kept for its whole life.</summary>
     void FixMineVein(Building b, BuildingDef def)
     {
+        if (DrillRules.IsDrill(def) && b != null) // 0.46: what the drill will bring up, for good
+        {
+            var site = DrillSiteAt(VillageRules.TeamOf(b), b.GetFootprint(def));
+            (b.Ore, b.OreShare) = (site.Kind, site.Richness);
+            ShowOreLeft(b, def);
+            return;
+        }
         if (def?.Mine?.Veins != true || b == null) return;
         var (kind, share) = MineRules.Vein(def.Mine, Changes?.Seed ?? 0, b.GetFootprint(def));
         b.Ore = kind;
         b.OreShare = share;
+        ShowOreLeft(b, def); // 0.46
     }
 
     /// <summary>0.34: the ore share of a mine's vein (0..VeinRules.MaxShare).</summary>
@@ -54,6 +64,8 @@ public sealed partial class GameAuthority
     /// <summary>0.34: the item and rate of the next load at a mine (table pick per worker and trip; the vein's share of loads is iron ore).</summary>
     (string Item, double Rate) MinePick(Building b, BuildingDef def, long unitId, int trip, bool vein = true)
     {
+        if (DrillRules.IsDrill(def)) // 0.46: always the one thing under it
+            return MineVein(b) is { Share: > 0 } site ? (VeinRules.ItemOf(site.Kind), DrillRules.PerMinute(def.Mine, site.Kind, site.Share) / 60) : (null, 0);
         var (item, rate) = MineRules.Pick(def?.Mine, unitId, trip);
         if (!vein || item == null || !def.Mine.Veins) return (item, rate);
         return (MineRules.WithVein(def.Mine, MineVein(b), _mineLoads.GetValueOrDefault(b.Id), item), rate);
@@ -84,7 +96,7 @@ public sealed partial class GameAuthority
     public double MineProgress(Unit u)
     {
         if (u == null || u.Activity != UnitActivity.Inside || !_mineJobs.TryGetValue(u.Id, out var j)) return 0;
-        return Math.Clamp(j.Progress / Math.Max(1, WorkerCarryCapacity(u.Team)), 0, 1);
+        return Math.Clamp(j.Progress / Math.Max(1, MineLoad(BuildingDatabase.Get(Buildings?.Get(j.Building)?.Def), u.Team)), 0, 1);
     }
 
     /// <summary>Tests: the workers inside a mine have mined <paramref name="seconds"/> more (they come out on their next step when the load is full).</summary>
@@ -140,12 +152,12 @@ public sealed partial class GameAuthority
         var j = MineJobOf(u, b);
         JobOf(u).AtWork = true; // also after loading a world with workers inside
         if (MineNext(u, b, def, j) == null) return MineComeOut(u, b);
-        j.Progress += dt * j.Rate * GatherSpeedOf(u, ResourceKind.Rock);
-        int load = WorkerCarryCapacity(u.Team);
+        j.Progress += dt * j.Rate * GatherSpeedOf(u, ResourceKind.Rock) * DrillSpeed(b, def);
+        int load = MineLoad(def, u.Team);
         if (j.Progress + 1e-9 < load) return true;
         string item = j.Item;
-        int put = Math.Min(load, Room(b, item));
-        InsertInto(b, item, put);
+        int put = TakeOre(b, def, item, Math.Min(load, Room(b, item))); // 0.46: out of the area's deposit
+        if (put > 0) InsertInto(b, item, put);
         (j.Item, j.Progress) = (null, 0);
         MineProduced?.Invoke(b, item, put);
         if (u.Auto && JobPriority(u.Team, JobRules.CategoryOf(def)) <= 0) return MineComeOut(u, b);
@@ -198,6 +210,7 @@ public sealed partial class GameAuthority
         if (MineNext(u, b, def, j) == null)
         {
             u.Activity = UnitActivity.Idle; // the output is full: waits for a carrier
+            if (DrillEmpty(b, def)) SetWaitReason(u, DrillRules.TextEmpty); // 0.46
             return;
         }
         j.Moving = false;

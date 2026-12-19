@@ -137,6 +137,7 @@ public static class Program
         Ages45Tests.Register(Add); // 0.45 (agent A): seven ages without dead ends, save format
         Cave45Tests.Register(Add); // 0.45 (agent C): cave levels by distance, more caves in bigger worlds
         OreMap45Tests.Register(Add); // 0.45 (agent Q): ore map, gold only where the clan explored
+        Drill46Tests.Register(Add); // 0.46 (package C): Bohrturm, deposits
         TownTests.Register(Add); // faction towns
         SiegeTests.Register(Add); // 0.33: Stall, Reiter, Rammbock, unlocks, warbands
         Castle45Tests.Register(Add); // 0.45: Armbrustschützen, Ritter, Katapult, Burg

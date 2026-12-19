@@ -270,13 +270,14 @@ public sealed partial class GameAuthority
             MineLoadStarted(b);
         }
         if (Village == null || !Buildings.All.Any(o => VillageRules.TeamOf(o) == team && IsDropOff(o)) || FreeOf(team, j.Item, fresh: false) <= 0) return false;
-        j.Timer += dt * j.Rate * GatherFactor(team, ResourceKind.Rock);
+        j.Timer += dt * j.Rate * GatherFactor(team, ResourceKind.Rock) * DrillSpeed(b, def);
         if (j.Timer < 1) return true;
         j.Timer -= 1;
         string item = j.Item;
+        j.Item = null;
+        if (TakeOre(b, def, item, 1) <= 0) return true; // 0.46: the deposit is used up, the next pick knows
         int put = Deposit(team, item, 1);
         if (put <= 0) return false;
-        j.Item = null;
         j.Trip++;
         HeroMined += put;
         MineProduced?.Invoke(b, item, put);
