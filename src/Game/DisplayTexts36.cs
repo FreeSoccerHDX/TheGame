@@ -63,6 +63,9 @@ public static class DisplayTexts
         ["building.charcoal_kiln"] = "In der Köhlerei",
         ["building.brickworks"] = "In der Ziegelei", // 0.45
         ["building.weaving_mill"] = "In der Weberei",
+        ["building.mechanics_workshop"] = "In der Mechanikwerkstatt", // 0.46
+        ["building.blast_furnace"] = "Am Hochofen",
+        ["building.factory"] = "In der Fabrik",
         ["building.harbour"] = "Im Hafen", // 0.40
     };
 

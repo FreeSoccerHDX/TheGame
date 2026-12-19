@@ -140,7 +140,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'heroattack44' = @('heroattack44')
-    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45') }
+    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'factory46' = @('factory46'); 'castle45' = @('castle45') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -1022,6 +1022,15 @@ function Test-Brickworks45([string]$name, [string]$label, [string]$late) {
     $id = if ("$s" -match 'kiln #(\d+):') { $Matches[1] } else { 'x' }
     $l = Get-Line $late "^\[mp\] smelt[=~] #$id building\.brickworks order=sticks,coal,charcoal,wood"
     Add-Result 'brickworks45' 'a player who joins later gets its fuel order (0.45)' ([bool]$l) "$l"
+}
+
+# Fabrik (0.46, Main.MpFactory46): Anna chooses steel, a coil is refused before the Elektrozeit; a late joiner sees the choice.
+function Test-Factory46([string]$name, [string]$label, [string]$late) {
+    $s = Get-Line $name '^\[mp\] factory46: '
+    Add-Result 'factory46' "$label's Fabrik makes the chosen steel, coils are refused before their age (0.46)" ([bool]("$s" -match 'ok=True')) "$s"
+    $id = if ("$s" -match 'hall #(\d+):') { $Matches[1] } else { 'x' }
+    $l = Get-Line $late "^\[mp\] smelt[=~] #$id building\.factory .*product=item\.steel"
+    Add-Result 'factory46' 'a player who joins later sees what it makes (0.46)' ([bool]$l) "$l"
 }
 
 # Schmelze (0.39, Main.MpSmelt39 / MpWatchSmelt39): Anna changes the fuel order, switches coal off and sets the wood reserve;
@@ -1936,6 +1945,7 @@ if ($ready) {
     Test-Fisher40 'anna' 'Anna' @('ben', 'ben_rejoin', 'ben_crash', 'ben_again', 'carl') $world # 0.40
     Test-Smelt39 'anna' 'Anna' @('ben', 'ben_rejoin', 'ben_crash', 'ben_again') 'carl' $world # 0.39
     Test-Brickworks45 'anna' 'Anna' 'carl' # 0.45
+    Test-Factory46 'anna' 'Anna' 'carl' # 0.46
     Test-Economy40 'anna' 'Anna' @('ben', 'ben_rejoin', 'ben_crash', 'ben_again') 'carl' $world # 0.40
     Test-Factions 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world -authority 'server'
     Test-Runes 'anna' 'Anna' 'server' 'the dedicated server' -World $world

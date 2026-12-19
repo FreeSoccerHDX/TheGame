@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Gnomeworks.Game;
 
@@ -69,14 +70,14 @@ public static class TransportRules
         FoodRules.Fisher => FishingRules.RoomForTrip,
         SawmillRules.Sawmill => SawmillRules.PlanksPerUnit,
         HerdRules.Pasture when item == HerdRules.Meat => HerdRules.Sheep.MeatPerAnimal,
-        _ => SmeltRules.Of(defId)?.OutputCount ?? 1,
+        _ => (SmeltRules.AllOf(defId).FirstOrDefault(p => p.Output == item) ?? SmeltRules.Of(defId))?.OutputCount ?? 1,
     };
 
     /// <summary>Material one batch takes (below it the work stops).</summary>
     public static int InputBatch(string defId, string item)
     {
         if (defId == FoodRules.Mill && item == FoodRules.Grain) return FoodRules.GrainPerBread;
-        if (SmeltRules.Of(defId) is { } p) return item == p.Input ? p.InputCount : 1;
+        if (SmeltRules.Is(defId)) return Math.Max(1, SmeltRules.AllOf(defId).Max(p => p.Need(item))); // 0.46: several series, two materials
         int most = 1;
         foreach (var product in WeaponRules.ProductsOf(defId))
             foreach (var c in product.Inputs)
@@ -157,7 +158,7 @@ public static class TransportRules
         string fuel = null;
         foreach (var c in def.Inputs ?? new List<BuildCost>())
         {
-            if (c == null || c.Amount <= 0 || string.IsNullOrEmpty(c.Item) || !BuildingToggleRules.Enabled(b, c.Item)) continue;
+            if (c == null || c.Amount <= 0 || string.IsNullOrEmpty(c.Item) || !BuildingToggleRules.Enabled(b, c.Item) || FactoryRules.Leftover(b, c.Item)) continue;
             int have = Stored(c.Item), batch = Math.Min(c.Amount, InputBatch(def.Id, c.Item));
             bool choice = SmeltRules.HasFuelOrder(def.Id) && SmeltRules.IsFuel(c.Item) || ForestryRules.IsSapling(c.Item); // any one of them will do
             if (choice)

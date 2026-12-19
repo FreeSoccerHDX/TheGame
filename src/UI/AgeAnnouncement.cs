@@ -33,6 +33,8 @@ public static class BannerText
 public partial class AgeAnnouncement : Control
 {
     const float SideMargin = 36;
+    /// <summary>Font size of the title; a long name gets a smaller one (0.46) so that it stays on one line inside the frame.</summary>
+    const int TitleSize = 42, SmallestTitle = 24, TitleOutline = 10;
 
     readonly PanelContainer _back;
     readonly Label _title, _sub;
@@ -41,6 +43,26 @@ public partial class AgeAnnouncement : Control
     public string Text => _title.Text;
     /// <summary>Screen rectangle of the banner (empty while hidden; tests).</summary>
     public Rect2 PanelRect => Visible ? _back.GetGlobalRect() : new Rect2();
+    /// <summary>Every line of both texts lies inside the frame (tests).</summary>
+    public bool TextInside
+    {
+        get
+        {
+            if (!Visible) return false;
+            var frame = _back.GetGlobalRect();
+            foreach (var l in new[] { _title, _sub })
+            {
+                if (l.Text == "") continue;
+                var r = l.GetGlobalRect();
+                var font = l.GetThemeFont("font");
+                int size = l.GetThemeFontSize("font_size");
+                var text = font.GetMultilineStringSize(l.Text, HorizontalAlignment.Left, r.Size.X, size);
+                if (text.X > frame.Size.X - SideMargin || r.Position.Y < frame.Position.Y || r.Position.Y + text.Y > frame.End.Y || r.Position.X < frame.Position.X || r.End.X > frame.End.X) return false;
+            }
+            return true;
+        }
+    }
+    public int TitleLines => _title.GetLineCount();
     /// <summary>Seconds the last announcement stands before it fades (tests).</summary>
     public double ShownSeconds { get; private set; }
 
@@ -56,7 +78,7 @@ public partial class AgeAnnouncement : Control
         AddChild(_back);
         var col = CraftingStyle.Quiet(UiTheme.VBox(4));
         _back.AddChild(col);
-        _title = UiTheme.Outlined(CraftingStyle.Text("", 42, new Color(1f, 0.86f, 0.52f), bold: true), 10, new Color(0, 0, 0, 0.75f));
+        _title = UiTheme.Outlined(CraftingStyle.Text("", TitleSize, new Color(1f, 0.86f, 0.52f), bold: true), TitleOutline, new Color(0, 0, 0, 0.75f));
         _sub = UiTheme.Outlined(CraftingStyle.Text("", 18, UiTheme.Text), 6, new Color(0, 0, 0, 0.7f));
         foreach (var l in new[] { _title, _sub })
         {
@@ -99,11 +121,18 @@ public partial class AgeAnnouncement : Control
     void Fit()
     {
         float screen = GetViewportRect().Size.X;
+        int size = TitleSize;
+        _title.AddThemeFontSizeOverride("font_size", size);
+        while (size > SmallestTitle && BannerText.Natural(_title, _title.Text) + TitleOutline > screen * BannerText.ScreenShare - 2 * SideMargin)
+            _title.AddThemeFontSizeOverride("font_size", --size);
         foreach (var l in new[] { _title, _sub })
         {
             var min = new Vector2(BannerText.Width(l, l.Text, screen, 2 * SideMargin), 0);
             if (l.CustomMinimumSize != min) l.CustomMinimumSize = min;
         }
+        // The frame starts at nothing and grows around the texts (it kept the size of the text before).
+        _back.OffsetLeft = _back.OffsetRight = 0;
+        _back.OffsetBottom = _back.OffsetTop;
     }
 
     public override void _Notification(int what)

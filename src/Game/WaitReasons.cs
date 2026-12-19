@@ -85,6 +85,10 @@ public static class WaitReasons
         SmeltRules.TextNoStone => "Im Lager liegt kein Stein.\nSteinbrecher und Minen liefern ihn.", // 0.45 Ziegelei, Weberei
         SmeltRules.TextNoWool => "Im Lager liegt keine Wolle.\nSchafe auf der Weide liefern sie.",
         SmeltRules.TextReserve => "Der Rest im Lager bleibt als Bauholz liegen.\nDen Mindestbestand stellst du im Fenster des Gebäudes ein.",
+        SmeltRules.TextNoBars => "Im Lager liegen keine Eisenbarren.\nDie Schmelze macht sie aus Eisenerz.", // 0.46 Mechanikwerkstatt, Hochofen, Fabrik
+        SmeltRules.TextNoPlanks => "Im Lager liegen keine Bretter.\nDas Sägewerk schneidet sie aus Holz.",
+        SmeltRules.TextNoCoal => "Im Lager liegt keine Kohle.\nEine Mine an einem Kohlevorkommen liefert sie.",
+        SmeltRules.TextNoBricks => "Im Lager liegen keine Steinziegel.\nDie Ziegelei brennt sie aus Stein.",
         SmeltRules.TextNoFuelAllowed => "Alle Brennstoffe des Gebäudes stehen auf „Aus“.\nErlaube in seinem Fenster mindestens einen.",
         SmeltRules.TextNoRoom => "Das Lager des Gebäudes ist mit Rohstoffen voll.\nNimm im Fenster etwas heraus.",
         SmeltRules.TextNoFuel => "Von den erlaubten Brennstoffen liegt nichts im Lager.\nErlaube im Fenster des Gebäudes weitere oder liefere Nachschub.",

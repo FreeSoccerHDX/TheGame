@@ -617,7 +617,7 @@ public partial class ResearchWindow : Control
         else
         {
             bool job = t.Queue.Any(j => j.Id == id);
-            name = $"Zeitalter {Roman(age.Index + 1)}: {age.Name}";
+            name = $"{Roman(age.Index + 1)}: {age.Name}"; // 0.46: without "Zeitalter": "Gnomen-Hochtechnik" fits the card
             tooltip = age.Description + MilestoneText(age);
             (state, accent) = age.Index == current ? ("Aktuelles Zeitalter", UiTheme.Positive)
                 : age.Index < current ? ("✓ Erreicht", UiTheme.Positive)

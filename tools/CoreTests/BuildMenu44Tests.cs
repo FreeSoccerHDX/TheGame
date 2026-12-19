@@ -37,7 +37,7 @@ public static class BuildMenu44Tests
         Assert.Equal("Turm", BuildMenuGroups.GroupOf(Def(DefenseRules.Watchtower)), "watchtower in Turm");
         Assert.Equal(null, BuildMenuGroups.GroupOf(Def("building.barracks")), "barracks own card");
         var shops = BuildMenuGroups.Variants(BuildingDatabase.All, BuildMenuGroups.Key(Def("building.toolmaker"))).Select(d => d.Id);
-        Assert.Equal("building.toolmaker,building.weapon_smith,building.weaving_mill", string.Join(",", shops), "Werkstatt variants in menu order");
+        Assert.Equal("building.toolmaker,building.weapon_smith,building.weaving_mill,building.mechanics_workshop,building.factory", string.Join(",", shops), "Werkstatt variants in menu order");
         // Every group lies in one tab and has the same role badge, so the card does not change its tab.
         foreach (var g in BuildingDatabase.All.Where(d => BuildMenuGroups.GroupOf(d) != null).GroupBy(BuildMenuGroups.GroupOf))
             Assert.Equal(1, g.Select(d => (d.Category ?? "").Trim()).Distinct().Count(), $"group {g.Key} in one tab");

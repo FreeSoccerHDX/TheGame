@@ -73,19 +73,28 @@ public static class BuildingRoleRules
 /// 0.15 (agent A): a work building as a recipe (the mill: 8 grain → 1 bread). The building window shows the
 /// input and output slots and the progress of the current batch; the authority uses the same numbers.
 /// </summary>
-public sealed record WorkRecipe(string Input, int InputCount, string Output, int OutputCount, double Seconds)
+public sealed record WorkRecipe(string Input, int InputCount, string Output, int OutputCount, double Seconds, string Input2 = null, int Input2Count = 0)
 {
     /// <summary>The recipe of a work building, null if it has none.</summary>
     public static WorkRecipe Of(string defId) => defId switch
     {
         FoodRules.Mill => new WorkRecipe(FoodRules.Grain, FoodRules.GrainPerBread, FoodRules.Bread, 1, FoodRules.MillSeconds),
         SawmillRules.Sawmill => new WorkRecipe(SawmillRules.Wood, SawmillRules.WoodPerUnit, SawmillRules.Planks, SawmillRules.PlanksPerUnit, SawmillRules.SawSeconds), // 0.31: its batch bar
-        _ when SmeltRules.Of(defId) is { } p => new WorkRecipe(p.Input, p.InputCount, p.Output, p.OutputCount, p.Seconds), // 0.39
+        _ when SmeltRules.Of(defId) is { } p => From(p), // 0.39
         _ => null,
     };
 
+    /// <summary>0.46: the recipe this building works on now (the Fabrik: the player's choice).</summary>
+    public static WorkRecipe Of(Building b, BuildingDef def) => FactoryRules.Is(def?.Id) ? From(FactoryRules.Current(b)) : Of(def?.Id);
+
+    static WorkRecipe From(SmeltProcess p) => new(p.Input, p.InputCount, p.Output, p.OutputCount, p.Seconds, p.Input2, p.Input2Count);
+
+    /// <summary>Batches the material in the building is enough for.</summary>
+    public int Batches(Func<string, int> stored) =>
+        Math.Min(stored(Input) / Math.Max(1, InputCount), Input2 == null ? int.MaxValue : stored(Input2) / Math.Max(1, Input2Count));
+
     /// <summary>"8 Getreide → 1 Brot · 5 s".</summary>
-    public string Text => $"{InputCount} {ItemDatabase.NameOf(Input)} → {OutputCount} {ItemDatabase.NameOf(Output)} · {Seconds:0.#} s";
+    public string Text => $"{InputCount} {ItemDatabase.NameOf(Input)}{(Input2 == null ? "" : $" + {Input2Count} {ItemDatabase.NameOf(Input2)}")} → {OutputCount} {ItemDatabase.NameOf(Output)} · {Seconds:0.#} s";
 
     /// <summary>Share (0..1) of the current batch from the building's progress seconds.</summary>
     public double Share(double progress) => Seconds > 0 ? Math.Clamp(progress / Seconds, 0, 1) : 0;

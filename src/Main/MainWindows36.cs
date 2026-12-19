@@ -15,6 +15,7 @@ public partial class Main
     {
         if (_windows36Registered) return;
         _windows36Registered = true;
+        FactorySection.Register(); // 0.46: what the Fabrik makes (FactorySection.cs)
         GroundSection.Register(); // forester, field, well: the ground of the region (GroundSection.cs)
         TransportSection.Register(); // "Träger schicken" (TransportSection.cs)
         WorkAreaSection.Register();

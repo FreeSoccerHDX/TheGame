@@ -117,6 +117,7 @@ public partial class Main
 
             // ---- the season on the far view (clear sky, 11:00): average colour of the upper part of the picture
             int days = clock.SeasonDays;
+            rig.RotateTo(YawToForest()); // 0.46: the step before decided where the camera looked (towards the desert there are no far trees)
             rig.ZoomTo(250f, 35f);
             rig.SnapToTarget();
             var tint = new System.Collections.Generic.Dictionary<string, (float Rg, float Bright)>();
@@ -289,6 +290,21 @@ public partial class Main
             if (D(a, b) > 0.06f && D(c, b) > 0.06f && D(a, c) < 0.03f) painted++;
         }
         return (painted, total);
+    }
+
+    /// <summary>The camera direction (16 steps) with the most forest 150 to 900 m ahead of the hero.</summary>
+    float YawToForest()
+    {
+        var p = _world.Player;
+        float Forest(float yaw)
+        {
+            int n = 0;
+            for (float off = -0.4f; off <= 0.41f; off += 0.1f)
+                for (int d = 150; d <= 900; d += 50)
+                    if (_world.Generator.Biomes.At(p.WorldX - Math.Sin(yaw + off) * d, p.WorldZ - Math.Cos(yaw + off) * d) == Biome.Forest) n++;
+            return n;
+        }
+        return Enumerable.Range(0, 16).Select(i => i * Mathf.Tau / 16f).MaxBy(Forest);
     }
 
     /// <summary>Average (red − green) and brightness of the upper part of the picture (6–30 %) (the far land), HUD rows skipped.</summary>

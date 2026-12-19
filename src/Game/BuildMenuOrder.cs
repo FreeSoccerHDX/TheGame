@@ -24,7 +24,7 @@ public static class BuildMenuOrder
         ["Nahrung"] = new[] { "building.well", "building.gatherer", "building.hunter", "building.field", "building.mill", "building.coop", "building.pasture" },
         ["Wasser"] = new[] { "building.fisher", "building.pier", "building.harbour" },
         // Wood chain, tools, stone and ore, weapons, then charcoal → iron.
-        ["Produktion"] = new[] { "building.woodcutter_hut", "building.forester", "building.toolmaker", "building.weapon_smith", "building.weaving_mill", "building.sawmill", "building.mine", "building.charcoal_kiln", "building.smelter", "building.brickworks" },
+        ["Produktion"] = new[] { "building.woodcutter_hut", "building.forester", "building.toolmaker", "building.weapon_smith", "building.weaving_mill", "building.mechanics_workshop", "building.factory", "building.sawmill", "building.mine", "building.charcoal_kiln", "building.smelter", "building.brickworks", "building.blast_furnace" },
         // The player's own list (playtest 0.39).
         ["Verteidigung"] = new[]
         {

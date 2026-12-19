@@ -63,6 +63,7 @@ public sealed partial class GameAuthority
             }
         }
         changed |= ApplySmeltSettings(b, c); // 0.39: fuel order, wood reserve (GameAuthority.Smelting.cs)
+        changed |= ApplyFactoryProduct(netId, b, c.Product); // 0.46 (GameAuthority.Factory46.cs)
         if (changed) BroadcastBuilding(b, netId);
     }
 

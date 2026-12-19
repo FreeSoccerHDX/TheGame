@@ -4,7 +4,7 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.Net;
 
-// Schmelze, Köhlerei and (0.45) Ziegelei, Weberei (rules in src/Game/Smelting.cs). The worker goes to the door; with material and fire he works inside
+// Schmelze, Köhlerei and (0.45) Ziegelei, Weberei, (0.46) Mechanikwerkstatt, Hochofen, Fabrik (rules in src/Game/Smelting.cs). The worker goes to the door; with material and fire he works inside
 // (SmeltInside), else he waits there with the reason (Unit.WaitReason). He carries nothing himself.
 // Carriers bring only what SmeltWants says: the ore or wood, and of the fuels the one the player's order picks; wood never
 // below the building's reserve (StockFor, checked again when it is taken). Works with the coarse 1 s step.
@@ -34,7 +34,7 @@ public sealed partial class GameAuthority
     bool SmeltWants(Building b, string item) => SmeltRules.Wants(b, item, i => StoredCount(b, i), i => SmeltStock(b, i), SmeltStoreFull(b));
 
     /// <summary>A batch can be made now: material, fire and room for the product.</summary>
-    bool SmeltReady(Building b) => SmeltRules.Of(b.Def) is { } p && SmeltRules.Ready(b, i => StoredCount(b, i)) && Room(b, p.Output) >= p.OutputCount;
+    bool SmeltReady(Building b) => SmeltRules.Of(b) is { } p && SmeltRules.Ready(b, i => StoredCount(b, i)) && Room(b, p.Output) >= p.OutputCount;
 
     /// <summary>BuildingSettingsCommand: fuel order and wood reserve (the caller checked the rights); true = changed.</summary>
     static bool ApplySmeltSettings(Building b, BuildingSettingsCommand c)
@@ -52,7 +52,7 @@ public sealed partial class GameAuthority
     /// <summary>The workplace tick of the Schmelze and the Köhlerei (see the file header).</summary>
     void SmeltWork(Unit u, Building b, double dt)
     {
-        if (b == null || b.Construction != null || SmeltRules.Of(b.Def) is not { } p) return;
+        if (b == null || b.Construction != null || SmeltRules.Of(b) is not { } p) return;
         var j = FoodJobOf(u, b);
         if (HandsFull(u, j)) return;
         var f = b.GetFootprint();
@@ -70,7 +70,7 @@ public sealed partial class GameAuthority
     /// <summary>One step of a worker inside: the fire burns, the batch goes on; false = he comes out.</summary>
     bool SmeltInside(Unit u, Building b, double dt)
     {
-        if (SmeltRules.Of(b.Def) is not { } p || !SmeltReady(b)) return false;
+        if (SmeltRules.Of(b) is not { } p || !SmeltReady(b)) return false;
         var s = b.Food ??= new FoodState();
         _smithWorked[b.Id] = Changes.Now;
         if (!s.Working)
@@ -78,7 +78,7 @@ public sealed partial class GameAuthority
             s.Working = true;
             MarkBuildingDirty(b);
         }
-        double work = dt * ProductionFactor(b);
+        double work = dt * ProductionFactor(b) * PowerSpeed(b); // 0.46: the Fabrik runs on power
         s.Progress += p.NeedsFuel ? BurnFuel(b, work) : work;
         if (s.Progress < p.Seconds) return true;
         s.Progress = Math.Clamp(s.Progress - p.Seconds, 0, p.Seconds * 0.5); // the overshoot of a coarse step counts for the next batch
@@ -113,7 +113,7 @@ public sealed partial class GameAuthority
 
     double SmeltEventIn(Building b)
     {
-        double rate = ProductionFactor(b);
-        return SmeltRules.Of(b.Def) is { } p && rate > 1e-9 ? Math.Max(0, p.Seconds - (b.Food?.Progress ?? 0)) / rate : BuildingLod.Interval;
+        double rate = ProductionFactor(b) * PowerSpeed(b);
+        return SmeltRules.Of(b) is { } p && rate > 1e-9 ? Math.Max(0, p.Seconds - (b.Food?.Progress ?? 0)) / rate : BuildingLod.Interval;
     }
 }
