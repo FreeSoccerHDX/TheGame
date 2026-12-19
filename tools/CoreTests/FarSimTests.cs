@@ -57,6 +57,7 @@ public static class FarSimTests
     static World Setup(double px, double pz, bool player = true)
     {
         RecipeDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "recipes.json")));
+        AttributeDatabase.Reset(); // 0.45: without the base aura of a hero standing near
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
         var w = new World { Changes = new WorldChanges(2828) { Now = 500 }, Sink = new Sink() };
         w.A = new GameAuthority(w.Changes, new PileStore(), new NoNodes()) { Sink = w.Sink, GroundAt = (x, z) => 5f, AllowDebugCommands = true };

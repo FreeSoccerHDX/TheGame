@@ -100,7 +100,7 @@ public static class ResearchTests
         Assert.False(TechRules.IsResearchBuilding(VillageRules.House), "house researches nothing");
         Assert.Equal("age.village", BuildingDatabase.Get("building.barracks").Age, "barracks: Dorf");
         Assert.Equal("age.village", BuildingDatabase.Get("building.war_academy").Age, "0.37 Kriegsakademie: Dorf");
-        Assert.Equal("age.craft", BuildingDatabase.Get("building.laboratory").Age, "laboratory: Handwerk");
+        Assert.Equal("age.guild", BuildingDatabase.Get("building.laboratory").Age, "laboratory: Gildenzeit (0.45)");
         foreach (var t in TechDatabase.All) // 0.36 (playtest): planks from the 3rd age on, stone from the 2nd
         {
             int age = Math.Max(0, TechDatabase.AgeIndex(t.Age));
@@ -109,8 +109,8 @@ public static class ResearchTests
             if (age >= 2) Assert.True(t.Cost.Any(c => c.Item == "item.planks" && c.Amount > 0), $"{t.Id}: costs planks from the 3rd age");
             if (age >= 2) Assert.True(t.Cost.Where(c => c.Item == "item.stone").Sum(c => c.Amount) > t.Cost.Where(c => c.Item == "item.wood").Sum(c => c.Amount), $"{t.Id}: more stone than wood from the 3rd age");
         }
-        foreach (var a in TechDatabase.Ages)
-            Assert.True(a.Cost.All(c => c.Item != "item.planks"), $"{a.Id}: costs raw wood, not planks");
+        foreach (var a in TechDatabase.Ages.Where(a => a.Index <= 2))
+            Assert.True(a.Cost.All(c => c.Item != "item.planks"), $"{a.Id}: costs raw wood, not planks (before Handwerk)");
         Assert.Near(300, TechDatabase.GetAge("age.village").Seconds, 1e-6, "Dorf: 5 min");
         Assert.Near(300, TechDatabase.GetAge("age.craft").Seconds, 1e-6, "Handwerk: 5 min");
         Assert.Near(600, TechDatabase.GetAge("age.industry").Seconds, 1e-6, "Industrie: 10 min");
@@ -277,24 +277,23 @@ public static class ResearchTests
     static void OldSaves()
     {
         var (a, _, _, tc) = Setup();
-        // A 0.14 save: Metallurgie was researched at the furnace, Mechanik at the school.
+        // A job at a building type that does not research it (a mod moved the tech).
         var old = new TechTeamData { Team = Team, Age = "age.industry", Researched = { "tech.baskets", "tech.metallurgy", "tech.granary" } };
         a.Tech.ReplaceAll(new[] { old });
         Assert.True(a.Tech.Of(Team).Has("tech.metallurgy") && a.Tech.Of(Team).Has("tech.granary"), "researched techs kept");
         Assert.Near(1, a.Modifier(Team, StoreRules.KeyLevels), 1e-9, "their effects apply (0.36: a store level)");
-        // A queued job at the furnace (0.14 metallurgy building): no laboratory → refunded on the next tick.
+        // A queued job at the furnace: no laboratory → refunded on the next tick.
         var furnace = a.Buildings.Add(new Building { Def = "building.furnace", X = 30, Z = 10, Team = Team });
         var t = a.Tech.Team(Team);
-        t.Researched.Remove("tech.metallurgy");
-        t.Queue.Add(new ResearchJob { Id = "tech.metallurgy", BuildingId = furnace.Id, Progress = 5 });
+        t.Queue.Add(new ResearchJob { Id = "tech.millwright", BuildingId = furnace.Id, Progress = 5 });
         a.Tech.Raise(Team);
         int stone = a.VillageCount(Team, Stone), stoneFree = a.StorageFree(Team, Stone);
         a.Tick(0.1);
         Assert.Equal(0, a.Tech.Of(Team).Queue.Count, "job at the wrong building type dropped");
-        Assert.Equal(stone + Math.Min(stoneFree, TechRules.CostOf("tech.metallurgy").Where(c => c.Item == Stone).Sum(c => c.Amount)), a.VillageCount(Team, Stone), "refunded (0.36: up to the storage room)");
+        Assert.Equal(stone + Math.Min(stoneFree, TechRules.CostOf("tech.millwright").Where(c => c.Item == Stone).Sum(c => c.Amount)), a.VillageCount(Team, Stone), "refunded (0.36: up to the storage room)");
         // With a laboratory it moves there.
         var lab = a.Buildings.Add(new Building { Def = "building.laboratory", X = 40, Z = 10, Team = Team });
-        t.Queue.Add(new ResearchJob { Id = "tech.metallurgy", BuildingId = furnace.Id, Progress = 5 });
+        t.Queue.Add(new ResearchJob { Id = "tech.millwright", BuildingId = furnace.Id, Progress = 5 });
         a.Tech.Raise(Team);
         a.Tick(0.1);
         Assert.True(a.Tech.Of(Team).Queue.Count == 1 && a.Tech.Of(Team).Queue[0].BuildingId == lab.Id, "job moved to the laboratory");

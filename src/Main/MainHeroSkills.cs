@@ -3,6 +3,7 @@ using Godot;
 using Gnomeworks.Game;
 using Gnomeworks.Net;
 using Gnomeworks.UI;
+using Gnomeworks.World;
 
 namespace Gnomeworks;
 
@@ -17,6 +18,7 @@ public partial class Main
     {
         authority.HeroProgressChanged += id => GD.Print($"[skills] #{id} {ProgressText(authority.ProgressOf(id))}");
         authority.AbilityUsed += (id, ability, hits) => GD.Print($"[skills] #{id} ability={ability} hits={hits}");
+        authority.HeroOrderGiven += (id, order, troops) => GD.Print($"[skills] #{id} order={order} troops={troops}"); // 0.45
         GD.Print($"[skills] {SkillDatabase.Trees.Count} trees, {SkillDatabase.Nodes.Count()} skills, {SkillDatabase.Abilities.Count} abilities, " +
                  $"{EquipmentDatabase.All.Count} equipment items in {EquipmentRules.SlotCount} slots, max level {SkillRules.MaxLevel}");
     }
@@ -39,6 +41,8 @@ public partial class Main
             };
         }
         var bar = HeroBar.Ensure(_hud, _session);
+        HeroLeaderView.Ensure(_world); // 0.45: ring and orders of the heroes of the clan
+        bar.HeroUnderground = () => _world?.Player?.InCave == true;
         bar.CanUse = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
     }
 }

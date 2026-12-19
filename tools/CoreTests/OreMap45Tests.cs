@@ -17,6 +17,9 @@ public static class OreMap45Tests
         add("oremap45: iron and coal always visible, gold needs exploring; gold deposits seeded, one per chunk at most, about 12 %", Rules);
         add("oremap45: explored chunks per clan; the clan sees only the deposits of its own explored chunks", Explored);
         add("oremap45: the authority sends each player only his clan's explored deposits; a second clan never gets them", AuthoritySends);
+        add("oremap45: explored chunks saved and loaded per clan; no file for nothing, a broken file is skipped", SaveLoad);
+        add("oremap45: soldiers explore; an abandoned clan hands its finds over and leaves nothing for a later clan with its id", SoldiersAndMerge);
+        add("oremap45: gold only on dry ground one can walk to: not in water, on cliffs or cut-off ledges", Ground);
     }
 
     sealed class Sink : IEventSink
@@ -71,6 +74,86 @@ public static class OreMap45Tests
         Assert.Equal(0, e.Reveal(1, spot.X, spot.Z), "the same place again: nothing new");
         Assert.Equal(1, e.Version(1), "version unchanged");
         Assert.True(e.Visible(Seed, 1).All(s => e.IsExplored(1, s.X, s.Z)), "every visible deposit lies in an explored chunk");
+    }
+
+    static void SaveLoad()
+    {
+        string dir = Path.Combine(Program.TempRoot, "oremap45");
+        Directory.CreateDirectory(dir);
+        var e = new OreExplored();
+        Assert.True(e.CaptureSave(dir) == null, "nothing explored: no file");
+        for (int i = 0; i < 60; i++) e.Reveal(1, i * 50 - 900, i * 31 - 1200);
+        e.Reveal(3, -5000, 7000);
+        var f = e.CaptureSave(dir);
+        f.WriteNow();
+        f.Written?.Invoke();
+        var back = new OreExplored();
+        back.Load(dir);
+        Assert.True(back.LastError == null, back.LastError);
+        foreach (int team in new[] { 1, 2, 3 })
+            Assert.True(e.Chunks(team).OrderBy(k => k).SequenceEqual(back.Chunks(team).OrderBy(k => k)), $"clan {team}: the same chunks ({e.Count(team)}, {back.Count(team)})");
+        Assert.True(back.Version(1) > 0 && back.Version(2) == 0, "versions: loaded areas are sent");
+        Assert.Equal(string.Join(";", e.Visible(Seed, 1)), string.Join(";", back.Visible(Seed, 1)), "the same deposits");
+        File.WriteAllText(Path.Combine(dir, OreExplored.FileName), "{ \"version\": 1, \"teams\": { \"1\": [ \"3:x\" ] } }");
+        back.Load(dir);
+        Assert.True(back.LastError != null && back.Count(1) == 0, "broken file: skipped with a message");
+    }
+
+    static void SoldiersAndMerge()
+    {
+        BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
+        var s = new Sink();
+        var a = new GameAuthority(new WorldChanges(Seed) { Now = 100 }, new PileStore(), new NoNodes()) { Sink = s, GroundAt = (x, z) => 2f };
+        a.AddPlayer(P1, new Inventory(24), 10, 10);
+        int team = a.TeamOf(P1);
+        a.Units.Add(new Unit { Team = team, Kind = "troop.spearman", X = 2000, Z = 2000, GoalX = 2000, GoalZ = 2000 });
+        a.Units.Add(new Unit { Team = CombatRules.HostileTeam, Kind = CombatRules.Wolf, X = -2000, Z = 2000, GoalX = -2000, GoalZ = 2000 });
+        a.Tick(0.25);
+        Assert.True(a.OreExplored.IsExplored(team, 2000, 2000), "the soldier explored the place");
+        Assert.False(a.OreExplored.IsExplored(team, -2000, 2000), "a wolf does not");
+
+        var e = new OreExplored();
+        e.Reveal(1, 0, 0);
+        e.Reveal(2, 900, 900);
+        int v = e.Version(1);
+        e.Merge(2, 1);
+        Assert.True(e.IsExplored(1, 900, 900) && e.Version(1) > v, "the finds went over");
+        Assert.True(e.Count(2) == 0 && e.Version(2) == 0, "nothing left under the old id");
+    }
+
+    static void Ground()
+    {
+        bool Good(Func<double, double, float> h, double x = 0, double z = 0) => OreMapRules.GoodGround(h, x, z);
+        Assert.True(Good((_, _) => 5f), "open ground");
+        Assert.False(Good((_, _) => -2f), "water");
+        Assert.False(Good((x, _) => (float)(5 + x * 1.2)), "a slope too steep to climb");
+        Assert.False(Good((x, z) => Math.Max(Math.Abs(x), Math.Abs(z)) < 20 ? 20f : 5f), "a cut-off rock");
+        Assert.False(Good((x, z) => Math.Max(Math.Abs(x), Math.Abs(z)) < 30 ? 3f : -6f), "a rock in the sea");
+        Assert.True(Good((x, z) => Math.Max(Math.Abs(x), Math.Abs(z)) < 20 ? 20f : x > 0 && Math.Abs(z) < 8 ? (float)Math.Max(5, 20 - (x - 20) * 0.5) : 5f), "a hill with a ramp");
+        var gen = new Gnomeworks.World.WorldGenerator(Seed, 10000, 10000);
+        int all = 0, moved = 0, none = 0, sea = 0, steep = 0;
+        long samples = 0;
+        float Height(double x, double z) { samples++; return gen.BaseHeight(x, z); }
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (long cx = -40; cx < 40; cx++)
+            for (long cz = -40; cz < 40; cz++)
+            {
+                var plain = OreMapRules.DepositIn(Seed, cx, cz);
+                var s = OreMapRules.DepositIn(Seed, cx, cz, (x, z) => OreMapRules.GoodGround(Height, x, z));
+                if (plain == null) { Assert.True(s == null, "no additional deposits"); continue; }
+                all++;
+                if (s == null)
+                {
+                    none++;
+                    if (gen.BaseHeight(plain.X, plain.Z) < OreMapRules.DryHeight) sea++;
+                    else steep++;
+                    continue;
+                }
+                if (s != plain) moved++;
+                Assert.True(gen.BaseHeight(s.X, s.Z) >= OreMapRules.DryHeight && OreMapRules.ChunkOf(s.X, s.Z) == (cx, cz), $"{s} dry and in its chunk");
+            }
+        Console.WriteLine($"oremap45: {all} deposits, {moved} moved, {none} dropped ({sea} in the sea, {steep} on rock), {samples / all} samples and {watch.Elapsed.TotalMilliseconds / all:0.00} ms each");
+        Assert.True(all - none > all * 0.3, $"deposits remain ({all - none} of {all})");
     }
 
     static void AuthoritySends()

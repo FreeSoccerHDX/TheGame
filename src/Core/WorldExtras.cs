@@ -57,6 +57,9 @@ public static class WorldExtras
         session.ClearMarks = new ClearMarkStore(); // 0.39: marked trees and rocks (entities/clearmarks.json)
         session.ClearMarks.Load(SaveSystem.EntitiesFolder(save));
         if (session.ClearMarks.LastError != null) GD.PushWarning($"[save] {session.ClearMarks.LastError}");
+        session.OreExplored = new OreExplored(); // 0.45: explored chunks of the ore map (entities/oremap.json)
+        session.OreExplored.Load(SaveSystem.EntitiesFolder(save));
+        if (session.OreExplored.LastError != null) GD.PushWarning($"[save] {session.OreExplored.LastError}");
         session.Boats = new BoatStore(); // 0.40: boats (entities/boats.json)
         session.Boats.Load(SaveSystem.EntitiesFolder(save));
         if (session.Boats.LastError != null) GD.PushWarning($"[save] {session.Boats.LastError}");
@@ -89,6 +92,7 @@ public static class WorldExtras
         if (session.Teams != null) SaveSystem.Capture(batch, "teams.json", () => { var f = session.Teams.CaptureSave(entities); if (f != null) batch.Add(f); }); // 0.19: player factions
         if (session.Waypoints != null) SaveSystem.Capture(batch, "waypoints.json", () => { var f = session.Waypoints.CaptureSave(entities); if (f != null) batch.Add(f); }); // 0.32: map waypoints
         if (session.ClearMarks != null) SaveSystem.Capture(batch, "clearmarks.json", () => { var f = session.ClearMarks.CaptureSave(entities); if (f != null) batch.Add(f); }); // 0.39: marked trees and rocks
+        if (session.OreExplored != null) SaveSystem.Capture(batch, "oremap.json", () => { var f = session.OreExplored.CaptureSave(entities); if (f != null) batch.Add(f); }); // 0.45: ore map
         if (session.Boats != null) SaveSystem.Capture(batch, "boats.json", () => { var f = session.Boats.CaptureSave(entities); if (f != null) batch.Add(f); }); // 0.40: boats
     }
 

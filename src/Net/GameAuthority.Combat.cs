@@ -119,12 +119,12 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>Spawns an enemy of a kind at (x, z) with its home at (homeX, homeZ); returns its id or 0.</summary>
-    public long SpawnEnemy(string kind, double x, double z, double homeX, double homeZ)
+    public long SpawnEnemy(string kind, double x, double z, double homeX, double homeZ, float healthFactor = 1f)
     {
         var def = EnemyDatabase.Get(kind);
         if (def == null || !double.IsFinite(x) || !double.IsFinite(z)) return 0;
         var (fx, fz) = FreeSpot(x, z);
-        float scale = EnemyDatabase.Mode(EnemyMode).Health;
+        float scale = EnemyDatabase.Mode(EnemyMode).Health * healthFactor; // 0.45: cave levels
         var u = Units.Add(new Unit
         {
             Team = CombatRules.HostileTeam, Kind = def.Id, X = fx, Z = fz, GoalX = fx, GoalZ = fz,
@@ -394,7 +394,7 @@ public sealed partial class GameAuthority
     /// <summary>Walking speed factor of the combat orders (enemies run at their kind's speed, wander slower).</summary>
     double CombatSpeed(Unit u)
     {
-        if (MilitaryRules.IsSoldier(u)) return MilitaryRules.Get(u.Kind).Speed; // 0.30 military
+        if (MilitaryRules.IsSoldier(u)) return MilitaryRules.Get(u.Kind).Speed * LeaderSpeed(u); // 0.30 military; 0.45: "Angriff!" of the hero
         if (u.Order == UnitOrder.Flee) return 1.15;
         if (u.Order != UnitOrder.Roam) return 1.0;
         var k = EnemyDatabase.Get(u.Kind);
@@ -640,7 +640,7 @@ public sealed partial class GameAuthority
     /// <summary>0.32: the swing comes down: damage if the target is still there and within reach (plus a little slack).</summary>
     void ResolveStrike(Unit u, CombatState c, EnemyKindDef kind)
     {
-        float dmg = kind.Damage * EnemyDatabase.Mode(EnemyMode).Damage;
+        float dmg = kind.Damage * EnemyDatabase.Mode(EnemyMode).Damage * CaveDamageFactor(u); // 0.45: stronger in far caves
         if (c.StrikeBuilding != 0)
         {
             var bld = Buildings.Get(c.StrikeBuilding);

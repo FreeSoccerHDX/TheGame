@@ -199,7 +199,7 @@ public partial class MainMenu : Control
         AddChild(worlds);
         AddChild(mp);
         mp.BackFocus = _mpBack;
-        worlds.WorldRenamed += _ => SetContinueTarget(SaveSystem.ListWorlds().FirstOrDefault()?.Meta.Name);
+        worlds.WorldRenamed += _ => SetContinueTarget(SaveSystem.LatestPlayable()?.Meta.Name);
     }
 
     /// <summary>Top level (Einzelspieler, Mehrspieler, Optionen, Beenden); focuses its first button if visible.</summary>

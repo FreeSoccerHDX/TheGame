@@ -2,6 +2,7 @@
     "_note": "Seconds per tour step (measured, \"[auto] tour time\") and per multiplayer -Only key (estimate, calibrated on the shard times of the 0.42 full run). tools/test_parallel.ps1 balances its shards by them. Update the tour part: test_parallel.ps1 -SaveTimes (full run, or -Only <keys> -MpShards 0 -SkipCore -SaveTimes for new steps; only measured keys change), or copy <WorkDir>\\tour_times.json here. The mp part is kept by hand (docs/TESTING.md).",
     "tour": {
         "intro": 78.2,
+        "ages45": 13.7,
         "popcap45": 1.0,
         "outro": 17.1,
         "crafting": 10.6,
@@ -154,7 +155,7 @@
         "mine38": 67.9,
         "loading39": 28,
         "routes": 64.3,
-        "maptypes": 293,
+        "maptypes": 236,
         "perf40": 7.5,
         "crash39": 10.1,
         "linux42": 1.7,
@@ -180,7 +181,9 @@
         "handcart45": 40,
         "brickworks45": 60,
         "weaving45": 50,
-        "shoptools45": 90
+        "shoptools45": 90,
+        "leader45": 11.5,
+        "caves45": 14.3
     },
     "mp": {
         "academy": 50,
@@ -203,6 +206,8 @@
         "caves38": 50,
         "clan": 30,
         "clanevents": 20,
+        "clan43": 50,
+        "combat43": 130,
         "combat": 50,
         "conquest": 50,
         "construction": 60,
@@ -223,10 +228,12 @@
         "foodstock": 65,
         "forestry": 60,
         "generator": 35,
+        "guard43": 65,
         "heroattack44": 50,
         "heromove40": 150,
         "heroskills": 30,
         "hut38": 65,
+        "ident43": 75,
         "industry": 50,
         "intelligence": 40,
         "interest": 40,
@@ -295,7 +302,8 @@
         "workorders": 35,
         "oremap45": 90,
         "handcart45": 70,
-        "brickworks45": 60
+        "brickworks45": 60,
+        "leader45": 60
     },
     "mpDefault": 20,
     "tourDefault": 20

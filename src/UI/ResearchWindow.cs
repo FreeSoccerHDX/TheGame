@@ -32,7 +32,7 @@ public partial class ResearchWindow : Control
 
     readonly PanelContainer _panel;
     readonly Label _title, _subtitle, _info;
-    readonly HBoxContainer _tabs;
+    readonly HFlowContainer _tabs;
     readonly VBoxContainer _rows;
     readonly HBoxContainer _queue;
     readonly Label _queueTitle, _queueEmpty;
@@ -120,7 +120,9 @@ public partial class ResearchWindow : Control
         close.Pressed += Close;
         header.AddChild(close);
 
-        _tabs = CraftingStyle.Quiet(UiTheme.HBox(6));
+        _tabs = CraftingStyle.Quiet(new HFlowContainer()); // 0.45: seven and more ages wrap on a narrow window
+        _tabs.AddThemeConstantOverride("h_separation", 6);
+        _tabs.AddThemeConstantOverride("v_separation", 6);
         _tabs.Name = "Tabs";
         col.AddChild(_tabs);
         _info = CraftingStyle.Text("", 13, UiTheme.TextDim);
@@ -406,7 +408,7 @@ public partial class ResearchWindow : Control
     public void ShowEntry(string id)
     {
         int tab = TabOf(id);
-        if (tab >= 0 && tab != _ageTab && IsOpen)
+        if (tab >= 0 && tab != _ageTab && IsOpen && !IsTree) // the tree shows every age: a rebuild here would lose the scroll
         {
             ShowAge(tab);
             Refresh();
@@ -831,7 +833,7 @@ public partial class ResearchWindow : Control
         }
     }
 
-    /// <summary>Accent colour of an age (by its position): settlement green, village amber, crafts copper, industry steel blue.</summary>
+    /// <summary>Accent colour of an age (by its position): Siedlung green, Dorf amber, Handwerk copper, Eisenzeit steel blue, Ritterzeit violet, Gildenzeit teal, Industrie rose.</summary>
     internal static Color AgeColor(int index) => index switch
     {
         0 => new Color(0.45f, 0.78f, 0.42f),
@@ -839,6 +841,8 @@ public partial class ResearchWindow : Control
         2 => new Color(0.90f, 0.47f, 0.30f),
         3 => new Color(0.48f, 0.66f, 0.95f),
         4 => new Color(0.75f, 0.55f, 0.95f),
+        5 => new Color(0.35f, 0.82f, 0.76f),
+        6 => new Color(0.95f, 0.52f, 0.68f),
         _ => Color.FromHsv((0.62f + index * 0.17f) % 1f, 0.45f, 0.92f), // 0.44: any number of ages (ages.json)
     };
 

@@ -16,6 +16,9 @@ namespace Gnomeworks.Game;
 //   ground in front, no hill or mountain blocking the way, not in an NPC settlement). The terrain around the mouth is
 //   shaped (ShapeHeight: a flat pad and path in front, a rock face behind and around the opening) and no trees or
 //   rocks grow there (ClearAt). Entrances are not saved.
+// - 0.45: more caves in bigger worlds (CaveRules.CountFor); every cave has a level by the distance of its entrance to the
+//   world spawn (CaveRules.LevelAt): stronger and more monsters, better loot. The cave nearest to the spawn is always
+//   level 1. Like the rest worked out from the seed everywhere, not sent and not saved.
 
 /// <summary>One cave: entrance in the world, instance region with its layout.</summary>
 public sealed class CaveSite
@@ -82,6 +85,12 @@ public sealed class CaveSite
     public double MaxX => OriginX + SizeX;
     public double MaxZ => OriginZ + SizeZ;
     public string Name => CaveRules.NameOf(Id);
+    /// <summary>0.45: level (1 = easiest) by the entrance's distance to the world spawn (set with the entrances).</summary>
+    public int Level { get; set; } = 1;
+    /// <summary>0.45: the additional monsters of the level (CaveGenerator.ExtraSpawns).</summary>
+    public IReadOnlyList<CaveSpawn> Extra { get; set; } = Array.Empty<CaveSpawn>();
+    /// <summary>0.45: every monster of the cave: the layout's and the level's.</summary>
+    public IEnumerable<CaveSpawn> Monsters => Layout.Spawns.Concat(Extra);
 
     public bool Contains(double x, double z) => x >= OriginX && z >= OriginZ && x < MaxX && z < MaxZ;
 
@@ -121,6 +130,8 @@ public sealed class CaveWorld
 {
     readonly List<CaveSite> _sites;
     readonly double _minX, _minZ, _maxX, _maxZ;
+    /// <summary>0.45: the strips between the corners: no region touches x in [min, max) or z in [min, max).</summary>
+    readonly double _innerMinX = double.MinValue, _innerMaxX = double.MaxValue, _innerMinZ = double.MinValue, _innerMaxZ = double.MaxValue;
     readonly Func<double, double, float> _baseHeight;
     /// <summary>The world spawn, and whether a place can be reached on foot from it (the first cave; null = not asked).</summary>
     readonly Func<(double X, double Z)> _spawn;
@@ -154,6 +165,32 @@ public sealed class CaveWorld
     public const float FaceHeight = 6.0f;
 
     CaveSite[] _mouths = Array.Empty<CaveSite>();
+    /// <summary>0.45: the mouths by map square of <see cref="MouthSquare"/> m (registered up to ShapeRadius around them), so a height sample costs the same with 8 and with 36 caves.</summary>
+    const double MouthSquare = 512;
+    CaveSite[][] _mouthGrid;
+    int _mouthCols, _mouthRows;
+
+    /// <summary>The mouths whose surroundings (<see cref="ShapeRadius"/>) may cover (x, z).</summary>
+    CaveSite[] MouthsNear(double x, double z)
+    {
+        EnsureEntrances();
+        var grid = _mouthGrid;
+        if (grid == null || !(x >= _worldMinX && z >= _worldMinZ)) return _mouths;
+        int cx = (int)((x - _worldMinX) * (1 / MouthSquare)), cz = (int)((z - _worldMinZ) * (1 / MouthSquare));
+        return cx >= _mouthCols || cz >= _mouthRows ? _mouths : grid[cz * _mouthCols + cx] ?? Array.Empty<CaveSite>();
+    }
+
+    void BuildMouthGrid()
+    {
+        int cols = (int)((_worldMaxX - _worldMinX) / MouthSquare) + 1, rows = (int)((_worldMaxZ - _worldMinZ) / MouthSquare) + 1;
+        var grid = new CaveSite[cols * rows][];
+        foreach (var s in _mouths)
+            for (int cz = Cell(s.EntranceZ - ShapeRadius - _worldMinZ, rows); cz <= Cell(s.EntranceZ + ShapeRadius - _worldMinZ, rows); cz++)
+            for (int cx = Cell(s.EntranceX - ShapeRadius - _worldMinX, cols); cx <= Cell(s.EntranceX + ShapeRadius - _worldMinX, cols); cx++)
+                grid[cz * cols + cx] = (grid[cz * cols + cx] ?? Array.Empty<CaveSite>()).Append(s).ToArray();
+        (_mouthCols, _mouthRows, _mouthGrid) = (cols, rows, grid);
+        static int Cell(double v, int n) => Math.Clamp((int)(v / MouthSquare), 0, n - 1);
+    }
 
     public CaveSite Get(int id) => id >= 0 && id < Sites.Count ? Sites[id] : null;
 
@@ -171,7 +208,7 @@ public sealed class CaveWorld
         _baseHeight = baseHeight;
         (_worldMinX, _worldMaxX, _worldMinZ, _worldMaxZ, _halfMin, _edgeWidth) = (minX, maxX, minZ, maxZ, halfMin, edgeWidth);
         _sites = new List<CaveSite>();
-        int count = Math.Max(0, _data.Count);
+        int count = Math.Clamp(CaveRules.CountFor(_data, maxX - minX, maxZ - minZ), 0, CaveDatabase.MaxCount);
         if (count == 0 || baseHeight == null)
         {
             _minX = _minZ = double.MaxValue;
@@ -184,11 +221,10 @@ public sealed class CaveWorld
         double step = Math.Ceiling(size + 130);
         const double inset = 130;
         var slots = new List<(double X, double Z)>();
-        // Four corners, a 2 × 2 block of regions in each, taken in turn.
-        for (int k = 0; k < 4; k++)
+        // Four corners, a 2 × 2 block of regions in each, taken in turn; 0.45: then the ring around it (3 × 3).
+        foreach (var (i, j) in new[] { (0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (0, 2), (2, 1), (1, 2), (2, 2) })
         for (int c = 0; c < 4; c++)
         {
-            int i = k % 2, j = k / 2;
             double x = c % 2 == 0 ? minX + inset + i * step : maxX - inset - size - i * step;
             double z = c / 2 == 0 ? minZ + inset + j * step : maxZ - inset - size - j * step;
             slots.Add((Math.Floor(x), Math.Floor(z)));
@@ -214,6 +250,14 @@ public sealed class CaveWorld
             _maxZ = Math.Max(_maxZ, site.MaxZ);
             id++;
         }
+        double midX = (minX + maxX) / 2, midZ = (minZ + maxZ) / 2;
+        foreach (var s in _sites)
+        {
+            if (s.OriginX < midX) _innerMinX = Math.Max(_innerMinX, s.MaxX);
+            else _innerMaxX = Math.Min(_innerMaxX, s.OriginX);
+            if (s.OriginZ < midZ) _innerMinZ = Math.Max(_innerMinZ, s.MaxZ);
+            else _innerMaxZ = Math.Min(_innerMaxZ, s.OriginZ);
+        }
     }
 
     bool DeepSea(double x, double z, double size)
@@ -224,10 +268,11 @@ public sealed class CaveWorld
         return true;
     }
 
-    /// <summary>The cave whose instance region holds (x, z), or null (cheap: one box test outside the caves).</summary>
+    /// <summary>The cave whose instance region holds (x, z), or null (cheap: box tests outside the corners).</summary>
     public CaveSite SiteAt(double x, double z)
     {
         if (x < _minX || z < _minZ || x >= _maxX || z >= _maxZ) return null;
+        if (x >= _innerMinX && x < _innerMaxX || z >= _innerMinZ && z < _innerMaxZ) return null; // 0.45: between the corners
         foreach (var s in _sites)
             if (s.Contains(x, z)) return s;
         return null;
@@ -374,7 +419,18 @@ public sealed class CaveWorld
             _sites[i].EntranceHeight = H(picked[i].X, picked[i].Z);
             _sites[i].HasEntrance = true;
         }
-        _mouths = _sites.Where(s => s.HasEntrance).ToArray();
+        var mouths = _sites.Where(s => s.HasEntrance).ToArray();
+        // 0.45: levels by the distance to the spawn; the nearest one is always easy.
+        var (spX, spZ) = _spawn();
+        double Away(CaveSite s) => Math.Sqrt((s.EntranceX - spX) * (s.EntranceX - spX) + (s.EntranceZ - spZ) * (s.EntranceZ - spZ));
+        var nearest = mouths.MinBy(Away);
+        foreach (var s in mouths)
+        {
+            s.Level = s == nearest ? 1 : CaveRules.LevelAt(_data, Away(s));
+            s.Extra = CaveGenerator.ExtraSpawns(s.Layout, s.Seed, CaveRules.LevelDef(_data, s.Level).Extra, _data);
+        }
+        _mouths = mouths;
+        BuildMouthGrid();
     }
 
     /// <summary>
@@ -408,28 +464,48 @@ public sealed class CaveWorld
         var picked = new List<(double X, double Z, float F)>();
         // The first cave near the spawn: the coarse grid has only a few samples there, so search finely.
         var near = cands.Where(c => c.Spawn <= _data.FirstNear).OrderBy(c => c.Spawn).FirstOrDefault(c => _home == null || _home(c.X, c.Z)); // 0.40: on the spawn's land
-        if (near.Spawn <= 0)
+        void Fine(double from, double to, double fine)
         {
-            const double fine = 12;
-            for (double z = spZ - _data.FirstNear; z <= spZ + _data.FirstNear; z += fine)
-            for (double x = spX - _data.FirstNear; x <= spX + _data.FirstNear; x += fine)
+            for (double z = spZ - to; z <= spZ + to; z += fine)
+            for (double x = spX - to; x <= spX + to; x += fine)
             {
                 double d0 = Math.Sqrt((x - spX) * (x - spX) + (z - spZ) * (z - spZ));
-                if (d0 < _data.SpawnClear - 20 || d0 > _data.FirstNear + 20 || (near.Spawn > 0 && d0 >= near.Spawn + 20)) continue;
+                if (d0 < from - 20 || d0 > to + 20 || (near.Spawn > 0 && d0 >= near.Spawn + 20)) continue;
                 if (x < lo || x > hi || z < loZ || z > hiZ || !CliffFoot(x, z, out double ex, out double ez, out float f)) continue;
                 double ds = Math.Sqrt((ex - spX) * (ex - spX) + (ez - spZ) * (ez - spZ));
-                if (ds < _data.SpawnClear || ds > _data.FirstNear || (near.Spawn > 0 && ds >= near.Spawn)) continue;
+                if (ds < _data.SpawnClear || ds > to || (near.Spawn > 0 && ds >= near.Spawn)) continue;
                 if (blocked != null && blocked(ex, ez)) continue;
                 if (_home != null && !_home(ex, ez)) continue; // 0.40
                 near = (ex, ez, f, ds, 1UL);
             }
         }
+        if (near.Spawn <= 0) Fine(_data.SpawnClear, _data.FirstNear, 12);
+        // 0.45: there is always a cave for beginners: none that near, then a little farther, else the nearest there is.
+        // (rings outwards, coarser and coarser: cheap, and only in the few worlds with flat land around the start).
+        double grid = 16;
+        for (double from = _data.FirstNear; near.Spawn <= 0 && from > 0 && from < _data.FirstFar; from *= 1.6, grid *= 1.4)
+            Fine(from, Math.Min(from * 1.6, _data.FirstFar), grid);
+        if (near.Spawn <= 0)
+        {
+            var byWay = cands.OrderBy(c => c.Spawn).ToList();
+            near = byWay.FirstOrDefault(c => _home == null || _home(c.X, c.Z));
+            if (near.Spawn <= 0) near = byWay.FirstOrDefault();
+        }
         if (near.Spawn > 0) picked.Add((near.X, near.Z, near.Facing));
-        foreach (var c in cands.OrderBy(c => c.Hash))
+        var byHash = cands.OrderBy(c => c.Hash).ToList();
+        bool Apart(double x, double z) => !picked.Any(p => (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z) < _data.MinSpacing * _data.MinSpacing);
+        // 0.45: one cave of every level first (as far as the land has a place), so the way out gets harder step by step.
+        for (int level = 2; level <= _data.Levels.Count && picked.Count > 0 && picked.Count < _sites.Count; level++)
+            foreach (var c in byHash)
+                if (CaveRules.LevelAt(_data, c.Spawn) == level && Apart(c.X, c.Z))
+                {
+                    picked.Add((c.X, c.Z, c.Facing));
+                    break;
+                }
+        foreach (var c in byHash)
         {
             if (picked.Count >= _sites.Count) break;
-            if (picked.Any(p => (p.X - c.X) * (p.X - c.X) + (p.Z - c.Z) * (p.Z - c.Z) < _data.MinSpacing * _data.MinSpacing)) continue;
-            picked.Add((c.X, c.Z, c.Facing));
+            if (Apart(c.X, c.Z)) picked.Add((c.X, c.Z, c.Facing));
         }
         return picked;
     }
@@ -535,8 +611,7 @@ public sealed class CaveWorld
     /// </summary>
     public float ShapeHeight(double x, double z, float h)
     {
-        EnsureEntrances();
-        var mouths = _mouths;
+        var mouths = MouthsNear(x, z);
         for (int i = 0; i < mouths.Length; i++)
         {
             var s = mouths[i];
@@ -574,8 +649,7 @@ public sealed class CaveWorld
     /// <summary>0.31: true where nothing may grow or lie (the pad, the path and the rock face of a mouth).</summary>
     public bool ClearAt(double x, double z)
     {
-        EnsureEntrances();
-        var mouths = _mouths;
+        var mouths = MouthsNear(x, z);
         for (int i = 0; i < mouths.Length; i++)
         {
             var s = mouths[i];

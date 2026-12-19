@@ -56,6 +56,7 @@ public static class MineTests
 
     static World Setup(bool far = false, bool center = true)
     {
+        AttributeDatabase.Reset(); // 0.45: without the base aura of a hero standing near
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
         var w = new World { Changes = new WorldChanges(7) { Now = 1000 }, Nodes = new FakeNodes(), Sink = new Sink() };
         w.A = new GameAuthority(w.Changes, new PileStore(), w.Nodes) { Sink = w.Sink, GroundAt = (x, z) => 2f };

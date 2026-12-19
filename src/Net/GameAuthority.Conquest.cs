@@ -350,7 +350,7 @@ public sealed partial class GameAuthority
             {
                 s.Cooldown = def.AttackSeconds;
                 float dmg = (def.Siege ? def.BuildingDamage : def.Damage * ConquestRules.TroopCampFactor)
-                            * (float)ModifierFactor(u.Team, MilitaryRules.KeyDamage) * (_troopHungry.GetValueOrDefault(u.Team) ? MilitaryRules.HungryDamage : 1f);
+                            * (float)TroopDamageFactor(u) * (_troopHungry.GetValueOrDefault(u.Team) ? MilitaryRules.HungryDamage : 1f);
                 if (!def.Siege) SendStrike(u, UnitStrikeRules.TroopWindup(def)); // the swing (the blow lands at once on the palisade)
                 else RamBlows++;
                 if (ConquestRules.IsCampTarget(u.Target, out int campId)) HurtCamp(FactionStates?.Camp(campId), dmg, u.Team, u.Id);

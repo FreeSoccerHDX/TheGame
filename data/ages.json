@@ -11,8 +11,10 @@
 //   building     where the advance runs (default: "building.town_center")
 //   effects      [{"modifier", "value"}] granted while the team is in this age or later (see techs.json):
 //                the milestone bonus of reaching the age
-// 0.15: ages are big steps (5 minutes for the first advances, 10 minutes later); costs use raw wood and
+// 0.15: ages are big steps (0.45: 5 minutes for the first advances, up to 10 minutes later); costs use raw wood and
 // are paid from the stockpile first, the rest from the inventory of the player who starts the advance.
+// 0.45: seven ages (a new world is needed); from the Ritterzeit on an advance costs iron bars. Everything an advance needs
+// comes from the ages before it (tools/CoreTests/Ages45Tests.cs walks the whole tree).
 // Buildings name their age in buildings.json ("age"); buildings without it belong to the first age.
 // 0.44: the numbers that change with the age (src/Game/Ages44.cs). All optional: an age without one keeps the value of
 // the age before it (the first age: the default in brackets).
@@ -58,7 +60,7 @@
       "threat": 0.8,
       "raidArchers": true,
       "storeSeconds": 0.35,
-      "populationCap": 120,
+      "populationCap": 100,
       "upgradeLevel2": [
         { "item": "item.wood", "amount": 10 },
         { "item": "item.planks", "amount": 10 },
@@ -73,7 +75,7 @@
     {
       "id": "age.craft",
       "name": "Handwerk",
-      "description": "Handwerker ziehen ins Dorf: Ofen und Säge verarbeiten Rohstoffe selbstständig.",
+      "description": "Handwerker ziehen ins Dorf: Ofen, Säge und Köhlerei verarbeiten Rohstoffe selbstständig.",
       "cost": [
         { "item": "village.food", "amount": 300 },
         { "item": "item.wood", "amount": 200 },
@@ -83,9 +85,9 @@
       "requires": [ "tech.carpentry" ],
       "buildings": [ "building.workbench", "building.school" ],
       "effects": [ { "modifier": "build.speed", "value": 10 } ],
-      "threat": 1.6,
-      "storeSeconds": 0.25,
-      "populationCap": 500,
+      "threat": 1.2,
+      "storeSeconds": 0.3,
+      "populationCap": 200,
       "upgradeLevel2": [
         { "item": "item.planks", "amount": 20 },
         { "item": "item.stone", "amount": 15 },
@@ -97,21 +99,115 @@
       ],
     },
     {
+      "id": "age.iron",
+      "name": "Eisenzeit",
+      "description": "Schmelze und Waffenschmiede versorgen das Dorf mit Eisen, Mauern aus Stein schützen es.",
+      "cost": [
+        { "item": "village.food", "amount": 400 },
+        { "item": "item.wood", "amount": 250 },
+        { "item": "item.stone", "amount": 200 },
+        { "item": "item.planks", "amount": 40 },
+      ],
+      "seconds": 360,
+      "requires": [ "tech.metallurgy" ],
+      "buildings": [ "building.furnace" ],
+      "effects": [ { "modifier": "worker.gatherSpeed", "value": 10 } ],
+      "threat": 1.6,
+      "storeSeconds": 0.26,
+      "populationCap": 350,
+      "upgradeLevel2": [
+        { "item": "item.planks", "amount": 25 },
+        { "item": "item.stone", "amount": 20 },
+      ],
+      "upgradeLevel3": [
+        { "item": "item.planks", "amount": 40 },
+        { "item": "item.stone", "amount": 50 },
+        { "item": "item.iron_bar", "amount": 10 },
+      ],
+    },
+    {
+      "id": "age.castle",
+      "name": "Ritterzeit",
+      "description": "Reiter, Rammböcke und steinerne Türme: Aus dem Dorf wird eine befestigte Stadt.",
+      "cost": [
+        { "item": "village.food", "amount": 600 },
+        { "item": "item.wood", "amount": 300 },
+        { "item": "item.stone", "amount": 350 },
+        { "item": "item.planks", "amount": 80 },
+        { "item": "item.iron_bar", "amount": 10 },
+      ],
+      "seconds": 420,
+      "requires": [ "tech.tool_care" ],
+      "buildings": [ "building.smelter" ],
+      "effects": [ { "modifier": "troop.health", "value": 10 } ],
+      "threat": 2.0,
+      "storeSeconds": 0.22,
+      "populationCap": 600,
+      "upgradeLevel2": [
+        { "item": "item.planks", "amount": 30 },
+        { "item": "item.stone", "amount": 25 },
+      ],
+      "upgradeLevel3": [
+        { "item": "item.planks", "amount": 45 },
+        { "item": "item.stone", "amount": 60 },
+        { "item": "item.iron_bar", "amount": 12 },
+      ],
+    },
+    {
+      "id": "age.guild",
+      "name": "Gildenzeit",
+      "description": "Gilden ordnen die Stadt: Labor, Verwaltung, große Lagerhallen und die ersten Wasserräder.",
+      "cost": [
+        { "item": "village.food", "amount": 800 },
+        { "item": "item.wood", "amount": 400 },
+        { "item": "item.stone", "amount": 450 },
+        { "item": "item.planks", "amount": 120 },
+        { "item": "item.iron_bar", "amount": 20 },
+      ],
+      "seconds": 480,
+      "requires": [ "tech.bookkeeping" ],
+      "buildings": [ "building.stone_tower" ],
+      "effects": [ { "modifier": "research.speed", "value": 10 } ],
+      "threat": 2.4,
+      "storeSeconds": 0.18,
+      "populationCap": 1000,
+      "upgradeLevel2": [
+        { "item": "item.planks", "amount": 35 },
+        { "item": "item.stone", "amount": 30 },
+      ],
+      "upgradeLevel3": [
+        { "item": "item.planks", "amount": 50 },
+        { "item": "item.stone", "amount": 70 },
+        { "item": "item.iron_bar", "amount": 14 },
+      ],
+    },
+    {
       "id": "age.industry",
       "name": "Industrie",
-      "description": "Wasserräder und Generatoren liefern Strom für Maschinen und Lampen.",
+      "description": "Dampfmaschinen und Generatoren liefern Strom für Maschinen und Lampen.",
       "cost": [
-        { "item": "village.food", "amount": 500 },
-        { "item": "item.wood", "amount": 400 },
-        { "item": "item.stone", "amount": 200 },
+        { "item": "village.food", "amount": 1000 },
+        { "item": "item.wood", "amount": 500 },
+        { "item": "item.stone", "amount": 600 },
+        { "item": "item.planks", "amount": 160 },
+        { "item": "item.iron_bar", "amount": 30 },
       ],
       "seconds": 600,
-      "requires": [ "tech.metallurgy" ],
-      "buildings": [ "building.furnace", "building.laboratory" ],
+      "requires": [ "tech.millwright" ],
+      "buildings": [ "building.laboratory" ],
       "effects": [ { "modifier": "production.speed", "value": 15 } ],
-      "threat": 2.4,
+      "threat": 2.8,
       "storeSeconds": 0.15,
       "populationCap": 2000,
+      "upgradeLevel2": [
+        { "item": "item.planks", "amount": 40 },
+        { "item": "item.stone", "amount": 35 },
+      ],
+      "upgradeLevel3": [
+        { "item": "item.planks", "amount": 55 },
+        { "item": "item.stone", "amount": 80 },
+        { "item": "item.iron_bar", "amount": 16 },
+      ],
     },
   ],
 }

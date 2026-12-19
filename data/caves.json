@@ -4,6 +4,13 @@
 //
 // count          cave entrances per world (in hills and mountains, at least minSpacing metres apart; the first one
 //                within firstNear metres of the world spawn if the terrain allows, none closer than spawnClear)
+// countBySize    0.45: more caves in bigger worlds: from this edge length on (m) that many (the last step reached counts;
+//                smaller worlds have "count"; at most 36)
+// firstFar       0.45: no place for the first cave within firstNear: it is searched up to this distance
+// levels         0.45: the level of a cave by the distance of its entrance to the world spawn ("from", m; first entry =
+//                level 1; the cave nearest to the spawn is always level 1): health/damage = factors on every monster and
+//                the boss with his special attacks, extra = additional monsters, loot = factor on the chest's amounts (on
+//                the chance of uncertain entries), runeChance and runes (number of rolls), bonus = more loot
 // width/depth    grid of the room generator in cells; cell = metres per cell; margin = rock cells around it
 // roomsMin/Max   rooms per cave (start room with the exit and the boss room included); roomMin/Max = side in cells
 // floor          height of the cave floor; wallHeight = rock walls above the floor (m; 0.38: 8, the rock above the
@@ -21,9 +28,27 @@
 // names          German cave names in order
 {
   "count": 8,
+  "countBySize": [
+    { "size": 20000, "count": 14 },
+    { "size": 40000, "count": 22 },
+    { "size": 80000, "count": 32 },
+  ],
   "minSpacing": 420,
   "firstNear": 520,
+  "firstFar": 2600,
   "spawnClear": 90,
+  "levels": [
+    { "from": 0, "health": 1, "damage": 1, "extra": 0, "loot": 1, "runeChance": 0.5 },
+    { "from": 900, "health": 1.35, "damage": 1.2, "extra": 2, "loot": 1.5, "runeChance": 0.6 },
+    { "from": 2000, "health": 1.8, "damage": 1.4, "extra": 4, "loot": 2, "runeChance": 0.7,
+      "bonus": [ { "item": "item.iron_bar", "min": 2, "max": 4 } ] },
+    { "from": 3800, "health": 2.4, "damage": 1.65, "extra": 6, "loot": 2.75, "runeChance": 0.85,
+      "bonus": [ { "item": "item.iron_bar", "min": 4, "max": 7 } ] },
+    { "from": 6500, "health": 3.1, "damage": 1.9, "extra": 8, "loot": 3.5, "runeChance": 1,
+      "bonus": [ { "item": "item.iron_bar", "min": 6, "max": 10 }, { "item": "item.cave_crystal", "min": 1, "max": 2 } ] },
+    { "from": 10000, "health": 4, "damage": 2.2, "extra": 10, "loot": 4.5, "runeChance": 1, "runes": 2,
+      "bonus": [ { "item": "item.iron_bar", "min": 10, "max": 15 }, { "item": "item.cave_crystal", "min": 2, "max": 3 } ] },
+  ],
   "width": 40,
   "depth": 40,
   "cell": 2,
@@ -64,5 +89,8 @@
   "respawnSeconds": 14400,
   "useReach": 3.5,
   "sleepSeconds": 8,
-  "names": [ "Fledermausgrotte", "Spinnenhöhle", "Knochenkluft", "Tiefe Grotte", "Kristallhöhle", "Trollloch", "Schattenschlund", "Echohöhle" ],
+  "names": [ "Fledermausgrotte", "Spinnenhöhle", "Knochenkluft", "Tiefe Grotte", "Kristallhöhle", "Trollloch", "Schattenschlund", "Echohöhle",
+    "Nebelgrotte", "Moderhöhle", "Wurzelgrund", "Tropfsteinhöhle", "Rabenloch", "Grabkluft", "Dunkelstollen", "Steinrachen",
+    "Frostgrotte", "Wolfsschlund", "Blutkluft", "Irrgang", "Totenhalle", "Sturmhöhle", "Eisenschlund", "Alte Binge",
+    "Riesengrab", "Düstergrotte", "Krähenkluft", "Schlangenloch", "Aschehöhle", "Splitterkluft", "Nachtgrund", "Höllenschlund" ],
 }

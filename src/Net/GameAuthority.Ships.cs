@@ -192,7 +192,7 @@ public sealed partial class GameAuthority
     {
         bool land = command is StrikeNodeCommand or TakePileCommand or DropSlotCommand or HeroBuildCommand or HitEnemyCommand or HitBuildingCommand
             or HeroWorkCommand { Stop: false } or PlantSaplingCommand or PullSaplingCommand or CaveCommand or PortalCommand { Op: "travel" }
-            or TownDrinkCommand { Stop: false } or UseAbilityCommand
+            or TownDrinkCommand { Stop: false } or UseAbilityCommand or HeroOrderCommand
             || (command is PlaceBuildingCommand or PlaceWallCommand or PlaceRampCommand or LevelGroundCommand && !NoReachLimit(TeamOf(netId)));
         if (!land || !HeroAboard(netId)) return false;
         if (command is StrikeNodeCommand or HitEnemyCommand) return true; // repeated by the client: no message each time

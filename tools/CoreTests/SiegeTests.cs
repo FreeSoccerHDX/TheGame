@@ -104,7 +104,7 @@ public static class SiegeTests
     {
         LoadData();
         var stable = BuildingDatabase.Get(MilitaryRules.Stable);
-        Assert.True(stable != null && stable.Name == "Stall" && stable.Age == "age.craft" && stable.Health > 0 && stable.Cost.Count > 0, "Stall: Handwerk age, costs, health");
+        Assert.True(stable != null && stable.Name == "Stall" && stable.Age == "age.castle" && stable.Health > 0 && stable.Cost.Count > 0, "Stall: Ritterzeit, costs, health");
         Assert.True(MilitaryRules.TrainsTroops(stable) && !TechRules.IsResearchBuilding(MilitaryRules.Stable), "the Stall trains (0.37: Reiterei in the Kriegsakademie)");
         Assert.Equal("troop.cavalry", string.Join(",", MilitaryRules.TrainedAt(MilitaryRules.Stable).Select(k => k.Id)), "Stall: Reiter");
         var expect = new Dictionary<string, (string Tech, string Building)>
@@ -153,7 +153,7 @@ public static class SiegeTests
         a.Handle(Me, new TrainTroopsCommand(w.Barracks.Id, MilitaryRules.Spearman, 1));
         Assert.True(w.Barracks.Troops.Queue.Contains(MilitaryRules.Spearman), "Speerträger trains after the research");
         // Researching in the wrong building is refused (0.31 rule): Reiterei only in the Stall.
-        a.Tech.Team(Team).Age = "age.craft";
+        a.Tech.Team(Team).Age = "age.castle";
         a.Handle(Me, new ResearchCommand(MilitaryRules.TechCavalry, w.Barracks.Id));
         Assert.False(a.Tech.Of(Team).Queue.Any(j => j.Id == MilitaryRules.TechCavalry), "Reiterei not at the Kaserne");
     }

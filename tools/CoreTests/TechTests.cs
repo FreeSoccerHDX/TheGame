@@ -100,7 +100,7 @@ public static class TechTests
     {
         LoadAll();
         Assert.Equal(0, TechDatabase.Warnings.Count, "warnings: " + string.Join("; ", TechDatabase.Warnings));
-        Assert.Equal("age.settlement,age.village,age.craft,age.industry", string.Join(",", TechDatabase.Ages.Select(a => a.Id)), "age order");
+        Assert.Equal("age.settlement,age.village,age.craft,age.iron,age.castle,age.guild,age.industry", string.Join(",", TechDatabase.Ages.Select(a => a.Id)), "age order");
         Assert.Equal("Dorf", TechDatabase.GetAge("age.village").Name, "German age name");
         Assert.True(TechDatabase.All.Count >= 8, "techs loaded");
         foreach (var t in TechDatabase.All)
@@ -113,7 +113,7 @@ public static class TechTests
         Assert.Equal(-1, TechDatabase.AgeIndex(BuildingDatabase.Get(VillageRules.TownCenter).Age), "town centre: first age (no age field)");
         Assert.Equal("age.village", BuildingDatabase.Get("building.workbench").Age, "workbench: Dorf");
         Assert.Equal("age.craft", BuildingDatabase.Get("building.furnace").Age, "furnace: Handwerk");
-        Assert.Equal("age.industry", BuildingDatabase.Get("building.water_wheel").Age, "water wheel: Industrie");
+        Assert.Equal("age.guild", BuildingDatabase.Get("building.water_wheel").Age, "water wheel: Gildenzeit (0.45)");
         Assert.Equal("age.village", BuildingDatabase.Get("building.school").Age, "school: Dorf");
         Assert.True(ModRules.DataFiles.Contains("ages.json") && ModRules.DataFiles.Contains("techs.json"), "mod-loadable");
     }

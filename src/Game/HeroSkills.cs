@@ -91,6 +91,8 @@ public sealed class SkillData
     public List<BuildCost> ResetCost { get; set; } = new();
     public List<SkillTree> Trees { get; set; } = new();
     public List<AbilityDef> Abilities { get; set; } = new();
+    /// <summary>0.45: aura and orders of the hero (HeroLeader45.cs).</summary>
+    public LeaderData Leader { get; set; } = new();
 }
 
 /// <summary>All skill trees and abilities (data/skills.json).</summary>
@@ -170,6 +172,7 @@ public static class SkillDatabase
                 warnings.Add($"{n.Id}: unknown requirement \"{r}\" (ignored)");
                 n.Requires.Remove(r);
             }
+        read.Leader = LeaderRules.Checked(read.Leader, warnings); // 0.45
         _data = read;
         _nodes = nodes;
         Warnings = warnings;

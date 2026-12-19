@@ -47,7 +47,7 @@ public partial class Main
 
             // 2) One card per group, the drop-down of its variants.
             const string fence = DefenseRules.WattleFence;
-            _session.Tech.Team(team).Age = "age.craft"; // all three wall variants
+            _session.Tech.Team(team).Age = BuildingDatabase.Get(DefenseRules.StoneWall).Age; // all three wall variants
             _session.Tech.Raise(team);
             menu.ShowCategory("Verteidigung");
             await Frames(3);

@@ -259,7 +259,7 @@ public partial class Main : Node
         {
             DeleteSave(save);
             _loadWorld.Open(SaveSystem.ListWorlds());
-            _menu.SetContinueTarget(SaveSystem.ListWorlds().FirstOrDefault()?.Meta.Name);
+            _menu.SetContinueTarget(SaveSystem.LatestPlayable()?.Meta.Name);
             _loadWorld.FocusSelected();
         };
 
@@ -345,7 +345,7 @@ public partial class Main : Node
     {
         _newWorld.Visible = false;
         _menu.Visible = true;
-        _menu.SetContinueTarget(SaveSystem.ListWorlds().FirstOrDefault()?.Meta.Name);
+        _menu.SetContinueTarget(SaveSystem.LatestPlayable()?.Meta.Name);
         _menu.RefreshPage(); // 0.13: the world/server list of the current menu page
         _menu.FocusFirst();
     }
@@ -762,6 +762,13 @@ public partial class Main : Node
                 ModLoader.SaveWorldSelection(save, ModLoader.Profile); // 0.18
                 SaveSystem.Save(save, null, 0);
                 GD.Print($"[server] created world '{name}' (seed '{seedText}', {config.Width} x {config.Height}, map {config.MapType})");
+            }
+            else if (save.FormatProblem is { } problem) // 0.45: stop before anything is written into the old world
+            {
+                GD.PrintErr($"[server] {WorldFormat.Title}: {problem}");
+                GD.PrintErr("[server] Neue Welt anlegen: mit --world=<neuer Name> starten oder in server.json bei \"world\" einen neuen Namen eintragen.");
+                GetTree().Quit(3);
+                return;
             }
             else GD.Print($"[server] loaded world '{save.Meta.Name}' from {save.FolderPath} (play time {save.Meta.PlayTimeSeconds:0} s)");
             save = PrepareServerWorld(save); // 0.19: damaged save → newest healthy backup; older version → backup
@@ -1478,6 +1485,7 @@ public partial class Main : Node
             if (role is "pga" or "pgb" or "cga" or "cgb" && InGame) await MpPings42(role, dir); // 0.42 signals of the clan, through a cave gate by standing (MpPings42.cs)
             if (role is "c4a" or "c4b" && InGame) await MpCombat43(role, dir); // 0.43 combat: clan notices, towers at war, no raid offline (MpCombat43.cs)
             if (role is "h4a" or "h4b" && InGame) await MpHeroAttack44(role, dir); // 0.44 soldiers ordered against a foreign hero (MpHeroAttack44.cs)
+            if (role is "l5a" or "l5b" && InGame) await MpLeader45(role, dir); // 0.45 the hero as leader: clan mate sees the order, another clan gets nothing (TourLeader45.cs)
             if (role is "o5a" or "o5b" && InGame) await MpOreMap45(role, dir); // 0.45 ore map per clan (TourOreMap45.cs)
             if (role is "hc5a" or "hc5b" && InGame) await MpHandcart45(role, dir); // 0.45 handcarts (TourHandcart45.cs)
             if (role is "sp4a" or "sp4b" && InGame) await MpSpeed44(role, dir); // 0.44 game speed: 1× with a guest (TourSpeed44.cs)
@@ -1508,6 +1516,7 @@ public partial class Main : Node
                 if (role is "pga" or "pgb" or "cga" or "cgb" && _pings42Done && (role is "pgb" or "cgb" || dir.Players.Count < 2 || up > 300)) break; // 0.42: the host waits for its guest
                 if (role is "c4a" or "c4b" && _combat43Done) break; // 0.43 (MpCombat43.cs)
                 if (role is "h4a" or "h4b" && _heroAttack44Done) break; // 0.44 (MpHeroAttack44.cs)
+                if (role is "l5a" or "l5b" && _leader45Done) break; // 0.45 (TourLeader45.cs)
                 if (role is "o5a" or "o5b" && _oreMap45Done) break; // 0.45 (TourOreMap45.cs)
                 if (role is "hc5a" or "hc5b" && _handcart45Done) break; // 0.45 (TourHandcart45.cs; the host waited for its guest to leave)
                 if (role is "sp4a" or "sp4b" && _speed44Done) break; // 0.44 (TourSpeed44.cs; the host waited for its guest to leave)
@@ -1787,8 +1796,11 @@ public partial class Main : Node
         ("cavefp", TourCaveFirstPerson), // 0.31/0.34 caves: always first person, no map, compass without target, cave minimap (TourCaves34.cs)
         ("texts43", TourTexts43), // 0.43 key texts: loading tips, wiki, troop texts follow the bindings ({key:…}), Umschalt (TourTexts43.cs)
         ("ages44", TourAges44), // 0.44 threat line in the town centre window (TourAges44.cs)
+        ("ages45", TourAges45), // 0.45 seven ages in the research window and the build menu, worlds of older versions (TourAges45.cs)
         ("popcap45", TourPopCap45), // 0.45 population limit per age (TourPopCap45.cs)
+        ("leader45", TourLeader45), // 0.45 the hero as leader: aura ring, Sammeln, Angriff, Halten (TourLeader45.cs)
         ("oremap45", TourOreMap45), // 0.45 ore map: gold only after exploring (TourOreMap45.cs)
+        ("caves45", TourCaves45), // 0.45 cave levels by distance: mouth, map, entry text, stronger monsters (TourCaves45.cs)
         ("pings42", TourPings42), // 0.42 signals: key Q, wheel, markers, edge arrows, map, minimap, chat, 8 s, spam, clan only (TourPings42.cs)
         ("warn44", TourWarn44), ("digits44", TourDigits44), // 0.44 warning column: line, history, jump; number keys in three situations (TourWarn44.cs)
         ("cavegate42", TourCaveGate42), // 0.42 into and out of a cave by standing in the mouth or exit; the mouse in first person after an event (TourPings42.cs)

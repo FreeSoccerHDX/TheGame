@@ -46,14 +46,15 @@ public partial class Main
         _authority.EnemyMode = EnemyMode.Normal;
         try
         {
-            // 0) "Handwerk" age, Reiterei not yet researched, a Stall and room for two Reiter.
-            _authority.Handle(me, new DebugTroopsCommand("age", "age.craft"));
+            // 0) The age of the Reiterei (data), Reiterei not yet researched, a Stall and room for two Reiter.
+            _authority.Handle(me, new DebugTroopsCommand("age", TechDatabase.Get(MilitaryRules.TechCavalry).Age));
             tech.Team(team).Researched.Remove(MilitaryRules.TechCavalry);
             tech.Raise(team);
             var sdef = BuildingDatabase.Get(MilitaryRules.Stable);
             _authority.VillageDeposit(team, "item.wood", 300);
             _authority.VillageDeposit(team, "item.stone", 200);
-            _authority.VillageDeposit(team, "item.planks", 60); // 0.36: Handwerk research costs planks
+            _authority.VillageDeposit(team, "item.planks", 100); // 0.36: the research costs planks, 0.45: and iron
+            _authority.VillageDeposit(team, IronRules.Bar, 10);
             _authority.VillageDeposit(team, "item.bread", 120);
             _authority.VillageDeposit(team, "item.apple", 120);
             _authority.VillageDeposit(team, "item.dried_meat", 120);
@@ -487,15 +488,16 @@ public partial class Main
             if (a)
             {
                 // cavalry
-                _session.Actions.Send(new DebugTroopsCommand("age", "age.craft"));
+                _session.Actions.Send(new DebugTroopsCommand("age", TechDatabase.Get(MilitaryRules.TechCavalry).Age));
                 int sx = (int)Math.Floor(p.WorldX) + 3, sz = (int)Math.Floor(p.WorldZ) - 2;
                 _session.Actions.Send(new DebugTroopsCommand("building", MilitaryRules.Stable, sx, sz));
                 _session.Actions.Send(new DebugTroopsCommand("building", MilitaryRules.Barracks, sx - 9, sz));
                 _session.Actions.Send(new DebugTroopsCommand("building", WarAcademyRules.WarAcademy, sx - 9, sz - 7)); // 0.37: Reiterei is researched there; 0.39: 6×6
                 _session.Actions.Send(new DebugGrantCommand(VillageRules.Food, 400));
                 _session.Actions.Send(new DebugGrantCommand("item.wood", 400));
-                _session.Actions.Send(new DebugGrantCommand("item.stone", 120));
-                _session.Actions.Send(new DebugGrantCommand("item.planks", 60)); // 0.36: Handwerk research costs planks
+                _session.Actions.Send(new DebugGrantCommand("item.stone", 180));
+                _session.Actions.Send(new DebugGrantCommand("item.planks", 100)); // 0.36: the research costs planks, 0.45: and iron
+                _session.Actions.Send(new DebugGrantCommand(IronRules.Bar, 10));
                 TourGrantWeapons(); // 0.34: Reiter pay a sword
                 await WaitFor(() => !InGame || _session.Village.Count(team, "item.stone") >= 100 && _session.Buildings.All.Any(b => b.Def == MilitaryRules.Stable && b.X == sx && b.Z == sz), 15);
                 var stable = _session.Buildings.All.FirstOrDefault(b => b.Def == MilitaryRules.Stable && b.X == sx && b.Z == sz);
@@ -519,6 +521,9 @@ public partial class Main
                     await Wait(0.6);
                 }
                 bool researched = await WaitFor(() => !InGame || _session.Tech.Of(team).Has(MilitaryRules.TechCavalry), 10);
+                foreach (var c in MilitaryRules.Get(MilitaryRules.Cavalry).Cost) // 0.45: the research took most of the stock
+                    _session.Actions.Send(new DebugGrantCommand(c.Item, c.Amount * 2));
+                await WaitFor(() => !InGame || MilitaryRules.Get(MilitaryRules.Cavalry).Cost.All(c => _session.Village.Count(team, c.Item) >= c.Amount * 2), 5);
                 _session.Actions.Send(new TrainTroopsCommand(stable.Id, MilitaryRules.Cavalry, 2));
                 await WaitFor(() => !InGame || _session.Buildings.Get(stable.Id)?.Troops?.Queue?.Count == 2, 10);
                 for (int i = 0; i < 4 && Mine(MilitaryRules.Cavalry).Count < 2; i++)

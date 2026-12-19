@@ -293,18 +293,14 @@ public static class IronTests
     static void Costs()
     {
         LoadData();
-        int industry = 0;
+        int late = 0, ironAge = TechDatabase.AgeIndex("age.iron"); // 0.45: every research from the Eisenzeit on, none before
         foreach (var t in TechDatabase.All)
         {
             bool iron = t.Cost?.Any(c => c.Item == IronRules.Bar && c.Amount > 0) == true;
-            if (t.Age == "age.industry")
-            {
-                industry++;
-                Assert.True(iron, $"{t.Id} (Industrie) costs iron bars");
-            }
-            else if (t.Age != "age.craft") Assert.False(iron, $"{t.Id} ({t.Age}) costs no iron bars"); // 0.36: a few big Handwerk techs too
+            if (TechDatabase.AgeIndex(t.Age) >= ironAge) late++;
+            Assert.Equal(TechDatabase.AgeIndex(t.Age) >= ironAge, iron, $"{t.Id} ({t.Age}) costs iron bars");
         }
-        Assert.True(industry >= 6, $"{industry} Industrie research");
+        Assert.True(late >= 12, $"{late} techs from the Eisenzeit on");
         foreach (var def in BuildingDatabase.All.Where(UpgradeRules.CanUpgrade))
         {
             Assert.False(UpgradeRules.Cost(def, 2).Any(c => c.Item == IronRules.Bar), $"{def.Id}: level 2 without iron");

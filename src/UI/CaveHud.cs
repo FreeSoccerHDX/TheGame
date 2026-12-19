@@ -260,7 +260,7 @@ public partial class CaveHud : Control
             return;
         }
         var site = gen.Caves.SiteAt(p.WorldX, p.WorldZ);
-        _caveName.Text = site != null ? CaveRules.Label(site.Id, _session?.Caves?.Get(site.Id)) : "";
+        _caveName.Text = site != null ? CaveRules.Label(site, _session?.Caves?.Get(site.Id)) : "";
         _crosshair.Visible = site != null && _world.Rig?.FirstPerson == true;
         _promptPanel.OffsetBottom = _crosshair.Visible ? -PromptLiftFirstPerson : -70; // 0.34: room for the first-person hotbar (bottom centre)
         ShowGate(delta, _crosshair.Visible); // 0.42
@@ -299,7 +299,7 @@ public partial class CaveHud : Control
             var st = _session?.Caves?.Get(us.Cave);
             (string text, string button) = us.Action switch
             {
-                CaveAction.Enter => ($"{CaveRules.Label(us.Cave, st)} · {TextWalkIn}", CaveRules.TextEnter), // 0.42: or walk in and stand
+                CaveAction.Enter => ($"{CaveRules.Label(gen.Caves.Get(us.Cave), st)} · {TextWalkIn}", CaveRules.TextEnter), // 0.42: or walk in and stand
                 CaveAction.Leave => ($"Ausgang · {TextWalkIn}", CaveRules.TextLeave),
                 _ => (st?.Cleared == true ? (st.Chest.Count > 0 ? "Schatztruhe" : "Leere Truhe") : "Truhe des Wächters", CaveRules.TextChest),
             };

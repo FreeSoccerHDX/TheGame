@@ -218,14 +218,14 @@ public partial class Main
             await Wait(0.6);
             await WaitUntil(() => _world.Terrain.IsSettled, 20);
             bool asleep = await WaitFor(() => !_authority.CaveActive(id), CaveDatabase.Data.SleepSeconds + 4);
-            string label = CaveRules.Label(id, _session.Caves.Get(id));
+            string label = CaveRules.Label(caves.Get(id), _session.Caves.Get(id));
             await Shot(dir, "caves_cleared");
             GD.Print($"[auto] caves: leave prompt {leavePrompt}, outside {outside}, dim {_dayNight?.CaveDim ?? -1f:0.0}, cave asleep {asleep}, label '{label}' ok={leavePrompt && outside && (_dayNight?.CaveDim ?? 0f) < 0.1f && asleep && label.Contains("geräumt")}");
 
             // 7) Respawn: long after clearing the monsters move in again.
             _session.Actions.Send(new DebugCaveCommand(id, "respawn-due"));
             bool back = await WaitFor(() => _session.Caves.Get(id) is { Cleared: false } s && s.Killed.Count == 0, 5);
-            GD.Print($"[auto] caves: respawn due, monsters back {back}, label '{CaveRules.Label(id, _session.Caves.Get(id))}' ok={back}");
+            GD.Print($"[auto] caves: respawn due, monsters back {back}, label '{CaveRules.Label(caves.Get(id), _session.Caves.Get(id))}' ok={back}");
         }
         catch (Exception e)
         {
@@ -352,7 +352,7 @@ public partial class Main
         int corr = (_client?.Corrections ?? 0) - corr0;
         int cellsOut = CaveMapRules.Count(_caveView.ExploredOf(id));
         GD.Print($"[mp] cave: explored #{id} cells {cellsIn}->{cellsOut} firstperson after leaving={_caveFirstPerson?.Active == true} ok={cellsOut > cellsIn && _caveFirstPerson?.Active != true && !_world.Rig.FirstPerson}");
-        string label = CaveRules.Label(id, _session.Caves.Get(id));
+        string label = CaveRules.Label(caves.Get(id), _session.Caves.Get(id));
         GD.Print(Inv($"[mp] cave: left #{id} exit={atExit} outside={outside} at ({p.WorldX:0}, {p.WorldZ:0}) label='{label}' corrections={corr} level={p.Level} ok={atExit && outside && label.Contains("geräumt") && corr == 0 && p.Level == 0}"));
     }
 

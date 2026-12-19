@@ -103,7 +103,7 @@ public partial class Main
             var shown = w.ShownTechs.OrderBy(x => x, StringComparer.Ordinal).ToList();
             bool tree = w.IsOpen && w.Building == adef.Id && w.BuildingId == academy.Id && w.IsTree && all.SequenceEqual(shown)
                         && w.TreeRows.SequenceEqual(WarAcademyRules.UsedBranches()) && w.TreeRows.Count == 7;
-            bool cards = w.ButtonText(Leather) == "Erforschen" && w.CardTexts("tech.crossbows").Any(t => t.Contains("Handwerk") || t.Contains("Langbögen"));
+            bool cards = w.ButtonText(Leather) == "Erforschen" && w.CardTexts("tech.crossbows").Any(t => t.Contains(TechRules.AgeName(TechDatabase.Get("tech.crossbows").Age)) || t.Contains("Langbögen"));
             await Shot(dir, "academy_tree");
             var screen = GetViewport().GetVisibleRect().Size;
             var pr = w.PanelRect;

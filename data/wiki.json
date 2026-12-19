@@ -37,7 +37,7 @@
       "category": "grundlagen",
       "aliases": ["Helden"],
       "text": "Deine Spielfigur. Er läuft per {key:command} oder mit {key:move}, fällt Bäume, baut Felsen ab, baut mit und kämpft. Besiegt steht er nach kurzer Zeit am Dorfzentrum wieder auf.\n\nMit Erfahrung steigt er auf und bekommt Skillpunkte; Ausrüstung und Runen machen ihn stärker. {key:toggle_inventory} öffnet Inventar und Heldenteil.",
-      "see": ["wiki.runes", "wiki.mouse"],
+      "see": ["wiki.runes", "wiki.leader", "wiki.mouse"],
     },
     {
       "id": "wiki.stock",
@@ -52,7 +52,7 @@
       "title": "Zeitalter",
       "category": "grundlagen",
       "aliases": ["Forschung"],
-      "text": "Vier Zeitalter: Siedlung, Dorf, Handwerk, Industrie. Jedes schaltet neue Gebäude frei; gesperrte sind im Baumenü grau.\n\n**Forschung:** im Dorfzentrum „Forschung und Zeitalter“. Jede Forschung läuft in ihrem Gebäude (Dorfzentrum, Schule, Labor, Kriegsakademie) und kostet aus dem Dorflager.",
+      "text": "Sieben Zeitalter: Siedlung, Dorf, Handwerk, Eisenzeit, Ritterzeit, Gildenzeit, Industrie. Jedes schaltet neue Gebäude und Forschungen frei und erlaubt mehr Bewohner. Das Baumenü zeigt die Gebäude des nächsten Zeitalters grau, spätere noch nicht.\n\n**Forschung:** im Dorfzentrum „Forschung und Zeitalter“. Jede Forschung läuft in ihrem Gebäude (Dorfzentrum, Schule, Labor, Kriegsakademie) und kostet aus dem Dorflager.",
       "see": ["building.school", "building.laboratory"],
     },
     {
@@ -187,7 +187,7 @@
       "title": "Strom",
       "category": "zusammenspiel",
       "aliases": ["Stromnetz"],
-      "text": "Ab dem Zeitalter Industrie. Erzeuger: Wasserrad, Holzgenerator, Dampfmaschine. Strommasten verbinden alles im Umkreis von 8 m von selbst, Hochspannungsmasten überbrücken 20 m.\n\nMühle und Sägewerk arbeiten mit Strom doppelt so schnell. Reicht der Strom nicht, bekommen alle Verbraucher anteilig weniger.",
+      "text": "Ab der Gildenzeit mit Wasserrad und Strommast; Holzgenerator, Dampfmaschine und Lampe kommen in der Industrie. Strommasten verbinden alles im Umkreis von 8 m von selbst, Hochspannungsmasten überbrücken 20 m.\n\nMühle und Sägewerk arbeiten mit Strom doppelt so schnell. Reicht der Strom nicht, bekommen alle Verbraucher anteilig weniger.",
       "see": ["building.power_pole", "building.steam_engine", "building.water_wheel"],
     },
     // ---------------------------------------------------------------- Arbeiter
@@ -276,7 +276,15 @@
       "category": "kampf",
       "aliases": ["Truppen", "Militär"],
       "text": "Kaserne, Schießstand und Stall bilden aus; jede Ausbildung kostet eine Waffe aus dem Dorflager und Nahrung als Unterhalt. Geforscht wird in der Kriegsakademie.\n\n- {key:command}: bewegen oder angreifen\n- {key:troop_patrol} Patrouille, {key:troop_hold} Stellung halten, {key:troop_stance} Haltung\n- Strg+1–9 Gruppe speichern, 1–9 wählen",
-      "see": ["building.barracks", "building.war_academy"],
+      "see": ["wiki.leader", "building.barracks", "building.war_academy"],
+    },
+    {
+      "id": "wiki.leader",
+      "title": "Der Held als Anführer",
+      "category": "kampf",
+      "aliases": ["Anführer-Aura"],
+      "text": "Soldaten deines Clans im Umkreis von 15 m um den Helden machen 10 % mehr Schaden und haben 1 Rüstung mehr, Arbeiter dort arbeiten 5 % schneller. Mehrere Helden zählen nicht doppelt. Am Boden oder in einer Höhle wirkt der Held nicht.\n\n**Befehle** (Knöpfe unten links, sobald du Soldaten hast):\n- {key:hero_rally} Sammeln: Soldaten kommen und folgen dir.\n- {key:hero_charge} Angriff: kurz stärker und schneller.\n- {key:hero_hold} Halten: Platz halten, weniger Schaden.\n\nTürme, Patrouillen und Soldaten mit „Stellung halten“ bleiben, wo sie sind.",
+      "see": ["wiki.hero", "wiki.soldiers"],
     },
     {
       "id": "wiki.runes",
@@ -294,7 +302,7 @@
       "aliases": ["Höhle", "Höhleneingang", "Höhlentroll"],
       "image": "cave.png",
       "caption": "In einer Höhle (Ich-Perspektive)",
-      "text": "Jede Welt hat mehrere Höhleneingänge (Karte: Ebene „Höhlen“). {key:command} auf den Eingang führt hinein, drinnen siehst du in der Ich-Perspektive: {key:move} läuft, {key:select} schlägt und benutzt.\n\nAm Ende wartet der Höhlentroll. Seine Angriffe kündigen sich am Boden an – rechtzeitig ausweichen! Die Truhe danach enthält Erz, Gold, Kristalle und manchmal eine Rune.",
+      "text": "Jede Welt hat mehrere Höhleneingänge (Karte: Ebene „Höhlen“), große Welten mehr. Je weiter vom Start, desto höher die Stufe: stärkere und mehr Gegner, bessere Beute. Die Höhle am Start ist immer Stufe 1. {key:command} auf den Eingang führt hinein, drinnen siehst du in der Ich-Perspektive: {key:move} läuft, {key:select} schlägt und benutzt.\n\nAm Ende wartet der Höhlentroll. Seine Angriffe kündigen sich am Boden an – rechtzeitig ausweichen! Die Truhe danach enthält Erz, Gold, Kristalle und manchmal eine Rune.",
       "see": ["wiki.runes"],
     },
     {

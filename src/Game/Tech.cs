@@ -10,7 +10,7 @@ namespace Gnomeworks.Game;
 // Research and ages (0.12, roadmap stage 37 pulled forward; concept 10.1–10.4). Godot-free (also
 // compiled into CoreTests).
 //
-// Data: data/ages.json (ordered list of ages, e.g. Siedlung → Dorf → Handwerk → Industrie; advancing
+// Data: data/ages.json (ordered list of ages, Siedlung → … → Industrie; advancing
 // costs stockpile resources and time at the town centre and may require techs and finished buildings)
 // and data/techs.json (technologies with area, age, research building, cost, time, prerequisites and
 // effects). Both are mod-loadable like the other data files (ModRules.DataFiles).

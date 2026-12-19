@@ -20,7 +20,7 @@ public partial class Main
     {
         foreach (var (dx, dz) in new[] { (300.0, 0.0), (0.0, 300.0), (-300.0, 0.0), (0.0, -300.0), (450.0, 450.0) })
         {
-            var s = OreMapRules.NearestDeposit(_authority.Changes.Seed, x + dx, z + dz, 4);
+            var s = OreMapRules.NearestDeposit(_authority.OreDepositIn, x + dx, z + dz, 4);
             if (s != null && !_authority.OreExplored.IsExplored(team, s.X, s.Z)) return s;
         }
         return null;

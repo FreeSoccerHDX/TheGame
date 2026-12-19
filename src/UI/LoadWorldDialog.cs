@@ -206,7 +206,9 @@ public partial class LoadWorldDialog : Control
 
     public void LoadSelected()
     {
-        if (_selected >= 0) LoadRequested?.Invoke(_rows[_selected].Save);
+        if (_selected < 0) return;
+        if (_rows[_selected].Save.FormatProblem is { } problem) ShowMessage(problem, error: true); // 0.45: double click, Enter
+        else LoadRequested?.Invoke(_rows[_selected].Save);
     }
 
     /// <summary>
@@ -232,6 +234,7 @@ public partial class LoadWorldDialog : Control
     internal bool DetailsShown => _detailContent.Visible;
     internal string DetailName => _dName.Text;
     internal string DetailText => string.Join(" | ", new[] { _dLast, _dTime, _dDay, _dSeed, _dMap, _dSize, _dNeeds, _dCreated, _dVersion, _dDisk, _dFolder }.Select(l => l.Text));
+    internal bool PlayEnabled => !_play.Disabled;
     internal bool ThumbnailReady => _thumb.Texture != null;
     internal string RowTitle(int i) => _rows[i].Title.Text;
     internal Rect2 FrameRect => _frame.GetGlobalRect();
@@ -246,7 +249,7 @@ public partial class LoadWorldDialog : Control
     {
         var c = save.Config;
         string title = save.Meta.Name + (save.Recovered ? "  (aus Backup)" : "");
-        string detail = $"{Game.MapTypes.Label(Game.MapTypes.Parse(c.MapType))} · Seed {c.SeedText} · {UiTheme.Number(c.Width)} × {UiTheme.Number(c.Height)} · Spielzeit {MenuBrowser.PlayTime(save.Meta.PlayTimeSeconds)}";
+        string detail = (save.FormatProblem != null ? $"{Game.WorldFormat.Title} · " : "") + $"{Game.MapTypes.Label(Game.MapTypes.Parse(c.MapType))} · Seed {c.SeedText} · {UiTheme.Number(c.Width)} × {UiTheme.Number(c.Height)} · Spielzeit {MenuBrowser.PlayTime(save.Meta.PlayTimeSeconds)}";
         var row = MenuBrowser.Row(title, MenuBrowser.When(save.Meta.LastPlayedUtc), detail, out var titleLabel, out _);
         row.Name = "World_" + index;
         row.TooltipText = save.FolderName;
@@ -286,7 +289,10 @@ public partial class LoadWorldDialog : Control
         _detailContent.Visible = any;
         _noSelection.Visible = !any;
         _noSelection.Text = _rows.Count == 0 ? "Hier erscheinen Infos zur ausgewählten Welt." : "Wähle eine Welt aus, um Details zu sehen.";
-        _play.Disabled = !any;
+        var problem = any ? _rows[_selected].Save.FormatProblem : null; // 0.45
+        _play.Disabled = !any || problem != null;
+        _play.TooltipText = problem ?? "";
+        if (problem != null) ShowMessage(problem, error: true);
         _delete.Disabled = !any;
         if (!any) return;
         var s = _rows[_selected].Save;
@@ -306,7 +312,7 @@ public partial class LoadWorldDialog : Control
         _dMap.TooltipText = Game.MapTypes.Description(Game.MapTypes.Parse(c.MapType));
         _dNeeds.Text = c.NeedsEnabled ? "an" : "aus";
         bool sameVersion = m.GameVersion == SaveSystem.GameVersion();
-        _dVersion.Text = sameVersion ? m.GameVersion : $"{m.GameVersion} (wird beim Speichern {SaveSystem.GameVersion()})";
+        _dVersion.Text = sameVersion || problem != null ? m.GameVersion : $"{m.GameVersion} (wird beim Speichern {SaveSystem.GameVersion()})";
         _dVersion.TooltipText = _dVersion.Text;
         _dDisk.Text = WorldNames.FormatBytes(WorldNames.FolderBytes(s.FolderPath));
         _dFolder.Text = s.FolderName + (s.Recovered ? " (aus Backup wiederhergestellt)" : "");

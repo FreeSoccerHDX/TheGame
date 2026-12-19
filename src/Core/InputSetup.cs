@@ -84,6 +84,10 @@ public static class InputSetup
         new("troop_patrol", "Truppen: Patrouille (Linksklick: Wegpunkte, Rechtsklick oder Enter: fertig)", GroupTroops, new[] { "key:T" }),
         new("troop_hold", "Truppen: Stellung halten an / aus", GroupTroops, new[] { "key:G" }),
         new("troop_stance", "Truppen: Haltung wechseln", GroupTroops, new[] { "key:V" }),
+        // 0.45 orders of the hero to the soldiers near him (HeroBar.cs; data/skills.json "leader").
+        new("hero_rally", "Held: Sammeln! (Soldaten folgen)", GroupTroops, new[] { "key:X" }),
+        new("hero_charge", "Held: Angriff!", GroupTroops, new[] { "key:U" }),
+        new("hero_hold", "Held: Halten!", GroupTroops, new[] { "key:J" }),
         // 0.31 "cave_view" (X) is gone since 0.34: caves are always in first person (CaveFirstPerson.cs).
     };
 
