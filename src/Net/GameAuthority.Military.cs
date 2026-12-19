@@ -239,6 +239,7 @@ public sealed partial class GameAuthority
             if (all.Count > 0) MilitaryRefuse(netId, MilitaryRules.TextNotYourTroops, $"{c.Op} for {all.Count} soldiers of team {all[0].Team}");
             return 0;
         }
+        if (c.Op != "stance") LeaderFree(units); // 0.45
         switch (c.Op)
         {
             case "stance":
@@ -598,7 +599,7 @@ public sealed partial class GameAuthority
 
     /// <summary>HurtUnit hook: armour of a soldier (research "troop.armour", Elite +1).</summary>
     float TroopDamageTaken(Unit u, float amount) =>
-        MilitaryRules.IsSoldier(u) ? MilitaryRules.DamageTaken(amount, MilitaryRules.ArmourOf(u, Modifier(u.Team, MilitaryRules.KeyArmour))) : amount;
+        MilitaryRules.IsSoldier(u) ? MilitaryRules.DamageTaken(amount, MilitaryRules.ArmourOf(u, Modifier(u.Team, MilitaryRules.KeyArmour) + LeaderArmour(u))) * (float)LeaderTaken(u) : amount; // 0.45: the leader (GameAuthority.HeroLeader45.cs)
 
     /// <summary>HurtUnit hook: a hurt soldier turns on its attacker (unless it fights already); 0.34: by stance – Fliehen runs away, Standhaft does nothing.</summary>
     void OnTroopHurt(Unit u, Unit attacker)
@@ -672,7 +673,7 @@ public sealed partial class GameAuthority
             return;
         }
         var stance = MilitaryRules.StanceOf(u);
-        bool holding = MilitaryRules.Holds(u);
+        bool holding = MilitaryRules.Holds(u) || LeaderHolds(u); // 0.45: "Halten!" of the hero
         switch (u.Order)
         {
             case UnitOrder.Move:
@@ -855,7 +856,7 @@ public sealed partial class GameAuthority
     /// <summary>0.33: starts a soldier's blow (archers: draws the bow); damage, arrow and provocation follow at its hit (GameAuthority.Blows.cs).</summary>
     void TroopStrike(Unit u, TroopDef def, Unit t, double reach)
     {
-        float dmg = MilitaryRules.Blow(u, t, ModifierFactor(u.Team, MilitaryRules.KeyDamage), _troopHungry.GetValueOrDefault(u.Team));
+        float dmg = MilitaryRules.Blow(u, t, TroopDamageFactor(u), _troopHungry.GetValueOrDefault(u.Team));
         if (def.ChargeBonus > 1f) // 0.33: the Reiter's charge (the first blow after a run)
         {
             var st = TroopOf(u);

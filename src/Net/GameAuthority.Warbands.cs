@@ -118,7 +118,7 @@ public sealed partial class GameAuthority
                     if (s.Cooldown <= 0)
                     {
                         s.Cooldown = def.AttackSeconds;
-                        float dmg = def.BuildingDamage * (float)ModifierFactor(u.Team, MilitaryRules.KeyDamage) * (_troopHungry.GetValueOrDefault(u.Team) ? MilitaryRules.HungryDamage : 1f);
+                        float dmg = def.BuildingDamage * (float)TroopDamageFactor(u) * (_troopHungry.GetValueOrDefault(u.Team) ? MilitaryRules.HungryDamage : 1f);
                         RamBlows++;
                         bool destroyed = HurtBuilding(t, dmg, u.Id);
                         MilitaryChanged?.Invoke(FormattableString.Invariant($"ram #{u.Id} hit #{t.Id} {t.Def} for {dmg:0} destroyed={destroyed}"));

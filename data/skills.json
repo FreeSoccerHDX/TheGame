@@ -17,6 +17,12 @@
 //              warcry  workers of the team within radius of the hero work value % faster for duration s; 0.40: the hero
 //                      himself deals heroDamage % more damage meanwhile (also useful in caves, where no workers are)
 //              whirl   every enemy within radius takes value × the hero's damage
+// leader     0.45, the hero as leader (src/Game/HeroLeader45.cs): radius (m) of his aura; soldiers of his clan in it deal
+//            troopDamage % more and have troopArmour more armour; workers in it work faster by the attribute
+//            "hero.workAura" (attributes.json). Auras of several heroes do not add up; none while he is down or in a cave.
+//            orders: id (rally, charge, hold), name, description, icon, cooldown and duration (s), radius (m: who hears
+//            it), seek (m: charge looks for enemies), damage / speed (% more), defence (% less damage taken).
+//            Keys: input actions hero_rally, hero_charge, hero_hold
 {
   "levels": { "maxLevel": 20, "firstLevelXp": 100, "growth": 1.25, "pointsPerLevel": 1 },
   "xp": {
@@ -64,7 +70,7 @@
           "description": "Schneller bauen, reparieren und mitarbeiten.",
           "modifiers": [ { "attribute": "hero.workSpeed", "op": "percent", "value": 25 } ] },
         { "id": "builder.foreman", "name": "Vorarbeiter", "row": 1, "cost": 1, "requires": [ "builder.hands" ],
-          "description": "Arbeiter im Umkreis von 12 m um den Helden arbeiten 10 % schneller.",
+          "description": "Arbeiter im Umkreis von 15 m um den Helden arbeiten weitere 10 % schneller.",
           "modifiers": [ { "attribute": "hero.workAura", "op": "flat", "value": 10 } ] },
         { "id": "builder.master", "name": "Meister am Bau", "row": 1, "cost": 2, "requires": [ "builder.hands" ],
           "description": "Noch schneller bauen und mitarbeiten.",
@@ -105,4 +111,15 @@
     { "id": "whirl", "name": "Wirbelschlag", "key": 2, "icon": "ability_whirl.png", "cooldown": 15, "radius": 3.5, "value": 1.5,
       "description": "Trifft jeden Gegner im Umkreis von 3,5 m mit 150 % Schaden." },
   ],
+  "leader": {
+    "radius": 15, "troopDamage": 10, "troopArmour": 1,
+    "orders": [
+      { "id": "rally", "name": "Sammeln!", "icon": "order_rally.png", "cooldown": 20, "duration": 20, "radius": 40,
+        "description": "Soldaten im Umkreis von 40 m kommen zu dir und folgen dir 20 s lang." },
+      { "id": "charge", "name": "Angriff!", "icon": "order_charge.png", "cooldown": 60, "duration": 12, "radius": 20, "seek": 25, "damage": 25, "speed": 20,
+        "description": "Soldaten im Umkreis von 20 m greifen den nächsten Gegner an: 12 s lang 25 % mehr Schaden, 20 % schneller." },
+      { "id": "hold", "name": "Halten!", "icon": "order_hold.png", "cooldown": 60, "duration": 15, "radius": 20, "defence": 30,
+        "description": "Soldaten im Umkreis von 20 m halten 15 s lang ihren Platz und erleiden 30 % weniger Schaden." },
+    ],
+  },
 }

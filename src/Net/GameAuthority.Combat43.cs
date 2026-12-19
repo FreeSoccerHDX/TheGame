@@ -165,7 +165,7 @@ public sealed partial class GameAuthority
     /// <summary>A soldier's blow (or arrow) at a foreign hero.</summary>
     void StrikeHero(Unit u, TroopDef def, int netId, Player p)
     {
-        float blow = MilitaryRules.Blow(u, null, ModifierFactor(u.Team, MilitaryRules.KeyDamage), _troopHungry.GetValueOrDefault(u.Team));
+        float blow = MilitaryRules.Blow(u, null, TroopDamageFactor(u), _troopHungry.GetValueOrDefault(u.Team));
         if (def.Ranged && Sink != null)
         {
             var e = new TroopArrowEvent(u.Id, 0, Math.Round(u.X, 2), Math.Round(u.Z, 2), Math.Round(p.X, 2), Math.Round(p.Z, 2));

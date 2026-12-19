@@ -28,7 +28,7 @@
                      GW_NET_TIMEOUT_MS, src/Net/Transport/NetTimeouts.cs) instead of 12 s, so a game that stalls while it
                      loads under heavy machine load is not dropped.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, admin_web, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, portals42, camview, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, piles40, fisher40, heromove40, biomes, towns, doors, workorders, pings42, cavegate42, guard43, wall40, join42, ui42c, clan43, combat43, ident43, ages44, heroattack44, speed44, handcart45). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, admin_web, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, portals42, camview, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, piles40, fisher40, heromove40, biomes, towns, doors, workorders, pings42, cavegate42, guard43, wall40, join42, ui42c, clan43, combat43, ident43, ages44, heroattack44, speed44, handcart45, leader45). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -140,7 +140,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'heroattack44' = @('heroattack44')
-    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45') }
+    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -2876,6 +2876,35 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'heroattack44') 
         }
     }
     Test-Errors 'heroattack44' @('h4a', 'h4b')
+}
+
+# ---------------------------------------------------------------- 0.45 the hero as leader
+
+# Hanna hosts, Gustl joins (same clan): he sees her "Sammeln!" over her hero. He founds "Andere": her aura and her next order
+# reach only her own Krieger, he hears nothing; his own order reaches his own (GameAuthority.HeroLeader45.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'leader45') {
+    $l5port = Get-FreeUdpPort
+    $setL5A = Write-Settings 'l5a' 'Hanna' 'a0000000000000000000000000004505'
+    $setL5B = Write-Settings 'l5b' 'Gustl' 'b0000000000000000000000000004505'
+    Start-Game 'l5a' @("--host=$l5port", '--bind=127.0.0.1', '--world=Leader45', '--seed=4545', '--mp-test=l5a', '--mp-time=300',
+        "--saves=$RunDir\l5a_saves", "--settings=$setL5A") | Out-Null
+    $l5Open = Wait-Line 'l5a' '^\[mp\] host open' 120
+    Add-Result 'leader45' 'Hanna opens her world' ([bool]("$l5Open" -match ': True')) "$l5Open"
+    if ($l5Open -match ': True') {
+        Start-Game 'l5b' @("--join=127.0.0.1:$l5port", '--name=Gustl', '--mp-test=l5b', '--mp-time=280', "--saves=$RunDir\l5b_saves", "--settings=$setL5B") | Out-Null
+        Wait-Exit 'l5b' 380 | Out-Null
+        Wait-Exit 'l5a' 200 | Out-Null
+        foreach ($c in @(
+            @('l5a', '^\[mp\] leader45: host: same clan ', 'her Krieger obeys "Sammeln!"'),
+            @('l5b', '^\[mp\] leader45: guest: clan mate', 'the clan mate sees the order and the ring over her hero'),
+            @('l5a', '^\[mp\] leader45: host: guest clan ', 'another clan''s Krieger beside her gets neither aura nor order'),
+            @('l5a', '^\[mp\] leader45: host: guest seen ', 'his own order reaches his own Krieger'),
+            @('l5b', '^\[mp\] leader45: guest: own clan ', 'the other clan hears none of her orders; his own shows with its cooldown'))) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'leader45' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+    }
+    Test-Errors 'leader45' @('l5a', 'l5b')
 }
 
 # ---------------------------------------------------------------- 0.45 ore map per clan

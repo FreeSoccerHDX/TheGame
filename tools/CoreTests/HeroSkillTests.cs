@@ -249,25 +249,25 @@ public static class HeroSkillTests
         var worker = new Unit { Id = 77, Team = Team, Kind = UnitRules.Worker, X = 15, Z = 10 };
         var farWorker = new Unit { Id = 78, Team = Team, Kind = UnitRules.Worker, X = 40, Z = 10 };
         a.Tick(0.6);
-        Assert.Near(1, a.WorkAuraFactor(worker), 1e-9, "no skills: no aura");
+        Assert.Near(1.05, a.WorkAuraFactor(worker), 1e-9, "no skills: the base aura (0.45)");
         a.Handle(Me, new DebugHeroXpCommand(SkillRules.XpToReach(6)));
         foreach (var n in new[] { "builder.hands", "builder.foreman", "builder.warcry" }) a.Handle(Me, new LearnSkillCommand(n));
         Assert.True(a.ProgressOf(Me).Skills.Count == 3, "three builder skills");
         Assert.Near(1.25, a.HeroWorkFactor(Me), 1e-9, "Geschickte Hände +25 % Arbeitstempo");
         a.Tick(0.6);
-        Assert.Near(1.10, a.WorkAuraFactor(worker), 1e-9, "Vorarbeiter: +10 % within 12 m");
+        Assert.Near(1.15, a.WorkAuraFactor(worker), 1e-9, "Vorarbeiter: +10 % within 15 m");
         Assert.Near(1, a.WorkAuraFactor(farWorker), 1e-9, "not at 30 m");
         Assert.Near(1, a.WorkAuraAt(Team + 1, 15, 10), 1e-9, "not for another team");
         a.Units.Add(worker);
         a.Handle(Me, new UseAbilityCommand(AbilityDef.WarCry));
         Assert.True(a.WarCryActive(Me) && sink.Events.OfType<HeroAbilityEvent>().Last().Hits == 1, "Kampfschrei: one worker cheered");
-        Assert.Near(1.40, a.WorkAuraFactor(worker), 1e-9, "Kampfschrei: aura + 30 %");
+        Assert.Near(1.45, a.WorkAuraFactor(worker), 1e-9, "Kampfschrei: aura + 30 %");
         Assert.True(sink.Events.OfType<HeroProgressEvent>().Last().Progress.Active[AbilityDef.WarCry] > 29, "active time sent");
         a.Units.Remove(worker.Id); // keep the unit out of the simulation below
         a.Changes.Now += 31;
         a.Tick(0.6);
         Assert.True(!a.WarCryActive(Me), "Kampfschrei over after 30 s");
-        Assert.Near(1.10, a.WorkAuraFactor(worker), 1e-9, "back to the aura");
+        Assert.Near(1.15, a.WorkAuraFactor(worker), 1e-9, "back to the aura");
     }
 
     static void HeroBuild()

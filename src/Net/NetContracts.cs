@@ -146,6 +146,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(EquipCommand), "equip")]
 [JsonDerivedType(typeof(UnequipCommand), "equip-")]
 [JsonDerivedType(typeof(UseAbilityCommand), "ability")]
+[JsonDerivedType(typeof(HeroOrderCommand), "hero-order")] // 0.45
 [JsonDerivedType(typeof(DebugHeroXpCommand), "xp-debug")]
 [JsonDerivedType(typeof(FactionCommand), "faction")] // 0.17 NPC factions
 [JsonDerivedType(typeof(DebugFactionCommand), "faction-debug")]
@@ -412,6 +413,8 @@ public sealed record EquipCommand(int InventorySlot) : GameCommand;
 public sealed record UnequipCommand(int Slot) : GameCommand;
 /// <summary>0.16 abilities: use an unlocked ability (Kampfschrei, Wirbelschlag); the authority checks the cooldown.</summary>
 public sealed record UseAbilityCommand(string Ability) : GameCommand;
+/// <summary>0.45: the hero calls an order ("rally", "charge", "hold") to the soldiers of his clan near him.</summary>
+public sealed record HeroOrderCommand(string Order) : GameCommand;
 /// <summary>0.16 tests: gives the sender experience (negative: back to 0 and no skills); needs AllowDebugCommands.</summary>
 public sealed record DebugHeroXpCommand(int Amount) : GameCommand;
 /// <summary>0.17 events: answer the team's open question (event log entry, answer index); the first answer counts (GameAuthority.WorldEvents.cs).</summary>
@@ -505,6 +508,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(HeroRunesEvent), "hero-runes")] // 0.16 runes
 [JsonDerivedType(typeof(HeroProgressEvent), "hero-progress")] // 0.16 hero progression
 [JsonDerivedType(typeof(HeroAbilityEvent), "hero-ability")]
+[JsonDerivedType(typeof(HeroOrderEvent), "hero-order")] // 0.45
 [JsonDerivedType(typeof(FactionStateEvent), "faction")] // 0.17 NPC factions
 [JsonDerivedType(typeof(FactionTravelEvent), "faction-travel")]
 [JsonDerivedType(typeof(WorldEventEvent), "world-event")] // 0.17 events
@@ -698,6 +702,8 @@ public sealed record HeroProgressEntry(int NetId, HeroProgressData Progress);
 
 /// <summary>0.16, to everybody: a hero used an ability at (X, Z) (Hits: enemies hit by Wirbelschlag, workers cheered by Kampfschrei).</summary>
 public sealed record HeroAbilityEvent(int NetId, string Ability, double X, double Z, int Hits) : GameEvent;
+/// <summary>0.45, to the hero's clan: he called an order at (X, Z); Troops soldiers heard it, it works for Seconds.</summary>
+public sealed record HeroOrderEvent(int NetId, string Order, double X, double Z, int Troops, double Seconds) : GameEvent;
 /// <summary>0.17: intelligence level, rules and active rules of a team (after a change; the snapshot has them in VillageTeamData.Rules).</summary>
 public sealed record WorkerRulesEvent(int Team, WorkerRulesData Rules) : GameEvent;
 /// <summary>0.36: the samples of one ware of the team's stockpile in a window (oldest first, every Interval seconds; to the asking player only).</summary>

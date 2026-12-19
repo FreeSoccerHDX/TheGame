@@ -47,6 +47,7 @@ public sealed partial class GameAuthority
             MilitaryRefuse(netId, why, $"attack_hero #{hero} of team {heroTeam}");
             return 0;
         }
+        LeaderFree(units); // 0.45
         foreach (var u in units)
         {
             Reset(u, UnitOrder.Attack);
