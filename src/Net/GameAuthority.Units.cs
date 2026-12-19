@@ -121,6 +121,10 @@ public sealed partial class GameAuthority
         public double ToolOrderAt = double.NaN;
         public double SideUntil;
         public int SideTurn;
+        /// <summary>0.45 (GameAuthority.Carts45.cs): gets a handcart for his job: at this store first (0 = at the store he fetches the goods from).</summary>
+        public bool CartPlan;
+        public long CartAt;
+        public void EndCartPlan() => (CartPlan, CartAt) = (false, 0);
     }
 
     readonly Dictionary<long, UnitBrain> _brains = new();
@@ -322,6 +326,7 @@ public sealed partial class GameAuthority
         u.Fetching = false; // 0.13
         var b = Brain(u);
         EndBuilderErrand(b); // 0.39 (GameAuthority.Builders39.cs)
+        b.EndCartPlan(); // 0.45
         b.HasGoal = false;
         b.Path = null;
         b.Timer = 0;
@@ -815,6 +820,7 @@ public sealed partial class GameAuthority
             UnitDeposited?.Invoke(u, item, offered, accepted);
             ToolsAtDropOff(u); // 0.13: a missing tool from the stockpile (GameAuthority.Tools.cs)
             FoodAtDropOff(u); // 0.15: food for the slot while there anyway (GameAuthority.WorkerFood.cs)
+            TakeCart(u); // 0.45: a carrier takes a handcart (GameAuthority.Carts45.cs)
             Mark(u, () =>
             {
                 u.CarryCount -= accepted;
@@ -908,7 +914,8 @@ public sealed partial class GameAuthority
     void HaulStep(Unit u, UnitBrain b, double dt)
     {
         var pile = Piles.Get(u.Target);
-        if (u.Delivering || u.CarryCount >= WorkerCarryCapacity(u.Team))
+        if (CartErrand(u, b, dt)) return; // 0.45: a handcart first (GameAuthority.Carts45.cs)
+        if (u.Delivering || u.CarryCount >= CarryCapacityOf(u))
         {
             if (DeliverStep(u, b, dt) && pile == null) HaulDone(u, b);
             return;
@@ -971,7 +978,7 @@ public sealed partial class GameAuthority
         if (want == null && (u.Auto || Brain(u).Goods) && DepositOverride == null && pile.Items != null && (want = PileHaulItem(u.Team, pile)) == null) return; // nothing fits
         var entry = pile.Items?.FirstOrDefault(e => e != null && e.Count > 0 && (want == null || e.Item == want));
         if (entry == null) return;
-        int n = Math.Min(entry.Count, WorkerCarryCapacity(u.Team) - u.CarryCount);
+        int n = Math.Min(entry.Count, CarryCapacityOf(u) - u.CarryCount);
         if (n <= 0) return;
         u.Carry = entry.Item;
         u.CarryCount += n;

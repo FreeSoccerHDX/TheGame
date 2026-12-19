@@ -55,6 +55,9 @@ public partial class WorkerModel : Node3D
 
     /// <summary>Tool currently in the hand ("axe", "pickaxe", "hammer", "basket") or null.</summary>
     public string Tool => _tool;
+    /// <summary>0.45: both hands hold the shafts of a handcart.</summary>
+    public bool Pulls;
+    float _pull;
     /// <summary>Load on the back ("wood", "stone", "sack") or null.</summary>
     public string Load => _load;
 
@@ -288,6 +291,7 @@ public partial class WorkerModel : Node3D
         bool striking = _strikeT >= 0f;
         _work = Mathf.Lerp(_work, working || striking ? 1f : 0f, 1f - Mathf.Exp(-dt * (striking ? 18f : 8f)));
         _carry = Mathf.Lerp(_carry, _load != null ? 1f : 0f, k);
+        _pull = Mathf.Lerp(_pull, Pulls ? 1f : 0f, k);
         // Short legs: quick steps.
         _phase = Mathf.PosMod(_phase + speed / 0.9f * Mathf.Tau * dt, Mathf.Tau);
         if (striking)
@@ -333,6 +337,7 @@ public partial class WorkerModel : Node3D
             var arm = new Vector3(armWalk, 0f, side * (0.18f + 0.03f * breath * still));
             if (i == 0 && _carry > 0f) arm = arm.Lerp(new Vector3(0.35f, 0f, -0.25f), _carry * (1f - _work)); // holds the strap
             if (i == 1 && basket) arm = arm.Lerp(new Vector3(0.15f + armWalk * 0.3f, 0f, 0.2f), 1f - _work);
+            if (_pull > 0.001f) arm = arm.Lerp(new Vector3(-0.1f, 0f, side * 0.12f), _pull); // 0.45
             if (_work > 0f)
             {
                 var workArm = bow ? (i == 1 ? new Vector3(armR, 0f, -0.08f) : new Vector3(armL, 0f, armLz))
@@ -348,7 +353,7 @@ public partial class WorkerModel : Node3D
         float bob = Mathf.Abs(c) * 0.045f * _move + 0.008f * breath * still;
         _body.Position = new Vector3(0f, HipHeight + bob - 0.02f * _work, -push * _work); // 0.36: the thrust carries the body forward (-Z)
         float roll = s * 0.1f * _move; // waddle
-        var torso = new Vector3(-0.08f * _move - 0.12f * _carry * (1f - _work), 0f, roll);
+        var torso = new Vector3(-0.08f * _move - 0.12f * _carry * (1f - _work) - 0.1f * _pull * _move, 0f, roll);
         if (_work > 0f) torso = torso.Lerp(new Vector3(lean, 0.1f, 0f), _work);
         _torso.Rotation = torso;
         _head.Rotation = new Vector3(0.06f * _carry + 0.08f * _work, _look, -roll * 0.5f);

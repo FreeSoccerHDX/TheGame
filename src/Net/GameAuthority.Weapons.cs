@@ -76,6 +76,7 @@ public sealed partial class GameAuthority
         if (s.Progress < product.Seconds) return true;
         s.Progress = Math.Clamp(s.Progress - product.Seconds, 0, product.Seconds * 0.5); // the overshoot of a coarse step counts for the next one
         if (!FinishBatch(b, product.Inputs, product.Item, 1)) return false;
+        if (CartRules.IsCart(product.Item)) CartMade(VillageRules.TeamOf(b)); // 0.45
         if (b.Def == WeaponRules.Smith) WeaponForged?.Invoke(b, product.Item);
         else ToolForged?.Invoke(b, product.Item);
         return SmithPick(b) >= 0;

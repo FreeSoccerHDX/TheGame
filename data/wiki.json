@@ -161,8 +161,8 @@
       "title": "Träger und Lager",
       "category": "zusammenspiel",
       "aliases": ["Träger", "Transport"],
-      "text": "Ware bewegt sich nur durch Träger: Sie holen Erzeugnisse aus Betrieben ins Dorflager und bringen Zutaten (Holz zum Sägewerk, Getreide zur Mühle, Setzlinge zum Förster) hin.\n\n- Träger sind eine eigene Aufgabe: im Dorfzentrum unter „Arbeit“ oder mit „Träger schicken“ im Gebäudefenster.\n- Baue Lager nah an die Betriebe – kurze Wege, mehr Ware.\n- Ist der Ausgang eines Betriebs voll, wartet er auf einen Träger.",
-      "see": ["wiki.stock", "building.storehouse", "wiki.jobs"],
+      "text": "Ware bewegt sich nur durch Träger: Sie holen Erzeugnisse aus Betrieben ins Dorflager und bringen Zutaten (Holz zum Sägewerk, Getreide zur Mühle, Setzlinge zum Förster) hin.\n\n- Träger sind eine eigene Aufgabe: im Dorfzentrum unter „Arbeit“ oder mit „Träger schicken“ im Gebäudefenster.\n- Baue Lager nah an die Betriebe – kurze Wege, mehr Ware.\n- Ist der Ausgang eines Betriebs voll, wartet er auf einen Träger.\n- Mit Handkarren (Forschung, Werkzeugmacher) tragen sie dreimal so viel, abseits von Wegen etwas langsamer.",
+      "see": ["item.handcart", "wiki.stock", "building.storehouse", "wiki.jobs"],
     },
     {
       "id": "wiki.bread",

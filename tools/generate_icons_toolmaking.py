@@ -1,6 +1,6 @@
 """Generates the 0.15 toolmaking icons in the style of tools/generate_icons.py (stylized, faceted, outlined,
 soft drop shadow): the wooden tools workers carve (wood_axe, wood_pickaxe, wood_rake), the stone rake
-(stone_rake) and the village building Werkzeugmacher (toolmaker). 128x128 RGBA like the other icons.
+(stone_rake) and the village building Werkzeugmacher (toolmaker); 0.45: the handcart. 128x128 RGBA like the other icons.
 
 Usage:  python -I tools/generate_icons_toolmaking.py [output_dir] [preview.png]
 Default output: assets/icons next to this tools folder; a contact sheet only if a preview path is given.
@@ -112,12 +112,38 @@ def icon_toolmaker(ic, rng):
         L.poly([(372, 386), (404, 380), (410, 402), (378, 408)], STONES[1])
 
 
+def icon_handcart(ic, rng):
+    """0.45: a two-wheeled handcart loaded with logs, its shafts to the right."""
+    with ic.piece() as L:  # logs on the bed
+        for x, y in ((128, 214), (196, 214), (264, 214), (162, 160), (230, 160)):
+            L.circle((x, y), 37, WOOD[0], n=18)
+            L.circle((x, y), 27, WOOD[3], n=16)
+            L.circle((x, y), 13, WOOD[2], n=12)
+    with ic.piece() as L:  # shaft with a grip
+        L.line([(300, 316), (468, 236)], WOOD_DARK[2], 24)
+        L.line([(300, 310), (466, 231)], WOOD[2], 9)
+        L.line([(440, 248), (474, 232)], WOOD_DARK[0], 30)
+    with ic.piece() as L:  # bed with boards
+        L.poly([(58, 232), (336, 232), (322, 340), (74, 340)], WOOD[1])
+        L.poly([(58, 232), (336, 232), (333, 256), (62, 256)], WOOD[3])
+        L.line([(66, 296), (328, 296)], WOOD_DARK[1], 6)
+        for x in (112, 284):
+            L.line([(x, 238), (x, 338)], WOOD_DARK[2], 14)
+    with ic.piece() as L:  # wheel
+        L.circle((196, 372), 88, WOOD_DARK[1], n=28)
+        L.circle((196, 372), 68, WOOD[2], n=24)
+        for dx, dy in ((0, 66), (47, 47), (66, 0), (47, -47)):
+            L.line([(196 - dx, 372 - dy), (196 + dx, 372 + dy)], WOOD_DARK[2], 11)
+        L.circle((196, 372), 22, STONES[1], n=14)
+
+
 ICONS = [
     ("wood_axe", icon_wood_axe),
     ("wood_pickaxe", icon_wood_pickaxe),
     ("wood_rake", icon_wood_rake),
     ("stone_rake", icon_stone_rake),
     ("toolmaker", icon_toolmaker),
+    ("handcart", icon_handcart),
 ]
 
 

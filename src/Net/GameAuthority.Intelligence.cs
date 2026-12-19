@@ -431,7 +431,7 @@ public sealed partial class GameAuthority
         if (c == JobCategory.Wood && FreeOf(team, "item.wood", fresh: false) > 0 || c == JobCategory.Stone && FreeOf(team, "item.stone", fresh: false) > 0) return int.MaxValue;
         int n = 0;
         foreach (var job in BuildBoard(team).Jobs)
-            if (job.Cat == c && !job.Blocked) n += Math.Max(0, job.Slots - job.Taken);
+            if (job.Cat == c && !job.Blocked && !job.Full(job.Slots)) n += Math.Max(0, job.Slots - job.Taken);
         return n;
     }
 

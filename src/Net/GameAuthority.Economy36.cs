@@ -68,6 +68,7 @@ public sealed partial class GameAuthority
 
     /// <summary>0.36: an input the building still wants (not switched off).</summary>
     bool InputWanted(Building b, string item) => BuildingToggleRules.Enabled(b, item) && (!SmeltRules.HasReserve(b?.Def) || SmeltWants(b, item)) // 0.39: fuel order, reserve
+        && CartInputWanted(b, item) // 0.45: planks for handcarts (GameAuthority.Carts45.cs)
         && (b?.Def != SawmillRules.Sawmill || item != SawmillRules.Wood || StockFor(b, item) > 0); // 0.42: the Sägewerk's "Mindestbestand Holz"
 
     // ---------------------------------------------------------------- store levels
@@ -100,7 +101,7 @@ public sealed partial class GameAuthority
             b.Handled = false;
             return false;
         }
-        double t = HandlingSeconds(store, items);
+        double t = HandlingSeconds(store, items) * (u.Cart ? CartRules.HandlingFactor : 1);
         if (t <= 0) return false;
         b.Handled = true;
         b.Wait = t;

@@ -165,6 +165,9 @@ public sealed class Unit
     public long PorterAt { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool PorterOnce { get; set; }
+    /// <summary>0.45: a carrier with a handcart (Carts45.cs; the item left the stock for it).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Cart { get; set; }
     /// <summary>0.30 military: stance of a soldier (TroopStance).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public byte Stance { get; set; }
@@ -276,7 +279,7 @@ public sealed class Unit
         (Hunger, FoodItem, FoodCount, FoodTrip) = (o.Hunger, o.FoodItem, o.FoodCount, o.FoodTrip); // 0.15 worker food
         Squad = o.Squad; // 0.17
         Mind = o.Mind; // 0.30
-        (Porter, PorterAt, PorterOnce) = (o.Porter, o.PorterAt, o.PorterOnce);
+        (Porter, PorterAt, PorterOnce, Cart) = (o.Porter, o.PorterAt, o.PorterOnce, o.Cart);
         (Stance, Xp) = (o.Stance, o.Xp); // 0.30 military
         Home = o.Home; // 0.34 sleep
         (Holding, Patrol, PatrolIndex) = (o.Holding, o.Patrol, o.PatrolIndex); // 0.34 military control
@@ -362,8 +365,8 @@ public static class UnitRules
         UnitOrder.Work when Fells(u) => "Holz fällen" + (HasTool(u, "axe") ? "" : $" ohne {GameToolName("axe")} (langsam)"),
         UnitOrder.Work => JobRules.TextWorking,
         UnitOrder.Carry when u.PorterAt != 0 => "Träger für ein Gebäude",
-        UnitOrder.Carry => JobRules.TextCarrying,
-        UnitOrder.Idle when u.Porter != 0 => "Träger",
+        UnitOrder.Carry => JobRules.TextCarrying + (u.Cart ? " mit Handkarren" : ""), // 0.45
+        UnitOrder.Idle when u.Porter != 0 => u.Cart ? "Träger mit Handkarren" : "Träger",
         UnitOrder.Move when u.PortalTrip != 0 => PortalRules.TextUnitTrip, // 0.38
         UnitOrder.Move when u.BoatTrip > 0 => ShipTexts.UnitTrip, // 0.40
         UnitOrder.Idle when u.BoatTrip < 0 => ShipTexts.Ashore, // 0.40
@@ -596,7 +599,7 @@ public sealed class UnitStore
             foreach (var u in file.Units ?? new List<Unit>())
             {
                 if (u == null || u.Id <= 0 || _byId.ContainsKey(u.Id) || !double.IsFinite(u.X) || !double.IsFinite(u.Z)) continue;
-                u.CarryCount = Math.Clamp(u.CarryCount, 0, UnitRules.CarryCapacity * 4); // research bonus may raise the carry limit
+                u.CarryCount = Math.Clamp(u.CarryCount, 0, UnitRules.CarryCapacity * 4 * (u.Cart ? CartRules.MaxFactor : 1)); // research bonus may raise the carry limit
                 if (u.CarryCount == 0) u.Carry = null;
                 u.Activity = UnitActivity.Idle;
                 u.VX = u.VZ = 0f;
