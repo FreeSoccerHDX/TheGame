@@ -42,7 +42,7 @@ public static class RuinRules
     public const string TextNotOwn = "Diese Ruine gehört einer anderen Fraktion";
 
     /// <summary>Can enemies destroy this building completely? All but the town centre and platforms (others stand on them).</summary>
-    public static bool Falls(BuildingDef def) => def != null && def.Id != VillageRules.TownCenter && !LevelRules.IsPlatform(def);
+    public static bool Falls(BuildingDef def) => def != null && def.Id != VillageRules.TownCenter && !LevelRules.IsPlatform(def) && !WonderRules.Is(def); // 0.46: the wonder loses a section instead
 
     /// <summary>Leaves a ruin: village buildings on the ground; walls, gates, towers, paths and decoration just vanish.</summary>
     public static bool LeavesRuin(Building b, BuildingDef def) =>

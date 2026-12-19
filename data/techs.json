@@ -849,6 +849,25 @@
       "seconds": 180,
       "unlocks": [ "building.power_plant" ],
     },
+    // 0.46 (package G): unlocks the wonder (building.wonder, src/Game/Wonder46.cs).
+    {
+      "id": "tech.wonder",
+      "name": "Weltenuhr",
+      "description": "Die klügsten Gnome zeichnen den Bauplan eures Wunders. Schaltet die Weltenuhr frei, das größte Bauwerk eures Clans.",
+      "area": "automation",
+      "age": "age.gnometech",
+      "building": "building.laboratory",
+      "icon": "wonder.png",
+      "requires": [ "tech.power_plant" ],
+      "cost": [
+        { "item": "item.stone", "amount": 600 },
+        { "item": "item.planks", "amount": 300 },
+        { "item": "item.stone_brick", "amount": 150 },
+        { "item": "item.iron_bar", "amount": 80 },
+      ],
+      "seconds": 300,
+      "unlocks": [ "building.wonder" ],
+    },
     {
       "id": "tech.steel_tools",
       "name": "Stahlwerkzeug",

@@ -34,6 +34,7 @@ public static class BuildingRoleRules
             || def.Population > 0 || BuildingUseRules.UseOf(def) == BuildingUse.Research || MilitaryRules.TrainsTroops(def) // 0.30 military
             || def.PowerRange > 0 // 0.16: power poles serve the whole village
             || ForestryRules.AreaMovable(def.Id) // 0.40: the Holzfällerhütte (workers fell in its area; it has no storage of its own)
+            || WonderRules.Is(def) // 0.46: its bonus serves the whole clan
             || PortalRules.IsPortal(def)) // 0.40
             return BuildingRole.Village;
         if (def.StorageSlots > 0 || MachineRules.IsMachine(def) || StationCraftRules.IsCraftStation(def)) return BuildingRole.Player;

@@ -118,6 +118,8 @@ public sealed class BuildingDef
     public float Health { get; set; }
     /// <summary>0.45: most buildings of this type a clan may have (0 = no limit; CastleRules.LimitProblem).</summary>
     public int MaxPerClan { get; set; }
+    /// <summary>0.46: a wonder built in sections (src/Game/Wonder46.cs); null = none.</summary>
+    public WonderDef Wonder { get; set; }
     /// <summary>0.14: wall, gate or tower (src/Game/Defense.cs); null = no defence building.</summary>
     public DefenseDef Defense { get; set; }
     /// <summary>0.37: path, wall walk, stone stairs, ramp or levelling tool (src/Game/Ways.cs); null = none.</summary>
@@ -238,6 +240,7 @@ public static class BuildingDatabase
             else cost.Add(new BuildCost { Item = c.Item, Amount = c.Amount });
         }
         def.Cost = cost;
+        WonderRules.Normalize(def, warnings); // 0.46
         if (string.IsNullOrWhiteSpace(def.Station)) def.Station = null;
         if (string.IsNullOrWhiteSpace(def.Age)) def.Age = null; // 0.12: research gating (Tech.cs)
         if (string.IsNullOrWhiteSpace(def.Role)) def.Role = null;
@@ -389,6 +392,9 @@ public sealed class Building
     /// <summary>0.40: place in the line of the collective upgrades ("Ausbauten"): the paid upgrade waits for free workers; 0 = it does not wait (CollectiveRules).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public long UpgradeQueue { get; set; }
+    /// <summary>0.46: beaten down, record of the finished wonder (src/Game/Wonder46.cs); null for other buildings.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public WonderState Wonder { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -444,6 +450,7 @@ public sealed class Building
         Rebuilt = Rebuilt,
         FocusLevel = FocusLevel, // 0.40
         UpgradeQueue = UpgradeQueue,
+        Wonder = Wonder?.Clone(), // 0.46
     };
 }
 

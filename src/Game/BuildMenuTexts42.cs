@@ -72,6 +72,7 @@ public static class BuildMenuTexts
         ["building.brickworks"] = "Stein zu Steinziegeln.", // 0.45
         ["building.weaving_mill"] = "Wolle zu Tuch.",
         ["building.portal"] = "Reisen zwischen deinen Portalen.",
+        ["building.wonder"] = "Das Wunder eures Clans, in fünf Abschnitten.",
         ["building.harbour"] = "Baut Schiffe.",
         ["building.pier"] = "Steg ins Wasser, Schiffe legen an.",
     };

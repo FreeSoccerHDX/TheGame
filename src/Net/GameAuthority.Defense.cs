@@ -243,6 +243,7 @@ public sealed partial class GameAuthority
         amount = WallDamage(b, def, amount); // 0.15: "wall.health" (GameAuthority.Research.cs)
         float max = DefenseRules.MaxHealth(b); // 0.31: upgraded towers hold more
         float cap = Math.Max(0f, max - DefenseRules.MinHealth(def));
+        WonderRules.BeforeHit(b, max); // 0.46
         float before = b.Damage;
         b.Damage = Math.Min(cap, b.Damage + amount);
         float dealt = b.Damage - before;
@@ -255,6 +256,7 @@ public sealed partial class GameAuthority
         else
         {
             MarkBuildingDirty(b);
+            if (WonderRules.Is(def) && b.Damage >= cap - 1e-3f) WonderBeaten(b, def); // 0.46: loses a section (GameAuthority.Wonder46.cs)
             if (def?.Id == VillageRules.TownCenter && DefenseRules.Wrecked(b)) DefenseNotice($"towncentre:{VillageRules.TeamOf(b)}", RuinRules.TextTownCentre, VillageRules.TeamOf(b));
         }
         BuildingHit?.Invoke(b, dealt, destroyed);

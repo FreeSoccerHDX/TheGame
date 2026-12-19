@@ -188,7 +188,8 @@
         "shoptools45": 90,
         "leader45": 11.5,
         "caves45": 14.3,
-        "castle45": 60
+        "castle45": 60,
+        "wonder46": 70
     },
     "mp": {
         "academy": 50,
@@ -313,7 +314,8 @@
         "brickworks45": 60,
         "power46": 60,
         "leader45": 60,
-        "castle45": 70
+        "castle45": 70,
+        "wonder46": 110
     },
     "mpDefault": 20,
     "tourDefault": 20

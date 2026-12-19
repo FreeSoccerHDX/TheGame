@@ -301,6 +301,8 @@ public sealed class VillageTeamData
     public Dictionary<string, int> Jobs { get; set; }
     /// <summary>0.17: worker intelligence level and if-then rules of the team (Intelligence.cs).</summary>
     public WorkerRulesData Rules { get; set; }
+    /// <summary>0.46: what the clan did since its beginning (Wonder46.cs; the authority counts).</summary>
+    public ClanTally Tally { get; set; }
 
     public VillageTeamData Clone() => new()
     {
@@ -311,6 +313,7 @@ public sealed class VillageTeamData
         Soldiers = Soldiers, // 0.31
         Jobs = Jobs == null ? null : new Dictionary<string, int>(Jobs),
         Rules = Rules?.Clone(), // 0.17
+        Tally = Tally?.Clone(), // 0.46
     };
 }
 
@@ -340,6 +343,9 @@ public sealed class VillageStore
         if (!_teams.TryGetValue(team, out var t)) _teams[team] = t = new VillageTeamData { Team = team };
         return t;
     }
+
+    /// <summary>0.46: the counters of a team (created on first use).</summary>
+    public ClanTally TallyOf(int team) => Team(team).Tally ??= new ClanTally();
 
     /// <summary>Count of a stockpile key; 0.15: VillageRules.Food = the Nahrung points of all food items (plus the change entry).</summary>
     public int Count(int team, string key) =>

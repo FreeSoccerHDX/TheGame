@@ -55,6 +55,7 @@ public static class Program
         MachineTests.Register(Add);
         PowerTests.Register(Add);
         Power46Tests.Register(Add); // 0.46: required power
+        Wonder46Tests.Register(Add); // 0.46: Weltenuhr
         FoundationTests.Register(Add);
         NavigationTests.Register(Add);
         LandRouteTests.Register(Add);

@@ -101,11 +101,16 @@ public sealed partial class GameAuthority
             foreach (var c in cost) Village.Add(team, c.Item, c.Amount - UpgradeSupplyRules.InTransit(b, c.Item));
             SyncVillage(team, cost.Select(c => c.Item).ToArray());
         }
+        EndUpgrade(b);
+        BroadcastBuilding(b, netId);
+    }
+
+    static void EndUpgrade(Building b)
+    {
         b.Upgrade = null;
         b.UpgradeKind = null;
         b.UpgradeMissing = b.UpgradeWait = null;
         b.UpgradeQueue = 0; // 0.40
-        BroadcastBuilding(b, netId);
     }
 
     /// <summary>True while an upgrade of the finished building runs.</summary>
@@ -133,13 +138,11 @@ public sealed partial class GameAuthority
             MarkBuildingDirty(b);
             return false;
         }
-        b.Upgrade = null;
-        b.UpgradeKind = null;
-        b.UpgradeMissing = b.UpgradeWait = null;
-        b.UpgradeQueue = 0; // 0.40
+        EndUpgrade(b);
         UpgradeLines.Raise(b, def, kind);
         _capCache.Clear(); // 0.36: a store holds more now
         if (HousingRules.HasLevels(def)) SyncPopulation(VillageRules.TeamOf(b), force: false); // 0.45: more places
+        WonderRaised(b); // 0.46: notices, the record of a finished wonder (GameAuthority.Wonder46.cs)
         BroadcastBuilding(b, 0);
         UpgradeFinished?.Invoke(b, UpgradeLines.ShownLevel(kind, UpgradeLines.Done(b, kind)));
         return true;

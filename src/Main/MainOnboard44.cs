@@ -99,14 +99,14 @@ public partial class Main
 
     void RefreshTasks44(Onboard44 ui, OnboardSettings s)
     {
-        var tasks = OnboardDatabase.Tasks;
+        int team = VillageRules.LocalTeam;
+        var tech = _session.Tech?.Of(team);
+        var tasks = OnboardRules.Visible(OnboardDatabase.Tasks, tech);
         if (_tasks44 == null || tasks.Count == 0)
         {
             ui.HideTasks();
             return;
         }
-        int team = VillageRules.LocalTeam;
-        var tech = _session.Tech?.Of(team);
         var buildings = _session.Buildings?.All.ToList();
         bool wasAll = _tasks44.AllDone(tasks);
         var ticked = OnboardRules.Update(_tasks44, tasks, _session.Village, buildings, tech, team);

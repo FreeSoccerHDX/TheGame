@@ -18,11 +18,13 @@ public sealed class OnboardTaskDef
     public string Id { get; set; }
     public string Text { get; set; }
     public string Hint { get; set; }
-    /// <summary>stock, build, jobs, research, age (<see cref="OnboardRules"/>).</summary>
+    /// <summary>stock, build, jobs, research, age, wonder (<see cref="OnboardRules"/>).</summary>
     public string Kind { get; set; }
     public string Key { get; set; }
     public List<string> Keys { get; set; }
     public int Amount { get; set; }
+    /// <summary>0.46: age index from which the task is in the list (0 = from the start).</summary>
+    public int FromAge { get; set; }
 }
 
 /// <summary>A first-time tip (data/tasks.json): shown once per profile when its event happens first.</summary>
@@ -175,8 +177,15 @@ public enum OnboardKeyContext
 /// <summary>Rules of the task list, the tips and the key bar.</summary>
 public static class OnboardRules
 {
-    public const string Stock = "stock", Build = "build", Jobs = "jobs", Research = "research", Age = "age";
-    public static readonly HashSet<string> Kinds = new() { Stock, Build, Jobs, Research, Age };
+    public const string Stock = "stock", Build = "build", Jobs = "jobs", Research = "research", Age = "age", Wonder = "wonder";
+    public static readonly HashSet<string> Kinds = new() { Stock, Build, Jobs, Research, Age, Wonder };
+
+    /// <summary>0.46: the tasks in the list of a team at its age (the great goal of the last age comes late).</summary>
+    public static List<OnboardTaskDef> Visible(IReadOnlyList<OnboardTaskDef> tasks, TechTeamData tech)
+    {
+        int age = tech == null ? 0 : TechRules.AgeIndex(tech);
+        return tasks.Where(t => t.FromAge <= age).ToList();
+    }
 
     public const int KeyBarAuto = 0, KeyBarOn = 1, KeyBarOff = 2;
     /// <summary>Names of the key bar choices in the options (index = mode).</summary>
@@ -199,6 +208,7 @@ public static class OnboardRules
             Jobs => JobsChanged(village, team) ? 1 : 0,
             Research => tech?.Researched?.Count(id => !TechRules.IsAge(id)) ?? 0,
             Age => tech == null ? 0 : TechRules.AgeIndex(tech),
+            Wonder => (buildings ?? Enumerable.Empty<Building>()).Where(b => b != null && WonderRules.Is(b.Def) && VillageRules.TeamOf(b) == team).Select(WonderRules.Done).DefaultIfEmpty(0).Max(), // 0.46
             _ => 0,
         };
         return (Math.Clamp(have, 0, need), need);

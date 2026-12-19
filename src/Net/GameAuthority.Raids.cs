@@ -226,6 +226,7 @@ public sealed partial class GameAuthority
 
     void EndRaid(TeamRaid r, string text)
     {
+        if (r.Running && _raidersSlain.Remove(r.Team)) TallyRaid(r.Team); // 0.46
         foreach (long id in r.Units) _raidOf.Remove(id);
         r.Units.Clear();
         r.StartedAt = 0;

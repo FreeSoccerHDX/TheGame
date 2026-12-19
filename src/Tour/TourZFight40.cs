@@ -95,7 +95,7 @@ public partial class Main
                 float build = VillageRules.BuildSeconds(def);
                 foreach (float s in new[] { 0f, 0.5f, 0.97f }) looks.Add(($"Bau {s * 100:0} %", 0, build * s, 0));
                 if (UpgradeRules.CanUpgrade(def))
-                    for (int t = 1; t < UpgradeRules.MaxLevel; t++) looks.Add(($"Stufe {t + 1}", t, null, 0));
+                    for (int t = 1; t < UpgradeRules.MaxLevelOf(def); t++) looks.Add(($"Stufe {t + 1}", t, null, 0));
                 if (BuildAngle.AllowsDiagonal(def)) looks.Add(("45 Grad", 0, null, 4));
                 if (edge is { } e)
                     foreach (var (name, tier, site, rot) in new[] { looks[0], looks.First(l => l.Site != null) })
