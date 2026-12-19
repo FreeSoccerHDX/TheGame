@@ -89,7 +89,7 @@ public partial class Main
             var scenes = new List<ZScene>();
             foreach (var def in BuildingDatabase.All)
             {
-                if (MineRules.IsMine(def) || WayRules.IsPath(def)) continue; // at cliffs and in the wall scenes below
+                if (MineRules.IsWallMine(def) || WayRules.IsPath(def)) continue; // at cliffs and in the wall scenes below
                 var looks = new List<(string Name, int Tier, float? Site, int Rot)> { ("fertig", 0, null, 0) };
                 if (def.Role == null) looks.Add(("gedreht", 0, null, 1));
                 float build = VillageRules.BuildSeconds(def);
