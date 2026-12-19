@@ -20,7 +20,7 @@ public partial class NewWorldDialog
             Rounded = true,
             Value = PopulationRules.DefaultWorldLimit,
             Suffix = "Bewohner",
-            CustomMinimumSize = new Vector2(170, 0),
+            CustomMinimumSize = new Vector2(210, 0),
             TooltipText = "Höchstens so viele Bewohner je Siedlung. Jedes Zeitalter erlaubt mehr, erst das letzte erreicht diese Grenze.",
         };
         row.AddChild(_population45);

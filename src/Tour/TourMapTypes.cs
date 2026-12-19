@@ -118,9 +118,18 @@ public partial class Main
                 var button = _newWorld.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "Welt erstellen").GetGlobalRect();
                 var choice = ((Control)box.FindChild("MapType", true, false)).GetGlobalRect();
                 bool fits = UiScale.Fits(button, view) && UiScale.Fits(choice, view) && UiScale.Fits(box.GetGlobalRect(), view) && UiScale.Fits(_newWorld.PanelRect, view);
-                fitAll &= fits;
-                fitText += Invariant($" {l.Name}: panel {_newWorld.PanelRect.Position.Y:0}-{_newWorld.PanelRect.End.Y:0} of {view.Size.Y:0} {fits};");
                 await Shot(dir, "maptypes_dialog_" + l.Name);
+                // 0.45: every row on the left can be reached: the last one is in view at the end of the area; map column and buttons stay.
+                var area = _newWorld.Settings;
+                bool scrolls = area.Scrolls, above = box.GetGlobalRect().End.Y <= button.Position.Y + 0.5f;
+                area.ScrollVertical = 100000;
+                await Frames(2);
+                bool reached = area.AtEnd && area.GetGlobalRect().Grow(0.5f).Encloses(_newWorld.LastRow.GetGlobalRect()) && UiScale.Fits(area.GetGlobalRect(), view);
+                if (scrolls) await Shot(dir, "maptypes_dialog_unten_" + l.Name);
+                area.ScrollVertical = 0;
+                fits &= above && reached;
+                fitAll &= fits;
+                fitText += Invariant($" {l.Name}: panel {_newWorld.PanelRect.Position.Y:0}-{_newWorld.PanelRect.End.Y:0} of {view.Size.Y:0}, map above the buttons {above}, scrolls {scrolls}, last row reached {reached} {fits};");
             }
             GameSettings.Current.UiScale = scale0;
             GetWindow().Size = size0;
