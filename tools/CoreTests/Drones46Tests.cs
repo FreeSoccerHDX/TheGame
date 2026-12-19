@@ -381,6 +381,17 @@ public static class Drones46Tests
         int before = GameAuthority.StoredCount(mine, Wood);
         Run(a, 40, null, () => Assert.Equal(100, All(a, Wood), "nothing lost"));
         Assert.True(GameAuthority.StoredCount(mine, Wood) == before, "it no longer serves its old clan");
+        // A clan without any player or worker: its drones work as well.
+        const int alone = 77;
+        a.Tech.Team(alone).Researched.Add("tech.drone_port");
+        a.Tech.Raise(alone);
+        a.SetJobPriorities(alone, new Dictionary<string, int> { ["transport"] = JobRules.Normal });
+        Add(a, VillageRules.Storehouse, 300, 0, team: alone);
+        Add(a, Port, 314, 0, team: alone);
+        var far = Add(a, Mill, 330, 10, team: alone);
+        a.VillageDeposit(alone, Wood, 100);
+        Run(a, 60, () => GameAuthority.StoredCount(far, Wood) == 30);
+        Assert.True(GameAuthority.StoredCount(far, Wood) == 30, $"another clan's own drones ({GameAuthority.StoredCount(far, Wood)} wood, stock {a.Village.Count(alone, Wood)})");
     }
 
     static void Guest()

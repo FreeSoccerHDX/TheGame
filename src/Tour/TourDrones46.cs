@@ -99,15 +99,15 @@ public partial class Main
                 long stoker = a.SpawnWorker(team, pf.CenterX, pf.Z0 - 1.5);
                 spawned.Add(stoker);
                 _session.Actions.Send(new UnitOrderCommand(new List<long> { stoker }, UnitOrder.Build, 0, 0, null, plantId));
-                bool flies = await WaitFor(() => Port().Drones.Any(d => d.Phase == DronePhase.Bring && d.Loaded && d.T > d.Time * 0.3), 90);
+                bool flies = await WaitFor(() => Port().Drones.Any(d => d.Phase == DronePhase.Bring && d.Loaded && d.T > 2 && d.T < d.Time * 0.6), 90);
                 if (Port().Drones.FirstOrDefault(d => d.Phase == DronePhase.Bring && d.Loaded) is { } on)
                 {
-                    var (fx, fz) = DroneRules.At(on, on.T + 0.8);
-                    _world.TeleportPlayer(fx, fz);
-                    _world.Rig.ZoomTo(17f, 30f);
+                    var (fx, fz) = DroneRules.At(on, on.T + 0.3);
+                    _world.TeleportPlayer(fx, fz + 14);
+                    _world.Rig.ZoomTo(24f, 28f);
                     _world.Rig.SnapToTarget();
                 }
-                await Wait(0.8);
+                await Wait(0.3);
                 await Shot(dir, "drones46_flying");
                 bool loads = (DroneView46.Current?.Loads ?? 0) > 0;
                 int i0 = Port().Drones.FindIndex(d => d.Flying);
@@ -254,7 +254,8 @@ public partial class Main
                     PutNow46(DroneRules.Port, hx - 4, z, t, null);
                     PutNow46(FoodRules.Mill, hx + 26, z, t, null);
                 }
-                a.SetJobPriorities(team, JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Key == "transport" ? JobRules.VeryHigh : 0));
+                foreach (int t in new[] { team, other })
+                    a.SetJobPriorities(t, JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Key == "transport" ? JobRules.VeryHigh : 0));
                 await Wait(3);
                 a.VillageDeposit(team, FoodRules.Grain, 100); // only this clan has grain: the others must not touch it
                 bool mine = await WaitFor(() => !InGame || Grain(team) >= 10, 60);
@@ -276,9 +277,11 @@ public partial class Main
                         if (Port(t) is not { Drones: not null } p) return false;
                         int i = p.Drones.FindIndex(d => d.Phase == DronePhase.Bring && d.Loaded);
                         if (i < 0 || DroneView46.Current?.PositionOf(p.Id, i) is not { } at) return false;
-                        // On the line between store and mill, over the ground.
+                        // Beside the line between start and goal (m).
                         var d = p.Drones[i];
-                        off = Math.Abs(at.Z + _world.OriginZ - (d.Z0 + d.Z1) / 2);
+                        double px = at.X + _world.OriginX - d.X0, pz = at.Z + _world.OriginZ - d.Z0, lx = d.X1 - d.X0, lz = d.Z1 - d.Z0;
+                        double s = Math.Clamp((px * lx + pz * lz) / Math.Max(lx * lx + lz * lz, 1), 0, 1);
+                        off = Math.Sqrt(Math.Pow(px - lx * s, 2) + Math.Pow(pz - lz * s, 2));
                         return true;
                     }, 90);
                     return (flew && InGame, off);
@@ -287,8 +290,7 @@ public partial class Main
                 var theirs = await Watch(other);
                 bool full = await WaitFor(() => !InGame || Grain(team) >= 10 && Grain(other) >= 10, 60);
                 int none = _session.Units.All.Count(u => u.Order == UnitOrder.Carry);
-                GD.Print(Invariant($"[mp] drones46: guest: own drones fly {own.Flew} ({own.Off:0.0} m beside the line), those of the other clan {theirs.Flew} ({theirs.Off:0.0} m), mills {Grain(team)}/{Grain(other)}, {none} carriers ok={own.Flew && theirs.Flew && own.Off < 12 && theirs.Off < 12 && full && InGame}"));
-                await Shot(OS.GetUserDataDir(), "drones46_mp");
+                GD.Print(Invariant($"[mp] drones46: guest: own drones fly {own.Flew} ({own.Off:0.0} m beside the line), those of the other clan {theirs.Flew} ({theirs.Off:0.0} m), mills {Grain(team)}/{Grain(other)}, {none} carriers ok={own.Flew && theirs.Flew && own.Off < 5 && theirs.Off < 5 && full && InGame}"));
                 await Wait(1);
             }
         }

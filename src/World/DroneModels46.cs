@@ -28,7 +28,18 @@ public static class DroneModels46
         Iron = new(0.28f, 0.29f, 0.32f), Wood = new(0.5f, 0.34f, 0.2f), Glow = new(0.5f, 0.95f, 1f), Blade = new(0.66f, 0.5f, 0.32f);
 
     static readonly Dictionary<DroneLook, ArrayMesh> _bodies = new();
-    static ArrayMesh _rotor;
+    static ArrayMesh _rotor, _crate;
+
+    /// <summary>The crate a carrier drone holds: white with darker slats, tinted by the goods (instance colour); origin at its centre, 0.42 × 0.34 × 0.42 m.</summary>
+    public static Mesh Crate()
+    {
+        if (_crate != null) return _crate;
+        var b = new Baker();
+        b.Box(0.38f, 0.3f, 0.38f, Colors.White, Vector3.Zero);
+        var slat = new Color(0.55f, 0.55f, 0.55f);
+        foreach (float y in new[] { -0.14f, 0.14f }) b.Box(0.42f, 0.06f, 0.42f, slat, new Vector3(0f, y, 0f));
+        return _crate = b.Done();
+    }
 
     public static Material Material() => WorkerModel.VertexColorMaterial();
 

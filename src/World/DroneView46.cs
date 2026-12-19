@@ -114,7 +114,7 @@ public partial class DroneView46 : Node3D
         _carriers ??= Make("Carriers", DroneModels46.Body(DroneLook.Carrier), false);
         _builders ??= Make("Builders", DroneModels46.Body(DroneLook.Builder), false);
         _rotors ??= Make("Rotors", DroneModels46.Rotor(), false);
-        _loads ??= Make("Loads", new BoxMesh { Size = new Vector3(0.42f, 0.34f, 0.42f) }, true);
+        _loads ??= Make("Loads", DroneModels46.Crate(), true);
 
         var cam = _view.Rig?.Camera;
         double cx = cam != null ? cam.GlobalPosition.X + _view.OriginX : 0, cz = cam != null ? cam.GlobalPosition.Z + _view.OriginZ : 0;
