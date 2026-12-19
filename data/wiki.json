@@ -377,6 +377,12 @@
     { "id": "building.smelter", "see": ["wiki.iron"] },
     { "id": "building.brickworks", "aliases": ["Ziegler"], "see": ["item.stone_brick", "wiki.tools"] }, // 0.45
     { "id": "building.weaving_mill", "aliases": ["Weber", "Webstuhl"], "see": ["item.cloth", "item.wool", "building.pasture"] },
+    { "id": "building.mechanics_workshop", "aliases": ["Mechaniker"], "see": ["item.gear", "building.factory", "wiki.tools"] }, // 0.46
+    { "id": "building.blast_furnace", "aliases": ["Hochöfen", "Gießer"], "see": ["item.steel", "item.coal", "building.smelter"] },
+    { "id": "building.factory", "aliases": ["Fabriken"], "see": ["item.gear", "item.steel", "item.coil", "wiki.power"] },
+    { "id": "item.gear", "aliases": ["Zahnräder"], "see": ["building.mechanics_workshop", "building.factory"] },
+    { "id": "item.steel", "see": ["building.blast_furnace", "building.factory"] },
+    { "id": "item.coil", "aliases": ["Leuchtspulen"], "see": ["building.factory"] },
     { "id": "building.mill", "see": ["wiki.bread"] },
     { "id": "building.field", "aliases": ["Felder"], "see": ["wiki.bread"] },
     { "id": "building.power_pole", "aliases": ["Strommasten"], "see": ["wiki.power"] },

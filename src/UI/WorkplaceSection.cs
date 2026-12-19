@@ -203,7 +203,7 @@ public partial class WorkplaceSection : PanelContainer
 
         // 0.31: the storage as input → product entries (no slot grid any more).
         bool flow = BuildingStock.ShowsAsFlow(def);
-        var recipe = WorkRecipe.Of(def.Id);
+        var recipe = WorkRecipe.Of(b, def);
         _recipe.Visible = flow;
         _flowHint.Visible = false; // 0.34: the click hint is only in the player's own storage; the entries' tooltips say it
         if (flow) ShowFlow(b, def, recipe);
@@ -220,8 +220,7 @@ public partial class WorkplaceSection : PanelContainer
         _recipeText.Visible = flow && recipe != null;
         if (recipe != null && flow)
         {
-            int have = FoodStoredCount(b, recipe.Input);
-            _recipeText.Text = $"Rezept: {recipe.Text} · {have / Math.Max(1, recipe.InputCount)} Ladung(en) da";
+            _recipeText.Text = $"Rezept: {recipe.Text} · {recipe.Batches(i => FoodStoredCount(b, i))} Ladung(en) da";
             UpdateBar(b, recipe, def.Id == FoodRules.Mill ? inside + (heroHere ? 1 : 0) : employed);
         }
         _detail.Text = DetailOf(def);
@@ -410,7 +409,7 @@ public partial class WorkplaceSection : PanelContainer
         if (b.Food?.Working == true) return SmeltRules.StatusText(b) + (b.BurnItem != null ? $" · Feuer: {ItemDatabase.NameOf(b.BurnItem)}" : "");
         int team = VillageRules.TeamOf(b);
         int Stock(string item) => _session?.Village?.Count(team, item) ?? 0;
-        var (product, batch) = (SmeltRules.Of(b.Def).Output, SmeltRules.Of(b.Def).OutputCount);
+        var (product, batch) = (SmeltRules.Of(b).Output, SmeltRules.Of(b).OutputCount);
         bool full = _session?.Buildings != null && Stock(product) + batch > TechRules.StorageCapacity(_session.Buildings.All, _session.Tech, team, product);
         string problem = SmeltRules.Problem(b, i => FoodStoredCount(b, i), Stock, full);
         if (problem == null) return "Wartet auf einen Arbeiter";
@@ -457,6 +456,8 @@ public partial class WorkplaceSection : PanelContainer
         SmeltRules.Kiln => $"4 Holz brennen {4 * SmeltRules.BurnSeconds(SmeltRules.Wood):0} s, 3 Holzkohle {3 * SmeltRules.BurnSeconds(SmeltRules.Charcoal):0} s.", // 0.39
         CraftRules45.Brickworks => "Steinziegel sind Baustoff für steinerne Häuser.", // 0.45
         CraftRules45.Weaving => "Wolle geben die Schafe der Weide.",
+        IndustryRules46.Mechanics => "Zahnräder stecken in allen Maschinen ab der Dampfzeit.", // 0.46
+        IndustryRules46.BlastFurnace => "Kohle liefert eine Mine an einem Kohlevorkommen.",
         ToolMakingRules.Toolmaker => ToolMakingRules.TextDetail + "\n" + string.Join("\n", WeaponRules.RecipeLines(def.Id)), // 0.39
         _ when DrillRules.IsDrill(def) => "Mehr Forschung macht ihn schneller, ab der Dampfzeit auch Strom.", // 0.46
         _ when MineRules.IsMine(def) => "Die Bergleute arbeiten drinnen. Träger holen die Ladungen ab.",

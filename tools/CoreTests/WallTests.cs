@@ -207,7 +207,7 @@ public static class WallTests
             Assert.True(Of(l2, IronRules.Bar) == 0 && Of(l3, IronRules.Bar) == UpgradeRules.IronBars(def, 3) && Of(l3, IronRules.Bar) >= 4, $"{def.Id}: iron bars only at level 3");
             l2 = l2.Where(c => c.Item != IronRules.Bar).ToList();
             l3 = l3.Where(c => c.Item != IronRules.Bar).ToList();
-            Assert.True(l2.All(c => c.Item is "item.wood" or "item.planks" or "item.stone") && l3.All(c => c.Item is "item.wood" or "item.planks" or "item.stone"), $"{def.Id}: stockpile materials only");
+            Assert.True(l2.All(c => c.Item is "item.wood" or "item.planks" or "item.stone") && l3.All(c => c.Item is "item.wood" or "item.planks" or "item.stone" or IndustryRules46.Gear or IndustryRules46.Steel or IndustryRules46.Coil) /* 0.46: machine parts from the Dampfzeit on */, $"{def.Id}: stockpile materials only");
             Assert.True(l3.Sum(c => c.Amount) > l2.Sum(c => c.Amount), $"{def.Id}: level 3 dearer");
             if (!PortalRules.IsPortal(def)) // 0.42: a portal's range is dear (PortalRules.UpgradeCost, PortalTests42)
                 Assert.True(l2.Sum(c => c.Amount) >= 25 && l2.Sum(c => c.Amount) <= 40 + 10 * Math.Max(0, age - 2)

@@ -351,3 +351,8 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Einheiten:** neue Felder `Cart` (Handkarren), `SleptAt`, `SleptDay`, `Rested` (Hausbonus); `ToolsData` mit viertem Platz (Hammer).
 * **Welten:** `schemaVersion` 2; ein dedizierter Server mit älterer Welt endet mit Code 3, ohne etwas zu schreiben.
 * **Tests:** `mp_test.ps1 -Only oremap45,handcart45,leader45,housing45,brickworks45,castle45`.
+
+## 0.46 – Protokoll 33
+
+* **Fabrik:** `BuildingSettingsCommand.Product` (Gegenstands-Id der Serie) und `Building.Product`; Leuchtspulen lehnt der Server vor der Elektrozeit ab.
+* **Tests:** `mp_test.ps1 -Only factory46`.

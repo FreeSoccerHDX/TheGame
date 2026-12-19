@@ -375,7 +375,7 @@ public sealed record UpgradeBuildingCommand(long BuildingId, bool Cancel = false
 /// and switching one product/input off or on (Toggle = item id from BuildingToggleRules.Toggles, Off = switched off).
 /// </summary>
 public sealed record BuildingSettingsCommand(long BuildingId, int? Priority = null, string Toggle = null, bool Off = false,
-    string Fuel = null, int FuelMove = 0, int? WoodReserve = null) : GameCommand; // 0.39: fuel order and wood reserve (GameAuthority.Smelting.cs)
+    string Fuel = null, int FuelMove = 0, int? WoodReserve = null, string Product = null /* 0.46: what a Fabrik makes (GameAuthority.Factory46.cs) */) : GameCommand; // 0.39: fuel order and wood reserve (GameAuthority.Smelting.cs)
 /// <summary>
 /// 0.40 (GameAuthority.CollectiveUpgrades.cs, research "Bauplanung"): upgrades many buildings of the sender's team, paid at
 /// once out of the stockpile or refused as a whole; they are built one after the other. CancelQueued = the ones that still

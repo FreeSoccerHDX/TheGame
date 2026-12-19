@@ -18,10 +18,14 @@ namespace Gnomeworks.Game;
 // log does (30 s instead of 8, PowerRules.FuelSecondsOf); it has no input and no product of its own. Its wood reserve starts at 0.
 // Godot-free: the worker tick is in src/Net/GameAuthority.Smelting.cs, the window part in src/UI/FuelSection.cs.
 
-/// <summary>What one batch of the Schmelze or the Köhlerei turns into what.</summary>
-public sealed record SmeltProcess(string Building, string Input, int InputCount, string Output, int OutputCount, double Seconds, bool NeedsFuel)
+/// <summary>What one batch of the Schmelze or the Köhlerei turns into what (0.46: with a second material for the late workshops, Industry46.cs).</summary>
+public sealed record SmeltProcess(string Building, string Input, int InputCount, string Output, int OutputCount, double Seconds, bool NeedsFuel, string Input2 = null, int Input2Count = 0)
 {
-    public IReadOnlyList<BuildCost> Inputs { get; } = new[] { new BuildCost { Item = Input, Amount = InputCount } };
+    public IReadOnlyList<BuildCost> Inputs { get; } = Input2 == null ? new[] { new BuildCost { Item = Input, Amount = InputCount } }
+        : new[] { new BuildCost { Item = Input, Amount = InputCount }, new BuildCost { Item = Input2, Amount = Input2Count } };
+
+    /// <summary>How much of an item one batch takes (0 = it is no material).</summary>
+    public int Need(string item) => item == null ? 0 : item == Input ? InputCount : item == Input2 ? Input2Count : 0;
 }
 
 /// <summary>Ids, numbers, fuel choice and German texts of the Schmelze and the Köhlerei.</summary>
@@ -31,12 +35,14 @@ public static class SmeltRules
     public const string Wood = "item.wood", Coal = "item.coal", Charcoal = "item.charcoal", Sticks = "item.sticks";
     public const string Tech = "tech.metallurgy";
     /// <summary>Every workshop that runs a SmeltProcess (0.45: Ziegelei and Weberei, Crafts45.cs).</summary>
-    public static readonly IReadOnlyList<string> Workshops = new[] { Smelter, Kiln, CraftRules45.Brickworks, CraftRules45.Weaving };
+    public static readonly IReadOnlyList<string> Workshops = new[] { Smelter, Kiln, CraftRules45.Brickworks, CraftRules45.Weaving, IndustryRules46.Mechanics, IndustryRules46.BlastFurnace, IndustryRules46.Factory };
 
     static readonly SmeltProcess Smelting = new(Smelter, IronRules.Ore, 2, IronRules.Bar, 1, 10, true);
     static readonly SmeltProcess Burning = new(Kiln, Wood, 4, Charcoal, 3, 24, false);
     static readonly SmeltProcess Bricks = new(CraftRules45.Brickworks, CraftRules45.Stone, 3, CraftRules45.Brick, 2, 12, true); // 0.45
     static readonly SmeltProcess Weaving = new(CraftRules45.Weaving, CraftRules45.Wool, 2, CraftRules45.Cloth, 1, 15, false);
+    static readonly SmeltProcess Gears = new(IndustryRules46.Mechanics, IronRules.Bar, 1, IndustryRules46.Gear, 2, 16, false, SawmillRules.Planks, 2); // 0.46
+    static readonly SmeltProcess Steel = new(IndustryRules46.BlastFurnace, IronRules.Bar, 3, IndustryRules46.Steel, 2, 20, false, Coal, 2);
 
     /// <summary>The fuels in their default order.</summary>
     public static readonly IReadOnlyList<string> Fuels = new[] { Coal, Charcoal, Wood, Sticks };
@@ -55,15 +61,22 @@ public static class SmeltRules
     public const string TextNoOre = "Wartet auf Eisenerz";
     public const string TextNoWood = "Wartet auf Holz";
     public const string TextNoStone = "Wartet auf Stein", TextNoWool = "Wartet auf Wolle"; // 0.45
+    public const string TextNoBars = "Wartet auf Eisenbarren", TextNoPlanks = "Wartet auf Bretter", TextNoCoal = "Wartet auf Kohle", TextNoBricks = "Wartet auf Steinziegel"; // 0.46
     public const string TextReserve = "Mindestbestand Holz erreicht";
     public const string TextNoFuelAllowed = "Kein Brennstoff erlaubt";
     public const string TextNoFuel = "Kein Brennstoff im Lager";
     public const string TextNoRoom = "Kein Platz im Gebäude";
 
+    /// <summary>What a building type makes (the Fabrik: its default series).</summary>
     public static SmeltProcess Of(string defId) => defId switch
     {
-        Smelter => Smelting, Kiln => Burning, CraftRules45.Brickworks => Bricks, CraftRules45.Weaving => Weaving, _ => null,
+        Smelter => Smelting, Kiln => Burning, CraftRules45.Brickworks => Bricks, CraftRules45.Weaving => Weaving,
+        IndustryRules46.Mechanics => Gears, IndustryRules46.BlastFurnace => Steel, IndustryRules46.Factory => FactoryRules.Series[0], _ => null,
     };
+    /// <summary>0.46: what this building makes now (the Fabrik: the player's choice).</summary>
+    public static SmeltProcess Of(Building b) => FactoryRules.Is(b?.Def) ? FactoryRules.Current(b) : Of(b?.Def);
+    /// <summary>0.46: everything a building type can make.</summary>
+    public static IReadOnlyList<SmeltProcess> AllOf(string defId) => FactoryRules.Is(defId) ? FactoryRules.Series : Of(defId) is { } p ? new[] { p } : Array.Empty<SmeltProcess>();
     public static bool Is(string defId) => Of(defId) != null;
 
     /// <summary>0.40: a building run by workers that burns fuel of the stockpile: fuel order, fuels on/off (Schmelze, Dampfmaschine).</summary>
@@ -148,29 +161,35 @@ public static class SmeltRules
     /// <summary>Carriers bring this input now (the main input above the reserve, or the one fuel to fetch); not while the store has no room for the product.</summary>
     public static bool Wants(Building b, string item, Func<string, int> stored, Func<string, int> village, bool storeFull)
     {
-        var p = Of(b?.Def);
+        var p = Of(b);
         if (storeFull) return false;
-        if (p != null && item == p.Input) return Available(b, item, village(item)) > 0;
+        if (p?.Need(item) > 0) return Available(b, item, village(item)) > 0;
         return HasFuelOrder(b?.Def) && item == NextToFetch(b, stored, village);
     }
 
-    /// <summary>A switched-off fuel left in the building: carriers take it back to the store like a product.</summary>
-    public static bool Unwanted(Building b, string item) => HasFuelOrder(b?.Def) && IsFuel(item) && !BuildingToggleRules.Enabled(b, item);
+    /// <summary>A switched-off fuel left in the building (0.46: or material of another series of the Fabrik): carriers take it back to the store like a product.</summary>
+    public static bool Unwanted(Building b, string item) => HasFuelOrder(b?.Def) && IsFuel(item) && !BuildingToggleRules.Enabled(b, item) || FactoryRules.Leftover(b, item);
 
     /// <summary>Material and fire for one batch are in the building.</summary>
     public static bool Ready(Building b, Func<string, int> stored) =>
-        Of(b?.Def) is { } p && stored(p.Input) >= p.InputCount && (!p.NeedsFuel || b.BurnLeft > 0 || NextToBurn(b, stored) != null);
+        Of(b) is { } p && p.Inputs.All(i => stored(i.Item) >= i.Amount) && (!p.NeedsFuel || b.BurnLeft > 0 || NextToBurn(b, stored) != null);
 
     /// <summary>Why the building stands still (German; worker and window); null = it has all it needs. <see cref="WaitReasons.Material"/> = the stockpile has it.</summary>
     public static string Problem(Building b, Func<string, int> stored, Func<string, int> village, bool storeFull)
     {
-        var p = Of(b?.Def);
+        var p = Of(b);
         bool fuel = HasFuelOrder(b?.Def);
         if (p == null && !fuel) return null;
         if (storeFull) return WaitReasons.StoreFull;
-        int lack = p == null ? 0 : p.InputCount - stored(p.Input);
-        if (lack > 0 && Available(b, p.Input, village(p.Input)) < lack)
-            return p.Input != Wood ? NoInputText(p) : village(Wood) >= lack ? TextReserve : TextNoWood;
+        bool lacking = false;
+        foreach (var i in p?.Inputs ?? Array.Empty<BuildCost>())
+        {
+            int lack = i.Amount - stored(i.Item);
+            if (lack <= 0) continue;
+            lacking = true;
+            if (Available(b, i.Item, village(i.Item)) < lack)
+                return i.Item != Wood ? NoInputText(i.Item) : village(Wood) >= lack ? TextReserve : TextNoWood;
+        }
         if (fuel && b.BurnLeft <= 0 && NextToBurn(b, stored) == null)
         {
             var allowed = Fuels.Where(f => BuildingToggleRules.Enabled(b, f)).ToList();
@@ -179,19 +198,27 @@ public static class SmeltRules
                 return allowed.Contains(Wood) && village(Wood) > 0 ? TextReserve : TextNoFuel;
             return WaitReasons.Material;
         }
-        return lack > 0 ? WaitReasons.Material : null;
+        return lacking ? WaitReasons.Material : null;
     }
 
     // ---------------------------------------------------------------- texts
 
     /// <summary>"Wartet auf Eisenerz" (0.45: Stein, Wolle).</summary>
-    static string NoInputText(SmeltProcess p) => p.Building switch { CraftRules45.Brickworks => TextNoStone, CraftRules45.Weaving => TextNoWool, _ => TextNoOre };
+    static string NoInputText(string item) => item switch
+    {
+        CraftRules45.Stone => TextNoStone, CraftRules45.Wool => TextNoWool,
+        IronRules.Bar => TextNoBars, SawmillRules.Planks => TextNoPlanks, Coal => TextNoCoal, CraftRules45.Brick => TextNoBricks, // 0.46
+        _ => TextNoOre,
+    };
 
     public static string StatusText(Building b) => b?.Def switch
     {
         Kiln => "Brennt Holzkohle",
         CraftRules45.Brickworks => "Brennt Ziegel", // 0.45
         CraftRules45.Weaving => "Webt Tuch",
+        IndustryRules46.Mechanics => "Fräst Zahnräder", // 0.46
+        IndustryRules46.BlastFurnace => "Kocht Stahl",
+        IndustryRules46.Factory => $"Fertigt in Serie: {ItemDatabase.NameOf(FactoryRules.Current(b).Output)}",
         _ => "Schmilzt Eisen",
     };
 

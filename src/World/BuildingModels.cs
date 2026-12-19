@@ -51,6 +51,7 @@ public static class BuildingModels
         model ??= PortalModels.Create(id, def); // Portal (0.37)
         model ??= SmeltModels.Create(id, def); // Schmelze, Köhlerei (0.39)
         model ??= CraftModels45.Create(id, def); // Ziegelei, Weberei (0.45)
+        model ??= IndustryModels46.Create(id, def); // Mechanikwerkstatt, Hochofen, Fabrik (0.46)
         model ??= HarbourModels.Create(id, def); // Hafen, Steg (0.40)
         if (model != null) model.Name = "Model";
         if (model != null)

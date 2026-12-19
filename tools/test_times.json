@@ -186,6 +186,7 @@
         "power46": 60,
         "weaving45": 50,
         "shoptools45": 90,
+        "industry46": 120,
         "leader45": 11.5,
         "caves45": 14.3,
         "castle45": 60
@@ -312,6 +313,7 @@
         "housing46": 100,
         "brickworks45": 60,
         "power46": 60,
+        "factory46": 60,
         "leader45": 60,
         "castle45": 70
     },

@@ -131,6 +131,19 @@ public partial class Main
                 bool fits = banner.Size.X <= view.Size.X * BannerText.ScreenShare + 2 && UiScale.Fits(banner, view) && Mathf.Abs(banner.GetCenter().X - view.Size.X * 0.5f) < 2;
                 await Shot(dir, $"panels_{l.Name}_age");
                 double longer = ages.ShownSeconds;
+                // 0.46: the real texts of every age, one after the other, stay inside the frame with the title on one line.
+                var bad = new List<string>();
+                foreach (var age in TechDatabase.Ages.Reverse().Concat(TechDatabase.Ages))
+                {
+                    var shown = AgeAnnouncement.Show(_hud, $"Neues Zeitalter: {age.Name}", age.Description);
+                    for (int f = 0; f < 4; f++)
+                    {
+                        await Frames(1);
+                        if (f >= 2 && (!shown.TextInside || shown.TitleLines != 1)) bad.Add($"{age.Name} (frame {f}, {shown.TitleLines} lines)");
+                    }
+                    if (age.Index == TechDatabase.Ages.Count - 1) await Shot(dir, $"panels_{l.Name}_age_last");
+                }
+                GD.Print($"[auto] panels: {l.Name} banner of every age inside its frame{(bad.Count == 0 ? "" : ": not " + string.Join(", ", bad))} ok={bad.Count == 0}");
                 AgeAnnouncement.Show(_hud, "Neues Zeitalter: Dorf", "");
                 await Frames(3);
                 GD.Print(Inv($"[auto] panels: {l.Name} age banner {banner}, shown {longer:0.0} s (short text {ages.ShownSeconds:0.0} s) ok={fits && longer > ages.ShownSeconds + 2}"));

@@ -171,7 +171,7 @@ public sealed partial class GameAuthority
             if (MineVein(b) is { Share: > 0 } vein && VeinRules.ItemOf(vein.Kind) is { } ore && FreeOf(team, ore, fresh: false) > 0) return false; // 0.40: its ore still has room
             return true;
         }
-        if (SmeltRules.Of(def.Id) is { } p) // 0.39: no room for a batch and nothing left to carry out
+        if (SmeltRules.Of(b) is { } p) // 0.39: no room for a batch and nothing left to carry out
             return FreeOf(team, p.Output, fresh: false) is var free && (free <= 0 || (free < p.OutputCount && StoredCount(b, p.Output) == 0));
         return false;
     }

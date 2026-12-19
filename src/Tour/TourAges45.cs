@@ -59,6 +59,19 @@ public partial class Main
                 await Shot(dir, "ages45_research_" + l.Name);
                 w.Close();
             }
+            // 0.46: the trees of the late ages in the Labor and the Schule on the smallest layout (every node inside, texts not cut).
+            await SetLayout38(Layouts38.First(l => l.Name == "1280x720_ui125"));
+            foreach (var place in new[] { "building.laboratory", "building.school" })
+            {
+                w.OpenFor(place);
+                foreach (var age in ages.Skip(6))
+                {
+                    w.ShowAge(age.Index);
+                    await Frames(4);
+                    await Shot(dir, $"ages45_{place[9..]}_{age.Index + 1}");
+                }
+                w.Close();
+            }
             await SetLayout38(layout0);
             GD.Print($"[auto] ages45: {ages.Count} tabs inside the research window:{text} ok={tabsOk && ages.Count >= 7}");
 

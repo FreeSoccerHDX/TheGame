@@ -257,7 +257,7 @@ public partial class Main
         void OnBuilding(Building b, char mark)
         {
             if (b == null || !SmeltRules.Is(b.Def)) return;
-            string line = $"#{b.Id} {b.Def} order={Fuels39(b)} off={string.Join(",", (b.Disabled ?? new HashSet<string>()).OrderBy(i => i))} reserve={SmeltRules.ReserveOf(b)}";
+            string line = $"#{b.Id} {b.Def} order={Fuels39(b)} off={string.Join(",", (b.Disabled ?? new HashSet<string>()).OrderBy(i => i))} reserve={SmeltRules.ReserveOf(b)}" + (FactoryRules.Is(b.Def) ? $" product={FactoryRules.Current(b).Output}" : "");
             if (_mpSmeltSeen.TryGetValue(b.Id, out var last) && last == line) return;
             _mpSmeltSeen[b.Id] = line;
             GD.Print($"[mp] smelt{mark} {line}");

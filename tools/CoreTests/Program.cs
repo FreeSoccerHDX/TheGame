@@ -19,6 +19,7 @@ public static class Program
     public static int Main(string[] args)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
+        if (int.TryParse(Environment.GetEnvironmentVariable("CORETESTS_SHARDS"), out int shards) && shards > 1) return RunShards(args, shards);
         DataFolder = args.Length > 0 ? Path.GetFullPath(args[0]) : FindDataFolder();
         if (DataFolder == null)
         {
@@ -182,6 +183,7 @@ public static class Program
         Area38Tests.Register(Add); // 0.38: work area radius (levels, centre clamp, saved), saplings only on even ground
         Smith38Tests.Register(Add); // 0.38: clickable Holzfällerhütte (door), the smith works inside the Waffenschmiede
         Crafts45Tests.Register(Add); // 0.45: Ziegelei, Weberei, tools in workshops
+        Industry46Tests.Register(Add); // 0.46: Mechanikwerkstatt, Hochofen, Fabrik
         Smelt39Tests.Register(Add); // 0.39: Schmelze and Köhlerei (fuel order, wood reserve)
         FacingTests.Register(Add); // workers look at what they work on
         DoorRulesTests.Register(Add); // towers turn their door, no door is shut in
@@ -207,15 +209,22 @@ public static class Program
         var log = new StringWriter();
         Console.SetOut(log);
         string only = Environment.GetEnvironmentVariable("CORETESTS_ONLY"); // 0.30: run only tests whose name contains this
+        // 0.46: "i/n" = every n-th test from i (RunShards starts the processes).
+        string[] shard = (Environment.GetEnvironmentVariable("CORETESTS_SHARD") ?? "").Split('/');
+        int part = 0, parts = 1;
+        if (shard.Length == 2 && int.TryParse(shard[0], out int si) && int.TryParse(shard[1], out int sn) && sn > 0) (part, parts) = (si, sn);
+        int index = 0;
         foreach (var (name, body) in Tests)
         {
+            if (index++ % parts != part) continue;
             if (!string.IsNullOrEmpty(only) && !name.Contains(only, StringComparison.OrdinalIgnoreCase)) continue;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 LoadRealData();
                 body();
                 passed++;
-                Console.WriteLine($"PASS {name}");
+                Console.WriteLine($"PASS {name}{(watch.Elapsed.TotalSeconds >= 5 ? FormattableString.Invariant($" ({watch.Elapsed.TotalSeconds:0} s)") : "")}");
             }
             catch (Exception e)
             {
@@ -232,6 +241,41 @@ public static class Program
         try { File.WriteAllText(logPath, log.ToString()); } catch (IOException) { logPath = "-"; }
         Console.WriteLine(failed == 0 && passed > 0 ? $"ALLES OK ({passed} Core-Tests)" : $"{failed} von {passed + failed} Core-Tests gescheitert (Log: {logPath})");
         return failed == 0 && passed > 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// 0.46: CORETESTS_SHARDS=n runs the tests in n processes side by side (the databases are static, so threads would not do)
+    /// and prints one summary. Each part must pass at least one test.
+    /// </summary>
+    static int RunShards(string[] args, int shards)
+    {
+        var running = new List<(System.Diagnostics.Process Process, System.Threading.Tasks.Task<string> Output)>();
+        for (int i = 0; i < shards; i++)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath) { RedirectStandardOutput = true, StandardOutputEncoding = System.Text.Encoding.UTF8, UseShellExecute = false };
+            foreach (string a in args) start.ArgumentList.Add(a);
+            start.Environment.Remove("CORETESTS_SHARDS");
+            start.Environment["CORETESTS_SHARD"] = $"{i}/{shards}";
+            start.Environment["GW_CORETESTS_LOG"] = Path.Combine(Path.GetTempPath(), $"gw_coretests_part{i}_{Environment.ProcessId}.log");
+            var p = System.Diagnostics.Process.Start(start);
+            running.Add((p, p.StandardOutput.ReadToEndAsync()));
+        }
+        int passed = 0;
+        bool ok = true;
+        foreach (var (p, output) in running)
+        {
+            string text = output.Result;
+            p.WaitForExit();
+            var m = System.Text.RegularExpressions.Regex.Match(text, @"ALLES OK \((\d+) Core-Tests\)");
+            if (p.ExitCode == 0 && m.Success) passed += int.Parse(m.Groups[1].Value);
+            else
+            {
+                ok = false;
+                Console.Write(text.Length > 0 ? text : $"FAIL part without output (exit code {p.ExitCode})\n");
+            }
+        }
+        Console.WriteLine(ok ? $"ALLES OK ({passed} Core-Tests)" : "Core-Tests gescheitert");
+        return ok ? 0 : 1;
     }
 
     static void Add(string name, Action body) => Tests.Add((name, body));

@@ -469,6 +469,30 @@
       "icon": "iron_bar.png",
     },
     {
+      "id": "item.gear", // 0.46 (src/Game/Industry46.cs)
+      "name": "Zahnrad",
+      "description": "Ein Rad aus Eisen und Holz mit Zähnen aus Messing. Die Mechanikwerkstatt macht es, später die Fabrik in Serie. Gebraucht für Maschinen, Gebäude und Forschungen ab der Mechanik.",
+      "category": "resource",
+      "stackSize": 50,
+      "icon": "gear.png",
+    },
+    {
+      "id": "item.steel", // 0.46 (src/Game/Industry46.cs)
+      "name": "Stahl",
+      "description": "Zäher, harter Stahl. Der Hochofen kocht ihn aus Eisenbarren und Kohle, die Fabrik in Serie. Gebraucht für Gebäude und Forschungen ab der Dampfzeit.",
+      "category": "resource",
+      "stackSize": 30,
+      "icon": "steel.png",
+    },
+    {
+      "id": "item.coil", // 0.46 (src/Game/Industry46.cs)
+      "name": "Leuchtspule",
+      "description": "Eine Spule, die leuchtet, sobald Strom fließt. Die Fabrik wickelt sie ab der Elektrozeit aus Eisenbarren und Steinziegeln. Gebraucht für die Technik der letzten Zeitalter.",
+      "category": "resource",
+      "stackSize": 30,
+      "icon": "coil.png",
+    },
+    {
       "id": "item.gold_nugget",
       "name": "Goldnugget",
       "description": "Ein glänzender Klumpen Gold aus dem Schatz eines Höhlenwächters.",

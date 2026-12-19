@@ -71,6 +71,9 @@ public static class BuildMenuTexts
         ["building.smelter"] = "Eisenerz zu Eisenbarren.",
         ["building.brickworks"] = "Stein zu Steinziegeln.", // 0.45
         ["building.weaving_mill"] = "Wolle zu Tuch.",
+        ["building.mechanics_workshop"] = "Eisen zu Zahnrädern.", // 0.46
+        ["building.blast_furnace"] = "Eisen zu Stahl.",
+        ["building.factory"] = "Fertigt in Serie.",
         ["building.portal"] = "Reisen zwischen deinen Portalen.",
         ["building.harbour"] = "Baut Schiffe.",
         ["building.pier"] = "Steg ins Wasser, Schiffe legen an.",

@@ -380,6 +380,9 @@ public sealed class Building
     /// <summary>0.39: "Mindestbestand Holz" of a Schmelze or Köhlerei; null = SmeltRules.DefaultReserve.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? WoodReserve { get; set; }
+    /// <summary>0.46: the product a Fabrik makes (item id); null = the first series. See FactoryRules.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string Product { get; set; }
     /// <summary>Rebuilt from a ruin for half the price (and gives back no more than that).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Rebuilt { get; set; }
@@ -441,6 +444,7 @@ public sealed class Building
         PortalName = PortalName, // 0.42
         FuelOrder = FuelOrder == null ? null : new List<string>(FuelOrder), // 0.39
         WoodReserve = WoodReserve,
+        Product = Product, // 0.46
         Rebuilt = Rebuilt,
         FocusLevel = FocusLevel, // 0.40
         UpgradeQueue = UpgradeQueue,

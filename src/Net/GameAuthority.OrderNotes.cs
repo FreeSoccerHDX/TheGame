@@ -99,5 +99,5 @@ public sealed partial class GameAuthority
 
     static string ProductOf(Building b, BuildingDef def) => def.Id == VillageRules.Well ? VillageRules.Water
         : def.Id == ForestryRules.WoodcutterHut ? "item.wood"
-        : SmeltRules.Of(def.Id)?.Output;
+        : SmeltRules.Of(b)?.Output;
 }

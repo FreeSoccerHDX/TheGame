@@ -22,11 +22,13 @@ public static class BuildingStock
         def != null && def.StorageSlots > 0 && (def.WorkerSlots > 0 || def.Inputs != null) && BuildingRoleRules.RoleOf(def) == BuildingRole.Village;
 
     /// <summary>Items carriers bring (data "inputs", the recipe input), in data order.</summary>
-    public static List<string> Inputs(BuildingDef def)
+    public static List<string> Inputs(BuildingDef def, Building b = null)
     {
         var list = new List<string>();
-        var recipe = WorkRecipe.Of(def?.Id);
+        var recipe = WorkRecipe.Of(b, def);
         if (recipe != null) list.Add(recipe.Input);
+        if (recipe?.Input2 != null) list.Add(recipe.Input2); // 0.46
+        if (FactoryRules.Is(def?.Id)) return list; // only the material of the chosen series
         foreach (var c in def?.Inputs ?? new List<BuildCost>())
             if (c != null && !string.IsNullOrEmpty(c.Item) && !list.Contains(c.Item)) list.Add(c.Item);
         return list;
@@ -60,9 +62,9 @@ public static class BuildingStock
     {
         var result = new List<StockEntry>();
         if (def == null) return result;
-        var inputs = Inputs(def);
+        var inputs = Inputs(def, b);
         var order = new List<string>(inputs);
-        var recipe = WorkRecipe.Of(def.Id);
+        var recipe = WorkRecipe.Of(b, def);
         if (recipe != null && !order.Contains(recipe.Output)) order.Add(recipe.Output);
         foreach (var s in (b?.Storage ?? new List<SlotData>()).Where(s => s != null && s.Count > 0 && !string.IsNullOrEmpty(s.Item)).OrderBy(s => s.Slot))
             if (!order.Contains(s.Item)) order.Add(s.Item);
