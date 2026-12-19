@@ -222,6 +222,11 @@ public sealed partial class GameAuthority
         s.Working = false;
         var order = s.Orders.Count > 0 ? s.Orders[0] : null;
         var recipe = RecipeDatabase.Get(order?.RecipeId);
+        if (order is { Count: > 0 } && recipe != null && !HasRequiredPower(b)) // 0.46
+        {
+            s.Status = PowerNeedRules.TextNoPower;
+            return wasWorking || oldStatus != s.Status;
+        }
         if (order == null || order.Count <= 0 || recipe == null)
         {
             if (order != null)

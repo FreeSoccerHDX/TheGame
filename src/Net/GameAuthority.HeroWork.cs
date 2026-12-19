@@ -137,6 +137,7 @@ public sealed partial class GameAuthority
     bool HeroWorkStep(HeroJob j, Building b, BuildingDef def, double dt)
     {
         double now = Changes.Now;
+        if (!HasRequiredPower(b)) return false; // 0.46
         if (MineRules.IsMine(def)) return HeroMineStep(j, b, def, dt); // 0.13
         if (b.Def == FoodRules.Forester) return HeroForesterStep(j, b, dt); // 0.13
         var s = b.Food ??= new FoodState();

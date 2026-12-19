@@ -51,6 +51,8 @@ public sealed class BuildingDef
     public float LightRadius { get; set; }
     /// <summary>Power drawn while working, in kW (stage 24); 0 = needs no power.</summary>
     public float PowerUse { get; set; }
+    /// <summary>0.46: works only while its network covers its full <see cref="PowerUse"/> (PowerNeedRules); false = power only makes it faster.</summary>
+    public bool RequiresPower { get; set; }
     /// <summary>Power produced, in kW (generators, stage 24); 0 = none.</summary>
     public float PowerOutput { get; set; }
     /// <summary>Power pole reach in metres (stage 24): connects to poles, generators and consumers this close; 0 = no pole.</summary>
@@ -213,6 +215,11 @@ public static class BuildingDatabase
             def.StorageSlots = Math.Clamp(def.StorageSlots, 0, 64);
         }
         if (!(def.LightRadius >= 0f) || !float.IsFinite(def.LightRadius)) def.LightRadius = 0f;
+        if (def.RequiresPower && !(def.PowerUse > 0f)) // 0.46
+        {
+            warnings.Add($"{def.Id}: requiresPower without powerUse, ignored");
+            def.RequiresPower = false;
+        }
         var cost = new List<BuildCost>();
         foreach (var c in def.Cost ?? new List<BuildCost>())
         {
@@ -313,6 +320,9 @@ public sealed class Building
     /// <summary>0.32: a generator switched off by the player ("Deaktiviert"): keeps its fuel, burns nothing, delivers nothing.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Off { get; set; }
+    /// <summary>0.46: a building with required power wants to work right now (set by the server's power balance): its demand counts, and it warns when it has no power.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PowerDraw { get; set; }
 
     /// <summary>0.34: seconds of tear-down work done (DemolishRules, src/Game/Demolish.cs); null = not being torn down.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -407,6 +417,7 @@ public sealed class Building
         Crew = Crew, // 0.31
         BurnItem = BurnItem, // 0.32 generators
         BurnLeft = BurnLeft,
+        PowerDraw = PowerDraw, // 0.46
         Off = Off,
         Demolish = Demolish, // 0.34
         Priority = Priority, // 0.36

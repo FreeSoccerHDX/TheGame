@@ -71,10 +71,10 @@ public static class PowerRules
     public const string SteamFuel = "item.wood";
 
     /// <summary>0.16: a village work building that runs faster with power (mill, sawmill: "powerUse" and "workerSlots").</summary>
-    public static bool IsIndustry(BuildingDef def) => def != null && def.PowerUse > 0 && def.WorkerSlots > 0;
+    public static bool IsIndustry(BuildingDef def) => def != null && def.PowerUse > 0 && def.WorkerSlots > 0 && !def.RequiresPower; // 0.46: required power is no accelerator
 
-    /// <summary>0.16: a consumer draws power right now: industry only while it works (Building.Food.Working), lamps always.</summary>
-    public static bool ConsumerActive(Building b, BuildingDef def) => !IsIndustry(def) || b?.Food?.Working == true;
+    /// <summary>0.16: a consumer draws power right now: industry only while it works (Building.Food.Working), 0.46 required power while it wants to work (Building.PowerDraw), lamps always.</summary>
+    public static bool ConsumerActive(Building b, BuildingDef def) => PowerNeedRules.Requires(def) ? b?.PowerDraw == true : !IsIndustry(def) || b?.Food?.Working == true;
 
     /// <summary>0.16: speed multiplier of an industry building at this power satisfaction (1 unpowered … 1 + IndustryBoost).</summary>
     public static double SpeedFactor(float satisfaction) => 1.0 + IndustryBoost * Math.Clamp(satisfaction, 0f, 1f);
@@ -361,6 +361,7 @@ public sealed partial class GameAuthority
             _powerNetLast[n] = _powerClock;
             bool near = all;
             float supply = 0f, demand = 0f;
+            _netClaims.Clear();
             foreach (long id in net)
             {
                 var b = Buildings.Get(id);
@@ -369,9 +370,23 @@ public sealed partial class GameAuthority
                 if (b.BurnLeft <= 0 && GeneratorRules.IsFuelGenerator(def)) Ignite(b, def); // 0.32: fuel lights at once
                 supply += GeneratorOutput(b);
                 if (!near && NearAnyPlayer(b.X, b.Z, BuildingLod.CoarseRadius)) near = true;
-                if (def.PowerUse > 0 && (IsConsumerActive?.Invoke(b) ?? PowerRules.ConsumerActive(b, def))) demand += def.PowerUse;
+                if (PowerNeedRules.Requires(def)) _netClaims.Add(ClaimOf(b, def)); // 0.46 (GameAuthority.Power46.cs)
+                else if (def.PowerUse > 0 && (IsConsumerActive?.Invoke(b) ?? PowerRules.ConsumerActive(b, def))) demand += def.PowerUse;
             }
-            float sat = supply <= 0f ? 0f : PowerRules.Satisfaction(supply, demand); // 0.16: no supply = no power, also while idle
+            // 0.46: required power first (each building its full need or none), accelerators and lamps share the rest.
+            float rest = supply, needed = 0f, served = demand;
+            if (_netClaims.Count > 0)
+            {
+                rest = PowerShare.Share(_netClaims, supply, _powerClock);
+                foreach (var c in _netClaims)
+                {
+                    if (!c.Wants) continue;
+                    needed += c.Need;
+                    if (c.On) served += c.Need;
+                }
+            }
+            float sat = rest <= 0.001f ? 0f : PowerRules.Satisfaction(rest, demand); // 0.16: no supply = no power, also while idle
+            demand += needed;
             foreach (long id in net)
             {
                 var b = Buildings.Get(id);
@@ -379,18 +394,20 @@ public sealed partial class GameAuthority
                 _powerNet[b.Id] = (supply, demand);
                 var def = BuildingDatabase.Get(b.Def);
                 float output = def.PowerOutput > 0 ? GeneratorOutput(b) : 0f;
-                float value = def.PowerUse > 0 ? sat : def.PowerOutput > 0 ? (output > 0 ? 1f : 0f) : (supply > 0 ? 1f : 0f);
-                _satisfaction[b.Id] = value;
+                bool required = PowerNeedRules.Requires(def), on = required && _powerClaims.TryGetValue(b.Id, out var claim) && claim.On;
+                float value = required ? (on ? 1f : PowerNeedRules.StoppedShare(supply, Math.Max(needed, def.PowerUse))) : def.PowerUse > 0 ? sat : def.PowerOutput > 0 ? (output > 0 ? 1f : 0f) : (supply > 0 ? 1f : 0f);
+                _satisfaction[b.Id] = required && !on ? 0f : value; // 0.46: never half a factory
                 if (Math.Abs(b.Power - value) > 0.005f)
                 {
                     b.Power = value;
                     MarkBuildingDirty(b);
                 }
-                if (netDt > 0 && GeneratorRules.IsFuelGenerator(def) && demand > 0 && output > 0) BurnFuel(b, def, netDt);
+                if (netDt > 0 && GeneratorRules.IsFuelGenerator(def) && served > 0 && output > 0) BurnFuel(b, def, netDt);
             }
             _powerNetFar[n] = !near;
         }
         if (!rebuilt) return;
+        PruneClaims(); // 0.46
         foreach (var id in _satisfaction.Keys.Where(id => _powerGraph.NetworkOf(id) < 0).ToList()) _satisfaction.Remove(id);
         foreach (var id in _powerNet.Keys.Where(id => _powerGraph.NetworkOf(id) < 0).ToList()) _powerNet.Remove(id);
     }

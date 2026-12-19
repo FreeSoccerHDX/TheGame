@@ -24,6 +24,8 @@
 //                 carriers come when it is reached, level 3 from 75 % (src/Game/Transport.cs)
 //   lightRadius   light radius in metres (campfire), 0 = none
 //   powerUse, powerOutput  power drawn / produced in kW (stage 24); powerRange  pole reach in metres
+//   requiresPower 0.46: true = works only while its network covers the full powerUse (src/Game/PowerNeed46.cs);
+//                 false = power only makes it faster (mill, sawmill)
 //   role          levels (stage 11): "platform" = walkable floor on level +1 (on posts from the ground),
 //                 "connector" = stairs from their level to "connectsTo", rising towards the front (−Z at rotation 0)
 //   levels        levels the building may stand on, e.g. [1]; missing = every level of "levels.min..max"

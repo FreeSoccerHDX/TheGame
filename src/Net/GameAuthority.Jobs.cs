@@ -443,6 +443,7 @@ public sealed partial class GameAuthority
             StoreBlocked(u); // 0.15: automatic workers find other work, player-placed ones rest
             return;
         }
+        if (WaitsForPower(u, wp, def, st)) return; // 0.46: required power (GameAuthority.Power46.cs)
         if (StartShopToolTrip(u, b, wp)) return; // 0.45
         if (st.HasMove)
         {
