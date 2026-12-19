@@ -47,11 +47,42 @@ public sealed class CaveEnemyDef
     public float MinDepth { get; set; }
 }
 
+/// <summary>0.45: a step of "countBySize": worlds from this edge length on (m; the root of the area) have this many caves.</summary>
+public sealed class CaveCountDef
+{
+    public double Size { get; set; }
+    public int Count { get; set; }
+}
+
+/// <summary>0.45: a level of "levels": caves from <see cref="From"/> m to the world spawn on (the first entry = level 1).</summary>
+public sealed class CaveLevelDef
+{
+    public double From { get; set; }
+    /// <summary>Factors on the health and damage of every monster and the boss (special attacks too).</summary>
+    public float Health { get; set; } = 1f;
+    public float Damage { get; set; } = 1f;
+    /// <summary>Additional monsters in the ordinary rooms.</summary>
+    public int Extra { get; set; }
+    /// <summary>Factor on the amounts of the chest's loot (on the chance of entries that are not certain).</summary>
+    public float Loot { get; set; } = 1f;
+    /// <summary>Chance of each rune in the chest (below 0 = CaveData.RuneChance) and how many times it is rolled.</summary>
+    public float RuneChance { get; set; } = -1f;
+    public int Runes { get; set; } = 1;
+    /// <summary>More loot of this level (not scaled).</summary>
+    public List<EnemyLoot> Bonus { get; set; } = new();
+}
+
 /// <summary>Content of data/caves.json.</summary>
 public sealed class CaveData
 {
     /// <summary>Cave entrances per world.</summary>
     public int Count { get; set; } = 8;
+    /// <summary>0.45: more caves in bigger worlds (sorted by size; a world below the first step has <see cref="Count"/>).</summary>
+    public List<CaveCountDef> CountBySize { get; set; } = new();
+    /// <summary>0.45: the cave levels, nearest first (never empty after loading).</summary>
+    public List<CaveLevelDef> Levels { get; set; } = new();
+    /// <summary>0.45: no place for the first cave within <see cref="FirstNear"/>: search up to this distance (m).</summary>
+    public double FirstFar { get; set; } = 2600;
     /// <summary>Entrances lie at least this far apart (m).</summary>
     public double MinSpacing { get; set; } = 420;
     /// <summary>The first cave lies within this distance of the world spawn (if the terrain allows).</summary>
@@ -93,6 +124,9 @@ public sealed class CaveData
 /// <summary>data/caves.json; built-in defaults until a file is loaded.</summary>
 public static class CaveDatabase
 {
+    /// <summary>Most caves a world can have (the instance places in the ocean corners, CaveWorld).</summary>
+    public const int MaxCount = 36;
+
     static CaveData _data = Defaults();
 
     public static CaveData Data => _data;
@@ -107,7 +141,20 @@ public static class CaveDatabase
         if (read.Names == null || read.Names.Count == 0) read.Names = def.Names;
         read.Boss ??= def.Boss;
         read.Boss.Guards ??= new List<string>();
-        read.Count = Math.Clamp(read.Count, 0, 16);
+        read.Count = Math.Clamp(read.Count, 0, MaxCount);
+        read.CountBySize = (read.CountBySize ?? new()).Where(s => s != null).OrderBy(s => s.Size).ToList();
+        foreach (var s in read.CountBySize) s.Count = Math.Clamp(s.Count, 0, MaxCount);
+        read.Levels = (read.Levels ?? new()).Where(l => l != null).OrderBy(l => l.From).ToList();
+        if (read.Levels.Count == 0) read.Levels = def.Levels;
+        foreach (var l in read.Levels)
+        {
+            l.Health = Math.Clamp(l.Health, 0.1f, 50f);
+            l.Damage = Math.Clamp(l.Damage, 0.1f, 20f);
+            l.Extra = Math.Clamp(l.Extra, 0, 40);
+            l.Loot = Math.Clamp(l.Loot, 0f, 50f);
+            l.Runes = Math.Clamp(l.Runes, 0, 5);
+            l.Bonus ??= new();
+        }
         read.Width = Math.Clamp(read.Width, 16, 80);
         read.Depth = Math.Clamp(read.Depth, 16, 80);
         read.Cell = Math.Clamp(read.Cell, 1, 4);
@@ -129,6 +176,12 @@ public static class CaveDatabase
             new() { Kind = "bat", Weight = 3f },
             new() { Kind = "spider", Weight = 2f, MinDepth = 0.2f },
             new() { Kind = "skeleton", Weight = 2f, MinDepth = 0.45f },
+        },
+        Levels = new List<CaveLevelDef>
+        {
+            new(),
+            new() { From = 900, Health = 1.35f, Damage = 1.2f, Extra = 2, Loot = 1.5f },
+            new() { From = 2000, Health = 1.8f, Damage = 1.4f, Extra = 4, Loot = 2f },
         },
         Loot = new List<EnemyLoot>
         {
@@ -330,26 +383,71 @@ public static class CaveRules
     }
 
     /// <summary>
+    /// 0.45: caves of a world of this size (m): the biggest step of CaveData.CountBySize it reaches, else CaveData.Count.
+    /// </summary>
+    public static int CountFor(CaveData data, double width, double depth)
+    {
+        double size = Math.Sqrt(Math.Max(0, width) * Math.Max(0, depth));
+        return data.CountBySize?.LastOrDefault(s => size >= s.Size)?.Count ?? data.Count;
+    }
+
+    /// <summary>0.45: the level (1 = easiest) of a cave this far (m) from the world spawn.</summary>
+    public static int LevelAt(CaveData data, double distance) =>
+        Math.Max(1, (data ?? CaveDatabase.Data).Levels?.FindLastIndex(l => distance >= l.From) + 1 ?? 1);
+
+    static readonly CaveLevelDef Plain = new();
+
+    /// <summary>0.45: the numbers of a level (above the last = the last).</summary>
+    public static CaveLevelDef LevelDef(CaveData data, int level)
+    {
+        var levels = (data ?? CaveDatabase.Data).Levels;
+        return levels == null || levels.Count == 0 ? Plain : levels[Math.Clamp(level, 1, levels.Count) - 1];
+    }
+
+    /// <summary>0.45: "Stufe 3".</summary>
+    public static string LevelText(int level) => $"Stufe {level}";
+
+    /// <summary>0.45: what a hero reads when he walks in: name, level and how it compares to the easiest caves.</summary>
+    public static string EnterText(CaveSite site)
+    {
+        if (site == null) return "Du betrittst eine Höhle";
+        var l = LevelDef(null, site.Level);
+        string hint = site.Level <= 1 ? "leichte Gegner"
+            : $"Gegner +{Math.Round((l.Health - 1) * 100):0} % Leben, +{Math.Round((l.Damage - 1) * 100):0} % Schaden, bessere Beute";
+        return $"Du betrittst: {site.Name} · {LevelText(site.Level)} – {hint}";
+    }
+
+    /// <summary>
     /// The chest content when the boss of a cave falls (deterministic for the seed): every loot entry of
     /// data/caves.json, then the "rune" entry: with CaveData.RuneChance the hook <see cref="RuneLoot"/>
-    /// (TODO(0.16 merge): RuneRules.RollLoot) adds a rune.
+    /// (TODO(0.16 merge): RuneRules.RollLoot) adds a rune. 0.45: more and better with the cave's level (CaveLevelDef).
     /// </summary>
-    public static List<ItemStack> BossLoot(CaveData data, int seed)
+    public static List<ItemStack> BossLoot(CaveData data, int seed, int level = 1)
     {
         data ??= CaveDatabase.Data;
+        var lv = LevelDef(data, level);
         var list = new List<ItemStack>();
         var rng = new Random(seed);
-        foreach (var l in data.Loot ?? new List<EnemyLoot>())
+        void Roll(EnemyLoot l, float factor)
         {
-            if (l == null || string.IsNullOrEmpty(l.Item) || ItemDatabase.Get(l.Item) == null) continue;
-            if (rng.NextDouble() > l.Chance) continue;
+            if (l == null || string.IsNullOrEmpty(l.Item) || ItemDatabase.Get(l.Item) == null) return;
+            bool certain = l.Chance >= 1f;
+            if (rng.NextDouble() > (certain ? 1 : l.Chance * factor)) return;
             int n = l.Min >= l.Max ? l.Min : rng.Next(l.Min, l.Max + 1);
-            if (n > 0) list.Add(new ItemStack(l.Item, n));
+            if (certain) n = (int)Math.Round(n * factor);
+            if (n <= 0) return;
+            int at = list.FindIndex(s => s.Item == l.Item);
+            if (at >= 0) list[at] = new ItemStack(l.Item, list[at].Count + n);
+            else list.Add(new ItemStack(l.Item, n));
         }
+        foreach (var l in data.Loot ?? new List<EnemyLoot>()) Roll(l, lv.Loot);
+        foreach (var l in lv.Bonus ?? new List<EnemyLoot>()) Roll(l, 1f);
         // "rune": TODO(0.16 merge) – RuneLoot is set to RuneRules.RollLoot by the lead after the rune merge.
-        if (rng.NextDouble() < data.RuneChance && RuneLoot?.Invoke(seed) is { } runes)
-            foreach (var r in runes)
-                if (!r.IsEmpty) list.Add(r);
+        float runeChance = lv.RuneChance < 0 ? data.RuneChance : lv.RuneChance;
+        for (int i = 0; i < lv.Runes; i++)
+            if (rng.NextDouble() < runeChance && RuneLoot?.Invoke(unchecked(seed + i * 7919)) is { } runes)
+                foreach (var r in runes)
+                    if (!r.IsEmpty) list.Add(r);
         return list;
     }
 
@@ -371,6 +469,7 @@ public static class CaveRules
         s.Looted = false;
     }
 
-    /// <summary>"Höhle betreten", "Fledermausgrotte (geräumt)" … for labels.</summary>
-    public static string Label(int id, CaveState s) => s?.Cleared == true ? $"{NameOf(id)} ({TextCleared})" : NameOf(id);
+    /// <summary>"Tiefe Grotte · Stufe 3", "Fledermausgrotte · Stufe 1 (geräumt)": mouth, map, prompts (0.45: with the level).</summary>
+    public static string Label(CaveSite site, CaveState s) =>
+        site == null ? "" : $"{site.Name} · {LevelText(site.Level)}{(s?.Cleared == true ? $" ({TextCleared})" : "")}";
 }

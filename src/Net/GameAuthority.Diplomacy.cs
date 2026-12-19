@@ -498,6 +498,7 @@ public sealed partial class GameAuthority
         }
         SyncPopulation(from, true);
         SyncPopulation(to, true);
+        OreExplored.Merge(from, to); // 0.45: its finds too; a later clan may get this id
         Teams.Data.Teams.RemoveAll(t => t.Id == from);
         Teams.Data.Relations.RemoveAll(r => r.A == from || r.B == from);
         Teams.Data.Trades.RemoveAll(t => t.FromTeam == from || t.ToTeam == from);

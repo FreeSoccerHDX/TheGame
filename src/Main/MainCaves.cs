@@ -69,7 +69,7 @@ public partial class Main
         GD.Print(FormattableString.Invariant($"[cave] {open.Count} caves ({cleared} cleared), states {(session.Caves.FromFile ? "from save" : "new")}, nearest entrance {nearest:0} m from the spawn"));
         foreach (var s in open)
             GD.Print(FormattableString.Invariant(
-                $"[cave] #{s.Id} '{s.Name}' entrance ({s.EntranceX:0}, {s.EntranceZ:0}) instance ({s.OriginX:0}, {s.OriginZ:0}) rooms {s.Layout.Rooms.Count} monsters {s.Layout.Spawns.Count}"));
+                $"[cave] #{s.Id} '{s.Name}' level {s.Level} entrance ({s.EntranceX:0}, {s.EntranceZ:0}) instance ({s.OriginX:0}, {s.OriginZ:0}) rooms {s.Layout.Rooms.Count} monsters {s.Monsters.Count()}"));
     }
 
     static void OnCaveTravelled(int netId, int cave, bool inside) =>
@@ -106,7 +106,7 @@ public partial class Main
         CaveHud.Ensure(_hud).Bind(_world, _session, _caveView);
         _caveActions = _session.Actions;
         if (_caveActions != null) _caveActions.EventReceived += OnCaveEvent;
-        MapLayers.Register(new MapLayer("caves", "Höhlen", true, 25, DrawCaves, "Höhleneingänge (grau: geräumt)"));
+        MapLayers.Register(new MapLayer("caves", "Höhlen", true, 25, DrawCaves, "Höhleneingänge mit Stufe: gelb leicht, rot schwer, grau geräumt"));
     }
 
     void OnCaveEvent(GameEvent e)
@@ -115,7 +115,7 @@ public partial class Main
         _world.Player.StopAttack();
         _world.TeleportPlayer(t.X, t.Z);
         AudioManager.Play(Sfx.MineDoor);
-        _hud.Feed.Message(t.Inside ? $"Du betrittst: {CaveRules.NameOf(t.Cave)}" : "Zurück an der Oberfläche");
+        _hud.Feed.Message(t.Inside ? CaveRules.EnterText(_world.Generator?.Caves?.Get(t.Cave)) : "Zurück an der Oberfläche");
     }
 
     static void DrawCaves(MapDrawContext c)
@@ -128,13 +128,16 @@ public partial class Main
             var p = c.ToScreen(s.EntranceX, s.EntranceZ);
             if (!c.OnCanvas(p, 30f)) continue;
             bool cleared = c.Session?.Caves?.Get(s.Id)?.Cleared == true;
-            var col = cleared ? new Color(0.6f, 0.6f, 0.6f) : new Color(0.95f, 0.55f, 0.2f);
+            // 0.45: yellow (level 1) to red (the hardest).
+            float hard = Math.Clamp((s.Level - 1) / (float)Math.Max(1, CaveDatabase.Data.Levels.Count - 1), 0f, 1f);
+            var col = cleared ? new Color(0.6f, 0.6f, 0.6f) : new Color(0.95f, 0.72f, 0.2f).Lerp(new Color(0.95f, 0.15f, 0.12f), hard);
             float r = c.Compact ? 5f : 7f;
             c.Canvas.DrawCircle(p, r + 2f, new Color(0f, 0f, 0f, 0.85f));
             c.Canvas.DrawCircle(p, r, col);
             c.Canvas.DrawCircle(p + new Vector2(0f, r * 0.25f), r * 0.5f, new Color(0.05f, 0.04f, 0.04f));
-            if (!c.Compact && font != null)
-                c.Canvas.DrawString(font, p + new Vector2(r + 4f, 5f), CaveRules.Label(s.Id, c.Session?.Caves?.Get(s.Id)), HorizontalAlignment.Left, -1, 13, col.Lightened(0.3f));
+            if (c.Compact || font == null) continue;
+            c.Canvas.DrawStringOutline(font, p + new Vector2(r + 4f, 5f), CaveRules.Label(s, c.Session?.Caves?.Get(s.Id)), HorizontalAlignment.Left, -1, 13, 4, new Color(0.08f, 0.05f, 0.03f, 0.9f));
+            c.Canvas.DrawString(font, p + new Vector2(r + 4f, 5f), CaveRules.Label(s, c.Session?.Caves?.Get(s.Id)), HorizontalAlignment.Left, -1, 13, col.Lightened(0.3f));
         }
     }
 }

@@ -430,7 +430,7 @@ public static class MapTypeTests
                         Assert.True(g.TerrainHeight(px, pz) < -3f, $"{name}: sea at the edge ({px:0}, {pz:0})");
                 }
                 if (w < 10000 || d < 10000) continue;
-                Assert.Equal(CaveDatabase.Data.Count, g.Caves.Sites.Count, $"{name}: every cave has its place in the corners");
+                Assert.Equal(CaveRules.CountFor(CaveDatabase.Data, w, d), g.Caves.Sites.Count, $"{name}: every cave has its place in the corners");
                 // Beyond the sight of somebody at the next shore (the fog is dense there; about the continent's smallest distance).
                 foreach (var c in g.Caves.Sites)
                     for (double r = 100; r <= 900; r += 100)

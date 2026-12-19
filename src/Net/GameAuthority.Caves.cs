@@ -344,11 +344,12 @@ public sealed partial class GameAuthority
             return;
         }
         var boss = CaveDatabase.Data.Boss ?? new CaveBossDef();
-        foreach (var sp in site.Layout.Spawns)
+        float health = CaveRules.LevelDef(null, site.Level).Health; // 0.45: stronger and more the farther from the start
+        foreach (var sp in site.Monsters)
         {
             if (s.Killed.Contains(sp.Index) || (sp.Boss && s.Cleared)) continue;
             var (x, z) = site.World(sp.X, sp.Z);
-            long id = SpawnEnemy(sp.Kind, x, z, x, z);
+            long id = SpawnEnemy(sp.Kind, x, z, x, z, health);
             if (id == 0) continue;
             run.Units[id] = sp.Index;
             _caveOfUnit[id] = site.Id;
@@ -405,7 +406,7 @@ public sealed partial class GameAuthority
         s.Cleared = true;
         s.ClearedAt = Changes.Now;
         s.Looted = false;
-        s.Chest = CaveRules.BossLoot(CaveDatabase.Data, unchecked(Changes.Seed * 131 + site.Id * 7 + (int)Math.Floor(Changes.Now)));
+        s.Chest = CaveRules.BossLoot(CaveDatabase.Data, unchecked(Changes.Seed * 131 + site.Id * 7 + (int)Math.Floor(Changes.Now)), site.Level);
         PublishCave(s);
         foreach (var (netId, p) in _players)
             if (site.Contains(p.X, p.Z)) Sink?.Send(netId, new NoticeEvent(CaveRules.TextBossDown, false));
@@ -432,7 +433,7 @@ public sealed partial class GameAuthority
             run.SlamTimer = boss.SlamEvery;
             run.Recover = BossAttackRules.Recover;
             var c = run.Cast;
-            float dmg = (BossAttackRules.KindOf(c.Kind) == BossAttack.Sweep ? boss.SweepDamage : boss.SlamDamage) * EnemyDatabase.Mode(EnemyMode).Damage;
+            float dmg = (BossAttackRules.KindOf(c.Kind) == BossAttack.Sweep ? boss.SweepDamage : boss.SlamDamage) * EnemyDatabase.Mode(EnemyMode).Damage * CaveDamageFactor(u);
             int hits = 0;
             foreach (var (netId, p) in _players.ToList())
             {
@@ -468,6 +469,10 @@ public sealed partial class GameAuthority
         foreach (var (netId, p) in _players)
             if (site.Contains(p.X, p.Z)) Sink?.Send(netId, run.Cast);
     }
+
+    /// <summary>0.45: how much harder a monster of a cave hits by the cave's level (1 for everybody else).</summary>
+    float CaveDamageFactor(Unit u) => _caveOfUnit.Count > 0 && _caveOfUnit.TryGetValue(u.Id, out int cave) && Caves?.Get(cave) is { } site
+        ? CaveRules.LevelDef(null, site.Level).Damage : 1f;
 
     /// <summary>0.40: a special attack of a boss came down: the attack and how many heroes it hit (tests).</summary>
     public event Action<BossSlamEvent, int> BossAttackLanded;

@@ -176,7 +176,8 @@
         "digits44": 2.4,
         "onboard44": 9.7,
         "buildmenu44": 0.9,
-        "oremap45": 15
+        "oremap45": 15,
+        "caves45": 14.3
     },
     "mp": {
         "academy": 50,
@@ -199,6 +200,8 @@
         "caves38": 50,
         "clan": 30,
         "clanevents": 20,
+        "clan43": 50,
+        "combat43": 130,
         "combat": 50,
         "conquest": 50,
         "construction": 60,
@@ -219,10 +222,12 @@
         "foodstock": 65,
         "forestry": 60,
         "generator": 35,
+        "guard43": 65,
         "heroattack44": 50,
         "heromove40": 150,
         "heroskills": 30,
         "hut38": 65,
+        "ident43": 75,
         "industry": 50,
         "intelligence": 40,
         "interest": 40,

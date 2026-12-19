@@ -49,6 +49,7 @@ public partial class Main
         InitDiplomacy(authority, session, save); // 0.19 player factions and diplomacy (MainDiplomacy.cs)
         InitWaypoints(authority, session); // 0.32 map waypoints (MainWaypoints.cs)
         InitClearMarks(authority, session); // 0.39 marked trees and rocks (MainDemolish.cs)
+        InitOreMap45(authority, session, gen); // 0.45 ore map: explored chunks, ground of the deposits (MainOreMap45.cs)
         InitBoats(authority, session, gen); // 0.40 boats (MainBoats.cs)
         if (NewGround != null) authority.FloatBoatsOnNewGround();
         InitMilitary(authority); // 0.30 military: server log lines (TourMilitary.cs)

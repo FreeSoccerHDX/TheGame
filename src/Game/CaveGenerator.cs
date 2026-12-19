@@ -194,6 +194,26 @@ public static class CaveGenerator
         return layout;
     }
 
+    /// <summary>
+    /// 0.45: the additional monsters of a cave of a higher level, in the ordinary rooms (indices after the layout's own).
+    /// Deterministic for the seed; apart from CaveLayout.Spawns, so the cave's shape does not depend on its level.
+    /// </summary>
+    public static List<CaveSpawn> ExtraSpawns(CaveLayout layout, int seed, int count, CaveData data = null)
+    {
+        var list = new List<CaveSpawn>();
+        data ??= CaveDatabase.Data;
+        if (count <= 0 || layout.Rooms.Count <= 2) return list;
+        var rng = new Random(unchecked(seed * 6007 + 45));
+        for (int k = 0; k < count; k++)
+        {
+            int i = 2 + rng.Next(layout.Rooms.Count - 2);
+            var r = layout.Rooms[i];
+            if (PickKind(data, 1f, rng) is { } kind)
+                list.Add(new CaveSpawn(layout.Spawns.Count + list.Count, kind, r.X + 1 + rng.NextDouble() * Math.Max(0.5, r.W - 2), r.Z + 1 + rng.NextDouble() * Math.Max(0.5, r.D - 2), i, false));
+        }
+        return list;
+    }
+
     /// <summary>The room farthest from the start room along the links so far (the boss room hangs off it).</summary>
     static int DeepestRoom(CaveLayout l, List<(int A, int B)> links)
     {
