@@ -257,7 +257,8 @@ public partial class Main
         bool own = await WaitFor(() => !InGame || VillageRules.LocalTeam != VillageRules.DefaultTeam, 30);
         var view = _world.Buildings;
         bool hover = await WaitFor(() => !InGame || _session.Units.All.Any(u => u.Kind == FlightRules.Drone && view.AltitudeOf(u.Id) > 2.5f), 90);
-        bool guards = _session.Buildings.All.Any(b => b.Def == LateTowerRules.CannonTower && view.GuardShown(b.Id));
+        // The tower's figures come with the next refresh of its view, which may be later than the drone (the host keeps peace for 8 s).
+        bool guards = await WaitFor(() => !InGame || _session.Buildings.All.Any(b => b.Def == LateTowerRules.CannonTower && view.GuardShown(b.Id)), 8);
         bool flash = await WaitFor(() => !InGame || view.FlashesSeen > 0 && view.FlashTargetsSeen > 0, 60);
         bool glow = _session.Buildings.All.Any(b => b.Def == LateTowerRules.TeslaTower && view.CoilGlows(b.Id));
         bool ball = await WaitFor(() => !InGame || view.BallsLandedSeen > 0, 30);

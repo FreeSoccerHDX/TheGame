@@ -65,6 +65,7 @@ public partial class Main
                 foreach (var i in p.Inputs) _authority.InsertInto(B(), i.Item, i.Amount * 2);
                 _authority.SetJobPriorities(team, CraftPriorities45());
                 SpawnAt45(B(), 3, spawned);
+                if (id == IndustryRules46.Factory) await PowerForFactory46(dir, B, made, placed, spawned);
                 bool inside = await WaitFor(() => WorkerOf45(bid) is { Activity: UnitActivity.Inside } && B().Food?.Working == true, 90);
                 await CloseUp45(B(), dir, $"industry46_{key}_working", 15f);
                 bool ran = IndustryModels46.Ran(Model()) > 0;
@@ -122,6 +123,33 @@ public partial class Main
         }
     });
 
+    /// <summary>The Fabrik with material and workers makes nothing without power; then a steam engine (the power of its age) with coal and a pole are put next to it.</summary>
+    async Task PowerForFactory46(string dir, Func<Building> fab, Dictionary<string, int> made, List<Building> placed, List<long> spawned)
+    {
+        var def = BuildingDatabase.Get(fab().Def);
+        bool there = await WaitFor(() => WorkerOf45(fab().Id) != null, 60);
+        double t0 = _authority.Changes.Now;
+        await WaitFor(() => _authority.Changes.Now > t0 + 30, 60); // longer than a batch takes
+        bool still = made.Count == 0 && fab().Food?.Working != true && PowerNeedRules.Stopped(fab(), def) && World.PowerView.SignsShown(fab().Id);
+        await CloseUp45(fab(), dir, "industry46_factory_nopower", 15f);
+        Building Put(string id, int x, int z)
+        {
+            var b = new Building { Def = id, X = x, Z = z, Owner = "tour", Team = VillageRules.DefaultTeam };
+            if (BuildingDatabase.Get(id).StorageSlots > 0) b.Storage = new List<SlotData>();
+            b = _session.Buildings.Add(b);
+            _authority.Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), 0));
+            placed.Add(b);
+            return b;
+        }
+        var f = fab().GetFootprint();
+        var engine = Put("building.steam_engine", (int)f.X0 - 8, (int)f.Z0);
+        Put(PowerRules.Pole, (int)f.X0 - 2, (int)f.Z0 + 1);
+        _authority.InsertInto(engine, SmeltRules.Coal, 20);
+        SpawnAt45(engine, 3, spawned); // a stoker, a fourth worker for the Fabrik, a carrier
+        bool on = await WaitFor(() => PowerNeedRules.Powered(fab()) && _session.Buildings.Get(engine.Id)?.Power > 0.99f, 120);
+        GD.Print($"[auto] industry46: worker there {there}, nothing made without power {still}, the steam engine supplies the Fabrik {on} ok={there && still && on}");
+    }
+
     static int FoodStored46(Building b, string item) => (b?.Storage ?? new List<SlotData>()).Where(x => x != null && x.Item == item).Sum(x => x.Count);
 
     /// <summary>
@@ -131,6 +159,7 @@ public partial class Main
     /// </summary>
     async Task MpFactory46()
     {
+        double homeX = double.NaN, homeZ = 0;
         try
         {
             var p = _world.Player;
@@ -144,7 +173,12 @@ public partial class Main
             }
             foreach (var job in new[] { "build", "wood", "stone", "food" }) _session.Actions.Send(new JobPriorityCommand(job, 0));
             _session.Actions.Send(new JobPriorityCommand("craft", JobRules.MaxPriority));
-            _session.Actions.Send(new JobPriorityCommand("transport", 1)); // the Fabrik has four places: the fifth worker carries
+            _session.Actions.Send(new JobPriorityCommand("transport", 1)); // the Fabrik has four places: one worker stokes, one carries
+            // A net of its own: engines of other steps near the village would supply the Fabrik.
+            (homeX, homeZ) = (p.WorldX, p.WorldZ);
+            _session.Actions.Send(new DebugInterestCommand("teleport", homeX, homeZ + 90));
+            await WaitFor(() => !InGame || Math.Abs(p.WorldZ - homeZ) > 60, 10);
+            await Wait(2); // terrain and nodes of the new place
             var hall = await Put(IndustryRules46.Factory, (int)Math.Floor(p.WorldX) + 9, (int)Math.Floor(p.WorldZ) + 7);
             if (hall == null || !InGame)
             {
@@ -173,7 +207,18 @@ public partial class Main
             await Wait(1);
             int Steel() => _session.Village.Count(team, IndustryRules46.Steel) + (B() is { } x ? FoodStored46(x, IndustryRules46.Steel) : 0); // it stays in the Fabrik until carriers fetch it
             int had = Steel();
-            _session.Actions.Send(new DebugSpawnWorkersCommand(5, f.CenterX, f.Z0 - 3));
+            _session.Actions.Send(new DebugSpawnWorkersCommand(8, f.CenterX, f.Z0 - 3));
+            // Without power: workers and material are there, nothing happens.
+            var def = BuildingDatabase.Get(hall.Def);
+            bool ready = await WaitFor(() => !InGame || B() is { } b && FoodStored46(b, IronRules.Bar) >= 6 && FoodStored46(b, SmeltRules.Coal) >= 4
+                && _session.Units.All.Any(u => u.Order == UnitOrder.Work && u.Target == id), 240);
+            double day0 = _session.Clock.TotalHours;
+            await Wait(30); // longer than a batch takes
+            bool still = ready && _session.Clock.TotalHours > day0 && Steel() == had && PowerNeedRules.Stopped(B(), def);
+            _session.Actions.Send(new DebugGrantCommand(SmeltRules.Coal, 30));
+            var plant = await Put(PowerRules.PowerPlant, (int)f.X0, (int)f.Z1 + 5);
+            var pole = plant == null ? null : await Put(PowerRules.Pole, (int)f.X0 + 2, (int)f.Z1 + 2);
+            bool powered = pole != null && await WaitFor(() => !InGame || PowerNeedRules.Powered(B()) && _session.Buildings.Get(plant.Id)?.Power > 0.99f, 240);
             int looks = 0;
             bool inside = false;
             bool made = await WaitFor(() =>
@@ -184,13 +229,17 @@ public partial class Main
                 return !InGame || inside && Steel() > had;
             }, 400);
             if (!InGame) return;
-            GD.Print(Invariant($"[mp] factory46: hall #{id}: coil refused '{refused}' {stayed}, steel chosen {set}, works inside {inside}, steel {had} -> {Steel()} ok={refused != null && stayed && set && inside && made}"));
+            GD.Print(Invariant($"[mp] factory46: hall #{id}: coil refused '{refused}' {stayed}, steel chosen {set}, nothing without power {still} (ready {ready}), powered {powered}, works inside {inside}, steel {had} -> {Steel()} ok={refused != null && stayed && set && inside && made && still && powered}"));
             _session.Actions.Send(new JobPriorityCommand("craft", 0));
             _session.Actions.Send(new JobPriorityCommand("transport", 0));
         }
         catch (Exception e)
         {
             GD.Print($"[mp] factory46: failed {e.Message} ok=False");
+        }
+        finally
+        {
+            if (InGame && !double.IsNaN(homeX)) _session.Actions.Send(new DebugInterestCommand("teleport", homeX, homeZ));
         }
     }
 }

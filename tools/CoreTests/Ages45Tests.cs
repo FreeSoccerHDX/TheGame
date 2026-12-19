@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Gnomeworks.Game;
+using Gnomeworks.Net;
 
 namespace Gnomeworks.CoreTests;
 
@@ -63,13 +64,18 @@ public static class Ages45Tests
         bool Has(IEnumerable<BuildCost> cost) => cost.All(c => items.Contains(c.Item));
         bool Station(string s) => built.Keys.Select(BuildingDatabase.Get).Any(b => b.Station == s || b.Machine == s);
 
+        // 0.46: required power: a pole and one generator type (with its fuel) that gives a whole building its need.
+        bool Power(BuildingDef d) => !PowerNeedRules.Requires(d) || built.ContainsKey(PowerRules.Pole) && built.Keys.Select(BuildingDatabase.Get).Any(g => g.PowerOutput >= d.PowerUse && (!GeneratorRules.IsFuelGenerator(g) || items.Contains(SmeltRules.Coal)));
+
         void Saturate()
         {
             for (bool more = true; more;)
             {
                 more = false;
-                foreach (var p in built.Keys.SelectMany(SmeltRules.AllOf).Where(p => p.Inputs.All(i => items.Contains(i.Item)) && (!FactoryRules.Is(p.Building) || FactoryRules.Lock(p.Output, TechRules.AgeIndex(team)) == null)))
+                foreach (var p in built.Keys.SelectMany(SmeltRules.AllOf).Where(p => Power(BuildingDatabase.Get(p.Building)) && p.Inputs.All(i => items.Contains(i.Item)) && (!FactoryRules.Is(p.Building) || FactoryRules.Lock(p.Output, TechRules.AgeIndex(team)) == null)))
                     more |= items.Add(p.Output); // 0.46: workshops (gears, steel, coils)
+                foreach (var p in built.Keys.SelectMany(WeaponRules.ProductsOf).Where(p => (p.Tech == null || team.Has(p.Tech)) && p.Inputs.All(i => items.Contains(i.Item))))
+                    more |= items.Add(p.Item); // the Waffenschmiede and the Werkzeugmacher
                 if (built.ContainsKey(MineRules.Mine)) more |= items.Add(IronRules.Ore) | items.Add(VeinRules.Coal);
                 foreach (var r in RecipeDatabase.All.Where(r => (r.Handcraft || Station(r.Station)) && TechRules.RecipeLock(r.Id, team) == null && r.Inputs.All(i => items.Contains(i.Item))))
                     foreach (var o in r.Outputs) more |= items.Add(o.Item);
@@ -104,9 +110,12 @@ public static class Ages45Tests
             // Upgrades: level 2 at once, level 3 once there is iron (the furnace of the age Handwerk).
             Assert.True(Has(AgeRules.UpgradeCost(age.Index, 2)), $"{age.Id}: level 2 materials");
             if (age.Index >= TechDatabase.AgeIndex("age.craft")) Assert.True(Has(AgeRules.UpgradeCost(age.Index, 3)), $"{age.Id}: level 3 materials");
+            foreach (var b in BuildingDatabase.All.Where(b => b.Housing?.Levels != null))
+                foreach (var l in b.Housing.Levels.Where(l => l.Cost != null && Math.Max(0, TechDatabase.AgeIndex(l.Age ?? b.Age)) == age.Index))
+                    Assert.True(Has(l.Cost), $"{b.Id}: materials for {l.Name} in {age.Id}");
         }
         foreach (var k in TroopDatabase.All)
-            Assert.True(MilitaryRules.TroopLock(k, team) == null && built.ContainsKey(k.Building), $"{k.Id} can be trained in the end");
+            Assert.True(MilitaryRules.TroopLock(k, team) == null && built.ContainsKey(k.Building) && Has(k.Cost), $"{k.Id} can be trained in the end");
     }
 
     static void Unlocks()
@@ -116,7 +125,7 @@ public static class Ages45Tests
         {
             int buildings = BuildingDatabase.All.Count(b => AgeRules.BuildingAge(b) == age.Index);
             int techs = TechDatabase.All.Count(t => Math.Max(0, TechDatabase.AgeIndex(t.Age)) == age.Index);
-            if (age.Id is "age.electric" or "age.gnometech") buildings = 2; // TODO 0.46: drop this line when the packages B, D, E, F and G have brought their buildings
+            if (age.Id == "age.gnometech" && buildings == 1) buildings++; // TODO 0.46: drop this line with the Drohnenhafen (package E); until then only the Weltenuhr
             Assert.True(buildings >= 2 && techs >= 3, $"{age.Id}: {buildings} buildings, {techs} techs");
         }
     }

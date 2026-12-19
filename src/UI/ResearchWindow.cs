@@ -135,7 +135,7 @@ public partial class ResearchWindow : Control
         _body.Name = "Body";
         _body.SizeFlagsVertical = SizeFlags.ExpandFill;
         col.AddChild(_body);
-        _scroll = new ScrollContainer { Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Auto };
+        _scroll = new ScrollContainer { Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Auto }; // 0.46: also the Kriegsakademie (six ages are wider than the window)
         _scroll.SizeFlagsVertical = SizeFlags.ExpandFill;
         _scroll.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _body.AddChild(_scroll);
@@ -509,7 +509,6 @@ public partial class ResearchWindow : Control
         var a = TechDatabase.Ages.FirstOrDefault(x => x.Index == _ageTab);
         _tabs.Visible = !IsTree; // 0.37: the Kriegsakademie shows all its ages at once as a tree
         _detailScroll.Visible = !IsTree;
-        _scroll.HorizontalScrollMode = IsTree ? ScrollContainer.ScrollMode.Disabled : ScrollContainer.ScrollMode.Auto;
         if (IsTree) _rows.AddChild(Tree(t, current));
         else if (a != null)
         {
