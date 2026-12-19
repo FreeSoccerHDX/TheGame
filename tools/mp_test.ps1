@@ -140,7 +140,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'heroattack44' = @('heroattack44')
-    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46') }
+    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46'); 'drones46' = @('drones46') }
 # 0.46: a key nobody knows ran nothing and still said "ALLES OK".
 $script:KnownKeys = @($script:GroupKeys.Values | ForEach-Object { $_ } | Select-Object -Unique)
 $script:BadKeys = @($script:OnlyKeys | Where-Object { $script:KnownKeys -notcontains $_ })
@@ -3023,6 +3023,30 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'military46') {
         }
     }
     Test-Errors 'military46' @('m6a', 'm6b')
+}
+
+# ---------------------------------------------------------------- 0.46 drones
+
+# Hanna hosts two Drohnenhäfen, one of her clan, one of another: Gustl sees the drones of both fly with their loads; each clan's
+# drones serve only their own mill (DronesEvent, GameAuthority.Drones46.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'drones46') {
+    $dr6port = Get-FreeUdpPort
+    $setDr6A = Write-Settings 'dr6a' 'Hanna' 'a0000000000000000000000000000146'
+    $setDr6B = Write-Settings 'dr6b' 'Gustl' 'b0000000000000000000000000000146'
+    Start-Game 'dr6a' @("--host=$dr6port", '--bind=127.0.0.1', '--world=Drones46', '--seed=4545', '--mp-test=dr6a', '--mp-time=220',
+        "--saves=$RunDir\dr6a_saves", "--settings=$setDr6A") | Out-Null
+    $dr6Open = Wait-Line 'dr6a' '^\[mp\] host open' 120
+    Add-Result 'drones46' 'Hanna opens her world' ([bool]("$dr6Open" -match ': True')) "$dr6Open"
+    if ($dr6Open -match ': True') {
+        Start-Game 'dr6b' @("--join=127.0.0.1:$dr6port", '--name=Gustl', '--mp-test=dr6b', '--mp-time=200', "--saves=$RunDir\dr6b_saves", "--settings=$setDr6B") | Out-Null
+        Wait-Exit 'dr6b' 280 | Out-Null
+        Wait-Exit 'dr6a' 120 | Out-Null
+        $dr6Host = Get-Line 'dr6a' '^\[mp\] drones46: host: '
+        Add-Result 'drones46' 'each clan''s drones serve only their own mill' ([bool]("$dr6Host" -match 'ok=True')) "$dr6Host"
+        $dr6Guest = Get-Line 'dr6b' '^\[mp\] drones46: guest: '
+        Add-Result 'drones46' 'Gustl sees the drones of both clans fly' ([bool]("$dr6Guest" -match 'ok=True')) "$dr6Guest"
+    }
+    Test-Errors 'drones46' @('dr6a', 'dr6b')
 }
 
 # ---------------------------------------------------------------- 0.46 Bohrturm

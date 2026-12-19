@@ -125,8 +125,7 @@ public static class Ages45Tests
         {
             int buildings = BuildingDatabase.All.Count(b => AgeRules.BuildingAge(b) == age.Index);
             int techs = TechDatabase.All.Count(t => Math.Max(0, TechDatabase.AgeIndex(t.Age)) == age.Index);
-            if (age.Id == "age.gnometech" && buildings == 1) buildings++; // TODO 0.46: drop this line with the Drohnenhafen (package E); until then only the Weltenuhr
-            Assert.True(buildings >= 2 && techs >= 3, $"{age.Id}: {buildings} buildings, {techs} techs");
+            Assert.True(buildings >= (age.Id == "age.gnometech" ? 1 : 2) && techs >= 3, $"{age.Id}: {buildings} buildings, {techs} techs");
         }
     }
 

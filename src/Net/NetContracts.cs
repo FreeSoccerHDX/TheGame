@@ -527,6 +527,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(UnitStrikeEvent), "unit-strike")] // 0.32 combat timing: an enemy starts an attack
 [JsonDerivedType(typeof(RaidWarningEvent), "raid-warning")]
 [JsonDerivedType(typeof(ThreatEvent), "threat")] // 0.44 threat line of the town centre window (GameAuthority.Threat44.cs)
+[JsonDerivedType(typeof(DronesEvent), "drones")] // 0.46 drones that started a new flight or task (GameAuthority.Drones46.cs)
 [JsonDerivedType(typeof(OreSeenEvent), "ore-seen")] // 0.46 the clan's explored area, only what is new (GameAuthority.Drill46.cs)
 [JsonDerivedType(typeof(OreMapEvent), "ore-map")] // 0.45 rare ore deposits the clan has explored (GameAuthority.OreMap45.cs)
 [JsonDerivedType(typeof(RuinEvent), "ruin")]
@@ -1004,3 +1005,5 @@ public sealed record BoatRemovedEvent(long Id, bool Sunk) : GameEvent;
 public sealed record BoatPosesEvent(List<BoatPose> Poses) : GameEvent;
 /// <summary>0.40 to the hero's own client: hero NetId went aboard Boat, or (Boat 0) stands on land at (X, Z) again.</summary>
 public sealed record BoatHeroEvent(int NetId, long Boat, double X, double Z) : GameEvent;
+/// <summary>0.46: drones of a port (by pad) that started something new, and the goods waiting in it. Far: they fly through the areas of other players.</summary>
+public sealed record DronesEvent(long Port, Dictionary<int, Drone> Drones, List<DroneParcel> Parcels, bool Far) : GameEvent;

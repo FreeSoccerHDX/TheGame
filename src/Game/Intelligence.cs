@@ -5,7 +5,7 @@ using System.Linq;
 namespace Gnomeworks.Game;
 
 // Worker intelligence: how much the workers of a team do on their own. The level comes from the world's start level
-// ("Neue Welt") and village research (town centre, data/techs.json "workerLevel" 1..4, in this order). The player may hold
+// ("Neue Welt") and village research (town centre, data/techs.json "workerLevel" 1..5, in this order). The player may hold
 // single workers lower (Unit.Mind, unit panel "Selbstständigkeit"); the lower of both counts (Effective).
 //   0 Befehle:            an order is done once (one tree, pile, field round, site), then the worker waits. At a workplace he
 //                         is employed and stays; what he makes stays there until somebody is sent to carry it.
@@ -14,6 +14,8 @@ namespace Gnomeworks.Game;
 //                         product when a building's output is full and bring material when it is used up (Transport.cs).
 //   3 Selbstständig:      carriers set out earlier (75 % full, 25 % left), worn tools are swapped in time.
 //   4 Programmierbar:     if-then rules of the player: priorities, least and most workers, squads, pauses, alarm.
+//   5 Vernetzt:           0.46: every job goes to the free worker with the shortest way to it (GameAuthority.Network46.cs),
+//                         and jobs are offered twice as far.
 // The rules are saved with the village (VillageTeamData.Rules) and synced with WorkerRulesEvent; the authority side is
 // src/Net/GameAuthority.Intelligence.cs. Godot-free (also compiled into CoreTests).
 
@@ -78,7 +80,7 @@ public static class IntelligenceRules
     /// <summary>Start level of a new world without another choice.</summary>
     public const int StartLevel = 0;
     /// <summary>Levels (file header); <see cref="MaxStart"/> = the highest a world may start with.</summary>
-    public const int OrdersLevel = 0, RepeatLevel = 1, BoardLevel = 2, PlanLevel = 3, ProgramLevel = 4, MaxLevel = 4, MaxStart = BoardLevel;
+    public const int OrdersLevel = 0, RepeatLevel = 1, BoardLevel = 2, PlanLevel = 3, ProgramLevel = 4, NetworkLevel = 5, MaxLevel = NetworkLevel, MaxStart = BoardLevel;
     /// <summary>Unit.Mind values: 0 = the team's level, 1..3 = held at level 0..2.</summary>
     public const byte MindTeam = 0;
     public const string ActionPriority = "priority", ActionLeast = "least", ActionMost = "most", ActionSquad = "squad",
@@ -113,7 +115,8 @@ public static class IntelligenceRules
         RepeatLevel => "Wiederholen",
         BoardLevel => "Dorf koordiniert",
         PlanLevel => "Selbstständig",
-        _ => "Programmierbar",
+        ProgramLevel => "Programmierbar",
+        _ => "Vernetzt",
     };
 
     /// <summary>One plain sentence: what the workers do at a level.</summary>
@@ -123,6 +126,7 @@ public static class IntelligenceRules
         RepeatLevel => "Arbeiter wiederholen deinen Befehl in der Umgebung: nächster Baum, nächste Baustelle, dasselbe Feld.",
         BoardLevel => "Untätige Arbeiter holen sich selbst Arbeit nach deinem Vorrang; Träger laufen, wenn ein Ausgang voll oder Material verbraucht ist.",
         PlanLevel => "Arbeiter denken voraus: Träger laufen schon bei 75 % vollem Ausgang und 25 % Material, Werkzeug wird rechtzeitig getauscht.",
+        NetworkLevel => "Das Dorf denkt gemeinsam: Jeden Auftrag übernimmt der freie Arbeiter mit dem kürzesten Weg, auch vom anderen Ende des Dorfes.",
         _ => "Arbeiter befolgen deine Wenn-dann-Regeln: Vorrang, Mindest- und Höchstzahl, Trupps, Pausen und Alarm.",
     };
 
@@ -133,6 +137,7 @@ public static class IntelligenceRules
         RepeatLevel => "Befehle werden in der Umgebung wiederholt",
         BoardLevel => "Arbeitsverteilung nach Vorrang und Träger für volle Betriebe",
         PlanLevel => "Träger laufen früher, Werkzeug wird rechtzeitig getauscht",
+        NetworkLevel => "Der Arbeiter mit dem kürzesten Weg bekommt den Auftrag, Aufträge reichen doppelt so weit",
         _ => "Wenn-dann-Regeln, Trupps, Pausen und automatischer Alarm",
     };
 

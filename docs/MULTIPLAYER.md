@@ -355,4 +355,10 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 ## 0.46 – Protokoll 33
 
 * **Fabrik:** `BuildingSettingsCommand.Product` (Gegenstands-Id der Serie) und `Building.Product`; Leuchtspulen lehnt der Server vor der Elektrozeit ab.
-* **Tests:** `mp_test.ps1 -Only factory46`.
+* **Strom:** Feld `Building.PowerDraw`; der Server entscheidet, ob ein Gebäude mit `requiresPower` arbeitet.
+* **Bohrturm:** `OreSeenEvent` (`ore-seen`, erkundetes Gebiet, nur an den eigenen Clan); Felder `Building.OreLeft`, `Building.Drilling`.
+* **Militär:** `TeslaFlashEvent` (`tesla-flash`).
+* **Weltenuhr:** Feld `Building.Wonder`.
+* **Drohnen:** `DronesEvent` (`drones`, nur beim Wechsel der Flugphase); Felder `Building.Drones`, `Building.Parcels`.
+* **Welten:** `schemaVersion` 3.
+* **Tests:** `mp_test.ps1 -Only factory46,power46,housing46,drill46,military46,wonder46,drones46`.

@@ -208,6 +208,7 @@ public sealed partial class GameAuthority
         foreach (var u in Units.All)
             if ((u.Order == UnitOrder.Carry && u.Target != 0 && u.CarryCount > 0 && u.Carry != null) || BringsToUpgrade(u)) // 0.39: builders bring it too
                 carried[(u.Target, u.Carry)] = carried.GetValueOrDefault((u.Target, u.Carry)) + u.CarryCount;
+        DronesBringing(carried); // 0.46 (GameAuthority.DroneJobs46.cs)
         foreach (var b in open)
         {
             int team = VillageRules.TeamOf(b);

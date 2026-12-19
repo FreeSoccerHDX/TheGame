@@ -981,24 +981,10 @@ public sealed partial class GameAuthority
         if (want == null && (u.Auto || Brain(u).Goods) && DepositOverride == null && pile.Items != null && (want = PileHaulItem(u.Team, pile)) == null) return; // nothing fits
         var entry = pile.Items?.FirstOrDefault(e => e != null && e.Count > 0 && (want == null || e.Item == want));
         if (entry == null) return;
-        int n = Math.Min(entry.Count, CarryCapacityOf(u) - u.CarryCount);
+        int n = RemoveFromPile(pile, entry.Item, CarryCapacityOf(u) - u.CarryCount); // 0.46: shared with the drones (GameAuthority.Drones46.cs)
         if (n <= 0) return;
         u.Carry = entry.Item;
         u.CarryCount += n;
-        var rest = pile.Clone();
-        rest.Items = pile.Items.Where(e => e != null).Select(e => new SlotData { Slot = e.Slot, Item = e.Item, Count = e.Count, Wear = e.Wear }).ToList();
-        rest.Items.First(e => e.Item == entry.Item && e.Count > 0).Count -= n;
-        rest.Items.RemoveAll(e => e.Count <= 0);
-        if (rest.Items.Count == 0)
-        {
-            Piles.Remove(pile.Id);
-            Sink?.Broadcast(new PileRemovedEvent(pile.Id));
-        }
-        else
-        {
-            var stored = Piles.Upsert(rest);
-            if (stored != null) Sink?.Broadcast(new PileUpsertEvent(stored.Clone(), 0));
-        }
         _unitsDirty.Add(u.Id);
     }
 

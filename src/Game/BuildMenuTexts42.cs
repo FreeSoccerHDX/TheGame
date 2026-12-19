@@ -38,6 +38,7 @@ public static class BuildMenuTexts
         ["building.forester"] = "Pflanzt neue Bäume.",
         ["building.woodcutter_hut"] = "Holzfäller fällen Bäume im Bereich.",
         ["building.mine"] = "Stein und Erz aus dem Berg.",
+        ["building.drone_port"] = "Drohnen tragen Waren, später bauen sie auch (Strom nötig).", // 0.46
         ["building.drill"] = "Bohrt langsam nach Erz oder Stein.", // 0.46
         ["building.well"] = "Wasser für Dorf und Held.",
         ["building.pasture"] = "Schafe für Wolle und Fleisch.",

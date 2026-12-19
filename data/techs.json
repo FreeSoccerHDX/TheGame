@@ -31,7 +31,7 @@
 //                tower.range (+%), tower.damage (+%), wall.health (+% effective hit points of walls,
 //                gates and towers), hero.damage (+% the hero's weapon damage)
 //   unlocks      building or recipe ids that stay locked until this tech is researched
-//   workerLevel  0.36: worker intelligence level 1..4 the tech gives the team (the former hero skills "Führung");
+//   workerLevel  0.36: worker intelligence level 1..5 the tech gives the team (the former hero skills "Führung");
 //                fixed order: a tech needs the level below it, levels the world starts with count as done
 {
   "techs": [
@@ -1063,6 +1063,84 @@
       ],
       "seconds": 60,
       "workerLevel": 4,
+    },
+    {
+      "id": "tech.workers_network",
+      "name": "Arbeiter: Vernetzt",
+      "description": "Ein Funkgerät in jeder Mütze: Jeden Auftrag im Dorf übernimmt der freie Arbeiter mit dem kürzesten Weg, auch vom anderen Ende des Dorfes. Gilt für alle Arbeiter des Dorfes.",
+      "area": "automation",
+      "age": "age.gnometech",
+      "icon": "tech_gears.png",
+      "cost": [
+        { "item": "village.food", "amount": 300 },
+        { "item": "item.stone", "amount": 400 },
+        { "item": "item.planks", "amount": 200 },
+        { "item": "item.iron_bar", "amount": 10 },
+        { "item": "item.coil", "amount": 20 },
+      ],
+      "seconds": 150,
+      "workerLevel": 5,
+    },
+    // ---- 0.46 (package E) drones (src/Game/Drones46.cs) and worker level 5
+    {
+      "id": "tech.drone_port",
+      "name": "Transportdrohnen",
+      "description": "Kleine Messingkessel mit vier Propellern: Schaltet den Drohnenhafen frei. Seine Drohnen tragen Waren im Umkreis, nach denselben Aufträgen wie deine Träger.",
+      "area": "logistics",
+      "age": "age.electric",
+      "building": "building.laboratory",
+      "icon": "drone.png",
+      "requires": [ "tech.high_voltage" ],
+      "cost": [
+        { "item": "item.planks", "amount": 150 },
+        { "item": "item.stone", "amount": 300 },
+        { "item": "item.iron_bar", "amount": 10 },
+        { "item": "item.gear", "amount": 25 },
+        { "item": "item.coil", "amount": 8 },
+      ],
+      "seconds": 150,
+      "effects": [ { "modifier": "drone.carry", "value": 1 } ],
+      "unlocks": [ "building.drone_port" ],
+    },
+    {
+      "id": "tech.drone_build",
+      "name": "Baudrohnen",
+      "description": "Drohnen bekommen Hammer und Nieten: Sie bauen an Baustellen und Ausbauten und reparieren Schäden im Umkreis ihres Hafens.",
+      "area": "automation",
+      "age": "age.electric",
+      "building": "building.laboratory",
+      "icon": "drone.png",
+      "requires": [ "tech.drone_port" ],
+      "cost": [
+        { "item": "item.planks", "amount": 200 },
+        { "item": "item.stone", "amount": 350 },
+        { "item": "item.stone_brick", "amount": 60 },
+        { "item": "item.iron_bar", "amount": 10 },
+        { "item": "item.gear", "amount": 30 },
+        { "item": "item.coil", "amount": 12 },
+      ],
+      "seconds": 160,
+      "effects": [ { "modifier": "drone.build", "value": 1 } ],
+    },
+    {
+      "id": "tech.drone_net",
+      "name": "Drohnennetz",
+      "description": "Alle Drohnenhäfen deines Clans arbeiten zusammen: Liegt das Ziel beim nächsten Hafen, geben sie die Ware dorthin weiter – über die ganze Karte.",
+      "area": "logistics",
+      "age": "age.gnometech",
+      "building": "building.laboratory",
+      "icon": "drone.png",
+      "requires": [ "tech.drone_build" ],
+      "cost": [
+        { "item": "item.planks", "amount": 250 },
+        { "item": "item.stone", "amount": 500 },
+        { "item": "item.stone_brick", "amount": 100 },
+        { "item": "item.iron_bar", "amount": 15 },
+        { "item": "item.steel", "amount": 20 },
+        { "item": "item.coil", "amount": 25 },
+      ],
+      "seconds": 200,
+      "effects": [ { "modifier": "drone.net", "value": 1 } ],
     },
     // ---- 0.36: store history (town centre window "Lager-Verlauf")
     {

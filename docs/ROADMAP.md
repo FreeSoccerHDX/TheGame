@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.45.1; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.46.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -304,6 +304,16 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Militär:** Armbrustschütze, Ritter, Katapult, Burg; Held als Anführer mit Aura und den Befehlen Sammeln, Angriff, Halten.
 - **Welt:** Höhlen in sechs Stufen nach Entfernung, mehr Höhlen auf großen Welten; Erz-Karte mit Kohle und Eisen, Gold erst nach Erkundung (gespeichert je Clan).
 - **Sonst:** Held folgt dem Spieltempo, `troops.json` für Mods, Dialog „Neue Welt“ passt auch bei 125 % Oberfläche.
+
+**0.46 – Zeitalter 7–10, Strom und Drohnen.** Viertes Update des Plans 0.43–0.47, Protokoll 33, **neue Welt nötig**.
+- **Zeitalter:** Mechanik, Dampfzeit, Elektrozeit, Gnomen-Hochtechnik; Aufstiege und späte Forschungen kosten Zahnräder, Stahl und Leuchtspulen.
+- **Wirtschaft:** Mechanikwerkstatt, Hochofen, Fabrik mit wählbarer Serie.
+- **Strom:** späte Gebäude stehen ohne Strom still (Symbol, Warnung, Ursache); Kraftwerk; Reiter „Strom“ im Dorfzentrum; Dampfmaschine und Kraftwerk laufen nachts mit Vorrat.
+- **Bergbau:** Bohrturm (Stein, Kohle, Eisen, spät Gold), endliche, einstellbare Vorkommen je Gebiet, Auffrischung im letzten Zeitalter.
+- **Wohnen:** Mietshaus (30/40/50), Wohnblock (60/80/100), Strom als Bedürfnis; niemand geht mehr weiter als 200 m zum Schlafen.
+- **Drohnen:** Drohnenhafen (4/6/8 Drohnen, 60/80/100 m) trägt, baut und repariert, Häfen geben Ware weiter; Arbeiterstufe 5 „Vernetzt“.
+- **Militär:** Kanonenturm, Teslaturm, Kampfdrohne; Überfälle mit Panzerbanditen und Räuberdrohnen.
+- **Endziel:** die Weltenuhr in fünf Abschnitten mit Feier, Statistik und dauerhaftem Bonus.
 
 ## Reihenfolge der nächsten Schritte
 

@@ -119,7 +119,8 @@ public partial class UpgradeSection : PanelContainer
                 + (ForestryRules.AreaMovable(def.Id) ? $"{(def.WorkerSlots > 0 ? " · " : "")}Arbeitsbereich bis {ForestryRules.MaxAreaRadius(b, def):0} m" : "") // 0.38
                 + (def.StorageSlots > 0 ? $" · Lagerplätze: {UpgradeRules.StorageSlots(b, def)}" : "")
                 + (HousingRules.HasLevels(def) ? $"Wohnplätze: {HousingRules.Places(b, def)}" : "") // 0.45
-                + (PortalRules.IsPortal(def) ? $"Reichweite +{UpgradeRules.Tier(b) * PortalRules.RangePerLevel:0} m durch den Ausbau" : ""); // 0.42
+                + (PortalRules.IsPortal(def) ? $"Reichweite +{UpgradeRules.Tier(b) * PortalRules.RangePerLevel:0} m durch den Ausbau" : "") // 0.42
+                + (DroneRules.IsPort(def) ? $"{DroneRules.Drones(b)} Drohnen · Reichweite {DroneRules.Range(b):0} m" : ""); // 0.46
             _upgrade.Visible = false;
             return;
         }
