@@ -373,6 +373,12 @@ public sealed partial class GameAuthority
             want = Math.Min(want - (t.Porters - t.Busy), quota - t.Porters); // the free carriers go first
         }
         var near = want > 0 ? stuck.FirstOrDefault(s => VillageRules.TeamOf(s.B) == team && StoreInReach(s.B)).B : null;
+        // 0.45: the count set by the player, nothing stands still: who is near a store (the first worker of the list could stand
+        // too far away for any job, JobRules.MaxJobDistance, and held the place idle).
+        List<Footprint> stores = null;
+        if (want > 0 && near == null)
+            stores = Buildings.All.Where(b => VillageRules.TeamOf(b) == team && IsDropOff(b)).Select(b => b.GetFootprint()).ToList();
+        double Distance(Unit u) => near != null ? near.GetFootprint().DistanceTo(u.X, u.Z) : stores?.Count > 0 ? stores.Min(f => f.DistanceTo(u.X, u.Z)) : 0;
         for (want = Math.Min(want, 8); want > 0; want--) // a few per scan keep big villages cheap
         {
             Unit best = null;
@@ -383,7 +389,7 @@ public sealed partial class GameAuthority
                 if (!IntelligenceRules.UsesBoard(WorkerLevel(u)) || JobOf(u).PinnedUntil > JobTime) continue;
                 // Idle first, then whoever stands at a blocked workplace, then gatherers, then the others; near before far.
                 bool blocked = u.Order == UnitOrder.Work && stuck.Any(s => s.B.Id == u.Target && s.W.Need == TransportNeed.OutputFull);
-                double score = (u.Order == UnitOrder.Idle ? 0 : blocked ? 1 : u.Order == UnitOrder.Gather ? 2 : 3) * 10_000 + (near == null ? 0 : near.GetFootprint().DistanceTo(u.X, u.Z));
+                double score = (u.Order == UnitOrder.Idle ? 0 : blocked ? 1 : u.Order == UnitOrder.Gather ? 2 : 3) * 10_000 + Distance(u);
                 if (score < bestScore) (best, bestScore) = (u, score);
             }
             if (best == null) break;

@@ -179,7 +179,7 @@ public partial class Main
             {
                 carried |= _authority.Units.All.Any(u => u.Order == UnitOrder.Carry && u.Source == pasture.Id && u.Carry == HerdRules.Wool);
                 return _authority.VillageCount(team, HerdRules.Wool) > stock0;
-            }, 60);
+            }, 150); // the job may fall to a carrier at the town centre about 130 m away: 60 s was just his way there
             int stock = _authority.VillageCount(team, HerdRules.Wool);
             GD.Print($"[auto] animals: wool in the stockpile {stock0} -> {stock} (a carrier took it from the pasture {carried}, pasture holds {GameAuthority.StoredCount(pasture, HerdRules.Wool)}) ok={stock > stock0}");
 

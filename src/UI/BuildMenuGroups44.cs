@@ -21,7 +21,7 @@ public partial class BuildMenu
     readonly Dictionary<BuildCard, Button> _groupArrows = new();
     readonly Dictionary<string, BuildCard> _dropCards = new(); // building id → its card in the drop-down
     PanelContainer _drop;
-    VBoxContainer _dropList;
+    GridContainer _dropList; // 0.45: more columns when the variants do not fit above the card in one
     Label _dropTitle;
     string _dropGroup;
     BuildCard _dropFrom;
@@ -77,6 +77,8 @@ public partial class BuildMenu
         _dropCards[card.Def.Id] = copy;
     }
 
+    const int DropGap = 4;
+
     void EnsureDrop()
     {
         if (_drop != null) return;
@@ -86,7 +88,9 @@ public partial class BuildMenu
         _drop.AddChild(col);
         _dropTitle = CraftingStyle.Text("", 14, UiTheme.TextDim, bold: true);
         col.AddChild(_dropTitle);
-        _dropList = CraftingStyle.Quiet(UiTheme.VBox(4));
+        _dropList = CraftingStyle.Quiet(new GridContainer { Name = "Variants" });
+        _dropList.AddThemeConstantOverride("h_separation", DropGap);
+        _dropList.AddThemeConstantOverride("v_separation", DropGap);
         col.AddChild(_dropList);
         AddChild(_drop);
     }
@@ -103,7 +107,7 @@ public partial class BuildMenu
     void UpdateGroupArrows()
     {
         foreach (var (card, arrow) in _groupArrows)
-            arrow.Visible = card.Visible && ShownVariants(GroupKeyOf(card.Def)).Count > 1;
+            card.HasArrow = arrow.Visible = card.Visible && ShownVariants(GroupKeyOf(card.Def)).Count > 1;
         if (_dropGroup != null && (_dropFrom == null || !_dropFrom.Visible || !IsFront(_dropFrom))) CloseGroup();
     }
 
@@ -145,11 +149,19 @@ public partial class BuildMenu
     void PlaceDrop()
     {
         if (_drop?.Visible != true || _dropFrom == null) return;
+        var card = _dropFrom.GetGlobalRect();
+        var screen = GetViewportRect().Size;
+        var cards = _dropCards.Values.Where(c => c.Visible).ToList();
+        if (cards.Count > 0)
+        {
+            var one = cards[0].GetCombinedMinimumSize();
+            float frame = _drop.GetCombinedMinimumSize().Y - _dropList.GetCombinedMinimumSize().Y; // title and margins
+            int columns = BuildMenuGroups.DropColumns(cards.Count, cards.Max(c => c.GetCombinedMinimumSize().Y), DropGap, card.Position.Y - 10 - frame, (int)((screen.X - 24) / (one.X + DropGap)));
+            if (_dropList.Columns != columns) _dropList.Columns = columns;
+        }
         _dropList.Notification((int)Container.NotificationSortChildren);
         var size = _drop.GetCombinedMinimumSize();
         _drop.Size = size;
-        var card = _dropFrom.GetGlobalRect();
-        var screen = GetViewportRect().Size;
         var at = new Vector2(card.Position.X + (card.Size.X - size.X) * 0.5f, card.Position.Y - size.Y - 6);
         at.X = Mathf.Clamp(at.X, 4, Mathf.Max(4, screen.X - size.X - 4));
         at.Y = Mathf.Max(4, at.Y);
@@ -225,6 +237,9 @@ public partial class BuildMenu
 
     /// <summary>The variants shown in the open drop-down (tests).</summary>
     public IEnumerable<string> DropCards => _drop?.Visible == true ? _dropCards.Values.Where(c => c.Visible).Select(c => c.Def.Id) : Enumerable.Empty<string>();
+
+    /// <summary>0.45: screen rectangle of the open drop-down (empty = closed; tests).</summary>
+    public Rect2 DropRect => _drop?.Visible == true ? _drop.GetGlobalRect() : new Rect2();
 
     /// <summary>The lock text of a card in the open drop-down (null = free or not shown; tests).</summary>
     public string DropCardLock(string defId) => _drop?.Visible == true && _dropCards.TryGetValue(defId, out var c) && c.Visible ? c.LockText : null;

@@ -91,9 +91,17 @@ public partial class Main
             GD.Print($"[auto] handcart45: load {most} with a cart (by hand {normal}), drawn {seen}, at the mill {brought}, stock {grain} grain, {total} carts in all ok={ok1}");
 
             // 2) Long goods on the cart: a pile of wood comes to the stock.
-            var pile = _authority.Piles.Drop(tf.CenterX - 24, tf.CenterZ + 16, new[] { new ItemStack("item.wood", 30) });
+            // On free ground: with a tree or a building of an earlier step on the spot the carriers find no way to the pile.
+            var (px, pz) = OpenGround(BuildingDatabase.Get("building.chest"), tf.CenterX - 24, tf.CenterZ + 16, 3, 40, noUnits: true) ?? (tf.CenterX - 24, tf.CenterZ + 16);
+            var pile = _authority.Piles.Drop(px, pz, new[] { new ItemStack("item.wood", 30) });
             _authority.Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
             bool wood = await Photo("item.wood", "handcart45_wood");
+            if (!wood)
+            {
+                GD.Print($"[auto] handcart45: pile left {_authority.Piles.Get(pile.Id)?.Items?.Sum(i => i?.Count ?? 0) ?? 0}, wood {store.Count(team, "item.wood")} in stock, {_authority.Piles.All.Count()} piles, pile at {px - tf.CenterX:0}/{pz - tf.CenterZ:0}");
+                foreach (var u in _session.Units.All.Where(u => u.Cart || u.Porter != 0))
+                    GD.Print($"[auto] handcart45: #{u.Id} cart {u.Cart} {u.Order} {u.Source}->{u.Target} carries {u.CarryCount} {u.Carry}, no way to it for {_authority.PileBlockLeft(u.Id, pile.Id):0} s, at {u.X - tf.CenterX:0}/{u.Z - tf.CenterZ:0}: {UnitRules.JobText(u)}");
+            }
             GD.Print($"[auto] handcart45: wood on a cart drawn {wood} ok={wood}");
 
             // 3) The village window counts them.

@@ -13,9 +13,20 @@ public static class BuildMenu44Tests
         add("0.44: build menu groups from the data (Wohnhaus, Mauer, Tor, Turm …), one card per group", Groups);
         add("0.44: build menu ages – next age greyed with \"ab <Zeitalter>\", later ones hidden", Ages);
         add("0.44: build menu group card shows the remembered, else the first free variant", Front);
+        add("0.45: build menu drop-down of a large group gets more columns", DropDown);
     }
 
     static BuildingDef Def(string id) => BuildingDatabase.Get(id) ?? throw new Exception("missing " + id);
+
+    static void DropDown()
+    {
+        Assert.Equal(1, BuildMenuGroups.DropColumns(3, 80, 4, 448, 8), "three variants: one column");
+        Assert.Equal(1, BuildMenuGroups.DropColumns(5, 80, 4, 416, 8), "exactly five rows fit");
+        Assert.Equal(2, BuildMenuGroups.DropColumns(6, 80, 4, 416, 8), "the sixth opens a second column");
+        Assert.Equal(3, BuildMenuGroups.DropColumns(12, 80, 4, 416, 8), "twelve: three columns");
+        Assert.Equal(4, BuildMenuGroups.DropColumns(4, 80, 4, 20, 8), "hardly any room: side by side");
+        Assert.Equal(2, BuildMenuGroups.DropColumns(12, 80, 4, 80, 2), "never wider than the screen");
+    }
 
     static void Groups()
     {
@@ -25,6 +36,8 @@ public static class BuildMenu44Tests
         Assert.Equal("Tor", BuildMenuGroups.GroupOf(Def("building.stone_gate")), "stone gate in Tor");
         Assert.Equal("Turm", BuildMenuGroups.GroupOf(Def(DefenseRules.Watchtower)), "watchtower in Turm");
         Assert.Equal(null, BuildMenuGroups.GroupOf(Def("building.barracks")), "barracks own card");
+        var shops = BuildMenuGroups.Variants(BuildingDatabase.All, BuildMenuGroups.Key(Def("building.toolmaker"))).Select(d => d.Id);
+        Assert.Equal("building.toolmaker,building.weapon_smith,building.weaving_mill", string.Join(",", shops), "Werkstatt variants in menu order");
         // Every group lies in one tab and has the same role badge, so the card does not change its tab.
         foreach (var g in BuildingDatabase.All.Where(d => BuildMenuGroups.GroupOf(d) != null).GroupBy(BuildMenuGroups.GroupOf))
             Assert.Equal(1, g.Select(d => (d.Category ?? "").Trim()).Distinct().Count(), $"group {g.Key} in one tab");

@@ -1016,6 +1016,7 @@
     {
       "id": "building.toolmaker",
       "name": "Werkzeugmacher",
+      "group": "Werkstatt", // 0.45: the workshops share one card of the tab
       "description": "Eine Werkstatt mit Werkbank. Ein Werkzeugmacher fertigt drinnen Werkzeug aus Holz und Stein, sobald Arbeiter welches brauchen, und legt es ins Dorflager. Ohne Werkzeugmacher machen sich die Arbeiter hier ihr Werkzeug selbst, ohne dieses Gebäude schnitzen sie nur Holzwerkzeug.",
       "category": "Produktion",
       "sizeX": 3,
@@ -1266,6 +1267,7 @@
       "description": "Eine Schmiede mit Esse und Amboss. Ein Schmied fertigt Schwerter (Eisenbarren und Holz), Speere (Holz und Stein) und Bögen (Holz) für das Dorflager, mit der passenden Forschung auch Armbrüste und Plattenrüstungen – immer die Waffe, von der am wenigsten da ist. Krieger und Reiter brauchen ein Schwert, Speerträger einen Speer, Bogenschützen einen Bogen.",
       "category": "Produktion",
       "age": "age.iron",
+      "group": "Werkstatt",
       "sizeX": 5,
       "sizeZ": 5,
       "height": 3.6,
@@ -1378,6 +1380,7 @@
     {
       "id": "building.weaving_mill",
       "name": "Weberei",
+      "group": "Werkstatt",
       "description": "Ein helles Haus mit Webstuhl unter dem Vordach. Ein Weber macht aus je 2 Wolle 1 Tuch für das Dorflager. Wolle geben die Schafe der Weide, Träger bringen sie her. Aus Tuch nähst du an der Werkbank ein Tuchwams.",
       "category": "Produktion",
       "age": "age.craft",

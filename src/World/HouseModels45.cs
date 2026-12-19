@@ -189,7 +189,7 @@ public static partial class VillageModels
         foreach (var x in new[] { -w / 2, w / 2 })
         foreach (var z in new[] { -d / 2, d / 2 })
             for (int i = 0; i < 9; i++)
-                Box(root, new Vector3(i % 2 == 0 ? 0.6f : 0.4f, 0.42f, i % 2 == 0 ? 0.4f : 0.6f), StoneDark, new Vector3(x * 0.955f, baseY + 0.24f + i * 0.47f, z * 0.955f));
+                Box(root, new Vector3(i % 2 == 0 ? 0.6f : 0.4f, 0.42f, i % 2 == 0 ? 0.4f : 0.6f), StoneDark, new Vector3(x * 0.955f, baseY + 0.25f + i * 0.47f, z * 0.955f));
         Door(root, 0f, baseY, -d / 2 - 0.04f, 1.15f, 1.8f);
         foreach (var x in new[] { -1.65f, 1.65f }) Window(root, new Vector3(x, baseY + 1.3f, -d / 2 - 0.05f), 0f);
         foreach (var x in new[] { -1.65f, 0f, 1.65f }) Window(root, new Vector3(x, baseY + h1 + 1.05f, -d / 2 - 0.05f), 0f);

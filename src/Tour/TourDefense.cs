@@ -59,6 +59,8 @@ public partial class Main
                     var bd = BuildingDatabase.Get(b.Def);
                     if (EntranceRules.CellsOf(b, bd).Any(line.Contains)) return false;
                     var bf = b.GetFootprint(bd);
+                    // 0.45: a building that stops nobody (the pasture of the step "animals") leaves a gap where the wall can not stand.
+                    if (!DefenseRules.Blocks(bd, false) && LevelRules.Conflicts(pal, 0, bd, 0) && !DefenseRules.Replaces(pal, bd) && line.Any(c => bf.Contains(c.Item1 + 0.5, c.Item2 + 0.5))) return false;
                     for (int gx = cx - 1; gx <= cx + 1; gx++)
                         if (bf.Contains(gx + 0.5, cz - r + 0.5)) return false;
                 }

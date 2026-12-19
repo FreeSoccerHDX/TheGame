@@ -92,9 +92,20 @@ public partial class Main
                 var cards = menu.VisibleCards.ToList();
                 var view = GetViewport().GetVisibleRect();
                 bool has = cards.Contains(FoodRules.Forester) && cards.Contains(ToolMakingRules.Toolmaker);
-                bool fits = UiScale.Fits(menu.PanelRect, view) && cards.All(c => UiScale.Fits(menu.CardRect(c), menu.PanelRect)) && menu.Categories.All(c => menu.TabRect(c) is var r && (r.Size.X <= 0 || UiScale.Fits(r, menu.PanelRect)));
+                // 0.45: the cards of the grid lie in the panel, the variants of a group in its drop-down, that on the screen above the card.
+                var entries = menu.VisibleEntries.ToList();
+                bool grid = entries.Count > 0 && entries.All(c => UiScale.Fits(menu.CardRect(c), menu.PanelRect));
+                bool drops = true;
+                foreach (string behind in cards.Except(entries))
+                {
+                    var card = menu.CardRect(menu.GroupFront(behind));
+                    var variant = menu.CardRect(behind); // opens the drop-down
+                    var drop = menu.DropRect;
+                    drops &= variant.Size.X > 0 && UiScale.Fits(variant, drop) && UiScale.Fits(drop, view) && drop.End.Y <= card.Position.Y + 1;
+                }
+                bool fits = UiScale.Fits(menu.PanelRect, view) && grid && drops && menu.Categories.All(c => menu.TabRect(c) is var r && (r.Size.X <= 0 || UiScale.Fits(r, menu.PanelRect)));
                 menuOk &= has && fits;
-                menuText += $" {l.Name}: {cards.Count} cards, fits {fits};";
+                menuText += $" {l.Name}: {entries.Count} cards with {cards.Count} buildings, fits {fits} (cards {grid}, drop-downs {drops});";
                 await Shot(dir, $"sizes39_menu_{l.Name}");
                 menu.Close();
             }
