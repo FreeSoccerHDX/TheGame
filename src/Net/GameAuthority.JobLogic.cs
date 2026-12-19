@@ -118,23 +118,28 @@ public sealed partial class GameAuthority
         return n;
     }
 
-    /// <summary>Tries to give an idle unit a job from the (scan's) board of its team.</summary>
-    bool TryBoard(Unit u)
+    /// <summary>The (scan's) job board of a team, shared by its workers and drones (0.46).</summary>
+    JobBoard BoardOf(int team)
     {
-        if (u.BoatTrip == Ashore) return false; // 0.40: landed on a foreign shore, waits for the player (GameAuthority.Ships.cs)
-        if (u.Kind == UnitRules.Worker && !IntelligenceRules.UsesBoard(WorkerLevel(u))) return false; // 0.30: levels 0-1 wait for orders (GameAuthority.WorkerMind.cs)
         if (_scanBoards == null || JobTime - _scanBoardsAt > JobRules.ScanInterval * 1.5 || JobTime < _scanBoardsAt)
         {
             _scanBoards = new Dictionary<int, JobBoard>(); // a board lives for one scan (the fast lane may run between scans)
             _scanBoardsAt = JobTime;
         }
-        if (!_scanBoards.TryGetValue(u.Team, out var board))
-        {
-            long b0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            _scanBoards[u.Team] = board = BuildBoard(u.Team);
-            UnitStats.BoardMs += (System.Diagnostics.Stopwatch.GetTimestamp() - b0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-            if (Profiler.Enabled) Profiler.AddTicks("units.board", System.Diagnostics.Stopwatch.GetTimestamp() - b0, parent: "units.jobs"); // 0.15; 0.31 tree
-        }
+        if (_scanBoards.TryGetValue(team, out var board)) return board;
+        long b0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        _scanBoards[team] = board = BuildBoard(team);
+        UnitStats.BoardMs += (System.Diagnostics.Stopwatch.GetTimestamp() - b0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        if (Profiler.Enabled) Profiler.AddTicks("units.board", System.Diagnostics.Stopwatch.GetTimestamp() - b0, parent: "units.jobs"); // 0.15; 0.31 tree
+        return board;
+    }
+
+    /// <summary>Tries to give an idle unit a job from the (scan's) board of its team.</summary>
+    bool TryBoard(Unit u)
+    {
+        if (u.BoatTrip == Ashore) return false; // 0.40: landed on a foreign shore, waits for the player (GameAuthority.Ships.cs)
+        if (u.Kind == UnitRules.Worker && !IntelligenceRules.UsesBoard(WorkerLevel(u))) return false; // 0.30: levels 0-1 wait for orders (GameAuthority.WorkerMind.cs)
+        var board = BoardOf(u.Team);
         if ((!board.AnyPriority && !(board.Squads && u.Squad > 0)) || !TryAssign(u, board)) return false; // 0.17: squads
         var st = JobOf(u);
         st.Blocked = false;

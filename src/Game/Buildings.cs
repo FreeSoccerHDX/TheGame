@@ -367,6 +367,12 @@ public sealed class Building
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Drilling { get; set; }
 
+    /// <summary>0.46: the drones of a Drohnenhafen (one per pad) and goods other ports handed over (src/Game/Drones46.cs).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<Drone> Drones { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<DroneParcel> Parcels { get; set; }
+
     /// <summary>0.37: the bound "Heimportal" of a portal (building id; 0 = none); PortalRules.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public long PortalHome { get; set; }
@@ -437,6 +443,8 @@ public sealed class Building
         OreShare = OreShare,
         OreLeft = OreLeft,
         Drilling = Drilling,
+        Drones = Drones?.ConvertAll(d => d.Clone()),
+        Parcels = Parcels?.ConvertAll(p => p.Clone()),
         PortalHome = PortalHome, // 0.37
         PortalName = PortalName, // 0.42
         FuelOrder = FuelOrder == null ? null : new List<string>(FuelOrder), // 0.39

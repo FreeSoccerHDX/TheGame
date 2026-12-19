@@ -112,6 +112,8 @@ public sealed partial class GameAuthority
                 return InterestScope.Everybody;
             case UnitUpsertEvent { Unit: not null } uu: // spawns (state changes go through the unit watchers)
                 return InterestScope.At(NetInterest.RegionOf(uu.Unit.X, uu.Unit.Z));
+            case DronesEvent { Far: false } dr when Buildings?.Get(dr.Port) is { } port: // 0.46
+                return InterestScope.At(NetInterest.RegionOf(port.X, port.Z));
             case SiegeHitEvent sh: // 0.34: blows on camps and settlement buildings (GameAuthority.Conquest.cs)
                 return InterestScope.At(NetInterest.RegionOf(sh.X, sh.Z));
             default:

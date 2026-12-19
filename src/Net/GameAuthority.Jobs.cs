@@ -789,6 +789,7 @@ public sealed partial class GameAuthority
                     break;
             }
         }
+        TakeDrones(board); // 0.46: what drones carry and build already (GameAuthority.DroneJobs46.cs)
         board.PorterQuota = PorterQuota(team, workers);
         board.PortersFixed = Village?.RulesOf(team)?.Porters != null;
         foreach (var b in Buildings.All)
@@ -1000,6 +1001,7 @@ public sealed partial class GameAuthority
         double bestScore = 0;
         long bestSource = 0;
         bool loaded = u.CarryCount > 0 && u.Carry != null;
+        double reach = ReachOf(u); // 0.46: level 5 (GameAuthority.Network46.cs)
         int squad = SquadCategoryOf(u); // 0.17: a squad member prefers its category (GameAuthority.Intelligence.cs)
         // Goods are carried by carriers only; an idle worker may become one while the village has too few of them.
         bool porter = u.Porter != 0, mayCarry = porter || board.Porters < board.PorterQuota || squad == (int)JobCategory.Transport;
@@ -1055,10 +1057,10 @@ public sealed partial class GameAuthority
                             source = sb.Id;
                         }
                     }
-                if (d > (porter ? JobRules.MaxJobDistance : JobRules.MaxCarryDistance)) continue;
+                if (d > (porter ? JobRules.MaxJobDistance : JobRules.MaxCarryDistance) * reach) continue;
             }
             else d = Dist(u.X, u.Z, job.X, job.Z);
-            if (d > JobRules.MaxJobDistance) continue; // far-away idle workers do not walk across the map for a job
+            if (d > JobRules.MaxJobDistance * reach) continue; // far-away idle workers do not walk across the map for a job
             double score = JobRules.Score(pr, job.Urgency, d, board.InCategory[(int)job.Cat]) * SquadFactor(squad, job.Cat) * job.Boost * least; // 0.36: building priority
             if (job.Taken >= job.Slots) score *= 0.5; // 0.15: an extra builder
             if (bringLoad) source = -1; // marker: no fetching, the load goes straight to the building
@@ -1121,6 +1123,7 @@ public sealed partial class GameAuthority
             board.Porters--;
             return TryAssign(u, board);
         }
+        if (best.Order != UnitOrder.Work && bestSource >= 0 && AsksNearer(u, best, bestSource, board, squad)) return AssignAfter(u, board); // 0.46
         if (best.Cat == JobCategory.Transport && bestSource >= 0)
         {
             if (!porter)
@@ -1130,7 +1133,7 @@ public sealed partial class GameAuthority
             }
             JobOf(u).PorterIdleSince = JobTime;
         }
-        if (best.Order == UnitOrder.Work && NearerIdle(u, best, squad) is { } nearer)
+        if (best.Order == UnitOrder.Work && NearerIdle(u, best, squad, best.X, best.Z, 20, 0.6) is { } nearer)
         {
             Reset(nearer, UnitOrder.Work); // he leaves the queue on his next turn
             nearer.Target = best.Target;
@@ -1167,18 +1170,21 @@ public sealed partial class GameAuthority
         return true;
     }
 
-    /// <summary>A workplace is held for long: an idle worker who stands clearly nearer takes it instead of <paramref name="u"/> (null = none).</summary>
-    Unit NearerIdle(Unit u, OpenJob job, int squad)
+    /// <summary>
+    /// A workplace is held for long: an idle worker who stands clearly nearer takes it instead of <paramref name="u"/> (null = none).
+    /// 0.46: on level 5 every job (GameAuthority.Network46.cs). (x, z) = where the way goes first; at least <paramref name="from"/> m away.
+    /// </summary>
+    Unit NearerIdle(Unit u, OpenJob job, int squad, double x, double z, double from, double share)
     {
-        double mine = Dist(u.X, u.Z, job.X, job.Z), bestD = mine * 0.6;
-        if (mine < 20) return null;
+        double mine = Dist(u.X, u.Z, x, z), bestD = mine * share;
+        if (mine < from) return null;
         Unit best = null;
         int looks = 0;
         foreach (long id in _jobQueue)
         {
             if (++looks > 256) break; // a long queue: good enough
-            if (Units.Get(id) is not { Order: UnitOrder.Idle, Porter: 0, CarryCount: 0 } o || o.Team != u.Team || o.Kind != UnitRules.Worker || o.BoatTrip != 0) continue;
-            double d = Dist(o.X, o.Z, job.X, job.Z);
+            if (Units.Get(id) is not { Order: UnitOrder.Idle, CarryCount: 0 } o || (o.Porter != 0) != (u.Porter != 0) || o.Team != u.Team || o.Kind != UnitRules.Worker || o.BoatTrip != 0) continue;
+            double d = Dist(o.X, o.Z, x, z);
             if (d >= bestD || !IntelligenceRules.UsesBoard(WorkerLevel(o)) || SquadCategoryOf(o) != squad) continue;
             if (_jobStates.TryGetValue(id, out var st) && (st.HoldUntil > JobTime || st.PinnedUntil > JobTime)) continue;
             if (KickedFrom(id, job.Target) || WayExtra(o, job, 0) is > 0) continue;

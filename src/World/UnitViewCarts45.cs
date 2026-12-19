@@ -83,7 +83,7 @@ public partial class UnitView
 
     static bool LongGoods(string item) => item.Contains("wood") || item.Contains("log") || item.Contains("plank") || item.Contains("stick");
 
-    static Color LoadColor(string item) =>
+    internal static Color LoadColor(string item) =>
         item.Contains("plank") ? new Color(0.8f, 0.62f, 0.38f)
         : LongGoods(item) ? new Color(0.46f, 0.31f, 0.18f)
         : item.Contains("coal") ? new Color(0.16f, 0.16f, 0.17f)

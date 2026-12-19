@@ -198,6 +198,9 @@ public sealed class ClientMirror : IGameActions
             case BuildingUpsertEvent bu:
                 if (bu.Building != null) Buildings?.Upsert(bu.Building);
                 break;
+            case DronesEvent dr: // 0.46
+                DroneRules.Apply(Buildings?.Get(dr.Port), dr.Drones, dr.Parcels);
+                break;
             case BuildingsPlacedEvent bl when bl.Buildings != null: // 0.36: a drawn wall/fence line in one event
                 foreach (var b in bl.Buildings)
                     if (b != null) Buildings?.Upsert(b);

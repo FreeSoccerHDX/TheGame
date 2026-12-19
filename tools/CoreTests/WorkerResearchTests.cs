@@ -34,7 +34,7 @@ public static class WorkerResearchTests
 
     public static void Register(Action<string, Action> add)
     {
-        add("worker research: four worker techs in the town centre, fixed order, start level counts as done", Ladder);
+        add("worker research: five worker techs in the town centre, fixed order, start level counts as done", Ladder);
     }
 
     /// <summary>Loads ages and techs (the intelligence tests did not need them before 0.36).</summary>
@@ -65,8 +65,8 @@ public static class WorkerResearchTests
     {
         LoadTechs();
         var techs = TechDatabase.All.Where(d => d.WorkerLevel > 0).OrderBy(d => d.WorkerLevel).ToList();
-        Assert.Equal(4, techs.Count, "four worker techs");
-        Assert.True(techs.Select(d => d.Name).SequenceEqual(new[] { "Arbeiter: Wiederholen", "Arbeiter: Dorf koordiniert", "Arbeiter: Selbstständig", "Arbeiter: Programmierbar" }), "named like the levels");
+        Assert.Equal(5, techs.Count, "five worker techs");
+        Assert.True(techs.Select(d => d.Name).SequenceEqual(new[] { "Arbeiter: Wiederholen", "Arbeiter: Dorf koordiniert", "Arbeiter: Selbstständig", "Arbeiter: Programmierbar", "Arbeiter: Vernetzt" }), "named like the levels");
         Assert.True(techs.All(d => TechRules.BuildingOf(d.Id) == VillageRules.TownCenter), "researched in the town centre");
         Assert.Equal(techs[3], TechRules.WorkerTech(4), "WorkerTech(4)");
         // World start 2: levels 1 and 2 are done, 3 is open, 4 needs 3.

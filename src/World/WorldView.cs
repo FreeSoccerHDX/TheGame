@@ -81,6 +81,7 @@ public partial class WorldView : Node3D
             AddChild(PowerView.For(this, Session.Buildings)); // stage 24: wires, lamps, water wheels
             AddChild(EntityView.For(this, Session.Entities)); // stage 5: test entity (signpost)
             AddChild(Units = UnitView.For(this, Session.Units)); // 0.11: worker units
+            AddChild(DroneView46.For(this, Session.Buildings)); // 0.46: drones
             AddChild(Boats = BoatView.For(this, Session.Boats)); // 0.40: boats
             AddChild(Fishers = FisherView.For(this, Session.Buildings)); // 0.40: the fishers' jetties
             Highlight = new SelectionHighlight { Name = "Highlight" };

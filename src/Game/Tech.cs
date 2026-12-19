@@ -648,6 +648,9 @@ public static class TechRules
             KeyTowerDamage => $"{v} % Schaden der Wachtürme",
             KeyWallHealth => $"{v} % Haltbarkeit von Palisaden, Toren und Türmen",
             KeyHeroDamage => $"{v} % Waffenschaden des Helden",
+            DroneRules.KeyCarry => "Drohnen tragen Waren im Umkreis ihres Hafens", // 0.46
+            DroneRules.KeyBuild => "Drohnen bauen und reparieren im Umkreis ihres Hafens",
+            DroneRules.KeyNet => "Drohnenhäfen geben Waren aneinander weiter",
             DrillRules.KeySpeed => $"{v} % Tempo der Bohrtürme", // 0.46
             DrillRules.KeySurvey => "Bohrtürme auch abseits von Felswänden, wo der Boden erkundet ist",
             DrillRules.KeyGold => "Bohrtürme erreichen Goldvorkommen der Erz-Karte",

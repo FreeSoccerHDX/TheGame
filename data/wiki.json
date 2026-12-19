@@ -161,7 +161,7 @@
       "title": "Träger und Lager",
       "category": "zusammenspiel",
       "aliases": ["Träger", "Transport"],
-      "text": "Ware bewegt sich nur durch Träger: Sie holen Erzeugnisse aus Betrieben ins Dorflager und bringen Zutaten (Holz zum Sägewerk, Getreide zur Mühle, Setzlinge zum Förster) hin.\n\n- Träger sind eine eigene Aufgabe: im Dorfzentrum unter „Arbeit“ oder mit „Träger schicken“ im Gebäudefenster.\n- Baue Lager nah an die Betriebe – kurze Wege, mehr Ware.\n- Ist der Ausgang eines Betriebs voll, wartet er auf einen Träger.\n- Mit Handkarren (Forschung, Werkzeugmacher) tragen sie dreimal so viel, abseits von Wegen etwas langsamer.",
+      "text": "Ware bewegt sich nur durch Träger: Sie holen Erzeugnisse aus Betrieben ins Dorflager und bringen Zutaten (Holz zum Sägewerk, Getreide zur Mühle, Setzlinge zum Förster) hin.\n\n- Träger sind eine eigene Aufgabe: im Dorfzentrum unter „Arbeit“ oder mit „Träger schicken“ im Gebäudefenster.\n- Baue Lager nah an die Betriebe – kurze Wege, mehr Ware.\n- Ist der Ausgang eines Betriebs voll, wartet er auf einen Träger.\n- Mit Handkarren (Forschung, Werkzeugmacher) tragen sie dreimal so viel, abseits von Wegen etwas langsamer.\n- Ab der Elektrozeit tragen auch Drohnen (Drohnenhafen).",
       "see": ["item.handcart", "wiki.stock", "building.storehouse", "wiki.jobs"],
     },
     {
@@ -204,7 +204,7 @@
       "title": "Arbeiter-Stufen",
       "category": "arbeiter",
       "aliases": ["Arbeiter-Intelligenz", "Arbeiter-Stufe"],
-      "text": "Neue Welten beginnen auf Stufe 0. Die Stufe erforschst du im Dorfzentrum (Reiter „Arbeit“).\n\n- 0 Befehle: nur was du sagst\n- 1 Wiederholen: bleiben an ihrer Arbeit\n- 2 Dorf koordiniert: suchen sich Aufträge selbst\n- 3 Selbstständig\n- 4 Programmierbar: Wenn-dann-Regeln",
+      "text": "Neue Welten beginnen auf Stufe 0. Die Stufe erforschst du im Dorfzentrum (Reiter „Arbeit“).\n\n- 0 Befehle: nur was du sagst\n- 1 Wiederholen: bleiben an ihrer Arbeit\n- 2 Dorf koordiniert: suchen sich Aufträge selbst\n- 3 Selbstständig\n- 4 Programmierbar: Wenn-dann-Regeln\n- 5 Vernetzt: Der freie Arbeiter mit dem kürzesten Weg übernimmt den Auftrag",
       "see": ["wiki.jobs"],
     },
     {
@@ -373,6 +373,7 @@
     { "id": "building.apartment_block", "aliases": ["Wohnblöcke", "Hoher Wohnblock", "Wohnturm"], "see": ["wiki.housing"] },
     { "id": "building.storehouse", "aliases": ["Lagern"], "see": ["wiki.carriers", "wiki.stock"] },
     { "id": "building.mine", "aliases": ["Minen"], "see": ["wiki.iron"] },
+    { "id": "building.drone_port", "aliases": ["Drohnen", "Drohne", "Baudrohnen", "Transportdrohnen", "Drohnennetz"], "see": ["wiki.carriers", "wiki.power", "wiki.jobs"] }, // 0.46
     { "id": "building.drill", "aliases": ["Bohrtürme", "Vorkommen"], "see": ["building.mine", "wiki.iron", "wiki.power"] }, // 0.46
     { "id": "building.smelter", "see": ["wiki.iron"] },
     { "id": "building.brickworks", "aliases": ["Ziegler"], "see": ["item.stone_brick", "wiki.tools"] }, // 0.45

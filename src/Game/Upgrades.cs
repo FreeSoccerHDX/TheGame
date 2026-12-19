@@ -35,6 +35,7 @@ public static class UpgradeRules
     public static bool CanUpgrade(BuildingDef def) =>
         def != null && !CastleRules.IsCastle(def) /* 0.45: the Burg is big enough */ && ((def.WorkerSlots > 0 && (def.Defense == null || DefenseRules.IsTower(def)) && !(def.StepHeight > 0) && def.Role == null) // 0.31: watchtowers too
             || GeneratorRules.UpgradesEfficiency(def) // 0.32: the Holzgenerator (more kW, longer burn per log)
+            || DroneRules.IsPort(def) // 0.46: more drones, more range
             || PortalRules.IsPortal(def) // 0.42: a portal's range
             || HousingRules.HasLevels(def)); // 0.45: Hütte → Haus → Großes Haus
 
@@ -123,6 +124,7 @@ public static class UpgradeRules
         var next = new Building { Def = b.Def, Tier = Tier(b) + 1 };
         if (HousingRules.HasLevels(def)) return HousingRules.EffectText(b, next, def); // 0.45
         if (PortalRules.IsPortal(def)) return PortalRules.UpgradeEffect; // 0.42: only the range grows
+        if (DroneRules.IsPort(def)) return $"Drohnen {DroneRules.Drones(b)} → {DroneRules.Drones(next)} · Reichweite {DroneRules.Range(b):0} m → {DroneRules.Range(next):0} m"; // 0.46
         string text = GeneratorRules.UpgradesEfficiency(def) ? GeneratorRules.EffectText(b, def, next) // 0.33: steam engine too
             : def.WorkerSlots > 0 ? $"{(DefenseRules.IsTower(def) ? "Schützen" : "Arbeiter")} {WorkerSlots(b, def)} → {WorkerSlots(next, def)}" : GeneratorRules.EffectText(b, def, next); // 0.31: tower archers; 0.32: generator
         if (def.StorageSlots > 0) text += $" · Lagerplätze {StorageSlots(b, def)} → {StorageSlots(next, def)}";
