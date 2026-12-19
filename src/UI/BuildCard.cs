@@ -33,10 +33,10 @@ public partial class BuildCard : Button
         TooltipText = BaseTooltip(def);
         ApplyStyle(this, false);
 
-        var margin = CraftingStyle.Quiet(UiTheme.Margin(6, 5, 6, 5));
+        var margin = CraftingStyle.Quiet(UiTheme.Margin(6, 5, 2, 5));
         margin.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(margin);
-        var row = CraftingStyle.Quiet(UiTheme.HBox(6));
+        var row = CraftingStyle.Quiet(UiTheme.HBox(4));
         margin.AddChild(row);
 
         var back = new Panel { CustomMinimumSize = new Vector2(IconSize, IconSize), MouseFilter = MouseFilterEnum.Ignore };
@@ -72,7 +72,7 @@ public partial class BuildCard : Button
         Refresh(null);
     }
 
-    /// <summary>0.15: "Spieler" / "Dorf" in the bottom right corner (player or village building), empty for the rest.</summary>
+    /// <summary>0.15: "Spieler" / "Dorf" in the bottom left corner (player or village building), empty for the rest.</summary>
     public string RoleBadge { get; private set; } = "";
 
     /// <summary>0.42: name and one short sentence (BuildMenuTexts); "Spieler"/"Dorf" is the badge on the card.</summary>
@@ -87,10 +87,10 @@ public partial class BuildCard : Button
         var badge = new PanelContainer { Name = "Role", MouseFilter = MouseFilterEnum.Ignore };
         badge.AddThemeStyleboxOverride("panel", UiTheme.Box(color with { A = 0.16f }, 4, color with { A = 0.55f }, 1, 4, 0));
         badge.AddChild(CraftingStyle.Text(RoleBadge, 10, color, bold: true));
-        badge.SetAnchorsPreset(LayoutPreset.BottomRight);
-        badge.GrowHorizontal = GrowDirection.Begin;
+        badge.SetAnchorsPreset(LayoutPreset.BottomLeft); // 0.46: under the icon, off the third cost line
+        badge.GrowHorizontal = GrowDirection.End;
         badge.GrowVertical = GrowDirection.Begin;
-        badge.OffsetRight = -4;
+        badge.OffsetLeft = 5;
         badge.OffsetBottom = -4;
         AddChild(badge);
     }
@@ -105,7 +105,9 @@ public partial class BuildCard : Button
         // 0.36: the cost as a small table (name | amount), green when there, red "have/need" when missing.
         var rows = TableRules.CostRows(Def.Cost, inv == null ? null : item => BuildRules.Have(item, inv, stock));
         bool all = TableRules.AllThere(rows);
-        _cost.AddChild(UiTables.Table(rows, 11));
+        var table = UiTables.Table(rows, rows.Exists(r => r.Value.Length > 5) ? 9 : 11);
+        table.AddThemeConstantOverride("h_separation", 3); // 0.46: and the smaller type: "Steinziegel 60/140" stays on the card
+        _cost.AddChild(table);
         _costTip = rows.Count > 0 ? "\nKosten:\n" + UiTables.Rich(rows) : "";
         TooltipText = BaseTooltip(Def) + _costTip;
         Modulate = all || inv == null ? Colors.White : new Color(1, 1, 1, 0.85f);

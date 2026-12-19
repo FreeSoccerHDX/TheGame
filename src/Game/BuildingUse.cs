@@ -74,7 +74,7 @@ public static class BuildingUseRules
         if (MachineRules.IsMachine(def)) return BuildingUse.Machine;
         if (StationCraftRules.IsCraftStation(def)) return BuildingUse.Station;
         if (TechRules.IsResearchBuilding(def.Id)) return BuildingUse.Research; // 0.15: school, barracks, laboratory
-        if (def.PowerRange > 0 || def.PowerUse > 0 || def.PowerOutput > 0) return BuildingUse.Power; // 0.16: network window
+        if (!SleepRules.IsHouse(def) /* 0.46: a house on the net keeps its house window */ && (def.PowerRange > 0 || def.PowerUse > 0 || def.PowerOutput > 0)) return BuildingUse.Power; // 0.16: network window
         if (MilitaryRules.TrainsTroops(def)) return BuildingUse.Troops; // 0.30 military: Schießstand
         return BuildingUse.None;
     }

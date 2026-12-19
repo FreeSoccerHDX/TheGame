@@ -8,7 +8,7 @@ namespace Gnomeworks.Net;
 // the workplace tick left him Idle at work – no grain at the mill, the field grows) or resting because the store is
 // full counts the game hours he waits (JobState.WaitSince, from the world clock: a frozen clock never sends anybody
 // home). At night after SleepRules.NightWaitHours, by day after SleepRules.WaitHours he gets the nearest house of his
-// team with a free place (Unit.Home), walks there (HomeStep, also in the coarse far simulation) and goes inside
+// team with a free place within SleepRules.HomeReach (0.46; Unit.Home), walks there (HomeStep, also in the coarse far simulation) and goes inside
 // (UnitActivity.Inside: hidden like a miner). Asleep he only compares a timer (SleepInsideStep, every
 // SleepRules.CheckSeconds of play time): at night he stays; by day he wakes when his work can go on (WorkReady) or,
 // where that can not be told, after SleepRules.NapHours. Waking puts him out at the door; his order and workplace stay,
@@ -23,12 +23,12 @@ public sealed partial class GameAuthority
     public int SleepsStarted { get; private set; }
     public int SleepsEnded { get; private set; }
 
-    readonly Dictionary<long, int> _homeLoad = new();
+    readonly Dictionary<long, HomeEntry> _homes = new(); // by building id
+    readonly Dictionary<int, List<HomeEntry>> _homesOf = new(); // by team
     readonly Dictionary<long, (double Since, double Next)> _sleepers = new();
-    readonly List<Building> _houses = new();
-    UnitStore _homeLoadFor;
-    double _homeLoadAt = double.NegativeInfinity, _housesAt = double.NegativeInfinity;
-    int _housesCount = -1;
+    UnitStore _homesFor;
+    double _homesAt = double.NegativeInfinity;
+    int _homesCount = -1;
 
     /// <summary>Game hours now (null without a world clock: nobody sleeps then).</summary>
     double? SleepHours => Clock?.TotalHours;
@@ -73,7 +73,7 @@ public sealed partial class GameAuthority
         if (SleepRules.MaySleep(u, def)) GoHome(u);
     }
 
-    /// <summary>Gives the worker the nearest house of his team with a free place and sends him there; false = none.</summary>
+    /// <summary>Gives the worker the nearest house of his team with a free place (within <see cref="HomeReach"/>) and sends him there; false = none.</summary>
     public bool GoHome(Unit u)
     {
         if (u == null || u.Home != 0 || Units.Get(u.Id) != u) return false;
@@ -84,49 +84,83 @@ public sealed partial class GameAuthority
         st.HasMove = false;
         st.WaitSince = double.NaN;
         StopWalking(Brain(u));
-        _homeLoad[house.Id] = _homeLoad.GetValueOrDefault(house.Id) + 1;
+        AddHomeLoad(house.Id, 1);
         Mark(u, () => u.Home = house.Id);
         return true;
     }
 
+    /// <summary>0.46: a house as a bed: beds at its level, who has one, where it stands (kept between two refreshes).</summary>
+    sealed class HomeEntry
+    {
+        public Building House;
+        public BuildingDef Def;
+        public Footprint Area;
+        public int Tier, Places, Load;
+        public double Half;
+    }
+
+    /// <summary>
+    /// The nearest finished house of the worker's team with a free bed, at most SleepRules.HomeReach away (0.46; before he
+    /// walked any distance); null = none, he rests where he is. Runs once per worker at dusk: a full house or one
+    /// farther than the best costs two compares, nothing is looked up for it.
+    /// </summary>
     Building FindHome(Unit u)
     {
         RefreshHomes();
+        if (!_homesOf.TryGetValue(u.Team, out var homes)) return null;
         Building best = null;
-        double bestD = double.MaxValue;
-        foreach (var h in _houses)
+        double bestD = HomeReach;
+        foreach (var h in homes)
         {
-            if (VillageRules.TeamOf(h) != u.Team || h.Construction != null || Buildings.Get(h.Id) != h) continue;
-            if (_homeLoad.GetValueOrDefault(h.Id) >= SleepRules.Places(h, BuildingDatabase.Get(h.Def))) continue;
-            double d = h.GetFootprint().DistanceTo(u.X, u.Z);
-            if (d < bestD)
+            if (h.Load >= h.Places)
             {
-                bestD = d;
-                best = h;
+                if (h.House.Tier == h.Tier) continue;
+                (h.Tier, h.Places) = (h.House.Tier, SleepRules.Places(h.House, h.Def)); // upgraded since the refresh
+                if (h.Load >= h.Places) continue;
             }
+            if (Math.Abs(h.Area.CenterX - u.X) - h.Half > bestD || Math.Abs(h.Area.CenterZ - u.Z) - h.Half > bestD) continue;
+            double d = h.Area.DistanceTo(u.X, u.Z);
+            if (d > bestD || (best != null && d >= bestD)) continue;
+            var b = h.House;
+            if (b.Tier < h.Tier && h.Load >= SleepRules.Places(b, h.Def)) continue; // lost a level since the refresh
+            if (b.Construction != null || VillageRules.TeamOf(b) != u.Team || Buildings.Get(b.Id) != b) continue;
+            bestD = d;
+            best = b;
         }
         return best;
     }
 
-    /// <summary>The house list (every few seconds or when buildings came or went) and the loads (rebuilt from Unit.Home now and then).</summary>
+    /// <summary>0.46: farthest house a worker goes to (SleepRules.HomeReach with this world's day length).</summary>
+    public double HomeReach => SleepRules.HomeReach(Clock?.DayMinutes ?? WorldClock.DefaultDayMinutes);
+
+    /// <summary>Somebody got (+1) or left (-1) a bed in the house.</summary>
+    void AddHomeLoad(long house, int n)
+    {
+        if (_homes.TryGetValue(house, out var h)) h.Load = Math.Max(0, h.Load + n);
+    }
+
+    /// <summary>The houses per team with their loads (from Unit.Home), every few seconds or when buildings came or went.</summary>
     void RefreshHomes()
     {
-        if (Buildings.All.Count != _housesCount || JobTime - _housesAt > 5 || JobTime < _housesAt)
+        if (ReferenceEquals(_homesFor, Units) && Buildings.All.Count == _homesCount && JobTime - _homesAt <= 5 && JobTime >= _homesAt) return;
+        _homes.Clear();
+        foreach (var list in _homesOf.Values) list.Clear();
+        foreach (var b in Buildings.All)
         {
-            _houses.Clear();
-            foreach (var b in Buildings.All)
-                if (SleepRules.IsHouse(BuildingDatabase.Get(b.Def))) _houses.Add(b);
-            _housesCount = Buildings.All.Count;
-            _housesAt = JobTime;
+            var def = BuildingDatabase.Get(b.Def);
+            if (!SleepRules.IsHouse(def)) continue;
+            var f = b.GetFootprint(def);
+            var h = new HomeEntry { House = b, Def = def, Area = f, Half = Math.Max(f.W, f.D), Tier = b.Tier, Places = SleepRules.Places(b, def) };
+            _homes[b.Id] = h;
+            int team = VillageRules.TeamOf(b);
+            if (!_homesOf.TryGetValue(team, out var list)) _homesOf[team] = list = new List<HomeEntry>();
+            list.Add(h);
         }
-        if (!ReferenceEquals(_homeLoadFor, Units) || JobTime - _homeLoadAt > 10 || JobTime < _homeLoadAt)
-        {
-            _homeLoad.Clear();
-            foreach (var x in Units.All)
-                if (x.Home != 0) _homeLoad[x.Home] = _homeLoad.GetValueOrDefault(x.Home) + 1;
-            _homeLoadFor = Units;
-            _homeLoadAt = JobTime;
-        }
+        foreach (var x in Units.All)
+            if (x.Home != 0) AddHomeLoad(x.Home, 1);
+        _homesFor = Units;
+        _homesCount = Buildings.All.Count;
+        _homesAt = JobTime;
     }
 
     /// <summary>StepUnits: a worker on the way home (any simulation level); goes inside at the door.</summary>
@@ -209,7 +243,7 @@ public sealed partial class GameAuthority
             if (u.Activity == UnitActivity.Inside) u.Activity = UnitActivity.Idle;
         });
         _sleepers.Remove(u.Id);
-        if (_homeLoad.TryGetValue(home, out int n)) _homeLoad[home] = Math.Max(0, n - 1);
+        AddHomeLoad(home, -1);
         var st = JobOf(u);
         st.WaitSince = double.NaN;
         if (wasIn)
