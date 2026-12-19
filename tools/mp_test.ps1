@@ -140,7 +140,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'heroattack44' = @('heroattack44')
-    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46') }
+    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -2937,6 +2937,37 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'leader45') {
     Test-Errors 'leader45' @('l5a', 'l5b')
 }
 
+# ---------------------------------------------------------------- 0.46 the wonder
+
+# Hanna builds the Weltenuhr section by section; Gustl (clan "Nachbarn") hears of its beginning and end, sees it grow and
+# the celebration; Mia joins Hanna's clan afterwards and opens the statistics (GameAuthority.Wonder46.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'wonder46') {
+    $w6port = Get-FreeUdpPort
+    $setW6A = Write-Settings 'w6a' 'Hanna' 'a0000000000000000000000000004646'
+    $setW6B = Write-Settings 'w6b' 'Gustl' 'b0000000000000000000000000004646'
+    $setW6C = Write-Settings 'w6c' 'Mia' 'c0000000000000000000000000004646'
+    Start-Game 'w6a' @("--host=$w6port", '--bind=127.0.0.1', '--world=Wunder46', '--seed=4646', '--mp-test=w6a', '--mp-time=300',
+        "--saves=$RunDir\w6a_saves", "--settings=$setW6A") | Out-Null
+    $w6Open = Wait-Line 'w6a' '^\[mp\] host open' 120
+    Add-Result 'wonder46' 'Hanna opens her world' ([bool]("$w6Open" -match ': True')) "$w6Open"
+    if ($w6Open -match ': True') {
+        Start-Game 'w6b' @("--join=127.0.0.1:$w6port", '--name=Gustl', '--mp-test=w6b', '--mp-time=240', "--saves=$RunDir\w6b_saves", "--settings=$setW6B") | Out-Null
+        Wait-Line 'w6a' '^\[mp\] wonder46: host: ' 200 | Out-Null
+        Start-Game 'w6c' @("--join=127.0.0.1:$w6port", '--name=Mia', '--mp-test=w6c', '--mp-time=120', "--saves=$RunDir\w6c_saves", "--settings=$setW6C") | Out-Null
+        Wait-Exit 'w6b' 260 | Out-Null
+        Wait-Exit 'w6c' 160 | Out-Null
+        Wait-Exit 'w6a' 120 | Out-Null
+        foreach ($c in @(
+            @('w6a', '^\[mp\] wonder46: host: ', 'all sections, then the closing window'),
+            @('w6b', '^\[mp\] wonder46: guest: ', 'another clan hears of beginning and end, sees every section and the celebration'),
+            @('w6c', '^\[mp\] wonder46: late: ', 'a clan mate who joins later sees it finished and opens the statistics'))) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'wonder46' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+    }
+    Test-Errors 'wonder46' @('w6a', 'w6b', 'w6c')
+}
+
 # ---------------------------------------------------------------- 0.45 Katapult and Burg
 
 # Hanna hosts, Gustl joins and founds "Burgfeind". Her Katapult throws at his tower: nothing in peace, at war he sees the
@@ -2962,6 +2993,32 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'castle45') {
         }
     }
     Test-Errors 'castle45' @('c5a', 'c5b')
+}
+
+# ---------------------------------------------------------------- 0.46 late military
+
+# Hanna hosts, Gustl joins and founds "Blitzfeind". Her Teslaturm and Kanonenturm leave his drone alone in peace; at war he
+# sees flash and ball and his drone falls (GameAuthority.LateMilitary46.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'military46') {
+    $m6port = Get-FreeUdpPort
+    $setM6A = Write-Settings 'm6a' 'Hanna' 'a0000000000000000000000000004646'
+    $setM6B = Write-Settings 'm6b' 'Gustl' 'b0000000000000000000000000004646'
+    Start-Game 'm6a' @("--host=$m6port", '--bind=127.0.0.1', '--world=Militaer46', '--seed=4545', '--mp-test=m6a', '--mp-time=300',
+        "--saves=$RunDir\m6a_saves", "--settings=$setM6A") | Out-Null
+    $m6Open = Wait-Line 'm6a' '^\[mp\] host open' 120
+    Add-Result 'military46' 'Hanna opens her world' ([bool]("$m6Open" -match ': True')) "$m6Open"
+    if ($m6Open -match ': True') {
+        Start-Game 'm6b' @("--join=127.0.0.1:$m6port", '--name=Gustl', '--mp-test=m6b', '--mp-time=280', "--saves=$RunDir\m6b_saves", "--settings=$setM6B") | Out-Null
+        Wait-Exit 'm6b' 380 | Out-Null
+        Wait-Exit 'm6a' 200 | Out-Null
+        foreach ($c in @(
+            @('m6a', '^\[mp\] military46: host: guest clan ', 'her towers shoot his drone only at war'),
+            @('m6b', '^\[mp\] military46: guest: own clan ', 'the second player sees drone, flash, glow and ball'))) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'military46' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+    }
+    Test-Errors 'military46' @('m6a', 'm6b')
 }
 
 # ---------------------------------------------------------------- 0.46 Bohrturm

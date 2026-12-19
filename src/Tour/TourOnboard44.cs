@@ -60,7 +60,7 @@ public partial class Main
             await Wait(0.6);
             bool stays = (ui.TaskLines.FirstOrDefault() ?? "").StartsWith("[x]");
             bool tasksOk = listShown && first0 == "[ ] Holz sammeln 0/20" && first1 == "[x] Holz sammeln" && saved1 && stays
-                && ui.TasksTitle.Contains($"Aufgaben {_tasks44.Done.Count}/{OnboardDatabase.Tasks.Count}");
+                && ui.TasksTitle.Contains($"Aufgaben {_tasks44.Done.Count}/{OnboardRules.Visible(OnboardDatabase.Tasks, _session.Tech?.Of(VillageRules.LocalTeam)).Count}");
 
             // 1b) The warning column (agent D, also top left) starts below the open list, moves up when it folds.
             var column = Warnings;

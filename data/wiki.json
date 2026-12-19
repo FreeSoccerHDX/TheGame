@@ -131,6 +131,14 @@
       "text": "Entf öffnet das Abreißen-Werkzeug. Abreißen dauert eine Weile und gibt Material zurück. Bäume und Felsen kannst du einzeln oder mit einem Rahmen zum Räumen markieren.",
     },
     {
+      "id": "wiki.wonder",
+      "title": "Wunder",
+      "category": "zusammenspiel",
+      "aliases": ["Wunders", "Endziel"],
+      "text": "Das große Ziel der Gnomen-Hochtechnik ist die **Weltenuhr**. Jeder Clan kann eine bauen.\n\n**Fünf Abschnitte:** Das Fundament setzt du wie jedes Gebäude. Jeden weiteren Abschnitt beginnst du im Fenster der Weltenuhr, sobald das Material im Dorflager liegt. Er braucht bis zu 1500 Stück einer Ware: Baue genug Lager und baue sie aus.\n\n**Angriffe:** Niedergekämpft verliert sie höchstens einen Abschnitt. Repariert sie, dann geht es weiter.\n\n**Vollendet:** Betriebe und Forschung laufen dauerhaft 5 % schneller, und du kannst normal weiterspielen. Die Zahlen eures Dorfes stehen im Fenster der Weltenuhr.",
+      "see": ["building.wonder", "building.storehouse", "wiki.ages"],
+    },
+    {
       "id": "wiki.map",
       "title": "Karte und Minikarte",
       "category": "steuerung",
@@ -187,7 +195,7 @@
       "title": "Strom",
       "category": "zusammenspiel",
       "aliases": ["Stromnetz"],
-      "text": "Ab der Gildenzeit mit Wasserrad und Strommast; Holzgenerator, Dampfmaschine und Lampe kommen in der Dampfzeit, das Kraftwerk (250 kW) in der Elektrozeit. Strommasten verbinden alles im Umkreis von 8 m von selbst, Hochspannungsmasten überbrücken 20 m.\n\nMühle und Sägewerk arbeiten mit Strom doppelt so schnell. Späte Gebäude wie die Fabrik brauchen Strom: Ohne ihn stehen sie still, ein rotes Zeichen mit Blitz schwebt darüber.\n\nReicht der Strom nicht, werden zuerst diese Gebäude versorgt – immer ganz oder gar nicht, hohe Gebäude-Priorität zuerst. Was übrig bleibt, teilen sich Mühle, Sägewerk und Lampen. Die Übersicht steht im Dorfzentrum unter „Strom“.",
+      "text": "Ab der Gildenzeit mit Wasserrad und Strommast; Holzgenerator, Dampfmaschine und Lampe kommen in der Dampfzeit, das Kraftwerk (250 kW) in der Elektrozeit. Nachts laufen beide Kessel mit ihrem Vorrat weiter. Strommasten verbinden alles im Umkreis von 8 m von selbst, Hochspannungsmasten überbrücken 20 m.\n\nMühle und Sägewerk arbeiten mit Strom doppelt so schnell. Späte Gebäude wie die Fabrik brauchen Strom: Ohne ihn stehen sie still, ein rotes Blitzzeichen schwebt darüber.\n\nReicht der Strom nicht, werden zuerst diese Gebäude versorgt – ganz oder gar nicht, hohe Priorität zuerst. Was übrig bleibt, teilen sich Mühle, Sägewerk und Lampen. Die Übersicht steht im Dorfzentrum unter „Strom“.",
       "see": ["building.power_pole", "building.steam_engine", "building.power_plant", "building.water_wheel"],
     },
     // ---------------------------------------------------------------- Arbeiter
@@ -266,16 +274,16 @@
       "id": "wiki.raids",
       "title": "Überfälle",
       "category": "kampf",
-      "aliases": ["Überfall", "Raubzug"],
-      "text": "Überfälle wachsen mit deinen Arbeitern, Gebäuden und deiner Verteidigung und werden eine Minute vorher angekündigt. Zerstörte Gebäude werden zur Ruine (Wiederaufbau zum halben Preis); das Dorfzentrum ist geschützt.",
+      "aliases": ["Überfall", "Raubzug", "Panzerbandit", "Räuberdrohne"],
+      "text": "Überfälle wachsen mit deinen Arbeitern, Gebäuden und deiner Verteidigung und werden eine Minute vorher angekündigt. Ab der Mechanik kommen schwer gepanzerte **Panzerbanditen** mit (Armbrüste, Kanonen und Blitze helfen), in der Gnomen-Hochtechnik auch **Räuberdrohnen**, die über Mauern fliegen und nur von Schützen und Türmen getroffen werden. Zerstörte Gebäude werden zur Ruine (Wiederaufbau zum halben Preis); das Dorfzentrum ist geschützt.",
       "see": ["wiki.defense", "wiki.soldiers"],
     },
     {
       "id": "wiki.defense",
       "title": "Verteidigung",
       "category": "kampf",
-      "aliases": ["Alarm"],
-      "text": "Palisaden und Steinmauern hält Gegner auf, Tore lassen nur deine Leute durch. Wachtürme, Steintürme und die Burg schießen mit Bogen- oder Armbrustschützen.\n\n**Alarm** im Dorfzentrum schickt alle Arbeiter hinein, nochmal = Entwarnung. Arbeiter und Held reparieren beschädigte Gebäude.",
+      "aliases": ["Alarm", "Kanonenturm", "Teslaturm"],
+      "text": "Palisaden und Steinmauern hält Gegner auf, Tore lassen nur deine Leute durch. Wachtürme, Steintürme und die Burg schießen mit Bogen- oder Armbrustschützen.\n\n- **Kanonenturm** (Dampfzeit): schießt langsam, trifft sehr hart und streift alle neben dem Einschlag. Unter 4 m trifft er nicht; zwei Schützen bedienen ihn.\n- **Teslaturm** (Elektrozeit): braucht keine Besatzung, aber 30 kW Strom. Sein Blitz springt auf bis zu drei weitere Gegner über. Ohne Strom schießt er nicht.\n\nGegen beide hilft keine Rüstung.\n\n**Alarm** im Dorfzentrum schickt alle Arbeiter hinein, nochmal = Entwarnung. Arbeiter und Held reparieren beschädigte Gebäude.",
       "see": ["building.palisade", "building.stone_wall", "building.watchtower"],
     },
     {
@@ -290,8 +298,8 @@
       "id": "wiki.siege",
       "title": "Ritter und Belagerung",
       "category": "kampf",
-      "aliases": ["Katapult", "Ritter", "Armbrustschütze", "Belagerung"],
-      "text": "- **Armbrustschütze** (Eisenzeit): schießt langsam, seine Bolzen durchschlagen Rüstung.\n- **Ritter** (Ritterzeit, aus der Burg): zäh und teuer, schwach gegen Armbrüste.\n- **Katapult** (Ritterzeit, Kaserne): wirft Steine bis 36 m, unter 9 m nicht. Rechtsklick auf ein feindliches Gebäude oder Lager. Steht eine feindliche Mauer davor, trifft der Stein zuerst die Mauer; über eigene Mauern wirft es nicht.\n\nSchütze Katapulte mit Speerträgern: gegen einzelne Gegner sind sie schwach, Klingen zerstören sie schnell.",
+      "aliases": ["Katapult", "Ritter", "Armbrustschütze", "Belagerung", "Kampfdrohne"],
+      "text": "- **Armbrustschütze** (Eisenzeit): schießt langsam, seine Bolzen durchschlagen Rüstung.\n- **Ritter** (Ritterzeit, aus der Burg): zäh und teuer, schwach gegen Armbrüste.\n- **Katapult** (Ritterzeit, Kaserne): wirft Steine bis 36 m, unter 9 m nicht. Rechtsklick auf ein feindliches Gebäude oder Lager. Steht eine feindliche Mauer davor, trifft der Stein zuerst die Mauer; über eigene Mauern wirft es nicht.\n- **Kampfdrohne** (Gnomen-Hochtechnik, Schießstand): fliegt über Mauern und Wasser. Klingen erreichen sie nicht, Schützen und Türme schon.\n\nSchütze Katapulte mit Speerträgern: gegen einzelne Gegner sind sie schwach, Klingen zerstören sie schnell.",
       "see": ["wiki.soldiers", "building.castle"],
     },
     {
@@ -387,6 +395,7 @@
     { "id": "building.field", "aliases": ["Felder"], "see": ["wiki.bread"] },
     { "id": "building.power_pole", "aliases": ["Strommasten"], "see": ["wiki.power"] },
     { "id": "building.portal", "see": ["wiki.portals"] },
+    { "id": "building.wonder", "aliases": ["Weltenuhren"], "see": ["wiki.wonder"] }, // 0.46
     { "id": "building.town_center", "see": ["wiki.workers", "wiki.ages", "wiki.jobs"] },
   ],
 }

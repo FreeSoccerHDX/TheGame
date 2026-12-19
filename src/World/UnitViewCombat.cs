@@ -84,10 +84,21 @@ public partial class UnitView
         m.Visible = true;
         m.Position = s.Pos;
         m.Rotation = new Vector3(0f, s.Facing, 0f);
+        if (m is CombatDroneModel drone) drone.Roof = RoofBelow(u.X, u.Z); // 0.46
         TroopModels.Update(m, u, _selected.Contains(u.Id), dt, (float)_time); // 0.33: team colour, selection, own troops' swings
         m.Animate(dt, s.Speed, u.Activity == UnitActivity.Work, EnemyDatabase.Get(u.Kind)?.AttackSeconds ?? MilitaryRules.Get(u.Kind)?.AttackSeconds ?? 1.3f);
         if (u.Kind == CaveDatabase.Data.Boss?.Kind) BossSteps(m); // 0.40 (UnitViewSteps40.cs)
         _enemiesThisFrame++;
+    }
+
+    /// <summary>0.46: height of the tallest building right below a flying unit (0 = open ground).</summary>
+    float RoofBelow(double x, double z)
+    {
+        float top = 0f;
+        if (_view.Session?.Buildings is { } store)
+            foreach (var b in store.Near(x, z, 2))
+                if (b.Level == 0 && b.Construction == null && BuildingDatabase.Get(b.Def) is { } def && b.GetFootprint(def).DistanceTo(x, z) < 1.2) top = Mathf.Max(top, def.Height);
+        return top;
     }
 
     void HideEnemy(long id)

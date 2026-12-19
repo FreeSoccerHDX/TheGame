@@ -203,11 +203,14 @@ public partial class BuildingView
         {
             case ArrowEvent a:
                 ArrowsSeen++;
-                ShootArrow(a);
+                if (!ShootBall(a)) ShootArrow(a); // 0.46: the Kanonenturm (BuildingViewLate46.cs)
                 break;
             case TroopArrowEvent ta: // 0.30 military: an archer's arrow (from the archer's hands)
                 ArrowsSeen++;
                 ShootTroopArrow(ta);
+                break;
+            case TeslaFlashEvent flash: // 0.46 Teslaturm (BuildingViewLate46.cs)
+                ShowFlash(flash);
                 break;
             case StoneThrowEvent stone: // 0.45 Katapult (StoneView.cs)
                 ThrowStone(stone);
@@ -232,7 +235,7 @@ public partial class BuildingView
         var def = BuildingDatabase.Get(tower.Building.Def);
         var from = tower.Node.Position + new Vector3(0f, (def?.Height ?? 5f) * 0.64f + 1.0f, 0f);
         double tx = a.ToX, tz = a.ToZ; // 0.36: the aim point (where the target will be when the arrow arrives)
-        var to = new Vector3((float)(tx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, tx, tz), -0.5f) + 0.9f, (float)(tz - _view.OriginZ));
+        var to = new Vector3((float)(tx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, tx, tz), -0.5f) + 0.9f + HoverOf(a.Target), (float)(tz - _view.OriginZ));
         LaunchArrow(from, to);
     }
 
@@ -242,8 +245,9 @@ public partial class BuildingView
         double fx = a.FromX, fz = a.FromZ, tx = a.ToX, tz = a.ToZ;
         if (units?.Get(a.Unit) is { } archer) (fx, fz) = (archer.X, archer.Z);
         // 0.36: the arrow flies to the aim point of the authority (its damage comes when it arrives there).
-        var from = new Vector3((float)(fx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, fx, fz), -0.5f) + 0.75f, (float)(fz - _view.OriginZ));
-        var to = new Vector3((float)(tx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, tx, tz), -0.5f) + 0.7f, (float)(tz - _view.OriginZ));
+        var from = new Vector3((float)(fx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, fx, fz), -0.5f) + 0.75f + HoverOf(a.Unit), (float)(fz - _view.OriginZ));
+        var to = new Vector3((float)(tx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, tx, tz), -0.5f) + 0.7f + HoverOf(a.Target), (float)(tz - _view.OriginZ));
+        if (ShootDart(a.Unit, from, to)) return; // 0.46: a drone (BuildingViewLate46.cs)
         LaunchArrow(from, to);
     }
 
@@ -269,6 +273,7 @@ public partial class BuildingView
     void AnimateArrows(float dt)
     {
         AnimateStones(dt); // 0.45
+        AnimateLate(dt); // 0.46
         for (int i = _arrows.Count - 1; i >= 0; i--)
         {
             var a = _arrows[i];

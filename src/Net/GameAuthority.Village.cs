@@ -57,6 +57,7 @@ public sealed partial class GameAuthority
         if (free != int.MaxValue) count = Math.Min(count, free / Math.Max(1, per));
         if (count <= 0) return 0;
         Village.Add(team, item, count); // 0.15: food stays a real item (the capacity counts it in Nahrung points)
+        Village.TallyOf(team).Goods += count; // 0.46: goods of the clan (Wonder46.cs)
         SyncVillage(team, item);
         return count;
     }
@@ -88,6 +89,8 @@ public sealed partial class GameAuthority
         StepUnitsOutOf(b); // fix 0.37: builders who worked from inside the footprint are not walled in
         Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), 0));
         SyncPopulation(VillageRules.TeamOf(b), force: false);
+        TallyBuilt(b); // 0.46
+        WonderRaised(b); // 0.46: its first section (GameAuthority.Wonder46.cs)
         ScriptBuildingFinished(b); // 0.18 script hook on_building_finished (GameAuthority.Scripts.cs)
         return true;
     }
@@ -109,7 +112,7 @@ public sealed partial class GameAuthority
         IReadOnlyList<Footprint> boxes = def.Mine != null ? MineBodyRules.BoxesOf(b, def, GroundAt) : Array.Empty<Footprint>();
         foreach (var u in Units.All)
         {
-            if (u.Activity == UnitActivity.Inside) continue;
+            if (u.Activity == UnitActivity.Inside || FlightRules.Flies(u)) continue;
             Footprint? hit = foot.Contains(u.X, u.Z) ? foot : null;
             if (hit == null)
                 foreach (var box in boxes)

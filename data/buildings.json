@@ -31,6 +31,7 @@
 //   levels        levels the building may stand on, e.g. [1]; missing = every level of "levels.min..max"
 //   connectsTo    connector only: the level the stairs lead to (default +1)
 //   maxPerClan    0.45: a clan may have at most this many of it (sites count; missing = no limit; the Burg: 1)
+//   wonder        0.46: built in sections (src/Game/Wonder46.cs): {"sections": [{"name", "cost", "seconds"}], "effects"}
 //   buildSeconds  village (0.11): seconds of work a construction site needs (workers or the hero);
 //                 missing = ½ s per cost item, 3..60 s. Placed buildings start as sites and do not work yet.
 //   population    village: population limit the finished building adds (town centre, house)
@@ -41,7 +42,9 @@
 //                 missing = the first age ("Siedlung"); locked buildings are greyed in the build menu
 //   requires      research (0.12): tech ids (data/techs.json) the team must have researched to place it
 //   health        0.14: hit points (missing = 60 + 30 per footprint cell); enemies damage buildings, workers repair
-//   defense       0.14: {"kind": "wall" | "gate" | "tower", "range", "damage", "seconds"} (src/Game/Defense.cs):
+//   defense       0.46, late towers: "shot" ("cannon" | "tesla"; missing = arrows), "minRange", "splash" + "splashRadius" (share of the
+//                 damage round the ball, m), "jumps" + "jumpRange" + "jumpShare" (the flash goes on to so many more enemies)
+//                 0.14: {"kind": "wall" | "gate" | "tower", "range", "damage", "seconds"} (src/Game/Defense.cs):
 //                 walls are placed as a dragged line, a gate replaces wall segments and lets the own side
 //                 through, a tower's worker shoots arrows; walls, gates and towers fall at 0 hit points
 // Root "levels": level range (min, max; special areas may widen it later) and the height of one level
@@ -995,6 +998,56 @@
       "defense": { "kind": "tower", "range": 28, "damage": 12, "seconds": 1.5, "tier": 1 },
       "way": { "kind": "passage" },
     },
+    // 0.46 late towers (src/Game/LateMilitary46.cs, GameAuthority.LateMilitary46.cs). When steel, gears and coils exist they belong into these costs.
+    {
+      "id": "building.cannon_tower",
+      "name": "Kanonenturm",
+      "description": "Eine Kanone auf einem dicken Steinturm: schießt langsam, trifft aber sehr hart und streift alle Gegner neben dem Einschlag. Rüstung hilft dagegen nicht.\nReicht 30 m weit, trifft aber nichts näher als 4 m. Zwei Bogenschützen bedienen sie, Strom braucht sie nicht.",
+      "category": "Verteidigung",
+      "group": "Turm",
+      "age": "age.steam",
+      "requires": [ "tech.cannon_tower" ],
+      "sizeX": 2,
+      "sizeZ": 2,
+      "height": 6.2,
+      "cost": [
+        { "item": "item.stone", "amount": 120 },
+        { "item": "item.planks", "amount": 30 },
+        { "item": "item.stone_brick", "amount": 20 },
+        { "item": "item.iron_bar", "amount": 20 },
+      ],
+      "icon": "cannon_tower.png",
+      "buildSeconds": 60,
+      "health": 1300,
+      "workerSlots": 2,
+      "jobCategory": "build",
+      "defense": { "kind": "tower", "shot": "cannon", "range": 30, "minRange": 4, "damage": 48, "seconds": 12, "splash": 0.45, "splashRadius": 2.4, "tier": 1 },
+      "way": { "kind": "passage" },
+    },
+    {
+      "id": "building.tesla_tower",
+      "name": "Teslaturm",
+      "description": "Seine Spule schleudert einen Blitz, der vom ersten Gegner auf bis zu drei weitere überspringt. Rüstung hilft dagegen nicht.\nReicht 20 m weit und braucht keine Besatzung, aber Strom: 30 kW, sobald Gegner in der Nähe sind. Ohne Strom schießt er nicht.",
+      "category": "Verteidigung",
+      "group": "Turm",
+      "age": "age.electric",
+      "requires": [ "tech.tesla_tower" ],
+      "sizeX": 2,
+      "sizeZ": 2,
+      "height": 7.6,
+      "cost": [
+        { "item": "item.stone", "amount": 80 },
+        { "item": "item.planks", "amount": 20 },
+        { "item": "item.stone_brick", "amount": 30 },
+        { "item": "item.iron_bar", "amount": 30 },
+      ],
+      "icon": "tesla_tower.png",
+      "buildSeconds": 60,
+      "health": 900,
+      "powerUse": 30,
+      "requiresPower": true,
+      "defense": { "kind": "tower", "shot": "tesla", "range": 20, "damage": 26, "seconds": 2.5, "jumps": 3, "jumpRange": 6, "jumpShare": 0.7, "tier": 1 },
+    },
     // 0.45: the Burg (src/Game/Siege45.cs): a tower with many archers that trains knights; one per clan, leaves a ruin.
     {
       "id": "building.castle",
@@ -1041,7 +1094,7 @@
     {
       "id": "building.archery_range",
       "name": "Schießstand",
-      "description": "Bildet Bogenschützen und ab der Eisenzeit Armbrustschützen aus, die Gegner aus der Ferne beschießen.",
+      "description": "Bildet Bogenschützen und ab der Eisenzeit Armbrustschützen aus, die Gegner aus der Ferne beschießen. Mit Gnomen-Hochtechnik baut er auch Kampfdrohnen.",
       "category": "Verteidigung",
       "age": "age.village",
       "sizeX": 6,
@@ -1170,7 +1223,7 @@
     {
       "id": "building.steam_engine",
       "name": "Dampfmaschine",
-      "description": "Ein Kessel mit Schwungrad. Ein Heizer verfeuert Kohle, Holzkohle, Holz oder Äste aus dem Dorflager (1 Holz je 30 s, 1 Kohle je 112 s, nur solange Strom gebraucht wird) und liefert 50 kW an alle Strommasten in der Nähe. Ausbau: 70 / 90 kW und längere Brenndauer.",
+      "description": "Ein Kessel mit Schwungrad. Ein Heizer verfeuert Kohle, Holzkohle, Holz oder Äste aus dem Dorflager (1 Holz je 30 s, 1 Kohle je 112 s, nur solange Strom gebraucht wird) und liefert 50 kW an alle Strommasten in der Nähe. Nachts läuft sie mit dem Brennstoff im Bunker weiter. Ausbau: 70 / 90 kW und längere Brenndauer.",
       "category": "Energie",
       "group": "Stromerzeuger",
       "age": "age.steam",
@@ -1191,10 +1244,10 @@
       "jobCategory": "craft",
       "powerOutput": 50,
       "inputs": [
-        { "item": "item.coal", "amount": 10 },
-        { "item": "item.charcoal", "amount": 10 },
-        { "item": "item.wood", "amount": 10 },
-        { "item": "item.sticks", "amount": 20 },
+        { "item": "item.coal", "amount": 10 }, // 0.46: enough for a night (SmeltRules.BoilerFuelAhead)
+        { "item": "item.charcoal", "amount": 15 },
+        { "item": "item.wood", "amount": 30 },
+        { "item": "item.sticks", "amount": 60 },
       ],
     },
     // 0.46 (package B): the Kraftwerk, rules like the steam engine (PowerRules.IsBoiler, GameAuthority.Power46.cs).
@@ -1644,6 +1697,55 @@
       "icon": "portal.png",
       "buildSeconds": 35,
       "health": 400,
+    },
+    // 0.46 the wonder (src/Game/Wonder46.cs), the goal of the last age: "cost" and "buildSeconds" are section 1, the others
+    // are paid and built one after the other at the wonder itself. Each item of a section must fit into the stockpile.
+    // Later (package A): gears in section 2, steel in sections 3 and 4, glow coils in section 5 instead of most iron bars.
+    {
+      "id": "building.wonder",
+      "name": "Weltenuhr",
+      "description": "Das Wunder eures Clans: eine himmelhohe Uhr aus Messing und Stein, die den Lauf der Welt zeigt. Sie entsteht in fünf Abschnitten; jeder braucht viel Material aus dem Dorflager und viele Arbeiter.\nJeder Clan kann nur ein Wunder bauen. Gegner können es niederkämpfen, dabei geht höchstens ein Abschnitt verloren. Vollendet macht es das ganze Dorf etwas schneller.",
+      "category": "Dorf",
+      "age": "age.gnometech",
+      "requires": [ "tech.wonder" ],
+      "sizeX": 8,
+      "sizeZ": 8,
+      "height": 15.0,
+      "cost": [
+        { "item": "item.stone", "amount": 1500 },
+        { "item": "item.stone_brick", "amount": 300 },
+        { "item": "item.planks", "amount": 400 },
+      ],
+      "icon": "wonder.png",
+      "buildSeconds": 900,
+      "health": 8000,
+      "maxPerClan": 1,
+      "wonder": {
+        "effects": [ { "modifier": "production.speed", "value": 5 }, { "modifier": "research.speed", "value": 5 } ],
+        "sections": [
+          { "name": "Fundament" },
+          { "name": "Räderwerk", "seconds": 1800, "cost": [
+            { "item": "item.stone_brick", "amount": 500 },
+            { "item": "item.planks", "amount": 800 },
+            { "item": "item.iron_bar", "amount": 400 },
+          ] },
+          { "name": "Uhrturm", "seconds": 2400, "cost": [
+            { "item": "item.stone_brick", "amount": 1200 },
+            { "item": "item.planks", "amount": 800 },
+            { "item": "item.iron_bar", "amount": 300 },
+          ] },
+          { "name": "Himmelsringe", "seconds": 3000, "cost": [
+            { "item": "item.stone_brick", "amount": 600 },
+            { "item": "item.planks", "amount": 1000 },
+            { "item": "item.iron_bar", "amount": 700 },
+          ] },
+          { "name": "Leuchtender Kern", "seconds": 3600, "cost": [
+            { "item": "item.stone_brick", "amount": 900 },
+            { "item": "item.planks", "amount": 1200 },
+            { "item": "item.iron_bar", "amount": 900 },
+          ] },
+        ],
+      },
     },
     // 0.40 harbour and piers (src/Game/Ships.cs, src/Game/Piers.cs); the ships themselves: src/Game/Boats.cs.
     {

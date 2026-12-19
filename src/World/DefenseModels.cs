@@ -41,6 +41,8 @@ public static partial class DefenseModels
         DefenseRules.StoneGate or "stone_gate" => Baked("stone_gate", StoneGate(WayRules.Deck(def)), "DoorL", "DoorR"),
         DefenseRules.StoneTower or "stone_tower" => Baked($"stone_tower:{def?.Height ?? 7.2f}", StoneTower(def?.Height ?? 7.2f), "Guard"),
         CastleRules.Castle or "castle" => Baked($"castle:{def?.Height ?? 10f}", Castle(def?.Height ?? 10f), "Guard"), // 0.45 (CastleModel.cs)
+        LateTowerRules.CannonTower or "cannon_tower" => CannonTower(), // 0.46 (LateTowerModels46.cs)
+        LateTowerRules.TeslaTower or "tesla_tower" => Baked("tesla_tower", TeslaTower(), "Coil"),
         DefenseRules.Gate or "gate" => Baked("gate", Gate(), "DoorL", "DoorR"),
         DefenseRules.Watchtower or "watchtower" => Baked($"tower:{def?.Height ?? 5.4f}", Watchtower(def?.Height ?? 5.4f), "Guard"),
         _ => null,

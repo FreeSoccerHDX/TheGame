@@ -24,6 +24,8 @@ public static class UpgradeRules
     public const int SlotsPerLevel = 2;
     /// <summary>Builders that may work on one upgrade at once.</summary>
     public const int Builders = 2;
+    /// <summary>0.46: builders at one upgrade of this type (the wonder takes more).</summary>
+    public static int BuildersOf(BuildingDef def) => WonderRules.Is(def) ? WonderRules.Builders : Builders;
 
     public const string TextMaxLevel = "Höchste Stufe erreicht";
     public const string TextRunning = "Wird schon ausgebaut";
@@ -33,13 +35,14 @@ public static class UpgradeRules
 
     /// <summary>A single work building (workers employed there; no wall, tower, field or pasture).</summary>
     public static bool CanUpgrade(BuildingDef def) =>
-        def != null && !CastleRules.IsCastle(def) /* 0.45: the Burg is big enough */ && ((def.WorkerSlots > 0 && (def.Defense == null || DefenseRules.IsTower(def)) && !(def.StepHeight > 0) && def.Role == null) // 0.31: watchtowers too
+        def != null && !CastleRules.IsCastle(def) /* 0.45: the Burg is big enough */ && !LateTowerRules.IsLate(def) /* 0.46 */ && ((def.WorkerSlots > 0 && (def.Defense == null || DefenseRules.IsTower(def)) && !(def.StepHeight > 0) && def.Role == null) // 0.31: watchtowers too
             || GeneratorRules.UpgradesEfficiency(def) // 0.32: the Holzgenerator (more kW, longer burn per log)
             || PortalRules.IsPortal(def) // 0.42: a portal's range
+            || WonderRules.Is(def) // 0.46: its sections
             || HousingRules.HasLevels(def)); // 0.45: Hütte → Haus → Großes Haus
 
     /// <summary>Upgrade steps done (0..MaxLevel-1).</summary>
-    public static int Tier(Building b) => Math.Clamp(b?.Tier ?? 0, 0, MaxLevel - 1);
+    public static int Tier(Building b) => Math.Clamp(b?.Tier ?? 0, 0, (WonderRules.Is(b?.Def) ? Math.Max(1, WonderRules.Count(BuildingDatabase.Get(b.Def))) : MaxLevel) - 1); // 0.46: the wonder has more
 
     /// <summary>Level shown to the player (1..MaxLevel).</summary>
     public static int Level(Building b) => 1 + Tier(b);
@@ -73,6 +76,7 @@ public static class UpgradeRules
     public static List<BuildCost> Cost(BuildingDef def, int toLevel)
     {
         if (PortalRules.IsPortal(def)) return PortalRules.UpgradeCost(toLevel); // 0.42
+        if (WonderRules.Is(def)) return WonderRules.Cost(def, toLevel); // 0.46
         if (HousingRules.LevelOf(def, toLevel) is { } house) return house.Cost.Select(c => new BuildCost { Item = c.Item, Amount = c.Amount }).ToList(); // 0.45
         return AgeRules.UpgradeCost(AgeOf(def), Math.Clamp(toLevel, 2, MaxLevel));
     }
@@ -83,6 +87,7 @@ public static class UpgradeRules
         if (toLevel < MaxLevel) return 0;
         if (PortalRules.IsPortal(def)) return PortalRules.UpgradeBars; // 0.42
         if (HousingRules.HasLevels(def)) return 0; // 0.45
+        if (WonderRules.Is(def)) return 0; // 0.46
         return AgeRules.UpgradeCost(AgeOf(def), MaxLevel).Where(c => c.Item == IronRules.Bar).Sum(c => c.Amount);
     }
 
@@ -90,7 +95,7 @@ public static class UpgradeRules
     public static int AgeOf(BuildingDef def) => AgeRules.BuildingAge(def);
 
     /// <summary>Seconds of work of the upgrade to <paramref name="toLevel"/> (a short construction).</summary>
-    public static float Seconds(BuildingDef def, int toLevel) => HousingRules.LevelOf(def, toLevel) is { } house ? Math.Max(1f, house.Seconds) : PortalRules.IsPortal(def) ? PortalRules.UpgradeSeconds(toLevel) : toLevel <= 2 ? 15f : 25f; // 0.42: portals take longer
+    public static float Seconds(BuildingDef def, int toLevel) => WonderRules.Is(def) ? WonderRules.Seconds(def, toLevel) : HousingRules.LevelOf(def, toLevel) is { } house ? Math.Max(1f, house.Seconds) : PortalRules.IsPortal(def) ? PortalRules.UpgradeSeconds(toLevel) : toLevel <= 2 ? 15f : 25f; // 0.42: portals take longer
 
     /// <summary>Progress 0..1 of the running upgrade (0 = none).</summary>
     public static double Progress(Building b, BuildingDef def)
@@ -100,7 +105,7 @@ public static class UpgradeRules
     }
 
     /// <summary>Highest level of a building type (0.45: a house has as many as its data).</summary>
-    public static int MaxLevelOf(BuildingDef def) => HousingRules.HasLevels(def) ? HousingRules.MaxLevel(def) : MaxLevel;
+    public static int MaxLevelOf(BuildingDef def) => WonderRules.Is(def) ? WonderRules.Count(def) : HousingRules.HasLevels(def) ? HousingRules.MaxLevel(def) : MaxLevel;
 
     /// <summary>Why the building cannot be upgraded now (null = it can; costs are checked separately).</summary>
     public static string Problem(Building b, BuildingDef def, int teamAge = int.MaxValue)
@@ -122,6 +127,7 @@ public static class UpgradeRules
         if (b == null || def == null || Level(b) >= MaxLevelOf(def)) return "";
         var next = new Building { Def = b.Def, Tier = Tier(b) + 1 };
         if (HousingRules.HasLevels(def)) return HousingRules.EffectText(b, next, def); // 0.45
+        if (WonderRules.Is(def)) return ""; // 0.46: WonderSection shows it
         if (PortalRules.IsPortal(def)) return PortalRules.UpgradeEffect; // 0.42: only the range grows
         string text = GeneratorRules.UpgradesEfficiency(def) ? GeneratorRules.EffectText(b, def, next) // 0.33: steam engine too
             : def.WorkerSlots > 0 ? $"{(DefenseRules.IsTower(def) ? "Schützen" : "Arbeiter")} {WorkerSlots(b, def)} → {WorkerSlots(next, def)}" : GeneratorRules.EffectText(b, def, next); // 0.31: tower archers; 0.32: generator

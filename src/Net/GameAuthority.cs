@@ -75,6 +75,7 @@ public sealed partial class GameAuthority
         RegisterWorkplace(DefenseRules.Watchtower, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.14: watchtower (GameAuthority.Defense.cs)
         RegisterWorkplace(DefenseRules.StoneTower, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.31: stone tower
         RegisterWorkplace(CastleRules.Castle, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.45: the Burg
+        RegisterLateMilitary(); // 0.46: Kanonenturm, Teslaturm (GameAuthority.LateMilitary46.cs)
         RegisterSawmillWorkplace(); // 0.15: sawmill (GameAuthority.Upgrades.cs)
         RegisterIndustryWorkplaces(); // 0.16: steam engine (GameAuthority.Industry.cs)
         RegisterWeaponSmith(); // 0.34: Waffenschmiede; 0.38: the smith works inside (GameAuthority.Weapons.cs)
@@ -264,6 +265,7 @@ public sealed partial class GameAuthority
         TickUnits(dt); prof.Lap("units"); // 0.11: worker units
         TickFood(dt); prof.Lap("food"); // 0.12: field growth, saplings, mill (GameAuthority.Food.cs)
         TickEconomy36(dt); prof.Lap("economy"); // 0.36: old store levels, lost upgrade materials (GameAuthority.Economy36.cs)
+        TickWonders(dt); // 0.46 (GameAuthority.Wonder46.cs)
         TickForestry(dt); prof.Lap("forestry"); // 0.13: planted saplings grow, stumps vanish (GameAuthority.Forestry.cs)
         TickHerds(dt); prof.Lap("herds"); // 0.14: herds grow, wool and eggs (GameAuthority.Herds.cs)
         TickTerrain(dt); prof.Lap("terrain"); // 0.14: finished ramp sites change the ground (GameAuthority.Terrain.cs)

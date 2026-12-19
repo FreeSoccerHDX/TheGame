@@ -21,6 +21,16 @@ public sealed class DefenseDef
     public float Seconds { get; set; } = 1.5f;
     /// <summary>0.31: material tier (0 = wood/palisade, 1 = stone). A wall of a higher tier is placed over lower walls and replaces them.</summary>
     public int Tier { get; set; }
+    /// <summary>0.46: what a tower shoots: null = arrows, "cannon", "tesla" (LateTowerRules).</summary>
+    public string Shot { get; set; }
+    /// <summary>0.46 cannon: cannot hit closer than this (m); share of the damage for enemies within SplashRadius (m) of the ball.</summary>
+    public float MinRange { get; set; }
+    public float Splash { get; set; }
+    public float SplashRadius { get; set; }
+    /// <summary>0.46 Tesla: the flash jumps to so many more enemies, each within JumpRange (m) of the last, with JumpShare of its damage.</summary>
+    public int Jumps { get; set; }
+    public float JumpRange { get; set; }
+    public float JumpShare { get; set; } = 1f;
 }
 
 /// <summary>Rules and numbers of walls, gates, towers and building hit points.</summary>

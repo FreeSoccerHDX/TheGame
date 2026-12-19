@@ -30,6 +30,11 @@ public partial class TowerSection : PanelContainer
     /// <summary>"Selbst reparieren" was pressed for the tower (Main starts the hero's repair work).</summary>
     public event Action<long> RepairPressed;
 
+    Control _crewRow;
+
+    /// <summary>0.46: the parts about the crew (a Teslaturm has none).</summary>
+    void ShowCrew(bool on) => _archers.Visible = _call.Visible = _crewRow.Visible = on;
+
     readonly Label _heading = CraftingStyle.Text("Wachturm", 13, UiTheme.AccentHover, bold: true);
 
     public TowerSection()
@@ -60,6 +65,7 @@ public partial class TowerSection : PanelContainer
         col.AddChild(_call);
         var crewRow = CraftingStyle.Quiet(UiTheme.HBox(6));
         col.AddChild(crewRow);
+        _crewRow = crewRow;
         var crewLabel = CraftingStyle.Text("Erlaubte Besatzung", 14, UiTheme.TextDim);
         crewLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         crewLabel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -137,11 +143,12 @@ public partial class TowerSection : PanelContainer
         Visible = b != null && b.Construction == null && DefenseRules.IsTower(def);
         _buildingId = Visible ? b.Id : 0;
         if (!Visible) return;
-        _heading.Text = CastleRules.IsCastle(def) ? "Verteidigung" : "Wachturm"; // 0.45
+        _heading.Text = CastleRules.IsCastle(def) ? "Verteidigung" : LateTowerRules.IsLate(def) ? def.Name : "Wachturm"; // 0.45
         var d = def.Defense;
         int slots = UpgradeRules.WorkerSlots(b, def), crew = TowerRules.CrewSlots(b, def);
         _stats.Text = $"{(UpgradeRules.CanUpgrade(def) ? $"Stufe {UpgradeRules.Level(b)}: " : "")}Reichweite {TowerRules.Range(b, d):0} m · {TowerRules.Damage(b, d):0.#} Schaden je Pfeil · ein Pfeil je {d.Seconds:0.#} s und Schütze";
-        _stats.TooltipText = "Forschung (Kaserne) und Nebel ändern Reichweite und Schaden noch.\nBei Alarm steigen freie Bogenschützen in der Nähe auf alle Plätze.\nNur Bogenschützen besetzen Türme – Arbeiter haben keinen Bogen.";
+        if (LateTowerRules.IsLate(def)) _stats.Text = LateTowerRules.ShotText(d, TowerRules.Range(b, d), TowerRules.Damage(b, d)); // 0.46
+        _stats.TooltipText = slots <= 0 ? "Forschung (Kaserne) und Nebel ändern Reichweite und Schaden noch." : "Forschung (Kaserne) und Nebel ändern Reichweite und Schaden noch.\nBei Alarm steigen freie Bogenschützen in der Nähe auf alle Plätze.\nNur Bogenschützen besetzen Türme – Arbeiter haben keinen Bogen.";
 
         // Archers employed here (up or on the way).
         var archers = new List<Unit>();
@@ -175,6 +182,8 @@ public partial class TowerSection : PanelContainer
         _less.Disabled = crew <= 0;
         _more.Disabled = crew >= slots;
         _call.Disabled = archers.Count >= crew; // 0.34
+        ShowCrew(slots > 0); // 0.46: nobody sits in a Teslaturm
+        if (slots <= 0) _crewLine.Text = PowerNeedRules.Powered(b, def) ? "Ohne Besatzung: lädt sich, sobald Gegner in der Nähe sind." : "Ohne Strom schießt er nicht.";
 
         float hp = DefenseRules.Health(b), max = DefenseRules.MaxHealth(b);
         _health.Text = $"Zustand: {hp:0} / {max:0} Lebenspunkte";

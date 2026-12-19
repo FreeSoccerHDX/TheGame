@@ -108,7 +108,7 @@ public static class MilitaryTests
     static void Data()
     {
         LoadData();
-        Assert.Equal(8, MilitaryRules.Kinds.Count, "eight troop kinds (0.45: Armbrustschütze, Ritter, Katapult)");
+        Assert.Equal(9, MilitaryRules.Kinds.Count, "nine troop kinds (0.45: Armbrustschütze, Ritter, Katapult; 0.46: Kampfdrohne)");
         var barracks = BuildingDatabase.Get(MilitaryRules.Barracks);
         var range = BuildingDatabase.Get(MilitaryRules.ArcheryRange);
         Assert.True(barracks != null && range != null, "Kaserne and Schießstand exist");
@@ -116,7 +116,7 @@ public static class MilitaryTests
         Assert.True(MilitaryRules.TrainsTroops(barracks) && MilitaryRules.TrainsTroops(range), "both train troops");
         Assert.False(MilitaryRules.TrainsTroops(BuildingDatabase.Get(VillageRules.TownCenter)), "town centre trains workers, not troops");
         Assert.Equal("troop.warrior,troop.spearman,troop.ram,troop.catapult", string.Join(",", MilitaryRules.TrainedAt(MilitaryRules.Barracks).Select(k => k.Id)), "Kaserne: Krieger, Speerträger, Rammbock, Katapult (0.45)");
-        Assert.Equal("troop.archer,troop.crossbow", string.Join(",", MilitaryRules.TrainedAt(MilitaryRules.ArcheryRange).Select(k => k.Id)), "Schießstand: Bogenschützen");
+        Assert.Equal("troop.archer,troop.crossbow,troop.combat_drone", string.Join(",", MilitaryRules.TrainedAt(MilitaryRules.ArcheryRange).Select(k => k.Id)), "Schießstand: Bogenschützen");
         foreach (var k in MilitaryRules.Kinds)
         {
             Assert.True(k.Health > 0 && (k.Damage > 0 || k.BuildingDamage > 0) && k.AttackSeconds > 0 && k.TrainSeconds > 0 && k.Upkeep > 0, $"{k.Id}: stats");

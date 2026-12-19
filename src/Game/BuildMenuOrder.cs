@@ -19,7 +19,7 @@ public static class BuildMenuOrder
         ["Lager"] = new[] { "building.chest", "building.workbench", "building.campfire", "building.weapon_bench", "building.furnace", "building.saw" },
         // Ways on the ground, then up: platform and its stairs, earth ramp, stone stairs and ramp; tools last.
         ["Wege"] = new[] { "building.path", "building.level_site", "building.platform", "building.stairs", "building.ramp", "building.stone_stairs", "building.stone_ramp", "building.waypoint" },
-        ["Dorf"] = new[] { "building.town_center", "building.house", "building.longhouse", "building.stone_house", "building.tenement", "building.apartment_block", "building.storehouse", "building.school", "building.laboratory", "building.portal" },
+        ["Dorf"] = new[] { "building.town_center", "building.house", "building.longhouse", "building.stone_house", "building.tenement", "building.apartment_block", "building.storehouse", "building.school", "building.laboratory", "building.portal", "building.wonder" },
         // Water and collected food (no chain), then grain → bread, then the animals.
         ["Nahrung"] = new[] { "building.well", "building.gatherer", "building.hunter", "building.field", "building.mill", "building.coop", "building.pasture" },
         ["Wasser"] = new[] { "building.fisher", "building.pier", "building.harbour" },
@@ -28,7 +28,7 @@ public static class BuildMenuOrder
         // The player's own list (playtest 0.39).
         ["Verteidigung"] = new[]
         {
-            "building.wattle_fence", "building.palisade", "building.watchtower", "building.gate", "building.stone_wall", "building.stone_tower", "building.stone_gate",
+            "building.wattle_fence", "building.palisade", "building.watchtower", "building.gate", "building.stone_wall", "building.stone_tower", "building.cannon_tower", "building.tesla_tower", "building.stone_gate",
             "building.archery_range", "building.barracks", "building.stable", "building.castle", "building.war_academy",
         },
         // Generators by size, the net, then what uses it.

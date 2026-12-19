@@ -45,7 +45,7 @@ public sealed partial class GameAuthority
     Unit NextWorkerTarget(Unit u, CombatState c)
     {
         if (CombatRules.Fraction(u) < CombatRules.WorkerFleeBelow) return null;
-        return NearestInCircle(u, c, CombatRules.WorkerFollowUp, t => CombatRules.IsHostile(t));
+        return NearestInCircle(u, c, CombatRules.WorkerFollowUp, t => CombatRules.IsHostile(t) && FlightRules.CanHit(u, t)); // 0.46
     }
 
     Unit NextTroopTarget(Unit u, CombatState c)

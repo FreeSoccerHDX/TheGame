@@ -570,6 +570,7 @@ public partial class Main : Node
         BindWindows36(); // 0.36 items to the selected worker from the inventory (MainWindows36.cs)
         BindHud42(); // 0.42 the idle worker button in the top bar (MainHud42.cs)
         BindOnboard44(); // 0.44 task list, first-time tips, key bar (MainOnboard44.cs)
+        BindWonder46(); // 0.46 celebration and closing window of the wonder (MainWonder46.cs)
         BindWarnings44(); // 0.44 warning column and the number key rule (MainWarnings44.cs)
         BindBoats(); // 0.40 ships (MainBoats.cs)
         BindPortals(); // 0.37 portal window, preview check, trips (MainPortals.cs)
@@ -1100,6 +1101,7 @@ public partial class Main : Node
                 using (Gnomeworks.Game.Profiler.Scope("main.hud")) _hud.UpdateFrom(_world, _worldName, _worldSeed, delta); // 0.31 profiler
                 using (Gnomeworks.Game.Profiler.Scope("main.interaction")) UpdateInteraction();
                 using (Gnomeworks.Game.Profiler.Scope("main.village")) TickVillage(delta); // 0.11: hero building work (MainVillage.cs)
+                TickWonder46(delta); // 0.46
                 TickOnboard44(delta); // 0.44 (MainOnboard44.cs)
                 break;
             }
@@ -1175,6 +1177,7 @@ public partial class Main : Node
         {
             case State.Playing:
                 if (_hud.Build.IsOpen) _hud.Build.Close();
+                else if (WonderWindow.Find(_hud)?.IsOpen == true) WonderWindow.Find(_hud).Close(); // 0.46
                 else if (_hud.Storage.IsOpen) _hud.Storage.Close();
                 else if (_hud.Crafting.IsOpen) _hud.Crafting.Close();
                 else if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
@@ -1491,7 +1494,9 @@ public partial class Main : Node
             if (role is "l5a" or "l5b" && InGame) await MpLeader45(role, dir); // 0.45 the hero as leader: clan mate sees the order, another clan gets nothing (TourLeader45.cs)
             if (role is "ho5a" or "ho5b" && InGame) await MpHousing45(role, dir); // 0.45 housing (TourHousing45.cs)
             if (role is "ho6a" or "ho6b" && InGame) await MpHousing46(role, dir); // 0.46 housing (TourHousing46.cs)
+            if (role is "m6a" or "m6b" && InGame) await MpMilitary46(role, dir); // 0.46 Teslaturm, Kanonenturm, Kampfdrohne (TourMilitary46.cs)
             if (role is "c5a" or "c5b" && InGame) await MpCastle45(role, dir); // 0.45 Katapult, Burg: the second player sees stone and damage (TourCastle45.cs)
+            if (role is "w6a" or "w6b" or "w6c" && InGame) await MpWonder46(role, dir); // 0.46 Weltenuhr (TourWonder46.cs)
             if (role is "d6a" or "d6b" && InGame) await MpDrill46(role, dir); // 0.46 Bohrturm (TourDrill46.cs)
             if (role is "o5a" or "o5b" && InGame) await MpOreMap45(role, dir); // 0.45 ore map per clan (TourOreMap45.cs)
             if (role is "hc5a" or "hc5b" && InGame) await MpHandcart45(role, dir); // 0.45 handcarts (TourHandcart45.cs)
@@ -1526,7 +1531,9 @@ public partial class Main : Node
                 if (role is "l5a" or "l5b" && _leader45Done) break; // 0.45 (TourLeader45.cs)
                 if (role is "ho5a" or "ho5b" && _housing45Done) break; // 0.45 (TourHousing45.cs)
                 if (role is "ho6a" or "ho6b" && _housing46Done) break; // 0.46 (TourHousing46.cs)
+                if (role is "m6a" or "m6b" && _military46Done) break; // 0.46 (TourMilitary46.cs)
                 if (role is "c5a" or "c5b" && _castle45Done) break; // 0.45 (TourCastle45.cs)
+                if (role is "w6a" or "w6b" or "w6c" && _wonder46Done) break; // 0.46 (TourWonder46.cs)
                 if (role is "d6a" or "d6b" && _drill46Done) break; // 0.46 (TourDrill46.cs)
                 if (role is "o5a" or "o5b" && _oreMap45Done) break; // 0.45 (TourOreMap45.cs)
                 if (role is "hc5a" or "hc5b" && _handcart45Done) break; // 0.45 (TourHandcart45.cs; the host waited for its guest to leave)
@@ -1814,6 +1821,8 @@ public partial class Main : Node
         ("housing45", TourHousing45), // 0.45 house levels, Langhaus, Steinhaus, needs, house bonus (TourHousing45.cs)
         ("housing46", TourHousing46), // 0.46 Mietshaus, Wohnblock, electricity as a need, reach of the way to bed (TourHousing46.cs)
         ("leader45", TourLeader45), // 0.45 the hero as leader: aura ring, Sammeln, Angriff, Halten (TourLeader45.cs)
+        ("military46", TourMilitary46), // 0.46 Kanonenturm, Teslaturm, Kampfdrohne (TourMilitary46.cs)
+        ("wonder46", TourWonder46), // 0.46 Weltenuhr: sections, window, celebration, loss (TourWonder46.cs)
         ("castle45", TourCastle45), // 0.45 Burg, Ritter, Armbrustschützen, Katapult (TourCastle45.cs)
         ("drill46", TourDrill46), // 0.46 Bohrturm: preview, drilling, looks per level, used up deposit (TourDrill46.cs)
         ("oremap45", TourOreMap45), // 0.45 ore map: gold only after exploring (TourOreMap45.cs)

@@ -19,6 +19,7 @@ public partial class Main
         GroundSection.Register(); // forester, field, well: the ground of the region (GroundSection.cs)
         TransportSection.Register(); // "Träger schicken" (TransportSection.cs)
         WorkAreaSection.Register();
+        WonderSection.Register(); // 0.46
         FuelSection.Register(); // 0.39: fuel order, wood reserve (FuelSection.cs)
         FocusSection.Register(); // 0.40: "Fokus" of a mine (FocusSection.cs)
         HarbourSection.Register(); // 0.40: ships (HarbourSection.cs)

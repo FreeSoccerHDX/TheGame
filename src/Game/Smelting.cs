@@ -53,10 +53,8 @@ public static class SmeltRules
 
     /// <summary>Carriers bring no further fuel while the allowed fuel in the building lasts this long (seconds).</summary>
     public const double FuelAhead = 60;
-    /// <summary>0.40: the same for the Dampfmaschine (ten logs at level 1, as before).</summary>
-    public const double EngineFuelAhead = 300;
-    /// <summary>0.46: the same for the Kraftwerk: enough for a night without carriers.</summary>
-    public const double PlantFuelAhead = 900;
+    /// <summary>0.46: the same for Dampfmaschine and Kraftwerk: enough for a night (a third of a day) without carriers.</summary>
+    public const double BoilerFuelAhead = 900;
 
     public const string TextNoOre = "Wartet auf Eisenerz";
     public const string TextNoWood = "Wartet auf Holz";
@@ -147,7 +145,7 @@ public static class SmeltRules
     /// </summary>
     public static string NextToFetch(Building b, Func<string, int> stored, Func<string, int> village)
     {
-        double ahead = 0, enough = b?.Def == Net.PowerRules.PowerPlant ? PlantFuelAhead : b?.Def == Net.PowerRules.SteamEngine ? EngineFuelAhead : FuelAhead;
+        double ahead = 0, enough = Net.PowerRules.IsBoiler(b?.Def) ? BoilerFuelAhead : FuelAhead;
         foreach (var f in OrderOf(b))
         {
             if (!BuildingToggleRules.Enabled(b, f)) continue;

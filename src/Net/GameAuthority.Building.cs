@@ -199,6 +199,7 @@ public sealed partial class GameAuthority
         Sink?.Broadcast(new BuildingUpsertEvent(building.Clone(), netId));
         Events?.Publish(new BuildingPlaced(netId, building.Id, building.Def));
         SyncInventory(netId, p);
+        WonderPlaced(building, def); // 0.46
         if (building.Construction != null) OnSitePlaced(building); // 0.13: nearby idle workers start at once (GameAuthority.BuildingOrder.cs)
     }
 
