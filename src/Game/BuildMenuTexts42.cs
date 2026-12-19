@@ -61,6 +61,7 @@ public static class BuildMenuTexts
         ["building.toolmaker"] = "Werkzeug für die Arbeiter.",
         ["building.sawmill"] = "Arbeiter sägen Bretter.",
         ["building.steam_engine"] = "Viel Strom aus Brennstoff (50 kW).",
+        ["building.power_plant"] = "Strom für die ganze Stadt (250 kW).",
         ["building.weapon_bench"] = "Waffen für deinen Helden.",
         ["building.weapon_smith"] = "Waffen für deine Truppen.",
         ["building.charcoal_kiln"] = "Holz zu Holzkohle.",

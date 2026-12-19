@@ -22,6 +22,9 @@ public static class Power46Tests
         add("power46: no flickering while supply and demand jump every half second", NoFlicker);
         add("power46: a workplace stands still without power (wait reason), works with power, stops again", Workplace);
         add("power46: machines, near and far, make nothing without power and the same with it", NearAndFar);
+        add("power46: Kraftwerk - data, research, levels, fuel; runs on with sleeping stokers, stops after they left for good", Plant);
+        add("power46: overview per network - production, use, bottleneck, places; only own networks", Overview);
+        add("power46: the warning column has one line for all buildings without power", Warning);
     }
 
     sealed class NoNodes : INodeLookup
@@ -102,6 +105,8 @@ public static class Power46Tests
         b.Power = PowerNeedRules.StoppedShare(30, 40);
         Assert.Near(0.7, b.Power, 1e-4, "share in tenths");
         Assert.Equal(PowerProblem.Shortage, PowerNeedRules.Problem(b, t, 4), "shortage");
+        b.Power = PowerNeedRules.StartingShare;
+        Assert.True(PowerNeedRules.Problem(b, t, 4) == PowerProblem.Starting && !PowerNeedRules.Powered(b, t), "enough again, starts soon");
         Assert.Equal("Zu wenig Strom", PowerNeedRules.Title(PowerProblem.Shortage), "title");
         var copy = JsonSerializer.Deserialize<Building>(JsonSerializer.Serialize(b.Clone()));
         Assert.True(copy.PowerDraw && Math.Abs(copy.Power - b.Power) < 1e-6, "clone and json keep Power and PowerDraw");
@@ -172,6 +177,7 @@ public static class Power46Tests
         Assert.Near(0, need.Power, 1e-6, "no power");
         Fuel(g, 10);
         Run(a, 1);
+        Assert.Near(PowerNeedRules.StartingShare, need.Power, 1e-4, "starting");
         Assert.False(a.HasRequiredPower(need), "not at once");
         Run(a, PowerNeedRules.HoldOn + 0.5);
         Assert.True(a.HasRequiredPower(need) && a.PowerSatisfaction(need) == 1f, "supplied: 9 of 10 kW");
@@ -263,6 +269,103 @@ public static class Power46Tests
         Assert.False(saw.PowerDraw, "a worker without material draws no power");
         Assert.True(a.HasRequiredPower(saw), "but the power is there");
         Reload();
+    }
+
+    static void Plant()
+    {
+        var a = Setup(0);
+        TechDatabase.LoadTechsFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "techs.json")));
+        var def = BuildingDatabase.Get(PowerRules.PowerPlant);
+        Assert.Equal(0, BuildingDatabase.Warnings.Count, "warnings: " + string.Join("; ", BuildingDatabase.Warnings));
+        Assert.True(def is { Age: "age.electric", PowerOutput: 250, WorkerSlots: 2 } && def.Requires.Contains("tech.power_plant"), "Elektrozeit, 250 kW, two stokers");
+        Assert.True(TechDatabase.Get("tech.power_plant") is { Age: "age.electric" }, "its research");
+        Assert.True(File.Exists(Path.Combine(Program.DataFolder, "..", "assets", "icons", def.Icon)), "icon");
+        Assert.True(GeneratorRules.IsFuelGenerator(def) && SmeltRules.HasFuelOrder(def.Id) && UpgradeRules.CanUpgrade(def), "switch, fuel order, upgrades");
+        var look = new Building { Def = def.Id };
+        for (int tier = 0; tier < 3; tier++)
+        {
+            look.Tier = tier;
+            Assert.Near(250 + 100 * tier, GeneratorRules.Output(look, def), 1e-3, $"level {tier + 1}");
+            Assert.Equal(2, UpgradeRules.WorkerSlots(look, def), "two stokers at every level");
+        }
+        look.Tier = 0;
+        Assert.Near(12, PowerRules.FuelSecondsOf(look, def, Wood), 1e-6, "12 s per log");
+        Assert.Near(45, PowerRules.FuelSecondsOf(look, def, "item.coal"), 1e-6, "45 s per coal");
+
+        a.AddPlayer(NetConst.HostNetId, new Inventory(24), 0, 0);
+        a.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = 0, ["craft"] = 4 });
+        a.Clock = new WorldClock(1, 24 + 12, 24) { WeatherOverride = WeatherKind.Clear };
+        a.NightRestEnabled = true;
+        var plant = Place(a, PowerRules.PowerPlant, 0, 0);
+        Place(a, Pole, 8, 1);
+        var lamp = Place(a, Lamp, 9, 3);
+        var house = Place(a, VillageRules.House, 0, -14);
+        a.InsertInto(plant, "item.coal", 30);
+        Run(a, 5, step: 0.1);
+        Assert.Near(0, plant.Power, 1e-6, "nobody tends the fire: cold");
+        var f = plant.GetFootprint();
+        var u = a.Units.Get(a.SpawnWorker(Team, f.CenterX, f.Z0 - 1.5));
+        Run(a, 30, step: 0.1);
+        Assert.True(u.Target == plant.Id && plant.Power > 0.99f && a.PowerSatisfaction(lamp) > 0.99f, "one stoker is enough");
+        Assert.Near(250, a.PowerNetwork(lamp).Supply, 1e-3, "250 kW");
+        a.Clock.TotalHours += 12; // midnight
+        Run(a, 60, step: 0.1);
+        Assert.True(u.Home == house.Id && a.WorkersAt(plant.Id) == 0, "the stoker sleeps");
+        Run(a, GameAuthority.PlantCoastSeconds + 30, step: 0.1);
+        Assert.True(plant.Power > 0.99f, "the plant runs through the night");
+        a.Clock.TotalHours += 9;
+        bool gap = false;
+        Run(a, 60, () => gap |= plant.Power < 0.99f, 0.1);
+        Assert.True(!gap && a.WorkersAt(plant.Id) == 1, "no gap in the morning");
+        a.RemoveUnit(u.Id);
+        Run(a, GameAuthority.PlantCoastSeconds - 10, step: 0.1);
+        Assert.True(plant.Power > 0.99f, "steam for a while");
+        Run(a, 20, step: 0.1);
+        Assert.True(plant.Power < 0.01f, "then it stops");
+        Reload();
+    }
+
+    static void Overview()
+    {
+        var a = Setup(9, "building.furnace");
+        a.RegisterPowerWish("building.furnace", (_, _) => true);
+        var (g, need, lamp) = Net(a);
+        var lonely = Place(a, "building.furnace", 60, 60);
+        var foreign = Place(a, Gen, 100, 100);
+        foreign.Team = Team + 1;
+        Run(a, 1);
+        var nets = PowerOverview.Of(Team, a.Buildings.All);
+        Assert.Equal(2, nets.Count, "two own networks, not the foreign one");
+        var n = nets.Single(x => x.Ids.Contains(g.Id));
+        Assert.True(n.Level == 2 && n.Focus == need && n.Generators == 1 && n.Running == 0 && n.Capacity == 10 && n.Supply == 0, "cold generator, the furnace stands still");
+        Assert.True(PowerOverview.Bottleneck(n).Contains("Ofen steht still: kein Erzeuger läuft"), PowerOverview.Bottleneck(n));
+        Assert.True(PowerOverview.Bottleneck(nets.Single(x => x != n)).Contains("kein Strommast"), "alone");
+        Fuel(g, 10);
+        Run(a, 10);
+        n = PowerOverview.Of(Team, a.Buildings.All).Single(x => x.Ids.Contains(g.Id));
+        Assert.True(n.Level == 1 && n.Supply == 10 && n.Required == 9 && n.Extra == 2, "the lamp gets less");
+        Assert.True(PowerOverview.Bottleneck(n).Contains("50 %") && PowerOverview.Numbers(n) == "Erzeugung 10 kW · Verbrauch 11 kW (davon Pflicht 9 kW)", PowerOverview.Numbers(n) + " / " + PowerOverview.Bottleneck(n));
+        a.Buildings.Remove(lamp.Id);
+        Run(a, 1);
+        n = PowerOverview.Of(Team, a.Buildings.All).Single(x => x.Ids.Contains(g.Id));
+        Assert.True(n.Level == 0 && PowerOverview.Bottleneck(n) == "Alles versorgt, 1 kW frei", PowerOverview.Bottleneck(n));
+        Assert.Equal(lonely.Id, PowerOverview.Of(Team, a.Buildings.All)[0].Focus.Id, "the worst network first");
+        Reload();
+    }
+
+    static void Warning()
+    {
+        var log = new WarningLog();
+        Assert.True(log.Standing(WarningRules.KindPower, "x", 1, false, 0, 0) == null && log.Entries.Count == 0, "no line without a reason to raise it");
+        log.Standing(WarningRules.KindPower, WarningRules.TextPower(false, 1, "Fabrik"), 2, true, 5, 6);
+        Assert.Equal("Kein Strom: Fabrik steht still", log.Entries[0].Label, "one building");
+        log.MarkAllRead();
+        log.Add(WarningRules.KindAttack, "Angriff", 3);
+        for (int i = 2; i < 80; i++) log.Standing(WarningRules.KindPower, WarningRules.TextPower(true, i, "Fabrik"), 3 + i, false, 7, 8);
+        var e = log.Entries.Single(x => x.Kind == WarningRules.KindPower);
+        Assert.True(log.Entries.Count == 2 && e.Label == "Zu wenig Strom: 79 Gebäude stehen still" && e.Read && e.X == 7 && log.Entries[1] == e, "80 buildings: one line, updated in place");
+        log.Standing(WarningRules.KindPower, e.Text, 200, true, 1, 2);
+        Assert.True(log.Entries[0] == e && !e.Read && log.Entries.Count == 2, "raised again: on top and unread");
     }
 
     static (GameAuthority A, Building Saw, Building Gen) MachineWorld(bool far)

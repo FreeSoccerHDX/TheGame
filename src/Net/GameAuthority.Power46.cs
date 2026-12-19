@@ -69,6 +69,27 @@ public sealed partial class GameAuthority
         return false;
     }
 
+    // ---------------------------------------------------------------- Kraftwerk
+
+    /// <summary>Seconds the Kraftwerk keeps its steam after the last stoker left (meals, a change of shift, the way back in the morning).</summary>
+    public const double PlantCoastSeconds = 120;
+    readonly Dictionary<long, double> _plantStaffed = new();
+
+    /// <summary>
+    /// Somebody tends the fire: a stoker at work. The Kraftwerk also runs through the night on the fuel in its bunker while
+    /// its stokers sleep (Feierabend), and for <see cref="PlantCoastSeconds"/> after the last one left.
+    /// </summary>
+    bool BoilerStaffed(Building b)
+    {
+        bool here = WorkersAt(b.Id) > 0;
+        if (b.Def != PowerRules.PowerPlant) return here;
+        if (!here) here = (NightCheck() || SleepNight) && _employed.TryGetValue(b.Id, out var set) && set.Count > 0;
+        if (here || !_plantStaffed.ContainsKey(b.Id) && b.Power > 0.5f) _plantStaffed[b.Id] = _powerClock; // a loaded world goes on
+        return here || _plantStaffed.TryGetValue(b.Id, out double at) && _powerClock - at <= PlantCoastSeconds;
+    }
+
+    // ---------------------------------------------------------------- balance
+
     /// <summary>The claim of a building with required power for this balance (RecomputePowerCore).</summary>
     PowerClaim ClaimOf(Building b, BuildingDef def)
     {
@@ -87,6 +108,7 @@ public sealed partial class GameAuthority
     /// <summary>Forgets buildings that left the power networks (removed, rebuilt).</summary>
     void PruneClaims()
     {
+        foreach (long id in _plantStaffed.Keys.Where(id => _powerGraph.NetworkOf(id) < 0).ToList()) _plantStaffed.Remove(id);
         foreach (long id in _powerClaims.Keys.Where(id => _powerGraph.NetworkOf(id) < 0).ToList()) _powerClaims.Remove(id);
     }
 
@@ -106,7 +128,7 @@ public sealed partial class GameAuthority
             b.Food.Working = false;
             MarkBuildingDirty(b);
         }
-        SetWaitReason(u, b.Power > 0.01f ? PowerNeedRules.TextShortage : PowerNeedRules.TextNoPower);
+        SetWaitReason(u, PowerNeedRules.Title(PowerNeedRules.Problem(b, def, int.MaxValue)));
         SleepAfterWork(u, st, def);
         return true;
     }

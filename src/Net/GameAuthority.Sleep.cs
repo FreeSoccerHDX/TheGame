@@ -191,7 +191,7 @@ public sealed partial class GameAuthority
         if (b.Def == SawmillRules.Sawmill) return SawmillCanSaw(b);
         if (b.Def == HarbourRules.Harbour) return HarbourNeeded(b); // 0.40
         if (SmeltRules.Is(b.Def)) return SmeltReady(b);
-        if (b.Def == PowerRules.SteamEngine) return !b.Off && SteamFuelReady(b);
+        if (PowerRules.IsBoiler(b.Def)) return !b.Off && SteamFuelReady(b);
         if (b.Def == FoodRules.Fisher && FishingSiteOf(b) != null) return Room(b, FoodRules.Fish) >= FishingRules.RoomForTrip; // 0.40
         return null;
     }

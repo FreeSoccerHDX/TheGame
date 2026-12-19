@@ -1099,6 +1099,37 @@
         { "item": "item.sticks", "amount": 20 },
       ],
     },
+    // 0.46 (package B): the Kraftwerk, rules like the steam engine (PowerRules.IsBoiler, GameAuthority.Power46.cs).
+    {
+      "id": "building.power_plant",
+      "name": "Kraftwerk",
+      "description": "Kessel, Zahnräder und Leuchtspulen unter einem Kupferdach. Heizer verfeuern Kohle, Holzkohle, Holz oder Äste aus dem Dorflager (1 Kohle je 45 s, 1 Holz je 12 s, nur solange Strom gebraucht wird) und liefern 250 kW. Ein Heizer genügt, der zweite springt ein. Nachts läuft es mit dem Brennstoff im Bunker weiter. Ausbau: 350 / 450 kW und längere Brenndauer.",
+      "category": "Energie",
+      "group": "Stromerzeuger",
+      "age": "age.electric",
+      "requires": [ "tech.power_plant" ],
+      "sizeX": 7,
+      "sizeZ": 5,
+      "height": 7.6,
+      "cost": [
+        { "item": "item.planks", "amount": 120 },
+        { "item": "item.stone", "amount": 250 },
+        { "item": "item.stone_brick", "amount": 120 },
+        { "item": "item.iron_bar", "amount": 60 }, // later steel and glow coils (package A)
+      ],
+      "icon": "power_plant.png",
+      "buildSeconds": 90,
+      "storageSlots": 4,
+      "workerSlots": 2,
+      "jobCategory": "craft",
+      "powerOutput": 250,
+      "inputs": [
+        { "item": "item.coal", "amount": 25 },
+        { "item": "item.charcoal", "amount": 30 },
+        { "item": "item.wood", "amount": 50 },
+        { "item": "item.sticks", "amount": 50 },
+      ],
+    },
     // 0.34 decoration (build menu "Deko", src/World/DecoModels.cs): cheap objects without any gameplay effect.
     {
       "id": "building.deco_flowerbed",

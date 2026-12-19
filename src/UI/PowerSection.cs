@@ -117,6 +117,13 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
             ? def.PowerRange > 0 ? "Noch nichts in Reichweite" : "Nicht verbunden – kein Strommast in Reichweite"
             : "Netz: " + PowerInfo.NetworkLine(b, all);
         _detail.Text = Detail(b, def, links, alone, all);
+        var problem = PowerNeedRules.Problem(b, def, ids?.Length ?? 0); // 0.46: required power
+        _detail.AddThemeColorOverride("font_color", problem == PowerProblem.None ? UiTheme.TextDim : problem == PowerProblem.Starting ? UiTheme.Positive : UiTheme.Danger);
+        if (problem != PowerProblem.None)
+        {
+            var (s, d) = PowerInfo.Of(b, all) ?? (0f, 0f);
+            _detail.Text = $"{PowerNeedRules.Title(problem)} – {(problem == PowerProblem.Starting ? "" : "steht still: ")}{PowerNeedRules.Cause(problem, s, Math.Max(d, def.PowerUse))}. Braucht {def.PowerUse:0} kW.";
+        }
         _title.Text = def.PowerRange > 0 && PowerRules.LocalRange(def) < def.PowerRange ? $"Strom · Reichweite {def.PowerRange:0} m zu Masten, {PowerRules.LocalRange(def):0} m zu Gebäuden" // 0.33
             : def.PowerRange > 0 ? $"Strom · Reichweite {def.PowerRange:0} m" : "Strom";
         ShowFuel(b, def, all);
@@ -171,7 +178,7 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
             return $"Verbunden mit {links} {(links == 1 ? "Gebäude" : "Gebäuden")}. Andere Masten bis {def.PowerRange:0} m, Erzeuger und Verbraucher bis {PowerRules.LocalRange(def):0} m werden von selbst angeschlossen.";
         if (def.PowerRange > 0)
             return $"Verbunden mit {links} {(links == 1 ? "Gebäude" : "Gebäuden")}. Alles im Kreis wird von selbst angeschlossen – Leitungen verlegst du nicht.";
-        if (def.Id == PowerRules.SteamEngine)
+        if (PowerRules.IsBoiler(def.Id))
         {
             if (b.Off) return "Ausgeschaltet – der Heizer wartet";
             if (b.Power > 0.5f) return $"Läuft · liefert {GeneratorRules.Output(b, def):0} kW · verbrennt nur bei Verbrauch Brennstoff"; // 0.33: by level; 0.40: the fuels are in FuelSection
@@ -185,6 +192,7 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
                 return $"Ohne Strom: normale Geschwindigkeit. Mit Strom ({def.PowerUse:0} kW, Strommast zu einer Dampfmaschine) arbeitet es doppelt so schnell.";
             return $"Mit Strom: arbeitet ×{f:0.0} so schnell ({def.PowerUse:0} kW während der Arbeit)".Replace('.', ',');
         }
+        if (PowerNeedRules.Requires(def)) return $"Versorgt · braucht {def.PowerUse:0} kW, ohne Strom steht es still"; // 0.46
         if (def.PowerUse > 0) return b.Power > 0.01f ? $"Bekommt {(int)Math.Round(b.Power * 100)} % Strom ({def.PowerUse:0} kW)" : $"Kein Strom ({def.PowerUse:0} kW nötig)";
         return "";
     }

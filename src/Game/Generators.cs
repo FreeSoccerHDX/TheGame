@@ -12,6 +12,7 @@ namespace Gnomeworks.Game;
 // 0.33 (agent U): the Dampfmaschine's upgrades do the same instead of adding a second stoker: 50 → 70 → 90 kW and
 // ×1 → ×1,25 → ×1,5 burn time per log (one stoker at every level). Energy per log: 1500 → 2625 → 4050 kJ, i.e.
 // a level-3 engine powers six sawmills/mills (15 kW each) instead of three.
+// 0.46: the Kraftwerk upgrades in the same steps: 250 → 350 → 450 kW, two stokers at every level.
 // Godot-free (also compiled into CoreTests); the authority side is src/Net/GameAuthority.Power.cs.
 
 /// <summary>Numbers and texts of fuel generators (0.32).</summary>

@@ -36,6 +36,7 @@ public partial class Main
         column.Log.Clear();
         column.Allowed = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
         column.Jump = JumpToWarning;
+        BindPower46(); // 0.46
         var digits = DigitKeyHint.Ensure(_hud);
         DigitKeyHint.Probe = () => DigitKeyRules.Decide(HeroUnderground, _caveFirstPerson != null && IsInstanceValid(_caveFirstPerson) && _caveFirstPerson.Active,
             _hud?.Build.IsOpen == true);
@@ -86,6 +87,7 @@ public partial class Main
         if (TestClock - _warnScan < 1.0 && TestClock >= _warnScan) return;
         _warnScan = TestClock;
         int team = VillageRules.LocalTeam;
+        ScanPowerWarnings46(team); // 0.46: buildings without power (MainPower46.cs)
         var seen = new HashSet<long>();
         foreach (var u in _session.Units.All)
         {

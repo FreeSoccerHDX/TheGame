@@ -181,6 +181,7 @@
         "handcart45": 40,
         "housing45": 60,
         "brickworks45": 60,
+        "power46": 60,
         "weaving45": 50,
         "shoptools45": 90,
         "leader45": 11.5,
@@ -306,6 +307,7 @@
         "handcart45": 70,
         "housing45": 100,
         "brickworks45": 60,
+        "power46": 60,
         "leader45": 60,
         "castle45": 70
     },

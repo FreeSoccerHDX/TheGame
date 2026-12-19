@@ -341,6 +341,7 @@ public partial class WorkplaceSection : PanelContainer
 
     string StatusOf(Building b, BuildingDef def, double now, Dictionary<string, int> carriers)
     {
+        if (PowerNeedRules.Stopped(b, def)) return PowerNeedRules.Title(PowerNeedRules.Problem(b, def, int.MaxValue)); // 0.46: the cause stands in the power section
         if (MineRules.IsMine(def))
             return !def.Mine.Veins || _session?.Changes == null
                 ? "Bergwerk – Arbeiter hauen drinnen Stein, Träger holen ihn ab"
@@ -350,7 +351,7 @@ public partial class WorkplaceSection : PanelContainer
         if (def.Id == ToolMakingRules.Toolmaker) return ToolmakerStatus(b); // 0.39
         if (def.Id == WeaponRules.Smith) return SmithStatus(b); // 0.34
         if (SmeltRules.Is(def.Id)) return SmeltStatus(b, carriers); // 0.39
-        if (def.Id == Net.PowerRules.SteamEngine) return SteamStatus(b, carriers); // 0.40
+        if (Net.PowerRules.IsBoiler(def.Id)) return SteamStatus(b, carriers); // 0.40
         if (b.Food?.Working != true && TransportRules.FullOutput(b, def) is { } full)
             return carriers.TryGetValue(full, out int away) && away > 0 ? $"Ausgang voll – {away} Träger unterwegs" : TransportRules.TextOutputFull;
         if (def.Id == ForestryRules.WoodcutterHut) return WaitingAt(b) ?? "Fällt Bäume im Arbeitsbereich, das Holz kommt ins Dorflager";

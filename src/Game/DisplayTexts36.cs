@@ -57,6 +57,7 @@ public static class DisplayTexts
         ["building.toolmaker"] = "Beim Werkzeugmacher",
         ["building.sawmill"] = "Im Sägewerk",
         ["building.steam_engine"] = "An der Dampfmaschine",
+        ["building.power_plant"] = "Im Kraftwerk",
         ["building.weapon_smith"] = "In der Waffenschmiede",
         ["building.woodcutter_hut"] = "In der Holzfällerhütte",
         ["building.smelter"] = "In der Schmelze", // 0.39

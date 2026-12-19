@@ -35,7 +35,7 @@ public partial class AudioManager
     /// <summary>Loop sound per building type (one emitter each).</summary>
     static readonly (string Def, string Id)[] LoopTypes =
     {
-        (FoodRules.Mill, Sfx.LoopMill), (SawmillRules.Sawmill, Sfx.LoopSawmill), (PowerRules.SteamEngine, Sfx.LoopSteam),
+        (FoodRules.Mill, Sfx.LoopMill), (SawmillRules.Sawmill, Sfx.LoopSawmill), (PowerRules.SteamEngine, Sfx.LoopSteam), (PowerRules.PowerPlant, Sfx.LoopSteam),
         (SmeltRules.Smelter, Sfx.LoopSteam), (SmeltRules.Kiln, Sfx.LoopSteam), // 0.39: the same fire
         (CraftRules45.Brickworks, Sfx.LoopSteam), (CraftRules45.Weaving, Sfx.LoopMill), // 0.45
     };
@@ -273,7 +273,7 @@ public partial class AudioManager
         for (int i = 0; i < LoopTypes.Length; i++)
         {
             if (b.Def != LoopTypes[i].Def) continue;
-            bool working = b.Def == PowerRules.SteamEngine ? b.Power > 0.5f : b.Food?.Working == true;
+            bool working = PowerRules.IsBoiler(b.Def) ? b.Power > 0.5f : b.Food?.Working == true;
             return working ? i : -1;
         }
         return -1;

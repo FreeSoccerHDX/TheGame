@@ -733,6 +733,25 @@
       "seconds": 90,
       "unlocks": [ "building.power_pylon" ],
     },
+    // 0.46 (package B): unlocks the Kraftwerk (building.power_plant, 250 kW).
+    {
+      "id": "tech.power_plant",
+      "name": "Kraftwerksbau",
+      "description": "Turbinen und Leuchtspulen machen aus Dampf viel mehr Strom. Schaltet das Kraftwerk frei (250 kW, so viel wie fünf Dampfmaschinen).",
+      "area": "automation",
+      "age": "age.electric",
+      "building": "building.laboratory",
+      "icon": "power_plant.png",
+      "requires": [ "tech.high_voltage" ],
+      "cost": [
+        { "item": "item.stone", "amount": 400 },
+        { "item": "item.planks", "amount": 200 },
+        { "item": "item.stone_brick", "amount": 80 },
+        { "item": "item.iron_bar", "amount": 40 },
+      ],
+      "seconds": 180,
+      "unlocks": [ "building.power_plant" ],
+    },
     {
       "id": "tech.steel_tools",
       "name": "Stahlwerkzeug",

@@ -11,7 +11,7 @@ namespace Gnomeworks.Game;
 // Godot-free (also compiled into CoreTests); the authority side is src/Net/GameAuthority.Power46.cs.
 
 /// <summary>Why a building with required power stands still (window, symbol, warning column).</summary>
-public enum PowerProblem { None, NotConnected, NoSupply, Shortage }
+public enum PowerProblem { None, NotConnected, NoSupply, Shortage, Starting }
 
 /// <summary>Rules and texts of required power (0.46).</summary>
 public static class PowerNeedRules
@@ -25,9 +25,19 @@ public static class PowerNeedRules
 
     public const string TextNoPower = "Kein Strom";
     public const string TextShortage = "Zu wenig Strom";
+    public const string TextStarting = "Strom ist da";
+    /// <summary>The synced Power of a stopped building that gets enough again and starts after HoldOn.</summary>
+    public const float StartingShare = 0.95f;
 
     /// <summary>This type works only with power.</summary>
     public static bool Requires(BuildingDef def) => def is { RequiresPower: true, PowerUse: > 0 };
+
+    /// <summary>Tests (tour, debug op "requirepower"): a type needs this much power from now on, 0 = none again.</summary>
+    public static void SetForTest(string defId, float kw)
+    {
+        if (BuildingDatabase.Get(defId) is not { } def) return;
+        (def.PowerUse, def.RequiresPower) = (Math.Max(0, kw), kw > 0);
+    }
 
     /// <summary>
     /// The building may work as far as power goes: true for every type without required power. Reads only the synced
@@ -48,7 +58,7 @@ public static class PowerNeedRules
     {
         if (!Requires(def) || b == null || b.Construction != null || Powered(b, def)) return PowerProblem.None;
         if (members <= 1) return PowerProblem.NotConnected;
-        return b.Power > 0.01f ? PowerProblem.Shortage : PowerProblem.NoSupply;
+        return b.Power >= StartingShare - 0.001f ? PowerProblem.Starting : b.Power > 0.01f ? PowerProblem.Shortage : PowerProblem.NoSupply;
     }
 
     /// <summary>"Kein Strom" / "Zu wenig Strom" ("" = all right).</summary>
@@ -56,6 +66,7 @@ public static class PowerNeedRules
     {
         PowerProblem.None => "",
         PowerProblem.Shortage => TextShortage,
+        PowerProblem.Starting => TextStarting,
         _ => TextNoPower,
     };
 
@@ -65,6 +76,7 @@ public static class PowerNeedRules
         PowerProblem.NotConnected => "kein Strommast in Reichweite",
         PowerProblem.NoSupply => "im Netz läuft kein Erzeuger",
         PowerProblem.Shortage => $"das Netz liefert {supply:0} kW, gebraucht werden {demand:0} kW",
+        PowerProblem.Starting => "läuft in ein paar Sekunden an",
         _ => "",
     };
 }
@@ -80,6 +92,8 @@ public sealed class PowerClaim
     public bool Wants;
     /// <summary>It is supplied (after the hold times).</summary>
     public bool On;
+    /// <summary>The last balance had enough for it.</summary>
+    public bool Enough;
     /// <summary>The first balance has set <see cref="On"/>.</summary>
     public bool Known;
     /// <summary>Time of the last balance that wanted power.</summary>
@@ -112,6 +126,7 @@ public static class PowerShare
         foreach (var c in claims)
         {
             bool enough = supply > 0f && left + 0.001f >= c.Need;
+            c.Enough = enough;
             if (enough && c.Reserves(now)) left = Math.Max(0f, left - c.Need);
             if (!c.Known)
             {

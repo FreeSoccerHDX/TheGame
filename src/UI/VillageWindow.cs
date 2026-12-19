@@ -34,7 +34,7 @@ public partial class VillageWindow : Control
     readonly VBoxContainer _stock; // 0.31: one group per top category (StockCategories)
     readonly ScrollContainer _stockScroll;
     // 0.32: tabs "Dorf" and "Lager" (town centre; a storehouse shows only "Lager") over one fixed page area.
-    public const string TabVillage = "Dorf", TabStock = "Lager", TabWork = "Arbeit", TabUpgrades = "Ausbauten"; // 0.40: CollectiveUpgradeTab.cs
+    public const string TabVillage = "Dorf", TabStock = "Lager", TabWork = "Arbeit", TabUpgrades = "Ausbauten", TabPower = "Strom"; // 0.40: CollectiveUpgradeTab.cs, 0.46: PowerOverviewTab46.cs
     const float StockWidth = 418, RowWidth = 196;
     /// <summary>0.32: one width for both tabs (the wider "Lager" page with its scroll bar fits in it).</summary>
     const float PageWidth = 830;
@@ -43,7 +43,7 @@ public partial class VillageWindow : Control
     /// <summary>The tab shown last (a new window opens on it); 0.33: kept in the settings across starts.</summary>
     static string _lastTab
     {
-        get => GameSettings.Current.TownCentreTab is TabStock or TabWork or TabUpgrades ? GameSettings.Current.TownCentreTab : TabVillage;
+        get => GameSettings.Current.TownCentreTab is TabStock or TabWork or TabUpgrades or TabPower ? GameSettings.Current.TownCentreTab : TabVillage;
         set
         {
             var settings = GameSettings.Current;
@@ -54,11 +54,14 @@ public partial class VillageWindow : Control
     }
     string _tab = TabVillage;
     readonly HBoxContainer _tabs;
-    readonly Button _tabVillage, _tabStock, _tabWork, _tabUpgrades;
+    readonly Button _tabVillage, _tabStock, _tabWork, _tabUpgrades, _tabPower;
     readonly MarginContainer _pages;
     readonly HBoxContainer _pageStock;
     readonly ScrollContainer _pageVillage, _pageWork; // 0.39: "Arbeit"
     readonly CollectiveUpgradeTab _pageUpgrades; // 0.40
+    readonly PowerOverviewTab _pagePower; // 0.46
+    /// <summary>0.46: the tab "Strom" (tests).</summary>
+    public PowerOverviewTab Power => _pagePower;
     /// <summary>0.40: the tab "Ausbauten" (tests).</summary>
     public CollectiveUpgradeTab Upgrades => _pageUpgrades;
     readonly Label _quickHint;
@@ -109,7 +112,7 @@ public partial class VillageWindow : Control
     public void ShowTab(string tab)
     {
         bool trains = VillageRules.Trains(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def));
-        _tab = !trains || tab == TabStock ? TabStock : tab is TabWork or TabUpgrades ? tab : TabVillage;
+        _tab = !trains || tab == TabStock ? TabStock : tab is TabWork or TabUpgrades || tab == TabPower && PowerTabUseful() ? tab : TabVillage;
         if (trains) _lastTab = _tab;
         StyleTabs();
         if (_tab != TabWork) _rulesPopup.Close(); // 0.39: a popup belongs to its tab
@@ -117,13 +120,18 @@ public partial class VillageWindow : Control
         _dirty = true;
     }
 
+    /// <summary>0.46: the clan owns a power building (else there is no tab "Strom").</summary>
+    bool PowerTabUseful() => PowerOverviewTab.Useful(Team, _store?.All);
+
     void StyleTabs()
     {
+        _tabPower.Visible = PowerTabUseful();
+        _pagePower.Visible = _tab == TabPower;
         _pageStock.Visible = _tab == TabStock;
         _pageVillage.Visible = _tab == TabVillage;
         _pageWork.Visible = _tab == TabWork;
         _pageUpgrades.Visible = _tab == TabUpgrades;
-        foreach (var (b, on) in new[] { (_tabVillage, _tab == TabVillage), (_tabWork, _tab == TabWork), (_tabUpgrades, _tab == TabUpgrades), (_tabStock, _tab == TabStock) })
+        foreach (var (b, on) in new[] { (_tabVillage, _tab == TabVillage), (_tabWork, _tab == TabWork), (_tabUpgrades, _tab == TabUpgrades), (_tabPower, _tab == TabPower), (_tabStock, _tab == TabStock) })
         {
             b.AddThemeStyleboxOverride("normal", on ? CraftingStyle.RowSelected : CraftingStyle.Row);
             b.AddThemeColorOverride("font_color", on ? UiTheme.Text : UiTheme.TextDim);
@@ -131,7 +139,7 @@ public partial class VillageWindow : Control
     }
 
     /// <summary>0.32: screen rectangle of a tab button (tests).</summary>
-    public Rect2 TabRect(string tab) => (tab == TabStock ? _tabStock : tab == TabWork ? _tabWork : tab == TabUpgrades ? _tabUpgrades : _tabVillage) is { } b && b.IsVisibleInTree() ? b.GetGlobalRect() : new Rect2();
+    public Rect2 TabRect(string tab) => (tab == TabStock ? _tabStock : tab == TabWork ? _tabWork : tab == TabUpgrades ? _tabUpgrades : tab == TabPower ? _tabPower : _tabVillage) is { } b && b.IsVisibleInTree() ? b.GetGlobalRect() : new Rect2();
     /// <summary>0.32: the hint line about Shift/Ctrl+click (tests).</summary>
     public string QuickHintText => _quickHint.Text;
     readonly Dictionary<string, (VBoxContainer Box, Label Header, GridContainer Grid)> _stockGroups = new();
@@ -313,6 +321,7 @@ public partial class VillageWindow : Control
         _tabVillage = TabButton(TabVillage, "Arbeiter ausbilden und das Dorf im Überblick");
         _tabWork = TabButton(TabWork, "Arbeitsverteilung, Arbeiter-Intelligenz und Arbeiterregeln"); // 0.39
         _tabUpgrades = TabButton(TabUpgrades, "Viele Gebäude auf einmal ausbauen (Forschung „Bauplanung“)"); // 0.40
+        _tabPower = TabButton(TabPower, "Stromnetze: Erzeugung, Verbrauch und Engpass"); // 0.46
         _tabStock = TabButton(TabStock, "Das Dorflager: Vorräte ansehen, entnehmen und einlagern");
         _pages = CraftingStyle.Quiet(new MarginContainer { Name = "Pages" });
         _pages.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -474,6 +483,8 @@ public partial class VillageWindow : Control
         _pages.AddChild(_pageWork);
         _pageUpgrades = new CollectiveUpgradeTab(Send) { Visible = false }; // 0.40 (CollectiveUpgradeTab.cs)
         _pages.AddChild(_pageUpgrades);
+        _pagePower = new PowerOverviewTab { Visible = false }; // 0.46
+        _pages.AddChild(_pagePower);
         _historyPopup = new StockHistoryPopup();
         AddChild(_historyPopup);
         _rulesPopup = new WorkerRulesPopup();
@@ -551,6 +562,7 @@ public partial class VillageWindow : Control
         _deposit.Visible = _depositInfo.Visible = _quickHint.Visible = VillageRules.IsDropOff(def);
         _tabs.Visible = VillageRules.Trains(def); // 0.32: a storehouse has only the stockpile
         _tab = VillageRules.Trains(def) ? _lastTab : TabStock;
+        if (_tab == TabPower && !PowerTabUseful()) _tab = TabVillage; // 0.46: remembered from another world
         StyleTabs();
         if (!same)
         {
@@ -666,6 +678,8 @@ public partial class VillageWindow : Control
         {
             RefreshTraining(b, def);
             if (_tab == TabUpgrades) _pageUpgrades.Show(_session, Team); // 0.40
+            if (_tabPower.Visible != PowerTabUseful()) StyleTabs(); // 0.46
+            if (_tab == TabPower) _pagePower.Show(_session, Team);
             RefreshJobs();
             RefreshOverview(); // 0.39
             RefreshAlarm();

@@ -59,6 +59,12 @@ public static class PowerRules
 
     /// <summary>0.16: the village's generator (GameAuthority.Industry.cs): a stoker burns logs from its storage.</summary>
     public const string SteamEngine = "building.steam_engine";
+    /// <summary>0.46: the Kraftwerk of the Elektrozeit: like the steam engine (fuel order, stokers, upgrades), five times the power.</summary>
+    public const string PowerPlant = "building.power_plant";
+    /// <summary>0.46: a generator with a boiler: burns the fuels of the Schmelze in the player's order and needs a stoker.</summary>
+    public static bool IsBoiler(string defId) => defId is SteamEngine or PowerPlant;
+    /// <summary>0.46: seconds one log keeps the Kraftwerk running (250 kW: twice the energy per log of the steam engine).</summary>
+    public const double PlantSecondsPerLog = 12;
     /// <summary>
     /// 0.16: the fixed reach of a power pole in metres (data: "powerRange" of building.power_pole). Everything whose
     /// footprint lies within it of the pole's centre is connected automatically – no wires are laid by hand.
@@ -85,7 +91,7 @@ public static class PowerRules
     /// </summary>
     public static double FuelSecondsOf(BuildingDef def, string item)
     {
-        if (def?.Id == SteamEngine) return SmeltRules.IsFuel(item) ? SteamSecondsPerLog * SmeltRules.BurnSeconds(item) / SmeltRules.BurnSeconds(SteamFuel) : 0;
+        if (IsBoiler(def?.Id)) return SmeltRules.IsFuel(item) ? (def.Id == PowerPlant ? PlantSecondsPerLog : SteamSecondsPerLog) * SmeltRules.BurnSeconds(item) / SmeltRules.BurnSeconds(SteamFuel) : 0;
         return item != null && FuelSeconds.TryGetValue(item, out var s) ? s : 0;
     }
 
@@ -253,7 +259,7 @@ public sealed partial class GameAuthority
     bool Ignite(Building b, BuildingDef def)
     {
         if (b == null || b.Off || b.Construction != null || b.BurnLeft > 0 || !GeneratorRules.IsFuelGenerator(def)) return false;
-        if (def.Id == PowerRules.SteamEngine && WorkersAt(b.Id) <= 0) return false;
+        if (PowerRules.IsBoiler(def.Id) && !BoilerStaffed(b)) return false;
         return LightNext(b, def, 0);
     }
 
@@ -315,7 +321,7 @@ public sealed partial class GameAuthority
     {
         var def = BuildingDatabase.Get(b?.Def);
         if (def == null || def.PowerOutput <= 0 || b.Construction != null || b.Off || DefenseRules.Wrecked(b)) return 0f; // 0.32: switched off, 0.36: below 20 %
-        if (def.Id == PowerRules.SteamEngine) return SteamRunning(b) ? GeneratorRules.Output(b, def) : 0f; // 0.16 (GameAuthority.Industry.cs); 0.33: by level
+        if (PowerRules.IsBoiler(def.Id)) return SteamRunning(b) ? GeneratorRules.Output(b, def) : 0f; // 0.16 (GameAuthority.Industry.cs); 0.33: by level
         if (PowerRules.NeedsWater(def)) return PowerRules.TouchesWater(b.GetFootprint(def), GroundAt) ? def.PowerOutput : 0f;
         if (def.StorageSlots > 0) return b.BurnLeft > 0 ? GeneratorRules.Output(b, def) : 0f; // 0.32: only while an item burns
         return def.PowerOutput;
@@ -394,8 +400,10 @@ public sealed partial class GameAuthority
                 _powerNet[b.Id] = (supply, demand);
                 var def = BuildingDatabase.Get(b.Def);
                 float output = def.PowerOutput > 0 ? GeneratorOutput(b) : 0f;
-                bool required = PowerNeedRules.Requires(def), on = required && _powerClaims.TryGetValue(b.Id, out var claim) && claim.On;
-                float value = required ? (on ? 1f : PowerNeedRules.StoppedShare(supply, Math.Max(needed, def.PowerUse))) : def.PowerUse > 0 ? sat : def.PowerOutput > 0 ? (output > 0 ? 1f : 0f) : (supply > 0 ? 1f : 0f);
+                bool required = PowerNeedRules.Requires(def);
+                var claim = required ? _powerClaims.GetValueOrDefault(b.Id) : null;
+                bool on = claim?.On == true;
+                float value = required ? (on ? 1f : claim?.Enough == true ? PowerNeedRules.StartingShare : PowerNeedRules.StoppedShare(supply, Math.Max(needed, def.PowerUse))) : def.PowerUse > 0 ? sat : def.PowerOutput > 0 ? (output > 0 ? 1f : 0f) : (supply > 0 ? 1f : 0f);
                 _satisfaction[b.Id] = required && !on ? 0f : value; // 0.46: never half a factory
                 if (Math.Abs(b.Power - value) > 0.005f)
                 {
@@ -603,7 +611,9 @@ public static class PowerInfo
         if (info == null) return "";
         var (s, d) = info.Value;
         int pct = (int)Math.Round((s <= 0 ? 0f : PowerRules.Satisfaction(s, d)) * 100f);
-        return $"Netz: {s:0}/{d:0} kW ({pct} %)";
+        var def = BuildingDatabase.Get(b.Def);
+        string stopped = PowerNeedRules.Stopped(b, def) ? $" – {PowerNeedRules.Title(PowerNeedRules.Problem(b, def, int.MaxValue))}, steht still" : ""; // 0.46
+        return $"Netz: {s:0}/{d:0} kW ({pct} %){stopped}";
     }
 
     /// <summary>0.16: "Erzeugung 50 kW · Verbrauch 15 kW · 100 %" for the building window; "" for buildings without power.</summary>

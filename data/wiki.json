@@ -187,8 +187,8 @@
       "title": "Strom",
       "category": "zusammenspiel",
       "aliases": ["Stromnetz"],
-      "text": "Ab der Gildenzeit mit Wasserrad und Strommast; Holzgenerator, Dampfmaschine und Lampe kommen in der Industrie. Strommasten verbinden alles im Umkreis von 8 m von selbst, Hochspannungsmasten überbrücken 20 m.\n\nMühle und Sägewerk arbeiten mit Strom doppelt so schnell. Reicht der Strom nicht, bekommen alle Verbraucher anteilig weniger.",
-      "see": ["building.power_pole", "building.steam_engine", "building.water_wheel"],
+      "text": "Ab der Gildenzeit mit Wasserrad und Strommast; Holzgenerator, Dampfmaschine und Lampe kommen in der Dampfzeit, das Kraftwerk (250 kW) in der Elektrozeit. Strommasten verbinden alles im Umkreis von 8 m von selbst, Hochspannungsmasten überbrücken 20 m.\n\nMühle und Sägewerk arbeiten mit Strom doppelt so schnell. Späte Gebäude wie die Fabrik brauchen Strom: Ohne ihn stehen sie still, ein rotes Zeichen mit Blitz schwebt darüber.\n\nReicht der Strom nicht, werden zuerst diese Gebäude versorgt – immer ganz oder gar nicht, hohe Gebäude-Priorität zuerst. Was übrig bleibt, teilen sich Mühle, Sägewerk und Lampen. Die Übersicht steht im Dorfzentrum unter „Strom“.",
+      "see": ["building.power_pole", "building.steam_engine", "building.power_plant", "building.water_wheel"],
     },
     // ---------------------------------------------------------------- Arbeiter
     {
