@@ -301,7 +301,7 @@ public static class IronTests
             Assert.Equal(TechDatabase.AgeIndex(t.Age) >= ironAge, iron, $"{t.Id} ({t.Age}) costs iron bars");
         }
         Assert.True(late >= 12, $"{late} techs from the Eisenzeit on");
-        foreach (var def in BuildingDatabase.All.Where(UpgradeRules.CanUpgrade))
+        foreach (var def in BuildingDatabase.All.Where(d => UpgradeRules.CanUpgrade(d) && !HousingRules.HasLevels(d)))
         {
             Assert.False(UpgradeRules.Cost(def, 2).Any(c => c.Item == IronRules.Bar), $"{def.Id}: level 2 without iron");
             Assert.True(UpgradeRules.Cost(def, 3).Any(c => c.Item == IronRules.Bar && c.Amount >= 4), $"{def.Id}: level 3 with iron bars");

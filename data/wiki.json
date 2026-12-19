@@ -222,12 +222,20 @@
       "text": "Taste {key:select_idle_workers} oder der Knopf „Untätige Arbeiter“ wählt den nächsten und schwenkt die Kamera hin. Häufige Gründe: Lager voll, kein Werkzeug, kein Weg, Stufe 0 ohne Befehl.",
     },
     {
+      "id": "wiki.housing",
+      "title": "Wohnen",
+      "category": "arbeiter",
+      "aliases": ["Wohnhaus", "Häuser", "Hausbonus"],
+      "text": "Jeder Arbeiter braucht einen Platz. Die Hütte (5) baust du am selben Ort aus: im Dorf zum Haus (7), im Handwerk zum Großen Haus (9). Dazu kommen das Langhaus (14, ab Handwerk) und das Steinhaus (18, ab Ritterzeit, aus Steinziegeln).\n\n**Hausbonus:** Wer nachts im Haus schläft, arbeitet am nächsten Tag 10 % schneller.\n\n**Bedürfnisse:** Im Langhaus und Steinhaus gibt es den Bonus nur mit mehreren Sorten Nahrung im Lager (2 / 3) und einem Brunnen in der Nähe. Fehlt etwas, entfällt nur der Bonus. Das Hausfenster zeigt, was fehlt.",
+      "see": ["building.house", "building.longhouse", "building.stone_house", "wiki.night_rest"],
+    },
+    {
       "id": "wiki.night_rest",
       "title": "Feierabend",
       "category": "arbeiter",
       "aliases": ["Nacht", "Schlafen"],
       "text": "Nachts schlafen die Arbeiter: in einem Haus mit freiem Platz, sonst an Ort und Stelle („Feierabend – schläft hier“). Morgens arbeiten sie weiter. Brunnen und Wachen arbeiten auch nachts.\n\nFeierabend ist eine Welt-Einstellung (beim Anlegen, Standard an). Kieswege lassen Arbeiter und Held schneller gehen; sie nehmen dafür gern einen kleinen Umweg.",
-      "see": ["wiki.workers", "wiki.speed"],
+      "see": ["wiki.workers", "wiki.speed", "wiki.housing"],
     },
     {
       "id": "wiki.speed",
@@ -350,6 +358,9 @@
     // ---------------------------------------------------------------- generated entries: extra words and links
     { "id": "building.forester", "aliases": ["Förstern", "Försters"], "see": ["wiki.forestry"] },
     { "id": "building.woodcutter_hut", "aliases": ["Holzfäller", "Holzfällerhütten"], "see": ["wiki.forestry"] },
+    { "id": "building.house", "aliases": ["Hütten", "Haus", "Großes Haus"], "see": ["wiki.housing"] },
+    { "id": "building.longhouse", "aliases": ["Langhäuser"], "see": ["wiki.housing"] },
+    { "id": "building.stone_house", "aliases": ["Steinhäuser"], "see": ["wiki.housing"] },
     { "id": "building.storehouse", "aliases": ["Lagern"], "see": ["wiki.carriers", "wiki.stock"] },
     { "id": "building.mine", "aliases": ["Minen"], "see": ["wiki.iron"] },
     { "id": "building.smelter", "see": ["wiki.iron"] },

@@ -192,6 +192,7 @@ public static class Program
         Fishing40Tests.Register(Add); // 0.40: the fisher with boats
         Ui42CTests.Register(Add); // 0.42 (agent C): sawmill wood reserve, little experience for fences, short build menu texts
         Handcarts45Tests.Register(Add); // 0.45: handcarts of the carriers
+        Housing45Tests.Register(Add); // 0.45: house levels, needs, house bonus
 
         // Quiet by default: "ALLES OK" or only the failed tests. Everything the tests print goes to the log file
         // (GW_CORETESTS_LOG, default %TEMP%/gw_coretests.log).

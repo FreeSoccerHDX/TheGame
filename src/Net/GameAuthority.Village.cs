@@ -387,7 +387,7 @@ public sealed partial class GameAuthority
             string kind = b.UpgradeKind;
             if (AddUpgradeWork(b, work))
                 Sink?.Send(netId, new NoticeEvent(kind != null ? $"{UpgradeLines.NameOf(kind)}: {BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist jetzt Stufe {UpgradeLines.Done(b, kind)}"
-                    : $"{BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist jetzt Stufe {UpgradeRules.Level(b)}", false));
+                    : $"{HousingRules.NameOf(b, BuildingDatabase.Get(b.Def))} ist jetzt Stufe {UpgradeRules.Level(b)}", false));
             return;
         }
         if (b.Construction == null) // 0.14: the hero repairs a damaged building (GameAuthority.Defense.cs)

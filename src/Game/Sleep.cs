@@ -6,7 +6,7 @@ namespace Gnomeworks.Game;
 // He wakes when it is day and his work can go on (material came, room in the store) or, where that can not be told,
 // after an hour of sleep; at night he sleeps until the morning. Any new order wakes him at once. Without a house with
 // a free place he waits at his workplace as before. Houses: every finished building with "population" that is not a
-// drop-off (the Haus, 5 places). Godot-free (CoreTests).
+// drop-off (Hütte/Haus, Langhaus, Steinhaus). Godot-free (CoreTests).
 public static class SleepRules
 {
     /// <summary>Game hours a worker waits by day before he goes home.</summary>
@@ -31,8 +31,8 @@ public static class SleepRules
     /// <summary>A house: finished, gives "population", not the town centre or a storehouse.</summary>
     public static bool IsHouse(BuildingDef def) => def != null && def.Population > 0 && !def.DropOff;
 
-    /// <summary>Sleeping places of a house.</summary>
-    public static int Places(BuildingDef def) => IsHouse(def) ? def.Population : 0;
+    /// <summary>Sleeping places of a house at its level (0.45: Housing45.cs).</summary>
+    public static int Places(Building b, BuildingDef def) => IsHouse(def) ? HousingRules.Places(b, def) : 0;
 
     /// <summary>The worker may go home from this workplace (not from a tower: the guard stays).</summary>
     public static bool MaySleep(Unit u, BuildingDef workplace) =>

@@ -95,9 +95,9 @@ public static class UpgradeTests
     static void Rules()
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
-        foreach (var id in new[] { FoodRules.Mill, FoodRules.Fisher, FoodRules.Hunter, FoodRules.Gatherer, FoodRules.Forester, MineRules.Mine, SawmillRules.Sawmill, VillageRules.Well, "building.watchtower" }) // 0.31: watchtowers too
+        foreach (var id in new[] { FoodRules.Mill, FoodRules.Fisher, FoodRules.Hunter, FoodRules.Gatherer, FoodRules.Forester, MineRules.Mine, SawmillRules.Sawmill, VillageRules.Well, "building.watchtower", VillageRules.House }) // 0.31: watchtowers too; 0.45: the house
             Assert.True(UpgradeRules.CanUpgrade(BuildingDatabase.Get(id)), $"{id} can be upgraded");
-        foreach (var id in new[] { FoodRules.Field, "building.palisade", "building.gate", "building.house", "building.storehouse", "building.chest" })
+        foreach (var id in new[] { FoodRules.Field, "building.palisade", "building.gate", HousingRules.Longhouse, "building.storehouse", "building.chest" })
             Assert.False(UpgradeRules.CanUpgrade(BuildingDatabase.Get(id)), $"{id} cannot be upgraded");
         var mill = BuildingDatabase.Get(FoodRules.Mill);
         var b = new Building { Def = mill.Id };

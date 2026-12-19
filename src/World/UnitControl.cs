@@ -447,6 +447,7 @@ public partial class UnitView
             return;
         }
         // 0.13: one worker selected: its tool and carry slots; 0.45: with a handcart he carries more.
+        _panel.Today = _view.Session?.Clock?.Day ?? 0; // 0.45 house bonus
         _panel.SetUnit(units.Count == 1 && !MilitaryRules.IsSoldier(units[0]) ? units[0] : null, CartRules.Capacity(
             UnitRules.CarryCapacityWith(_view.Session?.Tech?.Modifier(LocalTeam, TechRules.KeyCarry) ?? 0), units[0].Cart, _view.Session?.Tech?.Modifier(LocalTeam, CartRules.KeyLoad) ?? 0));
         string title = TroopSelectionTitle(units) ?? (units.Count == 1 ? "1 Arbeiter ausgewählt" : $"{units.Count} Arbeiter ausgewählt"); // 0.30 military

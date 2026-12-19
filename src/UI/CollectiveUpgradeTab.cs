@@ -166,7 +166,7 @@ public partial class CollectiveUpgradeTab : HBoxContainer
         ((Control)_side.GetParent()).Visible = open;
         if (!open || session?.Buildings == null) return;
         int storeMax = StoreRules.MaxLevelFor(session.Tech?.Modifier(team, StoreRules.KeyLevels) ?? 0);
-        _groups = CollectiveRules.Groups(session.Buildings.All, team, storeMax, session.Changes?.Seed ?? 0);
+        _groups = CollectiveRules.Groups(session.Buildings.All, team, storeMax, session.Changes?.Seed ?? 0, TechRules.AgeIndex(session.Tech?.Of(team)));
         Refresh();
     }
 

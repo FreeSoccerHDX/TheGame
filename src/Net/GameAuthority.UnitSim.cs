@@ -62,7 +62,7 @@ public sealed partial class GameAuthority
     /// <summary>Gather speed factor: research ("worker.gatherSpeed") times the optional hook.</summary>
     double GatherSpeedOf(Unit u, ResourceKind kind) => GatherFactor(u.Team, kind) * JobRules.WorkerGatherFactor(kind) // 0.15: workers chop at a quarter of the speed
         * (UnitGatherFactor == null ? 1.0 : Math.Clamp(UnitGatherFactor(u), 0.05, 10))
-        * WorkAuraFactor(u); // 0.16: hero auras (GameAuthority.HeroSkills.cs)
+        * WorkerSpeedFactor(u); // 0.16: hero auras (GameAuthority.HeroSkills.cs); 0.45: house bonus (GameAuthority.Housing45.cs)
 
     // ---------------------------------------------------------------- unit list
 

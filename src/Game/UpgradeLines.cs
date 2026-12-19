@@ -94,10 +94,10 @@ public static class UpgradeLines
     /// Why the next step cannot start (null = it can; costs separately). <paramref name="storeMax"/> = capacity levels the
     /// research unlocked, <paramref name="seed"/> = world seed (veins of mines without a fixed one).
     /// </summary>
-    public static string Problem(Building b, BuildingDef def, string kind, int storeMax, int seed)
+    public static string Problem(Building b, BuildingDef def, string kind, int storeMax, int seed, int teamAge = int.MaxValue)
     {
         if (IsStoreLine(kind)) return StoreRules.Problem(b, def, kind, storeMax);
-        if (kind != FocusRules.Kind) return UpgradeRules.Problem(b, def);
+        if (kind != FocusRules.Kind) return UpgradeRules.Problem(b, def, teamAge); // 0.45: houses need an age
         if (b == null || !Has(def, kind)) return UpgradeRules.TextCannot;
         if (b.Construction != null) return UpgradeRules.TextNotFinished;
         if (b.Upgrade != null) return UpgradeRules.TextRunning;
@@ -119,7 +119,7 @@ public static class UpgradeLines
                 b.FocusLevel = Math.Min(FocusRules.MaxLevel, FocusRules.Level(b) + 1);
                 break;
             default:
-                b.Tier = Math.Min(UpgradeRules.MaxLevel - 1, UpgradeRules.Tier(b) + 1);
+                b.Tier = Math.Min(UpgradeRules.MaxLevelOf(def) - 1, UpgradeRules.Tier(b) + 1);
                 UpgradeRules.GrowStorage(b, def);
                 break;
         }

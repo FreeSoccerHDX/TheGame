@@ -43,7 +43,7 @@ public static class BuildingSizes37Tests
             Assert.Equal(Math.Clamp((old.X * old.Z + 2) / 3, 2, 6), JobRules.SiteWorkers(def), $"{id}: site crew as in 0.36");
             // The model scales uniformly to the new footprint (house and Lager are drawn for 4×4).
             float s = ModelSizes.ModelScale(def, def.Model ?? def.Id);
-            bool redrawn = id == VillageRules.House || id == VillageRules.Storehouse || id == ForestryRules.WoodcutterHut || id == WarAcademyRules.WarAcademy || id == PortalRules.Portal;
+            bool redrawn = id is HousingRules.Longhouse or HousingRules.StoneHouse || id == VillageRules.House || id == VillageRules.Storehouse || id == ForestryRules.WoodcutterHut || id == WarAcademyRules.WarAcademy || id == PortalRules.Portal;
             Assert.Near(redrawn ? 1.0 : Math.Min(fx, fz), s, 1e-4, $"{id}: model scale");
             Assert.True(def.Height >= 2f, $"{id}: height grew with it ({def.Height})");
         }

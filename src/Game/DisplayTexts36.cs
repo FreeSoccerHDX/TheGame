@@ -37,6 +37,8 @@ public static class DisplayTexts
         ["building.town_center"] = "Im Dorfzentrum",
         ["building.storehouse"] = "Im Lager",
         ["building.house"] = "Im Haus",
+        ["building.longhouse"] = "Im Langhaus",
+        ["building.stone_house"] = "Im Steinhaus",
         ["building.school"] = "In der Schule",
         ["building.mill"] = "In der Mühle",
         ["building.fisher"] = "Auf dem Wasser",

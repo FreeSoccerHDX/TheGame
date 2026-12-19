@@ -97,7 +97,7 @@ public sealed partial class GameAuthority
         foreach (var h in _houses)
         {
             if (VillageRules.TeamOf(h) != u.Team || h.Construction != null || Buildings.Get(h.Id) != h) continue;
-            if (_homeLoad.GetValueOrDefault(h.Id) >= SleepRules.Places(BuildingDatabase.Get(h.Def))) continue;
+            if (_homeLoad.GetValueOrDefault(h.Id) >= SleepRules.Places(h, BuildingDatabase.Get(h.Def))) continue;
             double d = h.GetFootprint().DistanceTo(u.X, u.Z);
             if (d < bestD)
             {
@@ -165,7 +165,11 @@ public sealed partial class GameAuthority
             WakeUp(u);
             return false;
         }
-        if (SleepNight) return true;
+        if (SleepNight)
+        {
+            _sleptNight.Add(u.Id); // 0.45 house bonus (GameAuthority.Housing45.cs)
+            return true;
+        }
         bool? ready = WorkReady(u);
         if (ready == true || (ready == null && now - s.Since >= SleepRules.NapHours) || now < s.Since)
         {
@@ -211,6 +215,7 @@ public sealed partial class GameAuthority
         if (wasIn)
         {
             SleepsEnded++;
+            NoteNightInHouse(u, house); // 0.45
             if (house != null) WorkerSlept?.Invoke(u, house, false);
         }
     }

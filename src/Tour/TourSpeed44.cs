@@ -295,7 +295,7 @@ public partial class Main
             // before the miller came. Houses on the far side of the town centre give them all a place (the miller still
             // takes the nearest free one).
             int others = _authority.Units.All.Count(x => x.Team == team);
-            int places = Math.Max(1, SleepRules.Places(BuildingDatabase.Get(VillageRules.House)));
+            int places = Math.Max(1, SleepRules.Places(null, BuildingDatabase.Get(VillageRules.House)));
             for (int i = 0; i * places < others; i++) Spawn(VillageRules.House, -18 - 8 * (i % 4), 16 + 8 * (i / 4));
             long id = _authority.SpawnWorker(team, mf.CenterX, mf.Z0 - 2.5);
             units.Add(id);

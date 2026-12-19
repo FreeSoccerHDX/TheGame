@@ -35,7 +35,8 @@ public static class UpgradeRules
     public static bool CanUpgrade(BuildingDef def) =>
         def != null && ((def.WorkerSlots > 0 && (def.Defense == null || DefenseRules.IsTower(def)) && !(def.StepHeight > 0) && def.Role == null) // 0.31: watchtowers too
             || GeneratorRules.UpgradesEfficiency(def) // 0.32: the Holzgenerator (more kW, longer burn per log)
-            || PortalRules.IsPortal(def)); // 0.42: a portal's range
+            || PortalRules.IsPortal(def) // 0.42: a portal's range
+            || HousingRules.HasLevels(def)); // 0.45: Hütte → Haus → Großes Haus
 
     /// <summary>Upgrade steps done (0..MaxLevel-1).</summary>
     public static int Tier(Building b) => Math.Clamp(b?.Tier ?? 0, 0, MaxLevel - 1);
@@ -73,6 +74,7 @@ public static class UpgradeRules
     public static List<BuildCost> Cost(BuildingDef def, int toLevel)
     {
         if (PortalRules.IsPortal(def)) return PortalRules.UpgradeCost(toLevel); // 0.42
+        if (HousingRules.LevelOf(def, toLevel) is { } house) return house.Cost.Select(c => new BuildCost { Item = c.Item, Amount = c.Amount }).ToList(); // 0.45
         return AgeRules.UpgradeCost(AgeOf(def), Math.Clamp(toLevel, 2, MaxLevel));
     }
 
@@ -81,6 +83,7 @@ public static class UpgradeRules
     {
         if (toLevel < MaxLevel) return 0;
         if (PortalRules.IsPortal(def)) return PortalRules.UpgradeBars; // 0.42
+        if (HousingRules.HasLevels(def)) return 0; // 0.45
         return AgeRules.UpgradeCost(AgeOf(def), MaxLevel).Where(c => c.Item == IronRules.Bar).Sum(c => c.Amount);
     }
 
@@ -88,7 +91,7 @@ public static class UpgradeRules
     public static int AgeOf(BuildingDef def) => AgeRules.BuildingAge(def);
 
     /// <summary>Seconds of work of the upgrade to <paramref name="toLevel"/> (a short construction).</summary>
-    public static float Seconds(BuildingDef def, int toLevel) => PortalRules.IsPortal(def) ? PortalRules.UpgradeSeconds(toLevel) : toLevel <= 2 ? 15f : 25f; // 0.42: portals take longer
+    public static float Seconds(BuildingDef def, int toLevel) => HousingRules.LevelOf(def, toLevel) is { } house ? Math.Max(1f, house.Seconds) : PortalRules.IsPortal(def) ? PortalRules.UpgradeSeconds(toLevel) : toLevel <= 2 ? 15f : 25f; // 0.42: portals take longer
 
     /// <summary>Progress 0..1 of the running upgrade (0 = none).</summary>
     public static double Progress(Building b, BuildingDef def)
@@ -97,14 +100,17 @@ public static class UpgradeRules
         return Math.Clamp(done / Math.Max(0.1f, UpgradeLines.Seconds(def, b.UpgradeKind, UpgradeLines.Done(b, b.UpgradeKind))), 0, 1);
     }
 
+    /// <summary>Highest level of a building type (0.45: a house has as many as its data).</summary>
+    public static int MaxLevelOf(BuildingDef def) => HousingRules.HasLevels(def) ? HousingRules.MaxLevel(def) : MaxLevel;
+
     /// <summary>Why the building cannot be upgraded now (null = it can; costs are checked separately).</summary>
-    public static string Problem(Building b, BuildingDef def)
+    public static string Problem(Building b, BuildingDef def, int teamAge = int.MaxValue)
     {
         if (b == null || !CanUpgrade(def)) return TextCannot;
         if (b.Construction != null) return TextNotFinished;
         if (b.Upgrade != null) return TextRunning;
-        if (Level(b) >= MaxLevel) return TextMaxLevel;
-        return null;
+        if (Level(b) >= MaxLevelOf(def)) return TextMaxLevel;
+        return HousingRules.AgeProblem(def, Level(b) + 1, teamAge); // 0.45: a house level needs its age
     }
 
     /// <summary>"20 Holz, 10 Stein".</summary>
@@ -114,8 +120,9 @@ public static class UpgradeRules
     /// <summary>"Arbeiter 1 → 2 · Lagerplätze 4 → 6" for the next level (empty at the highest level).</summary>
     public static string EffectText(Building b, BuildingDef def)
     {
-        if (b == null || def == null || Level(b) >= MaxLevel) return "";
+        if (b == null || def == null || Level(b) >= MaxLevelOf(def)) return "";
         var next = new Building { Def = b.Def, Tier = Tier(b) + 1 };
+        if (HousingRules.HasLevels(def)) return HousingRules.EffectText(b, next, def); // 0.45
         if (PortalRules.IsPortal(def)) return PortalRules.UpgradeEffect; // 0.42: only the range grows
         string text = GeneratorRules.UpgradesEfficiency(def) ? GeneratorRules.EffectText(b, def, next) // 0.33: steam engine too
             : def.WorkerSlots > 0 ? $"{(DefenseRules.IsTower(def) ? "Schützen" : "Arbeiter")} {WorkerSlots(b, def)} → {WorkerSlots(next, def)}" : GeneratorRules.EffectText(b, def, next); // 0.31: tower archers; 0.32: generator

@@ -191,9 +191,9 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     }
 
     /// <summary>The model of a building type, or a plain box of its footprint and height.</summary>
-    static Node3D CreateModel(BuildingDef def)
+    static Node3D CreateModel(BuildingDef def, int tier = 0)
     {
-        var model = def != null ? BuildingModels.Create(def) : null;
+        var model = def != null ? BuildingModels.Create(def, tier) : null;
         if (model != null) return model;
         float w = def?.SizeX ?? 1, d = def?.SizeZ ?? 1, h = def?.Height ?? 1f;
         var color = def?.StorageSlots > 0 ? new Color(0.55f, 0.38f, 0.22f)

@@ -73,7 +73,7 @@ public static class Ages44Tests
         }
         Assert.Near(AgeRules.StoreSeconds(ages.Count - 1), AgeRules.StoreSeconds(99), 1e-9, "past the last age: the last age's value");
         int checkedDefs = 0;
-        foreach (var def in BuildingDatabase.All.Where(d => UpgradeRules.CanUpgrade(d) && !PortalRules.IsPortal(d)))
+        foreach (var def in BuildingDatabase.All.Where(d => UpgradeRules.CanUpgrade(d) && !PortalRules.IsPortal(d) && !HousingRules.HasLevels(d)))
         {
             for (int to = 2; to <= 3; to++)
                 Assert.Equal(Text(AgeRules.UpgradeCost(AgeRules.BuildingAge(def), to)), Text(UpgradeRules.Cost(def, to)), $"{def.Id}: cost of level {to} from its age");

@@ -23,7 +23,7 @@
     { "id": "storehouse", "text": "Lager bauen", "kind": "build", "keys": ["building.storehouse"],
       "hint": "Taste {key:toggle_build} öffnet das Baumenü. Ein Lager nah am Wald spart Wege." },
     { "id": "house", "text": "Haus bauen", "kind": "build", "keys": ["building.house"],
-      "hint": "Ein Haus gibt Platz für neue Arbeiter. Baumenü: {key:toggle_build}." },
+      "hint": "Eine Hütte gibt Platz für neue Arbeiter. Baumenü: {key:toggle_build}." },
     { "id": "jobs", "text": "Arbeiter einteilen", "kind": "jobs",
       "hint": "Klicke mit {key:select} auf das Dorfzentrum und stelle bei „Arbeiten“ ein, was wichtig ist." },
     { "id": "research", "text": "Erste Forschung", "kind": "research", "amount": 1,

@@ -174,7 +174,7 @@ public partial class StorageWindow : Control
         bool wasOpen = Visible && BuildingId == buildingId;
         if (!wasOpen) _body.ScrollVertical = 0; // 0.40
         BuildingId = buildingId;
-        _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : def.Name)
+        _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : HousingRules.NameOf(b, def))
             + (BuildingUseRules.AcceptsSomePlayerItems(def) || WorkplaceSection.HandlesBuilding(def) || def.StorageSlots <= 0 ? "" : " – Vorrat (nur Entnahme)"); // 0.31: sawmill, steam engine say it in their section // 0.13; 0.15: work buildings say it in their section; 0.16: no storage
         RoleTag.Attach(_title, def); // 0.15: player or village building
         EnsureSlots(UpgradeRules.StorageSlots(b, def)); // 0.15: upgraded buildings hold more

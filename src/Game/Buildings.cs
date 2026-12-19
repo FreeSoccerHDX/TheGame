@@ -77,6 +77,8 @@ public sealed class BuildingDef
     public float? BuildSeconds { get; set; }
     /// <summary>Village (0.11): population limit this building adds when finished (town centre, house).</summary>
     public int Population { get; set; }
+    /// <summary>0.45: levels and needs of a house (Housing45.cs; null = a plain house or none).</summary>
+    public HousingDef Housing { get; set; }
     /// <summary>Village (0.11): workers deliver here into the team's stockpile (town centre, storehouse).</summary>
     public bool DropOff { get; set; }
     /// <summary>Village (0.11): unit this building trains ("worker"), null = none.</summary>

@@ -180,6 +180,13 @@ public sealed class Unit
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long Home { get; set; }
+    /// <summary>0.45 house bonus (Housing45.cs): the house he slept in last night, the day he woke there and whether it gave the work bonus.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long SleptAt { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int SleptDay { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Rested { get; set; }
     /// <summary>0.34 military: "Stellung halten" (G) – the soldier never leaves its spot (independent of the stance).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Holding { get; set; }
@@ -282,6 +289,7 @@ public sealed class Unit
         (Porter, PorterAt, PorterOnce, Cart) = (o.Porter, o.PorterAt, o.PorterOnce, o.Cart);
         (Stance, Xp) = (o.Stance, o.Xp); // 0.30 military
         Home = o.Home; // 0.34 sleep
+        (SleptAt, SleptDay, Rested) = (o.SleptAt, o.SleptDay, o.Rested); // 0.45 house bonus
         (Holding, Patrol, PatrolIndex) = (o.Holding, o.Patrol, o.PatrolIndex); // 0.34 military control
         WaitReason = o.WaitReason; // 0.36 worker status
         PortalTrip = o.PortalTrip; // 0.38 portals
