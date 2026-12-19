@@ -65,8 +65,7 @@ public static class UpgradeRules
     /// forester, coop …) take raw wood and stone for level 2, so they can be upgraded before a sawmill stands, and
     /// planks for level 3; "Dorf" buildings take half planks at level 2 and only planks at level 3; "Handwerk" and
     /// "Industrie" buildings only planks. The sum stays close to the old 30 / 65 (level 3 a little more).
-    /// Bricks and tools are left out: bricks come only from the hero's furnace and tools are what the workers
-    /// carry - neither has a supply chain into the stockpile yet.
+    /// Bricks and tools are left out (0.45: the Ziegelei brings bricks into the stockpile).
     /// 0.34: level 3 also takes iron bars (<see cref="IronBars"/>: 4 / 6 / 8 by age; smelted in the furnace from
     /// mined iron ore). Upgrades finished in older saves stay; nothing is taken back.
     /// 0.44: the lists are in data/ages.json ("upgradeLevel2", "upgradeLevel3" of the building's age; Ages44.cs).

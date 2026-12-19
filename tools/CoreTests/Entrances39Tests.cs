@@ -425,7 +425,7 @@ public static class Entrances39Tests
         Assert.True(shop.Storage == null, "no storage saved");
         a.Village.Add(Team, Wood, 60);
         a.Village.Add(Team, Stone, 60);
-        Assert.Equal(4, BuildingToggleRules.Toggles(BuildingDatabase.Get(shop.Def)).Count, "three tools and the handcart (0.45) in the window");
+        Assert.Equal(6, BuildingToggleRules.Toggles(BuildingDatabase.Get(shop.Def)).Count, "three tools, the handcart and two hammers (0.45) in the window");
         shop.Disabled = new HashSet<string> { Axe, "item.stone_rake" };
         var forged = new List<string>();
         a.ToolForged += (b, item) => forged.Add(item);

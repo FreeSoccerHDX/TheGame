@@ -159,7 +159,7 @@ Forschungen; Mods setzen `building` für ihre Forschungen genauso.
 
 Gebäude in `buildings.json` nennen ihr Zeitalter mit `"age": "age.village"` (ohne Angabe: erstes
 Zeitalter) und benötigte Forschungen mit `"requires": ["tech.…"]`; eine Forschung kann mit
-`"unlocks": ["building.…", "recipe.…"]` Gebäude oder Rezepte freischalten. Gesperrte Gebäude sind im
+`"unlocks": ["building.…", "recipe.…", "item.…"]` Gebäude, Rezepte oder Hämmer des Werkzeugmachers (`toolClass` „hammer“) freischalten. Gesperrte Gebäude sind im
 Baumenü ausgegraut („Benötigt: Zeitalter Dorf“), der Server lehnt sie ab.
 
 Mauern und begehbare Teile (0.14, 0.37, 0.40): `"defense": { "kind": "wall", "tier": 1 }` macht ein Gebäude zur

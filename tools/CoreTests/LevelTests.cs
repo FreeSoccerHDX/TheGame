@@ -209,7 +209,7 @@ public static class LevelTests
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
         var missing = BuildingDatabase.All.Where(d => string.IsNullOrWhiteSpace(d.Category)).Select(d => d.Id).ToList();
         Assert.True(missing.Count == 0, "buildings without category: " + string.Join(", ", missing));
-        var tabs = BuildingDatabase.All.GroupBy(d => d.Category).ToDictionary(g => g.Key, g => g.Count());
+        var tabs = BuildingDatabase.All.GroupBy(d => d.Category).ToDictionary(g => g.Key, g => BuildMenuGroups.EntryCount(g)); // 0.45: a group is one card
         Assert.True(tabs.Count >= 5 && tabs.All(t => t.Value <= (t.Key is "Deko" or "Verteidigung" or "Wege" ? 16 : 8)), "5+ tabs with at most 8 cards each (one row; 0.34: the \"Deko\" tab, 0.36: \"Verteidigung\" with the military buildings and 0.37 \"Wege und Ebenen\" may fill two rows): " + string.Join(", ", tabs.Select(t => $"{t.Key} {t.Value}")));
     }
 }

@@ -119,6 +119,8 @@ public sealed partial class GameAuthority
         public long SideDoor;
         /// <summary>0.39: JobTime of the worker's open order at the toolmaker (NaN = none).</summary>
         public double ToolOrderAt = double.NaN;
+        /// <summary>0.45: seconds worked with the hammer since it last wore (GameAuthority.ShopTools45.cs).</summary>
+        public double ShopWear;
         public double SideUntil;
         public int SideTurn;
         /// <summary>0.45 (GameAuthority.Carts45.cs): gets a handcart for his job: at this store first (0 = at the store he fetches the goods from).</summary>

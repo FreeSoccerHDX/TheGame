@@ -74,7 +74,8 @@ public sealed partial class GameAuthority
         if (b.Def != ToolMakingRules.Toolmaker) return (Village?.Count(VillageRules.TeamOf(b), p.Item) ?? 0) + StoredCount(b, p.Item) - WeaponRules.StockCap;
         if (CartRules.IsCart(p.Item)) return CartsOver(VillageRules.TeamOf(b), reserve == ToolMakingRules.Reserve); // 0.45 (GameAuthority.Carts45.cs)
         string cls = ItemDatabase.Get(p.Item)?.ToolClass;
-        if (cls == null) return 0;
+        if (cls == null || !ToolKnown(VillageRules.TeamOf(b), p.Item)) return 0; // 0.45: hammers need their research
+        if (cls == ShopToolRules.Class && BetterHammerPossible(b, p)) return 0;
         var (orders, used) = ToolNeedOf(VillageRules.TeamOf(b), cls);
         return ToolsReady(b, cls) - ToolMakingRules.Wanted(orders, used, reserve);
     }
@@ -86,7 +87,7 @@ public sealed partial class GameAuthority
         foreach (var p in ToolMakingRules.Products)
         {
             if (toolClass != null && ItemDatabase.Get(p.Item)?.ToolClass != toolClass) continue;
-            if (!BuildingToggleRules.Enabled(b, p.Item) || toolClass == null && ShopOver(b, p, reserve) >= 0) continue;
+            if (!BuildingToggleRules.Enabled(b, p.Item) || !ToolKnown(team, p.Item) || toolClass == null && ShopOver(b, p, reserve) >= 0) continue;
             bool ok = true;
             foreach (var c in p.Inputs)
                 if (StoredCount(b, c.Item) + (Village?.Count(team, c.Item) ?? 0) < c.Amount) ok = false;

@@ -339,7 +339,7 @@ public sealed partial class GameAuthority
         if (b == null) return BuildingLod.Probe;
         if (b.Def == FoodRules.Mill)
         {
-            double rate = RestFactor(u) * ProductionFactor(b) * PowerSpeed(b);
+            double rate = RestFactor(u) * ProductionFactor(b) * PowerSpeed(b) * ShopToolSpeed(u, b);
             return rate > 1e-9 ? (FoodRules.MillSeconds - (b.Food?.Progress ?? 0)) / rate : BuildingLod.Interval;
         }
         if (ClosedEventIn(u, b) is var closed && !double.IsNaN(closed)) return closed; // 0.34 (GameAuthority.Inside.cs)

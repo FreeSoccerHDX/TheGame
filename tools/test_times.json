@@ -180,6 +180,9 @@
         "oremap45": 15,
         "handcart45": 40,
         "housing45": 60,
+        "brickworks45": 60,
+        "weaving45": 50,
+        "shoptools45": 90,
         "leader45": 11.5,
         "caves45": 14.3
     },
@@ -301,6 +304,7 @@
         "oremap45": 90,
         "handcart45": 70,
         "housing45": 100,
+        "brickworks45": 60,
         "leader45": 60
     },
     "mpDefault": 20,

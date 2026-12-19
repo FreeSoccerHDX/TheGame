@@ -64,6 +64,8 @@ public static class BuildMenuTexts
         ["building.weapon_smith"] = "Waffen für deine Truppen.",
         ["building.charcoal_kiln"] = "Holz zu Holzkohle.",
         ["building.smelter"] = "Eisenerz zu Eisenbarren.",
+        ["building.brickworks"] = "Stein zu Steinziegeln.", // 0.45
+        ["building.weaving_mill"] = "Wolle zu Tuch.",
         ["building.portal"] = "Reisen zwischen deinen Portalen.",
         ["building.harbour"] = "Baut Schiffe.",
         ["building.pier"] = "Steg ins Wasser, Schiffe legen an.",

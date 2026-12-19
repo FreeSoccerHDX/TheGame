@@ -242,9 +242,10 @@ public partial class UnitPanel : Control
             // 0.15 toolmaking: what happens to an empty slot, and a warning when a tool is nearly used up.
             if (ToolMakingRules.SlotTripCaption(unit, i) is { } trip) caption = $"{UnitRules.GameToolName(cls)}: {trip}";
             bool low = item != null && ToolWear.Max(item) > 0 && ToolWear.Fraction(item, wear) < ToolMakingRules.LowShare;
+            if (i == ShopToolRules.Slot) _toolSlots[i].Visible = item != null; // 0.45: only workshop workers have a hammer
             _toolSlots[i].Set(item, 1, wear, caption);
             _toolSlots[i].SetCaptionColor(item == null || low ? UiTheme.Warning : UiTheme.TextDim);
-            parts.Add(item == null ? caption : $"{ItemDatabase.NameOf(item)} {caption}");
+            if (item != null || i != ShopToolRules.Slot) parts.Add(item == null ? caption : $"{ItemDatabase.NameOf(item)} {caption}");
         }
         string load = unit.CarryCount > 0 ? unit.Carry : null;
         for (int i = 0; i < _carrySlots.Length; i++)

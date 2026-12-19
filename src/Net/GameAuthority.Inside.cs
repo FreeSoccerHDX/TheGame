@@ -54,12 +54,13 @@ public sealed partial class GameAuthority
         if (u.Order != UnitOrder.Work || _insideWork.Count == 0) return false;
         var b = Buildings.Get(u.Target);
         if (b == null || !_insideWork.TryGetValue(b.Def, out var w)) return false;
-        if (b.Construction != null || !w.Step(this, u, b, dt * RestFactor(u)))
+        if (b.Construction != null || ShopToolWaits(u, b) || !w.Step(this, u, b, dt * RestFactor(u) * ShopToolSpeed(u, b))) // 0.45: with a hammer he works faster
         {
             LeaveWorkplace(u, b);
             return false;
         }
         JobOf(u).AtWork = true; // also after loading a world with a worker inside
+        WearShopTool(u, b, dt);
         return true;
     }
 
@@ -72,7 +73,7 @@ public sealed partial class GameAuthority
 
     /// <summary>InsideEventIn for registered closed workplaces; NaN = not one.</summary>
     double ClosedEventIn(Unit u, Building b) =>
-        b != null && _insideWork.TryGetValue(b.Def, out var w) ? (w.EventIn?.Invoke(u, b) ?? BuildingLod.Interval) / RestFactor(u) : double.NaN;
+        b != null && _insideWork.TryGetValue(b.Def, out var w) ? (w.EventIn?.Invoke(u, b) / ShopToolSpeed(u, b) ?? BuildingLod.Interval) / RestFactor(u) : double.NaN;
 
     // ---------------------------------------------------------------- sawmill
 

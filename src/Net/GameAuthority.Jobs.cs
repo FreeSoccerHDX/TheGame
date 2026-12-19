@@ -410,6 +410,7 @@ public sealed partial class GameAuthority
         }
         var st = JobOf(u);
         var f = wp.GetFootprint(def);
+        if (ShopToolTrip(u, b, wp, dt)) return; // 0.45: on the way for a hammer (GameAuthority.ShopTools45.cs)
         if (!st.AtWork)
         {
             var way = WalkToDoor(u, b, wp, f, dt); // 0.39: to the entrance (GameAuthority.Entrances.cs)
@@ -442,6 +443,7 @@ public sealed partial class GameAuthority
             StoreBlocked(u); // 0.15: automatic workers find other work, player-placed ones rest
             return;
         }
+        if (StartShopToolTrip(u, b, wp)) return; // 0.45
         if (st.HasMove)
         {
             if (Walk(u, b, st.MoveX, st.MoveZ, 0.3, dt) != WalkResult.Walking) st.HasMove = false;

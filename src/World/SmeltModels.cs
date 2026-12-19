@@ -9,24 +9,24 @@ namespace Gnomeworks.World;
 // BuildingModels: origin at the footprint centre on the ground, front with the door towards −Z.
 public static class SmeltModels
 {
-    const string LightName = "FireLight";
+    internal const string LightName = "FireLight";
 
     static StandardMaterial3D _wood, _woodDark, _bark, _cut, _stone, _stoneDark, _brick, _roof, _iron, _ore, _coal, _earth, _grass, _sack;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.95f, float metal = 0f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough, Metallic = metal };
 
-    static StandardMaterial3D Wood => Mat(ref _wood, new Color(0.55f, 0.37f, 0.21f));
-    static StandardMaterial3D WoodDark => Mat(ref _woodDark, new Color(0.30f, 0.19f, 0.11f));
+    internal static StandardMaterial3D Wood => Mat(ref _wood, new Color(0.55f, 0.37f, 0.21f));
+    internal static StandardMaterial3D WoodDark => Mat(ref _woodDark, new Color(0.30f, 0.19f, 0.11f));
     static StandardMaterial3D Bark => Mat(ref _bark, new Color(0.33f, 0.22f, 0.14f));
     static StandardMaterial3D Cut => Mat(ref _cut, new Color(0.76f, 0.58f, 0.36f));
-    static StandardMaterial3D Stone => Mat(ref _stone, new Color(0.55f, 0.53f, 0.49f));
-    static StandardMaterial3D StoneDark => Mat(ref _stoneDark, new Color(0.37f, 0.36f, 0.34f));
-    static StandardMaterial3D Brick => Mat(ref _brick, new Color(0.58f, 0.31f, 0.22f));
-    static StandardMaterial3D Roof => Mat(ref _roof, new Color(0.43f, 0.24f, 0.18f));
-    static StandardMaterial3D Iron => Mat(ref _iron, new Color(0.42f, 0.43f, 0.47f), 0.45f, 0.6f);
+    internal static StandardMaterial3D Stone => Mat(ref _stone, new Color(0.55f, 0.53f, 0.49f));
+    internal static StandardMaterial3D StoneDark => Mat(ref _stoneDark, new Color(0.37f, 0.36f, 0.34f));
+    internal static StandardMaterial3D Brick => Mat(ref _brick, new Color(0.58f, 0.31f, 0.22f));
+    internal static StandardMaterial3D Roof => Mat(ref _roof, new Color(0.43f, 0.24f, 0.18f));
+    internal static StandardMaterial3D Iron => Mat(ref _iron, new Color(0.42f, 0.43f, 0.47f), 0.45f, 0.6f);
     static StandardMaterial3D Ore => Mat(ref _ore, new Color(0.50f, 0.27f, 0.18f));
-    static StandardMaterial3D CoalMat => Mat(ref _coal, new Color(0.10f, 0.10f, 0.11f));
+    internal static StandardMaterial3D CoalMat => Mat(ref _coal, new Color(0.10f, 0.10f, 0.11f));
     static StandardMaterial3D Earth => Mat(ref _earth, new Color(0.36f, 0.27f, 0.19f));
     static StandardMaterial3D Grass => Mat(ref _grass, new Color(0.33f, 0.40f, 0.20f));
     static StandardMaterial3D Sack => Mat(ref _sack, new Color(0.62f, 0.53f, 0.36f));
@@ -45,7 +45,7 @@ public static class SmeltModels
         if (model?.GetNodeOrNull<OmniLight3D>(LightName) is { } light) light.Visible = working;
     }
 
-    static MeshInstance3D Box(Node3D parent, Vector3 size, Material mat, Vector3 pos, Vector3? rotDeg = null)
+    internal static MeshInstance3D Box(Node3D parent, Vector3 size, Material mat, Vector3 pos, Vector3? rotDeg = null)
     {
         var mi = new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = mat, Position = pos };
         if (rotDeg is { } r) mi.RotationDegrees = r;
@@ -53,7 +53,7 @@ public static class SmeltModels
         return mi;
     }
 
-    static MeshInstance3D Cyl(Node3D parent, float top, float bottom, float height, Material mat, Vector3 pos, Vector3? rotDeg = null, int sides = 10)
+    internal static MeshInstance3D Cyl(Node3D parent, float top, float bottom, float height, Material mat, Vector3 pos, Vector3? rotDeg = null, int sides = 10)
     {
         var mi = new MeshInstance3D
         {
@@ -66,14 +66,14 @@ public static class SmeltModels
     }
 
     /// <summary>A log lying along X with light cut ends.</summary>
-    static void Log(Node3D root, float radius, float length, Vector3 pos)
+    internal static void Log(Node3D root, float radius, float length, Vector3 pos)
     {
         Cyl(root, radius, radius, length, Bark, pos, new Vector3(0, 0, 90), 8);
         Cyl(root, radius * 0.86f, radius * 0.86f, length + 0.02f, Cut, pos, new Vector3(0, 0, 90), 8);
     }
 
     /// <summary>Door frame, half-open plank door and a step in the middle of the front at depth <paramref name="z"/>.</summary>
-    static void Door(Node3D root, float z, float width, float height)
+    internal static void Door(Node3D root, float z, float width, float height)
     {
         foreach (float s in new[] { -1f, 1f })
             Box(root, new Vector3(0.14f, height, 0.24f), WoodDark, new Vector3(s * (width / 2 + 0.07f), height / 2, z));

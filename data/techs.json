@@ -397,7 +397,7 @@
     {
       "id": "tech.masonry",
       "name": "Steinmetzkunst",
-      "description": "Behauene Steine und Mörtel: noch schnelleres Bauen.",
+      "description": "Behauene Steine und Mörtel: noch schnelleres Bauen. Schaltet die Ziegelei frei (Stein → Steinziegel).",
       "area": "automation",
       "age": "age.craft",
       "building": "building.school",
@@ -410,6 +410,7 @@
       ],
       "seconds": 60,
       "effects": [ { "modifier": "build.speed", "value": 25 } ],
+      "unlocks": [ "building.brickworks" ], // 0.45
     },
     {
       "id": "tech.scholarship",
@@ -445,6 +446,43 @@
       ],
       "seconds": 60,
       "effects": [ { "modifier": "tool.durability", "value": 50 } ],
+    },
+    // 0.45 tools in workshops (src/Game/Crafts45.cs)
+    {
+      "id": "tech.shop_tools",
+      "name": "Werkstattwerkzeug",
+      "description": "Arbeiter in Betrieben nutzen Hämmer aus dem Dorflager und arbeiten damit 20 % schneller. Der Werkzeugmacher fertigt sie nach Bedarf; ohne Hammer geht die Arbeit normal weiter.",
+      "area": "automation",
+      "age": "age.craft",
+      "building": "building.school",
+      "icon": "item.stone_hammer",
+      "requires": [ "tech.masonry" ],
+      "cost": [
+        { "item": "village.food", "amount": 100 },
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 80 },
+        { "item": "item.planks", "amount": 30 },
+      ],
+      "seconds": 60,
+      "unlocks": [ "item.stone_hammer" ],
+    },
+    {
+      "id": "tech.iron_tools",
+      "name": "Eisenwerkzeug",
+      "description": "Der Werkzeugmacher schmiedet Eisenhämmer, solange Eisenbarren im Lager liegen: Betriebe arbeiten damit 40 % schneller, und sie halten viel länger als Steinhämmer.",
+      "area": "automation",
+      "age": "age.iron",
+      "building": "building.school",
+      "icon": "item.iron_hammer",
+      "requires": [ "tech.shop_tools", "tech.metallurgy" ],
+      "cost": [
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 150 },
+        { "item": "item.planks", "amount": 60 },
+        { "item": "item.iron_bar", "amount": 8 },
+      ],
+      "seconds": 80,
+      "unlocks": [ "item.iron_hammer" ],
     },
     // ---- Labor
     {

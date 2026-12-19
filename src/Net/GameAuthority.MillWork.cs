@@ -47,7 +47,7 @@ public sealed partial class GameAuthority
         if (u.Order != UnitOrder.Work) return false;
         var b = Buildings.Get(u.Target);
         if (b?.Def != FoodRules.Mill) return false;
-        if (b.Construction != null || !MillCanGrind(b))
+        if (b.Construction != null || !MillCanGrind(b) || ShopToolWaits(u, b)) // 0.45: out for a hammer
         {
             MillComeOut(u, b);
             return false;
@@ -60,7 +60,8 @@ public sealed partial class GameAuthority
             s.Working = true;
             MarkBuildingDirty(b);
         }
-        s.Progress += dt * RestFactor(u) * ProductionFactor(b) * PowerSpeed(b); // 0.15 "production.speed", 0.16 power; the hero at the mill adds to the same batch (GameAuthority.HeroWork.cs)
+        s.Progress += dt * RestFactor(u) * ProductionFactor(b) * PowerSpeed(b) * ShopToolSpeed(u, b); // 0.15 "production.speed", 0.16 power; the hero at the mill adds to the same batch (GameAuthority.HeroWork.cs)
+        WearShopTool(u, b, dt); // 0.45
         if (s.Progress < FoodRules.MillSeconds) return true;
         s.Progress = 0;
         var (item, taken) = ExtractFrom(b, it => it == FoodRules.Grain, FoodRules.GrainPerBread);

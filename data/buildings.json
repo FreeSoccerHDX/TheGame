@@ -991,7 +991,7 @@
     {
       "id": "building.toolmaker",
       "name": "Werkzeugmacher",
-      "description": "Eine Werkstatt mit Werkbank. Ein Werkzeugmacher fertigt drinnen Steinwerkzeug aus Holz und Stein, sobald Arbeiter welches brauchen, und legt es ins Dorflager. Ohne Werkzeugmacher machen sich die Arbeiter hier ihr Werkzeug selbst, ohne dieses Gebäude schnitzen sie nur Holzwerkzeug.",
+      "description": "Eine Werkstatt mit Werkbank. Ein Werkzeugmacher fertigt drinnen Werkzeug aus Holz und Stein, sobald Arbeiter welches brauchen, und legt es ins Dorflager. Ohne Werkzeugmacher machen sich die Arbeiter hier ihr Werkzeug selbst, ohne dieses Gebäude schnitzen sie nur Holzwerkzeug.",
       "category": "Produktion",
       "sizeX": 3,
       "sizeZ": 3,
@@ -1009,7 +1009,8 @@
       "inputs": [
         { "item": "item.wood", "amount": 4 },
         { "item": "item.stone", "amount": 6 },
-        { "item": "item.planks", "amount": 10 }, // 0.45: only while a handcart is wanted (GameAuthority.Carts45.cs)
+        { "item": "item.planks", "amount": 10 }, // 0.45: only while a handcart is wanted (GameAuthority.ShopTools45.cs)
+        { "item": "item.iron_bar", "amount": 2 }, // 0.45: only while an iron hammer is wanted
       ],
     },
     // 0.15 sawmill (src/Game/Sawmill.cs): carriers bring logs from the stockpile, the workers saw them into planks
@@ -1264,6 +1265,7 @@
     {
       "id": "building.charcoal_kiln",
       "name": "Köhlerei",
+      "group": "Brennofen",
       "description": "Ein mit Erde bedeckter Meiler. Ein Köhler brennt aus je 4 Holz 3 Holzkohle für das Dorflager – die brennt fast doppelt so lange wie das Holz. Der Mindestbestand Holz im Lager bleibt unangetastet.",
       "category": "Produktion",
       "age": "age.craft",
@@ -1289,6 +1291,7 @@
     {
       "id": "building.smelter",
       "name": "Schmelze",
+      "group": "Brennofen",
       "description": "Eine Halle mit hohem Schachtofen. Ein Schmelzer macht aus je 2 Eisenerz 1 Eisenbarren für das Dorflager. Er heizt mit Kohle, Holzkohle, Holz oder Ästen – Reihenfolge, erlaubte Brennstoffe und den Mindestbestand Holz stellst du im Fenster ein.",
       "category": "Produktion",
       "age": "age.iron",
@@ -1313,6 +1316,63 @@
         { "item": "item.charcoal", "amount": 10 },
         { "item": "item.wood", "amount": 10 },
         { "item": "item.sticks", "amount": 20 },
+      ],
+    },
+    // 0.45 Ziegelei and Weberei (src/Game/Crafts45.cs): they run like the Schmelze (src/Game/Smelting.cs).
+    {
+      "id": "building.brickworks",
+      "name": "Ziegelei",
+      "group": "Brennofen",
+      "description": "Ein offener Schuppen mit großem Brennofen. Bis zu zwei Ziegler brennen aus je 3 Stein 2 Steinziegel für das Dorflager, den Baustoff für steinerne Häuser. Geheizt wird mit Kohle, Holzkohle, Holz oder Ästen – Reihenfolge, erlaubte Brennstoffe und den Mindestbestand Holz stellst du im Fenster ein.",
+      "category": "Produktion",
+      "age": "age.craft",
+      "requires": [ "tech.masonry" ],
+      "sizeX": 5,
+      "sizeZ": 4,
+      "height": 4.2,
+      "cost": [
+        { "item": "item.wood", "amount": 50 },
+        { "item": "item.planks", "amount": 20 },
+        { "item": "item.stone", "amount": 60 },
+      ],
+      "icon": "brickworks.png",
+      "buildSeconds": 35,
+      "health": 450,
+      "storageSlots": 8,
+      "outputCap": 20,
+      "workerSlots": 2,
+      "jobCategory": "craft",
+      "inputs": [
+        { "item": "item.stone", "amount": 24 },
+        { "item": "item.coal", "amount": 10 },
+        { "item": "item.charcoal", "amount": 10 },
+        { "item": "item.wood", "amount": 10 },
+        { "item": "item.sticks", "amount": 20 },
+      ],
+    },
+    {
+      "id": "building.weaving_mill",
+      "name": "Weberei",
+      "description": "Ein helles Haus mit Webstuhl unter dem Vordach. Ein Weber macht aus je 2 Wolle 1 Tuch für das Dorflager. Wolle geben die Schafe der Weide, Träger bringen sie her. Aus Tuch nähst du an der Werkbank ein Tuchwams.",
+      "category": "Produktion",
+      "age": "age.craft",
+      "sizeX": 4,
+      "sizeZ": 4,
+      "height": 4.0,
+      "cost": [
+        { "item": "item.wood", "amount": 30 },
+        { "item": "item.planks", "amount": 40 },
+        { "item": "item.stone", "amount": 20 },
+      ],
+      "icon": "weaving_mill.png",
+      "buildSeconds": 30,
+      "health": 350,
+      "storageSlots": 4,
+      "outputCap": 10,
+      "workerSlots": 1,
+      "jobCategory": "craft",
+      "inputs": [
+        { "item": "item.wool", "amount": 12 },
       ],
     },
     // 0.37 portals (src/Game/Portals.cs, src/Net/GameAuthority.Portals.cs): far travel between own portals.

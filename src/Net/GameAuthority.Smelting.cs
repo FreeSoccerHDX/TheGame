@@ -4,7 +4,7 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.Net;
 
-// Schmelze and Köhlerei (rules in src/Game/Smelting.cs). The worker goes to the door; with material and fire he works inside
+// Schmelze, Köhlerei and (0.45) Ziegelei, Weberei (rules in src/Game/Smelting.cs). The worker goes to the door; with material and fire he works inside
 // (SmeltInside), else he waits there with the reason (Unit.WaitReason). He carries nothing himself.
 // Carriers bring only what SmeltWants says: the ore or wood, and of the fuels the one the player's order picks; wood never
 // below the building's reserve (StockFor, checked again when it is taken). Works with the coarse 1 s step.
@@ -17,7 +17,7 @@ public sealed partial class GameAuthority
 
     void RegisterSmelting()
     {
-        foreach (var id in new[] { SmeltRules.Smelter, SmeltRules.Kiln })
+        foreach (var id in SmeltRules.Workshops)
         {
             RegisterWorkplace(id, (a, u, b, dt) => a.SmeltWork(u, b, dt));
             RegisterInsideWork(id, (a, u, b, dt) => a.SmeltInside(u, b, dt), (u, b) => SmeltEventIn(b));

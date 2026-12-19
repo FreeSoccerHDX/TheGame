@@ -250,8 +250,8 @@
       "title": "Werkzeug",
       "category": "arbeiter",
       "aliases": ["Werkzeuge"],
-      "text": "Werkzeug nutzt sich ab. Arbeiter holen Ersatz aus dem Lager und arbeiten ohne Werkzeug langsam. Der Werkzeugmacher fertigt Steinwerkzeug nach Bedarf; ohne ihn schnitzen sich die Arbeiter Holzwerkzeug.",
-      "see": ["building.toolmaker"],
+      "text": "Werkzeug nutzt sich ab. Arbeiter holen Ersatz aus dem Lager und arbeiten ohne Werkzeug langsam. Der Werkzeugmacher fertigt Steinwerkzeug nach Bedarf; ohne ihn schnitzen sich die Arbeiter Holzwerkzeug.\n\nNach der Forschung Werkstattwerkzeug holen sich Arbeiter in Betrieben (Mühle, Sägewerk, Schmelze, Köhlerei, Ziegelei, Weberei, Waffenschmiede) einen **Hammer** aus dem Lager: mit Steinhammer 20 %, mit Eisenhammer 40 % schneller. Ist keiner da, arbeiten sie normal weiter.",
+      "see": ["building.toolmaker", "item.stone_hammer", "item.iron_hammer"],
     },
     // ---------------------------------------------------------------- Kampf
     {
@@ -364,6 +364,8 @@
     { "id": "building.storehouse", "aliases": ["Lagern"], "see": ["wiki.carriers", "wiki.stock"] },
     { "id": "building.mine", "aliases": ["Minen"], "see": ["wiki.iron"] },
     { "id": "building.smelter", "see": ["wiki.iron"] },
+    { "id": "building.brickworks", "aliases": ["Ziegler"], "see": ["item.stone_brick", "wiki.tools"] }, // 0.45
+    { "id": "building.weaving_mill", "aliases": ["Weber", "Webstuhl"], "see": ["item.cloth", "item.wool", "building.pasture"] },
     { "id": "building.mill", "see": ["wiki.bread"] },
     { "id": "building.field", "aliases": ["Felder"], "see": ["wiki.bread"] },
     { "id": "building.power_pole", "aliases": ["Strommasten"], "see": ["wiki.power"] },

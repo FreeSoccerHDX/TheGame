@@ -265,7 +265,7 @@ public static class TechDatabase
             foreach (var r in t.Requires)
                 if (Math.Max(0, AgeIndex(Get(r)?.Age)) > age) w.Add($"{t.Id}: prerequisite \"{r}\" belongs to a later age");
             foreach (var u in t.Unlocks)
-                if (checkBuildings && BuildingDatabase.Get(u) == null && RecipeDatabase.Get(u) == null && MilitaryRules.Get(u) == null) w.Add($"{t.Id}: unlocks unknown id \"{u}\""); // 0.33: troop kinds
+                if (checkBuildings && BuildingDatabase.Get(u) == null && RecipeDatabase.Get(u) == null && MilitaryRules.Get(u) == null && ItemDatabase.Get(u) == null) w.Add($"{t.Id}: unlocks unknown id \"{u}\""); // 0.33: troop kinds
         }
         foreach (var a in _ages)
         {
@@ -475,7 +475,7 @@ public static class TechRules
 
     /// <summary>German name of a tech, age, building or recipe id.</summary>
     public static string NameOf(string id) =>
-        TechDatabase.Get(id)?.Name ?? TechDatabase.GetAge(id)?.Name ?? BuildingDatabase.Get(id)?.Name ?? RecipeDatabase.Get(id)?.Name ?? MilitaryRules.Get(id)?.Plural ?? id ?? ""; // 0.33: troop kinds
+        TechDatabase.Get(id)?.Name ?? TechDatabase.GetAge(id)?.Name ?? BuildingDatabase.Get(id)?.Name ?? RecipeDatabase.Get(id)?.Name ?? MilitaryRules.Get(id)?.Plural ?? ItemDatabase.Get(id)?.Name ?? id ?? ""; // 0.33: troop kinds
 
     /// <summary>Building type that works on a tech or age advance (default: the town centre).</summary>
     public static string BuildingOf(string id) =>

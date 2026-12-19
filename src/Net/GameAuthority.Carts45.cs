@@ -164,19 +164,4 @@ public sealed partial class GameAuthority
     {
         if (_cartCounts.TryGetValue(team, out var c)) c.At = double.NegativeInfinity;
     }
-
-    /// <summary>Material only carts need (planks) comes to the workshop only while a cart is wanted; everything else as before.</summary>
-    bool CartInputWanted(Building b, string item)
-    {
-        if (b?.Def != ToolMakingRules.Toolmaker) return true;
-        bool cart = false;
-        foreach (var p in ToolMakingRules.Products)
-            foreach (var c in p.Inputs)
-                if (c.Item == item)
-                {
-                    if (p.Item != CartRules.Item) return true;
-                    cart = true;
-                }
-        return !cart || BuildingToggleRules.Enabled(b, CartRules.Item) && CartsOver(VillageRules.TeamOf(b), spare: true) < 0;
-    }
 }

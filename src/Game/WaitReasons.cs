@@ -82,6 +82,8 @@ public static class WaitReasons
         NothingThere => "Im Arbeitsbereich ist gerade nichts zu holen.\nEs wächst nach; du kannst den Bereich verschieben.",
         SmeltRules.TextNoOre => "Im Lager liegt kein Eisenerz.\nEine Mine an einer Erzader liefert es.", // 0.39 Schmelze, Köhlerei
         SmeltRules.TextNoWood => "Im Lager liegt kein Holz.",
+        SmeltRules.TextNoStone => "Im Lager liegt kein Stein.\nSteinbrecher und Minen liefern ihn.", // 0.45 Ziegelei, Weberei
+        SmeltRules.TextNoWool => "Im Lager liegt keine Wolle.\nSchafe auf der Weide liefern sie.",
         SmeltRules.TextReserve => "Der Rest im Lager bleibt als Bauholz liegen.\nDen Mindestbestand stellst du im Fenster des Gebäudes ein.",
         SmeltRules.TextNoFuelAllowed => "Alle Brennstoffe des Gebäudes stehen auf „Aus“.\nErlaube in seinem Fenster mindestens einen.",
         SmeltRules.TextNoRoom => "Das Lager des Gebäudes ist mit Rohstoffen voll.\nNimm im Fenster etwas heraus.",

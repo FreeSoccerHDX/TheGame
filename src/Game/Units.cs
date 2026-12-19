@@ -125,6 +125,9 @@ public sealed class Unit
     /// <summary>0.15: slot 2, the rake ("Harke") of field workers.</summary>
     [JsonIgnore] public string Tool2 { get; set; } = UnitRules.DefaultRake;
     [JsonIgnore] public int Wear2 { get; set; }
+    /// <summary>0.45: slot 3, the hammer of workshop workers (a new worker has none).</summary>
+    [JsonIgnore] public string Tool3 { get; set; }
+    [JsonIgnore] public int Wear3 { get; set; }
     /// <summary>0.13: walking to the stockpile to take a tool (its own is missing or broke).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Fetching { get; set; }
@@ -230,9 +233,9 @@ public sealed class Unit
     }
 
     /// <summary>Item id in a tool slot (null = empty).</summary>
-    public string ToolIn(int slot) => slot == 0 ? Tool0 : slot == 1 ? Tool1 : slot == 2 ? Tool2 : null;
+    public string ToolIn(int slot) => slot == 0 ? Tool0 : slot == 1 ? Tool1 : slot == 2 ? Tool2 : slot == 3 ? Tool3 : null;
     /// <summary>Wear of the tool in a slot.</summary>
-    public int WearIn(int slot) => slot == 0 ? Wear0 : slot == 1 ? Wear1 : slot == 2 ? Wear2 : 0;
+    public int WearIn(int slot) => slot == 0 ? Wear0 : slot == 1 ? Wear1 : slot == 2 ? Wear2 : slot == 3 ? Wear3 : 0;
 
     /// <summary>Puts a tool (or null) with its wear into a slot.</summary>
     public void SetTool(int slot, string item, int wear)
@@ -241,6 +244,7 @@ public sealed class Unit
         if (slot == 0) (Tool0, Wear0) = (item, Math.Max(0, wear));
         else if (slot == 1) (Tool1, Wear1) = (item, Math.Max(0, wear));
         else if (slot == 2) (Tool2, Wear2) = (item, Math.Max(0, wear)); // 0.15 rake
+        else if (slot == 3) (Tool3, Wear3) = (item, Math.Max(0, wear)); // 0.45 hammer
     }
 
     public Unit Clone() => (Unit)MemberwiseClone();
@@ -279,6 +283,7 @@ public sealed class Unit
         Fetching = o.Fetching;
         Tool2 = o.Tool2; // 0.15 toolmaking
         Wear2 = o.Wear2;
+        (Tool3, Wear3) = (o.Tool3, o.Wear3); // 0.45
         Making = o.Making;
         MakeStage = o.MakeStage;
         Damage = o.Damage; // 0.14
@@ -401,8 +406,8 @@ public static class UnitRules
     public const string DefaultPickaxe = "item.stone_pickaxe";
     /// <summary>0.15: the rake of the basic kit (field work).</summary>
     public const string DefaultRake = "item.stone_rake";
-    /// <summary>Fixed tool slots of a worker; slot i holds a tool of class ToolSlotClass(i) (0.15: axe, pickaxe, rake).</summary>
-    public const int ToolSlots = 3;
+    /// <summary>Fixed tool slots of a worker; slot i holds a tool of class ToolSlotClass(i) (0.15: axe, pickaxe, rake; 0.45: hammer).</summary>
+    public const int ToolSlots = 4;
     /// <summary>Fixed carry slots of a worker (the load, one item kind, split evenly over them).</summary>
     public const int CarrySlots = 2;
     /// <summary>Gathering speed without a fitting tool (share of the speed with a stone tool).</summary>
@@ -412,16 +417,16 @@ public static class UnitRules
     public const string TextFetching = "Holt Werkzeug";
 
     /// <summary>Tool class of a slot ("axe", "pickaxe").</summary>
-    public static string ToolSlotClass(int slot) => slot == 0 ? "axe" : slot == 1 ? "pickaxe" : slot == 2 ? ToolMakingRules.Rake : null;
+    public static string ToolSlotClass(int slot) => slot == 0 ? "axe" : slot == 1 ? "pickaxe" : slot == 2 ? ToolMakingRules.Rake : slot == ShopToolRules.Slot ? ShopToolRules.Class : null;
 
     /// <summary>Slot for a tool class, or -1.</summary>
-    public static int ToolSlotOf(string toolClass) => toolClass == "axe" ? 0 : toolClass == "pickaxe" ? 1 : toolClass == ToolMakingRules.Rake ? 2 : -1;
+    public static int ToolSlotOf(string toolClass) => toolClass == "axe" ? 0 : toolClass == "pickaxe" ? 1 : toolClass == ToolMakingRules.Rake ? 2 : toolClass == ShopToolRules.Class ? ShopToolRules.Slot : -1;
 
     /// <summary>Tool class a node kind needs.</summary>
     public static string ClassOf(ResourceKind kind) => kind == ResourceKind.Rock ? "pickaxe" : "axe";
 
     /// <summary>German name of a tool class for texts ("Axt", "Spitzhacke").</summary>
-    public static string GameToolName(string toolClass) => toolClass switch { "axe" => "Axt", "pickaxe" => "Spitzhacke", ToolMakingRules.Rake => "Harke", _ => toolClass ?? "" };
+    public static string GameToolName(string toolClass) => toolClass switch { "axe" => "Axt", "pickaxe" => "Spitzhacke", ToolMakingRules.Rake => "Harke", ShopToolRules.Class => "Hammer", _ => toolClass ?? "" };
 
     /// <summary>The worker holds a tool of the class (in its slot).</summary>
     public static bool HasTool(Unit u, string toolClass)
@@ -442,8 +447,8 @@ public static class UnitRules
 
     internal static string EncodeTools(Unit u)
     {
-        if (u.Tool0 == DefaultAxe && u.Wear0 == 0 && u.Tool1 == DefaultPickaxe && u.Wear1 == 0 && u.Tool2 == DefaultRake && u.Wear2 == 0) return null;
-        return $"{u.Tool0}:{u.Wear0},{u.Tool1}:{u.Wear1},{u.Tool2}:{u.Wear2}"; // 0.15: third slot (rake)
+        if (u.Tool0 == DefaultAxe && u.Wear0 == 0 && u.Tool1 == DefaultPickaxe && u.Wear1 == 0 && u.Tool2 == DefaultRake && u.Wear2 == 0 && u.Tool3 == null) return null;
+        return $"{u.Tool0}:{u.Wear0},{u.Tool1}:{u.Wear1},{u.Tool2}:{u.Wear2}" + (u.Tool3 == null ? "" : $",{u.Tool3}:{u.Wear3}"); // 0.15: third slot (rake); 0.45: fourth one (hammer)
     }
 
     internal static void DecodeTools(Unit u, string data)
@@ -453,6 +458,7 @@ public static class UnitRules
             u.SetTool(0, DefaultAxe, 0);
             u.SetTool(1, DefaultPickaxe, 0);
             u.SetTool(2, DefaultRake, 0); // 0.15
+            u.SetTool(ShopToolRules.Slot, null, 0); // 0.45
             return;
         }
         var parts = data.Split(',');

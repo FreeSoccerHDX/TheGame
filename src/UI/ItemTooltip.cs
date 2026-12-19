@@ -92,7 +92,8 @@ public partial class ItemTooltip : PanelContainer
         _tool.Visible = tool;
         if (tool) _tool.Text = $"Werkzeug: {ItemText.ToolClass(def.ToolClass)} · Tempo ×{ItemText.Decimal(def.ToolPower)}"
             + (def.Wears ? "\n" + ToolWear.Text(stack.Item, stack.Wear) : "") // 0.13
-            + (ToolMakingRules.TooltipText(def) is { Length: > 0 } make ? "\n" + make : ""); // 0.15 toolmaking
+            + (ToolMakingRules.TooltipText(def) is { Length: > 0 } make ? "\n" + make : "") // 0.15 toolmaking
+            + (ShopToolRules.TooltipText(def) is { Length: > 0 } shop ? "\n" + shop : ""); // 0.45
         if (tool && CombatRules.WeaponOf(def) is { } fights) // 0.36: damage, tempo and attack range of every weapon and tool
             _tool.Text += $"\nKampf: Schaden {ItemText.Decimal(fights.Damage)} · {ItemText.Decimal(fights.Seconds)} s je Schlag · {WeaponReachText.OfItem(def)}"
                 + (GearRules.ToolAsWeaponFactor < 1f && def.Damage <= 0 ? $" – ohne Waffe im Waffenplatz ×{ItemText.Decimal(GearRules.ToolAsWeaponFactor)}" : "");
