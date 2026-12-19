@@ -100,7 +100,7 @@ public static class TechTests
     {
         LoadAll();
         Assert.Equal(0, TechDatabase.Warnings.Count, "warnings: " + string.Join("; ", TechDatabase.Warnings));
-        Assert.Equal("age.settlement,age.village,age.craft,age.iron,age.castle,age.guild,age.industry", string.Join(",", TechDatabase.Ages.Select(a => a.Id)), "age order");
+        Assert.Equal("age.settlement,age.village,age.craft,age.iron,age.castle,age.guild,age.mechanics,age.steam,age.electric,age.gnometech", string.Join(",", TechDatabase.Ages.Select(a => a.Id)), "age order");
         Assert.Equal("Dorf", TechDatabase.GetAge("age.village").Name, "German age name");
         Assert.True(TechDatabase.All.Count >= 8, "techs loaded");
         foreach (var t in TechDatabase.All)
@@ -183,7 +183,7 @@ public static class TechTests
         var none = new TechTeamData();
         Assert.Equal("Benötigt: Zeitalter Dorf", TechRules.BuildingLock(bench, none), "workbench needs Dorf");
         Assert.Equal(null, TechRules.BuildingLock(BuildingDatabase.Get(VillageRules.House), none), "house: first age");
-        Assert.Equal("Benötigt: Zeitalter Industrie", TechRules.BuildingLock(BuildingDatabase.Get("building.lamp"), new TechTeamData { Age = "age.craft" }), "lamp needs Industrie");
+        Assert.Equal("Benötigt: Zeitalter Dampfzeit", TechRules.BuildingLock(BuildingDatabase.Get("building.lamp"), new TechTeamData { Age = "age.craft" }), "lamp needs Dampfzeit");
         w.Inv.Add("item.planks", 50);
         w.Inv.Add("item.sticks", 20);
         w.A.Handle(Me, new PlaceBuildingCommand("building.workbench", 16, 16, 0));

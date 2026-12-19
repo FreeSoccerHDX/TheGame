@@ -162,7 +162,7 @@ public static class Ages44Tests
         Assert.True(sent.Count == 1 && sent[0].StartsWith("Bedrohung: ") && sent[0] == a.ThreatStatusText(Team), $"first line: {string.Join(" | ", sent)}");
         Run(8);
         Assert.Equal(1, s.Threats(Me).Count, "unchanged: not sent again");
-        a.Handle(Me, new DebugTroopsCommand("age", "age.industry"));
+        a.Handle(Me, new DebugTroopsCommand("age", "age.gnometech"));
         Run(3);
         sent = s.Threats(Me);
         Assert.True(sent.Count == 2 && sent[1] != sent[0] && sent[1].Contains("Zeitalter"), $"the age changes the line: {string.Join(" | ", sent)}");

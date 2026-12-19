@@ -833,7 +833,7 @@ public partial class ResearchWindow : Control
         }
     }
 
-    /// <summary>Accent colour of an age (by its position): Siedlung green, Dorf amber, Handwerk copper, Eisenzeit steel blue, Ritterzeit violet, Gildenzeit teal, Industrie rose.</summary>
+    /// <summary>Accent colour of an age (by its position): Siedlung green, Dorf amber, Handwerk copper, Eisenzeit steel blue, Ritterzeit violet, Gildenzeit teal, Mechanik rose, Dampfzeit brass, Elektrozeit sky blue, Gnomen-Hochtechnik lime.</summary>
     internal static Color AgeColor(int index) => index switch
     {
         0 => new Color(0.45f, 0.78f, 0.42f),
@@ -843,10 +843,13 @@ public partial class ResearchWindow : Control
         4 => new Color(0.75f, 0.55f, 0.95f),
         5 => new Color(0.35f, 0.82f, 0.76f),
         6 => new Color(0.95f, 0.52f, 0.68f),
+        7 => new Color(0.80f, 0.64f, 0.40f),
+        8 => new Color(0.40f, 0.80f, 1.00f),
+        9 => new Color(0.72f, 0.95f, 0.35f),
         _ => Color.FromHsv((0.62f + index * 0.17f) % 1f, 0.45f, 0.92f), // 0.44: any number of ages (ages.json)
     };
 
-    static string Roman(int n) => n switch { 1 => "I", 2 => "II", 3 => "III", 4 => "IV", 5 => "V", 6 => "VI", 7 => "VII", 8 => "VIII", _ => n.ToString() };
+    static string Roman(int n) => n switch { 1 => "I", 2 => "II", 3 => "III", 4 => "IV", 5 => "V", 6 => "VI", 7 => "VII", 8 => "VIII", 9 => "IX", 10 => "X", _ => n.ToString() };
 
     /// <summary>Background band of one age row: tinted in the age colour with a thick stripe on the left; later ages dimmer.</summary>
     PanelContainer AgeBand(AgeDef a, int current)

@@ -8,8 +8,8 @@ namespace Gnomeworks.Game;
 /// <summary>Which saves this game version can load.</summary>
 public static class WorldFormat
 {
-    /// <summary>Format written by this version: 2 = seven ages (0.45).</summary>
-    public const int Current = 2;
+    /// <summary>Format written by this version: 2 = seven ages (0.45), 3 = ten ages (0.46).</summary>
+    public const int Current = 3;
     public const string Title = "Neue Welt nötig";
 
     public static bool Loadable(int format) => format == Current;

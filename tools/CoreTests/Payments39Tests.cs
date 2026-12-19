@@ -204,7 +204,7 @@ public static class Payments39Tests
         Assert.Equal(value, w.Count(Food) + w.Inv.Count(Bread) * bread, "exactly the cost is gone");
         var range = w.A.Buildings.Add(new Building { Def = MilitaryRules.ArcheryRange, X = 20, Z = -3, Team = Team });
         for (int i = 0; i < 4; i++) w.A.Buildings.Add(new Building { Def = "building.house", X = -40 + 10 * i, Z = 40, Team = Team });
-        w.A.Tech.Team(Team).Age = "age.industry";
+        w.A.Tech.Team(Team).Age = "age.gnometech";
         foreach (var t in TechDatabase.All) w.A.Tech.Team(Team).Researched.Add(t.Id);
         w.A.Tech.Raise(Team);
         w.A.UpdatePosition(Me, 21, -4, false);

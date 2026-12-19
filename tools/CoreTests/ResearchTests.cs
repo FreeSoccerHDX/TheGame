@@ -113,7 +113,7 @@ public static class ResearchTests
             Assert.True(a.Cost.All(c => c.Item != "item.planks"), $"{a.Id}: costs raw wood, not planks (before Handwerk)");
         Assert.Near(300, TechDatabase.GetAge("age.village").Seconds, 1e-6, "Dorf: 5 min");
         Assert.Near(300, TechDatabase.GetAge("age.craft").Seconds, 1e-6, "Handwerk: 5 min");
-        Assert.Near(600, TechDatabase.GetAge("age.industry").Seconds, 1e-6, "Industrie: 10 min");
+        Assert.Near(600, TechDatabase.GetAge("age.mechanics").Seconds, 1e-6, "Mechanik: 10 min");
         Assert.True(TechDatabase.Ages.Skip(1).All(a => a.Effects.Count > 0), "every age advance has a milestone bonus");
         // Every new modifier key has a German text.
         foreach (var key in new[] { TechRules.KeyTrain, TechRules.KeyProduction, TechRules.KeyToolDurability, TechRules.KeyTowerRange,
@@ -278,7 +278,7 @@ public static class ResearchTests
     {
         var (a, _, _, tc) = Setup();
         // A job at a building type that does not research it (a mod moved the tech).
-        var old = new TechTeamData { Team = Team, Age = "age.industry", Researched = { "tech.baskets", "tech.metallurgy", "tech.granary" } };
+        var old = new TechTeamData { Team = Team, Age = "age.gnometech", Researched = { "tech.baskets", "tech.metallurgy", "tech.granary" } };
         a.Tech.ReplaceAll(new[] { old });
         Assert.True(a.Tech.Of(Team).Has("tech.metallurgy") && a.Tech.Of(Team).Has("tech.granary"), "researched techs kept");
         Assert.Near(1, a.Modifier(Team, StoreRules.KeyLevels), 1e-9, "their effects apply (0.36: a store level)");

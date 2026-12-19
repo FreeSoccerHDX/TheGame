@@ -161,7 +161,7 @@ public static class ResearchPerkTests
         string dir = Path.Combine(Program.TempRoot, "perks_old");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, TechStore.FileName),
-            "{ \"version\": 1, \"teams\": [ { \"team\": 1, \"age\": \"age.industry\", \"researched\": [ \"tech.baskets\" ], \"queue\": [] } ] }");
+            "{ \"version\": 1, \"teams\": [ { \"team\": 1, \"age\": \"age.gnometech\", \"researched\": [ \"tech.baskets\" ], \"queue\": [] } ] }");
         var store = new TechStore();
         store.Load(dir);
         Assert.True(store.Of(1).Has("tech.baskets"), "old research kept");

@@ -96,7 +96,7 @@ public static class IndustryTests
         Load();
         Assert.Equal(0, BuildingDatabase.Warnings.Count, "warnings: " + string.Join("; ", BuildingDatabase.Warnings));
         var steam = BuildingDatabase.Get(Steam);
-        Assert.True(steam != null && steam.Age == "age.industry" && steam.Requires?.Contains("tech.steam_power") == true, "steam engine: Industrie + Dampfkraft");
+        Assert.True(steam != null && steam.Age == "age.steam" && steam.Requires?.Contains("tech.steam_power") == true, "steam engine: Dampfzeit + Dampfkraft");
         Assert.True(steam.WorkerSlots == 1 && steam.PowerOutput == 50 && steam.StorageSlots > 0, "one stoker, 50 kW, a log store");
         Assert.True(steam.Inputs?.Any(i => i.Item == Wood) == true, "carriers bring logs");
         Assert.True(File.Exists(Path.Combine(Program.DataFolder, "..", "assets", "icons", steam.Icon)), "steam engine icon");
@@ -146,7 +146,7 @@ public static class IndustryTests
         Load();
         var def = BuildingDatabase.Get(PowerRules.Pylon);
         Assert.True(def != null && def.PowerRange == 20 && PowerRules.LocalRange(def) == 8, "pylon: 20 m to poles, 8 m to buildings");
-        Assert.True(def.Requires.Contains("tech.high_voltage") && def.Age == "age.industry", "pylon needs Hochspannung (Industrie)");
+        Assert.True(def.Requires.Contains("tech.high_voltage") && def.Age == "age.electric", "pylon needs Hochspannung (Elektrozeit)");
         Assert.True(def.Cost.Any(c => c.Item == "item.iron_ore") && def.Cost.Any(c => c.Item == "item.stone_brick"), "pylon costs metal and stone");
         var tech = TechDatabase.Get("tech.high_voltage");
         Assert.True(tech != null && tech.Requires.Contains("tech.steam_power") && tech.Building == "building.laboratory", "research Hochspannung in the laboratory after Dampfkraft");

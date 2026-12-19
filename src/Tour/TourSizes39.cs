@@ -78,7 +78,7 @@ public partial class Main
 
             // 2) The build menu tab "Produktion", also small and with a bigger UI.
             age0 = _session.Tech.Team(team).Age;
-            _session.Tech.Team(team).Age = "age.industry";
+            _session.Tech.Team(team).Age = "age.gnometech";
             _session.Tech.Raise(team);
             bool menuOk = true;
             string menuText = "";

@@ -125,7 +125,7 @@ public partial class Main
                 GD.Print(Inv($"[auto] panels: {l.Name} visible {view.Size.X:0}x{view.Size.Y:0}: inventory {inv} as high as its content {content}, apart from the menu on every tab {apart}, selection above the menu {above} ({up.End.Y:0} over {wide.Position.Y:0}), soldiers too {soldierAbove}, all on screen {inside}, slides down {down}{worst} ok={content && apart && above && inside && soldierAbove && down}"));
 
                 // A long announcement and a long toast stay inside the screen.
-                var ages = AgeAnnouncement.Show(_hud, "Neues Zeitalter: Industrie", "Neue Gebäude: " + string.Join(", ", BuildingDatabase.All.Take(22).Select(b => b.Name)));
+                var ages = AgeAnnouncement.Show(_hud, "Neues Zeitalter: Gnomen-Hochtechnik", "Neue Gebäude: " + string.Join(", ", BuildingDatabase.All.Take(22).Select(b => b.Name)));
                 await Wait(0.3);
                 var banner = ages.PanelRect;
                 bool fits = banner.Size.X <= view.Size.X * BannerText.ScreenShare + 2 && UiScale.Fits(banner, view) && Mathf.Abs(banner.GetCenter().X - view.Size.X * 0.5f) < 2;

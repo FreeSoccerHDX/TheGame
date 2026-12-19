@@ -97,7 +97,7 @@ public static class Economy40Tests
     static void Send(World w, Unit u, Building b) => w.A.Handle(Me, new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Build, 0, 0, null, b.Id));
     static void Unlock(World w)
     {
-        w.A.Tech.Team(Team).Age = "age.industry";
+        w.A.Tech.Team(Team).Age = "age.gnometech";
         foreach (var t in TechDatabase.All) w.A.Tech.Team(Team).Researched.Add(t.Id);
         w.A.Tech.Raise(Team);
     }
