@@ -728,7 +728,8 @@
       "cost": [
         { "item": "item.planks", "amount": 120 },
         { "item": "item.stone", "amount": 250 },
-        { "item": "item.iron_bar", "amount": 20 },
+        { "item": "item.iron_bar", "amount": 10 },
+        { "item": "item.gear", "amount": 15 },
       ],
       "seconds": 100,
       "effects": [
@@ -766,7 +767,8 @@
       "cost": [
         { "item": "item.planks", "amount": 120 },
         { "item": "item.stone", "amount": 350 },
-        { "item": "item.iron_bar", "amount": 30 },
+        { "item": "item.iron_bar", "amount": 10 },
+        { "item": "item.steel", "amount": 20 },
       ],
       "seconds": 120,
       "effects": [
@@ -785,7 +787,8 @@
       "cost": [
         { "item": "item.planks", "amount": 140 },
         { "item": "item.stone", "amount": 400 },
-        { "item": "item.iron_bar", "amount": 40 },
+        { "item": "item.iron_bar", "amount": 10 },
+        { "item": "item.steel", "amount": 35 },
       ],
       "seconds": 140,
       "effects": [
@@ -805,7 +808,8 @@
       "cost": [
         { "item": "item.planks", "amount": 200 },
         { "item": "item.stone", "amount": 500 },
-        { "item": "item.iron_bar", "amount": 60 },
+        { "item": "item.iron_bar", "amount": 15 },
+        { "item": "item.coil", "amount": 30 },
       ],
       "seconds": 180,
       "effects": [
@@ -846,7 +850,9 @@
         { "item": "item.stone", "amount": 400 },
         { "item": "item.planks", "amount": 200 },
         { "item": "item.stone_brick", "amount": 80 },
-        { "item": "item.iron_bar", "amount": 40 },
+        { "item": "item.iron_bar", "amount": 15 },
+        { "item": "item.steel", "amount": 30 },
+        { "item": "item.coil", "amount": 10 },
       ],
       "seconds": 180,
       "unlocks": [ "building.power_plant" ],

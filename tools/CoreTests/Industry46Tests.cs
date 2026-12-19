@@ -160,9 +160,17 @@ public static class Industry46Tests
         Assert.True(string.Join(",", BuildingStock.Inputs(BuildingDatabase.Get(b.Def), b)) == $"{Bar},{Brick}", "the window shows the material of the chosen series");
         a.Village.Add(Team, Bar, 8);
         a.Village.Add(Team, Brick, 4);
-        for (int i = 0; i < 5; i++) a.SpawnWorker(Team, 10 + i, 2);
+        for (int i = 0; i < 8; i++) a.SpawnWorker(Team, 10 + i, 2);
+        Run(a, 120, () => a.Village.Count(Team, Coil) + In(b, Coil) > 0);
+        Assert.True(In(b, Bar) >= 4 && In(b, Brick) >= 2 && a.Units.All.Any(u => u.Target == b.Id && u.Order == UnitOrder.Work), "the material is there and workers too");
+        Assert.Equal(0, a.Village.Count(Team, Coil) + In(b, Coil), "nothing is made without power");
+        var f = b.GetFootprint();
+        var plant = a.Buildings.Add(new Building { Def = PowerRules.PowerPlant, X = (int)f.X0, Z = (int)f.Z1 + 4, Team = Team, Storage = new List<SlotData>() });
+        a.Buildings.Add(new Building { Def = PowerRules.Pole, X = (int)f.X0 + 2, Z = (int)f.Z1 + 1, Team = Team });
+        a.InsertInto(plant, Coal, 30);
         Run(a, 900, () => a.Village.Count(Team, Coil) + In(b, Coil) >= 6 && a.Village.Count(Team, Planks) >= 6 && a.Village.Count(Team, Gear) >= 2);
         Assert.Equal((6, 6, 2), (a.Village.Count(Team, Coil) + In(b, Coil), a.Village.Count(Team, Planks), a.Village.Count(Team, Gear)), "six coils; planks and gears are back in the store");
+        Assert.True(b.Power > 0.99f && PowerNeedRules.Powered(b), "powered by the Kraftwerk");
     }
 
     static void Saves()

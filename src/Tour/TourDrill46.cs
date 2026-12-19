@@ -88,7 +88,7 @@ public partial class Main
             _session.Actions.Send(new DebugTroopsCommand("age", "age.mechanics"));
             foreach (string id in new[] { "tech.soil_survey", "tech.deep_drilling", "tech.drill_rods", "tech.steam_drill" }) tech.Researched.Remove(id);
             _authority.Tech.Raise(team);
-            Stock45(("item.planks", 200), ("item.stone", 200), ("item.iron_bar", 60));
+            Stock45(("item.planks", 200), ("item.stone", 200), ("item.iron_bar", 60), ("item.gear", 40));
             // 1. Flat ground: only with the research.
             if (DrillSpot46(team, hx, hz, 200, s => !s.Wall) is not { } flat)
             {
@@ -189,7 +189,7 @@ public partial class Main
                 var a = _authority;
                 int team = a.TeamOf(dir.LocalNetId);
                 a.SetJobPriorities(team, JobRules.OffPriorities);
-                foreach (var (item, n) in new[] { ("item.planks", 300), ("item.stone", 300), ("item.iron_bar", 100) }) _session.Actions.Send(new DebugGrantCommand(item, n));
+                foreach (var (item, n) in new[] { ("item.planks", 300), ("item.stone", 300), ("item.iron_bar", 100), ("item.gear", 60) }) _session.Actions.Send(new DebugGrantCommand(item, n));
                 _session.Actions.Send(new DebugTroopsCommand("age", "age.steam"));
                 _session.Actions.Send(new DebugTroopsCommand("unlock", "tech.soil_survey"));
                 bool placed = await WaitFor(() => !InGame || Drill() != null, 90);

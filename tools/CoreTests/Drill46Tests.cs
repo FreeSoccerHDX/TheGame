@@ -122,6 +122,7 @@ public static class Drill46Tests
         a.Village.Add(Team, "item.planks", 500);
         a.Village.Add(Team, "item.stone", 500);
         a.Village.Add(Team, "item.iron_bar", 500);
+        a.Village.Add(Team, "item.gear", 100);
         string Try()
         {
             s.Events.Clear();

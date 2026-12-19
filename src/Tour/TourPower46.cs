@@ -252,6 +252,7 @@ public partial class Main
             var f = plant?.GetFootprint() ?? default;
             var pole = plant == null ? null : await Put(PowerRules.Pole, (int)f.X0 - 2, (int)f.CenterZ);
             var bench = pole == null ? null : await Put(MpPowerDef, pole.X - 2, pole.Z + 2);
+            if (bench != null) await Put(VillageRules.Storehouse, (int)f.X1 + 3, (int)f.Z0); // the carriers fetch the coal here (alone, the step has no other store)
             if (bench == null || !InGame)
             {
                 GD.Print($"[mp] power46: not placed (plant {plant != null}, pole {pole != null}) ok=False");
