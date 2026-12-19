@@ -197,7 +197,10 @@ public partial class Main
         bool udo = await WaitFor(() => dir.Players.Any(p => p.Name == "Udo") || !InGame, Math.Max(1, left() - 5));
         GD.Print($"[mp] admin: Udo there {udo}, I am admin {_chat.LocalIsAdmin}");
         await MpCommandView("admin");
-        await Wait(6.0); // Udo tries his commands first
+        // Udo tries his commands first and then says hello. 0.45 fix (r45b, shard M1): under load six seconds were too short,
+        // the kick came before his /hilfe was answered.
+        await WaitFor(() => !InGame || _chat.LineTexts.Any(l => l.Contains("Hallo vom Spieler")), 45);
+        await Wait(1.0);
         int lines = _chat.LineTexts.Count();
         _chat.Send("/save");
         await WaitFor(() => _chat.LineTexts.Skip(lines).Any(l => l.Contains("gespeichert")), 20);

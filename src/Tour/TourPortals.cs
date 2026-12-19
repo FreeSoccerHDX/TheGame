@@ -415,6 +415,22 @@ public partial class Main
                 if (_session.Inventory.Count(cst.Item) < cst.Amount) _session.Actions.Send(new DebugHeroItemsCommand(cst.Item, cst.Amount - _session.Inventory.Count(cst.Item)));
             await WaitFor(() => !InGame || def.Cost.All(cst => _session.Inventory.Count(cst.Item) >= cst.Amount) && TechRules.BuildingLock(def, _session.Tech.Of(myTeam)) == null, 8);
             if (!InGame) return;
+            // 0.45 fix (r45b, shard M2): the portal stood behind a weapon bench of an earlier step, which blocked its gate.
+            if (Spot38(def, (int)Math.Floor(p.WorldX), (int)Math.Floor(p.WorldZ), margin: 2, front: 5) == null
+                || _session.Buildings.All.Any(o => o.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) < 14))
+            {
+                for (int r = 20; r <= 60; r += 10)
+                {
+                    (int X, int Z)? open = null;
+                    foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) })
+                        if ((open = Spot38(def, (int)Math.Floor(p.WorldX) + dx * r, (int)Math.Floor(p.WorldZ) + dz * r, margin: 8, front: 4)) != null) break;
+                    if (open is not { } o) continue;
+                    _session.Actions.Send(new DebugInterestCommand("teleport", o.X - 1, o.Z + 0.5));
+                    await Wait(3);
+                    break;
+                }
+                if (!InGame) return;
+            }
             var a = await MpPlace(def);
             for (int k = 0; k < 4 && a == null && InGame; k++) // something came into the way meanwhile: the same some metres on
             {

@@ -251,11 +251,19 @@ public partial class Main
             a.Send(new DebugGrantCommand("item.wood", 60));
             var inland = Spot38(BuildingDatabase.Get(ForestryRules.WoodcutterHut), // free ground, only the water is missing
                 (int)Math.Floor(hx) + 4, (int)Math.Floor(hz) + 4);
-            if (inland is { } ic) a.Send(new PlaceBuildingCommand(def.Id, ic.X, ic.Z, 0));
+            if (inland is { } ic)
+            {
+                // 0.45 fix (r45b, shard M5): among the buildings of earlier steps the free ground can be beyond her reach.
+                a.Send(new DebugInterestCommand("teleport", ic.X + 1, ic.Z - 3));
+                await Wait(3);
+                if (!InGame) return;
+                refused = null;
+                a.Send(new PlaceBuildingCommand(def.Id, ic.X, ic.Z, 0));
+            }
             bool no = await WaitFor(() => !InGame || refused != null, 5);
             a.EventReceived -= OnEvent;
             if (!InGame) return;
-            GD.Print($"[mp] fisher40: refused inland '{refused}' ok={no && refused.Contains("Wasser")}");
+            GD.Print($"[mp] fisher40: refused inland '{refused}' ok={no && refused?.Contains("Wasser") == true}");
             if (ShoreCell(def, ShoreNeeds.Fisher, hx, hz) is not { } shore)
             {
                 GD.Print("[mp] fisher40: trip no shore ok=False");

@@ -276,6 +276,10 @@ public partial class Main
     {
         try
         {
+            // 0.45 fix (r45b, shard M2): the step began in the evening; the smelter waited for his first ore and went to
+            // sleep in the only house, 500 m away, until the next morning. Morning of the same day for this step.
+            if (_session.Clock is { } clock)
+                _session.Actions.Send(new DebugSeasonCommand("hours", Hours: Math.Floor(clock.TotalHours / 24.0) * 24.0 + 8.0));
             var p = _world.Player;
             var def = BuildingDatabase.Get(SmeltRules.Smelter);
             if (Spot38(def, (int)Math.Floor(p.WorldX) + 8, (int)Math.Floor(p.WorldZ) + 6) is not { } s)

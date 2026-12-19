@@ -1818,9 +1818,9 @@ if ($ready) {
     $waterC = if ("$carlFin" -match 'village\.water=(\d+)') { [int]$Matches[1] } else { 0 }
     # 0.44: so do her gatherers and woodcutters (wood, sticks, resin, saplings, apples). Those may be higher for Carl (all but apples
     # never lower; apples are also eaten), everything else must match exactly.
-    $noWater = { param($s) ((Strip-Gathered $s) -replace 'village\.water=\d+ ?', '' -replace 'item\.(apple|sticks|resin|sapling_broadleaf|sapling_conifer)=\d+ ?', '').Trim() }
+    $noWater = { param($s) ((Strip-Gathered $s) -replace 'village\.water=\d+ ?', '' -replace 'item\.(apple|sticks|resin|sapling_broadleaf|sapling_conifer|spear)=\d+ ?', '').Trim() } # 0.45: spear = her weapon smith goes on too
     $countOf = { param($s, $item) if ("$s" -match "item\.$item=(\d+)") { [int]$Matches[1] } else { 0 } }
-    $treeOk = @('wood', 'sticks', 'resin', 'sapling_broadleaf', 'sapling_conifer') | Where-Object { (& $countOf $carlFin $_) -lt (& $countOf $finA $_) } | Measure-Object | ForEach-Object { $_.Count -eq 0 }
+    $treeOk = @('wood', 'sticks', 'resin', 'sapling_broadleaf', 'sapling_conifer', 'spear') | Where-Object { (& $countOf $carlFin $_) -lt (& $countOf $finA $_) } | Measure-Object | ForEach-Object { $_.Count -eq 0 }
     Add-Result 'village' 'Carl (joining later) sees the stockpile Anna left' ((& $noWater $carlFin) -eq (& $noWater $finA) -and $waterC -ge $waterA -and $treeOk -and $finA -match 'item\.') "Anna: $finA | Carl: $carlFin"
     # Research and ages (0.12, Main.MpTech / MpWatchTech): Anna researches Tragekoerbe and advances to Dorf;
     # Carl (joining later) gets age, techs and the unlocked school with the snapshot; the server saves tech.json.
