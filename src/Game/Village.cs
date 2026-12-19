@@ -136,14 +136,14 @@ public static class VillageRules
     public static bool IsDropOff(BuildingDef def) => def?.DropOff == true;
     public static bool Trains(BuildingDef def) => !string.IsNullOrEmpty(def?.Trains);
 
-    /// <summary>Population limit of a team: "population" of its finished buildings (town centre 5, house 5), at most <see cref="MaxPopulation"/>.</summary>
+    /// <summary>Population limit of a team: "population" of its finished buildings (town centre, houses by their level), at most <see cref="MaxPopulation"/>.</summary>
     public static int Capacity(IEnumerable<Building> buildings, int team)
     {
         int cap = 0;
         foreach (var b in buildings ?? Enumerable.Empty<Building>())
         {
             if (b.Construction != null || TeamOf(b) != team) continue;
-            cap += Math.Max(0, BuildingDatabase.Get(b.Def)?.Population ?? 0);
+            cap += HousingRules.Places(b, BuildingDatabase.Get(b.Def)); // 0.45: by the level of the house
         }
         return Math.Min(cap, MaxPopulation);
     }

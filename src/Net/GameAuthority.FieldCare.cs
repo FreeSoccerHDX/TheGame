@@ -34,7 +34,7 @@ public sealed partial class GameAuthority
             j.HasTarget = false;
             j.Moving = false;
             u.Activity = UnitActivity.Work;
-            j.Timer += dt;
+            j.Timer += dt * RestFactor(u); // 0.45
             double cycle = FieldCareRules.CoarseCycleSeconds * FieldToolTime(u); // 0.15: rake
             if (j.Timer < cycle) return;
             j.Timer -= cycle;

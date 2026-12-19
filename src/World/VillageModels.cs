@@ -9,7 +9,7 @@ namespace Gnomeworks.World;
 // (foundation, scaffold posts and a body that grows with the progress). Same conventions as
 // BuildingModels: origin at the footprint centre on the ground, front towards −Z. Hooked into
 // BuildingModels.Create; the site is used by BuildingView for buildings with Construction set.
-public static class VillageModels
+public static partial class VillageModels
 {
     /// <summary>Node name of a construction site model (BuildingView swaps it for the real model when finished).</summary>
     public const string SiteName = "Site";
@@ -34,11 +34,13 @@ public static class VillageModels
     static StandardMaterial3D Glass => Mat(ref _glass, new Color(0.95f, 0.80f, 0.45f), 0.4f);
 
     /// <summary>Model for a village model id, or null.</summary>
-    public static Node3D Create(string id, BuildingDef def) => id switch
+    public static Node3D Create(string id, BuildingDef def, int tier = 0) => id switch
     {
         "building.town_center" or "town_center" => TownCenter(),
         "building.storehouse" or "storehouse" => Storehouse(),
-        "building.house" or "house" => House(),
+        "building.house" or "house" => tier switch { 0 => Hut(), 1 => House(), _ => BigHouse() }, // 0.45: a look per level (HouseModels45.cs)
+        HousingRules.Longhouse or "longhouse" => LongHouse(),
+        HousingRules.StoneHouse or "stone_house" => StoneHouse(),
         "building.school" or "school" => School(), // 0.12: research building
         _ => null,
     };

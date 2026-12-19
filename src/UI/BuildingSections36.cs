@@ -205,7 +205,7 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
         Last = this;
         bool same = _buildingId == b.Id && _shown.Count == inside.Count && _shown.Select(r => r.Id).SequenceEqual(inside.Select(u => u.Id));
         _buildingId = b.Id;
-        _title.Text = $"{OccupantRules.TextTitle} ({inside.Count})";
+        _title.Text = $"{(SleepRules.IsHouse(def) ? "Gerade im Haus" : OccupantRules.TextTitle)} ({inside.Count})"; // 0.45: a house's residents are in HousingSection
         _empty.Visible = inside.Count == 0;
         if (!same)
         {

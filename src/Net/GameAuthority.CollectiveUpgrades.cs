@@ -46,7 +46,7 @@ public sealed partial class GameAuthority
         var centre = Buildings.All.FirstOrDefault(b => VillageRules.TeamOf(b) == team && b.Construction == null && VillageRules.Trains(BuildingDatabase.Get(b.Def)));
         var f = centre?.GetFootprint();
         problem = CollectiveRules.TextChanged;
-        var groups = CollectiveRules.Groups(Buildings.All, team, StoreMaxLevel(team), Changes?.Seed ?? 0);
+        var groups = CollectiveRules.Groups(Buildings.All, team, StoreMaxLevel(team), Changes?.Seed ?? 0, TechRules.AgeIndex(Tech?.Of(team)));
         var picked = CollectiveRules.Pick(groups, orders, f?.CenterX ?? 0, f?.CenterZ ?? 0);
         if (picked == null) return 0;
         var total = CollectiveRules.Total(groups, orders);

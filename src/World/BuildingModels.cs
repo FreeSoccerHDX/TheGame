@@ -17,7 +17,7 @@ public static class BuildingModels
     /// Builds the model of a building type (by def.Model, else def.Id). Unknown id: null (the view
     /// then uses a plain box).
     /// </summary>
-    public static Node3D Create(BuildingDef def)
+    public static Node3D Create(BuildingDef def, int tier = 0)
     {
         if (def == null) return null;
         if (Gnomeworks.Core.ModAssets.BuildingModel(def) is { } packModel) return packModel; // stage 45: a mod's glb/gltf
@@ -29,7 +29,7 @@ public static class BuildingModels
             "building.campfire" or "campfire" => Campfire(def.LightRadius > 0 ? def.LightRadius : 6f),
             _ => MachineModels.Create(id, def) ?? PowerModels.Create(id, def) ?? LevelModels.Create(id, def), // machines (23), energy (24), platform and stairs (11)
         };
-        model ??= VillageModels.Create(id, def); // town centre, storehouse, house (0.11)
+        model ??= VillageModels.Create(id, def, tier); // town centre, storehouse, house (0.11)
         model ??= FoodModels.Create(id, def); // field, mill, huts, forester (0.12)
         model ??= WoodcutterModels.Create(id, def); // Holzfällerhütte (0.36)
         model ??= MineModels.Create(id, def); // mine (0.13)

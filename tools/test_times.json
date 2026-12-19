@@ -179,6 +179,7 @@
         "buildmenu44": 0.9,
         "oremap45": 15,
         "handcart45": 40,
+        "housing45": 60,
         "leader45": 11.5,
         "caves45": 14.3
     },
@@ -299,6 +300,7 @@
         "workorders": 35,
         "oremap45": 90,
         "handcart45": 70,
+        "housing45": 100,
         "leader45": 60
     },
     "mpDefault": 20,

@@ -10,6 +10,8 @@ public partial class BuildingView
 {
     static readonly string[] ModelNames = { "Model", "Fallback", VillageModels.SiteName };
 
+    const string HouseTierMeta = "houseTier";
+
     /// <summary>The site scaffold for a construction site, otherwise the building's model.</summary>
     Node3D CreateModelFor(Building b, BuildingDef def)
     {
@@ -21,6 +23,18 @@ public partial class BuildingView
             var site = CopyOf("site:" + def.Id, () => SitePrototype(def));
             VillageModels.SetProgress(site, VillageRules.Progress(b, def));
             return site;
+        }
+        if (HousingRules.HasLevels(def)) // 0.45: a look per level, copies of one baked model
+        {
+            int tier = UpgradeRules.Tier(b);
+            var house = CopyOf($"house:{def.Id}:{tier}", () =>
+            {
+                var m = CreateModel(def, tier);
+                StaticBatch.Bake(m);
+                return m;
+            });
+            house.SetMeta(HouseTierMeta, tier);
+            return house;
         }
         var model = b?.Construction != null ? VillageModels.Site(def, VillageRules.Progress(b, def)) : CreateModel(def);
         StaticBatch.Bake(model); // 0.31: the plain parts as one mesh per look (StaticBatch.cs)
@@ -43,7 +57,8 @@ public partial class BuildingView
             VillageModels.SetProgress(model, VillageRules.Progress(b, def));
             return;
         }
-        if (model != null && isSite == (b.Construction != null)) return;
+        if (model != null && isSite == (b.Construction != null)
+            && (isSite || !HousingRules.HasLevels(def) || (int)model.GetMeta(HouseTierMeta, 0) == UpgradeRules.Tier(b))) return; // 0.45: a new house level
         if (model != null)
         {
             node.RemoveChild(model);

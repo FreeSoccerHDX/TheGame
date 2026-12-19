@@ -108,11 +108,14 @@ public partial class UnitPanel : Control
         _hint = UiTheme.Label(HintText, 12, UiTheme.TextDim);
         _intel = UiTheme.Label("", 13, new Color(0.56f, 0.71f, 0.94f)); // 0.17: colour of the skill tree "Führung"
         _intel.Visible = false;
+        _rested.HorizontalAlignment = HorizontalAlignment.Center;
+        _rested.Visible = false;
         foreach (var l in new[] { _title, _jobs, _intel })
         {
             l.HorizontalAlignment = HorizontalAlignment.Center;
             v.AddChild(l);
         }
+        v.AddChild(_rested); // 0.45
         v.AddChild(Mind); // 0.30
         v.AddChild(Stance); // 0.34
         _inventory = UiTheme.HBox(6);
@@ -205,6 +208,14 @@ public partial class UnitPanel : Control
         return box;
     }
 
+    // 0.45: house bonus of a single selected worker (Housing45.cs), hidden without one.
+    readonly Label _rested = UiTheme.Label("", 13, UiTheme.AccentHover);
+
+    /// <summary>0.45: the world's day (the house bonus lasts until midnight); set before <see cref="SetUnit"/>.</summary>
+    public int Today { get; set; }
+    /// <summary>0.45: the line of the house bonus (empty = none; tests).</summary>
+    public string RestedText => _rested.Visible ? _rested.Text : "";
+
     /// <summary>
     /// 0.13: the inventory of a single selected worker — tool slots (axe, pickaxe) with their durability
     /// and the carry slots (the load split over them, <paramref name="carryCapacity"/> in all); null hides it.
@@ -212,6 +223,11 @@ public partial class UnitPanel : Control
     public void SetUnit(Unit unit, int carryCapacity)
     {
         _inventory.Visible = unit != null;
+        string rested = HousingRules.RestedText(unit, Today);
+        _rested.Visible = rested.Length > 0;
+        _rested.Text = rested;
+        _rested.TooltipText = rested.Length > 0 ? "Er hat letzte Nacht in einem Haus geschlafen." : "";
+        _rested.MouseFilter = rested.Length > 0 ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
         if (unit == null)
         {
             _inventoryText = "";

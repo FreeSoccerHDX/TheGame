@@ -15,6 +15,8 @@ public static class ModelSizes
         ["building.town_center"] = (4, 4),
         ["building.storehouse"] = (2, 2),
         ["building.house"] = (2, 2),
+        [HousingRules.Longhouse] = (4, 3), // 0.45
+        [HousingRules.StoneHouse] = (4, 4),
         ["building.school"] = (3, 3),
         ["building.mill"] = (3, 3),
         ["building.fisher"] = (2, 2),
@@ -41,6 +43,8 @@ public static class ModelSizes
     static readonly Dictionary<string, (int X, int Z)> Drawn = new(StringComparer.Ordinal)
     {
         ["building.house"] = (4, 4),
+        [HousingRules.Longhouse] = (8, 5), // 0.45
+        [HousingRules.StoneHouse] = (6, 6),
         ["building.storehouse"] = (4, 4),
         ["building.woodcutter_hut"] = (4, 4),
         ["building.war_academy"] = (6, 6),

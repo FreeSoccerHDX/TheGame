@@ -47,11 +47,11 @@ public static class CollectiveRules
     public static bool Queued(Building b) => b?.Upgrade != null && b.UpgradeQueue != 0;
 
     /// <summary>The building can take the next step of a line now (costs and demolition aside: those too are checked here).</summary>
-    static bool Open(Building b, BuildingDef def, string kind, int storeMax, int seed) =>
-        UpgradeLines.Has(def, kind) && b.Upgrade == null && !DemolishRules.Running(b) && UpgradeLines.Problem(b, def, kind, storeMax, seed) == null;
+    static bool Open(Building b, BuildingDef def, string kind, int storeMax, int seed, int teamAge) =>
+        UpgradeLines.Has(def, kind) && b.Upgrade == null && !DemolishRules.Running(b) && UpgradeLines.Problem(b, def, kind, storeMax, seed, teamAge) == null;
 
     /// <summary>The team's buildings that can be upgraded, grouped by type, line and level; sorted by name, line, level.</summary>
-    public static List<UpgradeGroup> Groups(IEnumerable<Building> buildings, int team, int storeMax, int seed)
+    public static List<UpgradeGroup> Groups(IEnumerable<Building> buildings, int team, int storeMax, int seed, int teamAge = int.MaxValue)
     {
         var groups = new Dictionary<(string, string, int), UpgradeGroup>();
         foreach (var b in buildings ?? Enumerable.Empty<Building>())
@@ -61,7 +61,7 @@ public static class CollectiveRules
             if (def == null) continue;
             foreach (var kind in UpgradeLines.Kinds)
             {
-                if (!Open(b, def, kind, storeMax, seed)) continue;
+                if (!Open(b, def, kind, storeMax, seed, teamAge)) continue;
                 int done = UpgradeLines.Done(b, kind);
                 if (!groups.TryGetValue((b.Def, kind, done), out var g))
                     groups[(b.Def, kind, done)] = g = new UpgradeGroup { Def = b.Def, Kind = kind, Done = done, Cost = UpgradeLines.Cost(def, kind, done) };

@@ -59,7 +59,7 @@ public sealed partial class GameAuthority
         kind = UpgradeLines.Valid(kind); // 0.36: store upgrades, 0.40: focus
         string problem = b == null ? UpgradeRules.TextCannot : VillageRules.TeamOf(b) != team ? UpgradeRules.TextNotOwn
             : DemolishRules.Running(b) ? "Wird gerade abgerissen"
-            : UpgradeLines.Problem(b, def, kind, StoreMaxLevel(team), Changes?.Seed ?? 0); // 0.34
+            : UpgradeLines.Problem(b, def, kind, StoreMaxLevel(team), Changes?.Seed ?? 0, Tech == null ? int.MaxValue : TechRules.AgeIndex(Tech.Of(team))); // 0.34; 0.45: the age of a house level
         if (problem != null)
         {
             if (netId != 0) Sink?.Send(netId, new NoticeEvent(problem, true));
@@ -139,6 +139,7 @@ public sealed partial class GameAuthority
         b.UpgradeQueue = 0; // 0.40
         UpgradeLines.Raise(b, def, kind);
         _capCache.Clear(); // 0.36: a store holds more now
+        if (HousingRules.HasLevels(def)) SyncPopulation(VillageRules.TeamOf(b), force: false); // 0.45: more places
         BroadcastBuilding(b, 0);
         UpgradeFinished?.Invoke(b, UpgradeLines.ShownLevel(kind, UpgradeLines.Done(b, kind)));
         return true;

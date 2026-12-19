@@ -386,7 +386,7 @@ public sealed partial class GameAuthority
     {
         u.Activity = UnitActivity.Work;
         FoodFace(u, fx - u.X, fz - u.Z);
-        j.Timer += dt;
+        j.Timer += dt * RestFactor(u); // 0.45
         if (j.Timer < seconds) return false;
         j.Timer = 0;
         return true;

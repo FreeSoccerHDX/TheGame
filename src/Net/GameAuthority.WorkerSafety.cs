@@ -119,7 +119,7 @@ public sealed partial class GameAuthority
         {
             if (VillageRules.TeamOf(b) != u.Team || b.Construction != null) continue;
             var def = BuildingDatabase.Get(b.Def);
-            if (!(DropOffCheck(b) || def?.Id == VillageRules.House)) continue;
+            if (!(DropOffCheck(b) || SleepRules.IsHouse(def))) continue;
             var f = b.GetFootprint(def);
             double danger = f.DistanceTo(fi.FromX, fi.FromZ), d = f.DistanceTo(u.X, u.Z);
             if (danger >= SafeDistance && d < bestD) (best, bestD) = (b, d);

@@ -124,7 +124,7 @@ public static class DoorRulesTests
         for (int z = 6; z <= 8; z++) { fence.Add((7, z)); fence.Add((12, z)); }
         foreach (var (x, z) in fence.Where(c => c != gap)) Add(a, DefenseRules.Palisade, x, z);
         Assert.Equal(null, Problem(a, DefenseRules.Palisade, 3, 5), "a wall beside the fence");
-        Assert.Equal(string.Format(EntranceRules.TextBlocksEntrance, "Haus"), Problem(a, DefenseRules.Palisade, gap.X, gap.Z), "the piece that closes it");
+        Assert.Equal(string.Format(EntranceRules.TextBlocksEntrance, "Hütte"), Problem(a, DefenseRules.Palisade, gap.X, gap.Z), "the piece that closes it");
         Assert.Equal(null, Problem(a, "building.wattle_fence", 20, 5), "far away");
         // Closed all the same (an older fence): the next wall is not blamed.
         Add(a, DefenseRules.Palisade, gap.X, gap.Z);

@@ -210,7 +210,7 @@ public static class WikiFacts
         if (!string.IsNullOrEmpty(b.Age)) facts.Add($"**Zeitalter:** {TechRules.AgeName(b.Age)}");
         if (b.Requires is { Count: > 0 }) facts.Add($"**Benötigt:** {string.Join(", ", b.Requires.Select(TechRules.NameOf))}");
         if (b.WorkerSlots > 0) facts.Add($"**Arbeitsplätze:** {b.WorkerSlots}");
-        if (b.Population > 0) facts.Add($"**Wohnraum:** {b.Population}");
+        if (b.Population > 0) facts.Add(HousingRules.HasLevels(b) ? $"**Wohnraum:** {string.Join(" / ", b.Housing.Levels.Select(l => l.Places))} (Ausbau)" : $"**Wohnraum:** {b.Population}"); // 0.45
         if (b.PowerOutput > 0) facts.Add($"**Strom:** liefert {b.PowerOutput:0.#} kW");
         if (b.PowerUse > 0) facts.Add($"**Strom:** braucht {b.PowerUse:0.#} kW");
         facts.Add($"**Größe:** {b.SizeX} × {b.SizeZ} m");

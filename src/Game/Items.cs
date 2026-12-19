@@ -639,6 +639,11 @@ public sealed class Balancing
     /// <summary>0.43: in-game days an abandoned clan rests for its former members (later it becomes a village of its own).</summary>
     public float ClanRestDays { get; set; } = 7f;
 
+    /// <summary>0.45: work speed bonus of a worker who slept in a house (0.1 = +10 %; Housing45.cs).</summary>
+    public float HouseWorkBonus { get; set; } = 0.1f;
+    /// <summary>0.45: how far (metres) the well of a large house may be.</summary>
+    public float HouseWellRadius { get; set; } = 40f;
+
     /// <summary>Health lost per second while food and water are both 0.</summary>
     [JsonIgnore] public float HealthLossPerSecond => HealthEmptyMinutes > 0f ? PlayerVitals.Max / (HealthEmptyMinutes * 60f) : 0f;
     /// <summary>Health regained per second while well fed.</summary>

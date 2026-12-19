@@ -148,7 +148,7 @@ public sealed partial class GameAuthority
             // No walking detail far away: the herder stays where he is and the tasks count by time.
             j.Moving = false;
             u.Activity = u.Want == HerdRules.Watch ? UnitActivity.Idle : UnitActivity.Work;
-            j.Timer += dt;
+            j.Timer += dt * RestFactor(u); // 0.45
             if (j.Timer < HerdRules.TaskSeconds(u.Want) + HerdRules.CoarseWalk) return;
             j.Timer = 0;
             ApplyHerdTask(b, k, h, u.Want);

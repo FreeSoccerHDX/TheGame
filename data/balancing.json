@@ -40,6 +40,10 @@
   // and days an abandoned clan waits for its former members.
   "clanFoundWaitDays": 1,
   "clanRestDays": 7,
+  // 0.45 housing: who slept the night in a house works this much faster the next day (0.1 = +10 %; needs of the
+  // larger houses: "housing" in buildings.json), and how far (metres) their well may be.
+  "houseWorkBonus": 0.1,
+  "houseWellRadius": 40,
   // Items a new character starts with (slot = inventory slot index).
   "startKit": [
     { "slot": 0, "item": "item.stone_axe", "count": 1 },

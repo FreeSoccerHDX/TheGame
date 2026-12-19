@@ -89,7 +89,7 @@ public partial class UpgradeSection : PanelContainer
         _buildingId = Visible ? b.Id : 0;
         if (!Visible) return;
         int level = UpgradeRules.Level(b);
-        _title.Text = $"Ausbau – Stufe {level} / {UpgradeRules.MaxLevel}";
+        _title.Text = $"Ausbau – Stufe {level} / {UpgradeRules.MaxLevelOf(def)}";
         _bar.Visible = b.Upgrade != null;
         UiTables.Fill(_costs, null);
         UiTables.Fill(_effects, TableRules.UpgradeRows(b, def));
@@ -113,11 +113,12 @@ public partial class UpgradeSection : PanelContainer
             _upgrade.Visible = false;
             return;
         }
-        if (level >= UpgradeRules.MaxLevel)
+        if (level >= UpgradeRules.MaxLevelOf(def))
         {
             _detail.Text = _detailPlain = $"{UpgradeRules.TextMaxLevel}.\n" + (def.WorkerSlots > 0 && !GeneratorRules.UpgradesEfficiency(def) ? $"Arbeiter: {UpgradeRules.WorkerSlots(b, def)}" : GeneratorRules.UpgradesEfficiency(def) ? $"Leistung: {GeneratorRules.Output(b, def):0} kW" : "") // 0.32: generator
                 + (ForestryRules.AreaMovable(def.Id) ? $"{(def.WorkerSlots > 0 ? " · " : "")}Arbeitsbereich bis {ForestryRules.MaxAreaRadius(b, def):0} m" : "") // 0.38
                 + (def.StorageSlots > 0 ? $" · Lagerplätze: {UpgradeRules.StorageSlots(b, def)}" : "")
+                + (HousingRules.HasLevels(def) ? $"Wohnplätze: {HousingRules.Places(b, def)}" : "") // 0.45
                 + (PortalRules.IsPortal(def) ? $"Reichweite +{UpgradeRules.Tier(b) * PortalRules.RangePerLevel:0} m durch den Ausbau" : ""); // 0.42
             _upgrade.Visible = false;
             return;
@@ -135,8 +136,14 @@ public partial class UpgradeSection : PanelContainer
         UiTables.Fill(_costs, new[] { new TableRow("Kosten (Dorflager, dann Rucksack)", "") }.Concat(costRows));
         _upgrade.Visible = true;
         _upgrade.Text = $"Auf Stufe {level + 1} ausbauen";
-        _upgrade.Disabled = missing.Length > 0;
-        _upgrade.TooltipText = (missing.Length > 0 ? UiTables.Colored(missing, RowTone.Bad) + "\n" : "") // 0.36: what is missing, in red; 0.39: and where it lies
+        string age = HousingRules.AgeProblem(def, level + 1, TechRules.AgeIndex(session?.Tech?.Of(team))); // 0.45
+        if (age != null)
+        {
+            _detail.Text = $"{age}\n{_detail.Text}";
+            _detailPlain = $"{age}\n{_detailPlain}";
+        }
+        _upgrade.Disabled = missing.Length > 0 || age != null;
+        _upgrade.TooltipText = (age != null ? UiTables.Colored(age, RowTone.Bad) + "\n" : "") + (missing.Length > 0 ? UiTables.Colored(missing, RowTone.Bad) + "\n" : "") // 0.36: what is missing, in red; 0.39: and where it lies
             + "Material aus dem Lager wird reserviert, Träger bringen es zum Gebäude.\nWas du im Rucksack hast, übergibst du sofort.\n" + $"Arbeiter bauen den Ausbau wie eine kleine Baustelle ({UpgradeRules.Seconds(def, level + 1):0} s Arbeit); das Gebäude arbeitet weiter."
             + (UpgradeRules.IronBars(def, level + 1) > 0 ? "\nEisenbarren: Minen an eisenhaltigen Hängen fördern Eisenerz,\nder Ofen schmilzt 2 Eisenerz zu 1 Eisenbarren. Dann ins Dorflager bringen." : ""); // 0.34
     }
