@@ -342,3 +342,12 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Truppen:** `TroopCommand` Op `attack_hero` (Value = Id des fremden Helden); abgelehnt ohne eigene Kämpfer oder wenn der Held nicht angegriffen werden darf.
 * **Welt:** `WorldConfig.GameSpeed` und `NightRest` (Feierabend: Arbeiter ruhen nachts im Haus oder vor Ort).
 * **Tests:** `mp_test.ps1 -Only ages44,heroattack44,speed44`.
+
+## 0.45 – Protokoll 32
+
+* **Erz-Karte:** `OreMapEvent(Spots)` (`ore-map`) mit den Vorkommen, die der eigene Clan erkundet hat; nur an dessen Spieler.
+* **Held als Anführer:** `HeroOrderCommand(Order)` und `HeroOrderEvent(NetId, Order, X, Z, Troops, Seconds)` (`hero-order`), das Ereignis nur an den eigenen Clan; Abklingzeiten in `HeroProgressData`.
+* **Katapult:** `StoneThrowEvent(Unit, FromX, FromZ, ToX, ToZ, Flight)` (`stone-throw`).
+* **Einheiten:** neue Felder `Cart` (Handkarren), `SleptAt`, `SleptDay`, `Rested` (Hausbonus); `ToolsData` mit viertem Platz (Hammer).
+* **Welten:** `schemaVersion` 2; ein dedizierter Server mit älterer Welt endet mit Code 3, ohne etwas zu schreiben.
+* **Tests:** `mp_test.ps1 -Only oremap45,handcart45,leader45,housing45,brickworks45,castle45`.

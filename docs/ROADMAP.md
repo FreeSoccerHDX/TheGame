@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.44.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.45.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -296,6 +296,14 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Bedienung:** Ziffern wählen in Höhlen Waffen, im Baumenü Reiter, sonst Truppengruppen; Baumenü mit Gruppen; Forschungsfenster mit Reitern und Baum.
 - **Tempo und Feierabend:** Spieltempo (F5/F6/F7) und Feierabend bei Nacht, beides im Dialog „Neue Welt“ einstellbar; Wegkosten in der Wegsuche, freie Arbeiter in der Nähe werden zuverlässiger gefunden.
 - **Fehler:** Minen-Fels auf Client und Server mit derselben Höhe; Tempoleiste nicht mehr über Fenstertiteln; Testlauf meldet hängende Clients sofort (`[hang]`).
+
+**0.45 – Zeitalter 1–6 und Wohnen.** Drittes Update des Plans 0.43–0.47, Protokoll 32, **neue Welt nötig** (alte Welten bleiben unverändert liegen).
+- **Zeitalter:** Siedlung, Dorf, Handwerk, Eisenzeit, Ritterzeit, Gildenzeit und vorerst Industrie; Gebäude und Forschungen neu verteilt, Bevölkerungsgrenze pro Zeitalter und pro Welt (Standard 2000).
+- **Wohnen:** Hütte → Haus → großes Haus (5/7/9 Plätze), Langhaus (14), Steinhaus (18), Hausbonus +10 % Arbeit, Bedürfnisse großer Häuser (Nahrungsvielfalt, Brunnen).
+- **Wirtschaft:** Ziegelei, Weberei (Tuch, Tuchweste), Hämmer für Arbeiter in Betrieben, Handkarren (dreifache Last).
+- **Militär:** Armbrustschütze, Ritter, Katapult, Burg; Held als Anführer mit Aura und den Befehlen Sammeln, Angriff, Halten.
+- **Welt:** Höhlen in sechs Stufen nach Entfernung, mehr Höhlen auf großen Welten; Erz-Karte mit Kohle und Eisen, Gold erst nach Erkundung (gespeichert je Clan).
+- **Sonst:** Held folgt dem Spieltempo, `troops.json` für Mods, Dialog „Neue Welt“ passt auch bei 125 % Oberfläche.
 
 ## Reihenfolge der nächsten Schritte
 
