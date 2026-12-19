@@ -139,7 +139,8 @@ Regeln:
 
 ### Forschung und Zeitalter (0.12)
 
-`ages.json` legt die Zeitalter in ihrer Reihenfolge fest (Siedlung → Dorf → Handwerk → Industrie);
+`ages.json` legt die Zeitalter in ihrer Reihenfolge fest (Siedlung → Dorf → Handwerk →
+Eisenzeit → Ritterzeit → Gildenzeit → Industrie, 0.45);
 jedes Team beginnt im ersten. Der Aufstieg kostet Rohstoffe aus dem Dorflager (`cost`, `village.food`
 = Nahrung), dauert `seconds` Sekunden im Dorfzentrum (oder `building`) und kann Forschungen
 (`requires`) und fertige Gebäude (`buildings`) voraussetzen. `techs.json` beschreibt die Forschungen:

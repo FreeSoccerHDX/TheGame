@@ -71,7 +71,7 @@ public partial class Main
         _backupsWindow.Restored += _ =>
         {
             _loadWorld.Open(SaveSystem.ListWorlds());
-            _menu.SetContinueTarget(SaveSystem.ListWorlds().FirstOrDefault()?.Meta.Name);
+            _menu.SetContinueTarget(SaveSystem.LatestPlayable()?.Meta.Name);
         };
         _backupsWindow.Closed += () =>
         {

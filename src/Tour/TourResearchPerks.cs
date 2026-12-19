@@ -22,7 +22,7 @@ public partial class Main
     static BuildingDef PerkSiteDef => BuildingDatabase.Get("building.toolmaker");
 
     /// <summary>
-    /// Tour step "perks": (1) the techs sit where they belong (Wetterkunde: Labor, age Handwerk; Gedankenlenkung: Dorfzentrum,
+    /// Tour step "perks": (1) the techs sit where they belong (Wetterkunde: Labor, the Labor's age; Gedankenlenkung: Dorfzentrum,
     /// last age), their cards; (2) without "Wetterkunde" the clock has no forecast line and its tooltip names the research,
     /// with it "Vorhersage: morgen …"; (3) without "Gedankenlenkung" a building ~40 m away is "Zu weit weg" and the
     /// authority refuses it; with it the build menu allows it, the authority places it, a far town centre opens its village
@@ -62,21 +62,20 @@ public partial class Main
             // 1) Data: where the techs are researched.
             var lore = TechDatabase.Get(ResearchPerks.WeatherLore);
             var mind = TechDatabase.Get(ResearchPerks.MindControl);
-            bool dataOk = lore != null && mind != null && TechRules.BuildingOf(lore.Id) == "building.laboratory" && lore.Age == "age.craft"
+            bool dataOk = lore != null && mind != null && TechRules.BuildingOf(lore.Id) == "building.laboratory" && lore.Age == BuildingDatabase.Get("building.laboratory").Age
                           && TechRules.BuildingOf(mind.Id) == VillageRules.TownCenter && TechDatabase.AgeIndex(mind.Age) == TechDatabase.Ages.Count - 1;
             GD.Print($"[auto] perks: data lore={lore?.Name}@{TechRules.BuildingOf(ResearchPerks.WeatherLore)}/{lore?.Age} mind={mind?.Name}@{TechRules.BuildingOf(ResearchPerks.MindControl)}/{mind?.Age} ok={dataOk}");
             research.OpenFor("building.laboratory");
-            research.ShowAge(TechDatabase.AgeIndex("age.craft"));
+            research.ShowAge(TechDatabase.AgeIndex(lore.Age));
             await Wait(0.4);
-            bool labCard = research.IsOpen && research.Building == "building.laboratory" && research.TabAges().Any(x => x.Id == "age.craft")
-                           == (TechDatabase.AgeIndex("age.craft") <= TechRules.AgeIndex(_session.Tech.Of(VillageRules.LocalTeam)) + 1); // 0.44: later ages have no tab
+            bool labCard = research.IsOpen && research.Building == "building.laboratory" && research.TabAges().Any(x => x.Id == lore.Age); // 0.45: the Labor's first age has its tab even before the team is there
             await Shot(dir, "perks_lab_card");
             research.OpenFor(VillageRules.TownCenter);
             research.ShowAge(TechDatabase.Ages.Count - 1);
             await Wait(0.4);
             await Shot(dir, "perks_tc_card");
             research.Close();
-            GD.Print($"[auto] perks: research cards lab tab Handwerk={labCard} ok={labCard}");
+            GD.Print($"[auto] perks: research cards lab tab {TechRules.AgeName(lore.Age)}={labCard} ok={labCard}");
 
             // 2) Wetterkunde: no forecast without it, the forecast with it.
             await SetPerkForTest(ResearchPerks.WeatherLore, false);

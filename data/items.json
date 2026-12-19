@@ -404,7 +404,7 @@
     {
       "id": "item.iron_bar",
       "name": "Eisenbarren",
-      "description": "Geschmolzenes Eisen in Barrenform, im Ofen aus 2 Eisenerz gebrannt (mit Holz, Holzkohle oder Kohle). Gebraucht für Schwerter, die Forschungen der Industrie und den Ausbau von Gebäuden auf Stufe 3.",
+      "description": "Geschmolzenes Eisen in Barrenform, im Ofen aus 2 Eisenerz gebrannt (mit Holz, Holzkohle oder Kohle). Gebraucht für Schwerter, alle Forschungen ab der Eisenzeit, den Aufstieg ab der Ritterzeit und den Ausbau von Gebäuden auf Stufe 3.",
       "category": "resource",
       "stackSize": 30,
       "icon": "iron_bar.png",

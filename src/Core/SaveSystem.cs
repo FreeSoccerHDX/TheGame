@@ -20,7 +20,6 @@ namespace Gnomeworks.Core;
 /// </summary>
 public static class SaveSystem
 {
-    public const int SchemaVersion = 1;
     const int BackupsKept = 3;
 
     static readonly string[] SubFolders =
@@ -98,6 +97,9 @@ public static class SaveSystem
         return list.OrderByDescending(s => s.Meta.LastPlayedUtc).ToList();
     }
 
+    /// <summary>The world of "Weiterspielen": the last played one this version can load (0.45), or null.</summary>
+    public static SaveInfo LatestPlayable() => ListWorlds().FirstOrDefault(s => s.FormatProblem == null);
+
     public static SaveInfo CreateWorld(string name, WorldConfig config)
     {
         Directory.CreateDirectory(Root);
@@ -114,6 +116,7 @@ public static class SaveSystem
         var meta = new WorldMetadata
         {
             Name = name,
+            SchemaVersion = Game.WorldFormat.Current,
             CreatedUtc = now,
             LastPlayedUtc = now,
             GameVersion = GameVersion(),

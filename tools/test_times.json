@@ -2,6 +2,7 @@
     "_note": "Seconds per tour step (measured, \"[auto] tour time\") and per multiplayer -Only key (estimate, calibrated on the shard times of the 0.42 full run). tools/test_parallel.ps1 balances its shards by them. Update the tour part: test_parallel.ps1 -SaveTimes (full run, or -Only <keys> -MpShards 0 -SkipCore -SaveTimes for new steps; only measured keys change), or copy <WorkDir>\\tour_times.json here. The mp part is kept by hand (docs/TESTING.md).",
     "tour": {
         "intro": 78.2,
+        "ages45": 13.7,
         "popcap45": 1.0,
         "outro": 17.1,
         "crafting": 10.6,

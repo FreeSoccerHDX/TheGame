@@ -203,6 +203,13 @@ public partial class Main
     async Task LoadSave(LoadRun run, SaveInfo save)
     {
         CrashLog.Action("load world", save.Meta.Name);
+        if (save.FormatProblem is { } problem) // 0.45: a world of another save format is never touched
+        {
+            GD.Print($"[load] refused {save.FolderName}: save format {save.Meta.SchemaVersion}, needed {WorldFormat.Current}");
+            LeaveLoading();
+            _overlay.ShowError(WorldFormat.Title, problem);
+            return;
+        }
         bool ok = await CheckSave(run, save); // 0.19: damaged save → backup question; older version → backup (MainAdmin.cs)
         if (!ok) return;
         var gen = await MakeGenerator(run, save);
@@ -261,7 +268,7 @@ public partial class Main
         string name = _menu.ContinueTarget ?? "";
         BeginLoading(name.Length > 0 ? name : "Letzte Welt", "", "Suche Spielstand …", "Die Welt konnte nicht geladen werden", async run =>
         {
-            var latest = await OffThread(run, "Suche Spielstand …", 0.01f, () => SaveSystem.ListWorlds().FirstOrDefault());
+            var latest = await OffThread(run, "Suche Spielstand …", 0.01f, () => SaveSystem.LatestPlayable());
             if (latest == null)
             {
                 LeaveLoading();

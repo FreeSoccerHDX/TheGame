@@ -13,6 +13,8 @@ ExecStart=/opt/gnomeworks/Gnomeworks.x86_64 --headless -- --server --no-console 
 Restart=on-failure
 # /restore ends the server with exit code 75: start it again with the restored world.
 RestartForceExitStatus=75
+# 3 = the world cannot be loaded (damaged, or from an older version: a new world is needed): starting again would not help.
+RestartPreventExitStatus=3
 # SIGINT (like Ctrl+C) saves the world and writes the backup "beenden".
 KillSignal=SIGINT
 TimeoutStopSec=60
