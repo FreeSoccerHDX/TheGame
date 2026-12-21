@@ -112,10 +112,25 @@ public static class Profiler
         if (_current == Tick && !s.IsLap && !_lapOrphans.Contains(s)) _lapOrphans.Add(s);
     }
 
+    /// <summary>
+    /// 0.47: bytes allocated on the tick thread per lap of the authority tick, summed while not null (benchmarks set it;
+    /// the profiler must be on). One counter read per lap, nothing else.
+    /// </summary>
+    public static Dictionary<string, long> LapAllocations;
+    static long _lapAlloc;
+
+    internal static void NoteLapAllocation(string name)
+    {
+        long now = GC.GetAllocatedBytesForCurrentThread();
+        LapAllocations[name] = LapAllocations.GetValueOrDefault(name) + now - _lapAlloc;
+        _lapAlloc = now;
+    }
+
     /// <summary>Starts one authority tick: until <see cref="ProfileLaps.End"/> scopes go to <see cref="Tick"/>.</summary>
     public static ProfileLaps BeginTick()
     {
         if (!Recording || _current == Tick) return default;
+        if (LapAllocations != null) _lapAlloc = GC.GetAllocatedBytesForCurrentThread();
         var laps = new ProfileLaps(Stopwatch.GetTimestamp(), _open);
         _current = Tick;
         _open = null;
@@ -205,6 +220,7 @@ public struct ProfileLaps
         long now = Stopwatch.GetTimestamp();
         Profiler.Lap(name, now - _last);
         _last = now;
+        if (Profiler.LapAllocations != null) Profiler.NoteLapAllocation(name);
     }
 
     public void End()
