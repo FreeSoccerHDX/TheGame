@@ -262,6 +262,13 @@ public partial class Main
             int stone0 = stock.Count(team, "item.stone");
             _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Gather, rock.X, rock.Z, rock.Id));
             bool broke = false, fetch = false, carry = false, craft = false;
+            // 0.46 (r46f): the stock stage can be shorter than a frame under load; every update of the mirror counts.
+            long watched = u.Id;
+            void OnUnit(Unit x)
+            {
+                if (x.Id == watched && x.Making == pick && x.MakeStage == ToolMakingRules.StageStock) fetch = true;
+            }
+            _session.Units.Changed += OnUnit;
             bool made = await WaitFor(() =>
             {
                 broke |= u.Tool1 == null;
@@ -270,6 +277,7 @@ public partial class Main
                 craft |= u.Making == pick && u.MakeStage == ToolMakingRules.StageCraft && wf.DistanceTo(u.X, u.Z) < UnitRules.BuildingReach + 0.6;
                 return !InGame || (broke && u.Tool1 == pick && !u.Fetching);
             }, 150);
+            _session.Units.Changed -= OnUnit;
             if (!InGame) return;
             ok = built && broke && fetch && carry && craft && made && u.Tool1 == pick && u.Wear1 < 10;
             result = Inv($"worker #{u.Id} workshop=#{ws.Id} built={built} broke={broke} fetch={fetch} carry={carry} craft={craft} tool1={u.Tool1 ?? "-"} wear1={u.Wear1} stone={stone0}->{stock.Count(team, "item.stone")}");
