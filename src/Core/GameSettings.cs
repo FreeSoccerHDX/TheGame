@@ -79,6 +79,8 @@ public sealed class GameSettings
     public int UiScale { get; set; }
     /// <summary>How far trees and rocks are shown: 0..3 = TerrainStreamer.DetailRangeNames ("Niedrig" … "Sehr hoch").</summary>
     public int DetailRange { get; set; } = 2;
+    /// <summary>0.47: graphics preset 0..3 = GraphicsQuality.Names ("Niedrig" … "Ultra"): detail levels of gnomes and buildings.</summary>
+    public int GraphicsPreset { get; set; } = GraphicsQuality.Default;
     /// <summary>Small dots along the found path while walking to a clicked target (stage 30).</summary>
     public bool ShowWaypoints { get; set; } = true;
     /// <summary>0.33: the corner minimap below the compass ("toggle_minimap", N).</summary>
@@ -295,6 +297,18 @@ public sealed class GameSettings
         }
     }
 
+    /// <summary>
+    /// 0.47: chooses a graphics preset and sets the options it covers to its values (shadows, range of trees and rocks);
+    /// call <see cref="Apply"/> afterwards. The single options stay changeable.
+    /// </summary>
+    public void ChoosePreset(int preset)
+    {
+        GraphicsPreset = Math.Clamp(preset, 0, GraphicsQuality.Names.Length - 1);
+        var p = GraphicsQuality.Of(GraphicsPreset);
+        Shadows = p.Shadows;
+        DetailRange = p.TreeRange;
+    }
+
     /// <summary>Applies window, audio buses, canopy fade and key bindings, then raises Changed.</summary>
     public void Apply()
     {
@@ -309,6 +323,7 @@ public sealed class GameSettings
         global::Gnomeworks.World.CanopyFade.Enabled = CanopyFade;
         PlayerCharacter.ShowWaypoints = ShowWaypoints;
         TerrainStreamer.SetDetailRange(DetailRange);
+        GraphicsQuality.Choose(GraphicsPreset); // 0.47
         InputSetup.ApplyBindings(KeyBindings);
         Changed?.Invoke();
     }
@@ -372,6 +387,7 @@ public sealed class GameSettings
         (Onboard ??= new Game.OnboardSettings()).Sanitize(); // 0.44
         UiVolume = Volume(UiVolume, 1f); // 0.19
         DetailRange = Math.Clamp(DetailRange, 0, TerrainStreamer.DetailRangeNames.Length - 1);
+        GraphicsPreset = Math.Clamp(GraphicsPreset, 0, GraphicsQuality.Names.Length - 1); // 0.47
         MinimapMetresPerPixel = Game.MinimapRules.Clean(MinimapMetresPerPixel); // 0.33
         VSyncMode = Math.Clamp(VSyncMode, 0, VSyncNames.Length - 1);
         UiScale = Math.Clamp(UiScale, 0, UI.UiScale.ChoiceNames.Length - 1);

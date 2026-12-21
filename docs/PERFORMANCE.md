@@ -531,6 +531,48 @@ Zusammenlegen (`ItemPilesMerge.cs`, nur der Server): gleiche Dinge bis 2,5 m, be
 **Offen.** Einzelne Bilder von 15–50 ms fallen auf die Speicherbereinigung von .NET (Spalte `pauses`), nicht auf einen
 Spielbereich. Der Bauauftrag des Helden (samt Wegsuche) nach dem Setzen einer Linie kostet einmalig 7–25 ms; das Modell einer neuen Mine 20–100 ms.
 
+## 0.47 – Dichte Stadt: Detailstufen, Grafikstufe, Allokationen
+
+Messung: `--bench-city[=near,mid,far,top] [--bench-buildings=600] [--bench-gnomes=1500] [--bench-frames=400]
+[--bench-preset=0..3] [--bench-legacy] [--bench-census] [--bench-shots=ORDNER]` (mit Fenster, V-Sync aus, Welt 4747,
+600 Gebäude der üblichen Arten auf Grasland, 1500 laufende Gnome). Je Kameraansicht eine Zeile `[city47] …` mit FPS,
+Bildzeit Mittel/p99/Maximum, Profiler-Zeit (gesamt, Einheiten, Gebäude), Draw-Calls, Objekten, Dreiecken und den
+Gnomen je Stufe, dazu Speicher (statisch, Grafik, verwaltet, Knoten), Speicherbereinigung und die Bereiche, die je
+Bild Speicher anlegen (`Profiler.TrackAllocations`). `--bench-legacy` zeichnet wie 0.46 (A/B im selben Build),
+`split` misst dieselbe Ansicht ohne Gebäude und ohne Einheiten, `--bench-census` zählt die gezeichneten Teile.
+
+**Gnome.** Drei Stufen nach Abstand zur Kamera (`GraphicsQuality47.cs`, Werte je Grafikstufe): volle Modelle,
+animierte Menge (MultiMesh) und ferne Figuren bis 400 m (vereinfachtes Netz, ~1/8 der Dreiecke über
+`ImporterMesh.GenerateLods`, ohne Animation und Schatten; `FarMeshes47.cs`). Den Schatten der animierten Menge wirft
+eine Kopie mit dem vereinfachten Netz (`ShadowsOnly`): in der Nähe 5 statt 15 Mio. Dreiecke je Bild. Nur Anwärter auf
+ein volles Modell werden sortiert. Gegner und eigene Modelle (Reiter, Ramme) bleiben bei `UnitLod.DrawRadius`.
+
+**Gebäude.** Kleine Teile (größte Seite unter 1,6 m: Lampen, Fässer, Schornsteine, ungebackene Zierteile) enden bei
+der Teile-Reichweite der Grafikstufe (60/90/130/220 m) und werfen auf Niedrig/Mittel keinen Schatten; ganze Gebäude
+enden auf Niedrig/Mittel bei 700/1200 m. Das macht der Renderer (`VisibilityRangeEnd`), nichts wird je Bild geprüft.
+Felder und Weiden behalten alle Teile.
+
+**Allokationen.** `TeamStore.Get` (Farbe jeder Figur in jedem Bild) suchte mit LINQ: ~90 Byte je Figur und Bild,
+129 KB je Bild bei 1500 Gnomen; jetzt eine Schleife (Einheitenansicht unter 1 KB je Bild). `PowerView` sucht die
+Modelle animierter Gebäude über die Tabelle der Gebäudeansicht statt über einen formatierten Pfad.
+
+Zahlen (1600×900, Grafikstufe Hoch, je zwei Läufe A/B abwechselnd, PC mit anderen Agenten belastet):
+
+| Ansicht | FPS 0.46 → 0.47 | p99 ms | Draw-Calls | Dreiecke | Gnome gezeichnet |
+|---|---|---|---|---|---|
+| nah (30 m) | 47 → 44 | 36 → 39 | 7 800 → 7 800 | 15,4 → 5,1 Mio. | 1 500 → 1 500 |
+| mittel (110 m) | 33 → 31 | 46 → 67 (ein Ausreißer-Lauf; 2. Lauf 43) | 13 800 → 11 900 | 13,6 → 5,4 Mio. | 1 500 → 1 500 |
+| weit (250 m, über die Stadt) | 37 → 44 | 45 → 41 | 15 000 → 7 900 | 6,1 → 4,2 Mio. | 340 → 1 500 |
+| von oben (250 m) | 30 → 41 | 55 → 39 | 12 100 → 6 700 | 10,4 → 5,1 Mio. | 1 400 → 1 500 |
+
+Speicher: statisch ~300 MB, Grafik ~465 MB, unverändert. Vor den Änderungen (ohne Allokationsfix) legte ein Bild
+0,9–1,5 MB an, davon 129 KB die Einheitenansicht; jetzt 0,4–0,7 MB, fast alles im Takt der Autorität (Paket C).
+Die Bildzeit ist in dieser Stadt von der Simulation begrenzt (Profiler „main“ 10–14 ms), nah bringt die Grafik daher
+kaum etwas.
+
+**Offen.** Gebäude sind weiter 4–8 Meshes je Haus (ungebackene benannte Teile, Bodenschatten); eine Fernstufe als
+MultiMesh je Gebäudeart würde die Draw-Calls weiter senken. `PowerGraph.Update` (src/Net) legt noch ~12 KB je Bild an.
+
 ## Weite Wege (Game/LandRoutes.cs)
 
 Grobe Wege über Furten, Pässe, Rampen und Stege für Einheiten, Gegner und Held: 32-m-Stücke mit 4-m-Zellen (2 m an
