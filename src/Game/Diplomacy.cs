@@ -140,7 +140,14 @@ public sealed partial class TeamStore
     public string MemberName(string playerId) =>
         string.IsNullOrEmpty(playerId) ? null : _data.Teams.Select(t => t.Names != null && t.Names.TryGetValue(playerId, out var n) ? n : null).FirstOrDefault(n => n != null);
 
-    public PlayerTeam Get(int team) => _data.Teams.FirstOrDefault(t => t.Id == team);
+    /// <summary>A team by id, or null. 0.47: a plain loop (called per drawn unit and frame for its colour; the LINQ form allocated).</summary>
+    public PlayerTeam Get(int team)
+    {
+        var teams = _data.Teams;
+        for (int i = 0; i < teams.Count; i++)
+            if (teams[i].Id == team) return teams[i];
+        return null;
+    }
 
     /// <summary>"Siedlergemeinschaft" for team 1, else the faction's name (or "Fraktion N").</summary>
     public string NameOf(int team) => team == VillageRules.DefaultTeam ? DiplomacyRules.DefaultTeamName : Get(team)?.Name is { Length: > 0 } n ? n : $"Clan {team}";

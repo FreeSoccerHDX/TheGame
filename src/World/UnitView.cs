@@ -116,12 +116,20 @@ public partial class UnitView : Node3D
     sealed class Crowd
     {
         public MultiMeshInstance3D Body, Cap;
+        /// <summary>0.47: shadow-only copies with the simplified mesh (null for the far figures, which cast none).</summary>
+        public MultiMeshInstance3D ShadowBody, ShadowCap;
         public float[] BodyBuf = Array.Empty<float>(), CapBuf = Array.Empty<float>();
         public int Capacity, Count;
+        /// <summary>0.47: instances handed to the renderer last time (an empty crowd is uploaded once).</summary>
+        public int Shown;
     }
 
     readonly Dictionary<SoldierLook.Style, Crowd> _crowds = new();
-    int _full, _instanced;
+    /// <summary>0.47: the far figures per look (simplified mesh, no shadows).</summary>
+    readonly Dictionary<SoldierLook.Style, Crowd> _farCrowds = new();
+    readonly List<Shown> _rest = new();
+    readonly Dictionary<SoldierLook.Style, (ArrayMesh, ArrayMesh)> _simple = new();
+    int _full, _instanced, _far;
 
     /// <summary>Team of the local player (co-op: everybody is team 1).</summary>
     public int LocalTeam { get => VillageRules.LocalTeam; set => VillageRules.LocalTeam = value; } // 0.19: the local player faction
@@ -131,6 +139,8 @@ public partial class UnitView : Node3D
     public int FullModels => _full;
     /// <summary>Units drawn as instances in the last frame.</summary>
     public int Instanced => _instanced;
+    /// <summary>0.47: units drawn as far figures in the last frame.</summary>
+    public int FarDrawn => _far;
     /// <summary>0.13: counters "3 Arbeiter drinnen" and sounds of the mines.</summary>
     public MineView Mines { get; private set; }
     /// <summary>Milliseconds of the last _Process (benchmark).</summary>
@@ -234,12 +244,16 @@ public partial class UnitView : Node3D
     void BuildCrowd() => CrowdFor(SoldierLook.Style.Worker, null);
 
     /// <summary>The crowd of a look (built on first use: 0.33 soldiers look like soldiers far away too).</summary>
-    Crowd CrowdFor(SoldierLook.Style style, string tool)
+    Crowd CrowdFor(SoldierLook.Style style, string tool, bool farFigures = false)
     {
-        if (_crowds.TryGetValue(style, out var c)) return c;
+        var crowds = farFigures ? _farCrowds : _crowds;
+        if (crowds.TryGetValue(style, out var c)) return c;
         var (body, cap) = SoldierLook.Crowd(style, tool);
+        // 0.47 (FarMeshes47.cs): the far figures use a simplified mesh; the animated crowd casts its shadow with it too.
+        if (!_simple.TryGetValue(style, out var simple)) _simple[style] = simple = (FarMeshes.Simplified(body), FarMeshes.Simplified(cap));
+        if (farFigures) (body, cap) = simple;
         var mat = WorkerModel.VertexColorMaterial();
-        string name = style == SoldierLook.Style.Worker ? "Crowd" : "Crowd" + style;
+        string name = (style == SoldierLook.Style.Worker ? "Crowd" : "Crowd" + style) + (farFigures ? "Far" : "");
         c = new Crowd
         {
             Body = new MultiMeshInstance3D
@@ -255,24 +269,53 @@ public partial class UnitView : Node3D
                 MaterialOverride = mat,
             },
         };
+        if (GraphicsQuality.Legacy && !farFigures) { } // --bench-legacy: the crowd casts its own shadow as in 0.46
+        else
+        {
+            c.Body.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            c.Cap.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
+        if (!farFigures && !GraphicsQuality.Legacy)
+        {
+            // 0.47: the shadow of the crowd from the simplified mesh (an eighth of the triangles in every shadow pass).
+            c.ShadowBody = new MultiMeshInstance3D
+            {
+                Name = name + "Shadow",
+                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = simple.Item1 },
+                MaterialOverride = mat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly,
+            };
+            c.ShadowCap = new MultiMeshInstance3D
+            {
+                Name = name + "ShadowTeam",
+                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = simple.Item2 },
+                MaterialOverride = mat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly,
+            };
+            AddChild(c.ShadowBody);
+            AddChild(c.ShadowCap);
+        }
         AddChild(c.Body);
         AddChild(c.Cap);
-        _crowds[style] = c;
+        crowds[style] = c;
         return c;
     }
 
-    Crowd CrowdOf(Unit u) => MilitaryRules.IsSoldier(u) ? CrowdFor(SoldierLook.StyleOf(u.Kind), MilitaryRules.Get(u.Kind)?.Tool) : CrowdFor(SoldierLook.Style.Worker, null);
+    Crowd CrowdOf(Unit u, bool farFigures = false) => MilitaryRules.IsSoldier(u) ? CrowdFor(SoldierLook.StyleOf(u.Kind), MilitaryRules.Get(u.Kind)?.Tool, farFigures) : CrowdFor(SoldierLook.Style.Worker, null, farFigures);
 
     static void EnsureCapacity(Crowd c, int n)
     {
         if (n <= c.Capacity) return;
-        int cap = Math.Max(c.Body.Name == "Crowd" ? 256 : 32, c.Capacity);
+        int cap = Math.Max(c.Body.Name == "Crowd" || c.Body.Name == "CrowdFar" ? 256 : 32, c.Capacity);
         while (cap < n) cap *= 2;
         c.Capacity = cap;
         Array.Resize(ref c.BodyBuf, cap * 12);
         Array.Resize(ref c.CapBuf, cap * 16);
         c.Body.Multimesh.InstanceCount = cap;
         c.Cap.Multimesh.InstanceCount = cap;
+        if (c.ShadowBody == null) return;
+        c.ShadowBody.Multimesh.InstanceCount = cap;
+        c.ShadowCap.Multimesh.InstanceCount = cap;
     }
 
     static void PutTransform(float[] buf, int at, in Transform3D t)
@@ -301,15 +344,23 @@ public partial class UnitView : Node3D
             cx = cp.X + _view.OriginX;
             cz = cp.Z + _view.OriginZ;
         }
-        float draw2 = UnitLod.DrawRadius * UnitLod.DrawRadius;
+        // 0.47: detail levels of the graphics preset (GraphicsQuality47.cs): full models, the animated crowd (with shadows)
+        // and simple far figures up to 400 m. Enemies and units with their own model are drawn within UnitLod.DrawRadius as before.
+        var lod = GraphicsQuality.Current;
+        float draw2 = Mathf.Max(lod.FarRadius, UnitLod.DrawRadius) * Mathf.Max(lod.FarRadius, UnitLod.DrawRadius);
+        float enemy2 = UnitLod.DrawRadius * UnitLod.DrawRadius;
+        float full2 = lod.FullRadius * lod.FullRadius, crowd2 = lod.CrowdRadius * lod.CrowdRadius, far2 = lod.FarRadius * lod.FarRadius;
         _order.Clear();
+        _rest.Clear();
+        var collect = Profiler.Scope("unitview.collect");
         var ways = _view.Ways; // 0.37
         foreach (var s in _shown.Values)
         {
             var u = s.Unit;
             double ddx = u.X - cx, ddz = u.Z - cz;
             float d2 = (float)(ddx * ddx + ddz * ddz);
-            if ((cam != null && d2 > draw2 && !_selected.Contains(u.Id)) || u.Activity == UnitActivity.Inside) // 0.13: inside a mine
+            bool own = CombatRules.IsHostile(u) || TroopModels.OwnModel(u.Kind); // 0.33: also the Reiter and the Rammbock (TroopModels.cs)
+            if ((cam != null && d2 > (own ? enemy2 : draw2) && !_selected.Contains(u.Id)) || u.Activity == UnitActivity.Inside) // 0.13: inside a mine
             {
                 // Not drawn: follow the reports directly (snaps in when it comes into view).
                 s.Visible = false;
@@ -326,23 +377,49 @@ public partial class UnitView : Node3D
             if (ground < 1.2f && _view.Fishers?.DeckAt(s.X, s.Z) is { } deck && deck > ground) ground = deck; // 0.40: on a fisher's jetty
             s.Pos = new Vector3((float)(s.X - _view.OriginX), Mathf.Max(ground, -0.5f), (float)(s.Z - _view.OriginZ));
             s.Visible = true;
-            if (CombatRules.IsHostile(u) || TroopModels.OwnModel(u.Kind)) // 0.33: also the Reiter and the Rammbock (TroopModels.cs)
+            if (own)
             {
                 DrawEnemy(s, dt); // 0.14: wolves and bandits have their own models (UnitViewCombat.cs)
                 continue;
             }
             // Units that already have a model keep it a little longer (no flicker at the border).
             s.Dist2 = _selected.Contains(u.Id) ? -1f : s.Full != null ? d2 * 0.8f : d2;
-            _order.Add(s);
+            // 0.47: only the candidates for a full model are sorted; the others go to the crowd or the far figures.
+            if (s.Dist2 <= full2) _order.Add(s);
+            else _rest.Add(s);
         }
-        _order.Sort((a, b) => a.Dist2.CompareTo(b.Dist2));
-        float full2 = FullRadius * FullRadius;
-        int full = 0, inst = 0;
+        collect.Dispose();
+        var draw = Profiler.Scope("unitview.draw");
+        _order.Sort(ByDistance);
+        int full = 0, inst = 0, far = 0;
         foreach (var c in _crowds.Values) c.Count = 0;
+        foreach (var c in _farCrowds.Values) c.Count = 0;
         BeginCarts(); // 0.45 (UnitViewCarts45.cs)
+        foreach (var s in _rest)
+        {
+            if (s.Full != null) Release(s);
+            if (s.Dist2 <= crowd2 || cam == null) // within the crowd radius: animated, with shadows
+            {
+                var crowd = CrowdOf(s.Unit);
+                EnsureCapacity(crowd, crowd.Count + 1);
+                DrawInstance(s, crowd, crowd.Count++, dt);
+                inst++;
+            }
+            else if (s.Dist2 <= far2)
+            {
+                var crowd = CrowdOf(s.Unit, true);
+                EnsureCapacity(crowd, crowd.Count + 1);
+                DrawFar(s, crowd, crowd.Count++);
+                far++;
+            }
+            else s.Visible = false; // beyond the preset's far radius (the draw radius above covers enemies)
+            if (s.Unit.Cart && s.Dist2 <= crowd2) DrawCart(s, dt);
+            else s.CartYaw = float.NaN;
+        }
+        var fullScope = Profiler.Scope("unitview.full");
         foreach (var s in _order)
         {
-            bool wantFull = full < MaxFullModels && s.Dist2 <= full2;
+            bool wantFull = full < lod.MaxFull && s.Dist2 <= full2;
             if (wantFull)
             {
                 full++;
@@ -364,20 +441,39 @@ public partial class UnitView : Node3D
             if (s.Unit.Cart) DrawCart(s, dt);
             else s.CartYaw = float.NaN;
         }
+        fullScope.Dispose();
         _full = full;
         _instanced = inst;
-        foreach (var c in _crowds.Values)
-        {
-            c.Body.Multimesh.VisibleInstanceCount = c.Count;
-            c.Cap.Multimesh.VisibleInstanceCount = c.Count;
-            if (c.Count == 0) continue;
-            RenderingServer.MultimeshSetBuffer(c.Body.Multimesh.GetRid(), c.BodyBuf);
-            RenderingServer.MultimeshSetBuffer(c.Cap.Multimesh.GetRid(), c.CapBuf);
-        }
+        _far = far;
+        foreach (var c in _crowds.Values) Upload(c);
+        foreach (var c in _farCrowds.Values) Upload(c);
         EndCarts();
-        ProcessControl(delta);
-        ProcessCombat(delta); // 0.14: dying enemies, hover ring, health bars, hit feedback (UnitViewCombat.cs)
+        draw.Dispose();
+        using (Profiler.Scope("unitview.control")) ProcessControl(delta);
+        using (Profiler.Scope("unitview.combat")) ProcessCombat(delta); // 0.14: dying enemies, hover ring, health bars, hit feedback (UnitViewCombat.cs)
         LastProcessMs = (Time.GetTicksUsec() - t0) / 1000.0;
+    }
+
+    static readonly Comparison<Shown> ByDistance = (a, b) => a.Dist2.CompareTo(b.Dist2);
+
+    /// <summary>Hands the instances of a crowd to the renderer (only the used part of the buffer; 0.47).</summary>
+    static void Upload(Crowd c)
+    {
+        if (c.Count == 0 && c.Shown == 0) return;
+        c.Body.Multimesh.VisibleInstanceCount = c.Count;
+        c.Cap.Multimesh.VisibleInstanceCount = c.Count;
+        if (c.ShadowBody != null)
+        {
+            c.ShadowBody.Multimesh.VisibleInstanceCount = c.Count;
+            c.ShadowCap.Multimesh.VisibleInstanceCount = c.Count;
+        }
+        c.Shown = c.Count;
+        if (c.Count == 0) return;
+        RenderingServer.MultimeshSetBuffer(c.Body.Multimesh.GetRid(), c.BodyBuf);
+        RenderingServer.MultimeshSetBuffer(c.Cap.Multimesh.GetRid(), c.CapBuf);
+        if (c.ShadowBody == null) return;
+        RenderingServer.MultimeshSetBuffer(c.ShadowBody.Multimesh.GetRid(), c.BodyBuf);
+        RenderingServer.MultimeshSetBuffer(c.ShadowCap.Multimesh.GetRid(), c.CapBuf);
     }
 
     /// <summary>Same as TileBuilder.SurfaceHeight, with the corner heights kept per unit while it stays in its cell.</summary>
@@ -516,6 +612,19 @@ public partial class UnitView : Node3D
         PutTransform(c.BodyBuf, i * 12, t);
         PutTransform(c.CapBuf, i * 16, t);
         var (r, g, b) = TeamLook.Rgb(u.Team); // 0.42: the clan's chosen colour
+        c.CapBuf[i * 16 + 12] = r;
+        c.CapBuf[i * 16 + 13] = g;
+        c.CapBuf[i * 16 + 14] = b;
+        c.CapBuf[i * 16 + 15] = 1f;
+    }
+
+    /// <summary>0.47: a far figure: standing upright, turned to its facing (no waddle; a few pixels tall at that distance).</summary>
+    static void DrawFar(Shown s, Crowd c, int i)
+    {
+        var t = new Transform3D(new Basis(Vector3.Up, s.Facing), s.Pos);
+        PutTransform(c.BodyBuf, i * 12, t);
+        PutTransform(c.CapBuf, i * 16, t);
+        var (r, g, b) = TeamLook.Rgb(s.Unit.Team);
         c.CapBuf[i * 16 + 12] = r;
         c.CapBuf[i * 16 + 13] = g;
         c.CapBuf[i * 16 + 14] = b;

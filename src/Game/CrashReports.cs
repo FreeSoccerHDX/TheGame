@@ -198,7 +198,7 @@ public static class CrashRules
     /// <summary>A shutdown this long after the last sign of life took the game with it (Windows waits some seconds for programs).</summary>
     public static readonly TimeSpan ShutdownWindow = TimeSpan.FromSeconds(90);
 
-    static readonly string[] Unwatched = { "shots", "mp-test", "server", "bench-units", "bench-load", "bench-clients", "bench-perf40", "load-probe", "update-test-zip" };
+    static readonly string[] Unwatched = { "shots", "mp-test", "server", "bench-units", "bench-load", "bench-clients", "bench-perf40", "bench-city", "load-probe", "update-test-zip" };
 
     /// <summary>Tests, benchmarks and servers leave no marker (--crash-dir switches it on for tests of the crash log itself).</summary>
     public static bool Watches(Func<string, bool> hasArg, bool headless, bool debugger) =>

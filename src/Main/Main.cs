@@ -140,6 +140,7 @@ public partial class Main : Node
         else if (_args.Has("host")) _ = AutoHost();
         else if (_args.Has("bench-units")) _ = RunBenchRender(); // 0.12 (Tour/Bench.cs)
         else if (_args.Has("bench-perf40")) _ = RunBenchPerf40(); // 0.40 (Tour/BenchPerf40.cs)
+        else if (_args.Has("bench-city")) _ = RunBenchCity47(); // 0.47 dense town (Tour/BenchCity47.cs)
     }
 
     // ---------------------------------------------------------------- setup
@@ -1890,6 +1891,7 @@ public partial class Main : Node
         ("routes", TourRoutes), // long ways: hero and worker over a ford to the other bank, then over a pier (TourRoutes.cs)
         ("maptypes", TourMapTypes), // map types: dialog with live preview, worlds of every type, option Landbrücken, raid over the sea (TourMapTypes.cs)
         ("perf40", TourPerf40), // 0.40 remembered preview checks, a wall line of 24 over several frames, piles drawn in chunks and merged (TourPerf40.cs)
+        ("city47", TourCity47), // 0.47 detail levels of a big town: far gnomes up to 400 m, building parts, graphics presets, no allocations (TourCity47.cs)
         ("crash39", TourCrash39), // 0.39 report and dialog after a crash; a running second instance is none (TourCrash39.cs)
         ("linux42", TourLinux42), // 0.42 display driver option, crash dialog offers X11 after a Wayland crash, steady UI factor (TourLinux42.cs)
         ("panels", TourPanels), // inventory, build menu and selection side by side, banners, prices, gear sounds, neighbouring work areas (TourPanels.cs)
