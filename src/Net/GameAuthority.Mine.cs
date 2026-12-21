@@ -145,7 +145,7 @@ public sealed partial class GameAuthority
         if (b == null || b.Construction != null || !MineRules.IsMine(def) || !HasRequiredPower(b)) // 0.46
         {
             PlaceAtDoor(u, b); // 0.39
-            Mark(u, () => u.Activity = UnitActivity.Idle); // visible again where he went in
+            { u.Activity = UnitActivity.Idle; Mark(u); } // visible again where he went in
             if (b != null) MineEntered?.Invoke(u, b, false);
             return false;
         }
@@ -167,7 +167,7 @@ public sealed partial class GameAuthority
     bool MineComeOut(Unit u, Building b)
     {
         PlaceAtDoor(u, b);
-        Mark(u, () => u.Activity = UnitActivity.Idle);
+        { u.Activity = UnitActivity.Idle; Mark(u); }
         MineEntered?.Invoke(u, b, false);
         return false;
     }
@@ -216,7 +216,7 @@ public sealed partial class GameAuthority
         j.Moving = false;
         var (fx, fz) = MineRules.Front(b.Rotation);
         Face(u, -fx, -fz);
-        Mark(u, () => u.Activity = UnitActivity.Inside);
+        { u.Activity = UnitActivity.Inside; Mark(u); }
         MineEntered?.Invoke(u, b, true);
     }
 

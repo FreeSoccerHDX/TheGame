@@ -610,7 +610,7 @@ public sealed partial class GameAuthority
             if (Walk(u, b, hx, hz, 2.0, dt) != WalkResult.Walking)
             {
                 c.Returning = false;
-                if (u.Damage > 0) Mark(u, () => u.Damage = 0);
+                if (u.Damage > 0) { u.Damage = 0; Mark(u); }
             }
             return;
         }
@@ -874,35 +874,26 @@ public sealed partial class GameAuthority
         return found;
     }
 
-    // Workers in 16 m cells, rebuilt at most twice a second while enemies look for targets.
-    readonly Dictionary<(int, int), List<Unit>> _workerGrid = new();
+    // Workers in 16 m cells, rebuilt at most twice a second while enemies look for targets (0.47: UnitGrid, no allocations).
+    readonly UnitGrid _workerGrid = new(WorkerCell);
     double _workerGridTime = double.NegativeInfinity;
     const double WorkerCell = 16;
 
-    IEnumerable<Unit> WorkersNear(double x, double z, double radius)
+    UnitGrid.Query WorkersNear(double x, double z, double radius)
     {
         if (_combatClock - _workerGridTime >= 0.5 || _combatClock < _workerGridTime)
         {
             _workerGridTime = _combatClock;
-            foreach (var l in _workerGrid.Values) l.Clear();
+            _workerGrid.Begin();
             foreach (var b in SimList())
             {
                 var w = b.Unit;
                 if (b.Coarse || !(w.Kind == UnitRules.Worker || MilitaryRules.IsSoldier(w)) || CombatRules.IsHostile(w) || w.Activity == UnitActivity.Inside) continue; // 0.30: enemies notice soldiers too
-                var key = ((int)Math.Floor(w.X / WorkerCell), (int)Math.Floor(w.Z / WorkerCell));
-                if (!_workerGrid.TryGetValue(key, out var list)) _workerGrid[key] = list = new List<Unit>();
-                list.Add(w);
+                _workerGrid.Add(w);
             }
+            _workerGrid.End();
         }
-        int x0 = (int)Math.Floor((x - radius) / WorkerCell), x1 = (int)Math.Floor((x + radius) / WorkerCell);
-        int z0 = (int)Math.Floor((z - radius) / WorkerCell), z1 = (int)Math.Floor((z + radius) / WorkerCell);
-        for (int gz = z0; gz <= z1; gz++)
-        for (int gx = x0; gx <= x1; gx++)
-        {
-            if (!_workerGrid.TryGetValue((gx, gz), out var list)) continue;
-            foreach (var w in list)
-                if (Units.Get(w.Id) == w) yield return w;
-        }
+        return _workerGrid.Near(x, z, radius, Units); // only units still in the store
     }
 
     /// <summary>An attacker of a raid (WarbandRules.Raids) goes for the town centre of its colony while the raid lasts. Aggressive modes only.</summary>

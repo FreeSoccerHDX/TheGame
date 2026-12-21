@@ -25,7 +25,7 @@ public sealed partial class GameAuthority
     {
         var b = Brain(u);
         var st = JobOf(u);
-        if (u.GatherKind != ResourceKind.Tree) Mark(u, () => u.GatherKind = ResourceKind.Tree);
+        if (u.GatherKind != ResourceKind.Tree) { u.GatherKind = ResourceKind.Tree; Mark(u); }
         bool busy = u.Node != null || u.CarryCount > 0 || u.Fetching || u.Delivering || b.HaulPile != 0;
         if (!busy && JobTime < st.HutLook)
         {

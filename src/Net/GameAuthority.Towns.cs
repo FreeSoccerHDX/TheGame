@@ -53,7 +53,7 @@ public sealed partial class GameAuthority
         FactionChanged?.Invoke(s.Id, "built", $"{site.Buildings[next].Kind} {next} ({s.Built}/{site.Buildings.Count})");
         if (solid)
             foreach (var u in Units.All.Where(u => u.Activity != UnitActivity.Inside && f.DistanceTo(u.X, u.Z) < UnitRules.Radius).ToList())
-                Mark(u, () => (u.X, u.Z) = FreeSpot(u.X, u.Z));
+                { (u.X, u.Z) = FreeSpot(u.X, u.Z); Mark(u); }
         return grew;
     }
 

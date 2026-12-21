@@ -225,9 +225,9 @@ public static class Perf47Tests
     /// </summary>
     static readonly (int Seed, int Workers, int Buildings, int Enemies, int Soldiers, int Ticks, ulong Fp)[] Known =
     {
-        (4711, 300, 120, 12, 0, 300, 0UL),
-        (99, 500, 200, 24, 0, 600, 0UL),
-        (7, 200, 80, 48, 60, 900, 0UL), // a battle at the edge of the town
+        (4711, 300, 120, 12, 0, 300, 0x5DA30B0F2918BA82UL),
+        (99, 500, 200, 24, 0, 600, 0x4FD0B714918EAC1FUL),
+        (7, 200, 80, 48, 60, 900, 0xD428406714CB7C7BUL), // a battle at the edge of the town
     };
 
     static void KnownFingerprint()

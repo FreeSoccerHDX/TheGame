@@ -72,7 +72,7 @@ public sealed partial class GameAuthority
                 double d = Dist(u.X, u.Z, t.X, t.Z);
                 if (d > def.Range || d >= def.MinRange && ShotBlockedFor(u.Id, u.X, u.Z, t.X, t.Z, false, t.Up))
                 {
-                    if (u.Activity == UnitActivity.Work) Mark(u, () => u.Activity = UnitActivity.Walk);
+                    if (u.Activity == UnitActivity.Work) { u.Activity = UnitActivity.Walk; Mark(u); }
                     if (Walk(u, b, t.X, t.Z, def.MinRange + 1, dt) != WalkResult.Walking) TroopIdle(u);
                     return true;
                 }
@@ -100,7 +100,7 @@ public sealed partial class GameAuthority
             if (t == null || SiegeProblem(u.Team, t) != null)
             {
                 var next = t == null && !_unitCoarseMode ? NearStoneTarget(u, def) : null; // it fell: the next one in range
-                if (next != null) Mark(u, () => u.Target = next.Id);
+                if (next != null) { u.Target = next.Id; Mark(u); }
                 else TroopIdle(u);
                 return true;
             }
@@ -124,7 +124,7 @@ public sealed partial class GameAuthority
             (s.SpotX, s.SpotZ) = CatapultRules.SpotAround(ax, az, u.X, u.Z, away, s.SpotTry);
             s.HasSpot = true;
         }
-        if (u.Activity == UnitActivity.Work) Mark(u, () => u.Activity = UnitActivity.Walk);
+        if (u.Activity == UnitActivity.Work) { u.Activity = UnitActivity.Walk; Mark(u); }
         if (Walk(u, b, s.SpotX, s.SpotZ, 0.6, dt) == WalkResult.Walking) return true;
         if (_unitCoarseMode && Dist(u.X, u.Z, s.SpotX, s.SpotZ) <= 1) return true; // there; it throws when a player comes near
         s.HasSpot = false; // no way there, or no free line from there: the next spot round the target
@@ -140,8 +140,8 @@ public sealed partial class GameAuthority
     {
         if (!MilitaryRules.Holds(u) && Dist(u.X, u.Z, u.AnchorX, u.AnchorZ) > 1.2)
         {
-            if (u.Activity == UnitActivity.Work) Mark(u, () => u.Activity = UnitActivity.Walk);
-            if (Walk(u, b, u.AnchorX, u.AnchorZ, 0.8, dt) == WalkResult.Failed) Mark(u, () => (u.AnchorX, u.AnchorZ) = (u.X, u.Z));
+            if (u.Activity == UnitActivity.Work) { u.Activity = UnitActivity.Walk; Mark(u); }
+            if (Walk(u, b, u.AnchorX, u.AnchorZ, 0.8, dt) == WalkResult.Failed) { (u.AnchorX, u.AnchorZ) = (u.X, u.Z); Mark(u); }
             return true;
         }
         s.Scan -= dt;
@@ -169,10 +169,10 @@ public sealed partial class GameAuthority
                 StartThrow(u, s, def, 0, best.X, best.Z);
                 return true;
             }
-            if (u.Activity == UnitActivity.Work) Mark(u, () => u.Activity = UnitActivity.Idle);
+            if (u.Activity == UnitActivity.Work) { u.Activity = UnitActivity.Idle; Mark(u); }
         }
         StopWalking(b);
-        if (u.Activity == UnitActivity.Walk) Mark(u, () => u.Activity = UnitActivity.Idle);
+        if (u.Activity == UnitActivity.Walk) { u.Activity = UnitActivity.Idle; Mark(u); }
         return true;
     }
 

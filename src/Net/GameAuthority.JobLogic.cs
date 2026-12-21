@@ -60,7 +60,7 @@ public sealed partial class GameAuthority
     {
         st.RestUntil = st.NextCheck = JobTime + JobRules.RestSeconds(u.Id, JobTime);
         u.Activity = UnitActivity.Rest;
-        if (!u.Resting) Mark(u, () => u.Resting = true);
+        if (!u.Resting) { u.Resting = true; Mark(u); }
         UnitRested?.Invoke(u, st.RestUntil - JobTime);
     }
 

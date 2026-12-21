@@ -39,7 +39,7 @@ public sealed partial class GameAuthority
         if (!_sleptNight.Remove(u.Id) || house == null || Clock == null || SleepNight) return;
         bool rested = HouseGivesBonus(house);
         int day = Clock.Day;
-        Mark(u, () => (u.SleptAt, u.SleptDay, u.Rested) = (house.Id, day, rested));
+        { (u.SleptAt, u.SleptDay, u.Rested) = (house.Id, day, rested); Mark(u); }
     }
 
     bool HouseGivesBonus(Building house)

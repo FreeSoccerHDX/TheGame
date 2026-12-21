@@ -126,7 +126,7 @@ public sealed partial class GameAuthority
             if (danger > farD) (far, farD) = (b, danger);
         }
         fi.Shelter = (best ?? far)?.Id ?? 0;
-        Mark(u, () => u.Target = fi.Shelter);
+        { u.Target = fi.Shelter; Mark(u); }
     }
 
     /// <summary>A worker fleeing on its own (not the alarm): to its shelter, wait there until the danger is over.</summary>
@@ -214,7 +214,7 @@ public sealed partial class GameAuthority
         }
         if (u.CarryCount > 0 && u.Carry != null)
         {
-            Mark(u, () => u.Delivering = true); // the hands first
+            { u.Delivering = true; Mark(u); } // the hands first
             return true;
         }
         double reach = Balancing.Current.PickupRadius;
@@ -231,7 +231,7 @@ public sealed partial class GameAuthority
                 _unitsDirty.Add(u.Id);
                 return false;
             }
-            Mark(u, () => u.Delivering = true);
+            { u.Delivering = true; Mark(u); }
             return true;
         }
         if (Walk(u, b, pile.X, pile.Z, reach * 0.6, dt) == WalkResult.Failed) b.HaulPile = 0;

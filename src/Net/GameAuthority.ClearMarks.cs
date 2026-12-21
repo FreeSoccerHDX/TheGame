@@ -328,14 +328,14 @@ public sealed partial class GameAuthority
         b.FactsId = t.Id;
         b.Facts = t.F;
         b.HasGoal = false;
-        Mark(u, () =>
         {
             u.Node = t.Id;
             u.GatherKind = t.Id.Kind;
             u.GoalX = t.F.X;
             u.GoalZ = t.F.Z;
-        });
-        if (u.CarryCount > 0 && u.Carry != null && !CarriesYieldOf(u, t.F.Def)) Mark(u, () => u.Delivering = true); // the other load first
+            Mark(u);
+        }
+        if (u.CarryCount > 0 && u.Carry != null && !CarriesYieldOf(u, t.F.Def)) { u.Delivering = true; Mark(u); } // the other load first
     }
 
     // ---------------------------------------------------------------- the worker
@@ -387,7 +387,7 @@ public sealed partial class GameAuthority
             }
         }
         var st = JobOf(u);
-        Mark(u, () => u.Node = null);
+        { u.Node = null; Mark(u); }
         if (++st.ClearFails < ClearMarkRules.WorkerFails) return;
         st.ClearFails = 0;
         st.ClearPause = JobTime + ClearMarkRules.WorkerPause; // shut in or far off: other work meanwhile
@@ -413,12 +413,12 @@ public sealed partial class GameAuthority
         if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
         b.HaulPile = 0; // not picked up again at once
         b.Wait = 0;
-        Mark(u, () =>
         {
             u.Carry = null;
             u.CarryCount = 0;
             u.Delivering = false;
             u.NoDropOff = false;
-        });
+            Mark(u);
+        }
     }
 }

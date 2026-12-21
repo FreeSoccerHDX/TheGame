@@ -103,9 +103,31 @@ public static class MachineRules
 
     public static bool NeedsFuel(BuildingDef def) => def?.Fuel != null && def.Fuel.Count > 0;
 
-    /// <summary>Recipes this machine runs (station = machine kind), in file order.</summary>
-    public static List<RecipeDef> RecipesFor(BuildingDef def) =>
-        !IsMachine(def) ? new List<RecipeDef>() : RecipeDatabase.All.Where(r => r.Station == def.Machine).ToList();
+    static readonly object RecipeCacheLock = new();
+    static IReadOnlyCollection<RecipeDef> _recipeCacheOf;
+    static Dictionary<string, IReadOnlyList<RecipeDef>> _recipeCache = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Recipes this machine runs (station = machine kind), in file order. 0.47: remembered per machine kind until the
+    /// recipes are loaded again (every machine asked for its list every tick: a new list each time).
+    /// </summary>
+    public static IReadOnlyList<RecipeDef> RecipesFor(BuildingDef def)
+    {
+        if (!IsMachine(def)) return Array.Empty<RecipeDef>();
+        var all = RecipeDatabase.All;
+        lock (RecipeCacheLock)
+        {
+            if (!ReferenceEquals(_recipeCacheOf, all))
+            {
+                _recipeCacheOf = all;
+                _recipeCache = new Dictionary<string, IReadOnlyList<RecipeDef>>(StringComparer.Ordinal);
+            }
+            if (!_recipeCache.TryGetValue(def.Machine, out var list)) _recipeCache[def.Machine] = list = RecipesOfStation(all, def.Machine);
+            return list;
+        }
+    }
+
+    static RecipeDef[] RecipesOfStation(IReadOnlyCollection<RecipeDef> all, string station) => all.Where(r => r.Station == station).ToArray();
 
     /// <summary>Burn seconds of one item in this machine, 0 = no fuel.</summary>
     public static double BurnSeconds(BuildingDef def, string item)

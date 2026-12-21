@@ -103,7 +103,7 @@ public sealed partial class GameAuthority
                 if (t == null || SiegeProblem(u.Team, t) != null)
                 {
                     var next = t == null && !_unitCoarseMode ? NearSiegeTarget(u, def.Aggro * 0.6, u.X, u.Z) : null; // a wall fell: the next one beside it
-                    if (next != null) Mark(u, () => u.Target = next.Id);
+                    if (next != null) { u.Target = next.Id; Mark(u); }
                     else TroopIdle(u);
                     return true;
                 }
@@ -154,7 +154,7 @@ public sealed partial class GameAuthority
                 }
                 if (!MilitaryRules.Holds(u) && Dist(u.X, u.Z, u.AnchorX, u.AnchorZ) > 1.2)
                 {
-                    if (Walk(u, b, u.AnchorX, u.AnchorZ, 0.8, dt) == WalkResult.Failed) Mark(u, () => (u.AnchorX, u.AnchorZ) = (u.X, u.Z));
+                    if (Walk(u, b, u.AnchorX, u.AnchorZ, 0.8, dt) == WalkResult.Failed) { (u.AnchorX, u.AnchorZ) = (u.X, u.Z); Mark(u); }
                     return true;
                 }
                 StopWalking(b);

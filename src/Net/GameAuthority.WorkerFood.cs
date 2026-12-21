@@ -46,14 +46,14 @@ public sealed partial class GameAuthority
                 FoodTripStep(u, b, dt);
                 return true;
             }
-            Mark(u, () => u.FoodTrip = false);
+            { u.FoodTrip = false; Mark(u); }
         }
         if (u.FoodCount <= 0 && u.Hunger >= WorkerFoodRules.FetchAt && mayLeave && JobTime >= b.NextFoodCheck)
         {
             b.NextFoodCheck = JobTime + WorkerFoodRules.CheckSeconds;
             if (Village != null && WorkerFoodRules.ChooseFood(Village.Of(u.Team)) != null)
             {
-                Mark(u, () => u.FoodTrip = true);
+                { u.FoodTrip = true; Mark(u); }
                 StopWalking(b);
                 FoodTripStep(u, b, dt);
                 return true;
@@ -123,7 +123,7 @@ public sealed partial class GameAuthority
     {
         b.NextFoodCheck = JobTime + WorkerFoodRules.CheckSeconds;
         b.HasGoal = false;
-        if (u.FoodTrip) Mark(u, () => u.FoodTrip = false);
+        if (u.FoodTrip) { u.FoodTrip = false; Mark(u); }
     }
 
     /// <summary>Fills an empty slot from the team's stockpile (WorkerFoodRules.ChooseFood); eats at once when hungry. False if nothing was taken.</summary>

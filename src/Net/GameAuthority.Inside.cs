@@ -44,7 +44,7 @@ public sealed partial class GameAuthority
         if (u == null || b == null || u.Activity == UnitActivity.Inside) return;
         var f = b.GetFootprint();
         Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
-        Mark(u, () => u.Activity = UnitActivity.Inside);
+        { u.Activity = UnitActivity.Inside; Mark(u); }
         WorkplaceEntered?.Invoke(u, b, true);
     }
 
@@ -67,7 +67,7 @@ public sealed partial class GameAuthority
     void LeaveWorkplace(Unit u, Building b)
     {
         PlaceAtDoor(u, b); // 0.39: out at the entrance (GameAuthority.Entrances.cs)
-        Mark(u, () => u.Activity = UnitActivity.Idle);
+        { u.Activity = UnitActivity.Idle; Mark(u); }
         if (b != null) WorkplaceEntered?.Invoke(u, b, false);
     }
 

@@ -91,7 +91,7 @@ public sealed partial class GameAuthority
         _nightResting.Add(u.Id);
         NightRestsInPlace++;
         u.VX = u.VZ = 0f;
-        Mark(u, () => u.Activity = UnitActivity.Rest);
+        { u.Activity = UnitActivity.Rest; Mark(u); }
         SetWaitReason(u, NightRestRules.TextResting);
         return true;
     }
@@ -100,7 +100,7 @@ public sealed partial class GameAuthority
     void EndNightRest(Unit u)
     {
         if (!_nightResting.Remove(u.Id)) return;
-        if (u.Activity == UnitActivity.Rest && !u.Resting) Mark(u, () => u.Activity = UnitActivity.Idle);
+        if (u.Activity == UnitActivity.Rest && !u.Resting) { u.Activity = UnitActivity.Idle; Mark(u); }
         JobOf(u).WaitSince = double.NaN;
     }
 

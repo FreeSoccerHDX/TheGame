@@ -48,7 +48,10 @@ public sealed partial class GameAuthority
 
     /// <summary>Gather speed multiplier of the team's workers on a node kind ("worker.gatherSpeed" + ".tree"/".rock").</summary>
     public double GatherFactor(int team, ResourceKind kind) =>
-        TechRules.Factor(Modifier(team, TechRules.KeyGather) + Modifier(team, TechRules.KeyGather + (kind == ResourceKind.Tree ? ".tree" : ".rock")));
+        TechRules.Factor(Modifier(team, TechRules.KeyGather) + Modifier(team, kind == ResourceKind.Tree ? KeyGatherTree : KeyGatherRock));
+
+    // 0.47: the two keys once (asked for every gathering worker in every step)
+    static readonly string KeyGatherTree = TechRules.KeyGather + ".tree", KeyGatherRock = TechRules.KeyGather + ".rock";
 
     /// <summary>Why the team may not place this building yet ("Benötigt: Zeitalter Dorf"), or null.</summary>
     public string BuildingLocked(int team, BuildingDef def) =>

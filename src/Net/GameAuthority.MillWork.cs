@@ -34,7 +34,7 @@ public sealed partial class GameAuthority
             return;
         }
         FoodFace(u, f.CenterX - u.X, f.CenterZ - u.Z);
-        Mark(u, () => u.Activity = UnitActivity.Inside);
+        { u.Activity = UnitActivity.Inside; Mark(u); }
         MillEntered?.Invoke(u, b, true);
     }
 
@@ -89,7 +89,7 @@ public sealed partial class GameAuthority
     void MillComeOut(Unit u, Building b)
     {
         PlaceAtDoor(u, b); // 0.39
-        Mark(u, () => u.Activity = UnitActivity.Idle);
+        { u.Activity = UnitActivity.Idle; Mark(u); }
         if (b != null) MillEntered?.Invoke(u, b, false);
     }
 
@@ -101,22 +101,22 @@ public sealed partial class GameAuthority
             DeliverOwnLoad(u, j);
             return true;
         }
-        if (u.Delivering || u.NoDropOff) Mark(u, () => (u.Delivering, u.NoDropOff) = (false, false));
+        if (u.Delivering || u.NoDropOff) { (u.Delivering, u.NoDropOff) = (false, false); Mark(u); }
         return false;
     }
 
     /// <summary>Carries the load in his hands to the nearest drop-off and deposits it (rests there when the store is full).</summary>
     void DeliverOwnLoad(Unit u, FoodJob j)
     {
-        if (!u.Delivering) Mark(u, () => u.Delivering = true);
+        if (!u.Delivering) { u.Delivering = true; Mark(u); }
         var drop = NearestDropOff(u, out var f);
         if (drop == null)
         {
-            if (!u.NoDropOff) Mark(u, () => u.NoDropOff = true);
+            if (!u.NoDropOff) { u.NoDropOff = true; Mark(u); }
             u.Activity = UnitActivity.Idle;
             return;
         }
-        if (u.NoDropOff) Mark(u, () => u.NoDropOff = false);
+        if (u.NoDropOff) { u.NoDropOff = false; Mark(u); }
         if (!GoToDoor(u, j, drop, f)) return; // 0.39: at the entrance side
         if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach + 1.2)
         {
@@ -136,7 +136,6 @@ public sealed partial class GameAuthority
         int offered = u.CarryCount;
         int accepted = Math.Clamp(Deposit(u.Team, item, offered), 0, offered);
         UnitDeposited?.Invoke(u, item, offered, accepted);
-        Mark(u, () =>
         {
             u.CarryCount -= accepted;
             if (u.CarryCount <= 0)
@@ -145,7 +144,8 @@ public sealed partial class GameAuthority
                 u.CarryCount = 0;
                 u.Delivering = false;
             }
-        });
+            Mark(u);
+        }
         if (u.CarryCount > 0) RestUnit(u); // the store is full: rest (StillBlocked looks at the load)
     }
 }
