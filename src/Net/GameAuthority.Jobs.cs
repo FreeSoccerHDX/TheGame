@@ -1133,15 +1133,20 @@ public sealed partial class GameAuthority
             }
             JobOf(u).PorterIdleSince = JobTime;
         }
-        if (best.Order == UnitOrder.Work && NearerIdle(u, best, squad, best.X, best.Z, 20, 0.6) is { } nearer)
+        if (best.Order == UnitOrder.Work && !_networkAsking && NearerIdle(u, best, squad, best.X, best.Z, 20, 0.6) is { } nearer)
         {
-            Reset(nearer, UnitOrder.Work); // he leaves the queue on his next turn
-            nearer.Target = best.Target;
-            Employ(nearer, best.Target);
-            Take(board, best.Target, best.Tag);
-            best.Taken++;
-            Assigned(nearer, board, best.Cat);
-            return TryAssign(u, board);
+            // 0.46: the nearer worker chooses for himself (as a rule this workplace; a free one right beside him stays his)
+            // instead of being sent here; then u looks again (without a second hand-over).
+            _networkAsking = true;
+            try
+            {
+                TryAssign(nearer, board); // he leaves the queue on his next turn
+            }
+            finally
+            {
+                _networkAsking = false;
+            }
+            return AssignAfter(u, board);
         }
         Reset(u, best.Order);
         u.Target = best.Target;

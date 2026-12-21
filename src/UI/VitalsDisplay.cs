@@ -44,6 +44,7 @@ public partial class VitalsDisplay : Control
     double _time;
     bool _debugAdded;
     double _maxCheck;
+    System.Collections.Generic.Dictionary<string, double> _seenTotals;
 
     /// <summary>
     /// 0.34: the hero's maximum health ("Leben" through research, runes, skills such as Zähigkeit and equipment). The
@@ -193,8 +194,10 @@ public partial class VitalsDisplay : Control
         Update(_water, v.Water, b, delta);
         // Health: no flash for the slow regeneration (only for jumps of more than a point).
         _maxCheck -= delta;
-        if (_maxCheck <= 0)
+        var totals = (_session.Actions as Net.ClientMirror)?.HeroTotals; // 0.46: new totals from the server count at once, not up to half a second later
+        if (_maxCheck <= 0 || !ReferenceEquals(totals, _seenTotals))
         {
+            _seenTotals = totals;
             _maxCheck = 0.5;
             HealthMax = ReadHealthMax();
         }
