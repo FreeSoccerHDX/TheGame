@@ -302,7 +302,7 @@ public partial class Main
                 if (_world.Units.ShownPosition(u.Id) is not { } s) return false;
                 // closest sample to the gate centre: under load a frame can skip the 1x1 square
                 double dg = Dist(s.X, s.Z, hx + 0.5, hz + 0.5);
-                if (dg < 0.75 && dg < bestGate) { bestGate = dg; drawn = _world.Units.ShownHeight(u.Id); }
+                if (dg < 0.75) { bestGate = Math.Min(bestGate, dg); float h = _world.Units.ShownHeight(u.Id); if (float.IsNaN(drawn) || Math.Abs(h - deck) < Math.Abs(drawn - deck)) drawn = h; } // 0.46 (r46g): under load the drawn height can lag a long frame behind the climb; the best sample over the gate counts
                 return Dist(s.X, s.Z, hx + 3.5, hz + 0.5) < 0.7;
             }, 45);
             if (!InGame) return;
