@@ -14,7 +14,8 @@ namespace Gnomeworks.World;
 /// <see cref="FreeMode"/> (0.13, "cam_free", Z): the camera leaves the hero, WASD pans it within
 /// <see cref="FreeRadius"/> of the hero (the area that is loaded and synced; the mouse at the window edge pans too)
 /// and the hero stands still;
-/// Z again or H returns to the hero.
+/// Z again or H returns to the hero. 0.47 "Vogelschau": with <see cref="FreeBounds"/> set the free camera flies over the
+/// clan's land instead (Game/WideCamera47.cs).
 /// </summary>
 public partial class CameraRig : Node3D
 {
@@ -220,7 +221,7 @@ public partial class CameraRig : Node3D
             if (look == null) _lookTarget = null;
             else Focus = Focus.Lerp(look.Value, 1f - Mathf.Exp(-dt * 4f));
         }
-        Focus = ClampToHero(Focus, hero);
+        Focus = ClampFree(Focus, hero);
         if (ClampFocus != null) Focus = ClampFocus(Focus);
         float ground = Mathf.Max(GroundAt?.Invoke(Focus.X, Focus.Z) ?? 0f, 0f);
         Focus.Y = Mathf.Lerp(Focus.Y, ground, 1f - Mathf.Exp(-dt * 6f));
@@ -252,6 +253,18 @@ public partial class CameraRig : Node3D
         else if (what == NotificationWMMouseEnter) _mouseInWindow = true;
     }
 
+    /// <summary>
+    /// 0.47 "Vogelschau" (Game/WideCamera47.cs, set by Main.TickWideCamera): keeps the free camera's focus (local focus,
+    /// local hero → allowed local focus) instead of <see cref="ClampToHero"/>; null = the hero circle.
+    /// </summary>
+    public Func<Vector3, Vector3, Vector3> FreeBounds;
+    /// <summary>0.47: the buildings whose land the wide free camera may fly over (the map draws it); null without the research.</summary>
+    public System.Collections.Generic.IReadOnlyList<Gnomeworks.Game.WideCameraRules.Anchor> FreeAnchors;
+    /// <summary>0.47: true while the free camera flies over the clan's land, not only around the hero.</summary>
+    public bool WideFree => FreeBounds != null;
+
+    Vector3 ClampFree(Vector3 focus, Vector3 hero) => FreeBounds?.Invoke(focus, hero) ?? ClampToHero(focus, hero);
+
     /// <summary>A focus at most <see cref="FreeRadius"/> (horizontally) from the hero.</summary>
     public Vector3 ClampToHero(Vector3 focus, Vector3 hero)
     {
@@ -267,7 +280,7 @@ public partial class CameraRig : Node3D
     {
         if (!FreeMode || FollowTarget == null) return;
         _lookTarget = null;
-        Focus = ClampToHero(new Vector3(local.X, Focus.Y, local.Z), FollowTarget());
+        Focus = ClampFree(new Vector3(local.X, Focus.Y, local.Z), FollowTarget());
     }
 
     /// <summary>Near plane close up and in first person (m).</summary>

@@ -65,6 +65,7 @@ public static class Program
         UnitSimTests.Register(Add); // 0.12: many units
         InterestTests.Register(Add); // 0.20: network interest management
         CameraFocusTests.Register(Add); // 0.37: camera points (near test, anti-spying limit, interest)
+        WideCamera47Tests.Register(Add); // 0.47 "Vogelschau": the free camera over the clan's land
         VillageTests.Register(Add); // 0.11
         TechTests.Register(Add); // 0.12: research and ages
         ResearchTests.Register(Add); // 0.15: research buildings, costs from the hero, storage fix, effect hooks
