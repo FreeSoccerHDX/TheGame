@@ -1133,20 +1133,15 @@ public sealed partial class GameAuthority
             }
             JobOf(u).PorterIdleSince = JobTime;
         }
-        if (best.Order == UnitOrder.Work && !_networkAsking && NearerIdle(u, best, squad, best.X, best.Z, 20, 0.6) is { } nearer)
+        if (best.Order == UnitOrder.Work && NearerIdle(u, best, squad, best.X, best.Z, 20, 0.6) is { } nearer && !FreeWorkplaceNearer(nearer, best, board))
         {
-            // 0.46: the nearer worker chooses for himself (as a rule this workplace; a free one right beside him stays his)
-            // instead of being sent here; then u looks again (without a second hand-over).
-            _networkAsking = true;
-            try
-            {
-                TryAssign(nearer, board); // he leaves the queue on his next turn
-            }
-            finally
-            {
-                _networkAsking = false;
-            }
-            return AssignAfter(u, board);
+            Reset(nearer, UnitOrder.Work); // he leaves the queue on his next turn
+            nearer.Target = best.Target;
+            Employ(nearer, best.Target);
+            Take(board, best.Target, best.Tag);
+            best.Taken++;
+            Assigned(nearer, board, best.Cat);
+            return TryAssign(u, board);
         }
         Reset(u, best.Order);
         u.Target = best.Target;
@@ -1179,6 +1174,22 @@ public sealed partial class GameAuthority
     /// A workplace is held for long: an idle worker who stands clearly nearer takes it instead of <paramref name="u"/> (null = none).
     /// 0.46: on level 5 every job (GameAuthority.Network46.cs). (x, z) = where the way goes first; at least <paramref name="from"/> m away.
     /// </summary>
+    /// <summary>
+    /// 0.46 (r46d, tour "weapons"): the hand-over of a workplace must not pull a worker away from a free workplace that is
+    /// nearer to him (the new smith beside his Waffenschmiede was sent to a sawmill further away). Then the hand-over is skipped.
+    /// </summary>
+    bool FreeWorkplaceNearer(Unit o, OpenJob job, JobBoard board)
+    {
+        double d = Dist(o.X, o.Z, job.X, job.Z);
+        foreach (var other in board.Jobs)
+        {
+            if (other == job || other.Order != UnitOrder.Work || other.Blocked || other.Full(other.Slots)) continue;
+            if (Wanted(board, other.Cat, Math.Max(board.Priority[(int)other.Cat], other.MinPriority), out _) <= 0) continue;
+            if (Dist(o.X, o.Z, other.X, other.Z) < d) return true;
+        }
+        return false;
+    }
+
     Unit NearerIdle(Unit u, OpenJob job, int squad, double x, double z, double from, double share)
     {
         double mine = Dist(u.X, u.Z, x, z), bestD = mine * share;

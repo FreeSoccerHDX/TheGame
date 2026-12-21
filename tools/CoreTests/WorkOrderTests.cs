@@ -303,9 +303,12 @@ public static class WorkOrderTests
         for (int i = 0; i < 300; i++) big.A.SpawnWorker(Team, i % 40, 4 + i / 40);
         Run(big, 1);
         var many = Enumerable.Range(0, 500).Select(i => Add(big, fence, i % 250, i / 250 * 8 - 20, site: 0f)).ToList();
+        // 0.46: CPU time of this process, not the wall clock: beside a full test run the process can wait for a core for seconds.
+        var cpu0 = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         big.A.OnSitesPlaced(many);
-        Assert.True(clock.ElapsedMilliseconds < 250, $"500 segments, 300 workers: {clock.ElapsedMilliseconds} ms");
+        double cpuMs = (System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - cpu0).TotalMilliseconds;
+        Assert.True(cpuMs < 250, $"500 segments, 300 workers: {cpuMs:0} ms CPU ({clock.ElapsedMilliseconds} ms wall)");
     }
 
     static void ForesterFills()
