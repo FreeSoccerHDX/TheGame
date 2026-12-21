@@ -507,6 +507,38 @@ public partial class Main
     }
 
     /// <summary>
+    /// 0.46: a point <paramref name="dist"/> m from (x, z) with dry land 20 m around it (eight directions tried, east first).
+    /// Steps that jump away for room of their own must not land in the sea: after portals42 the hero may stand at a coast.
+    /// </summary>
+    (double X, double Z) DryJump46(double x, double z, double dist)
+    {
+        var gen = _world.Generator;
+        if (gen == null) return (x + dist, z);
+        for (int k = 0; k < 8; k++)
+        {
+            double a = k * Math.PI / 4, tx = x + Math.Cos(a) * dist, tz = z + Math.Sin(a) * dist;
+            if (!gen.InBounds(tx - 40, tz - 40) || !gen.InBounds(tx + 40, tz + 40)) continue;
+            bool dry = true;
+            for (int dz = -20; dz <= 20 && dry; dz += 4)
+            for (int dx = -20; dx <= 20 && dry; dx += 4)
+                dry = gen.Height(tx + dx, tz + dz) > GameAuthority.WaterLevel + BuildRules.LandMargin;
+            if (dry) return (tx, tz);
+        }
+        return (x + dist, z);
+    }
+
+    /// <summary>0.46: MP steps that moved the hero far away send her back (the server teleports) and wait until she is there,
+    /// so the next step does not search for room where this one left her (a coast, the sea).</summary>
+    async Task MpTeleportBack46(double x, double z)
+    {
+        if (!InGame || double.IsNaN(x)) return;
+        var p = _world.Player;
+        _session.Actions.Send(new DebugInterestCommand("teleport", x, z));
+        await WaitFor(() => !InGame || Math.Abs(p.WorldX - x) + Math.Abs(p.WorldZ - z) < 4, 10);
+        await Wait(1); // terrain and nodes of the home place
+    }
+
+    /// <summary>
     /// MP step "hut38" (role a, tools/mp_test.ps1 group "hut38"): a finished Holzfällerhütte of the client's team; the client
     /// clicks it (pick, hover, the window opens), sets radius 8 by the slider and moves the centre so the hut lies outside
     /// the circle; both come back from the server on the building. Prints "[mp] hut38: … ok=…".

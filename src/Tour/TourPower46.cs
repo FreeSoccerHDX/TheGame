@@ -245,8 +245,9 @@ public partial class Main
             actions.Send(new JobPriorityCommand("craft", JobRules.MaxPriority));
             // A net of its own: the engines of the steps "generator" and "industry" near the village would supply the bench.
             (homeX, homeZ) = (p.WorldX, p.WorldZ);
-            actions.Send(new DebugInterestCommand("teleport", homeX + 90, homeZ));
-            await WaitFor(() => !InGame || Math.Abs(p.WorldX - homeX) > 60, 10);
+            var (jx, jz) = DryJump46(homeX, homeZ, 90); // not into the sea when the hero stands at a coast
+            actions.Send(new DebugInterestCommand("teleport", jx, jz));
+            await WaitFor(() => !InGame || Math.Abs(p.WorldX - homeX) + Math.Abs(p.WorldZ - homeZ) > 60, 10);
             await Wait(2); // terrain and nodes of the new place
             var plant = await Put(PowerRules.PowerPlant, (int)Math.Floor(p.WorldX) + 10, (int)Math.Floor(p.WorldZ) + 8, 3, 3);
             var f = plant?.GetFootprint() ?? default;
@@ -286,8 +287,8 @@ public partial class Main
         }
         finally
         {
-            if (InGame && !double.IsNaN(homeX)) _session.Actions.Send(new DebugInterestCommand("teleport", homeX, homeZ));
             PowerNeedRules.SetForTest(MpPowerDef, 0);
+            await MpTeleportBack46(homeX, homeZ);
         }
     }
 }

@@ -156,7 +156,11 @@ public partial class Main
     {
         var p = _world.Player;
         var store = _session.Units;
-        var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id) && n.Scale > 0.8f, 60)
+        // 0.46: a tree with wood for the two strikes of the old axe and more for the new one: the step "workers" before it
+        // leaves its tree with 1 unit; another worker felled it and this one stood idle with the order (m2a, r46d).
+        bool Whole(ResourceId id) => !_session.Changes.IsDepleted(id) && (!_session.Changes.TryGet(id, out var st) || st.Units >= 4);
+        var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && Whole(n.Id) && n.Scale > 0.8f, 60)
+                   ?? FindNode(p.WorldX, p.WorldZ, n => n.IsTree && Whole(n.Id), 60)
                    ?? FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id), 60);
         if (tree == null)
         {
@@ -191,6 +195,10 @@ public partial class Main
             return !InGame || u.Tool0 == TourFlintAxe;
         }, 90);
         if (!InGame) return;
+        // 0.46: the last strikes of the old axe may fell the tree (r46d: depleted with the break); then the new axe needs another one.
+        if (_session.Changes.IsDepleted(tree.Id)
+            && (FindNode(u.X, u.Z, n => n.IsTree && Whole(n.Id), 60) ?? FindNode(u.X, u.Z, n => n.IsTree && !_session.Changes.IsDepleted(n.Id), 60)) is { } next)
+            _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Gather, next.X, next.Z, next.Id));
         bool wearing = await WaitFor(() => !InGame || u.Wear0 > 0, 90);
         GD.Print(Inv($"[mp] tools: worker #{u.Id} tree={tree.Id} worn={worn} broke={sawBare} fetching={sawFetching} tool0={u.Tool0 ?? "-"} wear0={u.Wear0} stock={flint0 + 1}->{_session.Village.Count(team, TourFlintAxe)} ok={worn && fetched && sawBare && wearing && _session.Village.Count(team, TourFlintAxe) == flint0}"));
         _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Idle, u.X, u.Z));
