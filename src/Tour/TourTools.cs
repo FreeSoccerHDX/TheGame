@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Godot;
 using Gnomeworks.Game;
 using Gnomeworks.Net;
+using Gnomeworks.World;
 
 namespace Gnomeworks;
 
@@ -156,8 +157,8 @@ public partial class Main
     {
         var p = _world.Player;
         var store = _session.Units;
-        var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id) && n.Scale > 0.8f, 60)
-                   ?? FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id), 60);
+        bool Standing(ResourceNode n) => n.IsTree && !_session.Changes.IsDepleted(n.Id);
+        var tree = FindNode(p.WorldX, p.WorldZ, n => Standing(n) && n.Scale > 0.8f, 60) ?? FindNode(p.WorldX, p.WorldZ, Standing, 60);
         if (tree == null)
         {
             GD.Print("[mp] tools: no tree within 60 m ok=False");
@@ -178,21 +179,37 @@ public partial class Main
             GD.Print("[mp] tools: no worker spawned ok=False");
             return;
         }
+        // 0.46 fix (r46a/r46d): the tree nearest to the worker, back to full wood. The step "workers" had already cut the
+        // nearest tree down to one unit: its last strike felled it, the worker took the flint axe at the drop-off (no trip,
+        // no Fetching) or the axe never broke, and with no wood left the new axe was never used.
+        tree = FindNode(u.X, u.Z, n => Standing(n) && n.Scale > 0.8f && Dist(n.X, n.Z, p.WorldX, p.WorldZ) < 60, 60) ?? tree;
+        _session.Actions.Send(new DebugInterestCommand("reset", tree.X, tree.Z, Node: tree.Id));
+        await WaitFor(() => !InGame || !_session.Changes.TryGet(tree.Id, out _), 10);
         int flint0 = _session.Village.Count(team, TourFlintAxe);
         _session.Actions.Send(new DebugGrantCommand(TourFlintAxe, 1));
         _session.Actions.Send(new DebugWearCommand(u.Id, 0, TourStoneAxe, ToolWear.Max(TourStoneAxe) - 2));
         bool worn = await WaitFor(() => !InGame || (u.Tool0 == TourStoneAxe && u.Wear0 == ToolWear.Max(TourStoneAxe) - 2), 10);
         _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Gather, tree.X, tree.Z, tree.Id));
         bool sawBare = false, sawFetching = false;
-        bool fetched = await WaitFor(() =>
+        bool Watch()
         {
             sawBare |= u.Tool0 == null;
             sawFetching |= u.Fetching;
-            return !InGame || u.Tool0 == TourFlintAxe;
-        }, 90);
+            return u.Tool0 == TourFlintAxe;
+        }
+        // Two phases with a limit each: walking there and chopping until the axe breaks, then the way to the stockpile
+        // (r46b: the walk took 82 s, the fetch 15 s, together over the old single 90 s).
+        await WaitFor(() => !InGame || Watch() || sawBare, 90);
+        bool fetched = await WaitFor(() => !InGame || Watch(), 90);
         if (!InGame) return;
+        // The new axe must be used. A tree felled meanwhile (another worker) gets the worker a new one.
+        if (fetched && u.Wear0 == 0 && _session.Changes.IsDepleted(tree.Id)
+            && FindNode(u.X, u.Z, n => Standing(n) && n.Id != tree.Id, 60) is { } next)
+            _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Gather, next.X, next.Z, next.Id));
         bool wearing = await WaitFor(() => !InGame || u.Wear0 > 0, 90);
-        GD.Print(Inv($"[mp] tools: worker #{u.Id} tree={tree.Id} worn={worn} broke={sawBare} fetching={sawFetching} tool0={u.Tool0 ?? "-"} wear0={u.Wear0} stock={flint0 + 1}->{_session.Village.Count(team, TourFlintAxe)} ok={worn && fetched && sawBare && wearing && _session.Village.Count(team, TourFlintAxe) == flint0}"));
+        // From the stockpile: the stock went down by the granted axe and it is in the worker's slot. Taken on a trip
+        // (Fetching) or while unloading at the drop-off (GameAuthority.ToolsAtDropOff) – both are the game's way.
+        GD.Print(Inv($"[mp] tools: worker #{u.Id} tree={tree.Id} worn={worn} broke={sawBare} fetched={fetched} via={(sawFetching ? "trip" : "drop-off")} tool0={u.Tool0 ?? "-"} wear0={u.Wear0} stock={flint0 + 1}->{_session.Village.Count(team, TourFlintAxe)} ok={worn && fetched && sawBare && wearing && _session.Village.Count(team, TourFlintAxe) == flint0}"));
         _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Idle, u.X, u.Z));
 
         // The hero's own axe: one strike left, then real strikes break it.
