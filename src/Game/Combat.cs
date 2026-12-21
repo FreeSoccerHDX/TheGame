@@ -159,7 +159,14 @@ public static class EnemyDatabase
     public static IReadOnlyList<string> Warnings { get; private set; } = Array.Empty<string>();
 
     /// <summary>The kind with this id, or null.</summary>
-    public static EnemyKindDef Get(string id) => id == null ? null : _data.Kinds.FirstOrDefault(k => k.Id == id);
+    public static EnemyKindDef Get(string id)
+    {
+        if (id == null) return null;
+        var kinds = _data.Kinds; // 0.47: a plain loop (asked for every unit in every step; a lambda here allocated)
+        for (int i = 0; i < kinds.Count; i++)
+            if (kinds[i].Id == id) return kinds[i];
+        return null;
+    }
 
     /// <summary>Numbers of a mode (Off and Peaceful share the peaceful entry where useful).</summary>
     public static EnemyModeDef Mode(EnemyMode mode)

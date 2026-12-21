@@ -85,7 +85,7 @@ public sealed partial class GameAuthority
         st.WaitSince = double.NaN;
         StopWalking(Brain(u));
         AddHomeLoad(house.Id, 1);
-        Mark(u, () => u.Home = house.Id);
+        { u.Home = house.Id; Mark(u); }
         return true;
     }
 
@@ -178,7 +178,7 @@ public sealed partial class GameAuthority
         {
             StopWalking(b);
             Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
-            Mark(u, () => u.Activity = UnitActivity.Inside);
+            { u.Activity = UnitActivity.Inside; Mark(u); }
             _sleepers[u.Id] = (SleepHours ?? 0, JobTime + SleepRules.CheckSeconds);
             SleepsStarted++;
             WorkerSlept?.Invoke(u, house, true);
@@ -238,11 +238,11 @@ public sealed partial class GameAuthority
         var house = Buildings.Get(home);
         bool wasIn = u.Activity == UnitActivity.Inside;
         if (wasIn) PlaceAtDoor(u, house); // 0.39
-        Mark(u, () =>
         {
             u.Home = 0;
             if (u.Activity == UnitActivity.Inside) u.Activity = UnitActivity.Idle;
-        });
+            Mark(u);
+        }
         _sleepers.Remove(u.Id);
         AddHomeLoad(home, -1);
         var st = JobOf(u);

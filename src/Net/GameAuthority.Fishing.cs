@@ -214,7 +214,7 @@ public sealed partial class GameAuthority
                 _fishRuns.Remove(boat);
                 if (Units.Get(unit) is not { } u) continue;
                 if (GroundAt != null && !(GroundAt(u.X, u.Z) > WaterLevel + 0.05f) && WaterRules.NearestLand(GroundAt, u.X, u.Z, 200, waterLevel: WaterLevel) is { } land) (u.X, u.Z) = land; // he was on the jetty
-                Mark(u, () => u.Activity = UnitActivity.Idle);
+                { u.Activity = UnitActivity.Idle; Mark(u); }
             }
     }
 
@@ -241,7 +241,7 @@ public sealed partial class GameAuthority
         bool employed = hut != null && hut.Construction == null && site != null && u.Order == UnitOrder.Work && u.Target == b.Home && u.Home == 0 && !DefenseRules.Wrecked(hut);
         if (employed) JobOf(u).AtWork = true;
         bool hidden = b.Task is FishingTask.Out or FishingTask.Fishing or FishingTask.Back or FishingTask.Docking;
-        if (hidden && u.Activity != UnitActivity.Inside) Mark(u, () => u.Activity = UnitActivity.Inside);
+        if (hidden && u.Activity != UnitActivity.Inside) { u.Activity = UnitActivity.Inside; Mark(u); }
         if (hidden) SeaHunger(u, r, dt);
         switch (b.Task)
         {
@@ -346,7 +346,7 @@ public sealed partial class GameAuthority
                 }
                 PutCatch(b, u, hut);
                 b.Rowers = 0;
-                Mark(u, () => u.Activity = UnitActivity.Walk);
+                { u.Activity = UnitActivity.Walk; Mark(u); }
                 SetTask(b, FishingTask.Landing);
                 return;
             }
@@ -507,7 +507,7 @@ public sealed partial class GameAuthority
         b.Worker = 0;
         b.Rowers = 0;
         (u.VX, u.VZ) = (0, 0);
-        Mark(u, () => u.Activity = UnitActivity.Idle);
+        { u.Activity = UnitActivity.Idle; Mark(u); }
         Units.Touch(u);
         _unitsDirty.Add(u.Id);
     }

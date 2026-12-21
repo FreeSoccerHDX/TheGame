@@ -25,12 +25,12 @@ public sealed partial class GameAuthority
             return;
         }
         c.HasChase = false;
-        Mark(u, () =>
         {
             u.Order = UnitOrder.Attack;
             u.Target = next.Id;
             (u.GoalX, u.GoalZ) = (next.X, next.Z);
-        });
+            Mark(u);
+        }
         if (soldier) TroopOf(u).Target = next.Id;
     }
 

@@ -596,16 +596,20 @@ public sealed partial class GameAuthority
 
     GroundCache _groundCache;
     Func<double, double, float> _groundCacheSrc;
+    /// <summary>0.47: the delegate of <see cref="_groundCache"/> (made once per cache, not per call).</summary>
+    Func<double, double, float> _groundCacheFn;
+    static readonly Func<double, double, float> FlatGround = (_, _) => 1f;
 
     Func<double, double, float> UnitGround()
     {
-        if (GroundAt == null) return (_, _) => 1f;
+        if (GroundAt == null) return FlatGround;
         if (_groundCache == null || _groundCacheSrc != GroundAt)
         {
             _groundCacheSrc = GroundAt;
             _groundCache = new GroundCache(GroundAt);
+            _groundCacheFn = null;
         }
-        return _groundCache.Height;
+        return _groundCacheFn ??= _groundCache.Height;
     }
 
     // ---------------------------------------------------------------- tree and rock obstacles for unit paths

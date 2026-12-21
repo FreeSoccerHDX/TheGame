@@ -103,7 +103,7 @@ public sealed partial class GameAuthority
         var st = JobOf(unit);
         st.RestUntil = JobTime + JobRules.RestSeconds(unit.Id, JobTime);
         unit.Activity = UnitActivity.Rest;
-        if (!unit.Resting) Mark(unit, () => unit.Resting = true);
+        if (!unit.Resting) { unit.Resting = true; Mark(unit); }
         UnitRested?.Invoke(unit, st.RestUntil - JobTime);
     }
 
@@ -363,7 +363,7 @@ public sealed partial class GameAuthority
         {
             if (u.Auto && u.Order != UnitOrder.Idle && DepositOverride == null)
             {
-                Mark(u, () => u.Resting = false);
+                { u.Resting = false; Mark(u); }
                 StoreBlocked(u); // 0.15: an automatic job looks for other work instead of resting on
                 return true;
             }
@@ -372,7 +372,7 @@ public sealed partial class GameAuthority
             UnitRested?.Invoke(u, st.RestUntil - JobTime);
             return true;
         }
-        Mark(u, () => u.Resting = false);
+        { u.Resting = false; Mark(u); }
         return false;
     }
 
@@ -477,7 +477,7 @@ public sealed partial class GameAuthority
                 return;
             }
             if (CartErrand(u, b, dt)) return; // 0.45: a handcart first (GameAuthority.Carts45.cs)
-            if (u.CarryCount != 0 || u.Carry != null) Mark(u, () => { u.Carry = null; u.CarryCount = 0; });
+            if (u.CarryCount != 0 || u.Carry != null) { u.Carry = null; u.CarryCount = 0; Mark(u); }
             var dst = u.Target != 0 ? Buildings.Get(u.Target) : null;
             if (u.Target != 0 && dst == null)
             {
@@ -529,12 +529,12 @@ public sealed partial class GameAuthority
                 EndCarry(u);
                 return;
             }
-            Mark(u, () =>
             {
                 u.Carry = u.Want;
                 u.CarryCount = got;
                 u.Delivering = true;
-            });
+                Mark(u);
+            }
             if (u.Source != 0) GoodsCarried?.Invoke(u, src, u.Carry, got, true);
             return;
         }
@@ -546,7 +546,7 @@ public sealed partial class GameAuthority
         var target = Buildings.Get(u.Target);
         if (target == null)
         {
-            Mark(u, () => u.Target = 0); // the rest goes to the store
+            { u.Target = 0; Mark(u); } // the rest goes to the store
             return;
         }
         var tf = target.GetFootprint();
@@ -556,7 +556,7 @@ public sealed partial class GameAuthority
             if (to == WalkResult.Failed)
             {
                 NoWayTo(u, target.Id); // 0.43
-                Mark(u, () => u.Target = 0);
+                { u.Target = 0; Mark(u); }
             }
             return;
         }
@@ -566,7 +566,6 @@ public sealed partial class GameAuthority
         int put = DeliverUpgradeMaterial(target, u.Carry, u.CarryCount); // 0.36: materials of a running upgrade first
         if (put < u.CarryCount) put += InsertInto(target, u.Carry, u.CarryCount - put);
         if (put > 0) GoodsCarried?.Invoke(u, target, u.Carry, put, false);
-        Mark(u, () =>
         {
             u.CarryCount -= Math.Clamp(put, 0, u.CarryCount);
             if (u.CarryCount <= 0)
@@ -576,7 +575,8 @@ public sealed partial class GameAuthority
                 u.Delivering = false;
             }
             else u.Target = 0; // the building is full: the rest goes to the store
-        });
+            Mark(u);
+        }
         if (u.CarryCount == 0) EndCarry(u);
     }
 

@@ -376,7 +376,7 @@ public sealed partial class GameAuthority
         if (b.Construction != null || u.Activity == UnitActivity.Inside) return;
         var f = b.GetFootprint();
         Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
-        Mark(u, () => u.Activity = UnitActivity.Inside);
+        { u.Activity = UnitActivity.Inside; Mark(u); }
     }
 
     /// <summary>An archer inside a tower (called by StepUnits before the mines): true = stays inside, nothing else this step.</summary>
@@ -686,7 +686,7 @@ public sealed partial class GameAuthority
         }
         var (x, z) = RamRules.PushOut(sf, u.X, u.Z, kind.Radius, side, away, awayZ, InBuilding);
         StopWalking(b);
-        Mark(u, () => (u.X, u.Z) = (x, z));
+        { (u.X, u.Z) = (x, z); Mark(u); }
         RamsUnstuck++;
         if (DefenseRules.Destructible(BuildingDatabase.Get(stuck.Def)))
         {

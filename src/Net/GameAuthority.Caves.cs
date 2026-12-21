@@ -242,7 +242,7 @@ public sealed partial class GameAuthority
                 }
                 break;
             case "boss-low":
-                if (CaveBoss(site.Id) is { } b) Mark(b, () => b.Damage = CombatRules.MaxHealth(b) * 0.95f);
+                if (CaveBoss(site.Id) is { } b) { b.Damage = CombatRules.MaxHealth(b) * 0.95f; Mark(b); }
                 break;
             case "reset":
                 SleepCave(site);
@@ -460,7 +460,7 @@ public sealed partial class GameAuthority
         if (target == null) return;
         bool sweep = run.SweepNext && boss.SweepRadius > 0 && best <= boss.SweepRadius;
         run.SweepNext = !sweep;
-        Mark(u, () => Face(u, target.X - u.X, target.Z - u.Z));
+        { Face(u, target.X - u.X, target.Z - u.Z); Mark(u); }
         run.Cast = sweep
             ? new BossSlamEvent(u.Id, u.X, u.Z, boss.SweepRadius, Math.Max(0.3f, boss.SweepDelay), (int)BossAttack.Sweep, u.Facing, Math.Clamp(boss.SweepArc, 10f, 360f))
             : new BossSlamEvent(u.Id, u.X, u.Z, boss.SlamRadius, boss.SlamDelay, (int)BossAttack.Slam, u.Facing);

@@ -81,12 +81,12 @@ public sealed partial class GameAuthority
             station = ws?.Id ?? 0;
         }
         _toolTrips[u.Id] = new ToolTrip { Station = station };
-        Mark(u, () =>
         {
             u.Fetching = true;
             u.Making = making;
             u.MakeStage = ToolMakingRules.StageStock;
-        });
+            Mark(u);
+        }
         b.HasGoal = false;
         return true;
     }
@@ -97,12 +97,12 @@ public sealed partial class GameAuthority
         if (refund) RefundToolMaterial(u);
         _toolTrips.Remove(u.Id);
         if (u.Fetching || u.Making != null || u.MakeStage != 0)
-            Mark(u, () =>
             {
                 u.Fetching = false;
                 u.Making = null;
                 u.MakeStage = 0;
-            });
+                Mark(u);
+            }
         if (b != null)
         {
             StopWalking(b);
@@ -204,11 +204,11 @@ public sealed partial class GameAuthority
                 trip.Station = ws?.Id ?? 0;
             }
             byte stage = def.WorkerStation == null ? ToolMakingRules.StageCraft : ToolMakingRules.StageStation;
-            Mark(u, () =>
             {
                 u.Making = def.Id;
                 u.MakeStage = stage;
-            });
+                Mark(u);
+            }
             trip.Timer = 0;
             b.HasGoal = false;
             if (stage == ToolMakingRules.StageCraft) trip.Station = drop.Id; // carved on the spot, facing the stockpile
@@ -248,7 +248,7 @@ public sealed partial class GameAuthority
             }
             StopWalking(b);
             trip.Timer = 0;
-            Mark(u, () => u.MakeStage = ToolMakingRules.StageCraft);
+            { u.MakeStage = ToolMakingRules.StageCraft; Mark(u); }
             return;
         }
         // Making: hammer (workshop) or carve (stockpile) for a few seconds, then the tool goes into its slot.
@@ -262,11 +262,11 @@ public sealed partial class GameAuthority
         trip.Timer += dt;
         if (trip.Timer < ToolMakingRules.Seconds(made)) return;
         string item = made.Id;
-        Mark(u, () =>
         {
             u.MakeStage = ToolMakingRules.StageStock; // material used up: nothing to refund
             u.SetTool(slot, item, 0);
-        });
+            Mark(u);
+        }
         EndToolTrip(u, b, refund: false);
         b.NextToolCheck = JobTime + UnitRules.ToolCheckSeconds;
         EndToolOrder(u); // 0.39

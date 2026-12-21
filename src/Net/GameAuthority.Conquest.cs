@@ -329,7 +329,7 @@ public sealed partial class GameAuthority
         {
             if (ended && ConquestRules.IsHouseTarget(u.Target, out int siteId, out _) && Settlements?.Get(siteId) is { } site
                 && FactionStates?.Get(siteId) is { } st && ConquestRules.NearestStanding(site, st, u.X, u.Z) is var next and >= 0)
-                Mark(u, () => u.Target = ConquestRules.HouseTarget(siteId, next));
+                { u.Target = ConquestRules.HouseTarget(siteId, next); Mark(u); }
             else
             {
                 NewAttackOrder(u);

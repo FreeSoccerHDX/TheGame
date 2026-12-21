@@ -28,11 +28,11 @@ public sealed partial class GameAuthority
             case DebugOccupantCommand d: // tests (MP step "windows36")
                 if (!AllowDebugCommands || Units.Get(d.UnitId) is not { } u || Buildings.Get(d.BuildingId) == null || !TeamRules.CanControl(TeamOf(netId), u.Team)) return true;
                 Reset(u, UnitOrder.Idle);
-                Mark(u, () =>
                 {
                     u.Home = d.BuildingId;
                     u.Activity = UnitActivity.Inside;
-                });
+                    Mark(u);
+                }
                 FlushUnits();
                 return true;
             default:

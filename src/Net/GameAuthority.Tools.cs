@@ -128,7 +128,7 @@ public sealed partial class GameAuthority
         SwapWornTool(u, cls); // 0.17 level 3: a nearly worn tool is swapped in time (GameAuthority.Intelligence.cs)
         if (!UnitRules.HasTool(u, cls)) TakeToolFromStock(u, cls);
         if (u.Fetching && UnitRules.HasTool(u, cls)) EndToolTrip(u, Brain(u), refund: true);
-        else if (u.Fetching && u.Making == null) Mark(u, () => u.Fetching = false);
+        else if (u.Fetching && u.Making == null) { u.Fetching = false; Mark(u); }
         else if (!u.Fetching && !UnitRules.HasTool(u, cls)) PlanToolTrip(u, Brain(u), cls); // 0.15: make one right here (material at this stockpile)
     }
 

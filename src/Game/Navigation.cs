@@ -243,6 +243,7 @@ public sealed class NavSearch
             Status = NavStatus.Found;
             Path.Add(new NavPoint(gx, gz, end.Level, end.H, end.On));
             Length = Dist(sx, sz, gx, gz);
+            ReleaseTiles();
             return;
         }
         _startCell = CellIndex(ax - _x0, az - _z0);
@@ -527,12 +528,14 @@ public sealed class NavSearch
         if (end < 0)
         {
             Status = status;
+            ReleaseTiles();
             return true;
         }
         var runs = Corners(end, status == NavStatus.Found);
         if (runs.Count < 2)
         {
             Status = status;
+            ReleaseTiles();
             return true;
         }
         _runs = runs;
@@ -634,6 +637,7 @@ public sealed class NavSearch
         }
         OffTheParapets();
         Status = _runStatus;
+        ReleaseTiles();
         return true;
     }
 
@@ -857,11 +861,21 @@ public sealed class NavSearch
 
     // ---------------------------------------------------------------- setup
 
+    /// <summary>0.47: buildings around the search area from the store's spatial index (one list per thread, reused).</summary>
+    [ThreadStatic] static List<Building> _nearBuildings;
+
     void CollectBuildings()
     {
         if (_w.Buildings == null) return;
         double x0 = _x0 * Cell - 2, z0 = _z0 * Cell - 2, x1 = (_x0 + _nx) * Cell + 2, z1 = (_z0 + _nz) * Cell + 2;
-        foreach (var b in _w.Buildings.All)
+        // 0.47: only the buildings near the area (the index gives a superset; the box test below is the same as before).
+        // What is collected does not depend on the order (blocked = any box, walkable = any footprint), except a cell
+        // under two paths of different speed: then the paths are collected again in the store's order (last one wins, as before).
+        var near = _nearBuildings ??= new List<Building>();
+        double mine = MineBodyRules.MaxFill + MineBodyRules.Shoulder;
+        _w.Buildings.Near((x0 + x1) * 0.5, (z0 + z1) * 0.5, Math.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) * 0.5 + mine + 1, near);
+        bool pathClash = false;
+        foreach (var b in near)
         {
             var def = BuildingDatabase.Get(b.Def);
             var f = b.GetFootprint(def);
@@ -871,7 +885,11 @@ public sealed class NavSearch
             {
                 float s = WayRules.PathSpeed(def);
                 _pathCells ??= new Dictionary<(int, int), float>();
-                foreach (var cell in f.Cells()) _pathCells[cell] = s;
+                foreach (var cell in f.Cells())
+                {
+                    if (_pathCells.TryGetValue(cell, out float had) && had != s) pathClash = true;
+                    _pathCells[cell] = s;
+                }
                 _pathMax = Math.Max(_pathMax, s);
             }
             if (WalkwayRules.Carries(b, def)) // 0.37: a wall walk blocks the ground and carries walkers on level +1; 0.40: stone gates and towers too
@@ -883,10 +901,34 @@ public sealed class NavSearch
                 continue;
             }
             if (WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue; // walked over (low buildings with a stepHeight)
-            var (a, c) = LevelRules.Occupied(def, b.Level);
-            foreach (var part in PortalGateRules.NavParts(b, def, _sx, _sz, _gx, _gz, (x, z) => CoveredAt(b, x, z))) _boxes.Add((part, a, c)); // 0.40: the gate of a portal is open for ways into or out of it
-            foreach (var mb in MineBodyRules.BoxesOf(b, def, _w.FillGround ?? _w.Ground)) _boxes.Add((mb, a, c)); // 0.38: the rock between a mine and its wall is solid
+            AddBoxes(b, def);
         }
+        near.Clear();
+        if (pathClash) PathsInStoreOrder(x0, z0, x1, z1);
+    }
+
+    /// <summary>0.47: the path cells again, every building in the store's order (paths of different speed on one cell).</summary>
+    void PathsInStoreOrder(double x0, double z0, double x1, double z1)
+    {
+        _pathCells.Clear();
+        foreach (var b in _w.Buildings.All)
+        {
+            var def = BuildingDatabase.Get(b.Def);
+            var f = b.GetFootprint(def);
+            int mm = def?.Mine != null ? MineBodyRules.MaxFill + MineBodyRules.Shoulder : 0;
+            if (f.X1 + mm < x0 || f.X0 - mm > x1 || f.Z1 + mm < z0 || f.Z0 - mm > z1) continue;
+            if (b.Construction != null || b.Level != 0 || !WayRules.IsPath(def)) continue;
+            float s = WayRules.PathSpeed(def);
+            foreach (var cell in f.Cells()) _pathCells[cell] = s;
+        }
+    }
+
+    /// <summary>0.47: own method, so the loop over all buildings above makes no closure per building.</summary>
+    void AddBoxes(Building b, BuildingDef def)
+    {
+        var (a, c) = LevelRules.Occupied(def, b.Level);
+        foreach (var part in PortalGateRules.NavParts(b, def, _sx, _sz, _gx, _gz, (x, z) => CoveredAt(b, x, z))) _boxes.Add((part, a, c)); // 0.40: the gate of a portal is open for ways into or out of it
+        foreach (var mb in MineBodyRules.BoxesOf(b, def, _w.FillGround ?? _w.Ground)) _boxes.Add((mb, a, c)); // 0.38: the rock between a mine and its wall is solid
     }
 
     /// <summary>0.40: another building stands at this point (in front of a portal's gate).</summary>
@@ -933,18 +975,23 @@ public sealed class NavSearch
     {
         var t = _tiles[index] ?? NewTile(index);
         int states = TileCells * _levels;
-        t.Ground = new float[TileCells];
+        // 0.47: the arrays come from a pool (finished searches give theirs back) and start as new ones would
+        t.Ground = TilePool<float>.Rent(TileCells);
         Array.Fill(t.Ground, float.NaN);
-        t.Steep = new float[TileCells];
+        t.Steep = TilePool<float>.Rent(TileCells);
         Array.Fill(t.Steep, float.NaN);
-        t.Natural = new byte[TileCells];
-        t.BoxBlocked = new bool[states];
-        t.G = new float[states];
+        t.Natural = TilePool<byte>.Rent(TileCells);
+        Array.Clear(t.Natural);
+        t.BoxBlocked = TilePool<bool>.Rent(states);
+        Array.Clear(t.BoxBlocked);
+        t.G = TilePool<float>.Rent(states);
         Array.Fill(t.G, float.MaxValue);
-        t.Parent = new int[states];
+        t.Parent = TilePool<int>.Rent(states);
         Array.Fill(t.Parent, -1);
-        t.Height = new float[states];
-        t.Flags = new byte[states];
+        t.Height = TilePool<float>.Rent(states);
+        Array.Clear(t.Height);
+        t.Flags = TilePool<byte>.Rent(states);
+        Array.Clear(t.Flags);
         if (t.Boxes == null) return t;
         // Rasterise the building footprints per level.
         float r = _w.Radius + GridClear;
@@ -965,6 +1012,52 @@ public sealed class NavSearch
     }
 
     float GOf(int state) => Data(state / _levels).G[LocalState(state, state / _levels)];
+
+    /// <summary>
+    /// 0.47: the search is finished: the tiles' search arrays go back to the pool (a later look at a tile would make new
+    /// ones, filled as at the start: nothing depends on them after the end).
+    /// </summary>
+    void ReleaseTiles()
+    {
+        if (_tiles == null) return;
+        foreach (var t in _tiles)
+        {
+            if (t?.G == null) continue;
+            TilePool<float>.Return(t.Ground);
+            TilePool<float>.Return(t.Steep);
+            TilePool<byte>.Return(t.Natural);
+            TilePool<bool>.Return(t.BoxBlocked);
+            TilePool<float>.Return(t.G);
+            TilePool<int>.Return(t.Parent);
+            TilePool<float>.Return(t.Height);
+            TilePool<byte>.Return(t.Flags);
+            t.Ground = t.Steep = t.G = t.Height = null;
+            t.Natural = t.Flags = null;
+            t.BoxBlocked = null;
+            t.Parent = null;
+        }
+    }
+
+    /// <summary>0.47: free arrays of the tiles per length, one pool per thread (searches run on the tick thread).</summary>
+    static class TilePool<T>
+    {
+        const int MaxPerLength = 512;
+        [ThreadStatic] static Dictionary<int, Stack<T[]>> _free;
+
+        public static T[] Rent(int length)
+        {
+            if (_free != null && _free.TryGetValue(length, out var st) && st.Count > 0) return st.Pop();
+            return new T[length];
+        }
+
+        public static void Return(T[] a)
+        {
+            if (a == null) return;
+            _free ??= new Dictionary<int, Stack<T[]>>();
+            if (!_free.TryGetValue(a.Length, out var st)) _free[a.Length] = st = new Stack<T[]>();
+            if (st.Count < MaxPerLength) st.Push(a);
+        }
+    }
 
     /// <summary>Index of a state in the arrays of its tile.</summary>
     int LocalState(int state, int cell) => state - (cell & ~(TileCells - 1)) * _levels;
