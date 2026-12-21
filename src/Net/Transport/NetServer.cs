@@ -246,7 +246,11 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         foreach (var g in _guests.Values.ToList())
         {
             if (g.Welcomed || g.Gone) continue;
-            if (g.RejectedMsec > 0 && now - g.RejectedMsec > 3000)
+            // 0.46 fix (r46d, "second Anna"): the hard end comes only after the ENet timeout. ENet ends a refused connection
+            // itself once the client acknowledged the RejectMsg (PeerDisconnectLater). A forced end after 3 s overtook it
+            // when the client's frame stalled under load: reject and disconnect then arrived in one poll, and Godot's
+            // ENetMultiplayerPeer drops the queued packet on a disconnect – the client only saw "Verbindung beendet".
+            if (g.RejectedMsec > 0 && now - g.RejectedMsec > (ulong)NetTimeouts.MaxMs)
             {
                 _guests.Remove(g.NetId);
                 _peer.DisconnectPeer(g.NetId, true);

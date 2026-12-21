@@ -1729,6 +1729,7 @@ if ($ready) {
     if ($bJoined) {
         Wait-Exit 'ben' 180 | Out-Null
         Start-Game 'ben_rejoin' @("--join=$join", '--name=Ben', '--mp-test=rejoin', '--mp-time=8', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
+        Wait-Line 'ben_rejoin' '^\[mp\] joined as' 300 | Out-Null # 0.46: join limit as for every join (see ben_again)
         Wait-Exit 'ben_rejoin' 150 | Out-Null
 
         # Crash: Ben's game is killed (no goodbye) and he joins again before the server noticed.
@@ -1737,9 +1738,12 @@ if ($ready) {
         Start-Sleep -Seconds 2
         Stop-Process -Id $script:Procs['ben_crash'].Id -Force -ErrorAction SilentlyContinue
         Start-Game 'ben_again' @("--join=$join", '--name=Ben', '--mp-test=rejoin', '--mp-time=6', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
+        # 0.46 fix (r46a/r46d): the join gets the same 300 s as every other join here (ben_crash, Anna, Ben). The old
+        # Wait-Exit of 150 s covered join AND stay: in the busy first minutes of a full run a join took up to ~200 s
+        # (ben_crash: 22:32:24 -> 22:35:42, server at 1-8 fps), so ben_again was stopped while loading the world.
+        $againJoined = Wait-Line 'ben_again' '^\[mp\] joined as' 300
         Wait-Exit 'ben_again' 150 | Out-Null
         $replaced = Get-Line 'server' "^\[server\] 'Ben' #\d+ is replaced by a new connection"
-        $againJoined = Get-Line 'ben_again' '^\[mp\] joined as'
         Add-Result $G 'rejoin after a crash replaces the stale connection' ([bool]$crashJoined -and [bool]$replaced -and [bool]$againJoined) "$replaced | $againJoined"
     }
     if ($aJoined) { Wait-Exit 'anna' 1700 | Out-Null } # 0.32: more steps (generator, stock tabs, regrowth); 0.33: more again (server --quit-after 1800)
@@ -1747,6 +1751,7 @@ if ($ready) {
     if ($aJoined) {
         $setK = Write-Settings 'carl' 'Carl' 'c0000000000000000000000000000006'
         Start-Game 'carl' @("--join=$join", '--name=Carl', '--mp-test=rejoin', '--mp-time=6', "--saves=$RunDir\carl_saves", "--settings=$setK") | Out-Null
+        Wait-Line 'carl' '^\[mp\] joined as' 300 | Out-Null # 0.46: join limit as for every join (see ben_again)
         Wait-Exit 'carl' 150 | Out-Null
     }
 }
