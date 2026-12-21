@@ -46,6 +46,9 @@ public static class ResearchPerks
             case CollectiveRules.Tech: // 0.40
                 yield return "Dorfzentrum: Reiter „Ausbauten“ – viele Gebäude auf einmal ausbauen";
                 break;
+            case WideCameraRules.Tech: // 0.47 "Vogelschau" (WideCamera47.cs)
+                yield return WideCameraRules.TextPerk;
+                break;
             default:
                 if (TechDatabase.Get(techId) is { WorkerLevel: > 0 } w) // 0.36: the worker intelligence ladder
                     yield return $"Arbeiter-Intelligenz {IntelligenceRules.LevelText(w.WorkerLevel)} für alle Arbeiter des Dorfes";

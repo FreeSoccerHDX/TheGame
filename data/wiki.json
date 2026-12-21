@@ -115,6 +115,15 @@
       "category": "steuerung",
       "aliases": ["freie Kamera", "Freie Kamera"],
       "text": "Mausrad zoomt, mittlere Maustaste gedrückt dreht und neigt. Ein Klick auf den Kompass dreht um 90°.\n\n**Freie Kamera ({key:cam_free}):** {key:move} bewegt die Kamera statt des Helden. {key:cam_free} oder {key:cam_to_hero} bringt sie zurück.",
+      "see": ["wiki.aerial_view"],
+    },
+    { // 0.47 (package A): src/Game/WideCamera47.cs
+      "id": "wiki.aerial_view",
+      "title": "Vogelschau",
+      "category": "steuerung",
+      "aliases": ["Clan-Gebiet"],
+      "text": "Ohne Forschung bleibt die freie Kamera bis 190 m um den Helden.\n\nMit der Forschung **Vogelschau** (Dorfzentrum, Gildenzeit) fliegt sie über das ganze Clan-Gebiet: bis 150 m um jedes eigene Gebäude, auch weit weg vom Helden. Der Held bleibt stehen. Am Rand gleitet die Kamera entlang, ein Klick auf die Karte springt in einen anderen Teil des Gebiets.\n\nDort wird alles geladen und läuft genau, im Mehrspieler auch für dich. Fremdes Land zeigt die Kamera nicht.\n\n{key:cam_free} oder {key:cam_to_hero} bringt sie zum Helden zurück.",
+      "see": ["wiki.camera"],
     },
     {
       "id": "wiki.build",

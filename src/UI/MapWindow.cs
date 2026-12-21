@@ -108,6 +108,15 @@ public partial class MapView : Control
         {
             var hero = c.ToScreen(w.Player.WorldX, w.Player.WorldZ);
             DrawArc(hero, rig.FreeRadius / c.MetresPerPixel, 0f, Mathf.Tau, 64, new Color(1f, 1f, 1f, 0.55f), 1.5f, true);
+            // 0.47 "Vogelschau": the clan's land (thin rings around the own buildings; at most 200 drawn).
+            if (rig.FreeAnchors is { } land)
+                for (int i = 0; i < land.Count && i < 200; i++)
+                {
+                    var a = land[i];
+                    var at = c.ToScreen(a.CenterX, a.CenterZ);
+                    DrawArc(at, (float)((Gnomeworks.Game.WideCameraRules.TerritoryRadius + a.HalfSize) / c.MetresPerPixel), 0f, Mathf.Tau, 32,
+                        new Color(1f, 1f, 1f, 0.22f), 1f, true);
+                }
         }
         var f = c.ToScreen(w.FocusWorldX, w.FocusWorldZ);
         float s = c.Compact ? 5f : 7f;

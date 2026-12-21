@@ -179,7 +179,8 @@ public partial class WorldView : Node3D
     void Rebase()
     {
         // In game the player decides: the camera follows it, and a teleport moves it far at once.
-        var f = Player?.Position ?? Rig.Focus;
+        // 0.47: the free camera ("Vogelschau") may fly kilometres away from the hero: then the camera decides.
+        var f = Player != null && !Rig.FreeMode ? Player.Position : Rig.Focus;
         if (Mathf.Abs(f.X) <= 384f && Mathf.Abs(f.Z) <= 384f) return;
         long sx = (long)Math.Round(f.X / RebaseStep) * RebaseStep;
         long sz = (long)Math.Round(f.Z / RebaseStep) * RebaseStep;

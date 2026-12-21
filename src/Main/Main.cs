@@ -1086,6 +1086,7 @@ public partial class Main : Node
                 var me = _world.Player;
                 if (_authority != null && me != null) _authority.UpdatePosition(NetConst.HostNetId, me.WorldX, me.WorldZ, me.Swimming);
                 TickCameraFocus(delta); // 0.37: camera point for the near simulation and the unit interest (MainCameraFocus.cs)
+                TickWideCamera(delta); // 0.47 "Vogelschau": the free camera over the clan's land (MainWideCamera47.cs)
                 TickWarnings44(); // 0.44 warning column: workers without a way, full store, hunger (MainWarnings44.cs)
                 for (int i = 0; i < ticks; i++)
                 {
@@ -1459,6 +1460,7 @@ public partial class Main : Node
                 if (role == "a" && InGame && MpRuns("portals")) await MpPortals(); // 0.37 portal trip and fee, Heimportal, workers through, back home (TourPortals.cs)
                 if (role == "a" && InGame && MpRuns("portals42")) await MpPortals42(); // 0.42 portal name from the server, preview distances, upgrade raises the range (TourPortals42.cs)
                 if (role == "a" && InGame && MpRuns("camview")) await MpCameraView37(); // 0.37 free camera: units around it synced, spying point clamped (TourCamera37.cs)
+                if (role == "a" && InGame && MpRuns("widecam")) await MpWideCamera47(); // 0.47 "Vogelschau": guest camera over far own land, foreign land refused (TourWideCamera47.cs)
                 if (role == "a" && InGame && MpRuns("sizes37")) await MpSizes37(); // 0.37 the guest sees the bigger buildings (TourSizes37.cs)
                 if (role == "a" && InGame && MpRuns("sizes39")) await MpSizes39(); // 0.39 sizes and prices on the guest (TourSizes39.cs)
                 if (role == "a" && InGame && MpRuns("piles40")) await MpPiles40(); // 0.40 piles merge on the server, the guest sees one with all items (TourPerf40.cs)
@@ -1874,6 +1876,7 @@ public partial class Main : Node
         ("portalgate", TourPortalGate40), // 0.40 portals 6×3: walking in, warm-up with beams, arrival in front, cancel, day and night (TourPortalGate40.cs)
         ("portals42", TourPortals42), // 0.42 portals: names (window, lists, map), distances while placing, upgrade raises the range (TourPortals42.cs)
         ("camview", TourCameraView37), // 0.37 free camera far from the hero: units there run exactly, move smoothly, no jump on the switch (TourCamera37.cs)
+        ("widecam", TourWideCamera47), // 0.47 "Vogelschau": the free camera over the clan's land, loading there, foreign land refused (TourWideCamera47.cs)
         ("sizes37", TourSizes37), // 0.37 building sizes: models on their footprints, 4×4 house close up (TourSizes37.cs)
         ("sizes39", TourSizes39), // 0.39 Kriegsakademie 6×6, Holzfällerhütte 4×4: models, tab Produktion (TourSizes39.cs)
         ("dialogs38", TourDialogs38), // 0.38 long dialogs scroll, their button stays on screen: notice, error, damaged save, update (TourDialogs38.cs)

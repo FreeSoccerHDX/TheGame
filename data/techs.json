@@ -673,6 +673,24 @@
       "seconds": 90,
       "effects": [ { "modifier": "storage.levels", "value": 1 } ], // 0.36: unlocks a store level (was +50 % capacity)
     },
+    // 0.47 (package A): the free camera flies over the whole clan land (src/Game/WideCamera47.cs). Gildenzeit: the
+    // cartographers' guild; by then a town outgrows the hero's 190 m circle, early ages stay hero-centred.
+    {
+      "id": "tech.aerial_view",
+      "name": "Vogelschau",
+      "description": "Die Kartografen-Gilde zeichnet das ganze Clan-Gebiet von oben: die freie Kamera fliegt über jedes eigene Gebäude hinweg, auch weit weg vom Helden. Dort wird alles geladen und läuft genau.",
+      "area": "exploration",
+      "age": "age.guild",
+      "icon": "watchtower.png",
+      "cost": [
+        { "item": "village.food", "amount": 150 },
+        { "item": "item.wood", "amount": 100 },
+        { "item": "item.stone", "amount": 200 },
+        { "item": "item.planks", "amount": 80 },
+        { "item": "item.iron_bar", "amount": 6 },
+      ],
+      "seconds": 70,
+    },
     // ---- Schule
     {
       "id": "tech.mechanics",

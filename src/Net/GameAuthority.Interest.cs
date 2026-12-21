@@ -238,6 +238,7 @@ public sealed partial class GameAuthority
         if (!AllowDebugCommands || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return true;
         if (HandleFarSimDebug(netId, d)) return true; // 0.30 (stage 28) test ops (GameAuthority.FarSim.cs)
         if (HandleCameraDebug(netId, d)) return true; // 0.37 camera point (GameAuthority.CameraFocus.cs)
+        if (HandleWideCameraDebug(netId, p, d)) return true; // 0.47 "Vogelschau" test land (GameAuthority.WideCamera47.cs)
         switch (d.Op)
         {
             case "teleport":
