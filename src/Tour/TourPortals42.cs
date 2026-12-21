@@ -204,6 +204,7 @@ public partial class Main
     async Task MpPortals42()
     {
         var placed = new List<long>();
+        double homeX = _world.Player?.WorldX ?? double.NaN, homeZ = _world.Player?.WorldZ ?? 0;
         try
         {
             var p = _world.Player;
@@ -313,6 +314,9 @@ public partial class Main
             await Wait(1);
             foreach (long id in placed) // too far for her to tear down: destroyed instead
                 if (InGame && _session.Buildings.Get(id) != null) _session.Actions.Send(new DebugDamageBuildingCommand(id, 1e6f));
+            // 0.46: the trip ends at portal B 470–620 m away, often at a coast; the later steps (power46, entrances39, doors)
+            // found no room there (the shard r46d: B at 1010/-335, 90 m east is sea).
+            await MpTeleportBack46(homeX, homeZ);
         }
     }
 }
