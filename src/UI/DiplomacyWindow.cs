@@ -299,14 +299,16 @@ public partial class DiplomacyWindow : Control
             var rel = _teams.RelationOf(mine, t);
             var stance = _teams.Stance(mine, t);
             var team = _teams.Get(t);
-            string who = team == null ? "" : " – " + (team.Members.Count == 0 ? "verlassen" : string.Join(", ", team.Members.Select(NameOfPlayer)));
+            string who = team == null ? "" : " – " + (team.Ai != null ? AiVillageRules.Summary(team.Ai) // 0.47: KI-Dorf, Zeitalter, Stärke
+                : team.Members.Count == 0 ? "verlassen" : string.Join(", ", team.Members.Select(NameOfPlayer)));
             var row = Row();
             row.AddChild(Text($"{_teams.NameOf(t)}{who}", 16, UiTheme.Text, bold: true));
             row.AddChild(Text(DiplomacyRules.StanceText(stance), 15, StanceColor(stance)));
+            if (team?.Ai != null) Line(AiVillageRules.Details(team.Ai), UiTheme.TextDim, 14); // 0.47
             bool theyPropose = rel?.ProposedBy == t && rel.Proposal != null;
             bool iPropose = rel?.ProposedBy == mine && rel.Proposal != null;
             var acts = Row();
-            if (team != null && multi && !team.Members.Contains(LocalPlayerId) && !team.Invites.Contains(LocalPlayerId))
+            if (team != null && team.Ai == null && multi && !team.Members.Contains(LocalPlayerId) && !team.Invites.Contains(LocalPlayerId))
             {
                 bool asked = team.Requests.Contains(LocalPlayerId);
                 if (ClanRules.IsAbandoned(team)) // 0.43: a resting clan takes back its former members only

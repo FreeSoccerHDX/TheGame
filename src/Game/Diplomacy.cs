@@ -52,13 +52,15 @@ public sealed class PlayerTeam
     public List<string> FormerMembers { get; set; } = new();
     /// <summary>0.43: world clock (WorldChanges.Now) when the last member left; null = somebody is in the clan.</summary>
     public double? AbandonedSince { get; set; }
+    /// <summary>0.47: the clan is run by the AI ("KI-Dorf", AiVillage47.cs); null = a clan of players (also every 0.46 world).</summary>
+    public AiVillage Ai { get; set; }
 
     public PlayerTeam Clone() => new()
     {
         Id = Id, Name = Name, Founder = Founder, Members = Members.ToList(), Invites = Invites.ToList(),
         Requests = (Requests ?? new List<string>()).ToList(), MembersMayAll = MembersMayAll, Color = Color,
         Names = new Dictionary<string, string>(Names ?? new Dictionary<string, string>()),
-        FormerMembers = (FormerMembers ?? new List<string>()).ToList(), AbandonedSince = AbandonedSince,
+        FormerMembers = (FormerMembers ?? new List<string>()).ToList(), AbandonedSince = AbandonedSince, Ai = Ai?.Clone(),
     };
 }
 
@@ -426,7 +428,7 @@ public static class TeamRules
         if (!CanControl(actorTeam, ownerTeam)) return false;
         if (right == ClanRight.Use) return true;
         var team = teams?.Get(actorTeam);
-        return team == null || team.MembersMayAll || IsLeader(team, playerId);
+        return team == null || team.MembersMayAll || IsLeader(team, playerId) || AiVillageRules.IsActorOf(playerId, actorTeam); // 0.47: the AI leads its village
     }
 
     /// <summary>Same as above with the player's team looked up in <paramref name="teams"/>.</summary>

@@ -1482,6 +1482,7 @@ public partial class Main : Node
             if (role is "dipa" or "dipb" && InGame) await MpDiplomacy(role, dir); // 0.19 player factions and diplomacy (TourDiplomacy.cs)
             if (role is "clana" or "clanb" && InGame) await MpClan(role, dir); // 0.30 clans: members control everything (TourClan.cs)
             if (role is "c43a" or "c43b" && InGame) await MpClan43(role, dir); // 0.43 first-clan start stock, resting clans (TourClan43.cs)
+            if (role is "a47a" or "a47b" && InGame) await MpAiVillage47(role, dir); // 0.47 AI villages (TourAiVillage47.cs)
             if (role is "mila" or "milb" && InGame) await MpMilitary(role, dir); // 0.30 military (TourMilitary.cs)
             if (role is "sga" or "sgb" && InGame) await MpSiege(role, dir); // 0.33 Reiter, raids, Rammbock (TourCavalry.cs)
             if (role is "cqa" or "cqb" && InGame) await MpConquest(role, dir); // 0.34 camp and settlement sieges (TourConquest.cs)
@@ -1520,6 +1521,7 @@ public partial class Main : Node
                 if (role is "dipa" or "dipb" && _dipDone) break; // 0.19
                 if (role is "clana" or "clanb" && _clanDone) break; // 0.30
                 if (role is "c43a" or "c43b" && _clan43Done) break; // 0.43
+                if (role is "a47a" or "a47b" && _ai47Done) break; // 0.47
                 if (role is "mila" or "milb" && _milDone) break; // 0.30 military
                 if (role is "sga" or "sgb" && _siegeDone) break; // 0.33 military
                 if (role is "cqa" or "cqb" && _conquestDone) break; // 0.34 conquest
@@ -1828,6 +1830,7 @@ public partial class Main : Node
         ("castle45", TourCastle45), // 0.45 Burg, Ritter, Armbrustschützen, Katapult (TourCastle45.cs)
         ("drones46", TourDrones46), // 0.46 Drohnenhafen: power, carrying, building, landing, levels, 200 drones (TourDrones46.cs)
         ("drill46", TourDrill46), // 0.46 Bohrturm: preview, drilling, looks per level, used up deposit (TourDrill46.cs)
+        ("ai47", TourAiVillage47), // 0.47 AI villages: world option, takeover, building by commands, clan window (TourAiVillage47.cs)
         ("oremap45", TourOreMap45), // 0.45 ore map: gold only after exploring (TourOreMap45.cs)
         ("caves45", TourCaves45), // 0.45 cave levels by distance: mouth, map, entry text, stronger monsters (TourCaves45.cs)
         ("pings42", TourPings42), // 0.42 signals: key Q, wheel, markers, edge arrows, map, minimap, chat, 8 s, spam, clan only (TourPings42.cs)

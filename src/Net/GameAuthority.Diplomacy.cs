@@ -44,8 +44,8 @@ public sealed partial class GameAuthority
 
     long _nextTrade = 1;
 
-    /// <summary>Team of a connected player (by the stable player id; no faction = team 1).</summary>
-    int TeamOfNet(long netId) => Teams == null || Teams.Teams.Count == 0 ? VillageRules.TeamOfPlayer(netId) : Teams.TeamOfPlayer(HeroKey((int)netId));
+    /// <summary>Team of a connected player (by the stable player id; no faction = team 1; 0.47: the actor of an AI village, GameAuthority.AiVillage47.cs).</summary>
+    int TeamOfNet(long netId) => AiTeamOfNet(netId) is int ai ? ai : Teams == null || Teams.Teams.Count == 0 ? VillageRules.TeamOfPlayer(netId) : Teams.TeamOfPlayer(HeroKey((int)netId));
 
     /// <summary>Stance between two teams (same team = alliance).</summary>
     public DiplomacyStance StanceOf(int a, int b) => Teams?.Stance(a, b) ?? (a == b ? DiplomacyStance.Alliance : DiplomacyStance.Neutral);
