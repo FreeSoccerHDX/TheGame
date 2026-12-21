@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 33;
+    public const int ProtocolVersion = 34;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
