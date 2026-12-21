@@ -179,6 +179,7 @@ public partial class Main
             NightRest = request.NightRest, // 0.44
             PopulationLimit = request.PopulationLimit, // 0.45
             OreDeposits = request.OreDeposits, // 0.46
+            AiVillages = request.AiVillages, // 0.47
         };
         BeginLoading(request.Name, WorldDetail(config), "Lege Welt an …", "Die Welt konnte nicht angelegt werden", async run =>
         {
