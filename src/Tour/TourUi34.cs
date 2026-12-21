@@ -447,11 +447,12 @@ public partial class Main
             if (!InGame) return;
             var mirror = _session.Actions as ClientMirror;
             bool serverSent = await WaitFor(() => !InGame || Math.Abs((mirror?.HeroTotals?.GetValueOrDefault(HeroStats.Health) ?? 0) - 120) < 1e-6, 5);
-            await Wait(0.8);
+            // The bar follows the totals in its next frame (VitalsDisplay); a busy client may need a few frames for it.
+            await WaitFor(() => !InGame || Math.Abs(_hud.Vitals.HealthMax - 120) < 0.01f, 3);
             double server = mirror?.HeroTotals?.GetValueOrDefault(HeroStats.Health) ?? 0;
             float shown = _hud.Vitals.HealthMax;
             await ResetHeroProgress();
-            await Wait(0.8);
+            await WaitFor(() => !InGame || Math.Abs(_hud.Vitals.HealthMax - 100) < 0.01f, 3);
             float after = _hud.Vitals.HealthMax;
             ok = learned && serverSent && Math.Abs(shown - 120) < 0.01f && Math.Abs(after - 100) < 0.01f;
             result = Inv($"netid=#{_session.Actions.LocalNetId} learned Zähigkeit {learned}, server Leben {server:0}, vitals max {shown:0}, after reset {after:0}");

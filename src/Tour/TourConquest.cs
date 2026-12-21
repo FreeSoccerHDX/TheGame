@@ -327,7 +327,8 @@ public partial class Main
                 _session.Actions.Send(new DebugConquestCommand("camp-damage", Id: camp.Id, Value: Math.Max(0, ConquestRules.CampLeft(_session.Factions.Camp(camp.Id)) - 40)));
                 bool destroyed = await WaitFor(() => !InGame || _session.Factions.Camp(camp.Id) is { Destroyed: true }, 40);
                 bool loot = await WaitFor(() => !InGame || _session.Piles.All.Any(pl => Dist(pl.X, pl.Z, camp.X, camp.Z) < 3), 5);
-                bool noticed = notices.Contains(ConquestRules.TextCampDestroyed);
+                // The notice is a message of its own to the clan (NoticeTeam): on a busy machine it may come a frame after the camp and the pile.
+                bool noticed = await WaitFor(() => !InGame || notices.Contains(ConquestRules.TextCampDestroyed), 5) && notices.Contains(ConquestRules.TextCampDestroyed);
                 GD.Print(Inv($"[mp] conquest: camp seen={seen} ordered={ordered} hurt={hurt} hits={campHits} destroyed={destroyed} loot={loot} notice={noticed} ok={seen && ordered && hurt && campHits > 0 && destroyed && loot && noticed}"));
                 _session.Actions.Send(new DebugTroopsCommand("clear"));
                 await WaitFor(() => !InGame || Mine().Count == 0, 10);

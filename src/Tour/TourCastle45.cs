@@ -73,6 +73,7 @@ public partial class Main
             _authority.ClearEnemies();
             _authority.ClearTroops(team);
             units.Select(Array.Empty<long>());
+            if (_hud.Inventory.IsOpen) _hud.Inventory.Close(); // an earlier step may leave it open over the world
             tech.Team(team).Age = "age.castle";
             foreach (string t in new[] { MilitaryRules.TechCrossbow, MilitaryRules.TechKnight, MilitaryRules.TechRam, MilitaryRules.TechCatapult }) tech.Team(team).Researched.Add(t);
             tech.Raise(team);
@@ -166,16 +167,28 @@ public partial class Main
             await Shot(dir, "castle45_troops");
             _authority.PvpEnabled = true;
             relation.Stance = DiplomacyStance.War;
-            var tower = Put(DefenseRules.StoneTower, gx + 27, gz + 10, foe);
+            // From here on: an idle Katapult (stance Angreifen) throws at an enemy tower in range by itself, so its first stone
+            // may leave during the Look below. The tower's damage is taken when the first stone is announced (not when a later
+            // check happens to run), and the counters start before the tower stands.
+            int seen0 = view.StonesSeen, landed0 = view.StonesLanded, hits0 = _authority.StoneHits;
+            float? atThrow = null;
+            Building tower = null;
+            void OnStone(GameEvent e)
+            {
+                if (e is StoneThrowEvent && tower != null) atThrow ??= tower.Damage;
+            }
+            _session.Actions.EventReceived += OnStone;
+            tower = Put(DefenseRules.StoneTower, gx + 27, gz + 10, foe);
             await Look(gx + 15, gz + 14, 26f);
+            if (_hud.Inventory.IsOpen) _hud.Inventory.Close(); // opened meanwhile (Burg/Kaserne steps), it would take the right click
             units.Select(new[] { cat.Id });
             await Frames(2);
             var f = tower.GetFootprint();
             Click(Screen(f.CenterX, f.CenterZ, 1.5f), MouseButton.Right);
             bool order = await WaitFor(() => cat.Order == UnitOrder.Build && cat.Target == tower.Id, 3);
-            int seen0 = view.StonesSeen, landed0 = view.StonesLanded, hits0 = _authority.StoneHits;
-            bool flies = await WaitFor(() => view.StonesSeen > seen0, 20);
-            bool early = tower.Damage > 0;
+            bool flies = await WaitFor(() => view.StonesSeen > seen0 && atThrow != null, 20);
+            _session.Actions.EventReceived -= OnStone;
+            bool early = atThrow is > 0f;
             await Wait(0.5);
             await Shot(dir, "castle45_stone");
             bool hit = await WaitFor(() => _authority.StoneHits > hits0 && view.StonesLanded > landed0, 10);

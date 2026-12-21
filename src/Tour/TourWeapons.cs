@@ -293,9 +293,10 @@ public partial class Main
                 foreach (var product in WeaponRules.Products) _authority.Village.Take(team, product.Item, _authority.Village.Count(team, product.Item));
                 _authority.InsertInto(smith, "item.wood", 6);
                 _authority.InsertInto(smith, "item.stone", 2);
-                _authority.SpawnWorker(team, sf.CenterX, sf.Z0 - 1.2);
-                var prio = new Dictionary<string, int>(jobs0 ?? new Dictionary<string, int>()) { ["build"] = JobRules.MaxPriority, ["craft"] = JobRules.MaxPriority }; // 0.43: the smithy is "Handwerk"
+                // Priorities before the new worker: SpawnWorker gives him a job at once (0.43: the smithy is "Handwerk").
+                var prio = new Dictionary<string, int>(jobs0 ?? new Dictionary<string, int>()) { ["build"] = JobRules.MaxPriority, ["craft"] = JobRules.MaxPriority };
                 _authority.SetJobPriorities(team, prio);
+                long smithy = _authority.SpawnWorker(team, sf.CenterX, sf.Z0 - 1.2);
                 _world.TeleportPlayer(sf.CenterX + 1, sf.Z1 + 3.5); // in front: the building above the hero on screen
                 rig.ZoomTo(16f, 45f);
                 rig.SnapToTarget();
@@ -306,7 +307,8 @@ public partial class Main
                 _authority.WeaponForged -= OnForged;
                 int spears = GameAuthority.StoredCount(smith, GearRules.Spear) + _session.Village.Count(team, GearRules.Spear);
                 forgedOk = forged == GearRules.Spear && spears >= 1;
-                GD.Print(Inv($"[auto] weapons: Waffenschmiede #{smith.Id}: fire {fire}, forged {forged ?? "-"}, status '{WeaponRules.StatusText(smith)}', spears {spears} ok={fire && forgedOk}"));
+                string worker = _session.Units.Get(smithy) is { } wu ? Inv($"{wu.Order} #{wu.Target} porter {wu.Porter != 0}") : "gone";
+                GD.Print(Inv($"[auto] weapons: Waffenschmiede #{smith.Id}: fire {fire}, forged {forged ?? "-"}, status '{WeaponRules.StatusText(smith)}', spears {spears}, new worker {worker} ok={fire && forgedOk}"));
             }
             else GD.Print($"[auto] weapons: Waffenschmiede no ground ('{_hud.Build.CheckPlacement(smithDef, (int)tf.CenterX - 14, (int)tf.CenterZ + 14, 0, true, 0)}') ok=False");
 
