@@ -60,6 +60,8 @@ das sind Schätzungen (ein Schlüssel läuft im gemeinsamen Szenario mit anderen
 - Ein Mehrspieler-Schritt muss mit `-Only <key>` allein laufen (Verbindungs-/Sync-Prüfungen laufen in jedem Teil mit,
   die Summe der Prüfungen ist deshalb größer als im sequenziellen Lauf).
 - Wartezeiten in Prüfungen großzügig wählen: im Volltest laufen ~25 Godot-Prozesse gleichzeitig.
+- Keine Prüfung darf an echter Zeit oder FPS hängen: Dauer mit `TestClock`/`TestTick` messen, Raten je Tick oder je Bildzeit,
+  Rechenkosten als CPU-Zeit (Core-Tests) oder als billigster von mehreren Messwerten. FPS nur ins Log schreiben.
 - Arbeiterstufe: neue Welten beginnen auf Stufe 0. `--shots`, `--mp-test` und eine nackte `GameAuthority` (Core-Tests, Benchmarks)
   laufen auf Stufe 2; `--worker-level=<0..2>` oder `authority.WorkerStart` setzt eine andere.
 - Feierabend (0.44): in `--shots`, `--mp-test`, `--village-sites-only` und einer nackten `GameAuthority` aus – Arbeiter

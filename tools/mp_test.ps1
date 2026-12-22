@@ -2097,7 +2097,9 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'admin') {
     $cfgLine = Get-Line 'adsrv' '^\[server\] config '
     Add-Result 'admin' 'server reads server.json (path with space and umlaut): admins, backups, pause when empty' ([bool]$dReady -and "$cfgLine" -match '1 admins, backups every 0\.1 min \(keep 2\), pause when empty True') "$cfgLine"
     if ($dReady) {
-        Start-Sleep -Seconds 8 # empty server: paused status lines
+        # Empty server: two paused status lines (as long as it takes, a loaded machine writes them later).
+        $end = (Get-Date).AddSeconds(90)
+        while ((Get-Date) -lt $end -and @(Read-Log 'adsrv' | Where-Object { $_ -match '^\[server\] status: players=0 .*paused=True' }).Count -lt 2) { Start-Sleep -Milliseconds 500 }
         Start-Game 'adm' @("--join=$djoin", '--name=Alma', '--mp-test=admin', '--mp-time=300', '--mp-only=admin', "--saves=$RunDir\adm_saves", "--settings=$setDA") | Out-Null
         Start-Game 'usr' @("--join=$djoin", '--name=Udo', '--mp-test=user', '--mp-time=150', '--mp-only=admin', "--saves=$RunDir\usr_saves", "--settings=$setDU") | Out-Null
         Wait-Exit 'usr' 200 | Out-Null
@@ -2232,11 +2234,11 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'guard43') {
     $gStop = Join-Path $RunDir 'guard_stop.txt'
     $setG = Write-Settings 'grd' 'Gerd' 'a0000000000000000000000000000043'
     Start-Game 'grdsrv' @('--server', '--world=GuardTest', '--seed=43', '--size=4000', "--port=$gport", '--bind=127.0.0.1', "--saves=$RunDir\grd_server_saves",
-        "--settings=$(Write-Settings 'grdsrv' 'Server' 'f0000000000000000000000000000043')", "--stop-file=$gStop", '--quit-after=300', '--debug-commands', '--village-sites-only', '--guard-loopback') -Server | Out-Null
+        "--settings=$(Write-Settings 'grdsrv' 'Server' 'f0000000000000000000000000000043')", "--stop-file=$gStop", '--quit-after=600', '--debug-commands', '--village-sites-only', '--guard-loopback') -Server | Out-Null
     $gReady = Wait-Line 'grdsrv' '^\[server\] ready' 90
     if ($gReady) {
         Start-Game 'grd' @("--join=$gjoin", '--name=Gerd', '--mp-test=guard', '--mp-time=150', "--saves=$RunDir\grd_saves", "--settings=$setG") | Out-Null
-        Wait-Exit 'grd' 200 | Out-Null
+        Wait-Exit 'grd' 400 | Out-Null
     }
     [IO.File]::WriteAllText($gStop, 'stop')
     Wait-Exit 'grdsrv' 90 | Out-Null

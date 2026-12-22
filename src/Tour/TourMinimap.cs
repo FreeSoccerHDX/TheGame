@@ -196,9 +196,20 @@ public partial class Main
 
             // Cost: about 8 redraws a second, each cheap.
             int r0 = mm.Redraws;
-            await Wait(1.0);
-            int perSecond = mm.Redraws - r0;
-            GD.Print($"[auto] minimap: {perSecond} redraws in 1 s, last {mm.LastDrawMs:0.00} ms ok={perSecond >= 4 && perSecond <= 12 && mm.LastDrawMs < 4}");
+            // Against the frame time that passed: long frames redraw once each, slow ticks make the second longer.
+            double end = TestClock + 1.0, passed = 0, drawMs = double.MaxValue;
+            int drawFrames = 0;
+            while (TestClock < end && drawFrames < 5000)
+            {
+                await Frames(1);
+                passed += GetProcessDeltaTime();
+                drawFrames++;
+                drawMs = Math.Min(drawMs, mm.LastDrawMs);
+            }
+            int redraws = mm.Redraws - r0;
+            double due = passed * Gnomeworks.Game.MinimapRules.RedrawHz;
+            bool rateOk = redraws >= Math.Min(due, drawFrames) * 0.5 - 1 && redraws <= due * 1.5 + 1;
+            GD.Print($"[auto] minimap: {redraws} redraws in {passed:0.00} s of frame time ({drawFrames} frames), cheapest {drawMs:0.00} ms ok={redraws > 0 && rateOk && drawMs < 4}");
 
             // Underground: no minimap (like no map).
             var site = NearestMouth(out _, out _);

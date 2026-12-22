@@ -560,10 +560,11 @@ public static class Fishing40Tests
         }
         Run(w, 120);
         Assert.True(w.A.Boats.Count == 60 && w.A.Boats.All.Count(b => b.Task != FishingTask.Moored) > 30, "everybody is out");
-        var t = Stopwatch.StartNew();
+        // CPU time of this process, not the wall clock (it can wait for a core beside a full test run).
+        var cpu0 = Process.GetCurrentProcess().TotalProcessorTime;
         Run(w, 120);
-        double ms = t.Elapsed.TotalMilliseconds / 1200;
-        Console.WriteLine($"    {ms:0.000} ms a tick with 60 boats (all systems)");
-        Assert.True(ms < 4, $"{ms:0.00} ms a tick");
+        double ms = (Process.GetCurrentProcess().TotalProcessorTime - cpu0).TotalMilliseconds / 1200;
+        Console.WriteLine($"    {ms:0.000} ms CPU a tick with 60 boats (all systems)");
+        Assert.True(ms < 4, $"{ms:0.00} ms CPU a tick");
     }
 }

@@ -44,7 +44,11 @@ public partial class Main
         bool on = prof.FrameOn && prof.TickOn && Profiler.Enabled && GameSettings.Current.ProfilerFrame && GameSettings.Current.ProfilerTick;
         GD.Print($"[auto] profiler: F2+F and F2+T turn both overlays on, debug window stays open: frame {prof.FrameOn} tick {prof.TickOn} enabled {Profiler.Enabled} debug {_hud.Debug.IsOpen} ok={on && _hud.Debug.IsOpen}");
 
-        await Wait(3.0);
+        // Counted in samples, not per real second: a slow machine only takes longer (the window is wide enough for it).
+        double frameWindow = Profiler.Frame.WindowSeconds, tickWindow = Profiler.Tick.WindowSeconds;
+        Profiler.Frame.WindowSeconds = Profiler.Tick.WindowSeconds = 60;
+        await WaitFor(() => Profiler.Frame.WindowSamples > 30 && Profiler.Tick.WindowSamples > 30, 30);
+        await Wait(1.0);
         _hud.Debug.Refresh();
         await Shot(dir, "profiler_beide");
         string frameText = prof.FrameDump, tickText = prof.TickDump;
@@ -54,11 +58,13 @@ public partial class Main
         var t = Profiler.Tick;
         bool frameOk = f.WindowSamples > 30 && f.AvgMs > 0 && f.Find("terrain") != null && f.Find("unitview") != null && f.Find("authority") != null
             && frameText.Contains("FPS") && frameText.Contains("Gelände");
-        bool tickOk = t.WindowSamples > 30 && t.Find("units") != null && t.Find("units.step") is { CallsPerSecond: > 20 and < 40 }
+        bool tickOk = t.WindowSamples > 30 && t.Find("units") != null && t.Find("units.step") is { CallsPerSample: > 0.9 and < 1.1 } // one 30-Hz step per tick
             && tickText.Contains("Takte/s") && tickText.Contains("Einheiten");
         string hint = _hud.Debug.Dump();
         bool hintOk = hint.Contains("+F Bild-Profiler (an)") && hint.Contains("+T Takt-Profiler (an)");
-        GD.Print(System.FormattableString.Invariant($"[auto] profiler: frame {f.Rate:0} FPS avg {f.AvgMs:0.00} ms covered {f.CoveredMs:0.00} ms, {f.Sections.Count} sections; tick {t.Rate:0}/s avg {t.AvgMs:0.000} ms, unit steps {t.Find("units.step")?.CallsPerSecond ?? 0:0.0}/s, {t.Sections.Count} sections; hint in F2 window {hintOk} ok={frameOk && tickOk && hintOk}"));
+        GD.Print(System.FormattableString.Invariant($"[auto] profiler: frame {f.Rate:0} FPS avg {f.AvgMs:0.00} ms covered {f.CoveredMs:0.00} ms, {f.Sections.Count} sections; tick {t.Rate:0}/s avg {t.AvgMs:0.000} ms, unit steps {t.Find("units.step")?.CallsPerSample ?? 0:0.00} a tick, {t.Sections.Count} sections; hint in F2 window {hintOk} ok={frameOk && tickOk && hintOk}"));
+
+        (Profiler.Frame.WindowSeconds, Profiler.Tick.WindowSeconds) = (frameWindow, tickWindow);
 
         // Only the tick overlay, debug window closed.
         _hud.ToggleDebug();

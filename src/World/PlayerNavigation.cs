@@ -67,6 +67,8 @@ public partial class PlayerCharacter
     public int LastPathExpanded { get; private set; }
     /// <summary>Longest time (ms) a search took in one frame so far (tests).</summary>
     public double MaxPathSliceMs { get; private set; }
+    /// <summary>Starts measuring <see cref="MaxPathSliceMs"/> again (tests).</summary>
+    public void ResetPathSlice() => MaxPathSliceMs = 0;
     double _searchMs;
     /// <summary>Searches started (tests).</summary>
     public int PathSearches { get; private set; }

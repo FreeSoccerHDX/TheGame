@@ -45,7 +45,7 @@ public partial class Main
             bool start = bar.Visible && bar.Shown == 1 && GameSpeedNow == 1 && GameSpeedMayChange;
             GD.Print($"[auto] speed44: bar shown {bar.Visible} at {bar.Shown}, may change {GameSpeedMayChange} ok={start}");
 
-            // F7 twice: 3×. The ticks of 2 s of game time take a third of the frame time.
+            // F7 twice: 3×. The ticks of 6 s of game time take a third of the frame time.
             PressKey44(Key.F7);
             await Frames(2);
             PressKey44(Key.F7);
@@ -66,12 +66,13 @@ public partial class Main
             }
             long t0 = _authority.SimTick;
             double hours0 = _authority.Clock?.TotalHours ?? 0;
-            double real = 0;
+            double real = 0, simulated = 0; // simulated: a frame runs at most MaxSimCatchUp ticks per speed step, the rest of a long frame is dropped
             int frames = 0;
-            while (_authority.SimTick - t0 < TicksOf(2.0) && frames < 2000)
+            while (_authority.SimTick - t0 < TicksOf(6.0) && frames < 2000)
             {
                 await Frames(1);
                 real += GetProcessDeltaTime();
+                simulated += Math.Min(GetProcessDeltaTime(), MaxSimCatchUp * SimStep);
                 frames++;
             }
             if (hero != null)
@@ -82,12 +83,12 @@ public partial class Main
                 GD.Print(Invariant($"[auto] speed44: hero at 3×: his time ×{heroRate:0.00}, walked {walked:0.0} m in {real:0.00} s = {walkRate:0.0} m/s (walk speed {Gnomeworks.World.PlayerCharacter.WalkSpeed}) ok={heroFast}"));
             }
             long ticks = _authority.SimTick - t0;
-            double rate = real > 0 ? ticks * SimStep / real : 0;
+            double rate = simulated > 0 ? ticks * SimStep / simulated : 0;
             double hours = (_authority.Clock?.TotalHours ?? 0) - hours0;
             double wantHours = (_authority.Clock?.DayMinutes ?? 0) > 0 ? ticks * SimStep * 24.0 / (_authority.Clock.DayMinutes * 60.0) : 0;
             if (_authority.Clock != null) _authority.Clock.Frozen = frozen0;
             bool fast = three && rate > 2.4 && rate < 3.4 && wantHours > 0 && Math.Abs(hours - wantHours) < 0.15 * wantHours + 1e-4;
-            GD.Print(Invariant($"[auto] speed44: F7 F7 → {GameSpeedNow}× (bar {bar.Shown}); {ticks} ticks in {real:0.00} s of frame time = ×{rate:0.00}; clock +{hours:0.000} h of {wantHours:0.000} ok={fast}"));
+            GD.Print(Invariant($"[auto] speed44: F7 F7 → {GameSpeedNow}× (bar {bar.Shown}); {ticks} ticks in {simulated:0.00} s of frame time = ×{rate:0.00}; clock +{hours:0.000} h of {wantHours:0.000} ok={fast}"));
 
             // F5: paused (no tick, the units stand), F5 again: 3× once more.
             PressKey44(Key.F5);
