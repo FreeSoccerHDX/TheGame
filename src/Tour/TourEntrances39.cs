@@ -395,6 +395,9 @@ public partial class Main
                 if (!InGame) return true;
                 if (++steps % 600 == 0 && !hidden && _session.Units.Get(cutter) is { } c && UnitRules.HasTool(c, "axe")) Bare(); // took a stocked axe
                 if (Maker() is { } m && maker == 0) maker = m.Id;
+                // 0.47 (r47b): an automatic toolmaker takes other work while the material is on its way (other workshops of
+                // earlier steps): the player puts him back, then he waits there.
+                if (steps % 300 == 0 && maker != 0 && Maker() == null) _session.Actions.Send(new UnitOrderCommand(new List<long> { maker }, UnitOrder.Work, shop.X, shop.Z, Target: shop.Id));
                 if (steps % 300 == 0 && _session.Units.Get(porter) is { Order: not UnitOrder.Carry, CarryCount: 0 } && porter != maker) SendPorter();
                 if (maker == 0 || _session.Units.Get(porter) is not { } u) return false;
                 if (u.Carry != carry)

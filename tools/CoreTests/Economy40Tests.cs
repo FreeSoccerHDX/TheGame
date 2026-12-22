@@ -521,9 +521,10 @@ public static class Economy40Tests
         for (int i = 0; i < 120; i++) all.Add(Add(w, FoodRules.Mill, 10 + i % 12 * 7, 8 + i / 12 * 7));
         Rich(w, 5000);
         int planks = w.Count(Planks);
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        // 0.47 (r47b): CPU time of this process, not the wall clock (it can wait for a core beside a full test run).
+        var cpu0 = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
         Send(w, Order(FoodRules.Mill, 120));
-        double ms = clock.Elapsed.TotalMilliseconds;
+        double ms = (System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - cpu0).TotalMilliseconds;
         Assert.Equal(120, all.Count(b => b.Upgrade != null), "120 at once: " + w.S.LastNotice);
         Assert.True(ms < 500, $"cheap ({ms:0} ms)");
         Assert.Equal(119, all.Count(CollectiveRules.Queued), "waiting");

@@ -581,9 +581,13 @@ public partial class Main
         _session.Actions.EventReceived += OnDown;
         _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX + 2.5, p.WorldZ + 2, 6));
         bool down = await WaitFor(() => !InGame || p.DownsSeen > downs0, 45);
-        await Wait(1.2);
-        bool lying = p.Downed && p.DeathTextShown;
-        bool up = await WaitFor(() => !InGame || p.Respawns > r0, 12);
+        // 0.47 (r47b): looked at in every frame while he lies, a single look can fall into a long frame under load.
+        bool lying = false;
+        bool up = await WaitFor(() =>
+        {
+            lying |= p.Downed && p.DeathTextShown;
+            return !InGame || p.Respawns > r0;
+        }, 14);
         // the respawn (to him) and the stand-up event (to all) are two messages: the second may come a frame later
         await WaitFor(() => !InGame || upTick >= 0, 3);
         _session.Actions.EventReceived -= OnDown;

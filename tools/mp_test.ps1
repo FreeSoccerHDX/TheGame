@@ -2809,8 +2809,10 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'towns') {
     $twReady = Wait-Line 'twsrv' '^\[server\] ready' 90
     Add-Result 'towns' 'server for the towns test starts' ([bool]$twReady) "$twReady"
     if ($twReady) {
-        Start-Game 'twa' @("--join=$twjoin", '--name=Reni', '--mp-test=twa', '--mp-time=260', "--saves=$RunDir\twa_saves", "--settings=$setTwA") | Out-Null
+        # 0.47 (r47b): Bodo first and in the game, then Reni (she waits for two players and starts): loading slowly he missed the raid and the ruin.
         Start-Game 'twb' @("--join=$twjoin", '--name=Bodo', '--mp-test=twb', '--mp-time=260', "--saves=$RunDir\twb_saves", "--settings=$setTwB") | Out-Null
+        Wait-Line 'twb' '^\[mp\] joined as' 300 | Out-Null
+        Start-Game 'twa' @("--join=$twjoin", '--name=Reni', '--mp-test=twa', '--mp-time=260', "--saves=$RunDir\twa_saves", "--settings=$setTwA") | Out-Null
         Wait-Exit 'twa' 330 | Out-Null
         Wait-Exit 'twb' 120 | Out-Null
         foreach ($who in @(@('twa', 'Reni'), @('twb', 'Bodo'))) {

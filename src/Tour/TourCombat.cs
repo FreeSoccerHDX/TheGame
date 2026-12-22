@@ -275,6 +275,8 @@ public partial class Main
         if (!InGame) return;
         double rx = p.WorldX, rz = p.WorldZ;
         await Wait(3.0);
+        // 0.47 (r47b): the pack goes on the server's next tick; under load the news took longer than the 3 s.
+        await WaitFor(() => !InGame || !store.All.Any(u => u.Kind == CombatRules.Wolf && Dist(u.X, u.Z, fx, fz) < 60), 20);
         if (!InGame) return;
         var tc = _session.Buildings.All.Where(b => b.Def == VillageRules.TownCenter && b.Construction == null)
             .OrderBy(b => b.GetFootprint().DistanceTo(rx, rz)).FirstOrDefault();

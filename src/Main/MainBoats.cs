@@ -34,6 +34,7 @@ public partial class Main
     void OnBoatEvent(GameEvent e)
     {
         if (e is not BoatHeroEvent h || _world?.Player == null || h.NetId != _boatActions?.LocalNetId) return;
+        _world.Player.SeatChanged(h.Boat);
         if (h.Boat != 0)
         {
             AudioManager.Play(Sfx.InventoryOpen);

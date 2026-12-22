@@ -27,6 +27,15 @@ public partial class PlayerCharacter
     /// <summary>The ship the hero is aboard of, or null.</summary>
     public Boat Ship { get; private set; }
 
+    /// <summary>The ship the server just put him ashore from: its seat can still be shown as taken for some frames.</summary>
+    long _leftShip;
+
+    /// <summary>
+    /// 0.47: the server's word about the seat (BoatHeroEvent; 0 = ashore). The place on land and the emptied (or sunk) ship are
+    /// two messages: when they came in different frames, he was drawn back onto the ship and stayed in the sea.
+    /// </summary>
+    public void SeatChanged(long boat) => _leftShip = boat == 0 ? _view?.Session?.Boats?.WithHero(LocalNet)?.Id ?? 0 : 0;
+
     int LocalNet => _view?.Session?.Actions?.LocalNetId ?? 0;
 
     /// <summary>First in every frame: true = aboard, nothing else of the hero runs.</summary>
@@ -34,6 +43,8 @@ public partial class PlayerCharacter
     {
         var boats = _view?.Session?.Boats;
         var ship = boats == null || boats.Count == 0 ? null : boats.WithHero(LocalNet);
+        if (ship == null) _leftShip = 0;
+        else if (ship.Id == _leftShip) ship = null;
         if (ship == null)
         {
             if (Ship != null)
