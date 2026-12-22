@@ -90,7 +90,10 @@ public partial class PowerView : Node3D
 
     void OnChanged(Building b) => _dirty = true;
 
-    Node3D ModelOf(Building b) => _view?.Buildings?.GetNodeOrNull<Node3D>($"Building{b.Id}/Model");
+    static readonly NodePath ModelPath = "Model";
+
+    /// <summary>0.47: by the view's table and a kept path (the formatted path allocated per animated building and frame).</summary>
+    Node3D ModelOf(Building b) => _view?.Buildings?.NodeOf(b.Id)?.GetNodeOrNull<Node3D>(ModelPath);
 
     public override void _Process(double delta)
     {

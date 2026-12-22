@@ -75,7 +75,7 @@ public sealed partial class GameAuthority
     UnitStore _soldiersFor;
     int _soldiersVersion = -1;
     readonly Dictionary<int, bool> _troopHungry = new();
-    readonly Dictionary<(int, int), List<Unit>> _troopTargets = new();
+    readonly UnitGrid _troopTargets = new(TroopCell); // 0.47: UnitGrid (was a dictionary of lists)
     double _militaryClock, _upkeepTimer, _troopRefresh, _troopTargetsTime = double.NegativeInfinity;
     const double TroopCell = 16;
 
@@ -714,7 +714,7 @@ public sealed partial class GameAuthority
                     return;
                 }
                 s.HasPost = false;
-                if (u.Activity == UnitActivity.Work) Mark(u, () => u.Activity = UnitActivity.Idle);
+                if (u.Activity == UnitActivity.Work) { u.Activity = UnitActivity.Idle; Mark(u); }
                 PatrolWalk(u, b, dt);
                 return;
             }
@@ -723,11 +723,11 @@ public sealed partial class GameAuthority
                 if (EngageNearby(u, b, s, def, stance, holding, u.AnchorX, u.AnchorZ, dt)) return;
                 if (!holding && stance != TroopStance.StandFast && Dist(u.X, u.Z, u.AnchorX, u.AnchorZ) > 1.2)
                 {
-                    if (Walk(u, b, u.AnchorX, u.AnchorZ, 0.8, dt) == WalkResult.Failed) Mark(u, () => (u.AnchorX, u.AnchorZ) = (u.X, u.Z));
+                    if (Walk(u, b, u.AnchorX, u.AnchorZ, 0.8, dt) == WalkResult.Failed) { (u.AnchorX, u.AnchorZ) = (u.X, u.Z); Mark(u); }
                     return;
                 }
                 StopWalking(b);
-                if (u.Activity != UnitActivity.Idle) Mark(u, () => u.Activity = UnitActivity.Idle);
+                if (u.Activity != UnitActivity.Idle) { u.Activity = UnitActivity.Idle; Mark(u); }
                 return;
             }
             default:
@@ -754,7 +754,7 @@ public sealed partial class GameAuthority
             TroopIdle(u); // no point of the loop is reachable
             return;
         }
-        Mark(u, () => u.PatrolIndex = (i + 1) % n);
+        { u.PatrolIndex = (i + 1) % n; Mark(u); }
     }
 
     /// <summary>
@@ -813,7 +813,7 @@ public sealed partial class GameAuthority
         bool gap = !def.Ranged && HeightGap(u.X, u.Z, t.X, t.Z, u.Up, t.Up); // 0.37: no strike between a wall walk and the ground below
         if (gap && (!canMove || u.Order != UnitOrder.Attack))
         {
-            if (u.Activity == UnitActivity.Work) Mark(u, () => u.Activity = UnitActivity.Idle);
+            if (u.Activity == UnitActivity.Work) { u.Activity = UnitActivity.Idle; Mark(u); }
             s.Target = 0;
             s.Scan = 1.0;
             return false;
@@ -824,7 +824,7 @@ public sealed partial class GameAuthority
             // 0.36: a wall or gate in the way (only towers shoot over walls). Ordered: walk round it; else let it be.
             if (!canMove || u.Order != UnitOrder.Attack)
             {
-                if (u.Activity == UnitActivity.Work) Mark(u, () => u.Activity = UnitActivity.Idle);
+                if (u.Activity == UnitActivity.Work) { u.Activity = UnitActivity.Idle; Mark(u); }
                 s.Target = 0;
                 s.Scan = 1.0;
                 return false;
@@ -890,30 +890,22 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>Units soldiers may fight (hostile ones; with PvP on all player units) in 16 m cells, rebuilt at most twice a second.</summary>
-    IEnumerable<Unit> TroopTargetsNear(double x, double z, double radius)
+    UnitGrid.Query TroopTargetsNear(double x, double z, double radius)
     {
         if (_militaryClock - _troopTargetsTime >= 0.5 || _militaryClock < _troopTargetsTime)
         {
             _troopTargetsTime = _militaryClock;
-            foreach (var l in _troopTargets.Values) l.Clear();
+            _troopTargets.Begin();
             bool pvp = PvpEnabled || _aiWar47; // 0.47
             foreach (var b in SimList())
             {
                 var t = b.Unit;
                 if (b.Coarse || t.Activity == UnitActivity.Inside || !(CombatRules.IsHostile(t) || pvp)) continue;
-                var key = ((int)Math.Floor(t.X / TroopCell), (int)Math.Floor(t.Z / TroopCell));
-                if (!_troopTargets.TryGetValue(key, out var list)) _troopTargets[key] = list = new List<Unit>();
-                list.Add(t);
+                _troopTargets.Add(t);
             }
+            _troopTargets.End();
         }
-        int x0 = (int)Math.Floor((x - radius) / TroopCell), x1 = (int)Math.Floor((x + radius) / TroopCell);
-        int z0 = (int)Math.Floor((z - radius) / TroopCell), z1 = (int)Math.Floor((z + radius) / TroopCell);
-        for (int gz = z0; gz <= z1; gz++)
-        for (int gx = x0; gx <= x1; gx++)
-        {
-            if (!_troopTargets.TryGetValue((gx, gz), out var list)) continue;
-            foreach (var t in list) yield return t;
-        }
+        return _troopTargets.Near(x, z, radius);
     }
 
     // ---------------------------------------------------------------- tear-down

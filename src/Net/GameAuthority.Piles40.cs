@@ -45,7 +45,7 @@ public sealed partial class GameAuthority
             Sink?.Broadcast(new PileUpsertEvent(kept.Clone(), 0));
             // Workers on their way to the pile that is gone walk on to the one that has its items now.
             foreach (var u in Units.All)
-                if (u.Order == UnitOrder.Haul && u.Target == gone) Mark(u, () => (u.Target, u.GoalX, u.GoalZ) = (kept.Id, kept.X, kept.Z));
+                if (u.Order == UnitOrder.Haul && u.Target == gone) { (u.Target, u.GoalX, u.GoalZ) = (kept.Id, kept.X, kept.Z); Mark(u); }
             foreach (var b in _brains.Values)
                 if (b.HaulPile == gone) b.HaulPile = kept.Id;
             PilesMerged?.Invoke(gone, kept);

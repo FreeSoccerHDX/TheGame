@@ -63,6 +63,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         _store.Changed += Refresh;
         foreach (var b in _store.All) _toShow.Enqueue(b.Id); // 0.39: in portions behind the loading screen (ShowQueued)
         AddChild(new PlantedTreeView(_view)); // 0.13: planted saplings and trees (PlantedTreeView.cs)
+        HookLod(); // 0.47 (BuildingViewLod47.cs)
     }
 
     public override void _ExitTree()
@@ -71,6 +72,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         UnhookTerrainShadows(); // 0.18 (BuildingViewGround.cs)
         UnhookPathLayer(); // 0.38
         FreePrototypes(); // 0.40
+        UnhookLod(); // 0.47
         if (_store == null) return;
         _store.Added -= Add;
         _store.Removed -= Remove;
@@ -156,6 +158,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         PlaceBuilding(node, b);
         FoodModels.Refresh(node, b); // 0.12: crop stage, mill sails
         UpgradeDecor.Refresh(node, b); // 0.15: level marks, upgrade scaffold, sawmill blade (UpgradeDecor.cs)
+        ApplyLod(node, b); // 0.47: detail ranges of the graphics preset (BuildingViewLod47.cs)
         _replaceAll = true; // stairs and buildings on platforms depend on other buildings' heights
         WallsTouched(b); // 0.31 (BuildingViewWalls.cs)
         PathsTouched(b); // 0.38 path chunks look again (BuildingViewPaths.cs)
@@ -185,6 +188,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         UpdateSiteModel(b, entry.Node); // 0.11: site progress, finished site → real model
         FoodModels.Refresh(entry.Node, b); // 0.12: crop stage, mill sails
         UpgradeDecor.Refresh(entry.Node, b); // 0.15
+        ApplyLod(entry.Node, b); // 0.47
         PlaceBuilding(entry.Node, b);
         WallsTouched(b); // 0.31: a finished site gets its joined model (BuildingViewWalls.cs)
         PathsTouched(b); // 0.38

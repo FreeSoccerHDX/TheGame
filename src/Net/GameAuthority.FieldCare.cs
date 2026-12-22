@@ -107,6 +107,6 @@ public sealed partial class GameAuthority
     void SetCareTask(Unit u, string task)
     {
         if (u.Want == task) return;
-        Mark(u, () => u.Want = task); // UnitUpsertEvent: job text and tool on the clients
+        { u.Want = task; Mark(u); } // UnitUpsertEvent: job text and tool on the clients
     }
 }

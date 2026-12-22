@@ -69,7 +69,7 @@ public sealed partial class GameAuthority
             b.LoadPlan = toStore ? LoadToStore : LoadBesideSite;
             b.LoadStore = toStore ? store : null;
             b.Handled = false;
-            if (toStore) Mark(u, () => u.Delivering = true);
+            if (toStore) { u.Delivering = true; Mark(u); }
         }
         if (b.LoadPlan == LoadToStore)
         {
@@ -77,7 +77,7 @@ public sealed partial class GameAuthority
             b.LoadPlan = LoadBesideSite; // gone, full or no way: beside the site
             b.LoadStore = null;
             b.HasGoal = false;
-            if (u.Delivering) Mark(u, () => u.Delivering = false);
+            if (u.Delivering) { u.Delivering = false; Mark(u); }
             return false;
         }
         if (!atSite) return false; // walks to the site and puts it down there
@@ -139,7 +139,7 @@ public sealed partial class GameAuthority
             if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach) return false; // BuildStep walks him there
             TakeFromHands(u, DeliverUpgradeMaterial(site, u.Carry, u.CarryCount), "site");
             b.SiteLoad = 0; // a rest is an ordinary load again
-            if (u.Want != null) Mark(u, () => u.Want = null);
+            if (u.Want != null) { u.Want = null; Mark(u); }
             return true;
         }
         if (b.Wait > 0 && !b.Handled)
@@ -152,7 +152,7 @@ public sealed partial class GameAuthority
             : site.UpgradeWait?.Where(kv => kv.Value > 0).Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
         if (item == null)
         {
-            if (u.Want != null) Mark(u, () => u.Want = null);
+            if (u.Want != null) { u.Want = null; Mark(u); }
             if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach) return false;
             if (u.Auto)
             {
@@ -165,7 +165,7 @@ public sealed partial class GameAuthority
             SetWaitReason(u, WaitReasons.OnTheWay);
             return true;
         }
-        if (u.Want != item) Mark(u, () => u.Want = item);
+        if (u.Want != item) { u.Want = item; Mark(u); }
         var store = NearestDropOff(u, out var sf);
         bool noWay = store == null;
         if (!noWay && sf.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach)
@@ -190,7 +190,7 @@ public sealed partial class GameAuthority
         if (got <= 0) return true;
         b.SiteLoad = site.Id;
         b.HasGoal = false;
-        Mark(u, () => (u.Carry, u.CarryCount) = (item, got));
+        { (u.Carry, u.CarryCount) = (item, got); Mark(u); }
         return true;
     }
 

@@ -79,14 +79,20 @@ public static class Profiler
         var section = _current.Child(parent, name);
         if (parent == null) NoteOrphan(section);
         _open = section;
-        return new ProfileScope(section, Stopwatch.GetTimestamp(), parent);
+        return new ProfileScope(section, Stopwatch.GetTimestamp(), parent, TrackAllocations ? GC.GetAllocatedBytesForCurrentThread() : 0);
     }
 
-    internal static void EndScope(ProfileSection s, long start, ProfileSection parent)
+    /// <summary>0.47 (bench-city): also count the bytes allocated inside each scope (children included) in <see cref="Allocated"/>.</summary>
+    public static bool TrackAllocations;
+    /// <summary>0.47: bytes allocated per section while <see cref="TrackAllocations"/> is on (cleared by the caller).</summary>
+    public static readonly System.Collections.Generic.Dictionary<ProfileSection, long> Allocated = new();
+
+    internal static void EndScope(ProfileSection s, long start, ProfileSection parent, long allocated)
     {
         // Scopes close in reverse order; a scope left open by an exception is closed with its parent.
         _open = parent;
         s.Record(Stopwatch.GetTimestamp() - start);
+        if (TrackAllocations) Allocated[s] = Allocated.GetValueOrDefault(s) + GC.GetAllocatedBytesForCurrentThread() - allocated;
     }
 
     /// <summary>
@@ -112,10 +118,25 @@ public static class Profiler
         if (_current == Tick && !s.IsLap && !_lapOrphans.Contains(s)) _lapOrphans.Add(s);
     }
 
+    /// <summary>
+    /// 0.47: bytes allocated on the tick thread per lap of the authority tick, summed while not null (benchmarks set it;
+    /// the profiler must be on). One counter read per lap, nothing else.
+    /// </summary>
+    public static Dictionary<string, long> LapAllocations;
+    static long _lapAlloc;
+
+    internal static void NoteLapAllocation(string name)
+    {
+        long now = GC.GetAllocatedBytesForCurrentThread();
+        LapAllocations[name] = LapAllocations.GetValueOrDefault(name) + now - _lapAlloc;
+        _lapAlloc = now;
+    }
+
     /// <summary>Starts one authority tick: until <see cref="ProfileLaps.End"/> scopes go to <see cref="Tick"/>.</summary>
     public static ProfileLaps BeginTick()
     {
         if (!Recording || _current == Tick) return default;
+        if (LapAllocations != null) _lapAlloc = GC.GetAllocatedBytesForCurrentThread();
         var laps = new ProfileLaps(Stopwatch.GetTimestamp(), _open);
         _current = Tick;
         _open = null;
@@ -167,18 +188,19 @@ public static class Profiler
 public readonly struct ProfileScope : IDisposable
 {
     readonly ProfileSection _section, _parent;
-    readonly long _start;
+    readonly long _start, _allocated;
 
-    internal ProfileScope(ProfileSection section, long start, ProfileSection parent)
+    internal ProfileScope(ProfileSection section, long start, ProfileSection parent, long allocated)
     {
         _section = section;
         _start = start;
         _parent = parent;
+        _allocated = allocated;
     }
 
     public void Dispose()
     {
-        if (_section != null) Profiler.EndScope(_section, _start, _parent);
+        if (_section != null) Profiler.EndScope(_section, _start, _parent, _allocated);
     }
 }
 
@@ -205,6 +227,7 @@ public struct ProfileLaps
         long now = Stopwatch.GetTimestamp();
         Profiler.Lap(name, now - _last);
         _last = now;
+        if (Profiler.LapAllocations != null) Profiler.NoteLapAllocation(name);
     }
 
     public void End()

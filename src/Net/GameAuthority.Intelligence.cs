@@ -547,7 +547,7 @@ public sealed partial class GameAuthority
                     if (u.Order != UnitOrder.Idle) SetIdle(u);
                     var js = JobOf(u);
                     js.NextCheck = JobTime;
-                    if (u.Resting) Mark(u, () => u.Resting = false);
+                    if (u.Resting) { u.Resting = false; Mark(u); }
                 }
             }
         IntelOf(team).Squads = any || wanted;

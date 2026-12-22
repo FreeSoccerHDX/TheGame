@@ -39,7 +39,7 @@ public sealed partial class GameAuthority
         Brain(u).EndCartPlan();
         if (u.Cart || u.Kind != UnitRules.Worker || u.Porter == 0 && u.PorterAt == 0 || Village == null || !CartsUnlocked(u.Team)) return false;
         if (Village.Take(u.Team, CartRules.Item, 1) <= 0) return false;
-        Mark(u, () => u.Cart = true);
+        { u.Cart = true; Mark(u); }
         SyncVillage(u.Team, CartRules.Item);
         CartChanged?.Invoke(u, true);
         return true;
@@ -48,7 +48,7 @@ public sealed partial class GameAuthority
     void ReturnCart(Unit u)
     {
         if (!u.Cart || Village == null) return;
-        Mark(u, () => u.Cart = false);
+        { u.Cart = false; Mark(u); }
         Village.Add(u.Team, CartRules.Item, 1);
         SyncVillage(u.Team, CartRules.Item);
         CartChanged?.Invoke(u, false);

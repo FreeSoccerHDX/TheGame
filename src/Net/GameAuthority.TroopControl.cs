@@ -157,7 +157,7 @@ public sealed partial class GameAuthority
             StopWalking(b);
             Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
             JobOf(u).AtWork = true;
-            Mark(u, () => u.Activity = UnitActivity.Inside);
+            { u.Activity = UnitActivity.Inside; Mark(u); }
             return;
         }
         if (way == WalkResult.Failed) TroopIdle(u);

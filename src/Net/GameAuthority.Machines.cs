@@ -125,8 +125,9 @@ public sealed partial class GameAuthority
         var m = b.Machine ??= new MachineState();
         bool wasWorking = m.Working;
         string oldStatus = m.Status;
-        var input = ToSlots(m.Input, MachineRules.SlotCount(def, MachineSlots.Input));
-        var output = ToSlots(m.Output, MachineRules.SlotCount(def, MachineSlots.Output));
+        // 0.47: the slots in reused arrays (machines run every tick; m.Input/m.Output get new lists only when a unit is done)
+        var input = ScratchSlots(0, m.Input, MachineRules.SlotCount(def, MachineSlots.Input));
+        var output = ScratchSlots(1, m.Output, MachineRules.SlotCount(def, MachineSlots.Output));
 
         var recipe = PickRecipe(def, m, input);
         bool changed = false;
@@ -147,8 +148,14 @@ public sealed partial class GameAuthority
                 changed = true;
             }
             m.ProgressMax = MachineRules.UnitSeconds(def, recipe);
-            var testOut = (ItemStack[])output.Clone();
-            bool fits = recipe.Outputs.All(o => Put(testOut, -1, o.Item, o.Count) == o.Count);
+            var testOut = ScratchCopy(2, output);
+            bool fits = true;
+            foreach (var o in recipe.Outputs)
+                if (Put(testOut, -1, o.Item, o.Count) != o.Count)
+                {
+                    fits = false;
+                    break;
+                }
             float power = def.PowerUse > 0 ? Math.Clamp(PowerSatisfaction(b), 0f, 1f) : 1f;
             if (!fits) m.Status = MachineRules.StatusOutputFull;
             else if (power <= 0f) m.Status = MachineRules.StatusNoPower;
@@ -196,14 +203,58 @@ public sealed partial class GameAuthority
         var recipes = MachineRules.RecipesFor(def);
         if (m.RecipeId != null)
         {
-            var sel = recipes.FirstOrDefault(r => r.Id == m.RecipeId);
+            RecipeDef sel = null;
+            for (int i = 0; i < recipes.Count && sel == null; i++)
+                if (recipes[i].Id == m.RecipeId) sel = recipes[i];
             return sel != null && Has(input, sel) ? sel : null;
         }
-        return recipes.FirstOrDefault(r => Has(input, r));
+        for (int i = 0; i < recipes.Count; i++)
+            if (Has(input, recipes[i])) return recipes[i];
+        return null;
     }
 
-    static bool Has(ItemStack[] slots, RecipeDef r) =>
-        r.Inputs.All(i => slots.Where(s => !s.IsEmpty && s.Item == i.Item).Sum(s => s.Count) >= i.Count);
+    static bool Has(ItemStack[] slots, RecipeDef r)
+    {
+        foreach (var need in r.Inputs)
+        {
+            int sum = 0;
+            foreach (var s in slots)
+                if (!s.IsEmpty && s.Item == need.Item) sum += s.Count;
+            if (sum < need.Count) return false;
+        }
+        return true;
+    }
+
+    // 0.47: reused slot arrays of RunMachine (one set per group and slot count; the authority ticks on one thread).
+    readonly Dictionary<int, ItemStack[]> _machineScratch = new();
+
+    ItemStack[] ScratchArray(int group, int count)
+    {
+        int key = group << 16 | count;
+        if (!_machineScratch.TryGetValue(key, out var a)) _machineScratch[key] = a = new ItemStack[count];
+        return a;
+    }
+
+    /// <summary>Like ToSlots, into a reused array (valid until the next call with the same group).</summary>
+    ItemStack[] ScratchSlots(int group, List<SlotData> data, int count)
+    {
+        var slots = ScratchArray(group, count);
+        Array.Fill(slots, ItemStack.Empty);
+        if (data == null) return slots;
+        foreach (var d in data)
+        {
+            if (d == null || d.Slot < 0 || d.Slot >= count || string.IsNullOrEmpty(d.Item) || d.Count <= 0) continue;
+            slots[d.Slot] = new ItemStack(d.Item, d.Count) { Wear = Math.Max(0, d.Wear) };
+        }
+        return slots;
+    }
+
+    ItemStack[] ScratchCopy(int group, ItemStack[] from)
+    {
+        var a = ScratchArray(group, from.Length);
+        Array.Copy(from, a, from.Length);
+        return a;
+    }
 
     static void Take(ItemStack[] slots, string item, int count)
     {

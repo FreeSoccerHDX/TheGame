@@ -474,7 +474,7 @@ public sealed partial class GameAuthority
         if (Units != null)
             foreach (var u in Units.All.Where(u => u.Team == from && !CombatRules.IsHostile(u)).ToList())
             {
-                Mark(u, () => u.Team = to);
+                { u.Team = to; Mark(u); }
                 SetIdle(u); // the new clan's job board picks it up
                 workers++;
             }

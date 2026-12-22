@@ -605,13 +605,13 @@ public sealed partial class GameAuthority
         {
             if (DoesOnce(u) && HutOf(u) == null) // level 0: this tree or rock is done (a hut's worker stays at his place)
             {
-                if (u.CarryCount > 0) Mark(u, () => u.Delivering = true);
+                if (u.CarryCount > 0) { u.Delivering = true; Mark(u); }
                 else OrderDone(u);
                 return;
             }
             if (!(Clears(u) ? NextClearNode(u) : NextNode(u, b))) // 0.39: marked nodes only (GameAuthority.ClearMarks.cs)
             {
-                if (u.CarryCount > 0) Mark(u, () => u.Delivering = true);
+                if (u.CarryCount > 0) { u.Delivering = true; Mark(u); }
                 else if (HutOf(u) is { } hut) HutWithoutTree(u, b, hut, dt); // GameAuthority.Woodcutters.cs
                 else GiveUp(u, b.HasSkip ? OrderReasons.NoWay : u.GatherKind == ResourceKind.Tree ? OrderReasons.NoTreeNear : OrderReasons.NoRockNear);
             }
@@ -666,7 +666,7 @@ public sealed partial class GameAuthority
                 return;
             }
             b.Skip.Add(id); // unreachable: the next one
-            Mark(u, () => u.Node = null);
+            { u.Node = null; Mark(u); }
         }
     }
 
@@ -676,7 +676,7 @@ public sealed partial class GameAuthority
         int taken = Changes.Harvest(id, node.MaxUnits, node.RegenPerHour, Math.Max(1, count));
         if (taken <= 0)
         {
-            Mark(u, () => u.Node = null);
+            { u.Node = null; Mark(u); }
             return;
         }
         WearUnitTool(u, brain ?? Brain(u), node.Def.ToolClass, taken); // 0.13 (GameAuthority.Tools.cs)
@@ -767,12 +767,12 @@ public sealed partial class GameAuthority
         ClaimNode(found.Value);
         b.FactsId = found;
         b.Facts = ff;
-        Mark(u, () =>
         {
             u.Node = found;
             u.GoalX = ff.X;
             u.GoalZ = ff.Z;
-        });
+            Mark(u);
+        }
         b.HasGoal = false;
         return true;
     }
@@ -782,15 +782,15 @@ public sealed partial class GameAuthority
     {
         if (u.CarryCount <= 0 || u.Carry == null)
         {
-            Mark(u, () =>
             {
                 u.Carry = null;
                 u.CarryCount = 0;
                 u.Delivering = false;
-            });
+                Mark(u);
+            }
             return true;
         }
-        if (!u.Delivering) Mark(u, () => u.Delivering = true);
+        if (!u.Delivering) { u.Delivering = true; Mark(u); }
         if (ClearLoadBlocked(u, b)) return true; // 0.39: no room: put down, the clearing goes on
         if (b.Wait > 0)
         {
@@ -803,13 +803,13 @@ public sealed partial class GameAuthority
         if (drop == null)
         {
             SetWaitReason(u, WaitReasons.NoDropOff); // 0.36
-            if (!u.NoDropOff) Mark(u, () => u.NoDropOff = true);
+            if (!u.NoDropOff) { u.NoDropOff = true; Mark(u); }
             u.Activity = UnitActivity.Idle;
             StopWalking(b);
             b.Wait = 1.0; // look again in a second
             return false;
         }
-        if (u.NoDropOff) Mark(u, () => u.NoDropOff = false);
+        if (u.NoDropOff) { u.NoDropOff = false; Mark(u); }
         var way = WalkToDoor(u, b, drop, f, dt); // 0.39: at the entrance side
         if (way == WalkResult.Arrived)
         {
@@ -824,7 +824,6 @@ public sealed partial class GameAuthority
             ToolsAtDropOff(u); // 0.13: a missing tool from the stockpile (GameAuthority.Tools.cs)
             FoodAtDropOff(u); // 0.15: food for the slot while there anyway (GameAuthority.WorkerFood.cs)
             TakeCart(u); // 0.45: a carrier takes a handcart (GameAuthority.Carts45.cs)
-            Mark(u, () =>
             {
                 u.CarryCount -= accepted;
                 if (u.CarryCount <= 0)
@@ -833,7 +832,8 @@ public sealed partial class GameAuthority
                     u.CarryCount = 0;
                     u.Delivering = false;
                 }
-            });
+                Mark(u);
+            }
             if (u.CarryCount > 0 && DepositOverride == null && FreeOf(u.Team, item, fresh: true) <= 0)
             {
                 if (Clears(u)) PutDownLoad(u, b); // 0.39
@@ -858,7 +858,7 @@ public sealed partial class GameAuthority
                 PutDownLoad(u, b);
                 return true;
             }
-            Mark(u, () => u.NoDropOff = true);
+            { u.NoDropOff = true; Mark(u); }
             b.DropGen = -1; // another store may be in reach
             b.Wait = 3.0;
         }
@@ -880,7 +880,7 @@ public sealed partial class GameAuthority
             }
             else
             {
-                Mark(u, () => u.Target = next.Id);
+                { u.Target = next.Id; Mark(u); }
                 b.HasGoal = false;
                 b.Timer = 0;
             }
@@ -925,7 +925,7 @@ public sealed partial class GameAuthority
         }
         if (pile == null)
         {
-            if (u.CarryCount > 0) Mark(u, () => u.Delivering = true);
+            if (u.CarryCount > 0) { u.Delivering = true; Mark(u); }
             else HaulDone(u, b);
             return;
         }
@@ -935,7 +935,7 @@ public sealed partial class GameAuthority
             StopWalking(b);
             TakeFromPile(u, pile);
             if (GoodsNext(u, b)) return; // 0.40
-            Mark(u, () => u.Delivering = u.CarryCount > 0);
+            { u.Delivering = u.CarryCount > 0; Mark(u); }
             if (u.CarryCount == 0) GoodsDone(u, b); // nothing it can carry
             return;
         }
@@ -1242,6 +1242,9 @@ public sealed partial class GameAuthority
         change();
         _unitsDirty.Add(u.Id);
     }
+
+    /// <summary>0.47: the unit changed (callers change it first; no closure per call as with <c>Mark(u, () => …)</c>).</summary>
+    void Mark(Unit u) => _unitsDirty.Add(u.Id);
 
     static double Dist(double ax, double az, double bx, double bz)
     {

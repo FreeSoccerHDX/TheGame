@@ -73,7 +73,7 @@ public sealed partial class GameAuthority
         {
             if (u.Order == UnitOrder.Work && u.Target == b.Id)
             {
-                if (u.Auto) Mark(u, () => u.Auto = false); // stays, now pinned by the player
+                if (u.Auto) { u.Auto = false; Mark(u); } // stays, now pinned by the player
                 hired.Add(u);
                 continue;
             }
