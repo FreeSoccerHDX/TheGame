@@ -166,7 +166,7 @@ public partial class NetClient : Node, IPlayerDirectory
         AwaitingPassword = false;
         _password = password ?? "";
         _elapsed = 0;
-        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _key, _name, _password));
+        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _key, _name, _password, GameSettings.Current.Skin));
         GD.Print($"[net] password sent to {Address}");
     }
 
@@ -329,7 +329,7 @@ public partial class NetClient : Node, IPlayerDirectory
     {
         State = Phase.Handshake;
         _peer.GetPeer(NetConst.HostNetId)?.SetTimeout(NetTimeouts.Limit, NetTimeouts.MinMs, NetTimeouts.MaxMs);
-        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _key, _name, _password));
+        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _key, _name, _password, GameSettings.Current.Skin));
         GD.Print($"[net] connected to {Address}, hello sent");
     }
 

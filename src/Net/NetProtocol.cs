@@ -48,7 +48,8 @@ public sealed record NetPlayerState(double X, double Z, float Facing, List<SlotD
 /// <param name="PlayerId">The id the player had on this server (public; the server only trusts it together with the key).</param>
 /// <param name="Key">0.43: the player's secret key for this server (ClientSecrets; the server keeps only a hash, PlayerIdentities).</param>
 /// <param name="Password">0.19: join password of the server (null = none given).</param>
-public sealed record HelloMsg(int ProtocolVersion, string GameVersion, string PlayerId, string Key, string Name, string Password = null) : NetMessage;
+/// <param name="Skin">Look of the figure (<see cref="HeroSkin"/> code; null = the usual gnome).</param>
+public sealed record HelloMsg(int ProtocolVersion, string GameVersion, string PlayerId, string Key, string Name, string Password = null, string Skin = null) : NetMessage;
 
 /// <summary>
 /// Server → client: accepted. <paramref name="Players"/> includes the joining player (ordered by join

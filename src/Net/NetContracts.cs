@@ -56,7 +56,8 @@ public static class PlayerPalette
 /// <param name="PlayerId">Stable id from the player's settings (GUID text); names the player file on the server.</param>
 /// <param name="Name">Display name (1–24 characters).</param>
 /// <param name="ColorIndex">0..NetConst.ColorCount-1, unique among connected players where possible.</param>
-public sealed record PlayerInfo(int NetId, string PlayerId, string Name, int ColorIndex);
+/// <param name="Skin">Look of the figure (<see cref="HeroSkin"/> code, cleaned by the server); null = the usual gnome. Optional, so older versions simply show that one.</param>
+public sealed record PlayerInfo(int NetId, string PlayerId, string Name, int ColorIndex, string Skin = null);
 
 /// <summary>
 /// Movement and animation state of a player character, sent about <see cref="NetConst.StateRate"/>

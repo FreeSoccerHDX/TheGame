@@ -213,6 +213,14 @@ public partial class Main : Node
         foreach (Control c in new Control[] { _hud, _menu, _newWorld, _pause, _options, _update, _loading, _overlay }) root.AddChild(c);
         ModsUi.Attach(_menu, _hud.Debug, () => _session); // stage 5: mods in the menu and the debug window
         ModsUi.AttachManager(root, _menu, _newWorld); // 0.18: mod manager (ModManagerWindow.cs)
+        var skins = new SkinEditor { Name = "SkinEditor" };
+        root.AddChild(skins);
+        _menu.SkinRequested += () =>
+        {
+            _menu.Visible = false;
+            skins.Open();
+        };
+        skins.Closed += ShowMenuPanel;
         _menu.AttachBrowsers(_loadWorld, _mp); // 0.13: world list and server list are part of the menu pages
         SetupAdminUi(root); // 0.19: chat, admin buttons, "Sicherungen" (MainAdmin.cs)
         SetupSaveIndicator(); // 0.20: "Speichern …" while the background writer works (MainSave.cs)
@@ -663,7 +671,7 @@ public partial class Main : Node
         var s = GameSettings.Current;
         string name = GameSettings.CleanPlayerName(s.PlayerName);
         if (name.Length == 0) name = GameSettings.DefaultPlayerName;
-        var host = new PlayerInfo(NetConst.HostNetId, s.PlayerId, name, 0);
+        var host = new PlayerInfo(NetConst.HostNetId, s.PlayerId, name, 0, HeroSkin.Clean(s.Skin));
         var server = new NetServer { Name = "NetServer" };
         AddChild(server);
         var err = server.Start(new ServerOptions(port, bind), _authority, _save, _world.Generator, local, host, HostMoveState);

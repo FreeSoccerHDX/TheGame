@@ -536,7 +536,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
 
         int color = NetRules.FreeColor(_players.Select(p => p.ColorIndex));
         ulong now = Time.GetTicksMsec();
-        g.Info = new PlayerInfo(g.NetId, hello.PlayerId, name, color);
+        g.Info = new PlayerInfo(g.NetId, hello.PlayerId, name, color, HeroSkin.Clean(hello.Skin)); // never pass on a client's raw text
         g.Inventory = inventory;
         g.Vitals = vitals;
         g.GoodX = x;

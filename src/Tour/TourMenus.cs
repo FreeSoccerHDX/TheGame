@@ -16,7 +16,7 @@ public partial class Main
     /// details and map, renaming works (and refuses a duplicate) and survives a reread, deleting
     /// asks first and removes the folder. Then the Mehrspieler page: a server is added, shown
     /// with details, renamed in place and removed again. Screenshots of both pages at 1600×900
-    /// and 1024×600 ("menus_*"). Finally the tour world is loaded again. Prints "[auto] menus: … ok=…".
+    /// and 1024×600 ("menus_*"). The skin editor opens from the menu and its look is worn in the game. Finally the tour world is loaded again. Prints "[auto] menus: … ok=…".
     /// </summary>
     async Task TourMenus(string dir)
     {
@@ -114,6 +114,25 @@ public partial class Main
             await Wait(0.2);
             bool mpClosed = !_menu.IsMultiplayerPage && !_mp.Visible;
 
+            // "Held gestalten": opened with the real button; cancel keeps the look, apply stores it and the hero wears it.
+            string lookBefore = GameSettings.Current.Skin;
+            var skins = GetTree().Root.FindChildren("SkinEditor", "Control", true, false).OfType<UI.SkinEditor>().Single();
+            void PressSkins() => _menu.FindChildren("*", "Button", true, false).OfType<Button>().Single(b => b.Text == "Held gestalten").EmitSignal(BaseButton.SignalName.Pressed);
+            PressSkins();
+            await Wait(0.5);
+            bool skinsOpen = skins.Visible && !_menu.Visible;
+            skins.PressCostume(1);
+            await Wait(0.5);
+            await Shot(dir, "menus_held");
+            skins.Cancel();
+            bool kept = !skins.Visible && _menu.Visible && GameSettings.Current.Skin == lookBefore;
+            PressSkins();
+            skins.PressCostume(1);
+            skins.Apply();
+            var wizard = Net.HeroSkin.Costumes[1].Skin;
+            bool stored = !skins.Visible && _menu.Visible && GameSettings.Current.Skin == wizard.Code;
+            GD.Print($"[auto] menus: skin editor opened {skinsOpen}, cancel keeps the look {kept}, apply stores it {stored} ok={skinsOpen && kept && stored}");
+
             // Play the tour world again from the list.
             _menu.ShowSinglePlayer();
             await Wait(0.3);
@@ -122,6 +141,11 @@ public partial class Main
             await WaitUntil(() => _state == State.Playing, 60);
             await Wait(1.0);
             bool loaded = _state == State.Playing && _save?.FolderPath == folder && _save.Meta.Name == original;
+            bool worn = _world?.Player?.HeroModel?.Skin.Equals(wizard) == true;
+            GD.Print($"[auto] menus: the hero wears the new look ok={worn}");
+            await Shot(dir, "menus_held_im_spiel");
+            GameSettings.Current.Skin = lookBefore;
+            _world?.Player?.HeroModel?.SetSkin(Net.HeroSkin.Parse(lookBefore));
             GD.Print($"[auto] menus: esc closes server list {mpClosed}, world loaded again {loaded} ok={mpClosed && loaded}");
         }
         catch (Exception e)

@@ -9,6 +9,9 @@
 | Gezielt, parallel | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Only <tour keys> -MpOnly <mp keys>` | wie der längste Teil |
 
 `<godot>` = `%LOCALAPPDATA%\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`.
+Heldenskins: `<godot> --headless --path . res://src/Tour/SkinSheet.tscn -- --settings=run\skin.json --skin-check=60` prüft, dass kein
+Teil der Figur schwebt (alle Kostüme, jede Form mit kleinsten und größten Reglern, Zufallsskins, mehrere Posen; ~10 s);
+`--skin-out=<ordner>` (ohne `--headless`) macht Bilder des Editors.
 Tour-Schlüssel: `Main.TourSteps()` (src/Main/Main.cs) plus `intro` (Laufen/Abbauen am Anfang und Speichern/Laden am Ende
 des Volltests). Mehrspieler-Schlüssel: `$script:GroupKeys` in tools/mp_test.ps1.
 

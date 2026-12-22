@@ -2,7 +2,9 @@
 
 Conventions as in the game: 1 unit = 1 m, origin on the ground between the feet, faces -Z, the figure's
 right side is +X. Rest pose: arms and legs straight down. The parts hang on named pivots (Hips, Torso, Head,
-Beard, Hat, Arm_L/R, Forearm_L/R, Hand_L/R, Leg_L/R, Shin_L/R) that CharacterModel.cs rotates by name. The hands
+Beard, Hat, Arm_L/R, Forearm_L/R, Hand_L/R, Leg_L/R, Shin_L/R) that CharacterModel.cs rotates by name. Coat, Hair,
+Ear_L/R, Nose, Eye_L/R, Brow_L/R, Moustache, Glove_L/R and Foot_L/R are own nodes too: the skin editor
+(CharacterModelSkin.cs) scales or replaces them. Their pivots lie inside the body, so no size can detach them. The hands
 are fists round a bar along Y: the game's tools go into Hand_R (the bow into Hand_L). Needs numpy only.
 
 Usage: python tools/generate_gnome_model.py [output.glb], then import the project once (godot --headless --import).
@@ -235,26 +237,28 @@ def build():
         leg = Node(name, (s * 0.125, 0.4, 0), hips)
         shin = Node("Shin" + name[3:], (s * 0.125, 0.24, 0), leg)
         leg.add("pants", lathe([(0.03, 0.17), (0.08, 0.19), (0.103, 0.24), (0.106, 0.3), (0.11, 0.43)], 14, center=(s * 0.125, 0, 0)))
-        put = lambda m, shape: shin.add(m, shape if s > 0 else mirrored(shape))
+        foot = Node("Foot" + name[3:], (s * 0.127, 0.0, 0.03), shin)
+        put = lambda m, shape, node=shin: node.add(m, shape if s > 0 else mirrored(shape))
         put("leather", tube([(0.128, 0.095, 0.09, 0.045), (0.128, 0.098, 0.06, 0.084), (0.13, 0.095, -0.02, 0.09), (0.138, 0.09, -0.11, 0.096),
-                             (0.147, 0.1, -0.18, 0.082), (0.151, 0.11, -0.222, 0.052), (0.153, 0.116, -0.24, 0.012)], 14, 3, ref=(0, 1, 0), flat=0.84))
+                             (0.147, 0.1, -0.18, 0.082), (0.151, 0.11, -0.222, 0.052), (0.153, 0.116, -0.24, 0.012)], 14, 3, ref=(0, 1, 0), flat=0.84), foot)
         put("leather", lathe([(0.084, 0.08), (0.086, 0.14), (0.096, 0.2)], 14, center=(0.127, 0, 0.012)))
         put("leather_light", torus((0.126, 0.2, 0.006), 0.102, 0.102, 0.02, 14, 8, h=0.026))
         sole = [(0.132 + 0.1 * math.cos(a) - 0.018 * math.sin(a), 0, -0.06 + 0.178 * math.copysign(abs(math.sin(a)) ** 0.8, math.sin(a)))
                 for a in (2 * math.pi * i / 18 for i in range(18))]
-        put("sole", rings([[V(x, y, z) for x, _, z in sole] for y in (0.0, 0.034)]))
+        put("sole", rings([[V(x, y, z) for x, _, z in sole] for y in (0.0, 0.034)]), foot)
 
     # Coat: round belly, flared hem, belt with a gear buckle, pouch, buttons under the beard
     sz = 0.86
-    torso.add("coat", lathe([(0.255, 0.335), (0.285, 0.325), (0.29, 0.36), (0.272, 0.46), (0.284, 0.53), (0.29, 0.6), (0.278, 0.69), (0.25, 0.78),
+    coat = Node("Coat", (0, 0.45, 0), torso)
+    coat.add("coat", lathe([(0.255, 0.335), (0.285, 0.325), (0.29, 0.36), (0.272, 0.46), (0.284, 0.53), (0.29, 0.6), (0.278, 0.69), (0.25, 0.78),
                              (0.21, 0.87), (0.15, 0.94), (0.08, 0.975)], 24, sz))
-    torso.add("coat_dark", torus((0, 0.345, 0), 0.283, 0.283 * sz, 0.014, 24, 8, h=0.026))
-    torso.add("leather", torus((0, 0.485, 0), 0.274, 0.274 * sz, 0.017, 24, 8, h=0.036))
-    torso.add("brass", extrude(gear_outline(0.062, 0.047, 8), 0.024, (0, 0.485, -0.257), (-1, 0, 0), (0, 1, 0)))
-    torso.add("leather", extrude(disc_outline(0.02), 0.012, (0, 0.485, -0.27), (-1, 0, 0), (0, 1, 0)))
-    torso.add("leather_light", rounded_box((-0.2, 0.43, -0.195), (0.115, 0.115, 0.075)))
-    torso.add("leather", rounded_box((-0.2, 0.463, -0.2), (0.125, 0.06, 0.082)))
-    torso.add("brass", ellipsoid((-0.2, 0.44, -0.243), (0.011, 0.011, 0.008), 8, 5))
+    coat.add("coat_dark", torus((0, 0.345, 0), 0.283, 0.283 * sz, 0.014, 24, 8, h=0.026))
+    coat.add("leather", torus((0, 0.485, 0), 0.274, 0.274 * sz, 0.017, 24, 8, h=0.036))
+    coat.add("brass", extrude(gear_outline(0.062, 0.047, 8), 0.024, (0, 0.485, -0.257), (-1, 0, 0), (0, 1, 0)))
+    coat.add("leather", extrude(disc_outline(0.02), 0.012, (0, 0.485, -0.27), (-1, 0, 0), (0, 1, 0)))
+    coat.add("leather_light", rounded_box((-0.2, 0.43, -0.195), (0.115, 0.115, 0.075)))
+    coat.add("leather", rounded_box((-0.2, 0.463, -0.2), (0.125, 0.06, 0.082)))
+    coat.add("brass", ellipsoid((-0.2, 0.44, -0.243), (0.011, 0.011, 0.008), 8, 5))
 
     # Arms straight down, both hands closed round a bar along Y (the handle of the game's tools)
     for s, side in ((-1, "L"), (1, "R")):
@@ -267,25 +271,27 @@ def build():
         fore.add("coat", down([(0.71, 0.03), (0.69, 0.056), (0.655, 0.07), (0.6, 0.071), (0.545, 0.076)]))
         fore.add("coat_dark", down([(0.565, 0.079), (0.545, 0.086), (0.52, 0.083)]))
         fore.add("leather_light", down([(0.54, 0.045), (0.5, 0.043), (0.48, 0.036)]))
-        fist(hand, wr, (0, -1, 0), (s, 0, 0.35), curl=0.031)
+        fist(Node("Glove_" + side, wr, hand), wr, (0, -1, 0), (s, 0, 0.35), curl=0.031)
 
     # Head
     head.add("skin", ellipsoid((0, 1.105, 0), (0.195, 0.2, 0.185), 20, 12), lathe([(0.09, 0.9), (0.09, 1.0)], 12))
-    head.add("nose", ellipsoid((0, 1.108, -0.212), (0.062, 0.054, 0.056), 14, 9))
+    Node("Nose", (0, 1.108, -0.172), head).add("nose", ellipsoid((0, 1.108, -0.212), (0.062, 0.054, 0.056), 14, 9))
+    moustache, hair = Node("Moustache", (0, 1.06, -0.21), head), Node("Hair", (0, 1.1, 0.03), head)
     for s in (-1, 1):
-        flip = (lambda x: x) if s > 0 else mirrored
-        head.add("skin", flip(tube([(0.165, 1.1, 0.0, 0.035), (0.21, 1.115, 0.012, 0.05), (0.262, 1.15, 0.03, 0.032), (0.3, 1.185, 0.045, 0.004)], 10, 3, flat=0.45)))
-        head.add("nose", flip(tube([(0.2, 1.112, -0.012, 0.018), (0.225, 1.125, -0.006, 0.026), (0.262, 1.153, 0.012, 0.008)], 8, 2, flat=0.4)))
+        flip, side = ((lambda x: x), "R") if s > 0 else (mirrored, "L")
+        ear, eye, brow = Node("Ear_" + side, (s * 0.17, 1.1, 0), head), Node("Eye_" + side, (s * 0.07, 1.152, -0.165), head), Node("Brow_" + side, (s * 0.07, 1.19, -0.15), head)
+        ear.add("skin", flip(tube([(0.165, 1.1, 0.0, 0.035), (0.21, 1.115, 0.012, 0.05), (0.262, 1.15, 0.03, 0.032), (0.3, 1.185, 0.045, 0.004)], 10, 3, flat=0.45)))
+        ear.add("nose", flip(tube([(0.2, 1.112, -0.012, 0.018), (0.225, 1.125, -0.006, 0.026), (0.262, 1.153, 0.012, 0.008)], 8, 2, flat=0.4)))
         head.add("nose", ellipsoid((s * 0.112, 1.092, -0.124), (0.05, 0.034, 0.03), 16, 9))
-        head.add("eye", ellipsoid((s * 0.07, 1.152, -0.168), (0.0195, 0.025, 0.014), 12, 8))
-        head.add("white", ellipsoid((s * 0.07 - 0.007, 1.162, -0.181), (0.006, 0.007, 0.004), 8, 5))
-        head.add("beard", flip(tube([(0.026, 1.183, -0.188, 0.006), (0.055, 1.196, -0.186, 0.017), (0.095, 1.198, -0.17, 0.017), (0.135, 1.178, -0.142, 0.004)], 8, 3)))
+        eye.add("eye", ellipsoid((s * 0.07, 1.152, -0.168), (0.0195, 0.025, 0.014), 12, 8))
+        eye.add("white", ellipsoid((s * 0.07 - 0.007, 1.162, -0.181), (0.006, 0.007, 0.004), 8, 5))
+        brow.add("beard", flip(tube([(0.026, 1.183, -0.174, 0.006), (0.055, 1.194, -0.166, 0.018), (0.095, 1.194, -0.146, 0.018), (0.135, 1.178, -0.118, 0.004)], 8, 3)))
         # Moustache, swept outwards with the ends up
-        head.add("beard", flip(tube([(0.0, 1.068, -0.222, 0.022), (0.045, 1.058, -0.238, 0.038), (0.105, 1.03, -0.222, 0.036), (0.165, 1.022, -0.185, 0.024),
+        moustache.add("beard", flip(tube([(0.0, 1.068, -0.222, 0.022), (0.045, 1.058, -0.238, 0.038), (0.105, 1.03, -0.222, 0.036), (0.165, 1.022, -0.185, 0.024),
                                      (0.212, 1.05, -0.155, 0.004)], 10, 4)))
         # Sideburns and hair at the back
-        head.add("beard", flip(tube([(0.17, 1.215, -0.045, 0.03), (0.182, 1.14, -0.05, 0.036), (0.175, 1.05, -0.06, 0.05), (0.13, 0.98, -0.07, 0.05)], 10, 3)))
-    head.add("beard", ellipsoid((0, 1.1, 0.03), (0.206, 0.19, 0.182), 20, 12))
+        hair.add("beard", flip(tube([(0.17, 1.215, -0.045, 0.03), (0.182, 1.14, -0.05, 0.036), (0.175, 1.05, -0.06, 0.05), (0.13, 0.98, -0.07, 0.05)], 10, 3)))
+    hair.add("beard", ellipsoid((0, 1.1, 0.03), (0.206, 0.19, 0.182), 20, 12))
 
     # Beard: grooved, comes to a point above the buckle. Rows: y, z, half width, half depth
     rows = spline([(1.075, -0.085, 0.13, 0.08), (1.04, -0.09, 0.188, 0.125), (0.97, -0.112, 0.208, 0.15), (0.88, -0.15, 0.2, 0.15), (0.79, -0.188, 0.168, 0.128),

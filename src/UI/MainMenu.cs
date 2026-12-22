@@ -7,7 +7,7 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// Start screen over the slowly orbiting demo world. Top level: Einzelspieler, Mehrspieler,
-/// Optionen, Beenden (update check and version in the footer). "Einzelspieler" opens a sub-page
+/// Held gestalten, Optionen, Mods, Beenden (update check and version in the footer). "Einzelspieler" opens a sub-page
 /// with Weiterspielen, Neue Welt and Zurück on the left and the list of saved worlds in the
 /// middle (0.13, <see cref="LoadWorldDialog"/>); "Mehrspieler" a sub-page with Server hinzufügen,
 /// Direkt verbinden and Zurück and the server list (<see cref="MultiplayerDialog"/>), both
@@ -26,6 +26,8 @@ public partial class MainMenu : Control
     public event Action UpdateRequested;
     /// <summary>0.18: button "Mods" (mod manager, UI/ModManagerWindow.cs).</summary>
     public event Action ModsRequested;
+    /// <summary>Button "Held gestalten" (UI/SkinEditor.cs).</summary>
+    public event Action SkinRequested;
 
     readonly Control _top;
     readonly Control _single;
@@ -91,6 +93,7 @@ public partial class MainMenu : Control
         _top = top;
         _singlePlayer = MenuButton(top, "Einzelspieler", ShowSinglePlayer);
         MenuButton(top, "Mehrspieler", ShowMultiplayer);
+        MenuButton(top, "Held gestalten", () => SkinRequested?.Invoke());
         MenuButton(top, "Optionen", RaiseOptions);
         MenuButton(top, "Mods", () => ModsRequested?.Invoke()); // 0.18
         MenuButton(top, "Beenden", () => QuitRequested?.Invoke());
@@ -151,8 +154,8 @@ public partial class MainMenu : Control
     void RaiseUpdate() => UpdateRequested?.Invoke();
 
     const float ButtonHeight = 52, Gap = 12, CaptionHeight = 26;
-    /// <summary>Height of the tallest page: five buttons (0.18: "Mods" on the top page; caption + three buttons are less).</summary>
-    const float PageHeight = 5 * ButtonHeight + 4 * Gap;
+    /// <summary>Height of the tallest page: six buttons (the top page; caption + three buttons are less).</summary>
+    const float PageHeight = 6 * ButtonHeight + 5 * Gap;
 
     static VBoxContainer PageBox(Control pages)
     {

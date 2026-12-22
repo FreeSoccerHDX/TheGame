@@ -132,6 +132,8 @@ public sealed class GameSettings
 
     /// <summary>Name shown to other players (1–24 characters, see <see cref="CleanPlayerName"/>).</summary>
     public string PlayerName { get; set; } = DefaultPlayerName;
+    /// <summary>Look of the hero from the skin editor (Net.HeroSkin code); null = the usual gnome. Other players see it too.</summary>
+    public string Skin { get; set; }
     /// <summary>Stable id of this installation's player (GUID "N" format); created on first start.</summary>
     public string PlayerId { get; set; } = "";
     /// <summary>Saved servers of the "Mehrspieler" list, in list order (at most <see cref="MaxServers"/>).</summary>
@@ -414,6 +416,7 @@ public sealed class GameSettings
 
         PlayerName = CleanPlayerName(PlayerName);
         if (PlayerName.Length == 0) PlayerName = DefaultPlayerName;
+        Skin = Net.HeroSkin.Clean(Skin);
         // Keep a valid id in any GUID spelling (normalised to "N"); anything else gets a new one.
         PlayerId = Guid.TryParse(PlayerId?.Trim(), out var id) && id != Guid.Empty ? id.ToString("N") : Guid.NewGuid().ToString("N");
         LastJoinAddress = (LastJoinAddress ?? "").Trim();

@@ -70,8 +70,10 @@ ENet (`ENetMultiplayerPeer`) mit `SceneMultiplayer.SendBytes`, Nachrichten als J
 Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverlässig
 (Bewegung). Ablauf:
 
-1. Client → `Hello(ProtocolVersion, GameVersion, PlayerId, Key, Name, Password)` (0.43: `Key` = geheimer Schlüssel
-   des Spielers für diesen Server, siehe „Spieler-Identität“)
+1. Client → `Hello(ProtocolVersion, GameVersion, PlayerId, Key, Name, Password, Skin)` (0.43: `Key` = geheimer Schlüssel
+   des Spielers für diesen Server, siehe „Spieler-Identität“; `Skin` = Aussehen als kurzer Text, `Net/HeroSkin.cs`. Der
+   Server begrenzt jeden Wert und gibt ihn in `PlayerInfo.Skin` weiter. Beide Felder sind optional: Protokoll 34 bleibt,
+   ältere Versionen zeigen den gewöhnlichen Gnom)
 2. Server → `Welcome(NetId, Welt: Name/Seed/Größe, WorldSnapshot, eigener PlayerState mit
    Position und Inventar, Spielerliste)` oder `Reject(Grund)` (Version, voll, Name doppelt …)
 3. Danach: `PlayerJoined/PlayerLeft`, `Moves` (Sammelpaket mit Serverzeit), `Correction`,

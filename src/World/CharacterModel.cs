@@ -11,6 +11,7 @@ namespace Gnomeworks.World;
 /// from primitives. Faces -Z; the origin lies between the feet. Every material has the x-ray pass, so the
 /// figure stays visible behind trees and hills. The hat takes the player colour
 /// (<see cref="SetColorIndex"/>); used for the local player and for other players' figures.
+/// The look the player chose (sizes, colours, costumes) is in CharacterModelSkin.cs.
 /// </summary>
 public partial class CharacterModel : Node3D
 {
@@ -43,6 +44,7 @@ public partial class CharacterModel : Node3D
     readonly Node3D[] _leg = new Node3D[2], _knee = new Node3D[2], _arm = new Node3D[2], _elbow = new Node3D[2];
     readonly Dictionary<Color, StandardMaterial3D> _materials = new();
     readonly Dictionary<string, StandardMaterial3D> _modelMaterials = new();
+    readonly Mesh[] _bootShaft = new Mesh[2]; // the shin node itself carries the boot's shaft (hidden by other feet)
     ShaderMaterial _xray;
     float _phase, _time, _move, _run, _swim, _air;
 
@@ -91,14 +93,16 @@ public partial class CharacterModel : Node3D
             string side = i == 0 ? "_L" : "_R"; // left = -X (the figure faces -Z)
             _leg[i] = Joint("Leg" + side);
             _knee[i] = Joint("Shin" + side);
+            _bootShaft[i] = ((MeshInstance3D)_knee[i]).Mesh;
             _arm[i] = Joint("Arm" + side);
             _elbow[i] = Joint("Forearm" + side);
         }
         _hand = Joint("Hand_R");
         _hand.Rotation = new Vector3(RestWrist, 0f, 0f);
         _handL = Joint("Hand_L"); // 0.42: the bow is held in the left hand (CharacterModelBow.cs)
+        SetupSkin(figure);
         ApplyTool();
-        ApplyColors();
+        ApplySkin(); // sizes, parts and colours (CharacterModelSkin.cs)
     }
 
     // ---------------------------------------------------------------- player colour
@@ -134,7 +138,7 @@ public partial class CharacterModel : Node3D
     void ApplyColors()
     {
         if (_xray == null) return;
-        if (_modelMaterials.TryGetValue("hat", out var hat)) hat.AlbedoColor = TunicColor(_colorIndex);
+        if (_modelColors.Count > 0) ApplySkinColors(); // the hat in the player colour unless the skin has its own
         // Nil removes the override: the shader's own default colour applies again.
         _xray.SetShaderParameter(SilhouetteParam, _silhouette is { } c ? c : new Variant());
     }
@@ -316,11 +320,12 @@ public partial class CharacterModel : Node3D
     }
 
     /// <summary>This figure's own copy of a material of the glb (by its name), with the x-ray pass.</summary>
-    StandardMaterial3D ModelMaterial(StandardMaterial3D source)
+    StandardMaterial3D ModelMaterial(StandardMaterial3D source, string name = null)
     {
-        if (_modelMaterials.TryGetValue(source.ResourceName, out var mat)) return mat;
+        name ??= source.ResourceName;
+        if (_modelMaterials.TryGetValue(name, out var mat)) return mat;
         mat = WithXray((StandardMaterial3D)source.Duplicate());
-        _modelMaterials[source.ResourceName] = mat;
+        _modelMaterials[name] = mat;
         return mat;
     }
 
@@ -444,7 +449,7 @@ public partial class CharacterModel : Node3D
                 elbow = elbow.Lerp(airElbow, a);
             }
 
-            arm.Z += side * BellySpread * (1f - w);
+            arm.Z += side * _bellySpread * (1f - w);
             if (i == (_toolClass == "bow" ? 0 : 1)) elbow.X += CarryElbow * carry;
             _leg[i].Rotation = leg;
             _knee[i].Rotation = knee;
@@ -470,10 +475,11 @@ public partial class CharacterModel : Node3D
         _body.Rotation = new Vector3(-0.6f * _swim, 0f, 0f);
         _torso.Rotation = torso;
         _head.Rotation = head;
-        _beard.Rotation = new Vector3(-0.8f * head.X, 0f, 0f); // hangs down whichever way he looks
+        _beard.Rotation = new Vector3(_beardLean - 0.8f * head.X, 0f, 0f); // hangs down whichever way he looks
         _hand.Rotation = new Vector3(wrist, 0f, 0f);
         if (_activeTool != null) _activeTool.Visible = _swim < 0.5f; // stowed while swimming
         if (_bow != null && _activeTool == _bow) AnimateBow(w); // 0.42 (CharacterModelBow.cs)
+        AnimateSkin(dt); // propeller, wings, cape, tail
     }
 
     // ---------------------------------------------------------------- work swing

@@ -114,6 +114,7 @@ public partial class PlayerCharacter : Node3D
     {
         _model = new CharacterModel { Name = "Model" };
         _model.SetColorIndex(_colorIndex);
+        _model.SetSkin(Net.HeroSkin.Parse(Core.GameSettings.Current.Skin)); // the look from the skin editor
         AddChild(_model);
         _marker = CreateMarker();
         AddChild(_marker);

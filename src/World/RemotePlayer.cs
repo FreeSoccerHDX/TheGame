@@ -61,6 +61,7 @@ public partial class RemotePlayer : Node3D
         Visible = false; // until the first state
         _model = new CharacterModel { Name = "Model" };
         AddChild(_model);
+        if (Info?.Skin != null) GD.Print($"[net] figure of '{Info.Name}' wears {Info.Skin}");
         _tag = new Label3D
         {
             Name = "NameTag",
@@ -94,6 +95,8 @@ public partial class RemotePlayer : Node3D
         if (_model == null || Info == null) return;
         int index = Info.ColorIndex;
         _model.SetColorIndex(index);
+        _model.SetSkin(HeroSkin.Parse(Info.Skin));
+        _tag.Position = new Vector3(0f, Mathf.Max(TagHeight, _model.TopHeight + 0.12f), 0f); // above tall hats
         var c = CharacterModel.TunicColor(index);
         // Silhouette behind trees and hills in the player's colour (lightened, so dark colours still show).
         _model.SetSilhouetteColor(c.Lerp(Colors.White, 0.35f) with { A = 0.6f });

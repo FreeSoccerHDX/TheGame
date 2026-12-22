@@ -38,6 +38,7 @@ public static class Program
         Perf40Tests.Register(Add); // 0.40: merging piles, remembered placement checks
         Perf47Tests.Register(Add); // 0.47: dense city – same results, CPU and allocations per tick
         NetTests.Register(Add);
+        SkinTests.Register(Add); // looks of the hero
         AuthorityTests.Register(Add);
         RemoteMotionTests.Register(Add);
         CraftingTests.Register(Add);
