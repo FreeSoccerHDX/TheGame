@@ -352,6 +352,15 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Welten:** `schemaVersion` 2; ein dedizierter Server mit älterer Welt endet mit Code 3, ohne etwas zu schreiben.
 * **Tests:** `mp_test.ps1 -Only oremap45,handcart45,leader45,housing45,brickworks45,castle45`.
 
+## 0.47 – Protokoll 34
+Keine neuen Nachrichtentypen; Welten aus 0.46 laden (fehlende Felder bekommen Standardwerte).
+- `PlayerTeam.Ai` (`AiVillage`, in `TeamsEvent`, Snapshot und `teams.json`): Zustand eines KI-Dorfs, darin `Relations` und `Dip` (Angebote, Angriff, Trupp).
+- `WorldConfig.AiVillages`: Schwierigkeit 0/1/2; fehlt das Feld (auch auf neuen Serverwelten), gilt Mittel.
+- `DiplomacyCommand`: `ai-trade` (Team, Name = „Ware>Ware“), `ai-gift` (Team, Player = Anzahl, Name = Ware). Nur mit `--debug-commands`: `debug-ai-expire`, `debug-ai-think`, `debug-ai-difficulty`, `debug-ai-relation`, `debug-ai-troops`, `debug-ai-attack`.
+- `DebugInterestCommand`: `widecam-land`, `widecam-sees`, `widecam-remove` (nur Tests). Die freie Kamera nutzt den Kamerapunkt aus 0.37.
+- Kämpfe mit einem KI-Dorf brauchen Krieg, aber nicht den PvP-Schalter des Servers.
+- Testschlüssel in `tools/mp_test.ps1`: `widecam`, `ai47`, `ai47rel`.
+
 ## 0.46 – Protokoll 33
 
 * **Fabrik:** `BuildingSettingsCommand.Product` (Gegenstands-Id der Serie) und `Building.Product`; Leuchtspulen lehnt der Server vor der Elektrozeit ab.

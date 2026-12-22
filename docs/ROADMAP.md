@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.46.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.47.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -314,6 +314,12 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Drohnen:** Drohnenhafen (4/6/8 Drohnen, 60/80/100 m) trägt, baut und repariert, Häfen geben Ware weiter; Arbeiterstufe 5 „Vernetzt“.
 - **Militär:** Kanonenturm, Teslaturm, Kampfdrohne; Überfälle mit Panzerbanditen und Räuberdrohnen.
 - **Endziel:** die Weltenuhr in fünf Abschnitten mit Feier, Statistik und dauerhaftem Bonus.
+
+**0.47 – Große Städte.** Letztes Update des Plans 0.43–0.47, Protokoll 34, Welten aus 0.46 laden weiter (Weltformat 3).
+- **Freie Kamera:** Forschung „Vogelschau“ (Gildenzeit): Die Kamera fliegt über das ganze eigene Gebiet (150 m um jedes eigene Gebäude), die Welt lädt um die Kamera.
+- **Darstellung:** Grafikstufen Niedrig/Mittel/Hoch/Ultra, vereinfachte Gnome bis 400 m (im Mehrspieler für Gäste weiter 190 m), kleine Gebäudeteile nur in der Nähe, Benchmark `--bench-city`.
+- **Simulation:** Raumindex für die Zielsuche, rund 85 % weniger Speicherzuteilung je Tick. Kein eigener Thread: zu viele Stellen lesen den Zustand der Autorität direkt.
+- **KI-Dorf:** Verlassene Clans werden nach der Ruhezeit zu KI-Dörfern (Mitläufer; Leicht/Mittel/Schwer bei „Neue Welt“); Beziehung, Handel, Geschenke, Bündnisse, angekündigte Angriffe, Hilfe für Verbündete.
 
 ## Reihenfolge der nächsten Schritte
 
