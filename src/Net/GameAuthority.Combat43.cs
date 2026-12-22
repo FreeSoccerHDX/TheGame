@@ -62,7 +62,7 @@ public sealed partial class GameAuthority
     void ListWarTroops()
     {
         _warTroopScratch.Clear();
-        if (!PvpEnabled) return;
+        if (!PvpEnabled && !_aiWar47) return; // 0.47: AI villages at war (GameAuthority.AiRelations47.cs)
         foreach (var u in Units.All)
             if (u.Team > 0 && MilitaryRules.IsSoldier(u) && u.Activity != UnitActivity.Inside) _warTroopScratch.Add(u);
     }
@@ -73,7 +73,7 @@ public sealed partial class GameAuthority
         _towerFoes.Clear();
         _towerFoes.AddRange(_hostileScratch);
         foreach (var u in _warTroopScratch)
-            if (u.Team != team && Units.Get(u.Id) == u && StanceOf(team, u.Team) == DiplomacyStance.War) _towerFoes.Add(u);
+            if (u.Team != team && Units.Get(u.Id) == u && StanceOf(team, u.Team) == DiplomacyStance.War && PvpWith47(team, u.Team)) _towerFoes.Add(u);
         return _towerFoes;
     }
 
@@ -90,9 +90,9 @@ public sealed partial class GameAuthority
     bool IsHeroTarget(Unit u, int netId, out Player p)
     {
         p = null;
-        if (!PvpEnabled || !_players.TryGetValue(netId, out p)) return false;
+        if (!_players.TryGetValue(netId, out p)) return false;
         int team = TeamOf(netId);
-        if (team == u.Team || team <= 0 || StanceOf(u.Team, team) != DiplomacyStance.War) return false;
+        if (team == u.Team || team <= 0 || StanceOf(u.Team, team) != DiplomacyStance.War || !PvpWith47(u.Team, team)) return false; // 0.47
         return !p.Swimming && p.Vitals.Health > 0 && !HeroIsDown(netId) && !HeroProtected(netId);
     }
 
@@ -102,7 +102,7 @@ public sealed partial class GameAuthority
     /// </summary>
     bool WarHeroStep(Unit u, UnitBrain b, TroopState s, TroopDef def, bool holding, double postX, double postZ, double notice, double keep, double dt)
     {
-        if (notice <= 0 || !PvpEnabled)
+        if (notice <= 0 || (!PvpEnabled && !_aiWar47))
         {
             _troopHero.Remove(u.Id);
             return false;

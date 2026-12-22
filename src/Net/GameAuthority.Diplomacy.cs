@@ -559,7 +559,7 @@ public sealed partial class GameAuthority
     void HeroHitPlayerUnit(int netId, Player p, Unit u)
     {
         int mine = TeamOf(netId);
-        string problem = DiplomacyRules.DamageProblem(PvpEnabled, StanceOf(mine, u.Team), mine, u.Team);
+        string problem = DiplomacyRules.DamageProblem(PvpWith47(mine, u.Team), StanceOf(mine, u.Team), mine, u.Team); // 0.47: AI villages need no PvP
         if (problem != null) { DiplomacyRefuse(netId, problem, $"hit on unit #{u.Id} of team {u.Team}"); return; }
         if (p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId)) return;
         var w = CombatRules.HeroWeapon(p.Inventory);
@@ -584,7 +584,7 @@ public sealed partial class GameAuthority
         var b = Buildings?.Get(id);
         if (b == null) return;
         int mine = TeamOf(netId), owner = VillageRules.TeamOf(b);
-        string problem = DiplomacyRules.DamageProblem(PvpEnabled, StanceOf(mine, owner), mine, owner);
+        string problem = DiplomacyRules.DamageProblem(PvpWith47(mine, owner), StanceOf(mine, owner), mine, owner); // 0.47
         if (problem != null) { DiplomacyRefuse(netId, problem, $"hit on building #{b.Id} of team {owner}"); return; }
         if (p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId)) return;
         var w = CombatRules.HeroWeapon(p.Inventory);
@@ -596,6 +596,7 @@ public sealed partial class GameAuthority
         float dmg = HeroDamage(netId, w.Damage);
         if (HeroRanged(w)) LaunchAtBuilding(b, ProjectileRules.FlightSeconds(Dist(p.X, p.Z, b.GetFootprint().CenterX, b.GetFootprint().CenterZ)), hit => HurtBuilding(hit, dmg, 0)); // 0.36
         else HurtBuilding(b, dmg, 0);
+        AiBuildingHit47(owner, mine); // 0.47: "Plünderung" lowers the relation of an AI village
         DiplomacyChanged?.Invoke($"#{netId} hit building #{b.Id} of team {owner} (war)");
     }
 

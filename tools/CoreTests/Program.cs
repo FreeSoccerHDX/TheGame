@@ -119,6 +119,7 @@ public static class Program
         ClanTests.Register(Add); // 0.30: clans - members control everything like the leader, invitations, requests, ranks
         Clan43Tests.Register(Add); // 0.43: start stock only for the first clan, founding wait, resting abandoned clans
         AiVillage47Tests.Register(Add); // 0.47: AI villages from abandoned clans (package D)
+        AiRelations47Tests.Register(Add); // 0.47: AI villages trade, ally, attack, defend (package E)
         Join42Tests.Register(Add); // 0.42: server data folder, clan colours
         Guard43Tests.Register(Add); // 0.43: server hardening (packet and spam limits, password lockout, update checksums, atomic restore)
         Ident43Tests.Register(Add); // 0.43: player identity by a secret key per server

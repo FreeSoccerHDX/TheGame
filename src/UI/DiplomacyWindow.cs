@@ -167,7 +167,8 @@ public partial class DiplomacyWindow : Control
         if (_carriedTimer <= 0) // 0.31: what the hero has with him changes when he picks up items or workers walk by
         {
             _carriedTimer = 0.5;
-            string key = string.Join(",", Carried().Select(kv => $"{kv.Key}={kv.Value.Hero}+{kv.Value.Workers}"));
+            string key = string.Join(",", Carried().Select(kv => $"{kv.Key}={kv.Value.Hero}+{kv.Value.Workers}"))
+                         + string.Concat(_teams?.Teams.Where(x => x.Ai != null).Select(x => NearVillage47(x.Id) ? "n" : "f") ?? Enumerable.Empty<string>()); // 0.47: trading reach
             if (key != _carriedKey)
             {
                 _carriedKey = key;
@@ -305,6 +306,7 @@ public partial class DiplomacyWindow : Control
             row.AddChild(Text($"{_teams.NameOf(t)}{who}", 16, UiTheme.Text, bold: true));
             row.AddChild(Text(DiplomacyRules.StanceText(stance), 15, StanceColor(stance)));
             if (team?.Ai != null) Line(AiVillageRules.Details(team.Ai), UiTheme.TextDim, 14); // 0.47
+            if (team?.Ai != null) AiRows47(t, team, mine); // 0.47 package E: relation, trade, gifts (DiplomacyWindow.AiVillage47.cs)
             bool theyPropose = rel?.ProposedBy == t && rel.Proposal != null;
             bool iPropose = rel?.ProposedBy == mine && rel.Proposal != null;
             var acts = Row();

@@ -50,6 +50,7 @@ public sealed partial class GameAuthority
         if (AiVillageOf(team) is not { } v || team == other) return;
         v.Relations ??= new Dictionary<int, int>();
         v.Relations[other] = Math.Clamp(value, -100, 100);
+        _aiRelRest47.Remove((team, other)); // package E: a set value has no fractions left
         PublishTeams(null);
     }
 
@@ -81,6 +82,7 @@ public sealed partial class GameAuthority
     void TickAiVillages47(double dt)
     {
         if (!AiVillagesEnabled || Teams == null || Teams.Teams.Count == 0) return;
+        TickAiRelations47(dt); // package E (GameAuthority.AiRelations47.cs)
         _aiTakeoverClock += dt;
         if (_aiTakeoverClock >= AiVillageRules.TakeoverInterval)
         {
@@ -173,6 +175,7 @@ public sealed partial class GameAuthority
             }
             if (acts > 0) AiRefreshStats(team, v, centre);
         }
+        AiRelationsThink47(team, v, centre, span); // package E: neighbours, trade, war, help
         if (AiVillageRules.Summary(v) + AiVillageRules.Details(v) != before) PublishTeams(null);
     }
 
@@ -569,6 +572,7 @@ public sealed partial class GameAuthority
     /// <summary>DiplomacyCommand "debug-ai-expire" (Team: the rest of that clan is over now) / "debug-ai-think" (Team, 0 = all).</summary>
     bool AiDebug47(int netId, DiplomacyCommand d)
     {
+        if (AiRelationDebug47(netId, d) || AiRelationOp47(netId, d)) return true; // package E (GameAuthority.AiRelations47.cs)
         if (d.Op != "debug-ai-expire" && d.Op != "debug-ai-think" && d.Op != "debug-ai-difficulty") return false;
         if (!AllowDebugCommands) return true;
         switch (d.Op)
