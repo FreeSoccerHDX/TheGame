@@ -429,10 +429,11 @@ public partial class Main
             (int X, int Z)? s2 = null;
             foreach (var (dx, dz) in new[] { (-4, -6), (5, -2), (-6, 5), (6, 6) })
             {
+                // 0.47 (r47c): FreeCell also gives a cell the hero stands in himself, PlaceAt refuses it: then the next one.
                 s2 = FreeCell(lagerDef, (int)Math.Floor(p.WorldX) + dx, (int)Math.Floor(p.WorldZ) + dz);
-                if (s2 != null) break;
+                if (s2 is { } cell2 && menu.PlaceAt(cell2.X, cell2.Z) == null) break;
+                s2 = null;
             }
-            if (s2 is { } a2) menu.PlaceAt(a2.X, a2.Z);
             ulong t0 = SimMsec();
             await WaitFor(() => !InGame || Found(lagerDef, s2) != null, 5);
             menu.Close();
@@ -440,7 +441,8 @@ public partial class Main
             bool dispatched = site2 != null && await WaitFor(() => !InGame || _session.Units.All.Any(u => u.Order == UnitOrder.Build && u.Target == site2.Id), 2.5);
             double secs = (SimMsec() - t0) / 1000.0;
             okWorkers = idle.Count > 0 && dispatched;
-            workers = Inv($"site #{site2?.Id} {idle.Count} idle workers near, building after {secs:0.0} s {dispatched}");
+            string why = site2 == null ? $" (spot {s2}: {menu.CheckPlacement(lagerDef, (int)Math.Floor(p.WorldX) + 6, (int)Math.Floor(p.WorldZ), 0)}; last notice '{notices.LastOrDefault()}')" : "";
+            workers = Inv($"site #{site2?.Id}{why} {idle.Count} idle workers near, building after {secs:0.0} s {dispatched}");
             _session.Actions.Send(new JobPriorityCommand("build", 0));
             if (site2 != null) await WaitFor(() => !InGame || _session.Buildings.Get(site2.Id)?.Construction == null, 30);
         }

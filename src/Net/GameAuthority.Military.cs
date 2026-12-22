@@ -349,6 +349,11 @@ public sealed partial class GameAuthority
         int team = TeamOf(netId);
         switch (d.Op)
         {
+            case "daytime": // 0.47: outside 07:00–12:00 it becomes 08:00 (steps with workers must not run into the night)
+                if (Clock.HourOfDay is >= 7 and < 12) return;
+                Clock.SetHourOfDay(8);
+                BroadcastClock();
+                return;
             case "spawn":
             {
                 if (!double.IsFinite(d.X) || !double.IsFinite(d.Z) || MilitaryRules.Get(d.Kind) == null) return;

@@ -217,6 +217,24 @@ public partial class Main
         return _world.Rig.Camera.UnprojectPosition(new Vector3((float)(f.CenterX - _world.OriginX), ground + up, (float)(f.CenterZ - _world.OriginZ)));
     }
 
+    /// <summary>0.47: the nearest free cell (<see cref="FreeCell"/>) in rings of 2 m around (x, z), from 4 m on; null = none within <paramref name="max"/>.</summary>
+    (int X, int Z)? FreeCellAround(BuildingDef def, int x, int z, int max)
+    {
+        for (int r = 4; r <= max; r += 2)
+        for (int dx = -r; dx <= r; dx += 2)
+        for (int dz = -r; dz <= r; dz += 2)
+            if (Math.Max(Math.Abs(dx), Math.Abs(dz)) == r && FreeCell(def, x + dx, z + dz) is { } free) return free;
+        return null;
+    }
+
+    /// <summary>0.47 (MP tests): what these units do as this client sees them, for a step that failed.</summary>
+    void PrintUnits47(string step, params long[] ids)
+    {
+        foreach (long id in ids)
+            if (_session?.Units.Get(id) is { } u)
+                GD.Print(Inv($"[mp] {step}-unit #{id} {u.Order} target={u.Target} {_session.Buildings.Get(u.Target)?.Def ?? "-"} at ({u.X:0.0}, {u.Z:0.0}) {u.Activity} auto={u.Auto} fetching={u.Fetching} carry={u.Carry ?? "-"} wait='{u.WaitReason}'"));
+    }
+
     /// <summary>The nearest origin cell around (x, z) (rings up to 4 m) the build menu's local check allows, or null.</summary>
     (int X, int Z)? FreeCell(BuildingDef def, int x, int z, int rotation = 0)
     {

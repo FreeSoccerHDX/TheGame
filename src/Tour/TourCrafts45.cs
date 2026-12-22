@@ -287,12 +287,14 @@ public partial class Main
             var def = BuildingDatabase.Get(CraftRules45.Brickworks);
             async Task<Building> Put(string defId, int x, int z)
             {
-                if (Spot38(BuildingDatabase.Get(defId), x, z) is not { } s) return null;
+                // 0.47 (r47c): with room around: right at the front of another storehouse it shut the workers off from their hammer.
+                if (Spot38(BuildingDatabase.Get(defId), x, z, 2, 3) is not { } s) return null;
                 _session.Actions.Send(new DebugTroopsCommand("building", defId, s.X, s.Z));
                 Building At() => _session.Buildings.All.FirstOrDefault(b => b.Def == defId && b.X == s.X && b.Z == s.Z);
                 await WaitFor(() => !InGame || At() != null, 8);
                 return At();
             }
+            _session.Actions.Send(new DebugTroopsCommand("daytime"));
             foreach (var job in new[] { "transport", "build", "wood", "stone", "food" }) _session.Actions.Send(new JobPriorityCommand(job, 0));
             _session.Actions.Send(new JobPriorityCommand("craft", JobRules.MaxPriority));
             var kiln = await Put(def.Id, (int)Math.Floor(p.WorldX) + 8, (int)Math.Floor(p.WorldZ) + 6);
@@ -329,6 +331,7 @@ public partial class Main
                 return !InGame || inside && hammer && _session.Village.Count(team, CraftRules45.Brick) > had;
             }, 400);
             if (!InGame) return;
+            if (!made || !hammer) PrintUnits47("brickworks45", _session.Units.All.Where(u => u.Order == UnitOrder.Work).Select(u => u.Id).ToArray());
             GD.Print(Invariant($"[mp] brickworks45: kiln #{id}: fuel order back {set}, burns inside {inside} with {burnt ?? "-"}, hammer in the hand {hammer}, bricks {had} -> {_session.Village.Count(team, CraftRules45.Brick)} ok={set && inside && hammer && burnt == SmeltRules.Sticks && made}"));
             _session.Actions.Send(new JobPriorityCommand("craft", 0));
         }

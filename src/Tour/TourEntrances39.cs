@@ -328,6 +328,7 @@ public partial class Main
                 await WaitFor(() => !InGame || Here() != null, 10);
                 return Here();
             }
+            _session.Actions.Send(new DebugTroopsCommand("daytime")); // 0.47 (r47c): under load this step began at 18:00 and the toolmaker went to bed
             var range = await Put(MilitaryRules.ArcheryRange, 5, -2);
             var store = await Put(VillageRules.Storehouse, -8, 4);
             var shop = await Put(ToolMakingRules.Toolmaker, -8, -6);
@@ -417,6 +418,7 @@ public partial class Main
                 return done;
             }, 240);
             if (!InGame) return;
+            if (!done) PrintUnits47("entrances39", maker, porter, cutter);
             GD.Print($"[mp] entrances39: turned Schießstand #{range.Id}: queued {queued}, archer trained {trained} at the gate {gate} ({where}); turned Werkzeugmacher #{shop.Id}: toolmaker #{maker}, carrier #{porter} fetched {fetched}, works inside {hidden}, brought {made ?? "-"} to the store {done}, shop door {doorOk}, store front {storeOk} ok={queued && trained && gate && fetched && hidden && done && doorOk && storeOk}");
         }
         catch (Exception e)

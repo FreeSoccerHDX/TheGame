@@ -309,13 +309,15 @@ public partial class Main
                 for (int turns = 0; turns < 8 && menu.BuildRotation != 0; turns++) menu.Rotate(); // FreeCell checks turn 0; a cliff mine of an earlier step leaves the menu turned
                 await Frames(2);
                 (int X, int Z)? spot = null;
-                foreach (var (dx, dz) in offsets)
+                int px = (int)Math.Floor(p.WorldX), pz = (int)Math.Floor(p.WorldZ);
+                // 0.47 (r47c): the server can refuse a spot that looks free here (a unit just walked onto it): then the next one.
+                var spots = offsets.Select(o => FreeCell(def, px + o.Item1, pz + o.Item2)).Append(FreeCellAround(def, px, pz, 16)).Where(o => o != null).Distinct().ToList();
+                foreach (var next in spots)
                 {
-                    spot = FreeCell(def, (int)Math.Floor(p.WorldX) + dx, (int)Math.Floor(p.WorldZ) + dz);
-                    if (spot != null) break;
+                    spot = next;
+                    if (menu.PlaceAt(next.Value.X, next.Value.Z) != null) continue; // e.g. the hero himself stands there
+                    if (await WaitFor(() => !InGame || FoundAt(def, next) != null, 5)) break;
                 }
-                if (spot is { } s) menu.PlaceAt(s.X, s.Z);
-                await WaitFor(() => !InGame || FoundAt(def, spot) != null, 5);
                 menu.Close();
                 return FoundAt(def, spot);
             }
