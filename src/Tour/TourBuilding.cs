@@ -173,7 +173,9 @@ public partial class Main
             {
                 var chestScreen = CellScreen(chestDef, chest.X, chest.Z, chest.Rotation, 0.4f);
                 p.AimOverride = chestScreen;
+                // 0.47 (r47a): under load the label can follow the aim a long frame later.
                 await Wait(0.25);
+                await WaitUntil(() => _hud.Interaction.HoverVisible, 3);
                 hover = $"{p.HoverTitle} | {p.HoverDetail}";
                 bool hoverShown = _hud.Interaction.HoverVisible;
                 await Shot(dir, "build_hover");

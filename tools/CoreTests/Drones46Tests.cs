@@ -465,21 +465,24 @@ public static class Drones46Tests
         for (int round = 0; round < 20; round++)
         {
             foreach (var m in mills) a.ExtractFrom(m, i => i == Wood, 30);
+            // 0.47 (r47a): CPU time of this process, not the wall clock: beside a full test run a tick can wait for a core.
+            var cpu0 = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
             for (int i = 0; i < 60; i++)
             {
                 var w = System.Diagnostics.Stopwatch.StartNew();
                 a.Tick(0.05);
                 double one = w.Elapsed.TotalMilliseconds;
                 if (round == 0) continue; // warm up
-                (ms, worst) = (ms + one, Math.Max(worst, one));
+                worst = Math.Max(worst, one);
                 ticks++;
             }
+            if (round > 0) ms += (System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - cpu0).TotalMilliseconds;
             most = Math.Max(most, a.DroneCounts().Flying);
         }
         var (ports, drones, _) = a.DroneCounts(Team);
         Console.WriteLine($"       drones46: {drones} drones in {ports} ports, up to {most} in the air: whole tick {ms / ticks:0.00} ms (worst {worst:0.0} ms)");
         Assert.True(drones == 200 && most > 150, $"{drones} drones, {most} in the air");
-        Assert.True(ms / ticks < 1.5, $"{ms / ticks:0.00} ms per tick");
+        Assert.True(ms / ticks < 1.5, $"{ms / ticks:0.00} ms CPU per tick");
     }
 
     static void Network()
