@@ -250,6 +250,7 @@ public sealed partial class GameAuthority
     bool HurtUnit(Unit u, float amount, long byUnit, int byNet, float pierce = 0f)
     {
         if (u == null || amount <= 0 || Units.Get(u.Id) != u) return false;
+        AiHurt47(u, byUnit, byNet); // 0.47: relations of AI villages (GameAuthority.AiRelations47.cs)
         if (pierce < HeavyPierce) amount = MilitaryRules.SiegeTaken(u, amount, IsRangedHit(byUnit, byNet)); // 0.46: not balls and flashes;  0.33: arrows glance off a ram, blades cut it (GameAuthority.Warbands.cs)
         amount = TroopDamageTaken(u, amount, byUnit, pierce); // 0.30: armour of soldiers (GameAuthority.Military.cs)
         var c = CombatOf(u);

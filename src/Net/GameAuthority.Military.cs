@@ -636,7 +636,7 @@ public sealed partial class GameAuthority
         if (u == null || t == null || t.Id == u.Id || Units.Get(t.Id) != t || t.Activity == UnitActivity.Inside) return false;
         if (!FlightRules.CanHit(u, t)) return false; // 0.46: blades do not reach a drone
         if (CombatRules.IsHostile(t)) return true;
-        return PvpEnabled && t.Team != u.Team && t.Team > 0 && StanceOf(u.Team, t.Team) == DiplomacyStance.War;
+        return t.Team != u.Team && t.Team > 0 && StanceOf(u.Team, t.Team) == DiplomacyStance.War && PvpWith47(u.Team, t.Team); // 0.47: AI villages need no PvP
     }
 
     void TroopStep(Unit u, UnitBrain b, double dt)
@@ -896,7 +896,7 @@ public sealed partial class GameAuthority
         {
             _troopTargetsTime = _militaryClock;
             foreach (var l in _troopTargets.Values) l.Clear();
-            bool pvp = PvpEnabled;
+            bool pvp = PvpEnabled || _aiWar47; // 0.47
             foreach (var b in SimList())
             {
                 var t = b.Unit;

@@ -140,7 +140,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'widecam' = @('widecam'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'heroattack44' = @('heroattack44')
-    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46'); 'drones46' = @('drones46'); 'ai47' = @('ai47') }
+    'ages44' = @('ages44'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46'); 'drones46' = @('drones46'); 'ai47' = @('ai47'); 'ai47rel' = @('ai47rel') }
 # 0.46: a key nobody knows ran nothing and still said "ALLES OK".
 $script:KnownKeys = @($script:GroupKeys.Values | ForEach-Object { $_ } | Select-Object -Unique)
 $script:BadKeys = @($script:OnlyKeys | Where-Object { $script:KnownKeys -notcontains $_ })
@@ -2607,6 +2607,48 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'ai47') {
         Add-Result 'ai47' 'server saves the AI village (entities/teams.json "ai")' ([bool]($ajson -match '"ai"\s*:\s*\{')) "$afile"
     }
     Test-Errors 'ai47' @('a47srv', 'a47a', 'a47b')
+}
+
+# ---------------------------------------------------------------- 0.47 AI villages, relations: ally gets help, enemy is attacked
+
+# Clara's abandoned clan becomes an AI village; her new clan is allied with it, Bruno founds a clan and declares war. Bandits at
+# Clara's town centre bring the village's soldiers; then the village announces an attack on Bruno and marches (src/Tour/TourAiRelations47.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'ai47rel') {
+    $rport = Get-FreeUdpPort
+    $rjoin = "127.0.0.1:$rport"
+    $setRS = Write-Settings 'a47rsrv' 'Server' 'f0000000000000000000000000004701'
+    $setR1 = Write-Settings 'a47r1' 'Clara' 'a0000000000000000000000000004701'
+    $setR2 = Write-Settings 'a47r2' 'Bruno' 'b0000000000000000000000000004701'
+    $rStop = Join-Path $RunDir 'ai47rel_stop.txt'
+    Start-Game 'a47rsrv' @('--server', '--world=Ai47RelTest', '--seed=47', '--size=4000', "--port=$rport", '--bind=127.0.0.1',
+        "--saves=$RunDir\a47rsrv_saves", "--settings=$setRS", "--stop-file=$rStop", '--quit-after=360', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    $rReady = Wait-Line 'a47rsrv' '^\[server\] ready' 90
+    Add-Result 'ai47rel' 'server for the 0.47 AI relations test starts' ([bool]$rReady) "$rReady"
+    if ($rReady) {
+        Start-Game 'a47r1' @("--join=$rjoin", '--name=Clara', '--mp-test=a47r1', '--mp-time=240', "--saves=$RunDir\a47r1_saves", "--settings=$setR1") | Out-Null
+        Start-Game 'a47r2' @("--join=$rjoin", '--name=Bruno', '--mp-test=a47r2', '--mp-time=240', "--saves=$RunDir\a47r2_saves", "--settings=$setR2") | Out-Null
+        Wait-Exit 'a47r1' 320 | Out-Null
+        Wait-Exit 'a47r2' 120 | Out-Null
+        $checks = @(
+            @('a47r1', '^\[mp\] ai47rel: Clara''s clan became an AI village', 'the AI village accepts Clara''s alliance at a good relation'),
+            @('a47r2', '^\[mp\] ai47rel: Bruno declares war', 'Bruno declares war: the relation falls'),
+            @('a47r1', '^\[mp\] ai47rel: bandits at Clara''s town centre', 'the allied village sends soldiers to Clara''s town centre'),
+            @('a47r1', '^\[mp\] ai47rel: the helpers go home', 'the helpers go home when Clara is safe'),
+            @('a47r2', '^\[mp\] ai47rel: the village announces an attack', 'the village announces an attack on Bruno'),
+            @('a47r2', '^\[mp\] ai47rel: after the warning the soldiers march', 'after the warning the soldiers march on Bruno')
+        )
+        foreach ($c in $checks) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'ai47rel' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+        $rHelp = Get-Line 'a47rsrv' '^\[ai47\] team \d+ help \d+ '
+        Add-Result 'ai47rel' 'the server logs the help' ([bool]$rHelp) "$rHelp"
+        $rAtt = Get-Line 'a47rsrv' '^\[ai47\] team \d+ attack \d+ \d+'
+        Add-Result 'ai47rel' 'the server logs the attack' ([bool]$rAtt) "$rAtt"
+    }
+    [IO.File]::WriteAllText($rStop, 'stop')
+    Wait-Exit 'a47rsrv' 90 | Out-Null
+    Test-Errors 'ai47rel' @('a47rsrv', 'a47r1', 'a47r2')
 }
 
 # ---------------------------------------------------------------- 0.30 military (troops, Kaserne, commands by team)

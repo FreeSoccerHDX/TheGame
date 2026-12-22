@@ -52,6 +52,8 @@ public sealed class AiVillage
     public int Actions { get; set; }
     /// <summary>Items paid out as catch-up supply (tests, logs).</summary>
     public double Supplied { get; set; }
+    /// <summary>Package E: trade offers, attacks, help, counters (AiRelations47.cs; missing in older files = new).</summary>
+    public AiDiplomacy47 Dip { get; set; } = new();
 
     public int RelationTo(int team) => Relations != null && Relations.TryGetValue(team, out int r) ? r : 0;
 
@@ -59,7 +61,7 @@ public sealed class AiVillage
     {
         Since = Since, Difficulty = Difficulty, Age = Age, TargetAge = TargetAge, Strength = Strength, Workers = Workers, Troops = Troops,
         Towers = Towers, Buildings = Buildings, Goal = Goal, Alarm = Alarm, Relations = new Dictionary<int, int>(Relations ?? new Dictionary<int, int>()),
-        Credit = Credit, Pending = Pending, Actions = Actions, Supplied = Supplied,
+        Credit = Credit, Pending = Pending, Actions = Actions, Supplied = Supplied, Dip = (Dip ?? new AiDiplomacy47()).Clone(),
     };
 }
 

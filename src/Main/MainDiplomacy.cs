@@ -28,10 +28,18 @@ public partial class Main
         authority.PvpEnabled = arg is "on" or "true" or "1" || (arg is not ("off" or "false" or "0") && save.Config.Pvp == true);
         authority.DiplomacyChanged -= OnDiplomacyChanged;
         authority.DiplomacyChanged += OnDiplomacyChanged;
+        authority.AiVillageChanged -= OnAiRelations47;
+        authority.AiVillageChanged += OnAiRelations47; // 0.47 package E
         GD.Print($"[diplomacy] {session.Teams.Teams.Count} player factions{(session.Teams.FromFile ? "" : " (no teams.json: everybody team 1)")}, pvp {(authority.PvpEnabled ? "on" : "off")}");
     }
 
     static void OnDiplomacyChanged(string text) => GD.Print($"[diplomacy] {text}");
+
+    /// <summary>0.47: what AI villages do towards their neighbours (trade, gifts, stances, attacks, help) in the log.</summary>
+    static void OnAiRelations47(int team, string what, string detail)
+    {
+        if (what is "trade" or "gift" or "alliance" or "war" or "peace" or "attack-warn" or "attack" or "help" or "home") GD.Print($"[ai47] team {team} {what} {detail}");
+    }
 
     /// <summary>A game started (BindVillage): window, local team.</summary>
     void BindDiplomacy()

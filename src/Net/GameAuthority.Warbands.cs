@@ -63,7 +63,7 @@ public sealed partial class GameAuthority
         if (b == null) return MilitaryRules.TextNoSiegeTarget;
         int owner = VillageRules.TeamOf(b);
         if (owner <= 0 || owner == team) return MilitaryRules.TextNoSiegeTarget;
-        return DiplomacyRules.DamageProblem(PvpEnabled, StanceOf(team, owner), team, owner);
+        return DiplomacyRules.DamageProblem(PvpWith47(team, owner), StanceOf(team, owner), team, owner); // 0.47
     }
 
     /// <summary>
