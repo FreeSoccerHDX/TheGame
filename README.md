@@ -224,7 +224,7 @@ src/World/FarDecor.cs        Ferne Bäume/Felsen: vereinfachte Modelle auf grobe
 src/World/WorldView.cs       Welt-Knoten mit Floating Origin, Wasser, Kamera, Figur, Mausstrahl auf Gelände
 src/World/PlayerCharacter.cs Spielfigur: Steuerung, Bewegung, Hang, Wasser, Zielmarker
 src/World/PlayerGathering.cs Abbauen und Aufheben (Zielen, Hinlaufen, Schläge, Beute)
-src/World/CharacterModel.cs  Figur aus Grundkörpern, prozedurale Animation
+src/World/CharacterModel.cs  Spielfigur (Gnom aus assets/models/gnome.glb), prozedurale Animation
 src/World/ResourceField.cs   Bäume/Felsen als Rohstoff-Knoten, Mausstrahl-Treffer
 src/World/SelectionHighlight.cs Umriss und Bodenring für Hover und Ziel
 src/World/CanopyFade.cs      Kronen um die Figur ausblenden

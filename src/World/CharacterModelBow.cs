@@ -93,11 +93,11 @@ public partial class CharacterModel
     /// <summary>Per frame with the bow in hand: keeps the stave upright, draws the string to the right hand, shows the arrow.</summary>
     void AnimateBow(float w)
     {
-        // Upright: the hand turns back what the arm and elbow raised (fully while shooting, half while carrying it).
+        // Upright: the hand turns back what the arm and elbow raised (fully while shooting; carried, it leans forward, clear of the ground).
         var arm = _arm[0].Rotation;
         var elbow = _elbow[0].Rotation;
         float upright = -(arm.X + elbow.X);
-        _handL.Rotation = new Vector3(Mathf.Lerp(-0.35f, upright, w), 0f, 0f);
+        _handL.Rotation = new Vector3(Mathf.Lerp(0.5f, upright, w), 0f, 0f);
         bool shooting = w > 0.05f;
         _pull = shooting ? w * DrawShare(_workPhase) : 0f;
         bool nocked = w > 0.5f && (_workPhase < StrikePhase || _workPhase > 0.8f);
