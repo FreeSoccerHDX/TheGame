@@ -139,7 +139,7 @@ public sealed partial class GameAuthority
         foreach (var (netId, area) in _areas)
         {
             if (!_players.TryGetValue(netId, out var p)) continue;
-            var cam = ValidCamera(netId); // 0.37: the regions around the camera point join the area
+            var cam = ViewCamera(netId); // 0.37: the regions around the camera point join the area
             if (!NetInterest.Update(area.Regions, p.X, p.Z, _enterBuf, _leaveBuf, cam != null, cam?.X ?? 0, cam?.Z ?? 0)) continue;
             SendAreaChange(netId, p, _enterBuf, _leaveBuf);
         }
@@ -149,7 +149,7 @@ public sealed partial class GameAuthority
     public void RefreshInterest(int netId)
     {
         if (!_areas.TryGetValue(netId, out var area) || !_players.TryGetValue(netId, out var p)) return;
-        var cam = ValidCamera(netId); // 0.37
+        var cam = ViewCamera(netId); // 0.37
         if (NetInterest.Update(area.Regions, p.X, p.Z, _enterBuf, _leaveBuf, cam != null, cam?.X ?? 0, cam?.Z ?? 0)) SendAreaChange(netId, p, _enterBuf, _leaveBuf);
     }
 
@@ -212,13 +212,13 @@ public sealed partial class GameAuthority
     void ForgetFarUnits(int netId, Player p)
     {
         if (!_watchers.TryGetValue(netId, out var w)) return;
-        var cam = ValidCamera(netId); // 0.37: units around the camera point stay known
+        var cam = ViewCamera(netId); // 0.37: units around the camera point stay known
         var drop = new List<long>();
         foreach (long id in w.KnownRev.Keys)
         {
             var u = Units.Get(id);
             if (u == null) { drop.Add(id); continue; }
-            if (!InUnitInterest(p, cam, u.X, u.Z, out _)) drop.Add(id);
+            if (!InUnitInterest(p, cam, u, out _, out _)) drop.Add(id);
         }
         foreach (long id in drop)
         {

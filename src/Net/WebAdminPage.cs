@@ -330,12 +330,16 @@ const VIEWS = {
       pauseWhenEmpty: el('input', { type: 'checkbox', checked: s.pauseWhenEmpty }),
       restoreCorrupt: el('input', { type: 'checkbox', checked: s.restoreCorrupt }),
       pvp: el('input', { type: 'checkbox', checked: s.pvp }),
+      aiVillages: el('select', null, [['world', 'wie in der Welt eingestellt (' + s.aiVillagesWorld + ')'], ['easy', 'Leicht'], ['normal', 'Mittel'], ['hard', 'Schwer']]
+        .map(o => el('option', { value: o[0], text: o[1] }))),
     };
+    f.aiVillages.value = s.aiVillages;
     const save = async () => {
       const body = {
         name: f.name.value, motd: f.motd.value, maxPlayers: +f.maxPlayers.value, port: +f.port.value, bind: f.bind.value,
         backupMinutes: +f.backupMinutes.value, backupsKept: +f.backupsKept.value, statusLogSeconds: +f.statusLogSeconds.value,
         pauseWhenEmpty: f.pauseWhenEmpty.checked, restoreCorrupt: f.restoreCorrupt.checked, pvp: f.pvp.checked,
+        aiVillages: f.aiVillages.value,
       };
       if (f.clearPassword.checked) body.password = ''; else if (f.password.value) body.password = f.password.value;
       await act('/api/settings', body);
@@ -351,11 +355,12 @@ const VIEWS = {
         el('div', null,
           field('Sicherung alle … Minuten (0 = aus)', f.backupMinutes), field('Automatische Sicherungen behalten', f.backupsKept),
           field('Statuszeile im Log alle … Sekunden (0 = aus)', f.statusLogSeconds),
+          field('KI-Dörfer: Schwierigkeit', f.aiVillages, 'gilt sofort, auch für bestehende KI-Dörfer'),
           el('label', { class: 'check' }, f.pauseWhenEmpty, 'Ohne Spieler anhalten'),
           el('label', { class: 'check' }, f.restoreCorrupt, 'Beschädigte Welt beim Start aus der neuesten Sicherung wiederherstellen'),
           el('label', { class: 'check' }, f.pvp, 'PvP: Schaden zwischen Clans im Krieg (aktive Welt, sofort)'))),
       el('p', null, el('button', { class: 'main', text: 'Speichern', onclick: save })),
-      el('p', { class: 'hint', text: 'Name, Passwort, Begrüßung, Sicherungen, Pause und PvP gelten sofort; Port, Adresse und Spielerzahl nach einem Neustart. Kommandozeilen-Schalter (--port=, --world= …) gehen vor.' }));
+      el('p', { class: 'hint', text: 'Name, Passwort, Begrüßung, Sicherungen, Pause, PvP und KI-Dörfer gelten sofort; Port, Adresse und Spielerzahl nach einem Neustart. Kommandozeilen-Schalter (--port=, --world= …) gehen vor.' }));
   },
 
   async worlds() {

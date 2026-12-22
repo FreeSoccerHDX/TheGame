@@ -132,6 +132,8 @@ Sammelpunkt bleiben und danach untätig werden; das Messwerkzeug gibt ihnen nur 
   beim Betreten des Bereichs nachgeholt (Revisionszähler je Arbeiter).
 - Positionen gepackt (`UnitPosesEvent`, Binärformat: Id-Delta, Zentimeter, Richtung in 1/256,
   Tempo, Tätigkeit; ~10 statt ~110 Bytes), innerhalb 64 m 5× je Sekunde, weiter weg 1×.
+- 0.47.1: friedliche Einheiten bis 400 m, Zustand und Position 1× je Sekunde. Gemessen für einen Gast 300 m vor
+  1500 Gnomen, alle 2 s 300 neue Befehle: 37 KB/s Zustände (JSON ohne Kompression) und 3 KB/s Positionen.
 - Der Host liest die Arbeiter direkt aus der Authority (keine Positionen an sich selbst).
 - Kleinere Snapshots: Standardwerte der Arbeiter werden nicht geschrieben.
 

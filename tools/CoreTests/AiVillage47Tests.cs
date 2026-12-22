@@ -178,5 +178,23 @@ public static class AiVillage47Tests
         // the world option (WorldConfig.AiVillages, not part of the CoreTests build) is checked by the tour step "ai47"
         Assert.Equal(AiVillageRules.Normal, AiVillageRules.Clamp(AiVillageRules.DefaultDifficulty), "default Mittel");
         Assert.Equal(AiVillageRules.Hard, AiVillageRules.Clamp(9), "out of range = Schwer");
+
+        // 0.47.1: "aiVillages" of server.json
+        string path = Path.Combine(Program.NewTempFolder("aiserver"), ServerConfig.FileName);
+        new ServerConfig().Save(path);
+        Assert.True(File.ReadAllText(path).Contains("\"aiVillages\": \"world\""), "a new server.json names the option");
+        foreach (var (value, key, level) in new (string, string, int?)[] { ("hard", "hard", 2), ("Leicht", "easy", 0), (" NORMAL ", "normal", 1), ("egal", "world", null), ("", "world", null) })
+        {
+            File.WriteAllText(path, $"{{ \"aiVillages\": \"{value}\" }}");
+            string read = ServerConfig.Load(path, out _).AiVillages;
+            Assert.True(read == key && AiVillageRules.FromKey(read) == level, $"'{value}' reads as {key} ({read})");
+        }
+        File.WriteAllText(path, "{ }");
+        Assert.Equal("world", ServerConfig.Load(path, out _).AiVillages, "missing: the world's own option");
+        var (live, _, _, aiTeam) = Setup(AiVillageRules.Normal, 1);
+        live.Handle(P1, new DiplomacyCommand("debug-ai-expire", Team: aiTeam));
+        Assert.True(live.AiVillageOf(aiTeam)?.Difficulty == AiVillageRules.Normal, "AI village with the world's option");
+        live.SetAiDifficulty(AiVillageRules.Hard);
+        Assert.True(live.AiVillageOf(aiTeam).Difficulty == AiVillageRules.Hard && live.AiDifficulty == AiVillageRules.Hard, "existing and new AI villages changed");
     }
 }

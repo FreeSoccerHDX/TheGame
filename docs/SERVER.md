@@ -61,6 +61,7 @@ mit den Standardwerten und meldet den Fehler im Log.
 | `world` | `Server` | Weltname; gibt es sie noch nicht, wird sie angelegt |
 | `mapType` | `continent` | Kartentyp einer **neu angelegten** Welt: `continent` (Kontinent), `inland_sea` (Mittelmeer), `big_islands` (Große Inseln), `small_islands` (Kleine Inseln), `rivers` (Flussland), `mountain_valleys` (Gebirgstäler), `two_continents` (Zwei Kontinente) oder `four_continents` (Vier Kontinente); auch als Schalter `--map=`. Vorhandene Welten behalten ihren Typ; eine zu kleine Welt wächst auf die Mindestgröße des Typs |
 | `landBridges` | `true` | Nur für neue Welten der Typen `two_continents` und `four_continents`: Landbrücken verbinden die Kontinente; `false` = nur mit Booten erreichbar. Auch als Schalter `--land-bridges=on` oder `off` |
+| `aiVillages` | `world` | Schwierigkeit der KI-Dörfer, neuer und bestehender: `easy` (Leicht), `normal` (Mittel), `hard` (Schwer); `world` = die Einstellung der Welt aus „Neue Welt“ (vom Server angelegte Welten: Mittel). Im Web-Panel unter „Einstellungen“, gilt dort sofort |
 | `port` | 7777 | UDP-Port |
 | `bind` | leer (alle) | IP-Adresse, z. B. `127.0.0.1` nur lokal |
 | `maxPlayers` | 8 | Höchstzahl gleichzeitiger Spieler |
@@ -189,7 +190,7 @@ PBKDF2). „Neuen Token erzeugen“ macht den alten sofort ungültig.
 | Zugang | Adresse, offene Sitzungen, Admin-Passwort setzen/entfernen, neuen Token erzeugen |
 
 Alle Aktionen laufen wie Konsolenbefehle über die Regeln des Servers (im Log als `[admin] Server (#0): …`). Name,
-Begrüßung, Beitritts-Passwort, Sicherungen, Pause und PvP gelten sofort; Port, Adresse, Spielerzahl und die gewählte
+Begrüßung, Beitritts-Passwort, Sicherungen, Pause, PvP und die Schwierigkeit der KI-Dörfer gelten sofort; Port, Adresse, Spielerzahl und die gewählte
 Welt nach einem Neustart. „Neustart“ speichert und beendet den Server mit Code 75 (die Startskripte und systemd starten
 ihn wieder); ohne `--no-restart` startet er sich selbst neu und lädt dabei die gewählte Welt. Wurde das Startskript mit
 `--world=` aufgerufen, gilt nach dem Neustart dieser Schalter.

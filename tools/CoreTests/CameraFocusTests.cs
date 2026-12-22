@@ -137,20 +137,31 @@ public static class CameraFocusTests
         const double G = 5000;
         a.AddPlayer(Guest, null, G, G);
         long seen = a.SpawnWorker(1, G + 330, G);
+        long beyond = a.SpawnWorker(7, G - 430, G); // 0.47.1: farther than gnomes are drawn
+        long wolf = a.SpawnEnemy(CombatRules.Wolf, G, G + 330, G, G + 330); // peaceful units only
         long hidden = a.SpawnWorker(7, 600, 0); // in another team's village, far from the guest
         a.OrderUnits(Me, new UnitOrderCommand(new List<long> { seen }, UnitOrder.Move, G + 300, G + 20));
         s.Events.Clear();
-        Run(a, c, 2);
+        Run(a, c, 3);
         static List<long> PoseIds(CaptureSink s, int to) =>
             s.Events.Where(e => e.To == to && e.E is UnitPosesEvent).SelectMany(e => UnitPoseCodec.Decode(((UnitPosesEvent)e.E).Data)).Select(p => p.Id).ToList();
-        Assert.False(PoseIds(s, Guest).Contains(seen), "without a camera point: nothing 330 m away");
+        static bool State(CaptureSink s, int to, long unit) => s.Events.Any(e => e.To == to && e.E is UnitUpsertEvent uu && uu.Unit.Id == unit);
+        int slow = PoseIds(s, Guest).Count(id => id == seen);
+        Assert.True(State(s, Guest, seen) && slow is >= 1 and <= 4, $"0.47.1: 330 m away: state and positions once a second ({slow} in 3 s)");
+        Assert.False(State(s, Guest, beyond) || PoseIds(s, Guest).Contains(beyond), "nothing 430 m away");
+        Assert.False(State(s, Guest, wolf) || PoseIds(s, Guest).Contains(wolf), "no wolves beyond the old radius");
+
+        // Zoomed far out over the other side: no exact simulation, but the units there arrive once a second, as the host sees them.
+        a.Handle(Guest, new CameraFocusCommand(G - 200, G, Far: true));
+        Run(a, c, 1.5);
+        Assert.True(State(s, Guest, beyond), "zoomed out: the unit 230 m from the view point arrives");
+        Assert.True(a.IsUnitCoarse(beyond) && !a.TryGetCameraPoint(Guest, out _, out _), "zoomed out: still the coarse simulation");
 
         // The guest's free camera looks 220 m east: the worker comes into its interest, five poses a second.
         a.Handle(Guest, new CameraFocusCommand(G + 220, G));
         s.Events.Clear();
         Run(a, c, 2);
         var poses = PoseIds(s, Guest);
-        Assert.True(s.Events.Any(e => e.To == Guest && e.E is UnitUpsertEvent uu && uu.Unit.Id == seen), "catch-up state of the unit near the camera");
         Assert.True(poses.Count(id => id == seen) >= 6, $"positions every sync near the camera ({poses.Count(id => id == seen)} in 2 s)");
 
         // Spying on the host's village from 5 km away: pulled back, nothing arrives.

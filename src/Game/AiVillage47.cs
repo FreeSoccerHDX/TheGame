@@ -89,6 +89,22 @@ public static class AiVillageRules
     /// <summary>The options of "Neue Welt" in their order.</summary>
     public static readonly string[] Names = { "Leicht", "Mittel", "Schwer" };
 
+    /// <summary>0.47.1: "aiVillages" in server.json: the world's own option, or one of <see cref="Keys"/> (order of <see cref="Names"/>).</summary>
+    public const string KeyWorld = "world";
+    public static readonly string[] Keys = { "easy", "normal", "hard" };
+
+    /// <summary>The difficulty of a server.json value ("easy", also "Leicht"), or null ("world", empty, unknown).</summary>
+    public static int? FromKey(string key)
+    {
+        key = key?.Trim();
+        for (int i = 0; i < Keys.Length; i++)
+            if (string.Equals(key, Keys[i], StringComparison.OrdinalIgnoreCase) || string.Equals(key, Names[i], StringComparison.OrdinalIgnoreCase)) return i;
+        return null;
+    }
+
+    /// <summary>The value as it is written to server.json.</summary>
+    public static string NormalKey(string key) => FromKey(key) is { } d ? Keys[d] : KeyWorld;
+
     /// <summary>Net ids of the AI actors: NetBase - team (far below every connection and NetConst id).</summary>
     public const int NetBase = -1_000_000;
     /// <summary>Player key of the AI actor of a team ("ai:5"; owner of its buildings, rights of a leader).</summary>

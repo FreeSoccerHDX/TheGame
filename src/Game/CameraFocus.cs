@@ -22,7 +22,7 @@ namespace Gnomeworks.Game;
 /// <summary>Constants and pure rules of the camera points (0.37).</summary>
 public static class CameraFocusRules
 {
-    /// <summary>Above this rig distance (zoomed far out) no camera point is used (the view stays coarse).</summary>
+    /// <summary>Above this rig distance (zoomed far out) the camera point starts no exact simulation; 0.47.1: guests still get the units and regions around it.</summary>
     public const double MaxZoomDistance = 160;
     /// <summary>A camera point covers the near test's radius minus this (units: 200 → 150 m, hysteresis 230 → 180 m).</summary>
     public const double NearMargin = 50;
@@ -38,6 +38,8 @@ public static class CameraFocusRules
     public const double OwnUnitRadius = 60;
     /// <summary>Client: seconds between two camera reports, the least movement (m) worth a report.</summary>
     public const double SendInterval = 0.5, MinMove = 4;
+    /// <summary>0.47.1: the least movement (m) worth a report while zoomed far out.</summary>
+    public const double MinMoveFar = 25;
     /// <summary>Client: after a jump of at least BurstMove metres the next report may come after BurstInterval seconds.</summary>
     public const double BurstMove = 40, BurstInterval = 0.2;
 

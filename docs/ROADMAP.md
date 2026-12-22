@@ -317,9 +317,10 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 
 **0.47 – Große Städte.** Letztes Update des Plans 0.43–0.47, Protokoll 34, Welten aus 0.46 laden weiter (Weltformat 3).
 - **Freie Kamera:** Forschung „Vogelschau“ (Gildenzeit): Die Kamera fliegt über das ganze eigene Gebiet (150 m um jedes eigene Gebäude), die Welt lädt um die Kamera.
-- **Darstellung:** Grafikstufen Niedrig/Mittel/Hoch/Ultra, vereinfachte Gnome bis 400 m (im Mehrspieler für Gäste weiter 190 m), kleine Gebäudeteile nur in der Nähe, Benchmark `--bench-city`.
+- **Darstellung:** Grafikstufen Niedrig/Mittel/Hoch/Ultra, vereinfachte Gnome bis 400 m, kleine Gebäudeteile nur in der Nähe, Benchmark `--bench-city`.
 - **Simulation:** Raumindex für die Zielsuche, rund 85 % weniger Speicherzuteilung je Tick. Kein eigener Thread: zu viele Stellen lesen den Zustand der Autorität direkt.
 - **KI-Dorf:** Verlassene Clans werden nach der Ruhezeit zu KI-Dörfern (Mitläufer; Leicht/Mittel/Schwer bei „Neue Welt“); Beziehung, Handel, Geschenke, Bündnisse, angekündigte Angriffe, Hilfe für Verbündete.
+- **Nachtrag 0.47.1:** Schwierigkeit der KI-Dörfer in der `server.json` (`aiVillages`) und im Web-Panel, gilt sofort; Gäste sehen Gnome bis 400 m wie der Host.
 
 ## Reihenfolge der nächsten Schritte
 

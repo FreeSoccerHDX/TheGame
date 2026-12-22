@@ -2382,6 +2382,13 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'admin_web') {
         $sayLine = Wait-Line 'websrv' '^\[chat\] Server: Hallo aus dem Web' 10
         $motd = Invoke-WebAdmin 'POST' '/api/settings' '{"motd":"Neue Begruessung"}'
         $motdSaved = ([IO.File]::ReadAllText($wcfg) | ConvertFrom-Json).motd
+        # 0.47.1: difficulty of the AI villages in the panel and in server.json
+        $ai0 = (Invoke-WebAdmin 'GET' '/api/settings').Body | ConvertFrom-Json
+        $aiBad = Invoke-WebAdmin 'POST' '/api/settings' '{"aiVillages":"albtraum"}'
+        $aiSet = Invoke-WebAdmin 'POST' '/api/settings' '{"aiVillages":"hard"}'
+        $ai1 = (Invoke-WebAdmin 'GET' '/api/settings').Body | ConvertFrom-Json
+        $aiSaved = ([IO.File]::ReadAllText($wcfg) | ConvertFrom-Json).aiVillages
+        Add-Result 'admin_web' 'the panel changes the difficulty of the AI villages in server.json, refuses an unknown one' ($ai0.aiVillages -eq 'world' -and $ai0.aiVillagesWorld -eq 'Mittel' -and $aiBad.Body -match 'keine Schwierigkeit' -and $aiSet.Status -eq 200 -and $ai1.aiVillages -eq 'hard' -and $aiSaved -eq 'hard') "$($ai0.aiVillages)/$($ai0.aiVillagesWorld) -> $($ai1.aiVillages), file $aiSaved; $($aiBad.Body)"
         Add-Result 'admin_web' 'the panel sends a chat message and changes the greeting in server.json' ($say.Status -eq 200 -and [bool]$sayLine -and $motd.Status -eq 200 -and $motdSaved -eq 'Neue Begruessung') "$($say.Body) | $sayLine | $($motd.Body) | motd '$motdSaved'"
         if ($wim) {
             $kick = Invoke-WebAdmin 'POST' '/api/kick' ('{"netId":' + $wim.netId + ',"reason":"Webtest"}')

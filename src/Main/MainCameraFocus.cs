@@ -34,7 +34,8 @@ public partial class Main
         if (!double.IsFinite(x) || !double.IsFinite(z)) return;
         bool far = CameraFocusRules.TooFar(_world.Rig.Distance);
         double moved = double.IsNaN(_camX) ? double.MaxValue : Math.Sqrt((x - _camX) * (x - _camX) + (z - _camZ) * (z - _camZ));
-        if (!CameraFocusRules.ReportDue(_camSince, far ? 0 : moved, far != _camFar || double.IsNaN(_camX))) return;
+        if (far && moved < CameraFocusRules.MinMoveFar) moved = 0; // 0.47.1: a far view moves its point too (units and regions of guests)
+        if (!CameraFocusRules.ReportDue(_camSince, moved, far != _camFar || double.IsNaN(_camX))) return;
         SendCameraFocus(x, z, far);
     }
 

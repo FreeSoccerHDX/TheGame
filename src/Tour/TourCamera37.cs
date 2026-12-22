@@ -215,8 +215,8 @@ public partial class Main
     }
 
     /// <summary>
-    /// MP step "camview" (role a, a guest of the dedicated server): three workers ~260 m from her hero (outside her unit
-    /// interest of 190 m) send no positions while her camera follows the hero; her free camera pans to 185 m from the
+    /// MP step "camview" (role a, a guest of the dedicated server): three workers ~260 m from her hero (beyond
+    /// 190 m) are reported about once a second while her camera follows the hero (0.47.1, before: not at all); her free camera pans to 185 m from the
     /// hero towards them: their positions arrive about five times a second. Then she forges a camera point 600 m away
     /// where two bandits stand (no own buildings or units there): the server pulls it back onto the 230 m circle
     /// ("camera-info": Clamped) and no bandit positions arrive. Prints "[mp] camview-see: … ok=…" and "[mp] camview-spy: … ok=…".
@@ -279,7 +279,7 @@ public partial class Main
             _session.Actions.Send(new DebugInterestCommand("camera-info", 0, 0));
             await WaitFor(() => !InGame || notice != null, 4);
             string camInfo = notice;
-            okSee = ids.Count == 3 && before == 0 && after >= 8 && mean < 0.45 && camInfo != null && camInfo.EndsWith(" Hero");
+            okSee = ids.Count == 3 && before is >= 1 and <= 4 && after >= 8 && mean < 0.45 && camInfo != null && camInfo.EndsWith(" Hero");
             see = Inv($"3 workers {len:0} m from the hero: position updates {before} in 2.5 s with the camera at the hero, {after} in up to 6 s with the free camera 185 m out (mean {mean:0.00} s), server: {camInfo}");
 
             // Spying: a forged camera point 600 m away at two bandits (no own buildings or units there) is pulled back.

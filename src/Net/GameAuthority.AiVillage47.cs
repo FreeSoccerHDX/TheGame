@@ -24,6 +24,21 @@ public sealed partial class GameAuthority
 {
     /// <summary>World option "KI-Dörfer" (WorldConfig.AiVillages): difficulty of new AI villages.</summary>
     public int AiDifficulty { get; set; } = AiVillageRules.DefaultDifficulty;
+    /// <summary>0.47.1: sets the difficulty of new and existing AI villages (server.json, web administration).</summary>
+    public void SetAiDifficulty(int difficulty)
+    {
+        AiDifficulty = AiVillageRules.Clamp(difficulty);
+        if (Teams == null) return;
+        bool changed = false;
+        foreach (var team in Teams.Teams)
+        {
+            if (team.Ai == null || team.Ai.Difficulty == AiDifficulty) continue;
+            team.Ai.Difficulty = AiDifficulty;
+            changed = true;
+        }
+        if (changed) PublishTeams($"AI villages: difficulty {AiVillageRules.Name(AiDifficulty)}");
+    }
+
     /// <summary>Abandoned clans become AI villages (off: they rest for ever, as in 0.46).</summary>
     public bool AiVillagesEnabled { get; set; } = true;
     /// <summary>An AI village did something: team, what ("takeover", "build", "research", "train", "troops", "supply", "alarm"), detail.</summary>

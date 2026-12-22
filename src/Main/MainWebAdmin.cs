@@ -294,8 +294,12 @@ public partial class Main
             configPath = ServerConfigPath(), name = c.Name, motd = c.Motd, passwordSet = c.Password.Length > 0, maxPlayers = c.MaxPlayers, port = c.Port, bind = c.Bind,
             backupMinutes = c.BackupMinutes, backupsKept = c.BackupsKept, statusLogSeconds = c.StatusLogSeconds, pauseWhenEmpty = c.PauseWhenEmpty,
             restoreCorrupt = c.RestoreCorrupt, pvp = _authority.PvpEnabled,
+            aiVillages = c.AiVillages, aiVillagesWorld = Gnomeworks.Game.AiVillageRules.Name(_save?.Config.AiVillages ?? Gnomeworks.Game.AiVillageRules.DefaultDifficulty),
         };
     }
+
+    /// <summary>0.47.1: the difficulty of the AI villages from server.json, or null (no dedicated server, or "world").</summary>
+    int? ServerAiDifficulty() => Gnomeworks.Game.AiVillageRules.FromKey(_serverConfig?.AiVillages);
 
     WebResponse WebSetSettings(string ip, JsonElement j)
     {
@@ -334,6 +338,17 @@ public partial class Main
         if (Has(j, "pauseWhenEmpty")) Set("pauseWhenEmpty", c.PauseWhenEmpty, Bool(j, "pauseWhenEmpty", c.PauseWhenEmpty), v => c.PauseWhenEmpty = v);
         if (Has(j, "restoreCorrupt")) Set("restoreCorrupt", c.RestoreCorrupt, Bool(j, "restoreCorrupt", c.RestoreCorrupt), v => c.RestoreCorrupt = v);
         if (Has(j, "pvp")) Set("pvp", _authority.PvpEnabled, Bool(j, "pvp", _authority.PvpEnabled), v => SetWorldPvp(v));
+        if (Has(j, "aiVillages"))
+        {
+            string ai = Clean(Str(j, "aiVillages"), 20);
+            if (ai != Gnomeworks.Game.AiVillageRules.KeyWorld && Gnomeworks.Game.AiVillageRules.FromKey(ai) == null)
+                return WebResponse.Done($"„{ai}“ ist keine Schwierigkeit (easy, normal, hard oder world).", true);
+            Set("aiVillages", c.AiVillages, Gnomeworks.Game.AiVillageRules.NormalKey(ai), v =>
+            {
+                c.AiVillages = v;
+                _authority.SetAiDifficulty(ServerAiDifficulty() ?? _save?.Config.AiVillages ?? Gnomeworks.Game.AiVillageRules.DefaultDifficulty);
+            });
+        }
         if (changed.Count == 0) return WebResponse.Done("Nichts geändert.");
         c.Normalize();
         if (changed.Contains("backupMinutes"))
@@ -354,7 +369,7 @@ public partial class Main
         "port" => _serverConfig.Port.ToString(CultureInfo.InvariantCulture), "bind" => _serverConfig.Bind,
         "backupMinutes" => _serverConfig.BackupMinutes.ToString(CultureInfo.InvariantCulture), "backupsKept" => _serverConfig.BackupsKept.ToString(CultureInfo.InvariantCulture),
         "statusLogSeconds" => _serverConfig.StatusLogSeconds.ToString(CultureInfo.InvariantCulture), "pauseWhenEmpty" => _serverConfig.PauseWhenEmpty.ToString(),
-        "restoreCorrupt" => _serverConfig.RestoreCorrupt.ToString(), "pvp" => _authority.PvpEnabled.ToString(), _ => "",
+        "restoreCorrupt" => _serverConfig.RestoreCorrupt.ToString(), "pvp" => _authority.PvpEnabled.ToString(), "aiVillages" => _serverConfig.AiVillages, _ => "",
     };
 
     /// <summary>PvP of the running world: at once (teams) and in world_config.json (read at the next load).</summary>

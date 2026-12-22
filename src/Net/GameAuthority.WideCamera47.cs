@@ -40,7 +40,7 @@ public sealed partial class GameAuthority
             }
             case "widecam-sees":
             {
-                bool sees = Units.Get(d.Count) is { } u && InUnitInterest(p, ValidCamera(netId), u.X, u.Z, out _);
+                bool sees = Units.Get(d.Count) is { } u && InUnitInterest(p, ViewCamera(netId), u, out _, out _);
                 Sink?.Send(netId, new NoticeEvent(WideCameraNotice + "sees " + d.Count + " " + sees, false));
                 return true;
             }

@@ -15,6 +15,11 @@ public static class UnitLod
     public const double CoarseRadius = 230;
     /// <summary>A client receives positions and state changes of units within this distance of its player.</summary>
     public const double InterestRadius = 190;
+    /// <summary>
+    /// 0.47.1: a client also receives peaceful units (no wolves, bandits) up to here around its hero and its camera, state and
+    /// position once a second: as far as the graphics presets draw gnomes (400 m), so guests see what the host sees.
+    /// </summary>
+    public const double FarInterestRadius = 400;
     /// <summary>Within this distance positions go out with every sync (5 a second), farther ones once a second.</summary>
     public const double FastSyncRadius = 64;
     /// <summary>Seconds between two coarse steps of a far unit.</summary>

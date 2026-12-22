@@ -888,7 +888,7 @@ public sealed partial class GameAuthority
             foreach (var (netId, p) in _players)
             {
                 if (!Watches(netId)) continue;
-                if (!InUnitInterest(p, ValidCamera(netId), u.X, u.Z, out _)) continue; // told when the unit enters the player's area (0.37: or camera area)
+                if (!InUnitInterest(p, ViewCamera(netId), u, out _, out bool far) || far) continue; // 0.47.1: a far one with its next position (SendUnitMoves); told when the unit enters the player's area (0.37: or camera area)
                 SendUnitState(netId, WatcherOf(netId), u, b.Rev);
             }
         }
@@ -928,12 +928,13 @@ public sealed partial class GameAuthority
         {
             if (!Watches(netId)) continue;
             var w = WatcherOf(netId);
-            var cam = ValidCamera(netId); // 0.37: units around the camera point too, every sync (GameAuthority.CameraFocus.cs)
+            var cam = ViewCamera(netId); // 0.37: units around the camera point too, every sync (GameAuthority.CameraFocus.cs)
             _poseBuf.Clear();
             foreach (var b in list)
             {
                 var u = b.Unit;
-                if (!InUnitInterest(p, cam, u.X, u.Z, out bool fastSync)) continue;
+                if (!InUnitInterest(p, cam, u, out bool fastSync, out bool far)) continue;
+                if (far && (_syncCount + u.Id) % 5 != 0) continue; // 0.47.1: up to 400 m state and position once a second
                 if (!w.KnownRev.TryGetValue(u.Id, out int rev) || rev != b.Rev)
                 {
                     SendUnitState(netId, w, u, b.Rev);

@@ -23,6 +23,7 @@ public partial class Main
     {
         session.Teams ??= new TeamStore();
         authority.Teams = session.Teams;
+        if (ServerAiDifficulty() is { } ai) authority.SetAiDifficulty(ai); // 0.47.1: server.json also counts for the AI villages of the save
         TeamLook.Store = session.Teams; // 0.42: clan colours
         string arg = _args.Get("pvp");
         authority.PvpEnabled = arg is "on" or "true" or "1" || (arg is not ("off" or "false" or "0") && save.Config.Pvp == true);

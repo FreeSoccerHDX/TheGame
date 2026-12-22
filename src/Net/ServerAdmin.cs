@@ -30,6 +30,8 @@ public sealed class ServerConfig
     public string MapType { get; set; } = "continent";
     /// <summary>New worlds of the types two_continents and four_continents: the continents are joined by land bridges.</summary>
     public bool LandBridges { get; set; } = true;
+    /// <summary>0.47.1: difficulty of the AI villages: "easy", "normal", "hard", or "world" = the world's own option ("Neue Welt").</summary>
+    public string AiVillages { get; set; } = Gnomeworks.Game.AiVillageRules.KeyWorld;
     public int Port { get; set; } = NetConst.DefaultPort;
     /// <summary>Local address to listen on; "" = all interfaces.</summary>
     public string Bind { get; set; } = "";
@@ -95,6 +97,7 @@ public sealed class ServerConfig
         Name ??= "";
         World ??= "Server";
         MapType = Gnomeworks.Game.MapTypes.TryParse(MapType, out var map) ? Gnomeworks.Game.MapTypes.Key(map) : MapType.Trim(); // unknown: reported when a world is created
+        AiVillages = Gnomeworks.Game.AiVillageRules.NormalKey(AiVillages);
         Bind ??= "";
         Password ??= "";
         Motd ??= "";

@@ -213,7 +213,8 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
   Grenzen); geprüft wird 4-mal pro Sekunde und sofort nach Sprüngen (Höhle, Siedlung, Wiederbeleben).
 * **Räumliche Ereignisse** gehen nur an Gäste, deren Gebiet die Position enthält: `NodeChangedEvent`,
   `PileUpsertEvent`/`PileRemovedEvent`, `UnitUpsertEvent` beim Erscheinen (Zustandsänderungen und Positionen
-  laufen wie seit 0.12 nur im Umkreis von 190 m), Detailänderungen von Gebäuden. `MovesMsg`: Spieler im
+  laufen seit 0.12 im Umkreis von 190 m, seit 0.47.1 für friedliche Einheiten bis 400 m, dort einmal pro
+  Sekunde), Detailänderungen von Gebäuden. `MovesMsg`: Spieler im
   Gebiet mit voller Rate, andere einmal pro Sekunde (Karte, Spielerliste); der eigene Zustand geht nicht
   mehr an den Absender zurück.
 * **Global bleiben** (klein): Lager und Bevölkerung, Forschung, Uhr/Wetter/Jahreszeit, Fraktionen,
@@ -247,11 +248,14 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Meldung:** Jeder Spieler (Einzelspieler, Host, Gast) meldet den Bodenpunkt seiner Kamera mit
   `CameraFocusCommand(X, Z, Far)` (`"camera"`) – auch mit freier Kamera –, höchstens zweimal pro Sekunde, wenn er
   sich mindestens 4 m bewegt hat (nach einem Sprung ab 40 m oder einem Zoomwechsel schon nach 0,2 s). Weiter als
-  160 m herausgezoomt sendet der Client `Far = true`: kein Kamerapunkt, die Fernsicht bleibt grob.
+  160 m herausgezoomt sendet der Client `Far = true`: kein Kamerapunkt für die Simulation, die Fernsicht bleibt grob. Seit 0.47.1
+  zählt der Punkt aber weiter dafür, welche Einheiten und Regionen ein Gast bekommt (gemeldet ab 25 m Bewegung).
 * **Simulation:** `NearAnyPlayer` (der eine Nähe-Test für Einheiten, Maschinen, Strom, Wolf-Abbau) zählt den
   Kamerapunkt mit dem Radius minus 50 m (Einheiten: 150 m, Rückfall ab 180 m; am Helden 200/230 m).
 * **Gäste:** Einheiten bis 160 m um den Kamerapunkt kommen wie die am Helden – mit jedem Abgleich (5/s);
   Regionen bis 160 m um den Punkt treten dem Gebiet bei. Pfeile, Schläge und Treffer dort kommen ebenfalls.
+  Seit 0.47.1 kommen friedliche Einheiten bis 400 m um Held und Kamerapunkt einmal pro Sekunde (Zustand und Position
+  zusammen): Gäste sehen Gnome so weit wie der Host. Wölfe und Banditen bleiben bei 190/160 m, weiter zeichnet sie niemand.
 * **Gegen Ausspähen:** Der Server nimmt den Punkt nur bis 230 m vom eigenen Helden, bis 160 m von einem
   Gebäude oder bis 60 m von einer Einheit des eigenen Teams; sonst zieht er ihn auf den 230-m-Kreis um den Helden
   zurück. Ein nur wegen des Helden angenommener Punkt verfällt, wenn der Held sich ohne neue Meldung entfernt.

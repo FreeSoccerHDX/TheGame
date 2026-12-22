@@ -36,7 +36,7 @@ public partial class Main
         authority.PopulationCapEnabled = !testSites; // 0.45 population limit per age; the test modes keep housing only (popcap45 turns it on)
         authority.PopulationLimit = Gnomeworks.Game.PopulationRules.WorldLimit(save.Config.PopulationLimit);
         authority.OreDeposits = Gnomeworks.Game.DepositRules.Option(save.Config.OreDeposits); // 0.46
-        authority.AiDifficulty = Gnomeworks.Game.AiVillageRules.Clamp(save.Config.AiVillages); // 0.47 KI-Dörfer (GameAuthority.AiVillage47.cs)
+        authority.AiDifficulty = ServerAiDifficulty() ?? Gnomeworks.Game.AiVillageRules.Clamp(save.Config.AiVillages); // 0.47 KI-Dörfer (GameAuthority.AiVillage47.cs)
         InitCombat(authority, save, testSites); // 0.14 (MainCombat.cs)
         // 0.31: in the test modes the stone defence is built as sites too (the hero builds a wall line, TourWalls.cs).
         authority.ConstructionSites = testSites ? def => VillageRules.TestVillageBuilding(def) || DefenseRules.TierOf(def) >= 1 || def.Id == WayRules.StoneStairs : _ => true; // 0.36: barracks now in "Verteidigung"; 0.38: stone stairs (their site is not walked on, TourWays38.cs)
