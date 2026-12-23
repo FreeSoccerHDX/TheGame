@@ -23,7 +23,10 @@ public sealed record NewWorldRequest(string Name, string SeedText, int Width, in
     int PopulationLimit = Gnomeworks.Game.PopulationRules.DefaultWorldLimit, int OreDeposits = Gnomeworks.Game.DepositRules.DefaultOption,
     int AiVillages = Gnomeworks.Game.AiVillageRules.DefaultDifficulty);
 
-/// <summary>Create-world form: name, seed, size presets or separate width/height (K36).</summary>
+/// <summary>
+/// Create-world form. 0.49: name, size and difficulty (map type and preview on the right); everything else – seed, exact size,
+/// the single world options and mods – is behind "Erweitert" (NewWorldDialog49.cs).
+/// </summary>
 public partial class NewWorldDialog : Control
 {
     public event Action<NewWorldRequest> CreateRequested;
@@ -36,11 +39,11 @@ public partial class NewWorldDialog : Control
     // Sizes from concept chapter 3 (cells, 1 cell = 1 m).
     static readonly (string Label, int W, int H)[] Presets =
     {
-        ("Klein – 10.000 × 10.000", 10000, 10000),
-        ("Mittel – 25.000 × 25.000", 25000, 25000),
-        ("Groß – 50.000 × 50.000", 50000, 50000),
-        ("Riesig – 100.000 × 100.000", 100000, 100000),
-        ("Benutzerdefiniert", 0, 0),
+        ("Klein – 10 × 10 km", 10000, 10000),
+        ("Mittel – 25 × 25 km", 25000, 25000),
+        ("Groß – 50 × 50 km", 50000, 50000),
+        ("Riesig – 100 × 100 km", 100000, 100000),
+        ("Eigene Größe", 0, 0),
     };
     const int DefaultPreset = 1;
 
@@ -72,13 +75,11 @@ public partial class NewWorldDialog : Control
 
         box.AddChild(UiTheme.Label("Neue Welt", 30, UiTheme.Text, bold: true));
 
-        var grid = new GridContainer { Columns = 2 };
-        grid.AddThemeConstantOverride("h_separation", 18);
-        grid.AddThemeConstantOverride("v_separation", 6);
-        grid.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var basic = FormGrid();
+        var grid = _advancedGrid = FormGrid();
         var columns = UiTheme.HBox(28); // 0.40: settings left, map type and preview right
         // 0.45: only the settings scroll (when the window is lower than the dialog); the map type stays in view.
-        _settings = UiDialogs.Scroll(grid, 1f);
+        _settings = UiDialogs.Scroll(FormColumn49(basic), 1f);
         columns.AddChild(_settings);
         _map = new MapTypeBox { Name = "MapTypeBox" };
         _map.Changed += UpdateInfo;
@@ -88,7 +89,7 @@ public partial class NewWorldDialog : Control
 
         _name = new LineEdit { PlaceholderText = "Name der Welt", MaxLength = 40, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _name.TextSubmitted += _ => Submit();
-        AddRow(grid, "Name", _name);
+        AddRow(basic, "Name", _name);
 
         var seedRow = UiTheme.HBox(8);
         seedRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -107,8 +108,13 @@ public partial class NewWorldDialog : Control
         _size = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _size.AddThemeFontSizeOverride("font_size", 17);
         foreach (var p in Presets) _size.AddItem(p.Label);
-        _size.ItemSelected += i => ApplyPreset((int)i);
-        AddRow(grid, "Größe", _size);
+        _size.ItemSelected += i =>
+        {
+            ApplyPreset((int)i);
+            if (Presets[i].W == 0) Advanced = true; // the fields for the own size are there
+        };
+        AddRow(basic, "Größe", _size);
+        AddRow(basic, "Schwierigkeit", DifficultyRow49());
 
         _width = SizeSpin();
         _height = SizeSpin();
@@ -124,11 +130,13 @@ public partial class NewWorldDialog : Control
         _needs = new CheckBox { Name = "Needs", Text = "Hunger und Durst", ButtonPressed = false, FocusMode = FocusModeEnum.None };
         _needs.AddThemeFontSizeOverride("font_size", 17);
         _needs.TooltipText = "An: Die Figur muss essen und trinken. Aus: Sättigung und Wasser bleiben voll.";
+        _needs.Toggled += _ => RefreshDifficulty49();
         AddRow(grid, "Bedürfnisse", _needs);
         AddRow(grid, "Spiel", GameRow44()); // 0.44: Spieltempo, Feierabend (NewWorldDialog44.cs)
         AddRow(grid, "Bevölkerung", PopulationRow45()); // 0.45 (NewWorldDialog45.cs)
         AddRow(grid, "Vorkommen", DepositRow46()); // 0.46 (NewWorldDialog46.cs)
         AddRow(grid, "KI-Dörfer", AiVillageRow47()); // 0.47 (NewWorldDialog47.cs)
+        _ai47.ItemSelected += _ => RefreshDifficulty49();
 
         // 0.14: enemies (wolves, bandit camps); default Normal.
         _enemies = new OptionButton { Name = "Enemies", SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
@@ -136,6 +144,7 @@ public partial class NewWorldDialog : Control
         foreach (var m in Gnomeworks.Game.EnemyModes.All) _enemies.AddItem(Gnomeworks.Game.EnemyModes.Label(m));
         _enemies.Select((int)Gnomeworks.Game.EnemyMode.Normal);
         _enemies.TooltipText = "Aus: keine Gegner · Friedlich: nur scheue Wölfe · Normal: Wolfsrudel und ein Banditenlager · Stark: mehr und stärkere Gegner";
+        _enemies.ItemSelected += _ => RefreshDifficulty49();
         AddRow(grid, "Gegner", _enemies);
 
         // 0.19: length of the seasons (spring, summer, autumn, winter); default 3 world days each.
@@ -179,6 +188,7 @@ public partial class NewWorldDialog : Control
         AddRow(grid, "Arbeiter", _workerStart);
         AddRow(grid, "", _workerText);
         SelectWorkerStart(Gnomeworks.Game.IntelligenceRules.StartLevel);
+        RefreshDifficulty49();
 
         var buttons = UiTheme.HBox(12);
         buttons.Alignment = BoxContainer.AlignmentMode.End;
@@ -187,7 +197,7 @@ public partial class NewWorldDialog : Control
         notes.Alignment = BoxContainer.AlignmentMode.Center;
         _info = UiTheme.Label("", 14, UiTheme.TextDim);
         notes.AddChild(_info);
-        notes.AddChild(UiTheme.Label("Kartentyp, Seed und Größe sind danach nicht mehr änderbar.", 14, UiTheme.TextDim));
+        notes.AddChild(UiTheme.Label("Karte und Größe lassen sich später nicht mehr ändern.", 14, UiTheme.TextDim));
         _error = UiTheme.Label("", 15, UiTheme.Danger);
         _error.Visible = false;
         _error.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -231,7 +241,9 @@ public partial class NewWorldDialog : Control
     static void AddRow(GridContainer grid, string label, Control field)
     {
         var l = UiTheme.Label(label, 17, UiTheme.TextDim);
-        l.CustomMinimumSize = new Vector2(140, 0);
+        l.CustomMinimumSize = new Vector2(140, 42);
+        l.VerticalAlignment = VerticalAlignment.Center;
+        l.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin; // beside the first line of a taller field
         grid.AddChild(l);
         grid.AddChild(field);
     }
@@ -259,16 +271,14 @@ public partial class NewWorldDialog : Control
         _map.LandBridges = true;
         _size.Select(DefaultPreset);
         ApplyPreset(DefaultPreset);
-        _needs.ButtonPressed = false;
         ResetGameRow44(); // 0.44
         ResetPopulationRow45(); // 0.45
         OreDeposits46 = Gnomeworks.Game.DepositRules.DefaultOption; // 0.46
-        AiVillages47 = Gnomeworks.Game.AiVillageRules.DefaultDifficulty; // 0.47
-        _enemies.Select((int)Gnomeworks.Game.EnemyMode.Normal);
         _seasons.Select(1);
         SetMods(null);
         _events.Select(Array.IndexOf(Gnomeworks.Game.EventIntensities.All, Gnomeworks.Game.EventIntensities.Normal)); // 0.18
-        SelectWorkerStart(Gnomeworks.Game.IntelligenceRules.StartLevel);
+        ChooseDifficulty49(Gnomeworks.Game.WorldDifficulty.Default);
+        Advanced = false;
         _error.Visible = false;
         _settings.ScrollVertical = 0; // 0.45: opens at the top
         Visible = true;
@@ -280,6 +290,7 @@ public partial class NewWorldDialog : Control
     {
         _workerStart.Select((int)level);
         _workerText.Text = Gnomeworks.Game.IntelligenceRules.Description((int)level);
+        if (_difficulty != null) RefreshDifficulty49();
     }
 
     /// <summary>Used by the automated test run (<paramref name="needs"/>: hunger and thirst, on for the tour's vitals checks).</summary>
@@ -341,8 +352,7 @@ public partial class NewWorldDialog : Control
     {
         _error.Visible = false;
         double w = _width.Value, h = _height.Value;
-        double chunks = Math.Ceiling(w / 32) * Math.Ceiling(h / 32);
-        _info.Text = $"{UiTheme.Number(w / 1000.0 * h / 1000.0)} km² · {UiTheme.Number(chunks)} mögliche Chunks · am Rand liegt Ozean";
+        _info.Text = $"{UiTheme.Number(w / 1000.0 * h / 1000.0)} km² Land und Meer, am Rand liegt Ozean.";
         UpdatePreview();
     }
 
@@ -365,7 +375,7 @@ public partial class NewWorldDialog : Control
     internal MapTypeBox MapBox => _map;
     /// <summary>0.45 (tests): the scrolling rows on the left, and the last one.</summary>
     internal BoundedScroll Settings => _settings;
-    internal Control LastRow => _workerText;
+    internal Control LastRow => Advanced ? _workerText : _advancedToggle;
 
     /// <summary>0.18: the mods for the new world (null = default profile); updates the summary line.</summary>
     public void SetMods(Gnomeworks.Game.ModSelection selection)

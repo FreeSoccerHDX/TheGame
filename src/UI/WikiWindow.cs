@@ -52,6 +52,8 @@ public partial class WikiWindow : Control
 
     /// <summary>Main: may the window open now (playing, no menu)?</summary>
     public Func<bool> CanToggle { get; set; }
+    /// <summary>0.49: the window was closed (the pause menu comes back).</summary>
+    public event Action Closed;
     /// <summary>Main: hide the HUD "?" (e.g. while the debug window covers the corner).</summary>
     public Func<bool> HideHudButton { get; set; }
     /// <summary>Main: the building of an open window or the build menu, and where that window is.</summary>
@@ -243,6 +245,7 @@ public partial class WikiWindow : Control
         Visible = false;
         _search.ReleaseFocus();
         Core.AudioManager.Play(Core.Sfx.InventoryClose);
+        Closed?.Invoke();
     }
 
     /// <summary>Shows an entry; the one shown before goes into the history ("Zurück").</summary>

@@ -55,6 +55,7 @@ public static class SkinTests
         var hello = new HelloMsg(NetConst.ProtocolVersion, "x", "id", "key", "Anna", null, code);
         Assert.True(NetCodec.TryDecode(NetCodec.Encode(hello), out var m, out string e1), $"hello ({e1})");
         Assert.Equal(code, ((HelloMsg)m).Skin, "hello skin");
+        Assert.True(NetCodec.TryDecode(NetCodec.Encode(new LookMsg(3, code)), out var look, out _) && look is LookMsg { NetId: 3 } l && l.Skin == code, "a changed look round-trips");
         var joined = new PlayerJoinedMsg(new PlayerInfo(3, "id", "Anna", 1, code));
         Assert.True(NetCodec.TryDecode(NetCodec.Encode(joined), out m, out string e2), $"joined ({e2})");
         Assert.Equal(code, ((PlayerJoinedMsg)m).Player.Skin, "joined skin");

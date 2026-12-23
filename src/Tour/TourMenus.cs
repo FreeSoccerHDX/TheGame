@@ -124,8 +124,10 @@ public partial class Main
             skins.PressCostume(1);
             await Wait(0.5);
             await Shot(dir, "menus_held");
-            skins.Cancel();
-            bool kept = !skins.Visible && _menu.Visible && GameSettings.Current.Skin == lookBefore;
+            skins.Cancel(); // 0.49: asks first, the look was changed
+            bool asksLook = skins.AsksDiscard && skins.Visible;
+            skins.Discard();
+            bool kept = asksLook && !skins.Visible && _menu.Visible && GameSettings.Current.Skin == lookBefore;
             PressSkins();
             skins.PressCostume(1);
             skins.Apply();

@@ -850,7 +850,7 @@ public partial class BuildMenu : Control
     // ---------------------------------------------------------------- content
 
     /// <summary>Preferred order of the known tabs; other categories follow in data order, „Sonstiges“ last.</summary>
-    static readonly string[] CategoryOrder = { "Lager", "Handwerk", "Produktion", WaterRules.Category, "Logistik", "Energie", WayRules.Category }; // 0.37: "Wege und Ebenen" replaces "Ebenen"
+    static readonly string[] CategoryOrder = { "Dorf", "Nahrung", "Produktion", "Verteidigung", "Lager", "Handwerk", WaterRules.Category, "Logistik", "Energie", WayRules.Category }; // 0.49: the village first (the first tab opens); 0.37: "Wege und Ebenen" replaces "Ebenen"
     public const string OtherCategory = "Sonstiges";
 
     /// <summary>The tab of a building type: its category, or „Sonstiges“ without one.</summary>
@@ -858,7 +858,7 @@ public partial class BuildMenu : Control
         string.IsNullOrWhiteSpace(def?.Category) ? OtherCategory : def.Category.Trim();
 
     /// <summary>
-    /// 0.34: the category key "Lager" (data/buildings.json) holds the player's own buildings – Spielerlager, Werkbank,
+    /// 0.34: the category key "Lager" (data/buildings.json) holds the player's own buildings – Truhe, Werkbank,
     /// Lagerfeuer, Ofen, Säge and every other player-only station – and its tab reads „Spieler“.
     /// </summary>
     public const string PlayerCategory = "Lager", PlayerTabLabel = "Spieler";

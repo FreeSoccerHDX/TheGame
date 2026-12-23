@@ -8,8 +8,9 @@ using Gnomeworks.World;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// "Held gestalten" in the main menu: costumes, sliders and colours for the hero with a live, turnable figure. "Übernehmen"
+/// "Held gestalten" in the main menu and (0.49) the pause menu: costumes, sliders and colours for the hero with a live, turnable figure. "Übernehmen"
 /// stores the look (GameSettings.Skin); it is worn in every world and sent to servers when joining (Net/HeroSkin.cs).
+/// 0.49: "Rückgängig" takes changes back one by one; leaving with changes asks first.
 /// </summary>
 public partial class SkinEditor : Control
 {
@@ -44,7 +45,12 @@ public partial class SkinEditor : Control
     readonly SubViewport _view;
     readonly Camera3D _camera;
     readonly CharacterModel _model;
-    readonly Button _pose;
+    readonly Button _pose, _undo;
+    readonly Control _discard;
+    /// <summary>0.49: earlier looks, the newest last.</summary>
+    readonly List<HeroSkin> _history = new();
+    SkinSlot? _lastSlot;
+    ulong _lastChangeMsec;
 
     HeroSkin _skin = HeroSkin.Default;
     int _page, _poseIndex;
@@ -141,12 +147,16 @@ public partial class SkinEditor : Control
         box.AddChild(foot);
         var dice = UiTheme.Button("Zufall", 150);
         dice.TooltipText = "Würfelt einen verrückten Helden.";
-        dice.Pressed += () => Show(HeroSkin.Random(_rng));
+        dice.Pressed += () => Edit(HeroSkin.Random(_rng));
         foot.AddChild(dice);
         var reset = UiTheme.Button("Zurücksetzen", 170);
         reset.TooltipText = "Zurück zum gewöhnlichen Gnom.";
-        reset.Pressed += () => Show(HeroSkin.Default);
+        reset.Pressed += () => Edit(HeroSkin.Default);
         foot.AddChild(reset);
+        _undo = UiTheme.Button("Rückgängig", 160);
+        _undo.TooltipText = "Nimmt die letzte Änderung zurück (Strg+Z).";
+        _undo.Pressed += Undo;
+        foot.AddChild(_undo);
         foot.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         var cancel = UiTheme.Button("Abbrechen", 170);
         cancel.Pressed += Cancel;
@@ -155,6 +165,30 @@ public partial class SkinEditor : Control
         apply.Pressed += Apply;
         foot.AddChild(apply);
         ShowPose(0);
+
+        // 0.49: leaving with changes asks first.
+        _discard = new Control { Visible = false };
+        _discard.SetAnchorsPreset(LayoutPreset.FullRect);
+        AddChild(_discard);
+        var shade = new ColorRect { Color = UiTheme.Dim, MouseFilter = MouseFilterEnum.Stop };
+        shade.SetAnchorsPreset(LayoutPreset.FullRect);
+        _discard.AddChild(shade);
+        var ask = UiTheme.CenteredPanel(_discard, 440, 12);
+        ask.AddChild(UiTheme.Label("Änderungen verwerfen?", 24, UiTheme.Text, bold: true));
+        ask.AddChild(UiTheme.Label("Dein Held ist verändert, aber noch nicht übernommen.", 16, UiTheme.TextDim));
+        ask.AddChild(UiTheme.Spacer(6));
+        var answers = UiTheme.HBox(12);
+        ask.AddChild(answers);
+        var stay = UiTheme.Button("Weiter gestalten", 0, 46);
+        stay.Name = "Stay";
+        stay.Pressed += () => _discard.Visible = false;
+        var drop = UiTheme.Button("Verwerfen", 0, 46);
+        drop.Pressed += Close;
+        foreach (var b in new[] { stay, drop })
+        {
+            b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            answers.AddChild(b);
+        }
     }
 
     static Button Small(string text, Action action)
@@ -169,6 +203,9 @@ public partial class SkinEditor : Control
     public void Open()
     {
         Visible = true;
+        _discard.Visible = false;
+        _history.Clear();
+        _lastSlot = null;
         _turn = _turnShown = DefaultTurn;
         _wheel = 0f;
         ShowPage(0);
@@ -184,19 +221,69 @@ public partial class SkinEditor : Control
         Close();
     }
 
-    public void Cancel() => Close();
+    /// <summary>"Abbrechen" and Esc: closes, or asks first when the look was changed (0.49).</summary>
+    public void Cancel()
+    {
+        if (!Changed) Close();
+        else
+        {
+            _discard.Visible = true;
+            _discard.FindChild("Stay", owned: false).CallDeferred(Control.MethodName.GrabFocus);
+        }
+    }
+
+    /// <summary>0.49: the look differs from the stored one.</summary>
+    public bool Changed => !_skin.Equals(HeroSkin.Parse(GameSettings.Current.Skin));
+    /// <summary>0.49: the question about unsaved changes is open (tests).</summary>
+    public bool AsksDiscard => _discard.Visible;
+    /// <summary>0.49: answers the question with "Verwerfen" (tests).</summary>
+    public void Discard()
+    {
+        if (_discard.Visible) Close();
+    }
+
+    public bool CanUndo => _history.Count > 0;
+
+    /// <summary>0.49: back to the look before the last change.</summary>
+    public void Undo()
+    {
+        if (_history.Count == 0) return;
+        var before = _history[^1];
+        _history.RemoveAt(_history.Count - 1);
+        _lastSlot = null;
+        Show(before);
+    }
+
+    /// <summary>A change by the player: the look before it can be brought back. One pull at a slider is one step.</summary>
+    void Edit(HeroSkin skin, SkinSlot? slot = null)
+    {
+        if (skin.Equals(_skin)) return;
+        ulong now = Time.GetTicksMsec();
+        if (slot == null || slot != _lastSlot || now - _lastChangeMsec > 700)
+        {
+            _history.Add(_skin);
+            if (_history.Count > 100) _history.RemoveAt(0);
+        }
+        (_lastSlot, _lastChangeMsec) = (slot, now);
+        Show(skin);
+    }
 
     void Close()
     {
+        _discard.Visible = false;
         Visible = false;
         Closed?.Invoke();
     }
 
     public override void _Input(InputEvent e)
     {
-        if (!Visible || !e.IsActionPressed("ui_cancel")) return;
+        if (!Visible) return;
+        bool undo = e is InputEventKey { Pressed: true, Keycode: Key.Z } key && key.IsCommandOrControlPressed() && !_discard.Visible;
+        if (!undo && !e.IsActionPressed("ui_cancel")) return;
         GetViewport().SetInputAsHandled();
-        Cancel();
+        if (undo) Undo();
+        else if (_discard.Visible) _discard.Visible = false;
+        else Cancel();
     }
 
     /// <summary>Wears a look in the preview and moves all controls to it.</summary>
@@ -207,11 +294,12 @@ public partial class SkinEditor : Control
         _refreshing = true; // the sliders' change signals are not input now
         foreach (var refresh in _refresh) refresh();
         _refreshing = false;
+        _undo.Disabled = _history.Count == 0;
     }
 
     void Change(SkinSlot slot, int value)
     {
-        if (!_refreshing) Show(_skin.With(slot, value));
+        if (!_refreshing) Edit(_skin.With(slot, value), slot);
     }
 
     public void ShowPage(int page)
@@ -349,7 +437,7 @@ public partial class SkinEditor : Control
         {
             var (name, skin) = HeroSkin.Costumes[i];
             var b = new Button { CustomMinimumSize = new Vector2(0, 196), SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipContents = true, TooltipText = name };
-            b.Pressed += () => Show(skin);
+            b.Pressed += () => Edit(skin);
             var stack = UiTheme.VBox(2);
             stack.SetAnchorsPreset(LayoutPreset.FullRect);
             stack.OffsetTop = stack.OffsetLeft = 6;

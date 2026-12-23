@@ -8,7 +8,7 @@ public enum PauseMode { Single, Host, Client }
 
 /// <summary>
 /// Esc menu. The world keeps running in the background (K37 default for multiplayer).
-/// Single: save, options, "Für Mitspieler öffnen", main menu, quit. Host: the same without
+/// Single: save, options, help, hero look (0.49), "Für Mitspieler öffnen", main menu, quit. Host: the same without
 /// "Für Mitspieler öffnen", plus a network line. Client: options, "Verbindung trennen" and
 /// "Beenden" (nothing to save; the world belongs to the host).
 /// </summary>
@@ -26,6 +26,10 @@ public partial class PauseMenu : Control
     public event Action QuitRequested;
     /// <summary>CONTRACT: button "Optionen" (added by the options agent).</summary>
     public event Action OptionsRequested;
+    /// <summary>0.49: button "Hilfe" (the wiki).</summary>
+    public event Action HelpRequested;
+    /// <summary>0.49: button "Held gestalten".</summary>
+    public event Action SkinRequested;
 
     readonly Button _resume;
     readonly Button _save;
@@ -64,6 +68,8 @@ public partial class PauseMenu : Control
         _resume = Add(box, "Weiterspielen", () => ResumeRequested?.Invoke());
         _save = Add(box, "Speichern", () => SaveRequested?.Invoke());
         Add(box, "Optionen", RaiseOptions);
+        Add(box, "Hilfe", () => HelpRequested?.Invoke());
+        Add(box, "Held gestalten", () => SkinRequested?.Invoke());
         _openToNetwork = Add(box, "Für Mitspieler öffnen", RaiseOpenToNetwork);
         _mainMenu = Add(box, "Speichern und Hauptmenü", () => MainMenuRequested?.Invoke());
         _disconnect = Add(box, "Verbindung trennen", RaiseDisconnect);

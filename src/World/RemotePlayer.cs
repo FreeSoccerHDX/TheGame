@@ -83,6 +83,9 @@ public partial class RemotePlayer : Node3D
         ApplyInfo();
     }
 
+    /// <summary>0.49: the look the figure wears (HeroSkin code).</summary>
+    public string Look => _model?.Skin.Code;
+
     /// <summary>Name or colour changed (PlayerJoined again with new data).</summary>
     public void SetInfo(PlayerInfo info)
     {

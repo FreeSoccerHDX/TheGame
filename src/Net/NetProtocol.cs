@@ -32,6 +32,7 @@ namespace Gnomeworks.Net;
 [JsonDerivedType(typeof(PongMsg), "pong")]
 [JsonDerivedType(typeof(ByeMsg), "bye")]
 [JsonDerivedType(typeof(PasswordAskMsg), "pwask")] // 0.42: JoinPassword.cs
+[JsonDerivedType(typeof(LookMsg), "look")] // 0.49
 public abstract record NetMessage;
 
 /// <summary>
@@ -79,6 +80,9 @@ public sealed record RejectMsg(RejectReason Reason, string Text) : NetMessage;
 
 /// <summary>Server → clients: somebody joined.</summary>
 public sealed record PlayerJoinedMsg(PlayerInfo Player) : NetMessage;
+
+/// <summary>0.49, both ways: a player changed the look of the figure in the game (the server ignores a client's <paramref name="NetId"/> and cleans the code).</summary>
+public sealed record LookMsg(int NetId, string Skin) : NetMessage;
 
 /// <summary>Server → clients: somebody left (<see cref="LeaveReasons"/>).</summary>
 public sealed record PlayerLeftMsg(int NetId, string Reason) : NetMessage;

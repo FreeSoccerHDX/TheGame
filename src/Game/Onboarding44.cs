@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Gnomeworks.Game;
 
@@ -18,13 +19,17 @@ public sealed class OnboardTaskDef
     public string Id { get; set; }
     public string Text { get; set; }
     public string Hint { get; set; }
-    /// <summary>stock, build, jobs, research, age, wonder (<see cref="OnboardRules"/>).</summary>
+    /// <summary>What is checked (<see cref="OnboardRules.Kinds"/>, described in data/tasks.json).</summary>
     public string Kind { get; set; }
     public string Key { get; set; }
     public List<string> Keys { get; set; }
     public int Amount { get; set; }
-    /// <summary>0.46: age index from which the task is in the list (0 = from the start).</summary>
+    /// <summary>Age index whose chapter the task belongs to (0.46; 0.49: chapters, 0 = the first age).</summary>
     public int FromAge { get; set; }
+    /// <summary>0.49: id of the task that has to be ticked before this one can be.</summary>
+    public string After { get; set; }
+    /// <summary>0.49, kind "stock": what the hero carries counts too.</summary>
+    public bool Backpack { get; set; }
 }
 
 /// <summary>A first-time tip (data/tasks.json): shown once per profile when its event happens first.</summary>
@@ -68,7 +73,13 @@ public static class OnboardDatabase
             t.Hint ??= "";
             t.Keys ??= new List<string>();
             if (t.Key != null && !t.Keys.Contains(t.Key)) t.Keys.Add(t.Key);
-            if (t.Amount <= 0 && t.Kind is OnboardRules.Stock or OnboardRules.Build or OnboardRules.Research or OnboardRules.Age) t.Amount = 1;
+            if (t.Amount <= 0 && t.Kind is OnboardRules.Stock or OnboardRules.Build or OnboardRules.Age or OnboardRules.Work or OnboardRules.Gather) t.Amount = 1;
+            if (t.Kind == OnboardRules.Tech) t.Amount = t.Keys.Count;
+            if (t.After != null && tasks.All(o => o.Id != t.After))
+            {
+                warnings.Add($"task '{t.Id}': no earlier task '{t.After}'");
+                t.After = null;
+            }
             tasks.Add(t);
         }
         var tips = new List<OnboardTipDef>();
@@ -100,12 +111,15 @@ public sealed class OnboardSettings
     public int KeyBar { get; set; }
     /// <summary>Simulated seconds played with the key bar on "automatisch" (it hides at <see cref="OnboardRules.KeyBarAutoSeconds"/>).</summary>
     public double KeyBarSeconds { get; set; }
-    /// <summary>Ids of the tips already shown.</summary>
+    /// <summary>Ids of the tips the player closed with "OK".</summary>
     public List<string> TipsSeen { get; set; } = new();
+    /// <summary>0.49: how often the line about the troop group keys was shown (<see cref="OnboardRules.TroopHintTimes"/> at most).</summary>
+    public int TroopHints { get; set; }
 
     public void Sanitize()
     {
         if (KeyBar is < OnboardRules.KeyBarAuto or > OnboardRules.KeyBarOff) KeyBar = OnboardRules.KeyBarAuto;
+        TroopHints = Math.Clamp(TroopHints, 0, OnboardRules.TroopHintTimes);
         if (!(KeyBarSeconds >= 0) || !double.IsFinite(KeyBarSeconds)) KeyBarSeconds = 0;
         TipsSeen = (TipsSeen ?? new List<string>()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
     }
@@ -122,7 +136,7 @@ public sealed class OnboardTaskState
 
     public bool IsDone(string id) => Done.Contains(id);
 
-    /// <summary>All tasks of the data ticked.</summary>
+    /// <summary>All of these tasks ticked.</summary>
     public bool AllDone(IReadOnlyList<OnboardTaskDef> tasks) => tasks.All(t => Done.Contains(t.Id));
 
     /// <summary>Reads the file; missing or broken = a new list.</summary>
@@ -174,18 +188,58 @@ public enum OnboardKeyContext
     Units,
 }
 
+/// <summary>0.49: what the task list looks at (state every client already has).</summary>
+public sealed class OnboardFacts
+{
+    public int Team { get; init; } = VillageRules.DefaultTeam;
+    public VillageStore Village { get; init; }
+    public IReadOnlyCollection<Building> Buildings { get; init; } = Array.Empty<Building>();
+    public IEnumerable<Unit> Units { get; init; } = Array.Empty<Unit>();
+    public TechTeamData Tech { get; init; }
+    /// <summary>Items in the hero's inventory (null = none known).</summary>
+    public Func<string, int> Backpack { get; init; }
+
+    public int Age => Tech == null ? 0 : TechRules.AgeIndex(Tech);
+    public int WorkerLevel => Village?.RulesOf(Team)?.Level ?? IntelligenceRules.StartLevel;
+}
+
 /// <summary>Rules of the task list, the tips and the key bar.</summary>
 public static class OnboardRules
 {
-    public const string Stock = "stock", Build = "build", Jobs = "jobs", Research = "research", Age = "age", Wonder = "wonder";
-    public static readonly HashSet<string> Kinds = new() { Stock, Build, Jobs, Research, Age, Wonder };
+    public const string Workers = "workers", Gather = "gather", Stock = "stock", Build = "build", Work = "work", Level = "level", Tech = "tech",
+        Jobs = "jobs", Soldiers = "soldiers", Age = "age", Wonder = "wonder";
+    public static readonly HashSet<string> Kinds = new() { Workers, Gather, Stock, Build, Work, Level, Tech, Jobs, Soldiers, Age, Wonder };
 
-    /// <summary>0.46: the tasks in the list of a team at its age (the great goal of the last age comes late).</summary>
-    public static List<OnboardTaskDef> Visible(IReadOnlyList<OnboardTaskDef> tasks, TechTeamData tech)
+    /// <summary>Open tasks shown at once: the next one with its hint and what follows.</summary>
+    public const int OpenShown = 3;
+    /// <summary>A ticked task stays in the list this long (s), so the player sees the tick.</summary>
+    public const double TickedSeconds = 5;
+    /// <summary>The line about the troop group keys shows for this many selections of soldiers, then never again.</summary>
+    public const int TroopHintTimes = 5;
+
+    /// <summary>The chapter of an age: its tasks in the order of the data.</summary>
+    public static List<OnboardTaskDef> Chapter(IReadOnlyList<OnboardTaskDef> tasks, int age) => tasks.Where(t => t.FromAge == age).ToList();
+
+    /// <summary>The rows of the list: of the chapter the tasks ticked a moment ago and the next <see cref="OpenShown"/> open ones.</summary>
+    public static List<OnboardTaskDef> Rows(IReadOnlyList<OnboardTaskDef> chapter, OnboardTaskState state, Func<string, bool> justTicked)
     {
-        int age = tech == null ? 0 : TechRules.AgeIndex(tech);
-        return tasks.Where(t => t.FromAge <= age).ToList();
+        var rows = new List<OnboardTaskDef>();
+        int open = 0;
+        foreach (var t in chapter)
+            if (state.IsDone(t.Id) ? justTicked?.Invoke(t.Id) == true : open++ < OpenShown) rows.Add(t);
+        return rows;
     }
+
+    static readonly Regex DataPlaceholder = new(@"\{(cost|train):([a-z0-9_.]+)\}", RegexOptions.CultureInvariant);
+
+    /// <summary>A hint with the current costs ("{cost:building.house}", "{train:building.town_center}") filled in; keys stay for KeyText.</summary>
+    public static string WithCosts(string text) => string.IsNullOrEmpty(text) ? "" : DataPlaceholder.Replace(text, m =>
+    {
+        string id = m.Groups[2].Value;
+        var cost = m.Groups[1].Value == "train" ? BuildingDatabase.Get(id)?.TrainCost
+            : BuildingDatabase.Get(id)?.Cost ?? TechDatabase.Get(id)?.Cost ?? TechDatabase.GetAge(id)?.Cost;
+        return cost is { Count: > 0 } ? VillageRules.CostText(cost) : m.Value;
+    });
 
     public const int KeyBarAuto = 0, KeyBarOn = 1, KeyBarOff = 2;
     /// <summary>Names of the key bar choices in the options (index = mode).</summary>
@@ -194,30 +248,41 @@ public static class OnboardRules
     public const double KeyBarAutoSeconds = 30 * 60;
 
     /// <summary>
-    /// Progress of a task for <paramref name="team"/>: (have, need); done when have ≥ need. "have" is capped at need
+    /// Progress of a task for the clan: (have, need); done when have ≥ need. "have" is capped at need
     /// for the display ("Holz sammeln 12/20").
     /// </summary>
-    public static (int Have, int Need) Progress(OnboardTaskDef task, VillageStore village, IEnumerable<Building> buildings, TechTeamData tech, int team)
+    public static (int Have, int Need) Progress(OnboardTaskDef task, OnboardFacts f)
     {
-        if (task == null) return (0, 1);
+        if (task == null || f == null) return (0, 1);
         int need = Math.Max(1, task.Amount);
         int have = task.Kind switch
         {
-            Stock => task.Keys.Sum(k => village?.Count(team, k) ?? 0),
-            Build => (buildings ?? Enumerable.Empty<Building>()).Count(b => b != null && b.Team == team && b.Construction == null && task.Keys.Contains(b.Def)),
-            Jobs => JobsChanged(village, team) ? 1 : 0,
-            Research => tech?.Researched?.Count(id => !TechRules.IsAge(id)) ?? 0,
-            Age => tech == null ? 0 : TechRules.AgeIndex(tech),
-            Wonder => (buildings ?? Enumerable.Empty<Building>()).Where(b => b != null && WonderRules.Is(b.Def) && VillageRules.TeamOf(b) == team).Select(WonderRules.Done).DefaultIfEmpty(0).Max(), // 0.46
+            Workers => (f.Village?.Population(f.Team).Workers ?? 0) - (f.Village?.Soldiers(f.Team) ?? 0),
+            Gather => f.Units.Count(u => u.Team == f.Team && u.Order == UnitOrder.Gather),
+            Stock => task.Keys.Sum(k => (f.Village?.Count(f.Team, k) ?? 0) + (task.Backpack ? f.Backpack?.Invoke(k) ?? 0 : 0)),
+            Build => f.Buildings.Count(b => b != null && b.Team == f.Team && b.Construction == null && task.Keys.Contains(b.Def)),
+            Work => Employed(task, f),
+            Level => f.WorkerLevel,
+            Tech => task.Keys.Count(k => f.Tech?.Has(k) == true),
+            Jobs => f.WorkerLevel >= IntelligenceRules.BoardLevel && JobsChanged(f.Village, f.Team) ? 1 : 0,
+            Soldiers => f.Village?.Soldiers(f.Team) ?? 0,
+            Age => f.Age,
+            Wonder => f.Buildings.Where(b => b != null && WonderRules.Is(b.Def) && VillageRules.TeamOf(b) == f.Team).Select(WonderRules.Done).DefaultIfEmpty(0).Max(), // 0.46
             _ => 0,
         };
         return (Math.Clamp(have, 0, need), need);
     }
 
-    public static bool IsDone(OnboardTaskDef task, VillageStore village, IEnumerable<Building> buildings, TechTeamData tech, int team)
+    public static bool IsDone(OnboardTaskDef task, OnboardFacts f)
     {
-        var (have, need) = Progress(task, village, buildings, tech, team);
+        var (have, need) = Progress(task, f);
         return have >= need;
+    }
+
+    static int Employed(OnboardTaskDef task, OnboardFacts f)
+    {
+        var places = f.Buildings.Where(b => b != null && b.Team == f.Team && task.Keys.Contains(b.Def)).Select(b => b.Id).ToHashSet();
+        return places.Count == 0 ? 0 : f.Units.Count(u => u.Team == f.Team && u.Order == UnitOrder.Work && places.Contains(u.Target));
     }
 
     /// <summary>A job priority of the team differs from the start values (the player set the job board).</summary>
@@ -230,24 +295,23 @@ public static class OnboardRules
         return false;
     }
 
-    /// <summary>Ticks every task the state now shows as done; returns the ids ticked by this call (in list order).</summary>
-    public static List<string> Update(OnboardTaskState state, IReadOnlyList<OnboardTaskDef> tasks, VillageStore village, IEnumerable<Building> buildings, TechTeamData tech, int team)
+    /// <summary>Ticks every task of the ages reached that the state now shows as done; returns the ids ticked by this call (in list order).</summary>
+    public static List<string> Update(OnboardTaskState state, IReadOnlyList<OnboardTaskDef> tasks, OnboardFacts f)
     {
         var ticked = new List<string>();
-        if (state == null || tasks == null) return ticked;
-        var list = buildings as ICollection<Building> ?? buildings?.ToList();
+        if (state == null || tasks == null || f == null) return ticked;
         foreach (var t in tasks)
         {
-            if (state.IsDone(t.Id) || !IsDone(t, village, list, tech, team)) continue;
+            if (t.FromAge > f.Age || state.IsDone(t.Id) || t.After != null && !state.IsDone(t.After) || !IsDone(t, f)) continue;
             state.Done.Add(t.Id);
             ticked.Add(t.Id);
         }
         return ticked;
     }
 
-    /// <summary>The line of a task: "Holz sammeln 12/20" (count only where more than one is needed and it is not done).</summary>
+    /// <summary>The line of a task: "Holz sammeln 12/20" (count only where a player counts something and it is not done; a full count waits for an earlier task, "40/40" would look stuck).</summary>
     public static string Line(OnboardTaskDef task, int have, int need, bool done) =>
-        done || need <= 1 || task.Kind == Age ? task.Text : $"{task.Text} {have}/{need}";
+        done || need <= 1 || have >= need || task.Kind is Age or Level or Tech ? task.Text : $"{task.Text} {have}/{need}";
 
     /// <summary>The tip should show now: tips on and not seen yet.</summary>
     public static bool TipDue(OnboardSettings s, string id) =>

@@ -28,7 +28,7 @@
       "id": "wiki.start",
       "title": "Erste Schritte",
       "category": "grundlagen",
-      "text": "Du führst einen Helden und ein Dorf aus Arbeiter-Gnomen. Der Held kann selbst fällen, abbauen und bauen – die meiste Arbeit machen aber die Arbeiter.\n\n- Am Dorfzentrum Arbeiter ausbilden.\n- Mit B das Baumenü öffnen: zuerst ein Lager nah am Wald, dann Holzfällerhütte und Förster.\n- Nahrung sichern: Sammlerhütte, Feld und Mühle.\n- Im Forschungsfenster ins nächste Zeitalter aufsteigen.",
+      "text": "Du führst einen Helden und ein Dorf aus Arbeiter-Gnomen. Der Held kann selbst fällen, abbauen und bauen – die meiste Arbeit machen aber die Arbeiter.\n\n- Am Dorfzentrum zwei Arbeiter ausbilden und einen zum Baum schicken.\n- Mit {key:toggle_build} das Baumenü öffnen: zuerst eine Sammlerhütte für Nahrung, dann ein Lager nah am Wald und eine Hütte.\n- „Arbeiter: Wiederholen“ und „Arbeiter: Dorf koordiniert“ erforschen: Danach arbeitet das Dorf von selbst.\n- „Tragekörbe“ erforschen und ins Zeitalter Dorf aufsteigen.\n\nDie Aufgaben oben links führen dich durch alle Zeitalter. „Zeig mir“ öffnet das passende Fenster.",
       "see": ["wiki.mouse", "wiki.workers", "wiki.forestry"],
     },
     {
@@ -52,7 +52,7 @@
       "title": "Zeitalter",
       "category": "grundlagen",
       "aliases": ["Forschung"],
-      "text": "Sieben Zeitalter: Siedlung, Dorf, Handwerk, Eisenzeit, Ritterzeit, Gildenzeit, Industrie. Jedes schaltet neue Gebäude und Forschungen frei und erlaubt mehr Bewohner. Das Baumenü zeigt die Gebäude des nächsten Zeitalters grau, spätere noch nicht.\n\n**Forschung:** im Dorfzentrum „Forschung und Zeitalter“. Jede Forschung läuft in ihrem Gebäude (Dorfzentrum, Schule, Labor, Kriegsakademie) und kostet aus dem Dorflager.",
+      "text": "Es gibt {ages:count} Zeitalter: {ages:names}. Jedes schaltet neue Gebäude und Forschungen frei und erlaubt mehr Bewohner. Das Baumenü zeigt die Gebäude des nächsten Zeitalters grau, spätere noch nicht.\n\n**Forschung:** im Dorfzentrum „Forschung und Zeitalter“. Jede Forschung läuft in ihrem Gebäude (Dorfzentrum, Schule, Labor, Kriegsakademie) und kostet aus dem Dorflager.",
       "see": ["building.school", "building.laboratory"],
     },
     {

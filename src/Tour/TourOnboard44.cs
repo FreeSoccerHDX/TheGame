@@ -11,8 +11,8 @@ namespace Gnomeworks;
 public partial class Main
 {
     /// <summary>
-    /// Tour step "onboard44": the task list ticks "Holz sammeln" from the village stock and keeps it in the world's
-    /// tasks.json, folds by its title; the build menu tip shows once per profile; the key bar shows keys for the situation
+    /// Tour step "onboard44": the task list ticks "Holz sammeln" from the backpack and the stock, "Holz ins Dorflager bringen" from the stock only, and keeps it in the world's
+    /// tasks.json, folds by its title; the build menu tip comes back until "OK", then never; the key bar shows keys for the situation
     /// and hides after 30 simulated minutes on "Automatisch"; "Aufgabenliste" off hides the list.
     /// Screenshots onboard44_*. Prints "[auto] onboard44: … ok=…".
     /// </summary>
@@ -27,40 +27,48 @@ public partial class Main
         const int team = VillageRules.DefaultTeam;
         var settings = GameSettings.Current;
         var saved = settings.Onboard;
-        int wood0 = _session.Village.RawCount(team, "item.wood");
+        int wood0 = _session.Village.RawCount(team, "item.wood"), carried0 = _session.Inventory.Count("item.wood");
+        var tech = _session.Tech.Team(team);
+        string age0 = tech.Age;
         var menu = _hud.Build;
-        // Earlier steps may have built, researched and reached ages already: then every task but the wood ticks at once, the
-        // list ends with the wood and hides (as it should). One goal out of reach keeps it open, whatever ran before.
-        var open = OnboardDatabase.Tasks.First(t => t.Kind == OnboardRules.Age);
-        int amount0 = open.Amount;
         try
         {
-            open.Amount = 1000;
+            // Earlier steps may have reached ages already: the step looks at the chapter of the first one, whose last goal (the
+            // next age) stays open then.
+            tech.Age = TechDatabase.Ages[0].Id;
             menu.Close();
             _world.Units?.Select(null);
             settings.Onboard = new OnboardSettings();
             // Only the build menu tip is new: the others (night, map …) may not get in the way of this step.
             settings.Onboard.TipsSeen.AddRange(OnboardDatabase.Tips.Select(t => t.Id).Where(id => id != "build_menu"));
             _tasks44 = new OnboardTaskState();
+            _tasks44.Done.AddRange(new[] { "workers", "send" });
+            _onboardAge = -1;
             _authority.Village.Set(team, "item.wood", 0);
+            if (carried0 > 0) _session.Inventory.Remove("item.wood", carried0);
             _onboardTest = true;
             ui.CloseTip();
 
-            // 1) Task list: open, "Holz sammeln 0/20", ticks from the stock, saved for the world.
+            // 1) Task list: open, "Holz sammeln 0/20", ticks from the backpack, depositing from the stock, saved for the world.
             await Wait(0.6);
             bool listShown = ui.TasksShown;
             string first0 = ui.TaskLines.FirstOrDefault() ?? "";
             await Shot(dir, "onboard44_tasks");
-            _authority.Village.Set(team, "item.wood", 30);
+            _session.Inventory.Add("item.wood", 20);
             await WaitUntil(() => _tasks44.IsDone("wood"), 5);
             await Wait(0.6);
+            bool deposit = !_tasks44.IsDone("deposit") && ui.TaskLines.Contains("[ ] Holz ins Dorflager bringen 0/20") && ui.HintText.Contains("Alles einlagern");
             string first1 = ui.TaskLines.FirstOrDefault() ?? "";
             bool saved1 = _tasks44Path != null && OnboardTaskState.Load(_tasks44Path).IsDone("wood");
+            _authority.Village.Set(team, "item.wood", 30);
+            await WaitUntil(() => _tasks44.IsDone("deposit"), 5);
             _authority.Village.Set(team, "item.wood", 0);
+            _session.Inventory.Remove("item.wood", 20);
             await Wait(0.6);
-            bool stays = (ui.TaskLines.FirstOrDefault() ?? "").StartsWith("[x]");
+            bool stays = _tasks44.IsDone("wood") && deposit;
+            var chapter = OnboardRules.Chapter(OnboardDatabase.Tasks, 0);
             bool tasksOk = listShown && first0 == "[ ] Holz sammeln 0/20" && first1 == "[x] Holz sammeln" && saved1 && stays
-                && ui.TasksTitle.Contains($"Aufgaben {_tasks44.Done.Count}/{OnboardRules.Visible(OnboardDatabase.Tasks, _session.Tech?.Of(VillageRules.LocalTeam)).Count}");
+                && ui.TasksTitle.Contains($"Aufgaben {chapter.Count(t => _tasks44.IsDone(t.Id))}/{chapter.Count} · {TechDatabase.Ages[0].Name}");
 
             // 1b) The warning column (agent D, also top left) starts below the open list, moves up when it folds.
             var column = Warnings;
@@ -91,10 +99,12 @@ public partial class Main
             menu.Open();
             await Wait(0.6);
             bool tip1 = ui.TipShown && ui.TipId == "build_menu" && ui.TipText.Length > 0 && !ui.TipText.Contains("{key:")
-                && settings.Onboard.TipsSeen.Contains("build_menu");
+                && !settings.Onboard.TipsSeen.Contains("build_menu"); // 0.49: read only once the player says so
             bool keysBuild = ui.KeyBarShown && ui.KeyBarText.Contains("drehen");
             await Shot(dir, "onboard44_tip");
-            ui.CloseTip();
+            Click(ui.TipOkRect.GetCenter());
+            await Frames(2);
+            tip1 &= !ui.TipShown && settings.Onboard.TipsSeen.Contains("build_menu");
             menu.Close();
             await Wait(0.4);
             menu.Open();
@@ -140,7 +150,8 @@ public partial class Main
         }
         finally
         {
-            open.Amount = amount0;
+            tech.Age = age0;
+            if (carried0 > 0) _session.Inventory.Add("item.wood", carried0);
             menu.Close();
             ui.CloseTip();
             settings.Onboard = saved;

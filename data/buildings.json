@@ -53,7 +53,7 @@
   "buildings": [
     {
       "id": "building.chest",
-      "name": "Spielerlager",
+      "name": "Truhe",
       "description": "Deine eigene Holzkiste mit 12 Fächern – nur für dich, Arbeiter nutzen sie nicht. Hier lagerst du, was nicht mehr ins Inventar passt.",
       "category": "Lager",
       "sizeX": 1,
@@ -489,7 +489,7 @@
       "id": "building.mill",
       "name": "Mühle",
       "age": "age.village",
-      "description": "Eine Windmühle mit Backstube. Der Müller mahlt drinnen je 6 Getreide zu Mehl und backt daraus in 30 s 1 Brot. Jede Ausbaustufe bringt einen Müller mehr. Mit Strom (Industrie) arbeitet sie doppelt so schnell.",
+      "description": "Eine Windmühle mit Backstube. Der Müller mahlt drinnen je 6 Getreide zu Mehl und backt daraus in 30 s 1 Brot. Jede Ausbaustufe bringt einen Müller mehr. Mit Strom (ab der Gildenzeit) arbeitet sie doppelt so schnell.",
       "category": "Nahrung",
       "sizeX": 4,
       "sizeZ": 4,
@@ -1198,7 +1198,7 @@
     {
       "id": "building.sawmill",
       "name": "Sägewerk",
-      "description": "Ein offener Schuppen mit großer Säge. Bis zu zwei Arbeiter sägen Holz aus dem Dorflager zu Brettern (1 Holz ergibt 4 Bretter) – Träger bringen das Holz und holen die Bretter ab. Mit Strom (Industrie) sägt es doppelt so schnell.",
+      "description": "Ein offener Schuppen mit großer Säge. Bis zu zwei Arbeiter sägen Holz aus dem Dorflager zu Brettern (1 Holz ergibt 4 Bretter) – Träger bringen das Holz und holen die Bretter ab. Mit Strom (ab der Gildenzeit) sägt es doppelt so schnell.",
       "category": "Produktion",
       "age": "age.village",
       "sizeX": 5,

@@ -100,7 +100,7 @@ public static class Ui40Tests
         Assert.Equal(BuildingDatabase.All.Count, BuildMenuOrder.Sort(BuildingDatabase.All).Distinct().Count(), "nothing lost");
         // Player tab: stations by age.
         var player = Tab("Lager");
-        Assert.Equal("Spielerlager", player[0], "the store first");
+        Assert.Equal("Truhe", player[0], "the store first");
         int last = 0;
         foreach (var d in BuildMenuOrder.Sort(BuildingDatabase.All).Where(d => d.Category == "Lager"))
         {

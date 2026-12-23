@@ -220,7 +220,18 @@ public partial class Main : Node
             _menu.Visible = false;
             skins.Open();
         };
-        skins.Closed += ShowMenuPanel;
+        skins.Closed += () =>
+        {
+            if (_state == State.Paused) _pause.Open();
+            else if (_state == State.Menu) ShowMenuPanel();
+            WearLook49(); // 0.49 (MainLook49.cs)
+        };
+        _pause.SkinRequested += () =>
+        {
+            _pause.Visible = false;
+            skins.Open();
+        };
+        _pause.HelpRequested += HelpFromPause;
         _menu.AttachBrowsers(_loadWorld, _mp); // 0.13: world list and server list are part of the menu pages
         SetupAdminUi(root); // 0.19: chat, admin buttons, "Sicherungen" (MainAdmin.cs)
         SetupSaveIndicator(); // 0.20: "Speichern …" while the background writer works (MainSave.cs)
@@ -319,6 +330,9 @@ public partial class Main : Node
 
     // ---------------------------------------------------------------- flow
 
+    /// <summary>0.49: camera distance (m) of the menu's village.</summary>
+    const float MenuDistance = 62f;
+
     void EnterMenu()
     {
         CancelLoading(); // 0.39 (MainLoading.cs)
@@ -341,13 +355,22 @@ public partial class Main : Node
         _pause.SetMode(PauseMode.Single);
         _loading.Visible = false;
 
-        var gen = new WorldGenerator(DemoSeed, 10000, 10000);
-        var (x, z) = gen.FindSpawn();
-        var demo = new WorldView { Name = "DemoWorld" };
-        demo.Setup(gen, new PlayerState { FocusX = x, FocusZ = z, Yaw = 0.4f, Pitch = 38f, Distance = 150f }, withPlayer: false);
-        SwapWorld(demo);
+        ShowMenuWorld(MenuVillage49.Village, MenuDistance);
         _menu.ShowTop();
         ShowMenuPanel();
+    }
+
+    /// <summary>0.49: the world behind the menu with a village (MenuVillage49), seen from <paramref name="distance"/> metres.</summary>
+    void ShowMenuWorld(string[] buildings, float distance)
+    {
+        var gen = new WorldGenerator(DemoSeed, 10000, 10000);
+        var (sx, sz) = gen.FindSpawn();
+        var (x, z) = MenuVillage49.FindSite(gen, sx, sz);
+        var demo = new WorldView { Name = "DemoWorld" };
+        demo.Setup(gen, new PlayerState { FocusX = x, FocusZ = z, Yaw = 0.4f, Pitch = 38f, Distance = distance }, withPlayer: false);
+        SwapWorld(demo);
+        MenuVillage49.Build(demo, x, z, buildings);
+        demo.Rig.Camera.HOffset = -distance * 0.3f; // the buttons are on the left: the village stands right of them
     }
 
     void ShowMenuPanel()
@@ -689,6 +712,7 @@ public partial class Main : Node
         OnOpenedAdmin(); // 0.19: server.json roles and bans (MainAdmin.cs)
         _world.Player.SetColorIndex(host.ColorIndex);
         server.PlayerJoined += OnPlayerJoined;
+        server.LookChanged += OnGuestLook;
         server.PlayerLeft += OnPlayerLeft;
         server.RemoteMoved += OnRemoteMoved;
         _hud.Players.Bind(server);
@@ -726,6 +750,7 @@ public partial class Main : Node
         if (_server != null)
         {
             _server.PlayerJoined -= OnPlayerJoined;
+            _server.LookChanged -= OnGuestLook;
             _server.PlayerLeft -= OnPlayerLeft;
             _server.RemoteMoved -= OnRemoteMoved;
             _server.Shutdown("Der Host hat die Welt geschlossen.");
@@ -1393,6 +1418,7 @@ public partial class Main : Node
                 await WalkBy(-3 * sign, -9 * sign, 7);
                 if (InGame) GD.Print(Inv($"[mp] walked to x={p.WorldX:0.00} z={p.WorldZ:0.00}"));
                 if (role == "b" && InGame) await TeleportTest();
+                if (role == "a" && InGame && MpRuns("look49")) await MpLook49(); // 0.49 a new look in the running game (MainLook49.cs)
                 if (role == "b" && InGame && MpRuns("jump")) await MpJump(); // 0.10 (TourJump.cs)
                 if (role == "a" && InGame)
                 {
@@ -1894,6 +1920,7 @@ public partial class Main : Node
         ("windows36", TourWindows36), // 0.36 inventory+hero window on E, items to workers, "," villagers, "Rausholen", work area in the window (TourWindows36.cs)
         ("combat36", TourCombat36), // 0.36 arrows hurt on arrival, walls block archers, safe respawn, spear thrust and reach, rams out of walls (TourCombat36.cs)
         ("display36", TourDisplay36), // 0.36 display feedback: tables in colour, real research totals, progress bars, missing material, Nahrung pro Stück, idle counter, key bar with F2, health rate, sapling pull bar (TourDisplay36.cs)
+        ("start49", TourStart49), // 0.49 task list and "Zeig mir", job board lock, key lines, pause help and look, menu village, new world form, loading screen (TourStart49.cs)
         ("onboard44", TourOnboard44), // 0.44 task list ticks and folds, build menu tip once, key bar by situation and off after 30 sim minutes (TourOnboard44.cs)
         ("economy36", TourEconomy36), // 0.36 building priority, switched-off saplings, store levels, reserved upgrade materials, handling time, craft ingredients (TourEconomy36.cs)
         ("portals", TourPortals), // 0.37 portals: build menu, window, trip and fee, Heimportal, workers sent through, no portal near settlements, bandits attack (TourPortals.cs)

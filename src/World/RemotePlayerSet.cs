@@ -54,6 +54,9 @@ public partial class RemotePlayerSet : Node3D
         AddChild(player);
     }
 
+    /// <summary>0.49: the look a figure wears (HeroSkin code), null = no such figure.</summary>
+    public string LookOf(int netId) => _players.TryGetValue(netId, out var p) ? p.Look : null;
+
     /// <summary>0.30: clans changed: every name tag shows the current clan.</summary>
     public void RefreshInfo()
     {

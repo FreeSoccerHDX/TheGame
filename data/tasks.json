@@ -2,38 +2,172 @@
 // JSON with comments and trailing commas, property names in camelCase. Texts German and short; keys only as
 // "{key:action}" (an input action of InputSetup, or "move" for the four movement keys).
 //
-// tasks (in this order in the list; a tick sets itself once the world state shows the goal, and stays):
-//   id      stable id, never rename (saved per world in world_state/tasks.json)
-//   text    the line in the list ("Holz sammeln")
-//   hint    tooltip: how to get there
-//   kind    what is checked for the local team:
-//           "stock"    village stockpile of item "key" at least "amount"
-//           "build"    finished buildings of one of "keys" at least "amount" (default 1)
-//           "jobs"     a job priority at the town centre changed from the start values
-//           "research" researched techs (no ages) at least "amount"
-//           "age"      age number at least "amount" (0 = first age)
-//           "wonder"   finished sections of the wonder at least "amount" (0.46)
-//   fromAge age number from which the task is in the list (0.46; missing = from the start)
+// tasks (0.49: one chapter per age; the list shows the chapter of the clan's age and in it the next few open tasks, the
+// first one with its hint; a tick sets itself once the world state shows the goal, and stays):
+//   id       stable id, never rename (saved per world in world_state/tasks.json)
+//   text     the line in the list ("Holz sammeln")
+//   hint     how to get there, shown under the first open task. "{cost:id}" = the cost of a building, tech or age,
+//            "{train:id}" = what one worker costs in that building
+//   kind     what is checked for the local team:
+//            "workers"  workers (without soldiers) at least "amount"
+//            "gather"   workers with the order to gather at least "amount"
+//            "stock"    village stockpile of the items "keys" at least "amount" ("backpack": true = the hero's inventory counts too)
+//            "build"    finished buildings of one of "keys" at least "amount" (default 1)
+//            "work"     workers employed in a building of one of "keys" at least "amount"
+//            "level"    worker level ("Arbeiter-Stufe") at least "amount"
+//            "tech"     all techs of "keys" researched
+//            "jobs"     a job priority at the town centre changed from the start values (counts from worker level 2)
+//            "soldiers" soldiers at least "amount"
+//            "age"      age number at least "amount" (0 = first age)
+//            "wonder"   finished sections of the wonder at least "amount" (0.46)
+//   fromAge  the chapter: age number in which the task is in the list (missing = the first age)
+//   after    id of a task that has to be ticked first (the start stock must not tick "Nahrung einlagern")
 //
-// tips (each shown once per profile, "Tipps" in the options switches them off):
+// tips (each shown until it is closed with "OK", once per profile; "Tipps" in the options switches them off):
 //   id      the event that shows it: build_menu, cave, night, raid, research, village, map, inventory, units
 //   title   short heading; text  one to three short sentences
 {
   "tasks": [
-    { "id": "wood", "text": "Holz sammeln", "kind": "stock", "key": "item.wood", "amount": 20,
-      "hint": "Klicke mit {key:command} auf Bäume: dein Held fällt sie, die Arbeiter helfen." },
+    // ---- 0 Siedlung
+    { "id": "workers", "text": "2 Arbeiter ausbilden", "kind": "workers", "amount": 2,
+      "hint": "Klicke mit {key:select} auf das Dorfzentrum und drücke im Reiter „Dorf“ auf „Ausbilden“. Ein Arbeiter kostet {train:building.town_center}." },
+    { "id": "send", "text": "Arbeiter zum Baum schicken", "kind": "gather", "amount": 1,
+      "hint": "Wähle einen Arbeiter mit {key:select} aus und klicke mit {key:command} auf einen Baum. Er fällt ihn und trägt das Holz ins Dorfzentrum. Am Anfang wartet er danach auf den nächsten Befehl." },
+    { "id": "wood", "text": "Holz sammeln", "kind": "stock", "keys": ["item.wood"], "amount": 20, "backpack": true,
+      "hint": "Hilf mit: Klicke mit {key:command} auf einen Baum, dein Held fällt ihn. Das Holz in deinem Inventar zählt mit." },
+    { "id": "deposit", "text": "Holz ins Dorflager bringen", "kind": "stock", "keys": ["item.wood"], "amount": 20,
+      "hint": "Geh zum Dorfzentrum, klicke es mit {key:select} an und drücke im Reiter „Lager“ auf „Alles einlagern“. Ausbildung und Forschung bezahlt das Dorflager." },
+    { "id": "gatherer", "text": "Sammlerhütte bauen", "kind": "build", "keys": ["building.gatherer"],
+      "hint": "Neue Arbeiter und Forschung kosten Nahrung. {key:toggle_build} öffnet das Baumenü: Die Sammlerhütte ({cost:building.gatherer}) gehört zwischen Laubbäume, sie liefert Äpfel." },
+    { "id": "gatherer_work", "text": "Arbeiter in die Sammlerhütte schicken", "kind": "work", "keys": ["building.gatherer"], "amount": 1,
+      "hint": "Wähle einen Arbeiter mit {key:select} aus und klicke mit {key:command} auf die fertige Sammlerhütte. Er bleibt dort und pflückt." },
+    { "id": "food", "text": "Nahrung einlagern", "kind": "stock", "keys": ["village.food"], "amount": 40, "after": "gatherer_work",
+      "hint": "Die Äpfel liegen zuerst in der Hütte. Klicke sie mit {key:select} an und drücke „Träger schicken“: Ein freier Arbeiter bringt sie ins Dorflager." },
     { "id": "storehouse", "text": "Lager bauen", "kind": "build", "keys": ["building.storehouse"],
-      "hint": "Taste {key:toggle_build} öffnet das Baumenü. Ein Lager nah am Wald spart Wege." },
-    { "id": "house", "text": "Haus bauen", "kind": "build", "keys": ["building.house"],
-      "hint": "Eine Hütte gibt Platz für neue Arbeiter. Baumenü: {key:toggle_build}." },
-    { "id": "jobs", "text": "Arbeiter einteilen", "kind": "jobs",
-      "hint": "Klicke mit {key:select} auf das Dorfzentrum und stelle bei „Arbeiten“ ein, was wichtig ist." },
-    { "id": "research", "text": "Erste Forschung", "kind": "research", "amount": 1,
-      "hint": "Im Dorfzentrum ({key:select}) unter „Forschung“ eine Neuerung starten." },
-    { "id": "age", "text": "Zeitalter aufsteigen", "kind": "age", "amount": 1,
-      "hint": "Im Forschungsfenster des Dorfzentrums den Aufstieg ins nächste Zeitalter starten." },
+      "hint": "Ein Lager ({cost:building.storehouse}) nah am Wald spart weite Wege und schafft Platz für mehr Vorrat. Baumenü: {key:toggle_build}, Reiter „Dorf“." },
+    { "id": "house", "text": "Hütte bauen", "kind": "build", "keys": ["building.house"],
+      "hint": "Jeder Bewohner braucht einen Platz. Eine Hütte ({cost:building.house}) macht Platz für weitere Arbeiter. Baumenü: {key:toggle_build}, Reiter „Dorf“." },
+    { "id": "repeat", "text": "„Arbeiter: Wiederholen“ erforschen", "kind": "level", "amount": 1,
+      "hint": "Danach fällen Arbeiter von selbst den nächsten Baum. Im Dorfzentrum auf „Forschung und Zeitalter“ ({cost:tech.workers_repeat})." },
+    { "id": "choice", "text": "„Arbeiter: Dorf koordiniert“ erforschen", "kind": "level", "amount": 2,
+      "hint": "Danach suchen sich untätige Arbeiter selbst Arbeit und tragen volle Betriebe leer. Im Dorfzentrum auf „Forschung und Zeitalter“ ({cost:tech.workers_choice})." },
+    { "id": "jobs", "text": "Vorrang der Arbeiten festlegen", "kind": "jobs",
+      "hint": "Klicke mit {key:select} auf das Dorfzentrum und stelle im Reiter „Arbeit“ ein, was wichtiger ist – am Anfang meist Nahrung und Holz." },
+    { "id": "baskets", "text": "„Tragekörbe“ erforschen", "kind": "tech", "keys": ["tech.baskets"],
+      "hint": "Ohne Tragekörbe gibt es keinen Aufstieg. Im Dorfzentrum auf „Forschung und Zeitalter“ ({cost:tech.baskets})." },
+    { "id": "age", "text": "Ins Zeitalter Dorf aufsteigen", "kind": "age", "amount": 1,
+      "hint": "Sammle nach den Tragekörben {cost:age.village} im Dorflager. Dann im Dorfzentrum auf „Forschung und Zeitalter“ und den Aufstieg starten." },
+    // ---- 1 Dorf
+    { "id": "sawmill", "text": "Sägewerk bauen", "kind": "build", "keys": ["building.sawmill"], "fromAge": 1,
+      "hint": "Das Sägewerk ({cost:building.sawmill}) macht aus Holz Bretter, die fast jedes neue Gebäude braucht. Schicke einen Arbeiter hinein." },
+    { "id": "school", "text": "Schule bauen", "kind": "build", "keys": ["building.school"], "fromAge": 1,
+      "hint": "In der Schule ({cost:building.school}) wartet die Forschung für Handwerk und Werkzeug." },
+    { "id": "workbench", "text": "Werkbank bauen", "kind": "build", "keys": ["building.workbench"], "fromAge": 1,
+      "hint": "An der Werkbank ({cost:building.workbench}) stellt dein Held bessere Werkzeuge her. Der nächste Aufstieg setzt sie voraus." },
+    { "id": "defence", "text": "2 Soldaten ausbilden", "kind": "soldiers", "amount": 2, "fromAge": 1,
+      "hint": "Soldaten schützen das Dorf, sobald Gegner kommen. In der Kaserne ({cost:building.barracks}) bildest du Krieger aus." },
+    { "id": "planning", "text": "„Arbeiter: Selbstständig“ erforschen", "kind": "level", "amount": 3, "fromAge": 1,
+      "hint": "Träger laufen dann los, bevor ein Betrieb stillsteht. Im Dorfzentrum auf „Forschung und Zeitalter“ ({cost:tech.workers_planning})." },
+    { "id": "carpentry", "text": "„Zimmerei“ erforschen", "kind": "tech", "keys": ["tech.carpentry"], "fromAge": 1,
+      "hint": "Klicke mit {key:select} auf die Schule und starte die Forschung ({cost:tech.carpentry})." },
+    { "id": "age_craft", "text": "Ins Zeitalter Handwerk aufsteigen", "kind": "age", "amount": 2, "fromAge": 1,
+      "hint": "Dafür brauchst du Zimmerei, Werkbank und Schule. Kosten: {cost:age.craft}. Starte im Dorfzentrum unter „Forschung und Zeitalter“." },
+    // ---- 2 Handwerk
+    { "id": "furnace", "text": "Ofen bauen", "kind": "build", "keys": ["building.furnace"], "fromAge": 2,
+      "hint": "Der Ofen ({cost:building.furnace}) schmilzt die ersten Barren. Der nächste Aufstieg setzt ihn voraus." },
+    { "id": "longhouse", "text": "Langhaus bauen", "kind": "build", "keys": ["building.longhouse"], "fromAge": 2,
+      "hint": "Ein Langhaus ({cost:building.longhouse}) bietet mehr Bewohnern Platz als eine Hütte." },
+    { "id": "masonry", "text": "„Steinmetzkunst“ erforschen", "kind": "tech", "keys": ["tech.masonry"], "fromAge": 2,
+      "hint": "In der Schule ({cost:tech.masonry}). Sie schaltet die Ziegelei frei und führt zur Metallurgie." },
+    { "id": "metallurgy", "text": "„Metallurgie“ erforschen", "kind": "tech", "keys": ["tech.metallurgy"], "fromAge": 2,
+      "hint": "In der Schule, nach der Steinmetzkunst ({cost:tech.metallurgy}). Sie schaltet Köhlerei und Schmelze frei." },
+    { "id": "age_iron", "text": "Ins Zeitalter Eisenzeit aufsteigen", "kind": "age", "amount": 3, "fromAge": 2,
+      "hint": "Dafür brauchst du Metallurgie und einen Ofen. Kosten: {cost:age.iron}. Starte im Dorfzentrum unter „Forschung und Zeitalter“." },
+    // ---- 3 Eisenzeit
+    { "id": "smelter", "text": "Schmelze bauen", "kind": "build", "keys": ["building.smelter"], "fromAge": 3,
+      "hint": "Die Schmelze ({cost:building.smelter}) macht aus Eisenerz Eisenbarren für das ganze Dorf." },
+    { "id": "iron_bars", "text": "Eisenbarren schmelzen", "kind": "stock", "keys": ["item.iron_bar"], "amount": 10, "fromAge": 3,
+      "hint": "Eisenerz kommt aus einer Mine am Erzvorkommen. Ein Arbeiter in der Schmelze macht daraus Barren, geheizt wird mit Kohle oder Holz." },
+    { "id": "programs", "text": "„Arbeiter: Programmierbar“ erforschen", "kind": "level", "amount": 4, "fromAge": 3,
+      "hint": "Danach folgen Arbeiter deinen Wenn-dann-Regeln. Im Dorfzentrum auf „Forschung und Zeitalter“ ({cost:tech.workers_coordination})." },
+    { "id": "stone_wall", "text": "Steinmauer bauen", "kind": "build", "keys": ["building.wall_walk", "building.stone_wall"], "fromAge": 3,
+      "hint": "Mauern aus Stein halten Angreifer länger auf als Palisaden. Baumenü: {key:toggle_build}, Reiter „Verteidigung“." },
+    { "id": "tool_care", "text": "„Werkzeugpflege“ erforschen", "kind": "tech", "keys": ["tech.tool_care"], "fromAge": 3,
+      "hint": "In der Schule ({cost:tech.tool_care}). Werkzeuge halten danach länger." },
+    { "id": "age_castle", "text": "Ins Zeitalter Ritterzeit aufsteigen", "kind": "age", "amount": 4, "fromAge": 3,
+      "hint": "Dafür brauchst du Werkzeugpflege und eine Schmelze. Kosten: {cost:age.castle}. Starte im Dorfzentrum unter „Forschung und Zeitalter“." },
+    // ---- 4 Ritterzeit
+    { "id": "stone_tower", "text": "Steinturm bauen", "kind": "build", "keys": ["building.stone_tower"], "fromAge": 4,
+      "hint": "Der Steinturm ({cost:building.stone_tower}) schützt das Dorf und ist Bedingung für den nächsten Aufstieg." },
+    { "id": "castle", "text": "Burg bauen", "kind": "build", "keys": ["building.castle"], "fromAge": 4,
+      "hint": "Die Burg ({cost:building.castle}) ist der stärkste Bau dieser Zeit. Hier bildest du Ritter aus." },
+    { "id": "granary", "text": "„Vorratskammern“ erforschen", "kind": "tech", "keys": ["tech.granary"], "fromAge": 4,
+      "hint": "Im Dorfzentrum auf „Forschung und Zeitalter“ ({cost:tech.granary}). Sie führen zur Buchführung." },
+    { "id": "bookkeeping", "text": "„Buchführung“ erforschen", "kind": "tech", "keys": ["tech.bookkeeping"], "fromAge": 4,
+      "hint": "Im Dorfzentrum, nach den Vorratskammern ({cost:tech.bookkeeping})." },
+    { "id": "age_guild", "text": "Ins Zeitalter Gildenzeit aufsteigen", "kind": "age", "amount": 5, "fromAge": 4,
+      "hint": "Dafür brauchst du Buchführung und einen Steinturm. Kosten: {cost:age.guild}. Starte im Dorfzentrum unter „Forschung und Zeitalter“." },
+    // ---- 5 Gildenzeit
+    { "id": "laboratory", "text": "Labor bauen", "kind": "build", "keys": ["building.laboratory"], "fromAge": 5,
+      "hint": "Im Labor ({cost:building.laboratory}) erforschst du Strom, Dampf und Maschinen." },
+    { "id": "warehouses", "text": "„Lagerhallen“ erforschen", "kind": "tech", "keys": ["tech.warehouses"], "fromAge": 5,
+      "hint": "Danach kannst du Lager und Dorfzentrum auf die höchste Stufe ausbauen. Im Dorfzentrum auf „Forschung und Zeitalter“ ({cost:tech.warehouses})." },
+    { "id": "mechanics", "text": "„Mechanik“ erforschen", "kind": "tech", "keys": ["tech.mechanics"], "fromAge": 5,
+      "hint": "In der Schule ({cost:tech.mechanics}). Sie ist die Grundlage für Zahnräder und Maschinen." },
+    { "id": "millwright", "text": "„Mühlenbau“ erforschen", "kind": "tech", "keys": ["tech.millwright"], "fromAge": 5,
+      "hint": "Im Labor ({cost:tech.millwright})." },
+    { "id": "age_mechanics", "text": "Ins Zeitalter Mechanik aufsteigen", "kind": "age", "amount": 6, "fromAge": 5,
+      "hint": "Dafür brauchst du Mühlenbau und ein Labor. Kosten: {cost:age.mechanics}. Starte im Dorfzentrum unter „Forschung und Zeitalter“." },
+    // ---- 6 Mechanik
+    { "id": "generator", "text": "Holzgenerator bauen", "kind": "build", "keys": ["building.burner_generator"], "fromAge": 6,
+      "hint": "Der Holzgenerator ({cost:building.burner_generator}) macht aus Holz den ersten Strom." },
+    { "id": "gearing", "text": "„Zahnradbau“ erforschen", "kind": "tech", "keys": ["tech.gearing"], "fromAge": 6,
+      "hint": "Im Labor ({cost:tech.gearing}). Er schaltet die Mechanikwerkstatt frei." },
+    { "id": "mechanics_workshop", "text": "Mechanikwerkstatt bauen", "kind": "build", "keys": ["building.mechanics_workshop"], "fromAge": 6,
+      "hint": "Die Mechanikwerkstatt ({cost:building.mechanics_workshop}) baut Zahnräder für Maschinen und Gebäude." },
+    { "id": "gears", "text": "Zahnräder herstellen", "kind": "stock", "keys": ["item.gear"], "amount": 25, "fromAge": 6,
+      "hint": "Schicke Arbeiter in die Mechanikwerkstatt. Aus 1 Eisenbarren und 2 Brettern werden 2 Zahnräder." },
+    { "id": "drill", "text": "Bohrturm bauen", "kind": "build", "keys": ["building.drill"], "fromAge": 6,
+      "hint": "Der Bohrturm ({cost:building.drill}) holt langsam aus der Tiefe, was unter ihm liegt. Er steht nahe einer Felswand." },
+    { "id": "age_steam", "text": "Ins Zeitalter Dampfzeit aufsteigen", "kind": "age", "amount": 7, "fromAge": 6,
+      "hint": "Dafür brauchst du Zahnradbau, Holzgenerator und Mechanikwerkstatt. Kosten: {cost:age.steam}. Starte im Dorfzentrum unter „Forschung und Zeitalter“." },
+    // ---- 7 Dampfzeit
+    { "id": "steam_power", "text": "„Dampfkraft“ erforschen", "kind": "tech", "keys": ["tech.steam_power"], "fromAge": 7,
+      "hint": "Im Labor ({cost:tech.steam_power}). Sie schaltet die Dampfmaschine frei." },
+    { "id": "steam_engine", "text": "Dampfmaschine bauen", "kind": "build", "keys": ["building.steam_engine"], "fromAge": 7,
+      "hint": "Die Dampfmaschine ({cost:building.steam_engine}) versorgt große Betriebe mit Strom." },
+    { "id": "steelmaking", "text": "„Stahlkochen“ erforschen", "kind": "tech", "keys": ["tech.steelmaking"], "fromAge": 7,
+      "hint": "Im Labor ({cost:tech.steelmaking}). Es schaltet den Hochofen frei." },
+    { "id": "blast_furnace", "text": "Hochofen bauen", "kind": "build", "keys": ["building.blast_furnace"], "fromAge": 7,
+      "hint": "Der Hochofen ({cost:building.blast_furnace}) kocht Stahl." },
+    { "id": "steel", "text": "Stahl kochen", "kind": "stock", "keys": ["item.steel"], "amount": 30, "fromAge": 7,
+      "hint": "Schicke Arbeiter in den Hochofen. Er braucht Eisenbarren und Kohle; Kohle kommt aus einer Mine am Kohlevorkommen." },
+    { "id": "age_electric", "text": "Ins Zeitalter Elektrozeit aufsteigen", "kind": "age", "amount": 8, "fromAge": 7,
+      "hint": "Dafür brauchst du Dampfkraft und einen Hochofen. Kosten: {cost:age.electric}. Starte im Dorfzentrum unter „Forschung und Zeitalter“." },
+    // ---- 8 Elektrozeit
+    { "id": "high_voltage", "text": "„Hochspannung“ erforschen", "kind": "tech", "keys": ["tech.high_voltage"], "fromAge": 8,
+      "hint": "Im Labor ({cost:tech.high_voltage}). Hochspannungsmasten tragen Strom über weite Strecken." },
+    { "id": "steel_tools", "text": "„Stahlwerkzeug“ erforschen", "kind": "tech", "keys": ["tech.steel_tools"], "fromAge": 8,
+      "hint": "Im Labor ({cost:tech.steel_tools})." },
+    { "id": "mass_production", "text": "„Serienfertigung“ erforschen", "kind": "tech", "keys": ["tech.mass_production"], "fromAge": 8,
+      "hint": "Im Labor ({cost:tech.mass_production}). Sie schaltet die Fabrik frei." },
+    { "id": "factory", "text": "Fabrik bauen", "kind": "build", "keys": ["building.factory"], "fromAge": 8,
+      "hint": "Die Fabrik ({cost:building.factory}) ist Bedingung für den letzten Aufstieg." },
+    { "id": "power_plant", "text": "Kraftwerk bauen", "kind": "build", "keys": ["building.power_plant"], "fromAge": 8,
+      "hint": "Erforsche im Labor den Kraftwerksbau ({cost:tech.power_plant}). Das Kraftwerk liefert Strom für das ganze Dorf." },
+    { "id": "drone_port", "text": "Drohnenhafen bauen", "kind": "build", "keys": ["building.drone_port"], "fromAge": 8,
+      "hint": "Erforsche im Labor die Transportdrohnen ({cost:tech.drone_port}). Sie nehmen den Trägern weite Wege ab." },
+    { "id": "age_gnometech", "text": "Ins Zeitalter Gnomen-Hochtechnik aufsteigen", "kind": "age", "amount": 9, "fromAge": 8,
+      "hint": "Dafür brauchst du Hochspannung, Stahlwerkzeug und eine Fabrik. Kosten: {cost:age.gnometech}. Starte im Dorfzentrum unter „Forschung und Zeitalter“." },
+    // ---- 9 Gnomen-Hochtechnik
+    { "id": "network", "text": "„Arbeiter: Vernetzt“ erforschen", "kind": "level", "amount": 5, "fromAge": 9,
+      "hint": "Jeden Auftrag übernimmt dann der Arbeiter mit dem kürzesten Weg. Im Dorfzentrum auf „Forschung und Zeitalter“ ({cost:tech.workers_network})." },
+    { "id": "wonder_tech", "text": "„Weltenuhr“ erforschen", "kind": "tech", "keys": ["tech.wonder"], "fromAge": 9,
+      "hint": "Im Labor, nach dem Kraftwerksbau ({cost:tech.wonder})." },
+    { "id": "wonder_start", "text": "Weltenuhr beginnen", "kind": "wonder", "amount": 1, "fromAge": 9,
+      "hint": "Baumenü: {key:toggle_build}, Reiter „Dorf“. Der erste Abschnitt kostet {cost:building.wonder}." },
     { "id": "wonder", "text": "Weltenuhr vollenden", "kind": "wonder", "amount": 5, "fromAge": 9,
-      "hint": "Erforsche die Weltenuhr im Labor und baue sie ({key:toggle_build}, Dorf). Die Abschnitte beginnst du in ihrem Fenster." },
+      "hint": "Klicke die Weltenuhr mit {key:select} an und beginne im Fenster den nächsten Abschnitt." },
   ],
   "tips": [
     { "id": "build_menu", "title": "Baumenü",

@@ -15,7 +15,7 @@ public static class BuildingUiTests
 
     public static void Register(Action<string, Action> add)
     {
-        add("buildingui: player buildings (chest = Spielerlager, workbench, saw) and village buildings (mill, mine, storehouse) are told apart", Roles);
+        add("buildingui: player buildings (chest = Truhe, workbench, saw) and village buildings (mill, mine, storehouse) are told apart", Roles);
         add("buildingui: the player puts saplings into a forester and takes them out; other items refuse; 0.34: grain into the mill", ForesterSaplings);
         add("buildingui: the mill needs 6 grain per bread (30 s); the miller grinds inside and stays; a carrier takes the bread to the stockpile", MillInside);
         add("buildingui: the amount selector's half is half of the maximum", HalfOfMax);
@@ -66,7 +66,7 @@ public static class BuildingUiTests
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
         BuildingRole R(string id) => BuildingRoleRules.RoleOf(BuildingDatabase.Get(id));
-        Assert.Equal("Spielerlager", BuildingDatabase.Get("building.chest").Name, "the player-only storage is called Spielerlager");
+        Assert.Equal("Truhe", BuildingDatabase.Get("building.chest").Name, "the player-only storage is called Truhe");
         Assert.Equal("Lager", BuildingDatabase.Get(VillageRules.Storehouse).Name, "the village storehouse keeps its name");
         foreach (var id in new[] { "building.chest", "building.workbench", "building.campfire", "building.saw", "building.furnace" })
             Assert.Equal(BuildingRole.Player, R(id), id + " is a player building");

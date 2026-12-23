@@ -7,7 +7,7 @@ public enum BuildingRole
 {
     /// <summary>Platforms, stairs, walls, paths, waypoints, decoration …: nobody works there.</summary>
     Neutral,
-    /// <summary>Player building: workbench, campfire, chest (Spielerlager), furnace, saw … – the player uses it himself.</summary>
+    /// <summary>Player building: workbench, campfire, chest (Truhe), furnace, saw … – the player uses it himself.</summary>
     Player,
     /// <summary>Village building: run by workers (mill, mine, fisher …) or serving the village (town centre, storehouse, house, school).</summary>
     Village,

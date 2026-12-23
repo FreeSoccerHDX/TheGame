@@ -480,6 +480,12 @@ public partial class VillageWindow : Control
         villageRow.AddChild(BuildOverview()); // 0.39: the village at a glance (VillageWindowWork.cs)
         // ---- page "Arbeit" (0.39): priorities, worker intelligence and rules in one place (VillageWindowWork.cs)
         _pageWork = BuildWorkPage(out _jobs, out _jobsSummary, out _intelLine, out _rulesButton);
+        _jobs.ResearchRequested += () => // 0.49: straight to the next worker research
+        {
+            var next = TechRules.WorkerTech((_village?.RulesOf(Team)?.Level ?? IntelligenceRules.StartLevel) + 1);
+            ResearchPressed();
+            if (next != null && GetParent() is Control hud) ResearchWindow.Find(hud)?.ShowEntry(next.Id);
+        };
         _pages.AddChild(_pageWork);
         _pageUpgrades = new CollectiveUpgradeTab(Send) { Visible = false }; // 0.40 (CollectiveUpgradeTab.cs)
         _pages.AddChild(_pageUpgrades);
@@ -740,9 +746,9 @@ public partial class VillageWindow : Control
             parts.Add($"{JobRules.NameOf(cat)} {JobRules.PriorityText(p)} {counts[i]}");
             summary.Add($"{JobRules.NameOf(cat)} {JobRules.PriorityText(p)}");
         }
-        _jobs.ShowState(prios, counts, _session?.Actions != null);
         // 0.17: a holding rule sets the priority of a category ("Holz Sehr hoch (Regel)"); the level line and the rules window.
         var rules = _village.RulesOf(Team);
+        _jobs.ShowState(prios, counts, _session?.Actions != null, rules?.Level ?? IntelligenceRules.StartLevel);
         var ov = IntelligenceRules.Overrides(rules, rules?.Level ?? IntelligenceRules.StartLevel);
         for (int i = 0; i < JobRules.CategoryCount; i++)
             if (ov[i] >= 0) summary[i] = $"{JobRules.NameOf((JobCategory)i)} {JobRules.PriorityText(ov[i])} (Regel)";

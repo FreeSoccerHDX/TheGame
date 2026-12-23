@@ -69,7 +69,7 @@ public partial class Main
     /// Shows the loading screen now and runs <paramref name="work"/> from the next frame on. Ignored while a world is
     /// already loading (double click). <paramref name="failed"/> is the title of the error dialog.
     /// </summary>
-    void BeginLoading(string worldName, string detail, string firstStep, string failed, Func<LoadRun, Task> work)
+    void BeginLoading(string worldName, string detail, string firstStep, string failed, Func<LoadRun, Task> work, bool newWorld = false)
     {
         if (_loadRun != null || _state is State.Loading or State.Server) return;
         LoadRuns++;
@@ -79,7 +79,7 @@ public partial class Main
         _loadingTime = 0;
         if (_world != null) _world.InputEnabled = false;
         GetViewport().GuiReleaseFocus(); // the menu stays below until the world is accepted (damaged save: back to it)
-        _loading.Begin(worldName, detail, firstStep);
+        _loading.Begin(worldName, detail, firstStep, newWorld);
         _ = RunLoading(run, failed, work);
     }
 
@@ -193,7 +193,7 @@ public partial class Main
             while (SaveSystem.Writing) await DrawnFrame(run);
             SaveSystem.WaitForWrites("new world");
             await StartGame(run, save, gen, player);
-        });
+        }, newWorld: true);
     }
 
     void LoadWorld(SaveInfo save)
