@@ -423,6 +423,12 @@ public sealed class WorldChanges
         return files;
     }
 
+    /// <summary>0.49: the next capture holds every region, not only the changed ones (a save into an empty folder).</summary>
+    public void MarkAllChanged()
+    {
+        lock (_lock) _dirty.UnionWith(_regions.Keys);
+    }
+
     /// <summary>Last load/save problem, or null.</summary>
     public string LastError { get; private set; }
 

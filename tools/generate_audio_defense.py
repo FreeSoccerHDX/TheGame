@@ -2,13 +2,13 @@
 
 Usage:  python -I tools/generate_audio_defense.py [output_dir]
 Default output: assets/audio next to this tools folder:
-  sfx/arrow_shot.wav  a tower archer looses an arrow: the bow string twangs, the arrow whooshes away
-  sfx/arrow_hit.wav   the arrow strikes: a short thock in wood or flesh
+  sfx/arrow_shot_1..3.wav  a tower archer looses an arrow: the bow string twangs, the arrow whooshes away
+  sfx/arrow_hit_1..3.wav   the arrow strikes: a short thock in wood or flesh
   sfx/wall_hit.wav    a blow on a palisade or gate: a heavy dull knock on logs with a creak
   sfx/wall_break.wav  a wall segment breaks: splintering wood and logs falling
   sfx/worker_death.wav   a worker (gnome) dies: a small high cry falling away, a soft body fall
   sfx/player_death.wav   the hero is defeated: a deep groan, knees and body on the ground, a low sombre swell
-Mono 44.1 kHz 16-bit PCM, peak -1 dBFS. Uses the helpers of tools/generate_audio.py.
+Mono 44.1 kHz 16-bit PCM, loudness of generate_audio.finish. Uses the helpers of tools/generate_audio.py.
 Fixed seeds: the output is byte-identical on every run.
 """
 import math
@@ -25,23 +25,26 @@ SR = ga.SR
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "assets" / "audio"
 
 
-def arrow_shot(seed=7100):
+def arrow_shot(seed):
+    """0.49: variants, bows of other sizes."""
     rng = np.random.default_rng(seed)
+    k = rng.uniform(0.82, 1.22)
     n = ga.secs(0.6)
     x = np.zeros(n)
     # string twang: a plucked low partial set that dies fast
-    x += ga.modal(n, SR, 0.01, [190, 382, 575, 1150], [0.09, 0.06, 0.04, 0.02], [1.0, 0.5, 0.3, 0.15], rng) * 0.8
+    x += ga.modal(n, SR, 0.01, np.array([190, 382, 575, 1150]) * k, [0.09, 0.06, 0.04, 0.02], [1.0, 0.5, 0.3, 0.15], rng) * 0.8
     x += ga.band_noise(rng, n, SR, 800, 5000) * ga.decay_env(n, SR, 0.01, 0.01, 0.0005) * 0.4
     # the arrow whooshes away (falling band of noise)
-    x += ga.band_noise(rng, n, SR, 1200, 6000) * ga.bump(n, SR, 0.04, 0.05, 0.22) * 0.5
+    x += ga.band_noise(rng, n, SR, 1200 * k, 6000 * k) * ga.bump(n, SR, 0.04, 0.05, rng.uniform(0.17, 0.26)) * 0.5
     x = ga.reverb(x, rng, SR, 0.4, 0.3, 0.2, 0.12)
     return ga.finish(x, fade_out=0.08)
 
 
-def arrow_hit(seed=7200):
+def arrow_hit(seed):
     rng = np.random.default_rng(seed)
+    k = rng.uniform(0.8, 1.25)
     n = ga.secs(0.35)
-    x = ga.modal(n, SR, 0.01, [420, 960, 1700], [0.03, 0.02, 0.01], [1.0, 0.5, 0.25], rng) * 0.7
+    x = ga.modal(n, SR, 0.01, np.array([420, 960, 1700]) * k, [0.03, 0.02, 0.01], [1.0, 0.5, 0.25], rng) * 0.7
     x += ga.band_noise(rng, n, SR, 300, 4000) * ga.decay_env(n, SR, 0.01, 0.02, 0.0005) * 0.8
     x = ga.reverb(x, rng, SR, 0.3, 0.25, 0.15, 0.1)
     return ga.finish(x, fade_out=0.05)
@@ -112,7 +115,9 @@ def player_death(seed=7600):
 
 
 def main():
-    sounds = [("arrow_shot", arrow_shot), ("arrow_hit", arrow_hit), ("wall_hit", wall_hit), ("wall_break", wall_break),
+    sounds = [(f"{name}_{i + 1}", (lambda f, s: (lambda: f(s)))(fn, seed + i))
+              for name, fn, seed in (("arrow_shot", arrow_shot, 7100), ("arrow_hit", arrow_hit, 7200)) for i in range(3)]
+    sounds += [("wall_hit", wall_hit), ("wall_break", wall_break),
               ("worker_death", worker_death), ("player_death", player_death)]
     for name, fn in sounds:
         path = OUT / "sfx" / f"{name}.wav"

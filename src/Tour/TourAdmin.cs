@@ -32,7 +32,8 @@ public partial class Main
         {
             // 1. Chat: commands as the single-player admin.
             SaveNow(quiet: true);
-            int before = WorldBackups.List(folder, false).Count;
+            int Manual() => WorldBackups.List(folder, false).Count(b => b.Reason == WorldBackups.Manual); // 0.49: a save may add a rolling copy
+            int before = Manual();
             _chat.Open();
             await Wait(0.2);
             _chat.Send("/backup");
@@ -42,7 +43,7 @@ public partial class Main
             await Wait(0.4);
             await WaitFor(() => _chat.LineTexts.Any(l => l.Contains("Sicherung angelegt") || l.Contains("Sicherung fehlgeschlagen")), 20); // 0.20: zipped in the background
             var lines = _chat.LineTexts.ToList();
-            bool backedUp = WorldBackups.List(folder, false).Count == before + 1 && lines.Any(l => l.StartsWith("System:") && l.Contains("Sicherung angelegt"));
+            bool backedUp = Manual() == before + 1 && lines.Any(l => l.StartsWith("System:") && l.Contains("Sicherung angelegt"));
             bool timeSet = Math.Abs((_session.Clock?.HourOfDay ?? 0) - 12.5) < 0.05;
             bool chatLine = lines.Any(l => l.StartsWith("Player:") && l.EndsWith("Hallo Welt"));
             bool kickRefused = lines.Any(l => l.StartsWith("Error:"));

@@ -121,16 +121,13 @@ public partial class Main
         _backupTimer -= delta;
         if (_backupTimer > 0) return;
         _backupTimer = GameSettings.Current.BackupMinutes > 0 ? GameSettings.Current.BackupMinutes * 60.0 : double.PositiveInfinity;
-        SaveNow(quiet: true);
-        MakeBackup(WorldBackups.Auto);
+        // 0.49: a backup of a failed save would only repeat the last one; the failed save shows its own notice.
+        SaveNow(quiet: true, r =>
+        {
+            if (r.Complete) MakeBackup(WorldBackups.Auto, (text, failed) => { if (failed) _saveIndicator?.ShowNotice(text); });
+        });
     }
 
-    /// <summary>Leaving a world (main menu, quit, window closed): a backup of what was just saved.</summary>
-    void BackupOnLeave()
-    {
-        if (_save == null || _net == NetMode.Client || _state is State.Menu or State.Loading or State.Server) return;
-        MakeBackup(WorldBackups.Shutdown);
-    }
 
     /// <summary>
     /// Backs up the saved files of the running world. 0.20: the zip is made in the background after a pending save
@@ -482,7 +479,7 @@ public partial class Main
         public string Save(Action<string, bool> done)
         {
             string name = _main._save?.Meta.Name;
-            Action<Gnomeworks.Game.SaveResult> reply = r => done(r.Ok ? $"Welt „{name}“ gespeichert." : "Speichern fehlgeschlagen: " + r.Error, !r.Ok);
+            Action<Gnomeworks.Game.SaveResult> reply = r => done(r.Complete ? $"Welt „{name}“ gespeichert." : "Speichern fehlgeschlagen: " + r.Problem, !r.Complete);
             if (IsDedicated)
             {
                 if (_main._save == null) return "Keine Welt geladen.";
@@ -497,7 +494,7 @@ public partial class Main
         {
             string text = null;
             if (Backup((t, _) => text = t) is { Length: > 0 } now) return now;
-            SaveSystem.WaitForWrites("/backup");
+            while (text == null && SaveSystem.Writing) SaveSystem.WaitForWrites("/backup"); // the save, then the zip
             return text ?? "";
         }
 
@@ -509,9 +506,11 @@ public partial class Main
                 _main.ServerBackup(WorldBackups.Manual, done);
                 return "";
             }
-            _main.SaveNow(quiet: true);
-            _main.MakeBackup(WorldBackups.Manual, done);
-            return "";
+            return _main.SaveNow(quiet: true, r =>
+            {
+                if (r.Complete) _main.MakeBackup(WorldBackups.Manual, done);
+                else done?.Invoke("Speichern fehlgeschlagen: " + r.Problem, true);
+            }) ? "" : "Speichern ist hier nicht möglich.";
         }
 
         public string Restore(string which)

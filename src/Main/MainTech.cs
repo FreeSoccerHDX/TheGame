@@ -23,7 +23,7 @@ public partial class Main
     const double TestAgeTimeScale = 12.0;
 
     /// <summary>Tours and MP tests gate only the "Dorf" buildings (the older checks place workbenches, furnaces, …).</summary>
-    bool TechTestGating => !_tourRealGating && (_args.Has("bench-perf40") || _args.Has("bench-city") || _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only"));
+    bool TechTestGating => !_tourRealGating && (_args.Has("bench-perf40") || _args.Has("bench-city") || _args.Has("bench-firstuse") || _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only"));
     /// <summary>0.45: a tour step wants the gating of a real game for every building.</summary>
     bool _tourRealGating;
 
@@ -95,23 +95,26 @@ public partial class Main
         if (team != VillageRules.LocalTeam || _session?.Tech == null) return;
         var t = _session.Tech.Of(team);
         var age = TechRules.CurrentAge(t);
+        bool up = false;
         if (age != null && age.Id != _shownAge)
         {
-            bool up = TechDatabase.AgeIndex(age.Id) > TechDatabase.AgeIndex(_shownAge);
+            up = TechDatabase.AgeIndex(age.Id) > TechDatabase.AgeIndex(_shownAge);
             _shownAge = age.Id;
             if (up)
             {
                 AgeAnnouncement.ShowAge(_hud, age);
-                AudioManager.Play(Sfx.CraftDone);
+                AudioManager.Play(Sfx.AgeFanfare); // 0.49
                 GD.Print($"[tech] new age {age.Id}: {TechText(_session.Tech)}");
             }
         }
+        bool news = false;
         foreach (var id in t.Researched.Where(id => !_shownResearched.Contains(id)).ToList())
         {
             _shownResearched.Add(id);
             _hud.Feed.Message($"Erforscht: {TechRules.NameOf(id)}");
-            AudioManager.Play(Sfx.CraftDone);
+            news = true;
         }
+        if (news && !up) AudioManager.Play(Sfx.ResearchDone); // 0.49: once, and not into the fanfare
         UpdateAgeDisplay();
     }
 }

@@ -326,18 +326,18 @@ public partial class UnitView
             bool me = _combatActions != null && h.TargetNet == _combatActions.LocalNetId && _view.Player != null;
             at = me ? _view.Player.Position : Ground(h.X, h.Z);
             top = 1.9f;
-            if (me) AudioManager.Play(Sfx.HeroHurt, -2f);
+            if (me) AudioManager.Play(Sfx.HeroHurt);
         }
         // Floating damage: white on enemies, red on own workers and heroes.
         var color = hostileTarget ? new Color(1f, 0.95f, 0.85f) : new Color(1f, 0.35f, 0.3f);
         _view.Effects?.FloatingText(at.X + _view.OriginX, at.Z + _view.OriginZ, at.Y + top + 0.2f, $"-{Mathf.RoundToInt(h.Amount)}", color);
-        AudioManager.PlayAt(Sfx.Known(kind?.HitSound, Sfx.CombatHit), at + new Vector3(0f, 0.6f, 0f), -3f);
+        AudioManager.PlayAt(Sfx.Known(kind?.HitSound, Sfx.CombatHit), at + new Vector3(0f, 0.6f, 0f));
         var by = h.By != 0 ? _store.Get(h.By) : null;
-        if (by?.Kind == CombatRules.Wolf && GD.Randf() < 0.5f) AudioManager.PlayAt(Sfx.WolfGrowl, at, -4f);
+        if (by?.Kind == CombatRules.Wolf && GD.Randf() < 0.5f) AudioManager.PlayAt(Sfx.WolfGrowl, at);
         if (h.Killed && h.Target != 0)
         {
             string sound = hostileTarget ? Sfx.Known(kind?.DeathSound, Sfx.BanditDeath) : Sfx.WorkerDeath; // 0.14: own death sound of workers
-            AudioManager.PlayAt(sound, at + new Vector3(0f, 0.5f, 0f), -2f);
+            AudioManager.PlayAt(sound, at + new Vector3(0f, 0.5f, 0f));
             if (sound == Sfx.WorkerDeath) GD.Print($"[death] worker #{h.Target} sound {sound}");
         }
     }
@@ -359,7 +359,7 @@ public partial class UnitView
         {
             if (!m.Visible || _store.Get(id)?.Kind != CombatRules.Wolf) continue;
             if (m.GlobalPosition.DistanceTo(cam.GlobalPosition) > 150f) continue;
-            AudioManager.PlayAt(Sfx.WolfHowl, m.GlobalPosition + new Vector3(0f, 1f, 0f), -4f);
+            AudioManager.PlayAt(Sfx.WolfHowl, m.GlobalPosition + new Vector3(0f, 1f, 0f));
             return;
         }
     }

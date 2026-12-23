@@ -379,10 +379,21 @@ void fragment() {
         }
     }
 
-    /// <summary>Builds the exterior as a node with up to three meshes ("Rock", "Tunnel", "Lamps").</summary>
-    public static Node3D Build(Spec s, string name)
+    /// <summary>0.49: the triangles of an exterior, not yet a node.</summary>
+    public sealed class Shape
     {
-        var root = new Node3D { Name = name };
+        internal readonly object Mass, Lit, Dark, Glow;
+        public readonly float Rise;
+
+        internal Shape(object mass, object lit, object dark, object glow, float rise) => (Mass, Lit, Dark, Glow, Rise) = (mass, lit, dark, glow, rise);
+    }
+
+    /// <summary>Builds the exterior as a node with up to three meshes ("Rock", "Tunnel", "Lamps").</summary>
+    public static Node3D Build(Spec s, string name) => Commit(Compute(s), name);
+
+    /// <summary>0.49: the expensive part (heights and triangles, 20–100 ms), on any thread.</summary>
+    public static Shape Compute(Spec s)
+    {
         var mass = new Kit();
         var lit = new Kit();
         var dark = new Kit();
@@ -392,6 +403,14 @@ void fragment() {
         Portal(s, lit, glow);
         Yard(s, lit, glow);
         if (s.Tier >= 2 && s.Stage >= 3) Winch(s, lit, field);
+        return new Shape(mass, lit, dark, glow, s.Rise);
+    }
+
+    /// <summary>0.49: the node of a computed exterior (main thread).</summary>
+    public static Node3D Commit(Shape shape, string name)
+    {
+        Kit mass = (Kit)shape.Mass, lit = (Kit)shape.Lit, dark = (Kit)shape.Dark, glow = (Kit)shape.Glow;
+        var root = new Node3D { Name = name };
         LastTriangles = mass.Triangles + lit.Triangles + dark.Triangles + glow.Triangles;
         root.SetMeta("triangles", LastTriangles);
         if (mass.Commit("Rock", Mass) is { } m) root.AddChild(m);

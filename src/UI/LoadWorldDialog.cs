@@ -248,8 +248,8 @@ public partial class LoadWorldDialog : Control
     void AddRow(SaveInfo save, int index)
     {
         var c = save.Config;
-        string title = save.Meta.Name + (save.Recovered ? "  (aus Backup)" : "");
-        string detail = (save.FormatProblem != null ? $"{Game.WorldFormat.Title} · " : "") + $"{Game.MapTypes.Label(Game.MapTypes.Parse(c.MapType))} · Seed {c.SeedText} · {UiTheme.Number(c.Width)} × {UiTheme.Number(c.Height)} · Spielzeit {MenuBrowser.PlayTime(save.Meta.PlayTimeSeconds)}";
+        string title = TitleOf(save);
+        string detail = save.Unreadable ?? (save.FormatProblem != null ? $"{Game.WorldFormat.Title} · " : "") + $"{Game.MapTypes.Label(Game.MapTypes.Parse(c.MapType))} · Seed {c.SeedText} · {UiTheme.Number(c.Width)} × {UiTheme.Number(c.Height)} · Spielzeit {MenuBrowser.PlayTime(save.Meta.PlayTimeSeconds)}";
         var row = MenuBrowser.Row(title, MenuBrowser.When(save.Meta.LastPlayedUtc), detail, out var titleLabel, out _);
         row.Name = "World_" + index;
         row.TooltipText = save.FolderName;
@@ -273,6 +273,9 @@ public partial class LoadWorldDialog : Control
         _rows.Add((row, titleLabel, save));
     }
 
+    /// <summary>0.49: a damaged world says so in the list.</summary>
+    static string TitleOf(SaveInfo save) => save.Meta.Name + (save.Unreadable != null ? " – beschädigt" : save.Recovered ? " – beschädigt, Sicherung vorhanden" : "");
+
     void Select(int index)
     {
         if (index >= _rows.Count) index = _rows.Count - 1;
@@ -293,6 +296,8 @@ public partial class LoadWorldDialog : Control
         _play.Disabled = !any || problem != null;
         _play.TooltipText = problem ?? "";
         if (problem != null) ShowMessage(problem, error: true);
+        else if (any && _rows[_selected].Save.Recovered)
+            ShowMessage("Die Beschreibung dieser Welt ist beschädigt. „Spielen“ bietet dir die neueste lesbare Sicherung an.", error: true);
         _delete.Disabled = !any;
         if (!any) return;
         var s = _rows[_selected].Save;
@@ -315,11 +320,21 @@ public partial class LoadWorldDialog : Control
         _dVersion.Text = sameVersion || problem != null ? m.GameVersion : $"{m.GameVersion} (wird beim Speichern {SaveSystem.GameVersion()})";
         _dVersion.TooltipText = _dVersion.Text;
         _dDisk.Text = WorldNames.FormatBytes(WorldNames.FolderBytes(s.FolderPath));
-        _dFolder.Text = s.FolderName + (s.Recovered ? " (aus Backup wiederhergestellt)" : "");
+        _dFolder.Text = s.FolderName;
         _dFolder.TooltipText = s.FolderPath;
         _rename.Text = m.Name;
+        _rename.Editable = s.Unreadable == null && !s.Recovered; // 0.49: a damaged world is restored first, not rewritten
         UpdateRenameButton();
-        ShowThumbnail(s);
+        if (s.Unreadable == null) ShowThumbnail(s);
+        else
+        {
+            // Nothing below the name is known for sure.
+            foreach (var l in new[] { _dTime, _dDay, _dSeed, _dSize, _dMap, _dNeeds, _dCreated, _dVersion }) l.Text = "unbekannt";
+            _thumbCts?.Cancel();
+            _thumb.Texture = null;
+            _thumbHint.Text = "keine Karte";
+            _thumbHint.Visible = true;
+        }
     }
 
     async void ShowThumbnail(SaveInfo s)
@@ -357,7 +372,7 @@ public partial class LoadWorldDialog : Control
             return;
         }
         string clean = WorldNames.Clean(_rename.Text);
-        _renameButton.Disabled = clean.Length == 0 || clean == _rows[_selected].Save.Meta.Name;
+        _renameButton.Disabled = !_rename.Editable || clean.Length == 0 || clean == _rows[_selected].Save.Meta.Name;
     }
 
     /// <summary>"Umbenennen": new display name in metadata.json. Returns "" or the reason it failed (also shown).</summary>
@@ -377,7 +392,7 @@ public partial class LoadWorldDialog : Control
             ShowMessage(problem, error: true);
             return problem;
         }
-        title.Text = save.Meta.Name + (save.Recovered ? "  (aus Backup)" : "");
+        title.Text = TitleOf(save);
         ShowDetails();
         ShowMessage($"Umbenannt: „{old}“ → „{save.Meta.Name}“.", error: false);
         WorldRenamed?.Invoke(save);

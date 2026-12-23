@@ -85,6 +85,26 @@ public sealed class SaveBatch
     public Action<SaveResult> Done { get; set; }
     /// <summary>Capture problems (a store that could not be serialised); written into the result as warnings.</summary>
     public List<string> Warnings { get; } = new();
+    /// <summary>0.49: parts captured for this batch, and those of them that failed: their old files stay (<see cref="SaveProblems.PartName"/>).</summary>
+    public HashSet<string> Parts { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> Missing { get; } = new();
+
+    /// <summary>0.49: captures one part of the save; a part that cannot be captured keeps its old file and makes the save incomplete.</summary>
+    public void Capture(string part, Action capture)
+    {
+        Parts.Add(part);
+        int before = Files.Count;
+        try
+        {
+            capture();
+        }
+        catch (Exception e)
+        {
+            Files.RemoveRange(before, Files.Count - before); // no half part
+            Missing.Add(part);
+            Warnings.Add($"{part}: not saved ({e.Message})");
+        }
+    }
 
     public void Add(SaveFile file)
     {
@@ -103,9 +123,18 @@ public sealed class SaveBatch
 /// <summary>Outcome of one batch.</summary>
 public sealed class SaveResult
 {
+    /// <summary>Every captured file is on disk. Parts that could not be captured are in <see cref="Missing"/>: "Gespeichert" needs <see cref="Complete"/>.</summary>
     public bool Ok { get; init; }
-    /// <summary>First problem (German-friendly short text) or null.</summary>
+    /// <summary>0.49: the whole world is on disk.</summary>
+    public bool Complete => Ok && Missing.Count == 0;
+    /// <summary>0.49: parts that were not captured (their old files stay).</summary>
+    public List<string> Missing { get; init; } = new();
+    /// <summary>0.49: the folder now holds files of two points in time (a part missing, or replacing the files stopped halfway).</summary>
+    public bool Mixed { get; init; }
+    /// <summary>First problem (German, for the player) or null.</summary>
     public string Error { get; init; }
+    /// <summary>0.49: what the player reads when the save is not <see cref="Complete"/> (one or two whole sentences).</summary>
+    public string Problem => !Ok ? (string.IsNullOrWhiteSpace(Error) ? "Unbekannter Fehler." : Error) : Missing.Count > 0 ? SaveProblems.MissingText(Missing) : null;
     public List<string> Warnings { get; init; } = new();
     public int Files { get; init; }
     public long Bytes { get; init; }
@@ -240,7 +269,7 @@ public sealed class SaveWriter
             }
             catch (Exception e) // never let the loop die
             {
-                result = new SaveResult { Ok = false, Error = e.Message, CaptureMs = batch.CaptureMs, Requests = requests };
+                result = new SaveResult { Ok = false, Error = SaveProblems.Text(e), CaptureMs = batch.CaptureMs, Requests = requests };
             }
             foreach (var f in batch.Files)
             {
@@ -267,7 +296,11 @@ public sealed class SaveWriter
         {
             string text = null, error = null;
             try { text = batch.Job(); }
-            catch (Exception e) { error = e.Message; }
+            catch (Exception e)
+            {
+                error = SaveProblems.Text(e);
+                warnings.Add($"{batch.Label}: {e.GetType().Name}: {e.Message}");
+            }
             return new SaveResult { Ok = error == null, Error = error, JobText = text, WriteMs = Ms(t0), CaptureMs = batch.CaptureMs, Requests = requests, Warnings = warnings };
         }
         try { batch.Prepare?.Invoke(); }
@@ -280,7 +313,11 @@ public sealed class SaveWriter
         void One(int i)
         {
             try { temps[i] = WriteTemp(files[i]); }
-            catch (Exception e) { errors.Enqueue($"{files[i].Name}: {e.Message}"); }
+            catch (Exception e)
+            {
+                errors.Enqueue($"{SaveProblems.Text(e)} Betroffen ist die Datei {files[i].Name}.");
+                lock (warnings) warnings.Add($"{files[i].Name}: {e.GetType().Name}: {e.Message}");
+            }
         }
         if (files.Count < 4) for (int i = 0; i < files.Count; i++) One(i);
         else Parallel.For(0, files.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount, 2, 8) }, One);
@@ -290,22 +327,28 @@ public sealed class SaveWriter
         if (!errors.IsEmpty)
         {
             foreach (var t in temps) if (t != null) TryDelete(t);
-            var list = errors.ToList();
-            return new SaveResult { Ok = false, Error = list[0] + (list.Count > 1 ? $" (+{list.Count - 1})" : ""), Warnings = warnings.Concat(list.Skip(1)).ToList(), Files = files.Count, Bytes = bytes, CaptureMs = batch.CaptureMs, WriteMs = Ms(t0), Requests = requests };
+            return new SaveResult { Ok = false, Error = errors.First(), Missing = batch.Missing.ToList(), Warnings = warnings, Files = files.Count, Bytes = bytes, CaptureMs = batch.CaptureMs, WriteMs = Ms(t0), Requests = requests };
         }
 
         // Phase 2: replace the old files (renames only; in list order, metadata.json comes last).
         string commitError = null;
+        int replaced = 0;
         for (int i = 0; i < files.Count; i++)
         {
-            try { Commit(temps[i], files[i].Path); }
+            try
+            {
+                Commit(temps[i], files[i].Path);
+                replaced++;
+            }
             catch (Exception e)
             {
-                commitError ??= $"{files[i].Name}: {e.Message}";
+                commitError ??= $"{SaveProblems.Text(e)} Betroffen ist die Datei {files[i].Name}.";
+                warnings.Add($"{files[i].Name}: {e.GetType().Name}: {e.Message}");
                 TryDelete(temps[i]);
             }
         }
-        return new SaveResult { Ok = commitError == null, Error = commitError, Warnings = warnings, Files = files.Count, Bytes = bytes, CaptureMs = batch.CaptureMs, WriteMs = Ms(t0), Requests = requests };
+        bool mixed = replaced > 0 && (commitError != null || batch.Missing.Count > 0);
+        return new SaveResult { Ok = commitError == null, Error = commitError, Missing = batch.Missing.ToList(), Mixed = mixed, Warnings = warnings, Files = files.Count, Bytes = bytes, CaptureMs = batch.CaptureMs, WriteMs = Ms(t0), Requests = requests };
     }
 
     /// <summary>Writes "path.tmp" (directory created, flushed to disk) and validates it; returns the temp path. Throws on failure (temp removed).</summary>
@@ -375,6 +418,9 @@ public sealed class SaveWriter
         into.Prepare ??= newer.Prepare;
         into.Done += newer.Done;
         into.Warnings.AddRange(newer.Warnings);
+        into.Missing.RemoveAll(newer.Parts.Contains); // 0.49: the newer request has the last word on the parts it captured
+        into.Missing.AddRange(newer.Missing);
+        into.Parts.UnionWith(newer.Parts);
         into.CaptureMs += newer.CaptureMs;
         into.Label = newer.Label;
     }

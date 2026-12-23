@@ -38,15 +38,21 @@ public partial class SaveIndicator : Control
     }
 
     /// <summary>Shows "Speichern fehlgeschlagen: …" for a few seconds (main thread).</summary>
-    public void ShowError(string reason)
+    public void ShowError(string reason) =>
+        ShowNotice("Speichern fehlgeschlagen: " + (string.IsNullOrWhiteSpace(reason) ? "Unbekannter Fehler." : reason.Trim()));
+
+    /// <summary>0.49: any failure notice around saving (e.g. an automatic backup) for a few seconds.</summary>
+    public void ShowNotice(string text)
     {
-        string text = "Speichern fehlgeschlagen: " + (string.IsNullOrWhiteSpace(reason) ? "unbekannter Fehler" : reason.Trim());
         if (text.Length > 160) text = text[..157] + "…";
         _label.Text = text;
         _label.AddThemeColorOverride("font_color", UiTheme.Danger.Lightened(0.25f));
         _error = ErrorSeconds;
         _panel.Visible = true;
     }
+
+    /// <summary>0.49: the failure is dealt with or asked about elsewhere.</summary>
+    public void ClearNotice() => _error = _error > 0 ? 0.001 : 0;
 
     public override void _Process(double delta)
     {

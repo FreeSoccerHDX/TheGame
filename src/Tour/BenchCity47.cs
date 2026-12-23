@@ -74,6 +74,7 @@ public partial class Main
         Profiler.SetEnabled(true);
         Profiler.TrackAllocations = true;
         Profiler.Allocated.Clear();
+        Profiler.LapAllocations = new Dictionary<string, long>(); // 0.49: and per lap of the simulation tick
         int gc0 = GC.CollectionCount(0), gc2 = GC.CollectionCount(2);
         long bytes = GC.GetTotalAllocatedBytes();
         var pause = GC.GetTotalPauseDuration();
@@ -108,6 +109,16 @@ public partial class Main
         GD.Print(Invariant($"[city47]   memory static {OS.GetStaticMemoryUsage() / 1048576.0:0} MB, video {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576.0:0} MB, managed {GC.GetTotalMemory(false) / 1048576.0:0} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0}")
                  + Invariant($" | GC gen0 {GC.CollectionCount(0) - gc0} gen2 {GC.CollectionCount(2) - gc2}, pauses {(GC.GetTotalPauseDuration() - pause).TotalMilliseconds:0.0} ms, {(GC.GetTotalAllocatedBytes() - bytes) / 1024.0 / frames:0.0} KB allocated a frame"));
         GD.Print("[city47]   allocating: " + string.Join(", ", Profiler.Allocated.OrderByDescending(kv => kv.Value).Take(10).Select(kv => Invariant($"{kv.Key.Path} {kv.Value / 1024.0 / frames:0.0}"))) + " KB a frame");
+        // 0.49: the simulation tick (part of "main"): where its time and its garbage come from.
+        var tick = Profiler.Tick;
+        double window = tick.WindowSeconds;
+        tick.WindowSeconds = 600;
+        tick.Compute(Stopwatch.GetTimestamp());
+        tick.WindowSeconds = window;
+        GD.Print(Invariant($"[city47]   tick: {tick.SampleCount / (double)frames:0.00} a frame, avg/p95/max {tick.AvgMs:0.00}/{tick.P95Ms:0.00}/{tick.MaxMs:0.00} ms: ")
+                 + string.Join(", ", tick.Sections.Where(s => s.AvgMs >= 0.02).OrderByDescending(s => s.AvgMs).Take(24).Select(s => Invariant($"{s.Path} {s.AvgMs:0.00}"))));
+        GD.Print("[city47]   tick allocating: " + string.Join(", ", Profiler.LapAllocations.OrderByDescending(kv => kv.Value).Take(10).Select(kv => Invariant($"{kv.Key} {kv.Value / 1024.0 / Math.Max(1, tick.SampleCount):0.0}"))) + " KB a tick");
+        Profiler.LapAllocations = null;
         return c;
     }
 

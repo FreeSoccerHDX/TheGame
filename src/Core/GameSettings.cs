@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Godot;
+using Gnomeworks.Game;
 using Gnomeworks.World;
 
 namespace Gnomeworks.Core;
@@ -18,7 +19,7 @@ namespace Gnomeworks.Core;
 /// <remarks>
 /// File format (camelCase, unknown fields ignored, missing fields = defaults):
 /// <code>
-/// { "masterVolume": 0.6, "musicVolume": 0.1, "ambienceVolume": 0.6, "sfxVolume": 0.3,
+/// { "masterVolume": 0.75, "musicVolume": 0.5, "ambienceVolume": 0.75, "sfxVolume": 0.55, "volumeCurve": 2,
 ///   "fullscreen": false, "vSyncMode": 1, "limitFps": false, "fpsLimit": 60,
 ///   "shadows": true, "canopyFade": true, "showFps": true,
 ///   "detailRange": 2, "uiScale": 0, "autosaveMinutes": 5, "keyBindings": { "move_forward": ["key:Z", "key:Up"] },
@@ -34,7 +35,7 @@ namespace Gnomeworks.Core;
 /// </remarks>
 public sealed class GameSettings
 {
-    public const float DefaultMasterVolume = 0.6f, DefaultMusicVolume = 0.1f, DefaultAmbienceVolume = 0.6f, DefaultSfxVolume = 0.3f;
+    public const float DefaultMasterVolume = 0.75f, DefaultMusicVolume = 0.5f, DefaultAmbienceVolume = 0.75f, DefaultSfxVolume = 0.55f;
     public const string DefaultPath = "user://settings.json";
     /// <summary>Choices of the autosave option in minutes (0 = off).</summary>
     public static readonly int[] AutosaveChoices = { 0, 2, 5, 10, 15 };
@@ -49,6 +50,21 @@ public sealed class GameSettings
     public float SfxVolume { get; set; } = DefaultSfxVolume;
     /// <summary>0.19: interface sounds (clicks) on the bus "UI".</summary>
     public float UiVolume { get; set; } = 1f;
+    /// <summary>0.49: how the sliders work (2 = gain is their square, AudioRules.SliderGain); missing in older files (gain = slider).</summary>
+    public int VolumeCurve { get; set; } = 2;
+
+    /// <summary>Sliders of a file from before 0.49: as loud as before; the old start values become the new ones (the music could not be heard).</summary>
+    void FromLinearVolumes(string text)
+    {
+        // A slider that is not in the file already has its new start value.
+        float Of(string name, float value, float oldStart, float start) =>
+            text.Contains($"\"{name}\"", StringComparison.OrdinalIgnoreCase) ? AudioRules.FromLinear(value, oldStart, start) : value;
+        MasterVolume = Of("masterVolume", MasterVolume, 0.6f, DefaultMasterVolume);
+        MusicVolume = Of("musicVolume", MusicVolume, 0.1f, DefaultMusicVolume);
+        AmbienceVolume = Of("ambienceVolume", AmbienceVolume, 0.6f, DefaultAmbienceVolume);
+        SfxVolume = Of("sfxVolume", SfxVolume, 0.3f, DefaultSfxVolume);
+        UiVolume = Of("uiVolume", UiVolume, 1f, 1f);
+    }
 
     public bool Fullscreen { get; set; }
 
@@ -125,6 +141,8 @@ public sealed class GameSettings
     public int BackupMinutes { get; set; } = 15;
     /// <summary>0.19: automatic backups kept per world (older ones are removed).</summary>
     public int BackupsKept { get; set; } = 5;
+    /// <summary>0.49: folders of worlds that were saved at another place because the usual one could not be written; the world list shows them too.</summary>
+    public List<string> WorldFolders { get; set; } = new();
 
     /// <summary>Changed key bindings: action name → list of binding codes ("key:W", "mouse:1"; see InputSetup). Missing actions use the defaults; an empty list means unbound.</summary>
     public Dictionary<string, List<string>> KeyBindings { get; set; } = new();
@@ -261,12 +279,14 @@ public sealed class GameSettings
         }
         try
         {
-            var s = JsonSerializer.Deserialize<GameSettings>(File.ReadAllText(path), ReadOptions);
+            string text = File.ReadAllText(path);
+            var s = JsonSerializer.Deserialize<GameSettings>(text, ReadOptions);
             if (s == null)
             {
                 problem = "settings file is empty";
                 return null;
             }
+            if (text.Contains("Volume\"", StringComparison.OrdinalIgnoreCase) && !text.Contains("\"volumeCurve\"", StringComparison.OrdinalIgnoreCase)) s.FromLinearVolumes(text); // 0.49
             s.Sanitize();
             return s;
         }
