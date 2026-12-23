@@ -60,6 +60,12 @@ public partial class Main
         async Task<Building> Put(string id, int ox, int oz)
         {
             if (Spot38(BuildingDatabase.Get(id), (int)Math.Floor(p.WorldX) + ox, (int)Math.Floor(p.WorldZ) + oz, 2, 2) is not { } s) return null;
+            if (BuildingDatabase.Get(id).StorageSlots > 0) // the test command only knows work buildings
+            {
+                var box = SpawnNow45(id, s.X, s.Z, null);
+                if (box != null) made.Add(box.Id);
+                return box;
+            }
             _session.Actions.Send(new DebugTroopsCommand("building", id, s.X, s.Z));
             Building At() => _session.Buildings.All.FirstOrDefault(b => b.Def == id && b.X == s.X && b.Z == s.Z);
             await WaitFor(() => At() != null, 5);
@@ -119,11 +125,21 @@ public partial class Main
             // 2) Folding a part.
             var fold = _hud.Storage.FindChild("Upgrade", true, false) as UpgradeSection;
             bool wasOpen = fold?.Fold.Open == true;
-            if (fold != null) Click(UiReveal.Rect(fold.Fold.Arrow).GetCenter());
+            if (fold != null)
+            {
+                UiReveal.Rect(fold.Fold.Arrow); // the scrolled place is final a frame later
+                await Frames(3);
+                Click(fold.Fold.Arrow.GetGlobalRect().GetCenter());
+            }
             await Frames(4);
             bool folded = fold != null && !fold.Fold.Open;
             await Shot(dir, "windows49_folded");
-            if (fold != null) Click(UiReveal.Rect(fold.Fold.Arrow).GetCenter());
+            if (fold != null)
+            {
+                UiReveal.Rect(fold.Fold.Arrow); // the scrolled place is final a frame later
+                await Frames(3);
+                Click(fold.Fold.Arrow.GetGlobalRect().GetCenter());
+            }
             await Frames(4);
             GD.Print($"[auto] windows49: upgrade part open {wasOpen}, folded by its arrow {folded}, open again {fold?.Fold.Open} ok={wasOpen && folded && fold.Fold.Open}");
             window.Size = new Vector2I(1280, 720);
@@ -139,7 +155,7 @@ public partial class Main
             await Wait(0.4);
             var bulk = _hud.Storage.Bulk;
             void Press(StorageBulk a) => Click(bulk.ButtonOf(a).GetGlobalRect().GetCenter());
-            int In(string item) => (chest.Storage ?? new List<SlotData>()).Where(s => s.Item == item).Sum(s => s.Count);
+            int In(string item) => (_session.Buildings.Get(chest.Id)?.Storage ?? new List<SlotData>()).Where(s => s.Item == item).Sum(s => s.Count);
             Press(StorageBulk.PutAll);
             bool put = await WaitFor(() => In(Wood) == 30 && In(Stone) == 12, 3) && inv.Count(Bread) == 5;
             await Frames(3);
@@ -197,6 +213,9 @@ public partial class Main
             GD.Print($"[auto] windows49: village tab without inventory {onVillage}, stock tab with it {onStock}, deposit keeps the bread {deposit}, one stack {stack}, work tab without {onWork}, 720p {small3} ok={onVillage && onStock && deposit && stack && onWork && small3}");
 
             // 5) Troops: the common amount selector, costs in one line.
+            await Put(VillageRules.House, -14, 8);
+            await Put(VillageRules.House, 14, 10);
+            await Wait(0.3);
             foreach (var c in MilitaryRules.TrainedAt(MilitaryRules.Barracks).First().Cost) _authority.VillageDeposit(VillageRules.DefaultTeam, c.Item, c.Amount * 4);
             Near(barracks);
             await Frames(3);

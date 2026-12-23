@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Gnomeworks.Core;
 using Gnomeworks.Game;
 using Gnomeworks.Net;
 using Gnomeworks.UI;
@@ -81,6 +82,8 @@ public partial class Main
                     if (inv[i].Item is "item.stone_axe" or "item.stone_pickaxe") spareTools += inv[i].Count;
                     expect[inv[i].Item] = expect.GetValueOrDefault(inv[i].Item) + inv[i].Count;
                 }
+            bool keep49 = GameSettings.Current.KeepProvisions;
+            GameSettings.Current.KeepProvisions = false; // 0.49: this checks the whole deposit; the kept provisions are in windows49
             UseBuildingNow(tc);
             await Frames(3);
             var window = VillageWindow.Find(_hud);
@@ -94,6 +97,7 @@ public partial class Main
             bool deposited = expect.All(kv => store.Count(team, kv.Key) >= kv.Value)
                 && !inv.ToData().Any(s => s != null && s.Count > 0 && VillageRules.CanDeposit(s.Item))
                 && inv.Count("item.stone_axe") + inv.Count("item.stone_pickaxe") == tools0 - spareTools;
+            GameSettings.Current.KeepProvisions = keep49;
             GD.Print($"[auto] village: window open {opened}, deposit -> {VillageText(store)}, inventory {InventoryText(inv.ToData())} ok={opened && deposited}");
 
             // 3) Train a worker with a real click: the cost leaves the stockpile, the queue finishes.
@@ -286,7 +290,10 @@ public partial class Main
                 kinds++;
             }
             await Wait(0.3);
+            bool keep49 = GameSettings.Current.KeepProvisions;
+            GameSettings.Current.KeepProvisions = false; // 0.49: the whole deposit
             bool pressed = window.PressDeposit();
+            GameSettings.Current.KeepProvisions = keep49;
             bool deposited = await WaitFor(() => !InGame || expect.All(kv => store.Count(team, kv.Key) >= kv.Value)
                 && !inv.ToData().Any(s => s != null && s.Count > 0 && VillageRules.CanDeposit(s.Item)), 6);
             if (!InGame) return;

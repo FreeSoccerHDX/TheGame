@@ -83,7 +83,7 @@ public static class SlotLook
 /// <summary>0.15 (agent A): the small "Spielergebäude" / "Dorfgebäude" tag next to a building window's title.</summary>
 public static class RoleTag
 {
-    const string TagName = "RoleTag";
+    public const string TagName = "RoleTag";
 
     /// <summary>Shows the role of the building next to the title label (created once as the title's next sibling).</summary>
     public static void Attach(Label title, BuildingDef def)

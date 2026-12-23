@@ -48,6 +48,9 @@ public static class UiTheme
         t.SetColor("caret_color", "LineEdit", AccentHover);
         t.SetColor("selection_color", "LineEdit", Accent.Darkened(0.3f));
 
+        // 0.49: a check box is a box with a text, not a button that lights up blue while it is on.
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+            t.SetStylebox(state, "CheckBox", Box(new Color(0, 0, 0, 0), 5, null, 0, 4, 6));
         t.SetStylebox("panel", "PanelContainer", Box(Panel, 10, new Color(1, 1, 1, 0.07f), 1, 0, 0));
         t.SetStylebox("panel", "PopupMenu", Box(PanelLight, 6, new Color(1, 1, 1, 0.1f), 1, 6, 6));
         t.SetStylebox("hover", "PopupMenu", Box(Accent.Darkened(0.2f), 4));

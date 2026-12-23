@@ -68,7 +68,7 @@ public partial class TroopWindow : Control
     void FitCards()
     {
         float rest = _panel.GetCombinedMinimumSize().Y - _cardScroll.GetCombinedMinimumSize().Y;
-        float height = Mathf.Max(160f, Mathf.Min(_cards.GetCombinedMinimumSize().Y, GetViewportRect().Size.Y - rest - 24f));
+        float height = Mathf.Max(160f, Mathf.Min(_cards.GetCombinedMinimumSize().Y, GetViewportRect().Size.Y - rest - Mathf.Max(16f, WindowPlacement.BarBottom(this)) - 8f)) /* 0.49: below the resource bar */;
         if (Mathf.Abs(_cardScroll.CustomMinimumSize.Y - height) < 0.5f) return;
         _cardScroll.CustomMinimumSize = new Vector2(0f, height);
         _panel.ResetSize();
@@ -276,6 +276,12 @@ public partial class TroopWindow : Control
                 lockLabel.Text = locked ?? "";
             }
             var costRows = TableRules.CostRows(k.Cost, purse.Have); // 0.36: what the village has / needs
+            // 0.49: a grey button says why on the card (no room to live, full queue); missing goods are red in the cost line.
+            if (locked == null && problem != null && !OutOfReach && lockLabel != null && IsInstanceValid(lockLabel) && TableRules.AllThere(costRows))
+            {
+                lockLabel.Visible = true;
+                lockLabel.Text = problem;
+            }
             _counts.TryGetValue(k.Id, out var count);
             if (count != null)
             {
@@ -379,9 +385,9 @@ public partial class TroopWindow : Control
         if (line.GetChildCount() != list.Count)
             foreach (var c in list)
             {
-                var part = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass, TooltipText = ItemDatabase.NameOf(c.Item) };
+                var part = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass, TooltipText = VillageRules.NameOf(c.Item) };
                 part.AddThemeConstantOverride("separation", 4);
-                part.AddChild(CraftingStyle.Icon(c.Item, 22));
+                part.AddChild(CraftingStyle.Icon(VillageRules.IconItemOf(c.Item), 22));
                 part.AddChild(CraftingStyle.Text("", 13, UiTheme.Text));
                 line.AddChild(part);
             }
@@ -389,7 +395,7 @@ public partial class TroopWindow : Control
         {
             int have = purse.Have(list[i].Item), need = list[i].Amount * n;
             var label = line.GetChild(i).GetChild<Label>(1);
-            label.Text = $"{ItemDatabase.NameOf(list[i].Item)} {have}/{need}";
+            label.Text = $"{VillageRules.NameOf(list[i].Item)} {have}/{need}";
             label.AddThemeColorOverride("font_color", have >= need ? UiTheme.Text : CraftingStyle.Missing);
         }
     }

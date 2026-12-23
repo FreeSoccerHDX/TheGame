@@ -21,13 +21,13 @@ namespace Gnomeworks.UI;
 /// </summary>
 /// <remarks>
 /// Layout: like the other windows a full-screen, input-transparent root holds the panel and the
-/// tooltip. The panel sits left of the inventory panel (12 px gap), top aligned with it, with three
-/// slot columns; when the crafting window is open as well and three columns do not fit between it
-/// and the inventory (1280×720), it switches to two.
+/// tooltip. The panel sits left of the inventory panel (12 px gap), top aligned with it, with four
+/// slot columns; when the crafting window is open as well and they do not fit between it
+/// and the inventory (1280×720), it uses fewer.
 /// </remarks>
 public partial class StorageWindow : Control
 {
-    public const int Columns = 3;
+    public const int Columns = 4; // 0.49: three left half of the window empty; with more the build menu no longer fits beside it
     const int SlotGap = 6;
     const float Gap = 12;
     const float ScreenMargin = 24;
@@ -207,6 +207,8 @@ public partial class StorageWindow : Control
         _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : HousingRules.NameOf(b, def))
             + (BuildingUseRules.AcceptsSomePlayerItems(def) || WorkplaceSection.HandlesBuilding(def) || def.StorageSlots <= 0 ? "" : " – Vorrat (nur Entnahme)"); // 0.31: sawmill, steam engine say it in their section // 0.13; 0.15: work buildings say it in their section; 0.16: no storage
         RoleTag.Attach(_title, def); // 0.15: player or village building
+        // 0.49: "Spielerlager" says it already; without the tag the build menu keeps its place beside the window.
+        if (_title.GetParent().GetNodeOrNull<Label>(RoleTag.TagName) is { } tag && _title.Text.StartsWith("Spieler", StringComparison.Ordinal)) tag.Visible = false;
         EnsureSlots(UpgradeRules.StorageSlots(b, def)); // 0.15: upgraded buildings hold more
         _hint.Text = BuildingUseRules.AcceptsPlayerItems(def) ? HintPut : BuildingUseRules.AcceptsSomePlayerItems(def) ? HintSaplings : HintTake; // 0.13; 0.15: forester
         _usage.Visible = _slots.Count > 0; // 0.15
@@ -531,15 +533,14 @@ public partial class StorageWindow : Control
         var screen = GetViewportRect().Size;
         var inv = _inventoryWindow?.PanelRect ?? new Rect2();
         float right = inv.Size.X > 0 ? inv.Position.X - Gap : screen.X - InventoryAnchor.RightMargin - InventoryAnchor.Width - Gap; // 0.38: the inventory's one place
-        // Two columns when three do not fit between an open crafting window and the inventory (1280×720).
+        // Fewer columns when they do not fit between an open crafting window and the inventory (1280×720).
         var crafting = GetParent()?.GetNodeOrNull<CraftingWindow>("Crafting");
         float left = crafting != null && crafting.IsOpen ? crafting.PanelRect.End.X + Gap : 8;
-        _grid.Columns = Columns;
-        _panel.ResetSize();
-        if (right - left < _panel.GetCombinedMinimumSize().X)
+        for (int columns = Columns; columns >= 2; columns--)
         {
-            _grid.Columns = Columns - 1;
+            _grid.Columns = columns;
             _panel.ResetSize();
+            if (right - left >= _panel.GetCombinedMinimumSize().X) break;
         }
         var size = _panel.GetCombinedMinimumSize();
         float top = inv.Size.X > 0 ? inv.Position.Y : (screen.Y - size.Y) / 2;
