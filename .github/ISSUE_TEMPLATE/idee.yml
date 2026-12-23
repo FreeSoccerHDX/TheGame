@@ -1,0 +1,11 @@
+name: Idee oder Wunsch
+description: Ein Vorschlag für das Spiel.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: Deine Idee
+      description: Was fehlt dir, und was würde es im Spiel besser machen?
+    validations:
+      required: true
