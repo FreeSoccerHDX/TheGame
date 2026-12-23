@@ -7,6 +7,16 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 ## 0.49.0
 
+- **Dorf:** Neue Dörfer sind schneller bei den ersten Bauten, bezahlte Baustellen starten sofort. Bauen lässt sich rückgängig machen, K übernimmt das Gebäude unter der Maus. Die Aufgabenliste führt durch alle zehn Zeitalter. Die Nacht ist kürzer (etwa 22 bis 5 Uhr), und ein Dorf erholt sich wieder von einer Hungersnot.
+- **Wirtschaft:** Forschen und Aufsteigen laufen gleichzeitig, das Dorf ist schneller erreicht. Felder lohnen sich, Jagdhütten in derselben Gegend teilen sich das Wild. Neu: das Gewächshaus mit Äpfeln auch im Winter. Speere und Bögen gibt es schon im Dorf, Bohrturm und Holzgenerator lohnen sich sofort, Tuch steckt in großen Häusern und Schiffen.
+- **Weltenuhr:** Ihr Bau lockt Überfälle an. Fertig bringt sie starke Boni, ein Kostüm und ein Startlager für neue Welten.
+- **Kampf:** Der Held schlägt zurück und kann ausweichen. Überfälle kündigen sich mit Banner und Horn an. Umschalt reiht Befehle an Truppen aneinander, der Auswahlrahmen nimmt zuerst Soldaten (Strg: alle).
+- **Höhlen:** Du musst sie erst entdecken, ein „?“ auf der Karte verrät die nächste. Eis-, Spinnen- und Kristallhöhlen und Grüfte haben eigene Wächter. Gold und Kristalle werden zu Kristallklinge, Amulett und Runen.
+- **Grafik:** Dörfer leuchten nachts, Wiesen haben Gras und Blumen, viele Figuren sind neu (Troll, Banditen, Reiter, Wolf, Arbeiter, Soldaten). Ein feiner Umriss ersetzt den gelben Kasten. Dazu Kieswege, lebendige Fackeln und schöneres Schwimmen.
+- **Ton:** Sieben neue Musikstücke für Tag und Nacht, Fanfare für ein neues Zeitalter, eigene Klänge für viele Gebäude, Waffen und Boote. Große Städte dröhnen nicht mehr.
+- **Bedienung:** Vollbild ab dem ersten Start (F11), Bildschirmwahl, Oberfläche bis 200 %, Farben für Rot-Grün-Schwäche, Kamera per Taste, Legende auf der Karte. Im Hintergrund pausiert das Spiel und ist stumm (abschaltbar). Das Feld der ausgewählten Gnome ist flacher und übersichtlicher.
+- **Mehrspieler:** Dein Dorf gehört dir: Gäste können nichts abreißen, Clan-Mitglieder schon. Spiele im selben Netz erscheinen von selbst, die Serverliste zeigt Status, Spieler und Version, und nach einem Abbruch verbindet sich das Spiel selbst neu. Neu sind Clan-Chat und Flüstern.
+- **Speichern und Tempo:** Schlägt das Speichern fehl, fragt das Spiel nach, statt die Welt zu verlieren. Beschädigte Welten bleiben mit Grund und Sicherungen in der Liste. Große Städte laufen flüssiger, Laden zeigt kein Standbild mehr.
 - **Updates:** Das Spiel schaut beim Start höchstens einmal am Tag nach einer neuen Version und zeigt sie im Hauptmenü an. Es installiert nichts von selbst; abschaltbar unter Optionen → Spiel.
 - **Welten:** Lädt eine neue Version deine Welten nicht mehr, warnt das Spiel jetzt vor dem Update. Du entscheidest zwischen „Bei dieser Version bleiben“ und „Trotzdem aktualisieren“.
 - **Fehler melden:** Neuer Knopf im Pausemenü und nach einem Absturz. Er kopiert einen Bericht ohne persönliche Angaben und öffnet das Formular auf GitHub.
