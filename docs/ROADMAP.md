@@ -255,7 +255,7 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Gebäude:** Kriegsakademie 6×6, Holzfällerhütte 4×4 (alte Welten werden einmal umgestellt, Sicherung „vor-groesse-039“); Rohholzkosten aller Gebäude verdoppelt, Altbauten geben den alten Preis zurück; Förster und Werkzeugmacher im Reiter „Produktion“.
 
 **0.40 – Gnomeworks, Wasser und Held.** Das Spiel heißt Gnomeworks. Schiffe, Häfen, Stege und Fischerboote, neue Kartentypen, bessere Wege und Kämpfe des Helden, Portale zum Hindurchgehen, flüssige Bauvorschau.
-- **Wasser:** Hafen, Segelboot und Handelsschiff, Stege, Fahrten über große Meere mit Held, Arbeitern und Soldaten an Bord; eigener Baumenü-Reiter „Wasser“.
+- **Wasser:** Hafen, Segelboot und großes Segelschiff, Stege, Fahrten über große Meere mit Held, Arbeitern und Soldaten an Bord; eigener Baumenü-Reiter „Wasser“.
 - **Fischer:** fahren mit Booten hinaus; Fischgründe hängen von der Tiefe ab und erholen sich.
 - **Karten:** Kontinent, Mittelmeer und Inselwelt mit Vorschau im Fenster „Neue Welt“.
 - **Held:** lange Wege ohne Stocken, baut von außen, klickt Höhlen an, trifft fliehende Gegner, springt von Mauern.

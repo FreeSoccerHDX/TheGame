@@ -163,33 +163,43 @@ public static class HumanParts49
     }
 }
 
+/// <summary>Colours of a troll: the one of the caves and those of the themed caves (CaveBossModels49.cs). <see cref="Key"/> tells their meshes apart.</summary>
+public sealed record TrollLook(string Key, Color Skin, Color Belly, Color Dark, Color Moss, Color Nose, Color Eyes, Color Stone, Color StoneDark)
+{
+    public static readonly TrollLook
+        Cave = new("", new(0.42f, 0.52f, 0.36f), new(0.62f, 0.66f, 0.46f), new(0.30f, 0.38f, 0.27f), new(0.33f, 0.45f, 0.14f), new(0.62f, 0.45f, 0.36f),
+            new(1f, 0.82f, 0.2f), new(0.55f, 0.54f, 0.51f), new(0.42f, 0.41f, 0.40f)),
+        Frost = new(".frost", new(0.56f, 0.67f, 0.74f), new(0.80f, 0.87f, 0.90f), new(0.40f, 0.52f, 0.62f), new(0.92f, 0.96f, 1f), new(0.50f, 0.56f, 0.70f),
+            new(0.55f, 0.95f, 1f), new(0.5f, 0.72f, 0.9f), new(0.72f, 0.9f, 1f)),
+        Crystal = new(".crystal", new(0.40f, 0.33f, 0.50f), new(0.56f, 0.48f, 0.64f), new(0.27f, 0.21f, 0.35f), new(0.46f, 0.30f, 0.62f), new(0.50f, 0.34f, 0.48f),
+            new(0.95f, 0.6f, 1f), new(0.5f, 0.38f, 0.72f), new(0.38f, 0.28f, 0.58f));
+}
+
 /// <summary>0.49: the parts of the cave troll (pivots like before: body 1.15, torso +0.05, arms ±0.7/0.95).</summary>
 public static class TrollParts49
 {
-    static readonly Color Skin = new(0.42f, 0.52f, 0.36f), Belly = new(0.62f, 0.66f, 0.46f), Dark = new(0.30f, 0.38f, 0.27f), Moss = new(0.33f, 0.45f, 0.14f),
-        Nose = new(0.62f, 0.45f, 0.36f), Fur = new(0.42f, 0.27f, 0.16f), FurDark = new(0.30f, 0.19f, 0.11f), Claw = new(0.80f, 0.74f, 0.58f),
-        Glow = new(1f, 0.82f, 0.2f), StoneC = new(0.55f, 0.54f, 0.51f), StoneDark = new(0.42f, 0.41f, 0.40f);
+    static readonly Color Fur = new(0.42f, 0.27f, 0.16f), FurDark = new(0.30f, 0.19f, 0.11f), Claw = new(0.80f, 0.74f, 0.58f);
 
-    public static void Leg(FigureShape s)
+    public static void Leg(FigureShape s, TrollLook l)
     {
-        s.Loft(14, R(0f, 0.12f, 0f, 0.27f, 0.28f, Skin), R(0f, -0.25f, -0.03f, 0.255f, 0.27f, Skin), R(0f, -0.58f, -0.05f, 0.195f, 0.21f, Skin), R(0f, -0.85f, 0f, 0.205f, 0.215f, Skin), R(0f, -1.02f, 0f, 0.215f, 0.225f, Dark));
-        s.Blob(new Vector3(0f, -0.60f, -0.215f), new Vector3(0.11f, 0.09f, 0.06f), Dark); // knee
-        s.Blob(new Vector3(0f, -1.06f, -0.14f), new Vector3(0.24f, 0.115f, 0.34f), Dark, sides: 14);
+        s.Loft(14, R(0f, 0.12f, 0f, 0.27f, 0.28f, l.Skin), R(0f, -0.25f, -0.03f, 0.255f, 0.27f, l.Skin), R(0f, -0.58f, -0.05f, 0.195f, 0.21f, l.Skin), R(0f, -0.85f, 0f, 0.205f, 0.215f, l.Skin), R(0f, -1.02f, 0f, 0.215f, 0.225f, l.Dark));
+        s.Blob(new Vector3(0f, -0.60f, -0.215f), new Vector3(0.11f, 0.09f, 0.06f), l.Dark); // knee
+        s.Blob(new Vector3(0f, -1.06f, -0.14f), new Vector3(0.24f, 0.115f, 0.34f), l.Dark, sides: 14);
         for (int i = -1; i <= 1; i++)
         {
-            s.Blob(new Vector3(i * 0.135f, -1.08f, -0.42f + Mathf.Abs(i) * 0.05f), new Vector3(0.082f, 0.082f, 0.11f), Dark, sides: 10);
+            s.Blob(new Vector3(i * 0.135f, -1.08f, -0.42f + Mathf.Abs(i) * 0.05f), new Vector3(0.082f, 0.082f, 0.11f), l.Dark, sides: 10);
             s.Blob(new Vector3(i * 0.135f, -1.065f, -0.515f + Mathf.Abs(i) * 0.05f), new Vector3(0.05f, 0.042f, 0.045f), Claw, sides: 8);
         }
     }
 
-    public static void Torso(FigureShape s)
+    public static void Torso(FigureShape s, TrollLook l)
     {
         // A pear with a round belly, high shoulders and a hump.
-        s.Loft(20, R(0f, -0.12f, 0.03f, 0.42f, 0.38f, Skin), R(0f, 0.12f, 0.00f, 0.59f, 0.52f, Skin, Belly), R(0f, 0.42f, -0.02f, 0.65f, 0.57f, Skin, Belly), R(0f, 0.75f, 0.05f, 0.66f, 0.50f, Skin, Belly),
-            R(0f, 1.02f, 0.10f, 0.63f, 0.44f, Skin), R(0f, 1.22f, 0.09f, 0.42f, 0.36f, Skin), R(0f, 1.32f, 0.04f, 0.22f, 0.24f, Skin));
-        s.Blob(new Vector3(0f, 0.36f, -0.60f), new Vector3(0.035f, 0.045f, 0.02f), Dark, sides: 8); // navel
+        s.Loft(20, R(0f, -0.12f, 0.03f, 0.42f, 0.38f, l.Skin), R(0f, 0.12f, 0.00f, 0.59f, 0.52f, l.Skin, l.Belly), R(0f, 0.42f, -0.02f, 0.65f, 0.57f, l.Skin, l.Belly), R(0f, 0.75f, 0.05f, 0.66f, 0.50f, l.Skin, l.Belly),
+            R(0f, 1.02f, 0.10f, 0.63f, 0.44f, l.Skin), R(0f, 1.22f, 0.09f, 0.42f, 0.36f, l.Skin), R(0f, 1.32f, 0.04f, 0.22f, 0.24f, l.Skin));
+        s.Blob(new Vector3(0f, 0.36f, -0.60f), new Vector3(0.035f, 0.045f, 0.02f), l.Dark, sides: 8); // navel
         // Chest muscles.
-        s.Both((f, side) => f.Blob(new Vector3(side * 0.23f, 0.86f, -0.33f), new Vector3(0.24f, 0.16f, 0.12f), Belly, new Vector3(-0.35f, side * 0.3f, 0f)));
+        s.Both((f, side) => f.Blob(new Vector3(side * 0.23f, 0.86f, -0.33f), new Vector3(0.24f, 0.16f, 0.12f), l.Belly, new Vector3(-0.35f, side * 0.3f, 0f)));
         // Fur around the hips, belt, bone buckle.
         s.Loft(20, 2, 0.1f, null, R(0f, -0.27f, 0.02f, 0.60f, 0.56f, FurDark), R(0f, -0.20f, 0.02f, 0.62f, 0.565f, Fur), R(0f, 0.14f, 0f, 0.615f, 0.545f, Fur));
         for (int i = 0; i < 14; i++) // ragged hem
@@ -202,52 +212,52 @@ public static class TrollParts49
         s.Blob(new Vector3(0f, 0.15f, -0.575f), new Vector3(0.115f, 0.10f, 0.055f), FigurePalette.Bone); // a skull as buckle
         s.Both((f, side) => f.Blob(new Vector3(side * 0.042f, 0.16f, -0.622f), new Vector3(0.026f, 0.030f, 0.016f), FigurePalette.Eye, sides: 8));
         // Neck and head, pushed forward.
-        s.Loft(14, R(0f, 1.05f, 0.02f, 0.32f, 0.28f, Skin), R(0f, 1.20f, -0.20f, 0.27f, 0.25f, Skin));
-        s.Blob(new Vector3(0f, 1.32f, -0.30f), new Vector3(0.285f, 0.27f, 0.28f), Skin, sides: 18);
-        s.Blob(new Vector3(0f, 1.155f, -0.41f), new Vector3(0.265f, 0.145f, 0.215f), Skin, sides: 16, under: Belly); // jaw
+        s.Loft(14, R(0f, 1.05f, 0.02f, 0.32f, 0.28f, l.Skin), R(0f, 1.20f, -0.20f, 0.27f, 0.25f, l.Skin));
+        s.Blob(new Vector3(0f, 1.32f, -0.30f), new Vector3(0.285f, 0.27f, 0.28f), l.Skin, sides: 18);
+        s.Blob(new Vector3(0f, 1.155f, -0.41f), new Vector3(0.265f, 0.145f, 0.215f), l.Skin, sides: 16, under: l.Belly); // jaw
         s.Curve(FigurePalette.LeatherDark, 0.016f, 0.016f, new Vector3(-0.20f, 1.20f, -0.555f), new Vector3(-0.10f, 1.175f, -0.622f), new Vector3(0f, 1.185f, -0.642f), new Vector3(0.10f, 1.175f, -0.622f), new Vector3(0.20f, 1.20f, -0.555f)); // mouth
-        s.Blob(new Vector3(0f, 1.295f, -0.615f), new Vector3(0.095f, 0.10f, 0.105f), Nose);
-        s.Loft(12, R(-0.21f, 1.43f, -0.50f, 0.05f, 0.05f, Dark), R(-0.08f, 1.415f, -0.575f, 0.062f, 0.062f, Dark), R(0.08f, 1.415f, -0.575f, 0.062f, 0.062f, Dark), R(0.21f, 1.43f, -0.50f, 0.05f, 0.05f, Dark)); // brow
+        s.Blob(new Vector3(0f, 1.295f, -0.615f), new Vector3(0.095f, 0.10f, 0.105f), l.Nose);
+        s.Loft(12, R(-0.21f, 1.43f, -0.50f, 0.05f, 0.05f, l.Dark), R(-0.08f, 1.415f, -0.575f, 0.062f, 0.062f, l.Dark), R(0.08f, 1.415f, -0.575f, 0.062f, 0.062f, l.Dark), R(0.21f, 1.43f, -0.50f, 0.05f, 0.05f, l.Dark)); // brow
         s.Both((f, side) =>
         {
-            f.Blob(new Vector3(side * 0.115f, 1.355f, -0.545f), new Vector3(0.050f, 0.043f, 0.034f), Glow, sides: 10);
+            f.Blob(new Vector3(side * 0.115f, 1.355f, -0.545f), new Vector3(0.050f, 0.043f, 0.034f), l.Eyes, sides: 10);
             f.Blob(new Vector3(side * 0.108f, 1.352f, -0.574f), new Vector3(0.018f, 0.026f, 0.012f), FigurePalette.Eye, sides: 8);
             f.Curve(FigurePalette.Bone, 0.042f, 0.007f, new Vector3(side * 0.145f, 1.14f, -0.57f), new Vector3(side * 0.165f, 1.22f, -0.605f), new Vector3(side * 0.17f, 1.32f, -0.595f)); // tusk
-            f.Loft(10, R(side * 0.25f, 1.34f, -0.24f, 0.07f, 0.095f, Skin), R(side * 0.38f, 1.39f, -0.20f, 0.045f, 0.075f, Skin), R(side * 0.52f, 1.45f, -0.14f, 0.010f, 0.012f, Dark)); // ear
+            f.Loft(10, R(side * 0.25f, 1.34f, -0.24f, 0.07f, 0.095f, l.Skin), R(side * 0.38f, 1.39f, -0.20f, 0.045f, 0.075f, l.Skin), R(side * 0.52f, 1.45f, -0.14f, 0.010f, 0.012f, l.Dark)); // ear
             // Moss on the shoulders.
-            f.Blob(new Vector3(side * 0.44f, 1.15f, 0.10f), new Vector3(0.22f, 0.075f, 0.24f), Moss, new Vector3(0.1f, 0f, -side * 0.42f));
-            f.Blob(new Vector3(side * 0.36f, 1.10f, 0.33f), new Vector3(0.14f, 0.13f, 0.07f), Moss, new Vector3(0.5f, 0f, 0f));
+            f.Blob(new Vector3(side * 0.44f, 1.15f, 0.10f), new Vector3(0.22f, 0.075f, 0.24f), l.Moss, new Vector3(0.1f, 0f, -side * 0.42f));
+            f.Blob(new Vector3(side * 0.36f, 1.10f, 0.33f), new Vector3(0.14f, 0.13f, 0.07f), l.Moss, new Vector3(0.5f, 0f, 0f));
         });
         // A tuft of moss hair and warts on the hump.
         for (int i = 0; i < 5; i++)
         {
             float x = (i - 2) * 0.075f;
-            s.Curve(Moss, 0.055f, 0.008f, new Vector3(x, 1.53f - Mathf.Abs(x) * 0.35f, -0.26f), new Vector3(x * 1.5f, 1.66f - Mathf.Abs(x) * 0.5f, -0.18f), new Vector3(x * 2.1f, 1.68f - Mathf.Abs(x) * 0.7f, -0.05f));
+            s.Curve(l.Moss, 0.055f, 0.008f, new Vector3(x, 1.53f - Mathf.Abs(x) * 0.35f, -0.26f), new Vector3(x * 1.5f, 1.66f - Mathf.Abs(x) * 0.5f, -0.18f), new Vector3(x * 2.1f, 1.68f - Mathf.Abs(x) * 0.7f, -0.05f));
         }
         foreach (var (x, y, z, r) in new[] { (0.22f, 0.85f, 0.51f, 0.06f), (-0.16f, 0.64f, 0.575f, 0.075f), (0.05f, 1.02f, 0.515f, 0.05f), (-0.36f, 0.93f, 0.42f, 0.055f) })
-            s.Blob(new Vector3(x, y, z), new Vector3(r, r, r * 0.6f), Dark, sides: 10);
+            s.Blob(new Vector3(x, y, z), new Vector3(r, r, r * 0.6f), l.Dark, sides: 10);
     }
 
-    public static void Arm(FigureShape s, float side)
+    public static void Arm(FigureShape s, float side, TrollLook l)
     {
-        s.Loft(14, R(-side * 0.05f, 0.12f, 0.03f, 0.20f, 0.22f, Skin), R(0f, -0.05f, 0.02f, 0.245f, 0.25f, Skin), R(0f, -0.42f, 0f, 0.185f, 0.195f, Skin), R(0f, -0.72f, -0.03f, 0.195f, 0.205f, Skin), R(0f, -0.95f, -0.04f, 0.225f, 0.23f, Skin), R(0f, -1.10f, -0.04f, 0.16f, 0.17f, Dark));
+        s.Loft(14, R(-side * 0.05f, 0.12f, 0.03f, 0.20f, 0.22f, l.Skin), R(0f, -0.05f, 0.02f, 0.245f, 0.25f, l.Skin), R(0f, -0.42f, 0f, 0.185f, 0.195f, l.Skin), R(0f, -0.72f, -0.03f, 0.195f, 0.205f, l.Skin), R(0f, -0.95f, -0.04f, 0.225f, 0.23f, l.Skin), R(0f, -1.10f, -0.04f, 0.16f, 0.17f, l.Dark));
         s.Loft(14, 1, 0.2f, null, R(0f, -0.93f, -0.04f, 0.242f, 0.247f, FigurePalette.LeatherDark), R(0f, -1.04f, -0.04f, 0.215f, 0.222f, FigurePalette.LeatherDark));
-        s.Blob(new Vector3(0f, -1.21f, -0.04f), new Vector3(0.17f, 0.17f, 0.19f), Dark, sides: 14);
+        s.Blob(new Vector3(0f, -1.21f, -0.04f), new Vector3(0.17f, 0.17f, 0.19f), l.Dark, sides: 14);
         for (int i = 0; i < 3; i++) // fingers, closed around the club
         {
             float z = -0.15f + i * 0.11f;
-            s.Curve(Dark, 0.062f, 0.052f, new Vector3(side * 0.12f, -1.24f, z), new Vector3(side * 0.07f, -1.36f, z), new Vector3(-side * 0.05f, -1.36f, z));
+            s.Curve(l.Dark, 0.062f, 0.052f, new Vector3(side * 0.12f, -1.24f, z), new Vector3(side * 0.07f, -1.36f, z), new Vector3(-side * 0.05f, -1.36f, z));
         }
-        s.Curve(Dark, 0.065f, 0.055f, new Vector3(-side * 0.12f, -1.17f, -0.10f), new Vector3(-side * 0.17f, -1.27f, -0.17f), new Vector3(-side * 0.09f, -1.35f, -0.21f)); // thumb
+        s.Curve(l.Dark, 0.065f, 0.055f, new Vector3(-side * 0.12f, -1.17f, -0.10f), new Vector3(-side * 0.17f, -1.27f, -0.17f), new Vector3(-side * 0.09f, -1.35f, -0.21f)); // thumb
     }
 
     /// <summary>A tree trunk with a boulder tied to its end.</summary>
-    public static void Club(FigureShape s)
+    public static void Club(FigureShape s, TrollLook l)
     {
         s.Loft(12, R(0f, -1.22f, 0.32f, 0.075f, 0.075f, FigurePalette.WoodDark), R(0f, -1.22f, 0.10f, 0.065f, 0.065f, FigurePalette.WoodDark), R(0f, -1.22f, -0.45f, 0.085f, 0.085f, FigurePalette.Wood), R(0f, -1.22f, -0.72f, 0.11f, 0.11f, FigurePalette.Wood));
-        s.Block(new Vector3(0f, -1.22f, -0.97f), new Vector3(0.60f, 0.54f, 0.62f), StoneC, new Vector3(0.12f, 0.2f, 0.25f), 0.62f);
-        s.Block(new Vector3(0.17f, -1.10f, -1.13f), new Vector3(0.30f, 0.28f, 0.30f), StoneDark, new Vector3(0.6f, 0.3f, 0.5f), 0.6f);
-        s.Block(new Vector3(-0.18f, -1.33f, -1.10f), new Vector3(0.28f, 0.26f, 0.30f), StoneDark, new Vector3(0.2f, 0.7f, 0.1f), 0.6f);
+        s.Block(new Vector3(0f, -1.22f, -0.97f), new Vector3(0.60f, 0.54f, 0.62f), l.Stone, new Vector3(0.12f, 0.2f, 0.25f), 0.62f);
+        s.Block(new Vector3(0.17f, -1.10f, -1.13f), new Vector3(0.30f, 0.28f, 0.30f), l.StoneDark, new Vector3(0.6f, 0.3f, 0.5f), 0.6f);
+        s.Block(new Vector3(-0.18f, -1.33f, -1.10f), new Vector3(0.28f, 0.26f, 0.30f), l.StoneDark, new Vector3(0.2f, 0.7f, 0.1f), 0.6f);
         foreach (float z in new[] { -0.55f, -0.61f, -0.67f })
             s.Loft(12, 1, 0.2f, null, R(0f, -1.22f, z, 0.122f, 0.122f, FigurePalette.Rope), R(0f, -1.22f, z - 0.042f, 0.126f, 0.126f, FigurePalette.Rope));
         foreach (float turn in new[] { 0.5f, -0.5f }) // the ropes over the stone

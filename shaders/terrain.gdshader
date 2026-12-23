@@ -105,7 +105,10 @@ void fragment() {
 	col = mix(vec3(lum), col, saturation);
 
 	// Ice: clear blue plates with pale cracks, half covered by snow drifts.
-	float ice = smoothstep(0.3, 0.6, w[5]) * (1.0 - smoothstep(0.02, 0.06, abs(v_world.y - ice_level)));
+	// 0.49: along the shore the ice creeps up the snow in bays (its border was a ruler line where the coast runs straight).
+	float creep = smoothstep(0.38, 0.72, texture(macro_noise, v_world.xz / 64.0 + vec2(0.31, 0.77)).r * 0.65 + texture(macro_noise, v_world.xz / 16.0).r * 0.35);
+	float ice_top = mix(0.02, 0.85, creep);
+	float ice = smoothstep(0.3, 0.6, w[5]) * (1.0 - smoothstep(ice_top, ice_top + 0.04 + 0.25 * creep, v_world.y - ice_level)) * (1.0 - smoothstep(0.02, 0.06, ice_level - v_world.y));
 	if (ice > 0.001) {
 		float c1 = texture(macro_noise, v_world.xz / 32.0).r;
 		float c2 = texture(macro_noise, v_world.xz / 16.0 + vec2(0.19, 0.53)).r;

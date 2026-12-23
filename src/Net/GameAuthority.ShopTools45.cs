@@ -62,14 +62,15 @@ public sealed partial class GameAuthority
         WearUnitTool(u, br, ShopToolRules.Class, strikes);
     }
 
-    /// <summary>The Werkzeugmacher makes iron hammers instead of stone ones while the village has the iron.</summary>
-    bool BetterHammerPossible(Building b, SmithProduct p)
+    /// <summary>The Werkzeugmacher makes iron and steel tools instead of worse ones of the class while the village has the metal (0.45 hammers, 0.49 all).</summary>
+    bool BetterToolPossible(Building b, SmithProduct p)
     {
         int team = VillageRules.TeamOf(b);
-        double power = ItemDatabase.Get(p.Item)?.ToolPower ?? 0;
+        var def = ItemDatabase.Get(p.Item);
+        double power = def?.ToolPower ?? 0;
         foreach (var o in ToolMakingRules.Products)
         {
-            if (!ShopToolRules.IsShopTool(o.Item) || (ItemDatabase.Get(o.Item)?.ToolPower ?? 0) <= power || !ToolKnown(team, o.Item) || !BuildingToggleRules.Enabled(b, o.Item)) continue;
+            if (ItemDatabase.Get(o.Item) is not { } better || better.ToolClass != def?.ToolClass || better.ToolPower <= power || !ToolKnown(team, o.Item) || !BuildingToggleRules.Enabled(b, o.Item)) continue;
             bool all = true;
             foreach (var c in o.Inputs) all &= StoredCount(b, c.Item) + (Village?.Count(team, c.Item) ?? 0) >= c.Amount;
             if (all) return true;
@@ -78,8 +79,8 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>
-    /// Material comes to the Werkzeugmacher only for what he makes now: planks while a handcart is wanted, iron bars while an
-    /// iron hammer is; wood and stone always (every other tool).
+    /// Material comes to the Werkzeugmacher only for what he makes now: planks while a handcart is wanted, iron bars and
+    /// steel while such a tool is; wood and stone always (every other tool).
     /// </summary>
     bool ToolmakerInputWanted(Building b, string item)
     {
@@ -91,7 +92,7 @@ public sealed partial class GameAuthority
             {
                 if (c.Item != item) continue;
                 used = true;
-                if (!CartRules.IsCart(p.Item) && !ShopToolRules.IsShopTool(p.Item)) return true;
+                if (!CartRules.IsCart(p.Item) && TechDatabase.UnlockedBy(p.Item).Count == 0) return true;
                 if (!BuildingToggleRules.Enabled(b, p.Item)) continue;
                 if (CartRules.IsCart(p.Item) ? CartsOver(team, spare: true) < 0 : ShopOver(b, p) < 0) return true;
             }

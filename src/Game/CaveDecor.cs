@@ -80,6 +80,9 @@ public sealed class CaveDecor
             }
             return false;
         }
+        float F(CaveDecoKind kind) => site.Theme?.DecorOf(kind) ?? 1f; // 0.49: a cave's theme has more or less of some things
+        float fVine = F(CaveDecoKind.Vine), fMush = F(CaveDecoKind.Mushroom), fMoss = F(CaveDecoKind.Moss), fCrystal = F(CaveDecoKind.Crystal),
+            fBone = F(CaveDecoKind.Bone), fPuddle = F(CaveDecoKind.Puddle), fWeb = F(CaveDecoKind.Web), fStal = F(CaveDecoKind.Stalactite);
         float Rnd() => (float)rng.NextDouble();
 
         // 1) A jittered grid over the floor and the rock just behind the edge.
@@ -102,12 +105,12 @@ public sealed class CaveDecor
             float r2 = Rnd(), r3 = Rnd();
 
             // Ceiling things (above the floor cells and near the walls).
-            if (s > 0.2f && roll < 0.05f + 0.1f * clump * (0.4f + near))
+            if (s > 0.2f && roll < (0.05f + 0.1f * clump * (0.4f + near)) * fStal)
             {
                 float c = shape.CeilingAt(lx, lz);
                 if (c < CaveShape.Top - 0.5f)
                 {
-                    bool vine = r2 < 0.35f + 0.25f * near;
+                    bool vine = r2 < (0.35f + 0.25f * near) * fVine;
                     if (vine)
                     {
                         // Vines and roots: long near the walls, high above the middle of the way.
@@ -150,7 +153,7 @@ public sealed class CaveDecor
             }
             float roll3 = CaveNoise.Unit(i, k, seed + 106);
             // Mushrooms in clumps near the walls; about a third glow faintly.
-            if (s < 1.6f && clump > 0.55f && roll3 < 0.22f)
+            if (s < 1.6f && clump > 0.55f && roll3 < 0.22f * fMush)
             {
                 bool glow = CaveNoise.Noise2(lx * 0.09f, lz * 0.09f, seed + 107) > 0.15f;
                 int n = 2 + rng.Next(4);
@@ -163,14 +166,14 @@ public sealed class CaveDecor
                 continue;
             }
             // Moss patches.
-            if (s < 2.2f && roll3 >= 0.22f && roll3 < 0.22f + 0.2f * clump * near)
+            if (s < 2.2f && roll3 >= 0.22f && roll3 < 0.22f + 0.2f * clump * near * fMoss)
             {
                 Items.Add(new CaveDeco(CaveDecoKind.Moss, lx, ground + 0.012f, lz, 0.35f + 0.5f * Rnd(), yaw, 0f, 0.02f, (byte)rng.Next(4)));
                 continue;
             }
             float depth = Depth(lx, lz);
             // Crystals near the walls of the deep rooms.
-            if (s < 0.7f && depth > 0.45f && roll3 > 0.93f - 0.08f * clump)
+            if (s < (fCrystal > 1f ? 1.5f : 0.7f) && depth > (fCrystal > 1f ? 0f : 0.45f) && roll3 > 1f - (0.07f + 0.08f * clump) * fCrystal)
             {
                 int n = 3 + rng.Next(4);
                 float hue = Rnd();
@@ -183,7 +186,7 @@ public sealed class CaveDecor
                 continue;
             }
             // Bones and skulls (rare, more in the deep parts).
-            if (s > 0.4f && roll3 > 0.985f - 0.02f * depth)
+            if (s > 0.4f && roll3 > 1f - (0.015f + 0.02f * depth) * fBone)
             {
                 int n = 1 + rng.Next(3);
                 for (int q = 0; q < n; q++)
@@ -195,7 +198,7 @@ public sealed class CaveDecor
                 continue;
             }
             // Puddles in the hollows of the floor.
-            if (s > 0.6f && ground < -0.04f && roll3 > 0.6f && roll3 < 0.64f)
+            if (s > 0.6f && ground < -0.04f && roll3 > 0.6f && roll3 < 0.6f + 0.04f * fPuddle)
             {
                 Items.Add(new CaveDeco(CaveDecoKind.Puddle, lx, ground + 0.015f, lz, 0.4f + 0.6f * Rnd(), yaw, 0f, 0.01f, (byte)rng.Next(4)));
             }
@@ -209,7 +212,7 @@ public sealed class CaveDecor
             foreach (var (dx, dz) in Corners)
             {
                 if (lay.IsFloor(cx + dx, cz) || lay.IsFloor(cx, cz + dz)) continue;
-                if (CaveNoise.Unit(cx * 2 + dx, cz * 2 + dz, seed + 120) > 0.55f) continue;
+                if (CaveNoise.Unit(cx * 2 + dx, cz * 2 + dz, seed + 120) > 0.55f * fWeb) continue;
                 // The corner point and 0.5 m diagonally into the floor.
                 float px = (cx + site.Margin + (dx > 0 ? 1 : 0)) * site.Cell, pz = (cz + site.Margin + (dz > 0 ? 1 : 0)) * site.Cell;
                 float lx = px - dx * 0.55f, lz = pz - dz * 0.55f;
@@ -226,7 +229,7 @@ public sealed class CaveDecor
             foreach (var (dx, dz) in Sides)
             {
                 if (lay.IsFloor(cx + dx, cz + dz)) continue;
-                if (CaveNoise.Unit(cx * 4 + dx + 1, cz * 4 + dz + 1, seed + 121) > 0.1f) continue;
+                if (CaveNoise.Unit(cx * 4 + dx + 1, cz * 4 + dz + 1, seed + 121) > 0.1f * fWeb) continue;
                 float t = 0.2f + 0.6f * Rnd();
                 float ex = (cx + site.Margin + (dx > 0 ? 1 : dx < 0 ? 0 : t)) * site.Cell, ez = (cz + site.Margin + (dz > 0 ? 1 : dz < 0 ? 0 : t)) * site.Cell;
                 float lx = ex - dx * 0.4f, lz = ez - dz * 0.4f;

@@ -269,7 +269,7 @@ public partial class Main
             await Shot(dir, "toolmaker39_inside");
             GD.Print($"[auto] toolmaker39: axe ordered {order}, the woodcutter works on without it {bare}; toolmaker #{tid} got wood and stone from carriers {fetched}, works inside {inside}, in at the door {door} ok={order && bare && fetched && inside && door}");
 
-            // The window like the smith's: status, worker, the three tools and the handcart and two hammers (0.45), the toolmaker listed as inside.
+            // The window like the smith's: status, worker, the tools of stone, iron and steel (0.49), the handcart and two hammers (0.45), the toolmaker listed as inside.
             _hud.Storage.Open(bid);
             await Wait(0.6);
             string status = "", workers = "";
@@ -277,7 +277,7 @@ public partial class Main
             int recipes = BuildingToggleRules.Toggles(def).Count;
             await Shot(dir, "toolmaker39_window");
             _hud.Storage.Close();
-            GD.Print($"[auto] toolmaker39: window status '{status}', workers '{workers}', {recipes} recipes ok={status.Contains("Fertigt") && workers.Length > 0 && recipes == 6}");
+            GD.Print($"[auto] toolmaker39: window status '{status}', workers '{workers}', {recipes} recipes ok={status.Contains("Fertigt") && workers.Length > 0 && recipes == 12}");
 
             bool outside = await WaitFor(() => carried.Any(c => c.Out), 120);
             await Wait(0.3);

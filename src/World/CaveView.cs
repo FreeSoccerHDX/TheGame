@@ -77,6 +77,7 @@ public partial class CaveView : Node3D
         double hx = _view.Player?.WorldX ?? _view.FocusWorldX, hz = _view.Player?.WorldZ ?? _view.FocusWorldZ;
         foreach (var s in _caves.Open.OrderBy(s => (s.EntranceX - hx) * (s.EntranceX - hx) + (s.EntranceZ - hz) * (s.EntranceZ - hz))) _toBuild.Enqueue(s);
         if (_session?.Caves != null) _session.Caves.Changed += OnState;
+        if (_session != null) _session.CavesKnown.Changed += OnKnown;
         if (_session?.Actions != null) _session.Actions.EventReceived += OnEvent;
         if (_view.Player != null) (_view.Player.WorldInteract, _view.Player.WorldCommand) = (Interact, ClickMouth);
         if (_view.Player != null) _view.Player.WorldHover = HoverMouth; // 0.40 (CaveMouthClicks.cs)
@@ -85,6 +86,7 @@ public partial class CaveView : Node3D
     public override void _ExitTree()
     {
         if (_session?.Caves != null) _session.Caves.Changed -= OnState;
+        if (_session != null) _session.CavesKnown.Changed -= OnKnown;
         if (_session?.Actions != null) _session.Actions.EventReceived -= OnEvent;
         if (_view?.Player != null && _view.Player.WorldInteract == Interact) (_view.Player.WorldInteract, _view.Player.WorldCommand) = (null, null);
         if (_view?.Player != null && _view.Player.WorldHover == HoverMouth) _view.Player.WorldHover = null; // 0.40
@@ -153,7 +155,7 @@ public partial class CaveView : Node3D
         StaticBatch.Bake(arch); // 0.31: boulders and torch sticks as one mesh per look (StaticBatch.cs)
         var label = new Label3D
         {
-            Text = CaveRules.Label(s, _session?.Caves?.Get(s.Id)),
+            Text = CaveFindRules.Label(s, _session?.Caves?.Get(s.Id), _session?.CavesKnown),
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             FontSize = 48, PixelSize = 0.01f, OutlineSize = 10, Position = new Vector3(0f, 5.2f, 0f),
             Modulate = new Color(1f, 0.92f, 0.75f),
@@ -162,10 +164,16 @@ public partial class CaveView : Node3D
         _mouths[s.Id] = (root, label);
     }
 
+    /// <summary>0.49: the clan found caves: the mouths show their names.</summary>
+    void OnKnown()
+    {
+        foreach (var (id, m) in _mouths) m.Label.Text = CaveFindRules.Label(_caves?.Get(id), _session?.Caves?.Get(id), _session?.CavesKnown);
+    }
+
     void OnState(CaveState state)
     {
         if (state == null) return;
-        if (_mouths.TryGetValue(state.Id, out var m)) m.Label.Text = CaveRules.Label(_caves?.Get(state.Id), state);
+        if (_mouths.TryGetValue(state.Id, out var m)) m.Label.Text = CaveFindRules.Label(_caves?.Get(state.Id), state, _session?.CavesKnown);
         if (state.Id == _insideSite) UpdateChest();
     }
 

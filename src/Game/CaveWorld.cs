@@ -85,6 +85,9 @@ public sealed class CaveSite
     public double MaxX => OriginX + SizeX;
     public double MaxZ => OriginZ + SizeZ;
     public string Name => CaveRules.NameOf(Id);
+    /// <summary>0.49: look and dwellers by the cave's name (null = plain rock).</summary>
+    public CaveThemeDef Theme => _theme ??= CaveThemes.Of(null, Id);
+    CaveThemeDef _theme;
     /// <summary>0.45: level (1 = easiest) by the entrance's distance to the world spawn (set with the entrances).</summary>
     public int Level { get; set; } = 1;
     /// <summary>0.45: the additional monsters of the level (CaveGenerator.ExtraSpawns).</summary>
@@ -236,7 +239,7 @@ public sealed class CaveWorld
         {
             if (id >= count) break;
             if (!DeepSea(x, z, size)) continue;
-            var layout = CaveGenerator.Generate(unchecked(seed * 31 + id * 977 + 5), _data);
+            var layout = CaveGenerator.Generate(unchecked(seed * 31 + id * 977 + 5), _data, CaveThemes.Of(_data, id));
             var site = new CaveSite
             {
                 Id = id, OriginX = x, OriginZ = z, Layout = layout, Cell = cell, Margin = margin,
@@ -427,7 +430,7 @@ public sealed class CaveWorld
         foreach (var s in mouths)
         {
             s.Level = s == nearest ? 1 : CaveRules.LevelAt(_data, Away(s));
-            s.Extra = CaveGenerator.ExtraSpawns(s.Layout, s.Seed, CaveRules.LevelDef(_data, s.Level).Extra, _data);
+            s.Extra = CaveGenerator.ExtraSpawns(s.Layout, s.Seed, CaveRules.LevelDef(_data, s.Level).Extra, _data, s.Theme);
         }
         _mouths = mouths;
         BuildMouthGrid();

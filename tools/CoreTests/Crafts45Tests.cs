@@ -24,6 +24,7 @@ public static class Crafts45Tests
         add("0.45: hammers speed up the mill and the sawmill too; coarse steps as fine ones", OtherShops);
         add("0.45: the Werkzeugmacher makes hammers on order only after the research, iron ones while there are bars", Ordered);
         add("0.45: a whole village: sawyers get iron hammers from the Werkzeugmacher, carriers do the rest, nothing is made for nothing", Village45);
+        add("gear49: the Werkzeugmacher makes axes of iron and steel when they are researched and the metal is there", BetterTools49);
         add("0.45: the hammer slot in the compact tool text (save, network), default workers send nothing", Encoding);
     }
 
@@ -294,6 +295,34 @@ public static class Crafts45Tests
         }
     }
 
+    /// <summary>0.49: axes too are made of the best metal the clan knows and has; the worker who misses one gets it.</summary>
+    static void BetterTools49()
+    {
+        foreach (var (want, bar, steel, techs) in new[]
+                 {
+                     ("item.stone_axe", 6, 6, Array.Empty<string>()),
+                     ("item.iron_axe", 6, 6, new[] { ShopToolRules.IronTech }),
+                     ("item.steel_axe", 6, 6, new[] { ShopToolRules.IronTech, "tech.steel_tools" }),
+                     ("item.iron_axe", 6, 0, new[] { ShopToolRules.IronTech, "tech.steel_tools" }),
+                     ("item.stone_axe", 0, 0, new[] { ShopToolRules.IronTech, "tech.steel_tools" }),
+                 })
+        {
+            var (a, b) = Setup(CraftRules45.Weaving, true, techs);
+            var shop = a.Buildings.Add(new Building { Def = ToolMakingRules.Toolmaker, X = 12, Z = -12, Team = Team, Storage = new List<SlotData>() });
+            a.Village.Add(Team, Wood, 60);
+            a.Village.Add(Team, Stone, 60);
+            if (bar > 0) a.Village.Add(Team, Bar, bar);
+            if (steel > 0) a.Village.Add(Team, "item.steel", steel);
+            Worker(a, shop);
+            a.Handle(NetConst.HostNetId, new TransportCommand(TransportCommand.Role, Units: new List<long> { a.SpawnWorker(Team, -3, -6), a.SpawnWorker(Team, -5, -6) }, Value: 1));
+            var forged = new List<string>();
+            a.ToolForged += (x, item) => forged.Add(item);
+            Run(a, 300, () => forged.Any(i => i.EndsWith("_axe")));
+            string text = $"techs {techs.Length}, {bar} iron, {steel} steel: forged {string.Join(",", forged)}";
+            Assert.Equal(want, forged.FirstOrDefault(i => i.EndsWith("_axe")), text);
+        }
+    }
+
     /// <summary>Only "Handwerk" and "Transport" staffed, the workers choose themselves (like the tour step "shoptools45").</summary>
     static void Village45()
     {
@@ -302,7 +331,7 @@ public static class Crafts45Tests
         a.Buildings.Add(new Building { Def = VillageRules.Storehouse, X = 30, Z = -2, Team = Team });
         a.Village.Add(Team, Wood, 180);
         a.Village.Add(Team, Stone, 120);
-        a.Village.Add(Team, Bar, 5);
+        a.Village.Add(Team, Bar, 14); // 0.49: axes, pickaxes and rakes are made of iron too
         for (int i = 0; i < 9; i++) a.SpawnWorker(Team, 14 + i, -2);
         var forged = new List<string>();
         var taken = new List<string>();

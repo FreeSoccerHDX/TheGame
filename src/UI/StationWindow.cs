@@ -415,7 +415,8 @@ public partial class StationWindow : Control, INeedsMouse
         var have = RecipeRules.Counts(_inventory);
         foreach (var row in _rows)
         {
-            row.SetAvailable(RecipeRules.MaxUnits(row.Recipe, have));
+            if (LockOf(row.Recipe) != null) row.SetLocked();
+            else row.SetAvailable(RecipeRules.MaxUnits(row.Recipe, have));
             row.Selected = row.Recipe.Id == _selected;
         }
         RefreshDetail(s, have);
@@ -472,11 +473,15 @@ public partial class StationWindow : Control, INeedsMouse
         var orders = s.Orders ?? new List<StationOrder>();
         bool merges = orders.Count > 0 && orders[^1].RecipeId == recipe.Id && orders[^1].Count < RecipeRules.MaxUnitsPerJob;
         if (_session?.Actions == null) SetCraftState(false, "");
+        else if (LockOf(recipe) is { } locked) SetCraftState(false, locked);
         else if (_maxUnits < 1) SetCraftState(false, $"Zutaten fehlen: {RecipeRules.MissingText(recipe, have)}");
         else if (orders.Count >= StationCraftRules.MaxOrders && !merges)
             SetCraftState(false, $"{GameAuthority.TextStationOrdersFull} (höchstens {StationCraftRules.MaxOrders}).");
         else SetCraftState(true, "");
     }
+
+    /// <summary>0.49: "Benötigt: Forschung …" for a recipe the clan may not make yet, else null (the server checks it too).</summary>
+    string LockOf(RecipeDef recipe) => TechRules.RecipeLock(recipe.Id, _session?.Tech?.Of(VillageRules.LocalTeam));
 
     void SetCraftState(bool enabled, string reason)
     {

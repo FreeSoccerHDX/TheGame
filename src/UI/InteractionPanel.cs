@@ -167,6 +167,10 @@ public partial class InteractionPanel : Control
             _work.OffsetLeft = _work.OffsetRight = 0;
             _work.OffsetTop = _work.OffsetBottom = -WorkBarBottom;
         }
+        if (place) return;
+        // 0.49: above the hotbar of the first person and the name over it, not behind them.
+        float bottom = GetParent()?.GetNodeOrNull<GearHotbar>("GearHotbar") is { Shown: true } bar ? GetViewportRect().Size.Y - bar.GetGlobalRect().Position.Y + 30f : WorkBarBottom;
+        if (_work.OffsetBottom != -bottom) _work.OffsetTop = _work.OffsetBottom = -bottom;
     }
 
     public void HideWork() => _work.Visible = false;

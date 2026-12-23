@@ -115,9 +115,9 @@ public abstract partial class EnemyModel : Node3D
         if (_flash > 0f)
         {
             _flash -= dt;
-            float pop = 1f + 0.12f * Mathf.Max(0f, _flash / 0.18f);
+            float pop = 1f + (_flashClose ? 0.03f : 0.12f) * Mathf.Max(0f, _flash / (_flashClose ? CloseFlash : 0.18f));
             if (_dying < 0f) Body.Scale = new Vector3(pop, pop, pop);
-            if (!_flashOn) SetOverlay(FlashMaterial());
+            if (!_flashOn) SetOverlay(_flashClose ? CloseMaterial() : FlashMaterial());
             _flashOn = true;
         }
         else if (_flashOn)
@@ -136,14 +136,33 @@ public abstract partial class EnemyModel : Node3D
 
     protected abstract void Pose(float dt);
 
-    /// <summary>A hit landed: red tint and a little pop.</summary>
-    public void Flash() => _flash = 0.18f;
+    /// <summary>A hit landed: red tint and a little pop. <paramref name="close"/> (0.49): seen in first person, where the tint covers half the screen: shorter, light and faint.</summary>
+    public void Flash(bool close = false)
+    {
+        _flash = close ? CloseFlash : 0.18f;
+        if (_flashOn && close != _flashClose) SetOverlay(close ? CloseMaterial() : FlashMaterial());
+        _flashClose = close;
+    }
+
+    const float CloseFlash = 0.11f;
+    bool _flashClose;
+    static StandardMaterial3D _closeMat;
+
+    /// <summary>0.49: opacity of the tint shown now (0 = none; tests).</summary>
+    public float FlashAlpha => !_flashOn ? 0f : (_flashClose ? CloseMaterial() : FlashMaterial()).AlbedoColor.A;
+
+    static StandardMaterial3D CloseMaterial() => _closeMat ??= new StandardMaterial3D
+    {
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        AlbedoColor = new Color(1f, 0.72f, 0.55f, 0.06f),
+    };
 
     /// <summary>Starts falling over (the view frees the model when <see cref="DeathLeft"/> runs out).</summary>
     public void Die()
     {
         if (_dying < 0f) _dying = 0f;
-        Flash();
+        Flash(_flashClose);
     }
 
     void SetOverlay(Material m)

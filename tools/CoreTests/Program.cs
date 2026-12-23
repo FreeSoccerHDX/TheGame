@@ -145,6 +145,7 @@ public static class Program
         RaidTests.Register(Add); // threat budget and raids
         Combat43Tests.Register(Add); // 0.43 combat fixes
         Combat49Tests.Register(Add); // 0.49 raids, targets, dodge roll, fair defeat
+        Caves49Tests.Register(Add); // 0.49 finding caves, themes, uses for gold and crystals, late gear
         Troops44Tests.Register(Add); // 0.44 (agent B): troops from data/troops.json, attack order on foreign heroes
         Ages44Tests.Register(Add); // 0.44 (agent A): values per age from ages.json, threat line of the town centre
         Population45Tests.Register(Add); // 0.45 (agent P): population limit per age and world option

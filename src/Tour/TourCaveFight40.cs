@@ -374,9 +374,9 @@ public partial class Main
             float shake = 0f;
             bool walked = await WaitFor(() =>
             {
-                heal();
+                heal(); // he stops farther away since 0.49 (reach 1.7)
                 shake = Mathf.Max(shake, rig.ShakeNow);
-                if (_authority.CaveBoss(site.Id) is { } b && Dist(b.X, b.Z, p.WorldX, p.WorldZ) < 2.6 && CaveStand40(site, b.X, b.Z, 6) is { } away) _world.TeleportPlayer(away.X, away.Z);
+                if (_authority.CaveBoss(site.Id) is { } b && Dist(b.X, b.Z, p.WorldX, p.WorldZ) < 3.4 && CaveStand40(site, b.X, b.Z, 6) is { } away) _world.TeleportPlayer(away.X, away.Z);
                 return _world.Units.BossStepsHeard >= boss0 + 4;
             }, 25);
             int troll = sounds.Count(s => s.Id == Core.Sfx.TrollStep && s.Positional);
@@ -588,7 +588,7 @@ public partial class Main
         }
         int id = site.Id, me = _session.Actions.LocalNetId;
         double homeX = p.WorldX, homeZ = p.WorldZ; // the later steps play in the village: he goes back there
-        string bossKind = CaveDatabase.Data.Boss?.Kind;
+        string bossKind = CaveThemes.BossKind(null, site.Theme);
         Unit Boss() => _session.Units.All.FirstOrDefault(u => u.Kind == bossKind && site.Contains(u.X, u.Z));
         // The skill first (outside), strong enough to stand in front of the troll for a while.
         _session.Actions.Send(new DebugHeroXpCommand(SkillRules.XpToReach(12)));
