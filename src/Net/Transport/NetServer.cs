@@ -84,6 +84,8 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
 
     /// <summary>A guest finished the handshake (raised after the Welcome went out).</summary>
     public event Action<PlayerInfo> PlayerJoined;
+    /// <summary>0.49: a guest changed the look of the figure.</summary>
+    public event Action<PlayerInfo> LookChanged;
     /// <summary>A guest left; reason = <see cref="LeaveReasons"/>.</summary>
     public event Action<PlayerInfo, string> PlayerLeft;
     /// <summary>An accepted movement state of a guest (the host shows it in WorldView.Remotes).</summary>
@@ -431,6 +433,12 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
                     GD.PushError($"[server] command {c.Command.GetType().Name} of #{netId} failed: {e}");
                 }
                 break;
+            case LookMsg look: // 0.49
+                if (HeroSkin.Clean(look.Skin) == g.Info.Skin) break;
+                g.Info = g.Info with { Skin = HeroSkin.Clean(look.Skin) };
+                TellLook(g.Info);
+                LookChanged?.Invoke(g.Info);
+                break;
             case PingMsg ping:
                 SendTo(netId, new PongMsg(ping.Stamp, Players.Select(p => new NetPing(p.NetId, PingMs(p.NetId))).ToList()));
                 break;
@@ -717,6 +725,22 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
             _mp.SendBytes(bytes, g.NetId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
             Count(g, bytes.Length);
         }
+    }
+
+    /// <summary>0.49: the host changed the look of the own figure.</summary>
+    public void SetHostLook(string skin)
+    {
+        if (_hostInfo == null) return;
+        _hostInfo = _hostInfo with { Skin = HeroSkin.Clean(skin) };
+        TellLook(_hostInfo);
+    }
+
+    void TellLook(PlayerInfo info)
+    {
+        RebuildPlayers();
+        foreach (var other in Active)
+            if (other.NetId != info.NetId) SendTo(other.NetId, new LookMsg(info.NetId, info.Skin));
+        GD.Print($"[server] '{info.Name}' #{info.NetId} now wears {info.Skin}");
     }
 
     void RebuildPlayers()

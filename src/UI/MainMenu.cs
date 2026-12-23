@@ -132,7 +132,7 @@ public partial class MainMenu : Control
         update.Pressed += RaiseUpdate;
         footer.AddChild(update);
         var version = UiTheme.Label(
-            $"Version {ProjectSettings.GetSetting("application/config/version", "0.1.0")} · Konzeptstand 2.0 · Godot {Engine.GetVersionInfo()["string"]}",
+            $"Version {ProjectSettings.GetSetting("application/config/version", "0.1.0")}",
             14, UiTheme.TextDim);
         version.VerticalAlignment = VerticalAlignment.Center;
         version.SizeFlagsVertical = SizeFlags.ShrinkCenter;

@@ -14,14 +14,15 @@ public partial class OptionsMenu
 
     void AddOnboard44(VBoxContainer box)
     {
-        AddToggle(box, "tasks44", "Aufgabenliste", "Kleine Liste oben links mit den ersten Zielen einer Welt. Die Haken setzen sich von selbst. Klick auf den Titel klappt sie ein.",
+        AddToggle(box, "tasks44", "Aufgabenliste", "Liste oben links mit den nächsten Zielen, in jedem Zeitalter neue. Die Haken setzen sich von selbst. Klick auf den Titel klappt sie ein.",
             (s, on) => s.Onboard.Tasks = on);
-        AddToggle(box, "tips44", "Tipps beim ersten Mal", "Ein kurzer Hinweis, wenn du etwas zum ersten Mal siehst oder öffnest. Jeder Tipp kommt nur einmal.",
+        AddToggle(box, "tips44", "Tipps beim ersten Mal", "Ein kurzer Hinweis, wenn du etwas zum ersten Mal siehst oder öffnest. Er bleibt stehen, bis du auf „OK“ klickst, und kommt dann nicht wieder.",
             (s, on) => s.Onboard.Tips = on);
         var reset = new Button { Text = "Tipps wieder zeigen", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin, Name = "TipsReset44" };
         reset.Pressed += () =>
         {
             GameSettings.Current.Onboard.TipsSeen.Clear();
+            GameSettings.Current.Onboard.TroopHints = 0;
             GameSettings.Current.Onboard.Tips = true;
             Commit();
             Sync();

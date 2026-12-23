@@ -358,6 +358,10 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Welten:** `schemaVersion` 2; ein dedizierter Server mit älterer Welt endet mit Code 3, ohne etwas zu schreiben.
 * **Tests:** `mp_test.ps1 -Only oremap45,handcart45,leader45,housing45,brickworks45,castle45`.
 
+## 0.49 – Protokoll 35 (Einstieg)
+- `LookMsg(NetId, Skin)` (`look`): „Held gestalten“ im laufenden Spiel. Der Client schickt sein neues Aussehen, der Server bereinigt den Code (`HeroSkin.Clean`), merkt ihn in `PlayerInfo` und schickt ihn an alle anderen.
+- Testschlüssel in `tools/mp_test.ps1`: `look49`.
+
 ## 0.47 – Protokoll 34
 Keine neuen Nachrichtentypen; Welten aus 0.46 laden (fehlende Felder bekommen Standardwerte).
 - `PlayerTeam.Ai` (`AiVillage`, in `TeamsEvent`, Snapshot und `teams.json`): Zustand eines KI-Dorfs, darin `Relations` und `Dip` (Angebote, Angriff, Trupp).

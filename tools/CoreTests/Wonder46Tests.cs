@@ -244,12 +244,14 @@ public static class Wonder46Tests
         Load();
         OnboardDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "tasks.json")));
         var tech = new TechTeamData { Team = Team, Age = TechDatabase.Ages[0].Id };
-        Assert.False(OnboardRules.Visible(OnboardDatabase.Tasks, tech).Any(t => t.Kind == OnboardRules.Wonder), "not at the start");
+        List<OnboardTaskDef> Goals() => OnboardRules.Chapter(OnboardDatabase.Tasks, TechRules.AgeIndex(tech)).Where(t => t.Kind == OnboardRules.Wonder).ToList();
+        Assert.Equal(0, Goals().Count, "not at the start");
         tech.Age = "age.gnometech";
-        var task = OnboardRules.Visible(OnboardDatabase.Tasks, tech).Single(t => t.Kind == OnboardRules.Wonder);
+        var task = Goals().Last();
+        Assert.Equal(5, task.Amount, "the last goal is the finished wonder");
         var all = new List<Building> { new() { Def = WonderRules.Wonder, Team = Enemy, Tier = 4 } };
-        Assert.Equal(0, OnboardRules.Progress(task, null, all, tech, Team).Have, "another clan's");
+        Assert.Equal(0, OnboardRules.Progress(task, new OnboardFacts { Team = Team, Buildings = all, Tech = tech }).Have, "another clan's");
         all.Add(new Building { Def = WonderRules.Wonder, Team = Team, Tier = 2 });
-        Assert.Equal(3, OnboardRules.Progress(task, null, all, tech, Team).Have, "three sections");
+        Assert.Equal(3, OnboardRules.Progress(task, new OnboardFacts { Team = Team, Buildings = all, Tech = tech }).Have, "three sections");
     }
 }

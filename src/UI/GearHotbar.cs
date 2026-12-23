@@ -144,7 +144,7 @@ public partial class GearHotbar : Control
     /// 0.40: the key is bound to a hero ability the hero has learned ("ability_1", "ability_2"): it belongs to the
     /// ability, not to a slot. The slots are chosen by what the hero does anyway, and by the mouse wheel.
     /// </summary>
-    bool AbilityHasKey(Key key)
+    internal bool AbilityHasKey(Key key)
     {
         foreach (var a in SkillDatabase.Abilities)
         {

@@ -19,6 +19,15 @@ public partial class JobsSection : PanelContainer
 
     /// <summary>A choice was clicked: category, priority 0..JobRules.MaxPriority.</summary>
     public event Action<JobCategory, int> Chosen;
+    /// <summary>0.49: "Zur Forschung" below worker level 2 (the priorities do nothing yet).</summary>
+    public event Action ResearchRequested;
+
+    readonly VBoxContainer _table;
+    readonly HBoxContainer _lock;
+    /// <summary>0.49: the table is grey because the workers do not choose work themselves yet (tests).</summary>
+    public bool Locked => _lock.Visible;
+    /// <summary>0.49: screen rectangle of "Zur Forschung" (tests).</summary>
+    public Rect2 ResearchRect => UiReveal.Rect(_lock.GetChild<Button>(1));
 
     /// <summary>Screen rectangle of one choice (tests click it).</summary>
     public Rect2 OptionRect(JobCategory c, int priority) => UiReveal.Rect(_options[(int)c, Math.Clamp(priority, 0, JobRules.MaxPriority)]);
@@ -36,6 +45,20 @@ public partial class JobsSection : PanelContainer
         AddThemeStyleboxOverride("panel", CraftingStyle.Section);
         var rows = CraftingStyle.Quiet(UiTheme.VBox(8));
         AddChild(rows);
+        _lock = CraftingStyle.Quiet(UiTheme.HBox(12));
+        _lock.Visible = false;
+        var why = CraftingStyle.Text($"Der Vorrang wirkt erst ab Arbeiter-{IntelligenceRules.LevelText(IntelligenceRules.BoardLevel)}. Bis dahin tun Arbeiter nur, was du ihnen befiehlst.", 14, UiTheme.Warning);
+        why.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        why.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _lock.AddChild(why);
+        var research = CraftingStyle.SmallButton("Zur Forschung", 140, 32, 14);
+        research.Name = "JobsResearch";
+        research.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        research.Pressed += () => ResearchRequested?.Invoke();
+        _lock.AddChild(research);
+        rows.AddChild(_lock);
+        _table = CraftingStyle.Quiet(UiTheme.VBox(8));
+        rows.AddChild(_table);
         for (int i = 0; i < JobRules.CategoryCount; i++)
         {
             var cat = (JobCategory)i;
@@ -58,7 +81,7 @@ public partial class JobsSection : PanelContainer
             count.HorizontalAlignment = HorizontalAlignment.Right;
             _counts[i] = count;
             row.AddChild(count);
-            rows.AddChild(row);
+            _table.AddChild(row);
             _shown[i] = -1;
         }
         var hint = CraftingStyle.Text("Ab Arbeiter-Stufe 2 suchen sich untätige Arbeiter selbst Arbeit – bei höherem Vorrang öfter. "
@@ -68,9 +91,16 @@ public partial class JobsSection : PanelContainer
         rows.AddChild(hint);
     }
 
-    /// <summary>Shows the current priorities and worker counts; <paramref name="enabled"/> = commands can be sent.</summary>
-    public void ShowState(int[] priorities, int[] counts, bool enabled)
+    /// <summary>
+    /// Shows the current priorities and worker counts; <paramref name="enabled"/> = commands can be sent,
+    /// <paramref name="level"/> = the clan's worker level (0.49: below 2 the table is grey and says why).
+    /// </summary>
+    public void ShowState(int[] priorities, int[] counts, bool enabled, int level)
     {
+        bool locked = !IntelligenceRules.UsesBoard(level);
+        _lock.Visible = locked;
+        _table.Modulate = locked ? new Color(1, 1, 1, 0.45f) : Colors.White;
+        enabled &= !locked;
         for (int i = 0; i < JobRules.CategoryCount; i++)
         {
             int cur = Math.Clamp(priorities[i], 0, JobRules.MaxPriority);

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
+using Gnomeworks.Core;
 using Gnomeworks.Game;
 
 namespace Gnomeworks.UI;
@@ -9,7 +11,9 @@ namespace Gnomeworks.UI;
 /// 0.44 (agent D): the number key rule in the game (DigitKeyRules). <see cref="Mode"/> is the one place that says what
 /// 1–9 do now: GearHotbar takes them in a cave or first person (weapon and tool slots), this node with the build menu
 /// open (its tabs, IDigitCategoryMenu), UnitControlTroops otherwise (troop groups, Strg+digit stores). A small line
-/// shows it: left of the hotbar, above the build menu or at the bottom centre. Child "DigitKeys" of the HUD.
+/// shows it: left of the hotbar, above the build menu or at the bottom centre. 0.49: the troop line only comes with soldiers
+/// selected and only the first few times (OnboardRules.TroopHintTimes); stored groups are small tiles, always above the key
+/// bar. Child "DigitKeys" of the HUD.
 /// </summary>
 public partial class DigitKeyHint : Control
 {
@@ -24,13 +28,26 @@ public partial class DigitKeyHint : Control
     /// <summary>Main: screen rect of the build menu panel (the line stands above it).</summary>
     public Func<Rect2> MenuRect { get; set; }
     public Func<Control> Hotbar { get; set; }
-    public Func<IReadOnlyCollection<int>> Groups { get; set; }
+    public Func<IReadOnlyList<(int Number, int Count)>> Groups { get; set; }
+    public Func<bool> SoldiersSelected { get; set; }
+    /// <summary>A click on the tile of a group.</summary>
+    public Action<int> GroupChosen { get; set; }
+    /// <summary>Main: screen rect of the key bar (empty = hidden); the line stands above it.</summary>
+    public Func<Rect2> KeyBar { get; set; }
 
+    readonly VBoxContainer _column;
+    readonly HBoxContainer _tiles;
     readonly PanelContainer _box;
     readonly Label _label;
+    string _tilesKey = "";
+    bool _hadSoldiers, _hintNow;
 
     /// <summary>The shown line ("" while hidden; tests).</summary>
-    public string Text => Visible ? _label.Text : "";
+    public string Text => Visible && _box.Visible ? _label.Text : "";
+    /// <summary>0.49: the tiles of the stored groups, "1:5 3:2" ("" = none; tests).</summary>
+    public string TilesText => Visible && _tiles.Visible ? _tilesKey : "";
+    /// <summary>0.49: screen rectangle of line and tiles (tests).</summary>
+    public Rect2 Rect => Visible && (_box.Visible || _tiles.Visible) ? _column.GetGlobalRect() : new Rect2();
     /// <summary>Tabs picked by a number key (tests).</summary>
     public int CategoryKeys { get; private set; }
 
@@ -51,9 +68,16 @@ public partial class DigitKeyHint : Control
     public DigitKeyHint()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        _box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _column = UiTheme.VBox(4);
+        _column.MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(_column);
+        _tiles = UiTheme.HBox(4);
+        _tiles.MouseFilter = MouseFilterEnum.Ignore;
+        _tiles.Alignment = BoxContainer.AlignmentMode.Center;
+        _column.AddChild(_tiles);
+        _box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         _box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.7f), 6, null, 0, 8, 2));
-        AddChild(_box);
+        _column.AddChild(_box);
         _label = UiTheme.Label("", 12, UiTheme.TextDim);
         _label.MouseFilter = MouseFilterEnum.Ignore;
         _box.AddChild(_label);
@@ -67,21 +91,74 @@ public partial class DigitKeyHint : Control
         var mode = Mode;
         int slots = mode == DigitKeyMode.Weapons ? GearRules.SlotCount
             : mode == DigitKeyMode.BuildCategories ? Menu?.Invoke()?.DigitCategories.Count ?? 0 : DigitKeyRules.MaxDigit;
-        string text = DigitKeyRules.Label(mode, slots, mode == DigitKeyMode.TroopGroups ? Groups?.Invoke() : null);
+        var hotbar = Hotbar?.Invoke();
+        string text = DigitKeyRules.Label(mode, slots, d => hotbar is GearHotbar g && g.AbilityHasKey(Key.Key0 + d));
         if (_label.Text != text) _label.Text = text;
-        _box.Size = Vector2.Zero;
-        var size = _box.GetCombinedMinimumSize();
+        bool troops = mode == DigitKeyMode.TroopGroups;
+        _box.Visible = text.Length > 0 && (!troops || TroopHintDue());
+        ShowTiles(troops ? Groups?.Invoke() : null);
+        if (!_box.Visible && !_tiles.Visible) return;
+        _column.Size = Vector2.Zero;
+        var size = _column.GetCombinedMinimumSize();
         var view = GetViewportRect().Size;
         Vector2 pos;
-        if (mode == DigitKeyMode.Weapons && Hotbar?.Invoke() is { Visible: true } bar)
+        if (mode == DigitKeyMode.Weapons && hotbar is { Visible: true } bar)
         {
             var r = bar.GetGlobalRect();
             pos = new Vector2(r.Position.X - size.X - 8f, r.Position.Y + 22f); // left of the slots (the cave prompt is above them)
         }
         else if (mode == DigitKeyMode.BuildCategories && MenuRect?.Invoke() is { } m && m.Size.X > 0)
             pos = new Vector2(m.Position.X + 4f, m.Position.Y - size.Y - 3f);
-        else pos = new Vector2((view.X - size.X) * 0.5f, view.Y - size.Y - 6f);
-        _box.Position = pos;
+        else
+        {
+            float bottom = KeyBar?.Invoke() is { } k && k.Size.Y > 0 ? k.Position.Y : view.Y;
+            pos = new Vector2((view.X - size.X) * 0.5f, bottom - size.Y - 6f);
+        }
+        _column.Position = pos;
+    }
+
+    /// <summary>The troop line: with soldiers selected, for the first few selections of this player.</summary>
+    bool TroopHintDue()
+    {
+        bool soldiers = SoldiersSelected?.Invoke() == true;
+        var s = GameSettings.Current.Onboard;
+        if (soldiers && !_hadSoldiers)
+        {
+            _hintNow = s.TroopHints < OnboardRules.TroopHintTimes;
+            if (_hintNow) s.TroopHints++; // saved with the next change of the settings (key bar time)
+        }
+        _hadSoldiers = soldiers;
+        return soldiers && _hintNow;
+    }
+
+    void ShowTiles(IReadOnlyList<(int Number, int Count)> groups)
+    {
+        _tiles.Visible = groups is { Count: > 0 };
+        if (!_tiles.Visible) return;
+        string key = string.Join(" ", groups.Select(g => $"{g.Number}:{g.Count}"));
+        if (key == _tilesKey) return;
+        _tilesKey = key;
+        foreach (var c in _tiles.GetChildren())
+        {
+            _tiles.RemoveChild(c);
+            c.QueueFree();
+        }
+        foreach (var (number, count) in groups)
+        {
+            var tile = new Button
+            {
+                Text = $"{number}  ·  {count}",
+                FocusMode = FocusModeEnum.None,
+                MouseDefaultCursorShape = CursorShape.PointingHand,
+                TooltipText = count == 1 ? $"Gruppe {number}: 1 Einheit. Klick oder Taste {number} wählt sie aus." : $"Gruppe {number}: {count} Einheiten. Klick oder Taste {number} wählt sie aus.",
+            };
+            tile.AddThemeFontSizeOverride("font_size", 13);
+            foreach (var state in new[] { "normal", "hover", "pressed" })
+                tile.AddThemeStyleboxOverride(state, UiTheme.Box(new Color(0.05f, 0.1f, 0.14f, state == "normal" ? 0.8f : 0.95f), 5, state == "normal" ? UiTheme.TextDim with { A = 0.4f } : UiTheme.AccentHover, 1, 8, 2));
+            int n = number;
+            tile.Pressed += () => GroupChosen?.Invoke(n);
+            _tiles.AddChild(tile);
+        }
     }
 
     public override void _Input(InputEvent e)

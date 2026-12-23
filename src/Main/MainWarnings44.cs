@@ -44,7 +44,10 @@ public partial class Main
         digits.Menu = () => _hud.Build;
         digits.MenuRect = () => _hud.Build.PanelRect;
         digits.Hotbar = () => _hud.GetNodeOrNull<GearHotbar>("GearHotbar");
-        digits.Groups = () => _world?.Units?.GroupNumbers;
+        digits.Groups = () => _world?.Units?.Groups;
+        digits.SoldiersSelected = () => _world?.Units?.SoldiersSelected == true;
+        digits.GroupChosen = n => _world?.Units?.SelectGroup(n);
+        digits.KeyBar = () => Onboard44.Find(_hud) is { KeyBarShown: true } bar ? bar.KeyBarRect : new Rect2();
         if (_session?.Actions == null) return;
         _warnActions = _session.Actions;
         _warnActions.EventReceived += OnWarningEvent;

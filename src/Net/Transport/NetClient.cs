@@ -113,6 +113,12 @@ public partial class NetClient : Node, IPlayerDirectory
 
     public int LocalNetId => _self?.NetId ?? 0;
     public IReadOnlyList<PlayerInfo> Players => _players;
+
+    /// <summary>0.49: tells the server the hero's new look.</summary>
+    public void SendLook(string skin)
+    {
+        if (State == Phase.Playing) SendReliable(new LookMsg(LocalNetId, skin));
+    }
     public int Corrections { get; private set; }
 
     public int PingMs(int netId)
@@ -390,6 +396,13 @@ public partial class NetClient : Node, IPlayerDirectory
                 GD.Print($"[net] '{j.Player.Name}' #{j.Player.NetId} joined (colour {j.Player.ColorIndex})");
                 PlayerJoined?.Invoke(j.Player);
                 Changed?.Invoke();
+                break;
+            case LookMsg look: // 0.49
+                int at = _players.FindIndex(p => p.NetId == look.NetId);
+                if (at < 0) break;
+                _players[at] = _players[at] with { Skin = HeroSkin.Clean(look.Skin) };
+                if (look.NetId != LocalNetId) _view?.Remotes?.Add(_players[at]);
+                GD.Print($"[net] '{_players[at].Name}' now wears {_players[at].Skin}, figure {_view?.Remotes?.LookOf(look.NetId)}");
                 break;
             case PlayerLeftMsg l:
                 var gone = _players.FirstOrDefault(p => p.NetId == l.NetId);

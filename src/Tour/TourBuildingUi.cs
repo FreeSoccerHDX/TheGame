@@ -56,7 +56,7 @@ public partial class Main
             rig.SnapToTarget();
             await Wait(0.6);
 
-            // 1) Build menu: player and village buildings, the chest is the "Spielerlager".
+            // 1) Build menu: player and village buildings, the chest is the "Truhe".
             menu.Open();
             menu.ShowCategory("Nahrung");
             await Frames(3);
@@ -68,7 +68,7 @@ public partial class Main
             await Frames(2);
             await Shot(dir, "buildingui_menu_lager");
             menu.Close();
-            GD.Print($"[auto] buildingui: menu badges mill '{menu.CardBadge(FoodRules.Mill)}' chest '{menu.CardBadge("building.chest")}' ({chestName}) storehouse '{menu.CardBadge(VillageRules.Storehouse)}' ok={badges && chestName == "Spielerlager"}");
+            GD.Print($"[auto] buildingui: menu badges mill '{menu.CardBadge(FoodRules.Mill)}' chest '{menu.CardBadge("building.chest")}' ({chestName}) storehouse '{menu.CardBadge(VillageRules.Storehouse)}' ok={badges && chestName == "Truhe"}");
 
             // 2) Place a mill, a forester and a saw on the open ground.
             async Task<Building> Place(BuildingDef def, int dx, int dz)

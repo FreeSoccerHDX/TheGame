@@ -137,7 +137,7 @@ public static class WikiDatabase
             e.See ??= new List<string>();
             if (string.IsNullOrWhiteSpace(e.Category)) e.Category = _categories.FirstOrDefault()?.Id ?? "grundlagen";
             EnsureCategory(e.Category, e.Category);
-            list.Add(e);
+            list.Add(new WikiEntry { Id = e.Id, Title = e.Title, Category = e.Category, Text = WikiFacts.Filled(e.Text), Image = e.Image, Caption = e.Caption, Aliases = e.Aliases, See = e.See }); // the file's text keeps its placeholders for the next Rebuild
             ids.Add(e.Id);
         }
         foreach (var e in list)
@@ -195,6 +195,11 @@ public static class WikiDatabase
 public static class WikiFacts
 {
     static string Name(string item) => EventRules.ItemName(item);
+
+    /// <summary>0.49: numbers and names from the game data in a hand-written text: "{ages:count}", "{ages:names}".</summary>
+    public static string Filled(string text) => text.Contains("{ages:", StringComparison.Ordinal)
+        ? text.Replace("{ages:count}", TechDatabase.Ages.Count.ToString(CultureInfo.InvariantCulture)).Replace("{ages:names}", string.Join(", ", TechDatabase.Ages.Select(a => a.Name)))
+        : text;
 
     static string Costs(IEnumerable<BuildCost> cost) =>
         cost == null ? "" : string.Join(", ", cost.Where(c => c != null && c.Amount > 0).Select(c => $"{c.Amount} {Name(c.Item)}"));

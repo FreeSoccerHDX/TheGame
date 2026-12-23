@@ -23,13 +23,36 @@ public static class DigitKeyRules
     /// <summary>Index of the tab for key <paramref name="digit"/> (1 = first) among <paramref name="count"/> tabs; -1 = none.</summary>
     public static int CategoryIndex(int digit, int count) => digit >= 1 && digit <= Math.Min(MaxDigit, count) ? digit - 1 : -1;
 
-    /// <summary>The small line beside the hotbar: what 1–9 do now.</summary>
-    public static string Label(DigitKeyMode mode, int slots, IReadOnlyCollection<int> groups = null) => mode switch
+    /// <summary>
+    /// The small line beside the hotbar: what the number keys do now. 0.49: <paramref name="taken"/> = digits a learned
+    /// ability uses; only the others are named ("" = none is left).
+    /// </summary>
+    public static string Label(DigitKeyMode mode, int slots, Func<int, bool> taken = null)
     {
-        DigitKeyMode.Weapons => $"1–{Math.Clamp(slots, 1, MaxDigit)}: Waffe und Werkzeug",
-        DigitKeyMode.BuildCategories => $"1–{Math.Clamp(slots, 1, MaxDigit)}: Baumenü-Reiter",
-        _ => "1–9: Truppengruppen · Strg+Ziffer speichert" + (groups is { Count: > 0 } ? " · belegt: " + string.Join(" ", groups.OrderBy(g => g)) : ""),
-    };
+        string keys = Ranges(Enumerable.Range(1, Math.Clamp(slots, 1, MaxDigit)).Where(d => mode != DigitKeyMode.Weapons || taken?.Invoke(d) != true));
+        if (keys.Length == 0) return "";
+        return mode switch
+        {
+            DigitKeyMode.Weapons => $"{keys}: Waffe und Werkzeug",
+            DigitKeyMode.BuildCategories => $"{keys}: Baumenü-Reiter",
+            _ => $"{keys}: Truppengruppe wählen · Strg+Ziffer: Auswahl als Gruppe speichern",
+        };
+    }
+
+    /// <summary>Digits as short text: "1–4", "3–4", "1, 3–4".</summary>
+    public static string Ranges(IEnumerable<int> digits)
+    {
+        var list = digits.Distinct().OrderBy(d => d).ToList();
+        var parts = new List<string>();
+        for (int i = 0; i < list.Count;)
+        {
+            int j = i;
+            while (j + 1 < list.Count && list[j + 1] == list[j] + 1) j++;
+            parts.Add(i == j ? $"{list[i]}" : $"{list[i]}–{list[j]}");
+            i = j + 1;
+        }
+        return string.Join(", ", parts);
+    }
 }
 
 /// <summary>0.44: the build menu's tabs for the number keys (BuildMenuDigits44.cs; a rebuilt menu only has to keep these).</summary>

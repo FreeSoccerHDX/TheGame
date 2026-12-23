@@ -17,15 +17,33 @@ public partial class Main
         if (WikiDatabase.All.Count == 0) WikiDatabase.Rebuild(); // data reloaded for a world's mods: entries follow the data
         var w = WikiWindow.Ensure(_hud);
         w.Close();
-        w.CanToggle = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
+        w.CanToggle = () => (_state == State.Playing || _wikiFromPause) && _session != null && !_overlay.IsOpen;
         w.HideHudButton = () => _hud.Debug.IsOpen;
         w.Context = WikiContext;
         if (_wikiHooked) return;
         _wikiHooked = true;
+        w.Closed += () =>
+        {
+            if (!_wikiFromPause) return;
+            _wikiFromPause = false;
+            if (_state == State.Paused) _pause.Open();
+        };
         w.TypingChanged += typing =>
         {
             if (_world != null && _state == State.Playing) _world.InputEnabled = !typing && !_overlay.IsOpen;
         };
+    }
+
+    /// <summary>0.49: the help window was opened from the pause menu: it stays open while paused and leads back there.</summary>
+    bool _wikiFromPause;
+
+    /// <summary>0.49: "Hilfe" in the pause menu.</summary>
+    void HelpFromPause()
+    {
+        if (_session == null) return;
+        _pause.Visible = false;
+        _wikiFromPause = true;
+        WikiWindow.Ensure(_hud).Open();
     }
 
     /// <summary>The building of the open building window (or the one chosen in the build menu) and that window's rectangle.</summary>

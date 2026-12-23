@@ -111,8 +111,10 @@ public partial class Main
         }
         if (menu.IsOpen) menu.Close();
         await Frames(3);
-        // 1) Outside, no menu: troop groups.
-        bool troops = DigitKeyHint.Mode == DigitKeyMode.TroopGroups && hint.Text.Contains("Truppengruppen");
+        // 1) Outside, no menu: troop groups; 0.49: no line without selected soldiers (step "start49" shows it with them).
+        _world.Units?.Select(null);
+        await Frames(3);
+        bool troops = DigitKeyHint.Mode == DigitKeyMode.TroopGroups && hint.Text.Length == 0;
         await Shot(dir, "digits44_troops");
         GD.Print($"[auto] digits44: outside '{hint.Text}' mode {DigitKeyHint.Mode} ok={troops}");
 

@@ -178,6 +178,7 @@
         "warn44": 3.5,
         "digits44": 2.4,
         "onboard44": 9.7,
+        "start49": 75,
         "buildmenu44": 0.9,
         "oremap45": 15,
         "drones46": 150,
@@ -328,7 +329,8 @@
         "leader45": 60,
         "military46": 80,
         "castle45": 70,
-        "wonder46": 110
+        "wonder46": 110,
+        "look49": 5
     },
     "mpDefault": 20,
     "tourDefault": 20

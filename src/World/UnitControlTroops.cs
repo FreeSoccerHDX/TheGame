@@ -35,8 +35,11 @@ public partial class UnitView
     public static string RallyHintText => KeyText.Resolve("Sammelpunkt: {key:select} auf den Boden setzt die Fahne · {key:command} oder Esc bricht ab");
 
     readonly Dictionary<int, List<long>> _groups = new();
-    /// <summary>0.44: numbers of the stored groups that still have an own unit (the number key line, DigitKeyHint44).</summary>
-    public IReadOnlyCollection<int> GroupNumbers => _groups.Where(kv => kv.Value.Any(id => _store.Get(id) is { } u && u.Team == LocalTeam)).Select(kv => kv.Key).ToList();
+    /// <summary>0.44, 0.49: the stored groups that still have an own unit, number and size (the tiles of DigitKeyHint44).</summary>
+    public IReadOnlyList<(int Number, int Count)> Groups =>
+        _groups.Select(kv => (Number: kv.Key, Count: kv.Value.Count(id => _store.Get(id) is { } u && u.Team == LocalTeam))).Where(g => g.Count > 0).OrderBy(g => g.Number).ToList();
+    /// <summary>0.49: own soldiers are selected.</summary>
+    public bool SoldiersSelected => _selected.Any(id => _store.Get(id) is { } u && u.Team == LocalTeam && MilitaryRules.IsSoldier(u));
     readonly List<(double X, double Z)> _patrolPoints = new();
     bool _patrolMode;
     TroopMarkers _troopMarkers;
@@ -230,13 +233,20 @@ public partial class UnitView
             GetViewport().SetInputAsHandled();
             return true;
         }
-        if (k.ShiftPressed || !_groups.TryGetValue(n, out var ids)) return false;
+        if (k.ShiftPressed || !SelectGroup(n)) return false;
+        GetViewport().SetInputAsHandled();
+        return true;
+    }
+
+    /// <summary>Selects a stored group (number key, 0.49: click on its tile); false = nobody of it is left.</summary>
+    public bool SelectGroup(int n)
+    {
+        if (!_groups.TryGetValue(n, out var ids)) return false;
         var alive = ids.Where(id => _store.Get(id) is { } u && u.Team == LocalTeam).ToList();
         if (alive.Count == 0) return false;
         _selected.Clear(); _ships.Clear(); // 0.40
         foreach (long id in alive) _selected.Add(id);
         RefreshPanel();
-        GetViewport().SetInputAsHandled();
         return true;
     }
 
