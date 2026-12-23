@@ -70,7 +70,7 @@ public static partial class LangService
         GD.Print($"[lang] {code}: {L.Book?.Count ?? 0} texts");
         if (Engine.GetMainLoop() is not SceneTree { Root: { } root } tree) return;
         foreach (var node in tree.GetNodesInGroup(UnitGroup))
-            if (node is SpinBox box) box.Suffix = L.T(UnitOf(box));
+            if (node is SpinBox box) box.Suffix = UnitText(UnitOf(box));
         root.PropagateCall(CanvasItem.MethodName.QueueRedraw); // texts drawn by hand
     }
 
@@ -131,9 +131,12 @@ public static partial class LangService
     {
         box.SetMeta(UnitMeta, german);
         box.AddToGroup(UnitGroup);
-        box.Suffix = L.T(german);
+        box.Suffix = UnitText(german);
         return box;
     }
+
+    /// <summary>Behind a number an English noun is small: "2000 villagers".</summary>
+    public static string UnitText(string german) => L.T(german) is var shown && L.Translated && shown.Length > 1 ? char.ToLowerInvariant(shown[0]) + shown[1..] : shown;
 
     /// <summary>The German text of <see cref="Unit"/>, else the suffix as set.</summary>
     public static string UnitOf(SpinBox box) => box.HasMeta(UnitMeta) ? box.GetMeta(UnitMeta).AsString() : box.Suffix;

@@ -318,6 +318,7 @@ public sealed class LangBook
 
     Shown? Split(string s, int depth)
     {
+        if (AroundKnown(s, depth) is { } known) return known;
         if (s.Contains('\n')) return Join(s.Split('\n'), "\n", "\n", depth);
         if ((s.Contains('[') || s.Contains("**", StringComparison.Ordinal)) && Tag.Matches(s) is { Count: > 0 } tags)
         {
@@ -344,6 +345,32 @@ public sealed class LangBook
         if (s.Contains(" oder ", StringComparison.Ordinal)) return Join(s.Split(" oder "), " oder ", " or ", depth);
         if (s.Contains('/')) return Join(s.Split('/'), "/", "/", depth);
         return null;
+    }
+
+    const int MaxCuts = 24;
+
+    /// <summary>
+    /// A whole text of the dictionary at the start or end of a longer one ("Stufe 0 – Befehle: Arbeiter tun nur, was …"): it
+    /// stays in one piece although it has commas and colons itself. The longest wins.
+    /// </summary>
+    Shown? AroundKnown(string s, int depth)
+    {
+        int length = 0, from = 0, cuts = 0;
+        string english = null;
+        void Cut(int at, int width)
+        {
+            if (at <= 0 || at + width >= s.Length || ++cuts > MaxCuts) return;
+            if (at > length && Exact(s[..at]) is { } head) (length, from, english) = (at, 0, head);
+            int tail = s.Length - at - width;
+            if (tail > length && Exact(s[(at + width)..]) is { } end) (length, from, english) = (tail, at + width, end);
+        }
+        for (int i = s.IndexOf('\n'); i >= 0; i = s.IndexOf('\n', i + 1)) Cut(i, 1);
+        foreach (Match m in Sentence.Matches(s)) Cut(m.Index, 1);
+        foreach (string sep in Separators)
+            for (int i = s.IndexOf(sep, StringComparison.Ordinal); i >= 0; i = s.IndexOf(sep, i + 1, StringComparison.Ordinal)) Cut(i, sep.Length);
+        if (english == null) return null;
+        var rest = Piece(from == 0 ? s[length..] : s[..from], depth);
+        return new(from == 0 ? english + rest.Text : rest.Text + english, rest.Missing);
     }
 
     Shown Around(string s, string open, string close, int depth)

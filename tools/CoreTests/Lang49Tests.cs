@@ -39,6 +39,7 @@ public static class Lang49Tests
         A("Rechtsklick", "Right click");
         A("Das geht nicht.", "That does not work.");
         A("Klicke „{0}“ an", "Click “{0}”");
+        A("Nur Befehle: ein Ziel, dann warten sie; sonst nichts.", "Orders only: one target, then they wait.");
         A("{0}lager", "{0} storage");
         return b;
     }
@@ -71,6 +72,7 @@ public static class Lang49Tests
         Shows("Storage (1 worker)", "Lager (1 Arbeiter)", "brackets");
         Shows("+5 Wood · Tower", "+5 Holz · Turm", "signs");
         Shows("Tower and Storage", "Turm und Lager", "and");
+        Shows("Tower: Orders only: one target, then they wait.\nStorage", "Turm: Nur Befehle: ein Ziel, dann warten sie; sonst nichts.\nLager", "a known text with commas inside a longer one");
         Shows("  Wood ", "  Holz ", "spaces stay");
     }
 

@@ -48,7 +48,7 @@ public partial class Main
                 case RichTextLabel r: Look(r, "", r.Text); break;
                 case SpinBox s:
                     string unit = LangService.UnitOf(s);
-                    if (unit.Length > 0 && (s.Suffix != book.Show(unit) || book.Gaps(unit).Length > 0)) list.Add(new(Place(s) + " (Einheit)", s.Suffix, unit));
+                    if (unit.Length > 0 && (s.Suffix != (s.HasMeta("lang_unit") ? LangService.UnitText(unit) : book.Show(unit)) || book.Gaps(unit).Length > 0)) list.Add(new(Place(s) + " (Einheit)", s.Suffix, unit));
                     break;
                 case LineEdit e: Look(e, " (Platzhalter)", e.PlaceholderText); break;
                 case TabContainer t: for (int i = 0; i < t.GetTabCount(); i++) Look(t, " (Reiter)", t.GetTabTitle(i)); break;
