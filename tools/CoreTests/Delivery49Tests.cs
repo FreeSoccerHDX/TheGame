@@ -90,7 +90,7 @@ public static class Delivery49Tests
         Assert.Equal("0.50.0", UpdateRules.VersionOfHelper("#!/bin/sh\nNEW_VERSION='0.50.0'\n"), "Linux helper");
         // The helpers of the updater really name the version that way.
         string updater = Read("src", "Core", "Updater.cs");
-        Assert.True(updater.Contains("$NewVersion = ") && updater.Contains("NEW_VERSION="), "helper scripts");
+        Assert.True(Regex.IsMatch(updater, @"\$NewVersion\s*= \{Ps\(") && updater.Contains("NEW_VERSION={Sh("), "helper scripts");
     }
 
     static void ShownVersion()

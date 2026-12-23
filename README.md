@@ -17,9 +17,9 @@ App, weil der Installer nicht signiert ist: „Weitere Informationen“ und dann
 
 | | |
 |---|---|
-| ![Dorf mit Mühle, Feldern und Arbeitern](docs/bilder/dorf.jpg) | ![In einer Höhle mit Fackellicht](docs/bilder/hoehle.jpg) |
+| ![Dorf mit Mühle, Feldern und Arbeitern](docs/bilder/dorf.jpg) | ![In einer Höhle mit Fackeln und Gegnern](docs/bilder/hoehle.jpg) |
 | ![Soldaten im Kampf](docs/bilder/kampf.jpg) | ![Segelschiff auf dem Wasser](docs/bilder/schiff.jpg) |
-| ![Verschneites Dorf im Winter](docs/bilder/winter.jpg) | ![Karte der Welt](docs/bilder/karte.jpg) |
+| ![Verschneites Dorf im Winter](docs/bilder/winter.jpg) | ![Stadt der späten Zeitalter mit Fabrik und Türmen](docs/bilder/stadt.jpg) |
 
 ## Was dich erwartet
 
@@ -38,8 +38,8 @@ Was in welcher Version dazukam, steht unter [Was ist neu?](docs/CHANGELOG.md)
 |---|---|
 | System | Windows 10 oder 11 (64 Bit) oder Linux (x86_64) |
 | Grafikkarte | mit Vulkan-Unterstützung und aktuellem Treiber |
-| Arbeitsspeicher | @RAM@ |
-| Speicherplatz | @DISK@ |
+| Arbeitsspeicher | 4 GB (das Spiel belegt zu Beginn rund 1,2 GB) |
+| Speicherplatz | rund 210 MB, dazu Platz für deine Welten |
 | Eingabe | Maus und Tastatur, kein Gamepad |
 
 ## Steuerung

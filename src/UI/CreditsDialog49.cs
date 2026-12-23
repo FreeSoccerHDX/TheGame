@@ -97,7 +97,11 @@ public partial class CreditsDialog49 : Control
 
     static string OtherText() => ReadText("res://THIRD_PARTY.txt");
 
-    static string ReadText(string path) => FileAccess.FileExists(path) ? FileAccess.GetFileAsString(path).Replace("\r\n", "\n").Trim() + "\n" : "";
+    static string ReadText(string path) => FileAccess.FileExists(path) ? Flow(FileAccess.GetFileAsString(path).Replace("\r\n", "\n").Trim()) + "\n" : "";
+
+    /// <summary>The files are wrapped at about 118 characters; the dialog wraps by itself: a line over 85 characters runs on into the next one.</summary>
+    static string Flow(string text) =>
+        System.Text.RegularExpressions.Regex.Replace(text, @"(?m)(?<=^.{85,})\n(?!\n|- ) *", " ");
 
     /// <summary>Every component of the engine: name, authors, licence.</summary>
     static string PartsText()

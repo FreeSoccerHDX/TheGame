@@ -84,7 +84,7 @@ public partial class Main
         string folder = Path.Combine(dir, "delivery49_update"), installed = SaveSystem.GameVersion();
         string next = "99.0.0";
         string copied = null, opened = null;
-        Updater Fake(string url) => new(installed, ProjectSettings.GlobalizePath("res://"), folder, "", 0, "", false) { ApiUrl = url, SkipGitHubCli = true };
+        Updater Fake(string url) => new(installed, ProjectSettings.GlobalizePath("res://"), folder, OS.GetExecutablePath(), 0, "", false) { ApiUrl = url, SkipGitHubCli = true };
         void Note(string what, bool ok, string detail = "") => GD.Print($"[auto] delivery49: {what}{(detail.Length > 0 ? $" ({detail})" : "")} ok={ok}");
         try
         {
@@ -138,7 +138,7 @@ public partial class Main
             Pause();
             await Frames(4);
             var report = _pause.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.Text == "Fehler melden");
-            bool inView = report != null && _pause.FindChildren("*", "Button", true, false).OfType<Button>().All(b => UiDialogs.InView(b));
+            bool inView = report != null && _pause.FindChildren("*", "Button", true, false).OfType<Button>().Where(b => b.IsVisibleInTree()).All(b => UiDialogs.InView(b));
             await Shot(dir, "delivery49_pause_720");
             _bugReport.CopyText = t => copied = t;
             _bugReport.OpenPage = u => opened = u;
@@ -256,6 +256,7 @@ public partial class Main
             Note("models for mods", bench != null && own != null && BuildingDatabase.Get("building.stone_bench") != null, $"by id {bench != null}, example mod {own != null}");
             bench?.Free();
             own?.Free();
+            if (_args.Has("readme-pictures")) await ReadmePictures49(dir);
         }
         catch (Exception e)
         {

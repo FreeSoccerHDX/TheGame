@@ -1341,7 +1341,7 @@
     {
       "id": "building.stone_bench",
       "name": "Steinbank",
-      "description": "Eine schlichte Bank aus zwei Steinplatten, die dein Held von Hand herstellt. Ein ruhiger Platz mit Aussicht.",
+      "description": "Eine schlichte Bank aus zwei Steinplatten. Ein ruhiger Platz mit Aussicht.",
       "category": "Deko",
       "sizeX": 2,
       "sizeZ": 1,
