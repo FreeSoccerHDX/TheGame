@@ -120,6 +120,8 @@ public static class Program
         Linux42Tests.Register(Add); // 0.42: German formats, UI scale damping, display driver, engine errors
         DiplomacyTests.Register(Add); // 0.19: player factions, ownership, stances, trade, PvP setting
         ClanTests.Register(Add); // 0.30: clans - members control everything like the leader, invitations, requests, ranks
+        Rights49Tests.Register(Add); // 0.49: the host's clan, guests, land around foreign town centres
+        Net49Tests.Register(Add); // 0.49: known servers, access, versions, chat channels
         Clan43Tests.Register(Add); // 0.43: start stock only for the first clan, founding wait, resting abandoned clans
         AiVillage47Tests.Register(Add); // 0.47: AI villages from abandoned clans (package D)
         AiRelations47Tests.Register(Add); // 0.47: AI villages trade, ally, attack, defend (package E)

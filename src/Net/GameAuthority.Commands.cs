@@ -104,6 +104,7 @@ public sealed partial class GameAuthority
     public void SendCommandLists()
     {
         foreach (int n in _players.Keys.ToList()) SendCommandList(n);
+        if (Control?.Waiting.Count > 0) SendJoinRequests(); // 0.49: somebody new may answer them
     }
 
     // ---------------------------------------------------------------- rich chat

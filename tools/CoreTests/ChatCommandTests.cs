@@ -255,7 +255,7 @@ public static class ChatCommandTests
         s.Events.Clear();
         a.Handle(6, new ChatCommand("/hilfe"));
         var u = s.ChatTo(6);
-        Assert.True(u.Count == 6 && u[0].Text.StartsWith("Befehle – Seite 1/1") /* 0.32: + /wegpunkt */ && !u.Any(l => l.Text.Contains("/kick")), "Udo's help hides /kick");
+        Assert.True(u.Count == 7 && u[0].Text.StartsWith("Befehle – Seite 1/1") /* 0.32: + /wegpunkt, 0.49: + /w */ && !u.Any(l => l.Text.Contains("/kick")), "Udo's help hides /kick");
         s.Events.Clear();
         a.Handle(6, new ChatCommand("/hilfe kick"));
         Assert.True(s.ChatTo(6).Last().Kind == ChatKind.Error, "details of a hidden command refused");
@@ -375,7 +375,7 @@ public static class ChatCommandTests
         sp.AddPlayer(NetConst.HostNetId, null, 0, 0);
         Assert.True(sp.Can(NetConst.HostNetId, "anything.at.all") && sp.CommandsFor(NetConst.HostNetId).Count == AdminCommands.BuiltIns().Count + 1, "owner has * (0.32: built-ins + /wegpunkt)");
         sp.AddPlayer(2, null, 0, 0);
-        Assert.True(sp.CommandsFor(2).Count == 4, "guest without server.json: default group (0.32: + /wegpunkt)");
+        Assert.True(sp.CommandsFor(2).Count == 5, "guest without server.json: default group (0.32: + /wegpunkt, 0.49: + /w)");
     }
 
     static void ScriptCommands()

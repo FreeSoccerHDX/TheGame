@@ -54,13 +54,15 @@ public sealed class PlayerTeam
     public double? AbandonedSince { get; set; }
     /// <summary>0.47: the clan is run by the AI ("KI-Dorf", AiVillage47.cs); null = a clan of players (also every 0.46 world).</summary>
     public AiVillage Ai { get; set; }
+    /// <summary>0.49, only the home clan (HomeClan49.cs): new players become members (true) or guests (false).</summary>
+    public bool NewAreMembers { get; set; }
 
     public PlayerTeam Clone() => new()
     {
         Id = Id, Name = Name, Founder = Founder, Members = Members.ToList(), Invites = Invites.ToList(),
         Requests = (Requests ?? new List<string>()).ToList(), MembersMayAll = MembersMayAll, Color = Color,
         Names = new Dictionary<string, string>(Names ?? new Dictionary<string, string>()),
-        FormerMembers = (FormerMembers ?? new List<string>()).ToList(), AbandonedSince = AbandonedSince, Ai = Ai?.Clone(),
+        FormerMembers = (FormerMembers ?? new List<string>()).ToList(), AbandonedSince = AbandonedSince, Ai = Ai?.Clone(), NewAreMembers = NewAreMembers,
     };
 }
 
@@ -101,6 +103,8 @@ public sealed class TeamsData
     public bool Pvp { get; set; }
     /// <summary>0.30: team of every connected clan member by net id (not saved; guests do not see the host's player id).</summary>
     public Dictionary<int, int> NetTeams { get; set; } = new();
+    /// <summary>0.49: the host's clan of the shared village (team 1) while the world is open to others; null = everybody in team 1 is equal (HomeClan49.cs).</summary>
+    public PlayerTeam Home { get; set; }
 
     public TeamsData Clone() => new()
     {
@@ -109,6 +113,7 @@ public sealed class TeamsData
         Trades = Trades.Select(t => t.Clone()).ToList(),
         Pvp = Pvp,
         NetTeams = new Dictionary<int, int>(NetTeams ?? new Dictionary<int, int>()),
+        Home = Home?.Clone(),
     };
 }
 
@@ -140,7 +145,7 @@ public sealed partial class TeamStore
 
     /// <summary>0.30: display name of a member by player id (null = unknown).</summary>
     public string MemberName(string playerId) =>
-        string.IsNullOrEmpty(playerId) ? null : _data.Teams.Select(t => t.Names != null && t.Names.TryGetValue(playerId, out var n) ? n : null).FirstOrDefault(n => n != null);
+        string.IsNullOrEmpty(playerId) ? null : _data.Teams.Append(_data.Home).Select(t => t?.Names != null && t.Names.TryGetValue(playerId, out var n) ? n : null).FirstOrDefault(n => n != null);
 
     /// <summary>A team by id, or null. 0.47: a plain loop (called per drawn unit and frame for its colour; the LINQ form allocated).</summary>
     public PlayerTeam Get(int team)
@@ -206,6 +211,8 @@ public sealed partial class TeamStore
         public List<TeamRelation> Relations { get; set; } = new();
         /// <summary>0.43: when every player founded its last clan (player id → world clock); see TeamStore.Founded.</summary>
         public Dictionary<string, double> Founded { get; set; } = new();
+        /// <summary>0.49: members and guests of the shared village (HomeClan49.cs); missing in older files.</summary>
+        public PlayerTeam Home { get; set; }
     }
 
     /// <summary>Loads entities/teams.json (missing file = no player factions: everybody is team 1).</summary>
@@ -217,6 +224,7 @@ public sealed partial class TeamStore
         _data = new TeamsData { Pvp = pvp };
         _byPlayer.Clear();
         _founded.Clear();
+        _savedHome = null;
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
         if (!File.Exists(path)) return;
@@ -229,6 +237,7 @@ public sealed partial class TeamStore
             _data.Relations = (file.Relations ?? new List<TeamRelation>()).Where(r => r != null && r.A != r.B).Select(r => r.Clone()).ToList();
             foreach (var (who, at) in file.Founded ?? new Dictionary<string, double>())
                 if (!string.IsNullOrEmpty(who) && double.IsFinite(at)) _founded[who] = at;
+            _savedHome = CleanHome(file.Home);
             Reindex();
             FromFile = true;
         }
@@ -247,11 +256,12 @@ public sealed partial class TeamStore
     {
         if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
         string path = Path.Combine(entitiesFolder, FileName);
-        if (_data.Teams.Count == 0 && _data.Relations.Count == 0 && _founded.Count == 0 && !File.Exists(path)) return null;
+        if (_data.Teams.Count == 0 && _data.Relations.Count == 0 && _founded.Count == 0 && HomeToSave == null && !File.Exists(path)) return null;
         var file = new FileDto
         {
             Version = FileVersion, Teams = _data.Teams.Select(t => t.Clone()).ToList(), Relations = _data.Relations.Select(r => r.Clone()).ToList(),
             Founded = new Dictionary<string, double>(_founded, StringComparer.Ordinal), // 0.43
+            Home = HomeToSave?.Clone(), // 0.49
         };
         int count = file.Teams.Count;
         string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
@@ -408,7 +418,8 @@ public enum ClanRight
 /// worker rules, research, stock, building/demolishing/upgrades, trade, diplomacy, later troops). The building
 /// field <c>Owner</c> is information only. The one exception is the optional clan setting "Mitglieder dürfen alles"
 /// (<see cref="PlayerTeam.MembersMayAll"/>, default on): switched off, <see cref="ClanRight.Manage"/> is the leader's.
-/// Team 1 (Siedlergemeinschaft) has no ranks: everybody in it is equal. Server admin rights (backups, kick, ban)
+/// Team 1 (Siedlergemeinschaft) has no ranks: everybody in it is equal – unless the world is open to others (0.49): then
+/// it is the host's clan (<see cref="TeamStore.Home"/>) and who is no member of it is a guest who helps but does not manage. Server admin rights (backups, kick, ban)
 /// are separate and not part of this.
 /// </summary>
 public static class TeamRules
@@ -434,6 +445,7 @@ public static class TeamRules
     {
         if (!CanControl(actorTeam, ownerTeam)) return false;
         if (right == ClanRight.Use) return true;
+        if (actorTeam == VillageRules.DefaultTeam && teams?.Home is { } home) return HomeClanRules.Manages(home, playerId); // 0.49
         var team = teams?.Get(actorTeam);
         return team == null || team.MembersMayAll || IsLeader(team, playerId) || AiVillageRules.IsActorOf(playerId, actorTeam); // 0.47: the AI leads its village
     }
