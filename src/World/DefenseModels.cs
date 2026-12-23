@@ -114,7 +114,7 @@ public static partial class DefenseModels
     // (and as many in every shadow pass). The parts of a model are baked into one vertex-coloured mesh per
     // group (the static body, each door leaf, the archer), shared by every model of the type.
 
-    static readonly Dictionary<string, ArrayMesh> _baked = new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, ArrayMesh> _baked = new();
     static StandardMaterial3D _vertexColour;
 
     static Node3D Baked(string key, Node3D root, params string[] groups)
@@ -140,10 +140,7 @@ public static partial class DefenseModels
                 var colour = (mi.MaterialOverride as StandardMaterial3D)?.AlbedoColor ?? Colors.White;
                 for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
                 {
-                    var arrays = mi.Mesh.SurfaceGetArrays(s);
-                    var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-                    var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
-                    var index = arrays[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                    var (verts, normals, index) = MeshShapes.Of(mi.Mesh, s) ?? StaticBatch.ReadBack(mi.Mesh, s);
                     int n = index?.Length ?? verts.Length;
                     for (int k = 0; k < n; k++)
                     {

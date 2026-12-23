@@ -17,6 +17,13 @@ public partial class Main
     /// <summary>Resources kept in memory for the next world.</summary>
     readonly List<Resource> _warmKept = new();
 
+    void ReleaseWarmUp()
+    {
+        foreach (var kept in _warmKept) kept?.Dispose();
+        _warmKept.Clear();
+        _warmJobs = null;
+    }
+
     void TickMenuWarmUp(double delta)
     {
         if (_warmJobs is { Count: 0 } || _world?.Terrain is not { IsSettled: true }) return;
@@ -38,14 +45,31 @@ public partial class Main
             if (status == ResourceLoader.ThreadLoadStatus.Loaded) _warmKept.Add(ResourceLoader.LoadThreadedGet(CharacterModel.ModelPath));
             return true;
         });
+        CharacterModel figure = null;
         jobs.Enqueue(() => // the first figure of a session costs 100 ms (compiling, materials); this one is never seen
         {
-            var figure = new CharacterModel { Visible = false };
+            figure = new CharacterModel { Visible = false };
             AddChild(figure);
+            return true;
+        });
+        foreach (string tool in new[] { "hammer", "axe", "pickaxe", "club", "spear", "sword", "bow" }) // the first hammer in his hand stopped the picture for 20 ms
+            jobs.Enqueue(() =>
+            {
+                figure.SetTool(tool);
+                figure.Animate(0.02f, 0f, false, false, 0.5f);
+                return true;
+            });
+        jobs.Enqueue(() =>
+        {
             figure.QueueFree();
             return true;
         });
         jobs.Enqueue(() => _hud.Build.PrepareCards(5));
+        jobs.Enqueue(() =>
+        {
+            ModelStore.Prepare(); // the models of all buildings, on a worker thread
+            return true;
+        });
         var looks = new Dictionary<SoldierLook.Style, string> { [SoldierLook.Style.Worker] = null };
         foreach (var troop in TroopDatabase.All) looks.TryAdd(SoldierLook.StyleOf(troop.Id), troop.Tool);
         foreach (var (style, tool) in looks)

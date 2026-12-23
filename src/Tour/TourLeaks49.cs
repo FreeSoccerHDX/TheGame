@@ -45,6 +45,7 @@ public partial class Main
         {
             SaveNow(quiet: true);
             await WaitSaved();
+            await WaitUntilTrue(() => ModelStore.Ready, 120); // its models stay for the whole session
             var counts = new List<Leak49>();
             var left = new List<(string Name, WeakReference Ref)>();
             for (int round = 0; round < 5; round++)

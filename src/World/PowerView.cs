@@ -88,7 +88,7 @@ public partial class PowerView : Node3D
         if (Store == _store) Store = null;
     }
 
-    void OnChanged(Building b) => _dirty = true;
+    void OnChanged(Building b) => _dirty = _movingStale = true;
 
     static readonly NodePath ModelPath = "Model";
 
@@ -101,33 +101,10 @@ public partial class PowerView : Node3D
         if (_store == null) return;
         _timer += delta;
         if (_graph.Update(_store.All)) _dirty = true; // 0.16: cached topology (finished power buildings)
+        if (_timer > 1.0) _movingStale = true; // a building may have become another type
         if (_dirty || _timer > 1.0) RebuildWires(); // buildings may settle on their ground height later
         DrawPreview();
-        foreach (var b in _store.All)
-        {
-            if (b.Def == PowerRules.WaterWheel)
-            {
-                if (b.Power > 0.5f && ModelOf(b)?.GetNodeOrNull<Node3D>("Wheel") is { } wheel) wheel.RotateX((float)delta * 1.2f);
-            }
-            else if (b.Def == PowerRules.SteamEngine) SteamModels.Animate(ModelOf(b), b.Power > 0.5f, delta); // 0.16
-            else if (b.Def == PowerRules.PowerPlant) PowerPlantModels.Animate(ModelOf(b), b.Power > 0.5f, delta); // 0.46
-            else if (b.Def == CraftRules45.Weaving) CraftModels45.AnimateLoom(ModelOf(b), b.Food?.Working == true, delta); // 0.45
-            else if (IndustryModels46.Is(b.Def)) IndustryModels46.Animate(ModelOf(b), b.Food?.Working == true, delta); // 0.46
-            else if (SmeltRules.Is(b.Def)) SmeltModels.Animate(ModelOf(b), b.Food?.Working == true, delta); // 0.39 fire and smoke
-            else if (b.Def == PowerRules.Lamp || b.Def == PowerRules.BurnerGenerator)
-            {
-                var model = ModelOf(b);
-                if (model == null) continue;
-                bool on = b.Power >= 0.99f || (b.Def == PowerRules.Lamp && b.Power > 0.5f);
-                if (model.GetNodeOrNull<OmniLight3D>("Light") is { } light)
-                {
-                    light.Visible = b.Power > 0.01f;
-                    light.LightEnergy = 1.6f * b.Power;
-                }
-                var bulb = model.GetNodeOrNull<MeshInstance3D>(b.Def == PowerRules.Lamp ? "Bulb" : "Glow");
-                if (bulb != null) bulb.MaterialOverride = on ? PowerModels.BulbOn : PowerModels.BulbOff;
-            }
-        }
+        AnimateMachines(delta); // 0.49 (PowerViewMachines49.cs)
     }
 
     void RebuildWires()

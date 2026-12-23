@@ -140,6 +140,7 @@ public partial class Main : Node
         else if (_args.Has("host")) _ = AutoHost();
         else if (_args.Has("bench-units")) _ = RunBenchRender(); // 0.12 (Tour/Bench.cs)
         else if (_args.Has("bench-perf40")) _ = RunBenchPerf40(); // 0.40 (Tour/BenchPerf40.cs)
+        else if (_args.Has("bench-firstuse")) _ = RunBenchFirstUse49(); // 0.49 (Tour/BenchFirstUse49.cs)
         else if (_args.Has("bench-city")) _ = RunBenchCity47(); // 0.47 dense town (Tour/BenchCity47.cs)
     }
 
@@ -1282,6 +1283,8 @@ public partial class Main : Node
         GameData.ClearIconCache();
         GameLogo.Clear(); // 0.40
         ModAssets.Release(); // 0.18 asset packs: model templates, textures, sounds
+        Gnomeworks.World.ModelStore.Release(); // 0.49
+        ReleaseWarmUp();
         Precipitation.Release(); // 0.33: the rain shader (leak warnings when quitting in the rain)
         Gnomeworks.World.RampView.Release(); // 0.37: ramp materials (leak warnings at exit)
     }
@@ -1959,6 +1962,7 @@ public partial class Main : Node
         ("mine38", TourMine38), // 0.38 mine exterior set into the wall, solid rock fill, gap check, workers still mine (TourMine38.cs)
         ("loading39", TourLoading39), // 0.39 loading screen at once, steps off the main thread, double click, Esc, cancel, new world (TourLoading39.cs)
         ("save49", TourSave49), // 0.49 failed and partial saves ask before the world is left, another place, damaged worlds stay in the list (TourSave49.cs)
+        ("models49", TourModels49), // 0.49 building models made ahead and copied look like the plain ones (TourModels49.cs)
         ("leaks49", TourLeaks49), // 0.49 entering and leaving a world five times: nodes, objects, memory, worlds held by event handlers (TourLeaks49.cs)
         ("routes", TourRoutes), // long ways: hero and worker over a ford to the other bank, then over a pier (TourRoutes.cs)
         ("maptypes", TourMapTypes), // map types: dialog with live preview, worlds of every type, option Landbrücken, raid over the sea (TourMapTypes.cs)

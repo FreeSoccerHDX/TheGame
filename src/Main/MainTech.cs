@@ -23,7 +23,7 @@ public partial class Main
     const double TestAgeTimeScale = 12.0;
 
     /// <summary>Tours and MP tests gate only the "Dorf" buildings (the older checks place workbenches, furnaces, …).</summary>
-    bool TechTestGating => !_tourRealGating && (_args.Has("bench-perf40") || _args.Has("bench-city") || _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only"));
+    bool TechTestGating => !_tourRealGating && (_args.Has("bench-perf40") || _args.Has("bench-city") || _args.Has("bench-firstuse") || _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only"));
     /// <summary>0.45: a tour step wants the gating of a real game for every building.</summary>
     bool _tourRealGating;
 
