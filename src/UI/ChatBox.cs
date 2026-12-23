@@ -284,7 +284,10 @@ public partial class ChatBox : Control
             _dirty = true;
         }
         if (!Mathf.IsEqualApprox(OffsetBottom, floor - height)) OffsetTop = OffsetBottom = floor - height;
-        float room = floor - HudLayout.WarningsBottom - HudLayoutRules.Gap - 12f - (_input.Visible ? 38f : 0f);
+        float top = HudLayout.WarningsBottom;
+        if (GetParent()?.GetNodeOrNull<AgeAnnouncement>("AgeAnnouncement") is { Visible: true } age && age.PanelRect.Position.X < LeftEdge + _wrap)
+            top = Mathf.Max(top, age.PanelRect.End.Y); // 0.49: many lines stay below the announcement
+        float room = floor - top - HudLayoutRules.Gap - 12f - (_input.Visible ? 38f : 0f);
         _wanted = 12f;
         float used = 0f;
         bool full = false, any = false;
