@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://y6j7p3ltddke"
-path="res://.godot/imported/arrow_hit.wav-7a9435ae2f0efd69fcfc9eea2b4becb1.sample"
+uid="uid://q4774xdygw8y"
+path="res://.godot/imported/loop_boat.wav-04d03fcddd870bc4e7f2591a4442aeae.sample"
 
 [deps]
 
-source_file="res://assets/audio/sfx/arrow_hit.wav"
-dest_files=["res://.godot/imported/arrow_hit.wav-7a9435ae2f0efd69fcfc9eea2b4becb1.sample"]
+source_file="res://assets/audio/sfx/loop_boat.wav"
+dest_files=["res://.godot/imported/loop_boat.wav-04d03fcddd870bc4e7f2591a4442aeae.sample"]
 
 [params]
 

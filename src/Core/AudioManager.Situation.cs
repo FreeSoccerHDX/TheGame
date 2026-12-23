@@ -15,9 +15,7 @@ namespace Gnomeworks.Core;
 /// <item>Ambience layers on "Ambience" instead of the plain nature bed: birds by day, crickets at night, wind,
 /// cave room, weighted by <see cref="AudioRules.Ambience"/> (biome at the hero, time of day, rain and storm).
 /// The rain loop itself stays in DayNightCycle.</item>
-/// <item>Building loops (mill, sawmill, steam engine) while they work: one positional emitter per building type at
-/// the nearest working one within <see cref="AudioRules.LoopRange"/> of the listener focus, a bit louder for
-/// several (<see cref="AudioRules.BundleGainDb"/>); farther ones are not played at all.</item>
+/// <item>Loops of working buildings, boats and drones: AudioManager.Loops49.cs. The calm pieces: AudioManager.Music49.cs.</item>
 /// </list>
 /// All loops are sound ids (Sfx) or music files and go through the asset-pack lookup (ModAssets), so packs can
 /// replace them. The situation is read at <see cref="SituationRate"/> Hz; volumes glide every frame.
@@ -25,22 +23,15 @@ namespace Gnomeworks.Core;
 public partial class AudioManager
 {
     const float SituationRate = 4f;
-    const float MoodFadeSeconds = 2.5f, LayerFadeSeconds = 3f, LoopFadeSeconds = 0.6f;
+    const float MoodFadeSeconds = 2.5f, LayerFadeSeconds = 3f;
     /// <summary>Positional one-shots farther than this (m, horizontal) from the listener are skipped (concept 15.4).</summary>
     public const float SpatialCullDistance = 150f;
     const string DangerFile = "res://assets/audio/music/music_danger.wav";
     const string CaveFile = "res://assets/audio/music/music_cave.wav";
 
     static readonly string[] LayerIds = { Sfx.AmbBirds, Sfx.AmbCrickets, Sfx.AmbWind, Sfx.AmbCave };
-    /// <summary>Loop sound per building type (one emitter each).</summary>
-    static readonly (string Def, string Id)[] LoopTypes =
-    {
-        (FoodRules.Mill, Sfx.LoopMill), (SawmillRules.Sawmill, Sfx.LoopSawmill), (PowerRules.SteamEngine, Sfx.LoopSteam), (PowerRules.PowerPlant, Sfx.LoopSteam),
-        (SmeltRules.Smelter, Sfx.LoopSteam), (SmeltRules.Kiln, Sfx.LoopSteam), // 0.39: the same fire
-        (CraftRules45.Brickworks, Sfx.LoopSteam), (CraftRules45.Weaving, Sfx.LoopMill), // 0.45
-        (IndustryRules46.Mechanics, Sfx.LoopMill), (IndustryRules46.BlastFurnace, Sfx.LoopSteam), (IndustryRules46.Factory, Sfx.LoopSteam), // 0.46
-    };
-    static readonly HashSet<string> UiSounds = new() { Sfx.UiClick, Sfx.InventoryOpen, Sfx.InventoryClose, Sfx.Denied, Sfx.EventNotice, Sfx.EventAlert, Sfx.PingMark, Sfx.PingAlert, Sfx.PingHelp, Sfx.RaidHorn, Sfx.WarnTone }; // 0.36: event signals; 0.42: signals
+    /// <summary>Bus "UI": everything of the groups click, chime and signal (0.49: also the alarm bell and finished things).</summary>
+    static bool IsUiSound(string id) => AudioMix.Of(id).Group is AudioMix.Click or AudioMix.Chime or AudioMix.Signal;
 
     AudioStreamPlayer _musicDanger, _musicCave;
     bool _moodMusicLoaded;
@@ -53,14 +44,9 @@ public partial class AudioManager
     float _bed = 1f; // weight of the plain nature bed (menu)
     readonly AudioStreamPlayer[] _layers = new AudioStreamPlayer[4];
     readonly float[] _layerWeight = new float[4], _layerTarget = new float[4];
-    readonly AudioStreamPlayer3D[] _loops = new AudioStreamPlayer3D[LoopTypes.Length];
-    readonly float[] _loopWeight = new float[LoopTypes.Length], _loopTarget = new float[LoopTypes.Length], _loopGainDb = new float[LoopTypes.Length];
-    readonly int[] _loopCount = new int[LoopTypes.Length];
     float _situationAccum = float.MaxValue;
     bool _inGame;
 
-    /// <summary>Tests: buildings to scan for loops instead of the session's (null = the session's).</summary>
-    internal IEnumerable<Building> LoopTestBuildings { get; set; }
     /// <summary>Tests: treat the hero as inside a cave (null = ask the world).</summary>
     internal bool? TestInCave { get; set; }
 
@@ -69,9 +55,6 @@ public partial class AudioManager
     internal float MoodWeight(MusicMood m) => _mood[(int)m];
     internal AmbienceMix AmbienceTarget => new(_layerTarget[0], _layerTarget[1], _layerTarget[2], _layerTarget[3]);
     internal AudioStreamPlayer Layer(int i) => _layers[i];
-    internal AudioStreamPlayer3D LoopEmitter(int i) => _loops[i];
-    internal int LoopCount(int i) => _loopCount[i];
-    internal float LoopGainDb(int i) => _loopGainDb[i];
     internal AudioStreamPlayer MoodPlayer(MusicMood m) => m switch { MusicMood.Danger => _musicDanger, MusicMood.Cave => _musicCave, _ => _music };
 
     /// <summary>Tests: the bus of a playing flat voice of <paramref name="id"/>, or null.</summary>
@@ -91,7 +74,7 @@ public partial class AudioManager
         return best?.Spatial.GlobalPosition;
     }
 
-    static string BusOf(string id) => UiSounds.Contains(id) ? BusUi : BusSfx;
+    static string BusOf(string id) => IsUiSound(id) ? BusUi : BusSfx;
 
     void BuildSituation()
     {
@@ -104,23 +87,7 @@ public partial class AudioManager
             _layers[i] = new AudioStreamPlayer { Name = "Amb_" + LayerIds[i], Bus = BusAmbience, VolumeDb = -80f };
             AddChild(_layers[i]);
         }
-        for (int i = 0; i < _loops.Length; i++)
-        {
-            _loops[i] = new AudioStreamPlayer3D
-            {
-                Name = $"Loop_{LoopTypes[i].Id}_{i}",
-                Bus = BusSfx,
-                AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance,
-                UnitSize = UnitSize,
-                MaxDb = 0f,
-                MaxDistance = 500f,
-                AttenuationFilterCutoffHz = 6000f,
-                AttenuationFilterDb = -12f,
-                DopplerTracking = AudioStreamPlayer3D.DopplerTrackingEnum.Disabled,
-                VolumeDb = -80f,
-            };
-            AddChild(_loops[i]);
-        }
+        BuildLoops();
     }
 
     /// <summary>Loop streams of the current sound sets (after LoadSounds: another asset pack).</summary>
@@ -128,7 +95,7 @@ public partial class AudioManager
     {
         if (_layers[0] == null) return;
         for (int i = 0; i < _layers.Length; i++) SetLoopStream(_layers[i], LayerIds[i]);
-        for (int i = 0; i < _loops.Length; i++) SetLoopStream(_loops[i], LoopTypes[i].Id);
+        RefreshLoopStreams();
     }
 
     void SetLoopStream(Node player, string id)
@@ -167,7 +134,7 @@ public partial class AudioManager
         _musicDanger?.Stop();
         _musicCave?.Stop();
         foreach (var l in _layers) l?.Stop();
-        foreach (var l in _loops) l?.Stop();
+        StopLoops();
     }
 
     bool Culled(Vector3 at)
@@ -183,6 +150,9 @@ public partial class AudioManager
     void UpdateSituation(float delta)
     {
         if (_layers[0] == null) return;
+        var main = GetParent() as Gnomeworks.Main;
+        bool paused = main?.WorldStands49 == true;
+        if (paused != _paused) (_paused, _situationAccum) = (paused, float.MaxValue); // 0.49: at once
         _situationAccum += delta;
         if (_situationAccum >= 1f / SituationRate)
         {
@@ -194,7 +164,8 @@ public partial class AudioManager
         for (int i = 0; i < _mood.Length; i++) _mood[i] = Mathf.MoveToward(_mood[i], i == (int)_moodState ? 1f : 0f, moodStep);
         _bed = Mathf.MoveToward(_bed, _inGame ? 0f : 1f, delta / LayerFadeSeconds);
         for (int i = 0; i < _layers.Length; i++) _layerWeight[i] = Mathf.MoveToward(_layerWeight[i], _inGame ? _layerTarget[i] : 0f, delta / LayerFadeSeconds);
-        for (int i = 0; i < _loops.Length; i++) _loopWeight[i] = Mathf.MoveToward(_loopWeight[i], _loopTarget[i], delta / LoopFadeSeconds);
+        UpdateLoops(_inGame ? main?.AudioHandles().World : null, delta);
+        UpdateMusic(delta, _paused);
         ApplyFade();
     }
 
@@ -206,8 +177,9 @@ public partial class AudioManager
         if (!_inGame)
         {
             SetMood(MusicMood.Calm, "menu");
+            _scene = MusicScene.Menu;
             Array.Clear(_layerTarget);
-            Array.Clear(_loopTarget);
+            SilenceLoops();
             return;
         }
         var p = world.Player;
@@ -230,6 +202,7 @@ public partial class AudioManager
 
         // ---- ambience layers
         var clock = session.Clock;
+        _scene = MusicPlan.Scene(true, clock?.Night ?? 0.0, TechRules.AgeIndex(session.Tech?.Of(VillageRules.LocalTeam)) >= TechDatabase.AgeIndex(MusicPlan.LateAge));
         var mix = dayNight?.Mix ?? clock?.Weather.Mix ?? default;
         string biome = world.Generator?.BiomeName(hx, hz) ?? "Grasland";
         var amb = AudioRules.Ambience(clock?.Night ?? 0.0, mix.Rain, mix.Storm, biome, inCave);
@@ -238,49 +211,7 @@ public partial class AudioManager
         _layerTarget[2] = amb.Wind;
         _layerTarget[3] = amb.Cave;
 
-        // ---- building loops near the listener focus
-        double fx = world.FocusWorldX, fz = world.FocusWorldZ;
-        Span<double> best = stackalloc double[LoopTypes.Length];
-        Span<double> bx = stackalloc double[LoopTypes.Length];
-        Span<double> bz = stackalloc double[LoopTypes.Length];
-        best.Fill(AudioRules.LoopRange * AudioRules.LoopRange);
-        Array.Clear(_loopCount);
-        foreach (var b in LoopTestBuildings ?? session.Buildings.All)
-        {
-            int type = LoopType(b);
-            if (type < 0) continue;
-            var f = b.GetFootprint();
-            double dx = f.CenterX - fx, dz = f.CenterZ - fz, d = dx * dx + dz * dz;
-            if (d > AudioRules.LoopRange * AudioRules.LoopRange) continue;
-            _loopCount[type]++;
-            if (d <= best[type])
-            {
-                best[type] = d;
-                bx[type] = f.CenterX;
-                bz[type] = f.CenterZ;
-            }
-        }
-        for (int i = 0; i < _loops.Length; i++)
-        {
-            _loopTarget[i] = _loopCount[i] > 0 ? 1f : 0f;
-            _loopGainDb[i] = AudioRules.BundleGainDb(_loopCount[i]);
-            if (_loopCount[i] == 0) continue;
-            float ground = world.Generator != null ? Mathf.Max(world.Generator.Height(bx[i], bz[i]), -0.5f) : 0f;
-            _loops[i].Position = new Vector3((float)(bx[i] - world.OriginX), ground + 1.5f, (float)(bz[i] - world.OriginZ));
-        }
-    }
-
-    /// <summary>Index into <see cref="LoopTypes"/> of a working building with a loop, else −1.</summary>
-    static int LoopType(Building b)
-    {
-        if (b == null || b.Construction != null) return -1;
-        for (int i = 0; i < LoopTypes.Length; i++)
-        {
-            if (b.Def != LoopTypes[i].Def) continue;
-            bool working = PowerRules.IsBoiler(b.Def) ? b.Power > 0.5f : b.Food?.Working == true;
-            return working ? i : -1;
-        }
-        return -1;
+        ReadLoops(world, session);
     }
 
     void SetMood(MusicMood mood, string why)
@@ -310,24 +241,15 @@ public partial class AudioManager
     /// <summary>Level (dB) of the plain nature bed: full in the menu, faded out in a game (the layers take over).</summary>
     float BedDb() => WeightDb(_bed);
 
-    /// <summary>Volumes of the state music, layers and loops; starts and stops their players.</summary>
+    /// <summary>Volumes of the state music and layers; starts and stops their players.</summary>
     void ApplySituationLevels(float fadeDb)
     {
         if (_musicDanger == null) return;
         bool on = _musicWanted || _fade > 0f;
-        Drive(_musicDanger, MusicDb + fadeDb + MoodDb(1), on && _mood[1] > 1e-3f);
-        Drive(_musicCave, MusicDb + fadeDb + MoodDb(2), on && _mood[2] > 1e-3f);
+        Drive(_musicDanger, MusicPlan.Db("music_danger") + _duckDb + fadeDb + MoodDb(1), on && _mood[1] > 1e-3f);
+        Drive(_musicCave, MusicPlan.Db("music_cave") + _duckDb + fadeDb + MoodDb(2), on && _mood[2] > 1e-3f);
         for (int i = 0; i < _layers.Length; i++)
-            Drive(_layers[i], AmbienceDb + fadeDb + WeightDb(_layerWeight[i]), on && _layerWeight[i] > 1e-3f);
-        for (int i = 0; i < _loops.Length; i++)
-        {
-            var l = _loops[i];
-            float db = (Mix.TryGetValue(LoopTypes[i].Id, out var m) ? m.Db : -6f) + _loopGainDb[i] + WeightDb(_loopWeight[i]);
-            l.VolumeDb = db;
-            bool play = _loopWeight[i] > 1e-3f && l.Stream != null;
-            if (play && !l.Playing) l.Play();
-            else if (!play && l.Playing) l.Stop();
-        }
+            Drive(_layers[i], AmbienceDb + AudioMix.Of(LayerIds[i]).Db + fadeDb + WeightDb(_layerWeight[i]), on && _layerWeight[i] > 1e-3f);
     }
 
     static void Drive(AudioStreamPlayer p, float db, bool play)

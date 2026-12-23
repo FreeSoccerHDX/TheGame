@@ -107,6 +107,7 @@ public partial class WorldView : Node3D
             Player = new PlayerCharacter { Name = "Player" };
             Player.Init(this, startX, startZ, _start.Facing);
             AddChild(Player);
+            AddChild(HeroSteps49.For(this)); // 0.49: steps outside
             Terrain.SetDetailPoint(Player.WorldX, Player.WorldZ);
         }
 
