@@ -171,8 +171,33 @@ public static class AffectedScan
     public static List<AtMember> Touched(List<AtMember> members, AtChange c)
     {
         var r = new List<AtMember>();
+        int[] lines = c.Lines.ToArray(); Array.Sort(lines);
         foreach (var m in members)
-            foreach (int l in c.Lines) if (l >= m.From && l <= m.To) { r.Add(m); break; }
+        {
+            int i = Array.BinarySearch(lines, m.From); if (i < 0) i = ~i;
+            if (i < lines.Length && lines[i] <= m.To) r.Add(m);
+        }
+        return r;
+    }
+
+    public static List<string> Names(List<AtMember> members)
+    {
+        var seen = new HashSet<string>(); var r = new List<string>();
+        foreach (var m in members) if (m.Name.Length > 0 && seen.Add(m.Name)) r.Add(m.Name);
+        return r;
+    }
+
+    // Changed names that only a few steps mention (and that are not declared all over the code); their keys go to keys.
+    public static List<string> Hits(List<string> names, Dictionary<string, HashSet<string>> mentions, Dictionary<string, int> declared, int max, HashSet<string> keys)
+    {
+        var r = new List<string>();
+        foreach (string n in names)
+        {
+            HashSet<string> k; int c;
+            if (n.Length < 4 || !mentions.TryGetValue(n, out k) || k.Count > max) continue;
+            if (declared.TryGetValue(n, out c) && c > 2) continue;
+            keys.UnionWith(k); r.Add(n);
+        }
         return r;
     }
 
@@ -332,13 +357,18 @@ foreach ($p in $map.mpSteps.PSObject.Properties) { foreach ($x in (Split-Keys $p
 
 # ---------------------------------------------------------------- the map
 
+function Join-Patterns($globs) { if (@($globs).Count) { return [regex]::new((@($globs | ForEach-Object { ConvertTo-Pattern $_ }) -join '|'), 'IgnoreCase') } return $null }
 $rules = @($map.features | ForEach-Object {
-    [pscustomobject]@{ Name = $_.name; Patterns = @($_.files | ForEach-Object { [pscustomobject]@{ Path = $_.Contains('/') -or $_ -like '*.txt'; Regex = [regex]::new((ConvertTo-Pattern $_), 'IgnoreCase') } }); Tour = Split-Keys $_.tour; Mp = Split-Keys $_.mp } })
-function Test-Patterns($patterns, [string]$path) { foreach ($p in $patterns) { if ($path -match (ConvertTo-Pattern $p)) { return $true } } return $false }
+    [pscustomobject]@{ Name = $_.name; Tour = Split-Keys $_.tour; Mp = Split-Keys $_.mp
+        ByName = Join-Patterns @($_.files | Where-Object { -not ($_.Contains('/') -or $_ -like '*.txt') })
+        ByPath = Join-Patterns @($_.files | Where-Object { $_.Contains('/') -or $_ -like '*.txt' }) } })
+$nothing = Join-Patterns $map.nothing; $coreFiles = Join-Patterns $map.core
+$fullRules = @($map.full | ForEach-Object { [pscustomobject]@{ Regex = Join-Patterns $_.files; Why = $_.why } })
+$manualRules = @($map.manual | ForEach-Object { [pscustomobject]@{ Regex = Join-Patterns $_.files; Hint = $_.hint } })
 function Get-Rules([string]$path) {
     $name = $path.Substring($path.LastIndexOf('/') + 1); $code = $path.StartsWith('src/') -and -not $path.StartsWith('src/Tour/')
     foreach ($r in $rules) {
-        foreach ($p in $r.Patterns) { if (($p.Path -and $p.Regex.IsMatch($path)) -or (-not $p.Path -and $code -and $p.Regex.IsMatch($name))) { $r; break } }
+        if (($r.ByPath -and $r.ByPath.IsMatch($path)) -or ($code -and $r.ByName -and $r.ByName.IsMatch($name))) { $r }
     }
 }
 
@@ -359,8 +389,8 @@ if ($Check) {
     $all = @((& $git 'ls-files --cached --others --exclude-standard -- src data') -split "`n" | Where-Object { $_ -and $_ -notmatch '\.(uid|import)$' })
     $open = @()
     foreach ($f in $all) {
-        if ($f.StartsWith('src/Tour/') -or (Test-Patterns $map.nothing $f) -or @(Get-Rules $f).Count) { continue }
-        if (-not @(@($map.full) + @($map.manual) | Where-Object { Test-Patterns $_.files $f }).Count) { $open += $f }
+        if ($f.StartsWith('src/Tour/') -or $nothing.IsMatch($f) -or @(Get-Rules $f).Count) { continue }
+        if (-not @($fullRules + $manualRules | Where-Object { $_.Regex.IsMatch($f) }).Count) { $open += $f }
     }
     $dead = @()
     $names = @($all | Where-Object { -not $_.StartsWith('src/Tour/') -and $_.StartsWith('src/') } | ForEach-Object { $_.Substring($_.LastIndexOf('/') + 1) })
@@ -395,11 +425,12 @@ if (-not $WorkTree -and -not $Head) {
 }
 
 # Steps: members of src/Tour and the Tour*/Mp* methods of Main.cs, and which keys reach them.
-$stepMembers = New-Object 'System.Collections.Generic.List[AtMember]'
+$stepMembers = New-Object 'System.Collections.Generic.List[AtMember]'; $membersOf = @{ }
 foreach ($f in [IO.Directory]::GetFiles((Join-Path $Root 'src\Tour'), '*.cs')) {
     $n = [IO.Path]::GetFileName($f)
     if ($n -match '^(Bench|IconSheet|ModelSheet|SkinSheet|ReadmePictures)') { continue }
-    $stepMembers.AddRange([AffectedScan]::Members("src/Tour/$n", [IO.File]::ReadAllText($f)))
+    $membersOf["src/Tour/$n"] = [AffectedScan]::Members("src/Tour/$n", [IO.File]::ReadAllText($f))
+    $stepMembers.AddRange($membersOf["src/Tour/$n"])
 }
 $mainMembers = [AffectedScan]::Members('src/Main/Main.cs', $mainText)
 foreach ($m in $mainMembers) { if ($m.Name -cmatch '^(Tour|Mp)[A-Z]' -and $m.Name -notin 'TourSteps', 'TourOnly', 'MpTest', 'MpRuns') { $stepMembers.Add($m) } }
@@ -415,9 +446,9 @@ $full = New-Object System.Collections.Generic.List[string]
 foreach ($path in ($paths | Sort-Object -Unique)) {
     $keys = New-Set; $why = New-Object System.Collections.Generic.List[string]; $fullWhy = ''; $hint = ''; $state = ''
     $change = $changes[$path]; $isCs = $path.EndsWith('.cs')
-    foreach ($h in $map.manual) { if ($path -notmatch '\.(uid|import)$' -and (Test-Patterns $h.files $path)) { $hint = $h.hint } }
-    if (Test-Patterns $map.nothing $path) { $rows.Add([pscustomobject]@{ File = $path; Keys = @(); Why = 'kein Test'; Core = $false; State = 'nichts'; Hint = $hint }); continue }
-    $core = Test-Patterns $map.core $path
+    if (-not $path.EndsWith('.uid') -and -not $path.EndsWith('.import')) { foreach ($h in $manualRules) { if ($h.Regex.IsMatch($path)) { $hint = $h.Hint } } }
+    if ($nothing.IsMatch($path)) { $rows.Add([pscustomobject]@{ File = $path; Keys = @(); Why = 'kein Test'; Core = $false; State = 'nichts'; Hint = $hint }); continue }
+    $core = $coreFiles.IsMatch($path)
     if ($isCs -and $change) {
         $change = [AffectedScan]::CodeOnly($change)
         if ($change.Lines.Count -eq 0) { $rows.Add([pscustomobject]@{ File = $path; Keys = @(); Why = 'nur Kommentare'; Core = $false; State = 'nichts'; Hint = '' }); continue }
@@ -441,9 +472,8 @@ foreach ($path in ($paths | Sort-Object -Unique)) {
         if ($frame) { $fullWhy = 'Rahmen des Mehrspieler-Tests (mp_test.ps1)' }
     }
     elseif ($path.StartsWith('src/Tour/') -and -not $hint) {
-        $own = @($stepMembers | Where-Object { $_.File -eq $path })
-        $touched = @(if ($change) { [AffectedScan]::Touched([Collections.Generic.List[AtMember]]$own, $change) })
-        $names = @($touched | ForEach-Object { $_.Name } | Where-Object { $_ } | Select-Object -Unique)
+        $own = @(if ($membersOf.ContainsKey($path)) { $membersOf[$path] })
+        $names = @(if ($change -and $own.Count) { [AffectedScan]::Names([AffectedScan]::Touched($membersOf[$path], $change)) })
         $many = @()
         foreach ($n in $names) {
             if (-not $owners.ContainsKey($n)) { continue }
@@ -471,11 +501,7 @@ foreach ($path in ($paths | Sort-Object -Unique)) {
                 if (-not $declared) { $declared = [AffectedScan]::Declared(@('Core', 'Game', 'Main', 'Net', 'UI', 'World' | ForEach-Object { [IO.Directory]::GetFiles((Join-Path $Root "src\$_"), '*.cs', 'AllDirectories') } | ForEach-Object { $_ })) }
                 $members = if ($path -eq 'src/Main/Main.cs') { $mainMembers } else { [AffectedScan]::Members($path, [IO.File]::ReadAllText($file)) }
                 $touched = [AffectedScan]::Touched($members, $change)
-                foreach ($n in @($touched | ForEach-Object { $_.Name } | Select-Object -Unique)) {
-                    if ($n.Length -lt 4 -or -not $mentions.ContainsKey($n)) { continue }
-                    $c = 0; if ($declared.TryGetValue($n, [ref]$c) -and $c -gt 2) { continue }
-                    if ($mentions[$n].Count -le $MaxNameKeys) { $keys.UnionWith($mentions[$n]); $nameHits += $n }
-                }
+                $nameHits = @([AffectedScan]::Hits([AffectedScan]::Names($touched), $mentions, $declared, $MaxNameKeys, $keys))
             }
         }
         elseif ($path -match '^data/[^/]+\.json$' -and $change) {
@@ -504,9 +530,9 @@ foreach ($path in ($paths | Sort-Object -Unique)) {
                 if (-not $hit) { $frame = $true }
             }
             if ($keys.Count) { $why.Add('Schrittliste') }
-            if ($frame) { $fullWhy = @($map.full | Where-Object { Test-Patterns $_.files $path })[0].why }
+            if ($frame) { $fullWhy = @($fullRules | Where-Object { $_.Regex.IsMatch($path) })[0].Why }
         }
-        else { foreach ($f in $map.full) { if (Test-Patterns $f.files $path) { $fullWhy = $f.why } } }
+        else { foreach ($f in $fullRules) { if ($f.Regex.IsMatch($path)) { $fullWhy = $f.Why } } }
         if ($nameHits.Count) { $why.Add('Namen in Schritten: ' + ((@($nameHits | Select-Object -First 4)) -join ', ') + $(if ($nameHits.Count -gt 4) { ' ...' })) }
     }
 
