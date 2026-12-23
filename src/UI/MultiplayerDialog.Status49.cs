@@ -52,6 +52,8 @@ public partial class MultiplayerDialog
         _answers.Clear();
         _lan.Clear();
         ShowLan();
+        for (int i = 0; i < _rows.Count; i++) ShowRowState(i);
+        if (_selected >= 0) ShowState();
         AskServers();
     }
 
@@ -124,6 +126,7 @@ public partial class MultiplayerDialog
         if (st == null)
         {
             Set(_dState, a == null ? "wird gefragt …" : "nicht erreichbar", a == null ? null : UiTheme.Warning);
+            Set(_dAccess, "–");
             Set(_dWorld, s.LastWorld ?? "–");
             Set(_dPlayers, s.LastPlayers is int p ? $"{p} beim letzten Besuch" : "–");
             Set(_dVersion, s.LastVersion == null ? "unbekannt" : $"{s.LastVersion} beim letzten Besuch");
@@ -131,10 +134,15 @@ public partial class MultiplayerDialog
             return;
         }
         var fit = FitOf(st);
-        string access = st.Password ? " · mit Passwort" : "";
-        if (st.Access == ServerAccess.Ask) access += " · der Host lässt Neue herein";
-        else if (st.Access == ServerAccess.List) access += " · nur zugelassene Spieler";
-        Set(_dState, $"online · {a.Value.PingMs} ms{access}", UiTheme.Positive);
+        Set(_dState, $"online · {a.Value.PingMs} ms", UiTheme.Positive);
+        Set(_dAccess, (st.Access, st.Password) switch
+        {
+            (ServerAccess.Ask, true) => "Passwort, Host bestätigt",
+            (ServerAccess.Ask, false) => "Host bestätigt",
+            (ServerAccess.List, _) => "nur Zugelassene",
+            (_, true) => "mit Passwort",
+            _ => "offen",
+        });
         Set(_dWorld, st.World);
         Set(_dPlayers, PlayersText(st), st.Players >= st.MaxPlayers ? UiTheme.Warning : null);
         Set(_dVersion, fit.Kind switch

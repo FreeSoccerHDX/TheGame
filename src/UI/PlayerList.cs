@@ -77,7 +77,7 @@ public partial class PlayerList : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
-        _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(420, 0) };
+        _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(540, 0) };
         _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.88f), 8, new Color(1, 1, 1, 0.08f), 1, 14, 12), 12, 0.35f));
         _panel.SetAnchorsPreset(LayoutPreset.CenterTop);
         _panel.GrowHorizontal = GrowDirection.Both;

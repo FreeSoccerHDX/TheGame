@@ -54,7 +54,7 @@ public partial class MultiplayerDialog : Control
     readonly LineEdit _dAddress;
     readonly Button _dSave;
     readonly Label _dError;
-    readonly Label _dState, _dLast, _dWorld, _dPlayers, _dVersion;
+    readonly Label _dState, _dAccess, _dLast, _dWorld, _dPlayers, _dVersion;
     readonly Button _join;
     readonly Button _remove;
 
@@ -178,6 +178,7 @@ public partial class MultiplayerDialog : Control
         grid.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         flow.AddChild(grid);
         _dState = MenuBrowser.Info(grid, "Jetzt"); // 0.49 (MultiplayerDialog.Status49.cs)
+        _dAccess = MenuBrowser.Info(grid, "Beitritt");
         _dLast = MenuBrowser.Info(grid, "Zuletzt verbunden");
         _dWorld = MenuBrowser.Info(grid, "Welt");
         _dPlayers = MenuBrowser.Info(grid, "Spieler");
@@ -316,6 +317,7 @@ public partial class MultiplayerDialog : Control
         _directAddress.Text = s.LastJoinAddress ?? "";
         _directPending = false;
         CloseOverlays();
+        _selected = -1; // 0.49: the list may have become shorter since
         SetBusy(false);
         HideError();
         Rebuild(s.LastServer >= 0 ? s.LastServer : 0);
