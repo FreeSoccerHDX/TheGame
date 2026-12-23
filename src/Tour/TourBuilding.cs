@@ -95,14 +95,14 @@ public partial class Main
             await Frames(2);
             menu.PointerOverride = CellScreen(fireDef, cx, cz, 0);
             await Frames(3);
-            bool red = _world.Buildings.GhostVisible && !_world.Buildings.GhostOkShown && menu.Problem == BuildRules.TextNoRoom;
+            bool red = _world.Buildings.GhostVisible && !_world.Buildings.GhostOkShown && SiteRules.IsObstacle(menu.Problem);
             int count0 = _session.Buildings.All.Count;
             Click(menu.PointerOverride.Value);
             await Frames(2);
             notices.Clear();
             _session.Actions.Send(new PlaceBuildingCommand(fireDef.Id, cx, cz, 0));
             await Frames(2);
-            bool refused = _session.Buildings.All.Count == count0 && notices.Contains(BuildRules.TextNoRoom);
+            bool refused = _session.Buildings.All.Count == count0 && notices.Any(SiteRules.IsObstacle);
             await Shot(dir, "build_blocked");
             // Water: the nearest water point is refused too.
             var water = FindWater(p.WorldX, p.WorldZ, 60);
@@ -333,7 +333,7 @@ public partial class Main
                 await WaitFor(() => !InGame || notices.Count > 0, 4);
                 await Wait(0.3);
                 blockedReason = notices.FirstOrDefault() ?? "no notice";
-                blockedOk = notices.Contains(BuildRules.TextNoRoom) && _session.Buildings.All.Count == count && SameCounts(invBefore, ItemCounts(inv));
+                blockedOk = notices.Any(SiteRules.IsObstacle) && _session.Buildings.All.Count == count && SameCounts(invBefore, ItemCounts(inv));
             }
         }
         finally

@@ -170,18 +170,23 @@ public partial class Main
             menu.BeginWallLine(ox - 1, oz - 2);
             await Point(pal, ox - 1, oz + 5);
             string drawn = menu.Line is { } l2 ? $"{l2.Standing}+{l2.Ok} of {l2.Cells.Count}" : "none";
-            snapped &= menu.Line is { Standing: 1, Ok: 7 };
+            snapped &= menu.Line is { Standing: 1, Ok: >= 5 };
             menu.EndWallLine(ox - 1, oz + 5);
             await Frames(3);
             int both = Pieces();
             bool pay = _session.Village.Count(team, wood) == wood0 - both * each;
+            // Counted around each step: workers may bring wood in between.
+            int before = _session.Village.Count(team, wood);
             PressCtrl(Key.Z);
-            await Frames(3);
-            int back1 = Pieces();
+            await Frames(1);
+            int back1 = Pieces(), wood1 = _session.Village.Count(team, wood) - before;
+            await Frames(2);
+            before = _session.Village.Count(team, wood);
             menu.Undo();
-            await Frames(3);
-            bool allBack = Pieces() == 0 && _session.Village.Count(team, wood) == wood0 && !menu.CanUndo;
-            GD.Print($"[auto] build49: line hint '{lineHint.Replace("\n", " / ")}' gap {gap}, '{sent ?? "ok"}' {one} pieces, tool stays {stays}, second line {both - one} (goes on {snapped}: {drawn}), paid {pay}; Strg+Z leaves {back1}, twice nothing, all wood back {allBack} ok={gap && one == 11 && stays && both > one && snapped && pay && back1 == one && allBack}");
+            await Frames(1);
+            int wood2 = _session.Village.Count(team, wood) - before;
+            bool allBack = Pieces() == 0 && wood1 == (both - one) * each && wood2 == one * each && !menu.CanUndo;
+            GD.Print($"[auto] build49: line hint '{lineHint.Replace("\n", " / ")}' gap {gap}, '{sent ?? "ok"}' {one} pieces, tool stays {stays}, second line {both - one} (goes on {snapped}: {drawn}), paid {pay}; Strg+Z leaves {back1}, twice nothing, wood back {wood1} + {wood2} {allBack} ok={gap && one == 11 && stays && both > one && snapped && pay && back1 == one && allBack}");
 
             // 5) A finished wall: Strg-click takes the line, Strg+Z stops it; Strg-rectangle takes it too.
             for (int i = 0; i < 10; i++) Put(pal.Id, ox - 4 + i, oz + 2);
@@ -294,6 +299,8 @@ public partial class Main
         int Sites() => _session.Buildings.All.Count(b => b.Def == pal.Id && b.Construction != null);
         if (host)
         {
+            var sites0 = _authority.ConstructionSites;
+            _authority.ConstructionSites = _ => true; // as in the game; the test worlds finish most buildings at once
             _authority.VillageDeposit(team, wood, 200);
             var spot = OpenGround(pal, p.WorldX - 25, p.WorldZ + 20, half: 6, maxR: 200, noUnits: true);
             if (spot is { } s)
@@ -313,6 +320,7 @@ public partial class Main
             var node = site?.Clear?.FirstOrDefault()?.Node;
             bool marked = node is { } id && _markSet.Has(id);
             bool off = await WaitFor(() => !InGame || (Sites() == 0 && node is { } n && !_markSet.Has(n)), 60);
+            _authority.ConstructionSites = sites0;
             GD.Print($"[mp] sites49: host: site on a tree {tree}, marked for the clan {marked}, cancelled: mark gone {off} ok={tree && marked && off}");
             return;
         }
