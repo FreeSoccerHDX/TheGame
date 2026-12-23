@@ -189,7 +189,7 @@ public partial class WikiWindow : Control, INeedsMouse
         page.AddChild(_caption);
         _text = MakeRich(16).Raw(); // 0.49: translated in Show, before the links are set
         page.AddChild(_text);
-        _see = MakeRich(14);
+        _see = MakeRich(14).Raw(); // 0.49: ShowEntry translates it itself
         page.AddChild(_see);
     }
 
@@ -286,8 +286,8 @@ public partial class WikiWindow : Control, INeedsMouse
         _caption.Text = KeyText.Resolve(_caption.Text);
         ShownLinks = links;
         var see = e.See.Where(s => s != e.Id && WikiDatabase.Get(s) != null).Distinct().ToList();
-        _see.Text = see.Count == 0 ? "" : "[color=#a1b5c4]Siehe auch:[/color] " + string.Join(" · ",
-            see.Select(s => $"[url={WikiRules.LinkPrefix}{s}][color=#8fd0ee]{WikiDatabase.Get(s).Title.Replace("[", "[lb]")}[/color][/url]"));
+        _see.Text = see.Count == 0 ? "" : $"[color=#a1b5c4]{L.T("Siehe auch:")}[/color] " + string.Join(" · ",
+            see.Select(s => $"[url={WikiRules.LinkPrefix}{s}][color=#8fd0ee]{L.T(WikiDatabase.Get(s).Title).Replace("[", "[lb]")}[/color][/url]"));
         _see.Visible = see.Count > 0;
         _back.Disabled = _history.Count == 0;
         _scroll.ScrollVertical = 0;
@@ -338,6 +338,8 @@ public partial class WikiWindow : Control, INeedsMouse
     Texture2D ImageOf(string file)
     {
         if (string.IsNullOrWhiteSpace(file)) return null;
+        if (L.Translated && file.EndsWith(".png", StringComparison.Ordinal) && !file.EndsWith(".en.png", StringComparison.Ordinal)
+            && ImageOf(file[..^4] + ".en.png") is { } english) return english; // 0.49: a picture with words has an English twin
         if (_images.TryGetValue(file, out var t) && IsInstanceValid(t)) return t;
         string path = ImageFolder + file;
         t = ResourceLoader.Exists(path) ? ResourceLoader.Load<Texture2D>(path) : null;
@@ -364,6 +366,7 @@ public partial class WikiWindow : Control, INeedsMouse
             foreach (var c in WikiDatabase.Categories)
             {
                 var entries = WikiDatabase.InCategory(c.Id).ToList();
+                if (L.Translated) entries = entries.OrderBy(e => e.Source == null ? 0 : 1).ThenBy(e => e.Source == null ? "" : L.T(e.Title), StringComparer.CurrentCulture).ToList(); // 0.49
                 if (entries.Count == 0) continue;
                 var cat = _tree.CreateItem(root);
                 cat.SetText(0, c.Name);

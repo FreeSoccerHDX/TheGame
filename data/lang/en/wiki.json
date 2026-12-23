@@ -714,6 +714,6 @@
     "Zum vorigen Eintrag": "To the previous entry",
     "Schließen (Esc oder {key:toggle_help})": "Close (Esc or {key:toggle_help})",
     "Suchen …": "Search …",
-    "[color=#a1b5c4]Siehe auch:[/color] {0}": "[color=#a1b5c4]See also:[/color] {0}"
+    "Siehe auch": "See also"
   }
 }

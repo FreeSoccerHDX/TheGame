@@ -298,6 +298,7 @@ public static class WikiRules
     {
         if (string.IsNullOrEmpty(text)) return "";
         // Find links on the plain text (no overlap, first mention per entry).
+        bool ignoreCase = L.Translated; // 0.49: English writes "sawmill" within a sentence
         var marks = new List<(int Start, int Length, string Id)>();
         var used = new HashSet<string>(StringComparer.Ordinal) { selfId ?? "" };
         var taken = new bool[text.Length];
@@ -307,7 +308,7 @@ public static class WikiRules
             int from = 0;
             while (from <= text.Length - term.Length)
             {
-                int at = text.IndexOf(term, from, StringComparison.Ordinal);
+                int at = text.IndexOf(term, from, ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
                 if (at < 0) break;
                 int end = at + term.Length;
                 bool word = (at == 0 || !IsWordChar(text[at - 1])) && (end >= text.Length || !IsWordChar(text[end]));

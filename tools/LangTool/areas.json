@@ -100,5 +100,5 @@
     "^\\[/?\\w+(=[^\\]]*)?\\]$",
     "\\b(the|file is empty|does not read|unreadable|skipped|invalid|unknown|failed|defined|using|must|already|ignored|loaded|without|has no|is not|is no|not found|out of|expected)\\b" // English warnings for the log
   ],
-  "openAllowed": 6000
+  "openAllowed": 0
 }
