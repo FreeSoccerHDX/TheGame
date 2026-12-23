@@ -220,7 +220,7 @@ public static class AiRelationRules
 
     // ---------------------------------------------------------------- texts
 
-    public const string TextNoTrade = "Das Dorf traut euch nicht – erst die Beziehung verbessern";
+    public const string TextNoTrade = "Das Dorf traut dir nicht – verbessere erst die Beziehung";
     public const string TextTooFar = "Zum Handeln musst du beim Dorf stehen";
     public const string TextNoOffer = "Dieses Angebot gibt es nicht mehr";
     public const string TextAiStockGone = "Das Dorf hat das nicht mehr";

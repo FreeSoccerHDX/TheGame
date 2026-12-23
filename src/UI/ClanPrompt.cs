@@ -11,7 +11,7 @@ namespace Gnomeworks.UI;
 /// <summary>
 /// 0.30 clans: a small box at the top of the screen when something needs an answer — an invitation for the local
 /// player ("Einladung in den Clan „X“": Annehmen / Hier bleiben / Ablehnen) or a join request to the own clan
-/// ("Y möchte eurem Clan beitreten": Aufnehmen / Ablehnen). "Später" hides it until something new comes in; the
+/// ("Y möchte deinem Clan beitreten": Aufnehmen / Ablehnen). "Später" hides it until something new comes in; the
 /// clan window (P) still lists everything. Created by Main.BindDiplomacy as child "ClanPrompt" of the HUD.
 /// </summary>
 public partial class ClanPrompt : Control, INeedsMouse
@@ -102,7 +102,7 @@ public partial class ClanPrompt : Control, INeedsMouse
         var own = _teams.ClanOf(mine); // 0.49: the host's village too
         if (own != null && TeamRules.CanControl(_teams, LocalPlayerId, mine, mine, ClanRight.Manage))
             foreach (string q in own.Requests)
-                list.Add(($"request:{q}", own == _teams.Home ? $"{NameOfPlayer(q)} möchte Mitglied im Dorf werden" : $"{NameOfPlayer(q)} möchte eurem Clan beitreten",
+                list.Add(($"request:{q}", own == _teams.Home ? $"{NameOfPlayer(q)} möchte Mitglied im Dorf werden" : $"{NameOfPlayer(q)} möchte deinem Clan beitreten",
                     new List<(string, GameCommand)>
                     {
                         ("Aufnehmen", new DiplomacyCommand("accept-request", Target: q)),

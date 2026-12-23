@@ -194,7 +194,7 @@ public static class UpgradeSupplyRules
 
     /// <summary>"7 Eisenbarren, 10 Stein" of what is still missing on site (empty = nothing).</summary>
     public static string MissingText(Building b) => b?.UpgradeMissing == null ? ""
-        : string.Join(", ", b.UpgradeMissing.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Value} {VillageRules.NameOf(kv.Key)}"));
+        : string.Join(", ", b.UpgradeMissing.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{VillageRules.Amount(kv.Key, kv.Value)}"));
 
     /// <summary>Removes zero entries; null when empty.</summary>
     public static Dictionary<string, int> Clean(Dictionary<string, int> d)

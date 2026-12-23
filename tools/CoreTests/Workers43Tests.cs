@@ -216,7 +216,7 @@ public static class Workers43Tests
 
     static void PorterText()
     {
-        Assert.Equal("Träger 6/8, ausgelastet 67 % · automatisch nach Vorrang", TransportRules.PortersText(6, 4, 8, true), "automatic");
+        Assert.Equal("Träger 6/8, ausgelastet 67 % · automatisch nach Priorität", TransportRules.PortersText(6, 4, 8, true), "automatic");
         Assert.Equal("Träger 0/3 · fest eingestellt", TransportRules.PortersText(0, 0, 3, false), "fixed, none yet");
         Assert.Equal(75, TransportRules.Load(8, 6), "share in percent");
         Assert.Equal(100, TransportRules.Load(2, 5), "never above 100");

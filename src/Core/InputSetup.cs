@@ -87,7 +87,7 @@ public static class InputSetup
         // 0.42 signals to the own clan (PingOverlay.cs). Players asked for G, but G is "troop_hold" (Stellung halten): Q instead.
         new("ping", "Signal (tippen: an der Maus, halten: Auswahlrad)", GroupMultiplayer, new[] { "key:Q" }),
         // 0.30 military: commands for selected soldiers (UnitControlTroops.cs); Strg+1–9 / 1–9 groups are fixed.
-        new("troop_patrol", "Truppen: Patrouille (Linksklick: Wegpunkte, Rechtsklick oder Enter: fertig)", GroupTroops, new[] { "key:T" }),
+        new("troop_patrol", "Truppen: Patrouille (Linksklick: Wegpunkte, Rechtsklick oder Eingabe: fertig)", GroupTroops, new[] { "key:T" }),
         new("troop_hold", "Truppen: Stellung halten an / aus", GroupTroops, new[] { "key:G" }),
         new("troop_stance", "Truppen: Haltung wechseln", GroupTroops, new[] { "key:V" }),
         // 0.45 orders of the hero to the soldiers near him (HeroBar.cs; data/skills.json "leader").

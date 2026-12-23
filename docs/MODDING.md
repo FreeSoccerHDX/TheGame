@@ -175,6 +175,9 @@ Verweise auf unbekannte Ids sind Warnungen mit Datei und Zeile. Ids mit `village
 `village.food`) sind immer bekannt. Eine Mod mit Warnungen bleibt aktiv, der Mod-Manager zeigt „aktiv · 2 Warnungen“. Ein Gebäude,
 dessen Kosten einen unbekannten Gegenstand nennen, wird ausgelassen.
 
+**Mehrzahl.** Gegenstände haben neben `name` („Steinaxt“) ein Feld `plural` („Steinäxte“); ist der Name selbst schon eine Mehrzahl
+(„Bretter“), nennt `one` das einzelne Stück („Brett“). Ohne diese Felder steht bei jeder Anzahl der Name.
+
 ### Der Mod-Manager
 
 Hauptmenü → **Mods** (oder „Neue Welt“ → **Mods wählen …**) zeigt alle installierten Mods mit Version, Herkunft und Zustand (**aktiv**,
@@ -223,10 +226,10 @@ erforschten Forschungen und erreichten Zeitaltern. Schlüssel des Spiels:
 | Schlüssel | Einheit | Wirkung |
 |---|---|---|
 | `worker.carry` | + Gegenstände | Tragekraft der Arbeiter (Grundwert 10) |
-| `worker.gatherSpeed` | + % | Sammelgeschwindigkeit der Arbeiter |
+| `worker.gatherSpeed` | + % | Sammeltempo der Arbeiter |
 | `worker.gatherSpeed.tree`, `worker.gatherSpeed.rock` | + % | zusätzlich nur beim Holzfällen bzw. Steinabbau |
-| `worker.moveSpeed` | + % | Laufgeschwindigkeit der Arbeiter |
-| `build.speed` | + % | Baugeschwindigkeit auf Baustellen (Arbeiter und Held) |
+| `worker.moveSpeed` | + % | Lauftempo der Arbeiter |
+| `build.speed` | + % | Bautempo auf Baustellen (Arbeiter und Held) |
 | `storage.capacity` | + % | Lagerkapazität aller Lager (Dorfzentrum und jedes Lager, je Rohstoff und Nahrung) |
 | `storage.levels` | + Stufen | Schaltet Ausbaustufen „Lagerplatz“ frei (jedes Lager einzeln, +50 % je Stufe, höchstens 4); die Lagerforschungen des Grundspiels geben je +1 |
 | `research.speed` | + % | Forschungs- und Aufstiegsgeschwindigkeit |

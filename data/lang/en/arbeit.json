@@ -1,5 +1,6 @@
 {
   "data/techs.json": {
+    "Armbrüste": "",
     "Tragekörbe": "",
     "Geflochtene Körbe: Arbeiter tragen mehr auf einmal zum Lager.": "",
     "Scharfe Klingen": "",
@@ -28,7 +29,7 @@
     "Waffenübung": "",
     "Tägliches Üben mit Speer und Axt: der Held trifft härter.": "",
     "Waffenhandwerk": "",
-    "Schmiedekunst für den Helden: schaltet die Waffenwerkbank frei (Bau-Tab Spieler). Dort entstehen Schwert, Speer, Bogen und Pfeile.": "",
+    "Schmiedekunst für den Helden: schaltet die Waffenwerkbank frei (Baumenü, Reiter „Spieler“). Dort entstehen Schwert, Speer, Bogen und Pfeile.": "",
     "Exerzieren": "",
     "Tägliches Exerzieren auf dem Hof der Kaserne: Krieger, Speerträger und Bogenschützen treffen härter.": "",
     "Lederpanzer": "",
@@ -61,7 +62,6 @@
     "Holzkohle und heiße Öfen: Grundlage der Eisenzeit. Arbeiter betreiben Köhlerei (Holz → Holzkohle) und Schmelze (Eisenerz → Eisenbarren). Stein wird schneller gebrochen, Betriebe arbeiten schneller.": "",
     "Mühlenbau": "",
     "Bessere Zahnräder und Lager aus Hartholz: Mühle, Säge und Ofen arbeiten schneller.": "",
-    "Armbrüste": "",
     "Der Schießstand bildet Armbrustschützen aus, der Waffenschmied fertigt Armbrüste. Auch die Schützen auf den Türmen treffen härter.": "",
     "Steinsockel": "",
     "Gemauerte Sockel unter Palisaden, Steinmauern, Toren und Türmen: sie halten noch mehr aus.": "",
@@ -93,7 +93,7 @@
     "Turbinen und Leuchtspulen machen aus Dampf viel mehr Strom. Schaltet das Kraftwerk frei (250 kW, so viel wie fünf Dampfmaschinen).": "",
     "Gewächshausbau": "",
     "Glas, Messing und warmes Licht: Schaltet das Gewächshaus frei. Es gibt zu jeder Jahreszeit Äpfel.": "",
-    "Die klügsten Gnome zeichnen den Bauplan eures Wunders. Schaltet die Weltenuhr frei, das größte Bauwerk eures Clans.": "",
+    "Die klügsten Gnome zeichnen den Bauplan deines Wunders. Schaltet die Weltenuhr frei, das größte Bauwerk deines Clans.": "",
     "Stahlwerkzeug": "",
     "Gehärtete Klingen: Werkzeuge halten länger und Arbeiter sammeln schneller. Der Werkzeugmacher und der Held an der Werkbank machen Äxte, Spitzhacken und Harken aus Stahl.": "",
     "Ballistik": "",
@@ -108,11 +108,11 @@
     "Arbeiter: Wiederholen": "",
     "Arbeiter wiederholen deinen Befehl in der Umgebung: nächster Baum, nächste Baustelle, dasselbe Feld. Gilt für alle Arbeiter des Dorfes.": "",
     "Arbeiter: Dorf koordiniert": "",
-    "Untätige Arbeiter holen sich selbst Arbeit nach deinem Vorrang (Dorfzentrum, Reiter „Arbeit“); Träger laufen, wenn ein Ausgang voll oder Material verbraucht ist. Gilt für alle Arbeiter des Dorfes.": "",
+    "Untätige Arbeiter holen sich selbst Arbeit nach deiner Priorität (Dorfzentrum, Reiter „Arbeit“); Träger laufen, wenn ein Ausgang voll oder Material verbraucht ist. Gilt für alle Arbeiter des Dorfes.": "",
     "Arbeiter: Selbstständig": "",
     "Arbeiter denken voraus: Träger laufen schon bei 75 % vollem Ausgang und 25 % Material, abgenutztes Werkzeug wird rechtzeitig getauscht. Gilt für alle Arbeiter des Dorfes.": "",
     "Arbeiter: Programmierbar": "",
-    "Arbeiter befolgen deine Wenn-dann-Regeln (Dorfzentrum, Reiter „Arbeit“): Vorrang, Mindest- und Höchstzahl, Trupps, Pausen und Alarm. Gilt für alle Arbeiter des Dorfes.": "",
+    "Arbeiter befolgen deine Wenn-dann-Regeln (Dorfzentrum, Reiter „Arbeit“): Priorität, Mindest- und Höchstzahl, Trupps, Pausen und Alarm. Gilt für alle Arbeiter des Dorfes.": "",
     "Arbeiter: Vernetzt": "",
     "Ein Funkgerät in jeder Mütze: Jeden Auftrag im Dorf übernimmt der freie Arbeiter mit dem kürzesten Weg, auch vom anderen Ende des Dorfes. Gilt für alle Arbeiter des Dorfes.": "",
     "Transportdrohnen": "",
@@ -378,7 +378,7 @@
     "Ferne Gebäude öffnen per Linksklick, auch in der freien Kamera: Forschung, Arbeit und Ausbau; Lager nur ansehen": "",
     "Dorfzentrum: „Lager-Verlauf“ zeigt jede Ware über 5, 10 oder 60 Minuten": "",
     "Dorfzentrum: Reiter „Ausbauten“ – viele Gebäude auf einmal ausbauen": "",
-    "Arbeiter-Intelligenz {0} für alle Arbeiter des Dorfes": ""
+    "Arbeiter-{0} für alle Arbeiter des Dorfes": ""
   },
   "src/Game/Sawmill.cs": {
     "Sägt Bretter": "",
@@ -432,16 +432,16 @@
     "Unbekanntes Zeitalter": "",
     "Dieses Zeitalter ist bereits erreicht": "",
     "Der Aufstieg läuft bereits": "",
-    "Nicht nötig: Die Arbeiter haben diese Stufe schon": "",
+    "Nicht nötig: Dein Dorf hat diese Arbeiter-Stufe schon": "",
     "{0} Tragekraft der Arbeiter": "",
-    "{0} % Sammelgeschwindigkeit": "",
+    "{0} % Sammeltempo": "",
     "{0} % Holzfällen": "",
     "{0} % Steinabbau": "",
-    "{0} % Laufgeschwindigkeit der Arbeiter": "",
-    "{0} % Baugeschwindigkeit": "",
+    "{0} % Lauftempo der Arbeiter": "",
+    "{0} % Bautempo": "",
     "{0} % Lagerkapazität (Dorfzentrum und alle Lager)": "",
     "Schaltet eine Ausbaustufe „Lagerplatz“ frei (jedes Lager einzeln ausbauen, +{0} % Platz)": "",
-    "{0} % Forschungsgeschwindigkeit": "",
+    "{0} % Forschungstempo": "",
     "{0} % Ausbildungstempo neuer Arbeiter": "",
     "{0} % Arbeitstempo von Mühle, Säge und Ofen": "",
     "{0} % Getreide je Ernte": "",
@@ -469,7 +469,7 @@
     "„{0}“ wird nur im Gebäude „{1}“ erforscht": "",
     "Lager {0} + Held {1}": "",
     "Lager {0}": "",
-    "{0} {1} – {2} (fehlen {3})": "",
+    "{0} – {1} (fehlen {2})": "",
     "{0}: kein Limit": "",
     "Lagerkapazität aller Lager (Dorfzentrum und jedes Lager):\n{0}\n{1}": "",
     "je Rohstoff": "",
@@ -540,7 +540,7 @@
     "Du trinkst am Brunnen …": "",
     "Getrunken wird am Brunnen: Rechtsklick auf den Brunnen": "",
     "Am Brunnen schöpfen nur Arbeiter – Rechtsklick auf den Brunnen zum Trinken": "",
-    "{0} {1} ({2} Nahrung pro Stück)": "",
+    "{0} ({1} Nahrung pro Stück)": "",
     "{0} Nahrung als Rest": "",
     "keine Lebensmittel": ""
   },
@@ -582,7 +582,7 @@
     "Der Förster hat keine Setzlinge.\nTräger bringen sie aus dem Lager, sobald dort welche liegen.\nGefällte Bäume lassen Setzlinge fallen; du kannst auch selbst welche hineinlegen.": "",
     "Der Arbeitsbereich liegt in der Wüste.\nVerschiebe ihn oder baue den Förster in einer anderen Region.": "",
     "Im Arbeitsbereich ist kein freier Boden für einen Setzling.\nVerschiebe den Arbeitsbereich oder fälle Bäume darin.": "",
-    "Das Lager hat keinen Platz für das, was er bringen würde.\nBaue ein Lagerhaus oder verbrauche Vorräte.": "",
+    "Das Lager hat keinen Platz für das, was er bringen würde.\nBaue ein weiteres Lager oder verbrauche Vorräte.": "",
     "Das Boot der Fischerhütte wird noch gebaut oder ist unterwegs.\nSobald es am Steg liegt, fährt er hinaus.": "",
     "Wasser, Mauern oder steile Hänge trennen ihn von den Bäumen.\nVerschiebe den Arbeitsbereich oder baue einen Weg.": "",
     "Im Winter wächst auf dem Feld nichts.\nIm Frühling geht es weiter.": "",
@@ -607,7 +607,7 @@
     "Auf dieser Arbeiter-Stufe sucht er sich keine Arbeit selbst.\nGib ihm einen Befehl (Rechtsklick) oder erforsche „Arbeiter: Dorf koordiniert“ im Dorfzentrum.": "",
     "Du hast ihn mit „Rausholen“ aus einem Gebäude geholt.\nGib ihm einen Befehl (Rechtsklick); nach einer Minute sucht er wieder selbst Arbeit.": "",
     "Zu Fuß führt kein Weg dorthin.\nBaue einen Steg übers Wasser oder eine Rampe an der Felswand.": "",
-    "Kein Lager ist zu Fuß erreichbar.\nBaue ein Lagerhaus in der Nähe.": "",
+    "Kein Lager ist zu Fuß erreichbar.\nBaue ein Lager in der Nähe.": "",
     "Im Lager und in den Gebäuden liegt nichts zu essen.\nEr hilft nur noch bei Arbeit, die Nahrung bringt: Felder, Sammler, Jäger, Fischer und ihre Waren.\nBaue so ein Gebäude oder lege selbst Essen ins Lager.": "",
     "Bei Unwetter arbeitet niemand auf dem Feld.": "",
     "Wasser, Mauern oder steile Hänge versperren ihm den Weg.\nBaue einen Steg, eine Rampe oder ein Tor; nach einer Weile versucht er es wieder.": "",
@@ -722,6 +722,7 @@
   },
   "src/Net/GameAuthority.ForestSpots.cs": {
     "{0} · {1} auf Lager": "",
+    "{0} Setzling wächst · {1} auf Lager · {2}": "",
     "{0} Setzlinge wachsen · {1} auf Lager · {2}": ""
   },
   "src/Net/GameAuthority.Herds.cs": {
@@ -742,7 +743,7 @@
   },
   "src/Net/GameAuthority.Stations.cs": {
     "Das ist kein Lager": "",
-    "Kiste voll": ""
+    "Hier ist kein Platz mehr": ""
   },
   "src/Net/GameAuthority.Tech.cs": {
     "Dem Dorf fehlen Rohstoffe": ""
@@ -751,21 +752,20 @@
     "Das Lager ist voll: {0}": "",
     "Eingelagert: {0} – Lager voll: {1}": "",
     "Eingelagert: {0}": "",
-    "Eingelagert: {0} {1} – Lager voll: {2}": "",
-    "Eingelagert: {0} {1}": "",
     "{0}: {1} ist jetzt Stufe {2}": "",
     "{0} ist jetzt Stufe {1}": "",
     "{0} ist repariert": "",
     "{0} ist fertig": ""
   },
   "src/Net/GameAuthority.WorkerFood.cs": {
-    "Dem Arbeiter gegeben: {0} {1}": "",
-    "Vom Arbeiter genommen: {0} {1}": ""
+    "Dem Arbeiter gegeben: {0}": "",
+    "Vom Arbeiter genommen: {0}": ""
   },
   "src/Net/GameAuthority.WorkerMind.cs": {
-    "nutzen die Arbeiter-Intelligenz des Dorfes ({0})": "",
-    "gehalten auf {0}": "",
-    "{0} Arbeiter {1}": ""
+    "{0} Arbeiter arbeitet wie das Dorf (Arbeiter-{1})": "",
+    "{0} Arbeiter arbeiten wie das Dorf (Arbeiter-{1})": "",
+    "{0} Arbeiter wird auf Arbeiter-{1} gehalten": "",
+    "{0} Arbeiter werden auf Arbeiter-{1} gehalten": ""
   },
   "src/UI/AgeAnnouncement.cs": {
     "Klicken: schließen": "",
@@ -852,12 +852,12 @@
   "src/UI/JobsSection.cs": {
     "1 Arbeiter": "",
     "{0} Arbeiter": "",
-    "Der Vorrang wirkt erst ab Arbeiter-{0}. Bis dahin tun Arbeiter nur, was du ihnen befiehlst.": "",
+    "Die Priorität wirkt erst ab Arbeiter-{0}. Bis dahin tun Arbeiter nur, was du ihnen befiehlst.": "",
     "Zur Forschung": "",
     "0 Arbeiter": "",
-    "Ab Arbeiter-Stufe 2 suchen sich untätige Arbeiter selbst Arbeit – bei höherem Vorrang öfter. „Aus“: niemand übernimmt diese Arbeit von selbst. Ist das Lager voll, warten sie (zählen als untätig).": "",
+    "Ab Arbeiter-Stufe 2 suchen sich untätige Arbeiter selbst Arbeit – bei höherer Priorität öfter. „Aus“: niemand übernimmt diese Arbeit von selbst. Ist das Lager voll, warten sie (zählen als untätig).": "",
     "(Regel)": "",
-    "Eine Arbeiterregel setzt den Vorrang von „{0}“ gerade auf „{1}“.\nDeine Wahl gilt wieder, wenn die Regel nicht mehr greift.": ""
+    "Eine Arbeiterregel setzt die Priorität von „{0}“ gerade auf „{1}“.\nDeine Wahl gilt wieder, wenn die Regel nicht mehr greift.": ""
   },
   "src/UI/MachineWindow.cs": {
     "Rezepte": "",
@@ -867,15 +867,14 @@
   },
   "src/UI/ResearchWindow.cs": {
     "Zeitalter {0}": "",
-    "Stufe {0} · {1}": "",
     "Nichts in Forschung.": "",
-    "Aufstieg in die nächste Stufe und allgemeine Forschung (Verwaltung, Lager, Grundlagen). Arbeiter-, Kriegs- und Werkstattforschung gibt es in Schule, Kriegsakademie und Labor.": "",
+    "Aufstieg ins nächste Zeitalter und allgemeine Forschung (Verwaltung, Lager, Grundlagen). Arbeiter-, Kriegs- und Werkstattforschung gibt es in Schule, Kriegsakademie und Labor.": "",
     "Alle Kriegsforschung: neue Truppenarten, Waffen und Rüstung der Truppen, Wachtürme, Mauern und der Held. Kaserne, Schießstand und Stall bilden nur noch aus.": "",
     "{0} Nur hier: die Forschung dieses Gebäudes.": "",
     "Forschung – {0}": "",
     "{0} – danach kannst du hier forschen.": "",
     "Baue zuerst ein Gebäude „{0}“, um hier zu forschen.": "",
-    "Keine Forschung in dieser Stufe.": "",
+    "Keine Forschung in diesem Zeitalter.": "",
     "✓ Erforscht": "",
     "Läuft": "",
     "Wartet in der Schlange": "",
@@ -891,11 +890,11 @@
     "Zweige der Kriegsforschung; jede Spalte ist ein Zeitalter.\nEin Pfeil heißt: die Forschung rechts braucht die links.": "",
     "erreicht": "",
     "noch nicht erreicht": "",
-    "Stufe {0} · {1} ({2} in Arbeit)": "",
-    "Stufe {0} · {1} · Aufstieg möglich": "",
-    "Stufe {0} · {1} · {2} neu": "",
+    "{0} · {1} ({2} in Arbeit)": "",
+    "{0} · {1} · Aufstieg möglich": "",
+    "{0} · {1} · {2} neu": "",
     "{0}: erreicht": "",
-    "{0}: aktuelle Stufe": "",
+    "{0}: aktuelles Zeitalter": "",
     "{0}: ab Zeitalter {1}, noch nicht erreicht": "",
     "II": "",
     "III": "",
@@ -915,7 +914,7 @@
     "Aufsteigen": "",
     "Lagerausbau „Lagerplatz“ (Dorfzentrum und jedes Lager einzeln, +{0} % je Stufe): bis Stufe {1} → {2}\nAusbauen im Lager-Fenster (Reiter „Lager“).": "",
     "Neu: {0}": "",
-    "Jetzt: {0}": "",
+    "Jetzt: Arbeiter-{0}": "",
     "Feste Reihenfolge: braucht zuerst „{0}“": "",
     "Kosten kommen zuerst aus dem Dorflager, der Rest aus deinem Inventar.": "",
     "✓ Vorhanden (Start der Welt)": "",
@@ -941,7 +940,7 @@
     "Essen aus deinem Inventar in den Essplatz des Arbeiters legen.\nDein Held muss in der Nähe stehen.": "",
     "Nehmen": "",
     "Das Essen des Arbeiters in dein Inventar nehmen.\nDein Held muss in der Nähe stehen.": "",
-    "Der Arbeiter ist {0}.\nEr hat {1} {2} dabei.": "",
+    "Der Arbeiter ist {0}.\nEr hat {1} dabei.": "",
     "Der Arbeiter ist {0}.\nEr hat kein Essen dabei und holt es aus dem Lager.": "",
     "Mehr passt nicht hinein, oder dein Held hat kein passendes Essen.": "",
     "Dein Held hat kein Essen zum Geben.": ""
@@ -951,9 +950,9 @@
   },
   "src/UI/UnitMindGroup.cs": {
     "Selbstständigkeit": "",
-    "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Intelligenz des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: {0}.": "",
-    "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Intelligenz des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: {0}.\n1 Arbeiter der Auswahl wird niedriger gehalten.": "",
-    "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Intelligenz des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: {0}.\n{1} Arbeiter der Auswahl werden niedriger gehalten.": "",
+    "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Stufe des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: Arbeiter-{0}.": "",
+    "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Stufe des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: Arbeiter-{0}.\n1 Arbeiter der Auswahl wird niedriger gehalten.": "",
+    "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Stufe des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: Arbeiter-{0}.\n{1} Arbeiter der Auswahl werden niedriger gehalten.": "",
     "Träger holen volle Ausgänge ab und bringen Material, sonst nichts.\nNochmal drücken: wieder jede Arbeit.": "",
     "Selbstständigkeit: {0}": "",
     "Selbstständigkeit: {0} · Träger": "",
@@ -961,7 +960,7 @@
     "gemischt": ""
   },
   "src/UI/UnitPanel.cs": {
-    "{key:command}: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Umschalt+{key:command}: danach · Alt+{key:command}: Held läuft · {key:unit_stop}: Stopp · Doppelklick: alle dieser Art · Esc oder Klick ins Leere: abwählen": "",
+    "{key:command}: Befehl (Baum, Stein, Baustelle, Beutel, Boden) · Umschalt+{key:command}: danach · Alt+{key:command}: Held läuft · {key:unit_stop}: Stopp · Doppelklick: alle dieser Art · Esc oder Klick ins Leere: abwählen": "",
     "Trägt": "",
     "Die Auswahl hört sofort auf und bleibt stehen (Taste {key:unit_stop}).\nAuch die danach geplanten Ziele fallen weg.\nKoordiniert das Dorf die Arbeiter, gibt es ihnen nach einer Weile wieder Arbeit.": "",
     "Er hat letzte Nacht in einem Haus geschlafen.": "",
@@ -969,14 +968,13 @@
     "{0}\nHaltbarkeit {1}": "",
     "Keine {0}.\nOhne arbeitet er langsamer.": "",
     "Trägt nichts, bis zu {0} passen hinein": "",
-    "Trägt {0} von {1} {2}": "",
-    "nichts (0/{0})": "",
     "Trägt {0}/{1}": "",
+    "nichts (0/{0})": "",
     "Werkzeug: {0} | Trägt: {1}": "",
-    "Essen: {0} {1}, {2}": "",
+    "Essen: {0}, {1}": "",
     "Essen: leer, {0}": "",
     "Klick oder Taste {key:select_idle_workers}: den nächsten auswählen": "",
-    "{0}\nEin Lagerhaus oder verbrauchte Vorräte bringen sie wieder an die Arbeit.\nKlick: den nächsten auswählen": ""
+    "{0}\nEin weiteres Lager oder verbrauchte Vorräte bringen sie wieder an die Arbeit.\nKlick: den nächsten auswählen": ""
   },
   "src/UI/UnitStanceGroup.cs": {
     "Wie die ausgewählten Soldaten von selbst handeln,\nwenn sie keinen Befehl ausführen. Taste {key:troop_stance} wechselt reihum.": "",
@@ -987,17 +985,16 @@
     "Haltung: {0}": ""
   },
   "src/UI/WorkerRulesPopup.cs": {
+    "Arbeiter-{0}": "",
     "Alarm": "",
-    "Arbeiter-Intelligenz {0}": "",
     "aktiv": "",
     "Arbeiterregeln": "",
     "Noch keine Regeln.": "",
-    "Vorrang": "",
     "höchstens": "",
     "Trupp": "",
     "weiter betreiben": "",
     "Vorratsregel": "",
-    "Wenn Holz < 50, dann Vorrang Holz: Sehr hoch": "",
+    "Wenn Holz < 50, dann Priorität Holz: Sehr hoch": "",
     "Wenn Nahrung < 50, dann ein Trupp von 2 Arbeitern für Nahrung": "",
     "Alarm bei Feinden": "",
     "Wenn Feinde im Dorf > 0, dann Alarm – Entwarnung von selbst, wenn es 10 s ruhig war": "",
@@ -1006,7 +1003,7 @@
     "Betriebspause": "",
     "Wenn Holz < 20 %, dann pausiert die Köhlerei: ihre Arbeiter machen anderes": "",
     "Regeln werden jede Sekunde geprüft. Eine Vorratsregel gibt nach, wenn der Vorrat 10 % über der Schwelle liegt. Spätere Regeln gehen vor. % = Anteil am Lagerplatz dieser Ware.": "",
-    "Arbeiter-Intelligenz {0} · Alarm durch Regel": "",
+    "Arbeiter-{0} · Alarm durch Regel": "",
     "{0}. Wenn": "",
     "alle Betriebe": "",
     "ist nicht": "",
@@ -1031,7 +1028,8 @@
     "{0} auf dem Wasser": "",
     "{0} drinnen": "",
     "du arbeitest mit": "",
-    "Rezept: {0} · {1} Ladung(en) da": "",
+    "Rezept: {1} · Material für {0} Durchgang": "",
+    "Rezept: {1} · Material für {0} Durchgänge": "",
     "Mitarbeit beenden": "",
     "Mitarbeiten ({0})": "",
     "Du hörst auf, hier mitzuarbeiten.": "",
@@ -1039,9 +1037,9 @@
     "Dein Held ist zu weit weg.": "",
     "Wartet": "",
     "Aktuelle Ladung: {0} %": "",
-    "Bergwerk – Arbeiter hauen drinnen Stein, Träger holen ihn ab": "",
-    "Bergwerk – Arbeiter hauen drinnen Stein, Träger holen ihn ab\n{0}\n{1}": "",
-    "Bergwerk – Arbeiter hauen drinnen Stein, Träger holen ihn ab\n{0}": "",
+    "Mine – Arbeiter hauen drinnen Stein, Träger holen ihn ab": "",
+    "Mine – Arbeiter hauen drinnen Stein, Träger holen ihn ab\n{0}\n{1}": "",
+    "Mine – Arbeiter hauen drinnen Stein, Träger holen ihn ab\n{0}": "",
     "Schöpft Wasser für das Dorf (direkt ins Wasserlager).\nDurst? Rechtsklick auf den Brunnen: dein Held trinkt hier.": "",
     "Ausgang voll – {0} Träger unterwegs": "",
     "Fällt Bäume im Arbeitsbereich, das Holz kommt ins Dorflager": "",
@@ -1079,7 +1077,6 @@
     "Boote draußen: {0} von {1}": ""
   },
   "src/World/UnitControl.cs": {
-    "Intelligenz {0}": "",
     "{0} Arbeiter ausgewählt": "",
     "trägt {0}": "",
     "{0} gehalten": ""
@@ -1090,7 +1087,7 @@
   },
   "src/World/UnitControlTroops.cs": {
     "{key:command}: hingehen / angreifen / Turm besetzen · Doppelklick: alle dieser Art · {key:troop_patrol} Patrouille · {key:troop_hold} Stellung halten · {key:troop_stance} Haltung · Umschalt+{key:command}: danach · Strg+1–9 Gruppe speichern, 1–9 wählen": "",
-    "Patrouille: {key:select} setzt Wegpunkte · {key:command} oder Enter: fertig · Esc bricht ab": "",
+    "Patrouille: {key:select} setzt Wegpunkte · {key:command} oder Eingabe: fertig · Esc bricht ab": "",
     "Sammelpunkt: {key:select} auf den Boden setzt die Fahne · {key:command} oder Esc bricht ab": "",
     "{0} Soldaten ausgewählt": "",
     "(und 1 Arbeiter)": "",
@@ -1098,8 +1095,8 @@
     "{0} · {1}/{2} Leben": "",
     "Sammelpunkt: Linksklick setzt die Fahne · Rechtsklick oder Esc bricht ab": "",
     "Patrouille: Linksklick setzt den ersten Wegpunkt · Rechtsklick oder Esc bricht ab": "",
-    "Patrouille: {0} Wegpunkt · Linksklick: weiterer Punkt · Rechtsklick oder Enter: fertig": "",
-    "Patrouille: {0} Wegpunkte · Linksklick: weiterer Punkt · Rechtsklick oder Enter: fertig": ""
+    "Patrouille: {0} Wegpunkt · {1}: weiterer Punkt · {2} oder Eingabe: fertig": "",
+    "Patrouille: {0} Wegpunkte · {1}: weiterer Punkt · {2} oder Eingabe: fertig": ""
   },
   "src/World/UnitControlVillagers.cs": {
     "im Gebäude: {0}": ""

@@ -31,7 +31,7 @@ public partial class UnitView
 {
     // 0.43: keys from the bindings ("{key:…}", KeyText).
     public static string TroopHintText => KeyText.Resolve("{key:command}: hingehen / angreifen / Turm besetzen · Doppelklick: alle dieser Art · {key:troop_patrol} Patrouille · {key:troop_hold} Stellung halten · {key:troop_stance} Haltung · Umschalt+{key:command}: danach · Strg+1–9 Gruppe speichern, 1–9 wählen");
-    public static string PatrolHintText => KeyText.Resolve("Patrouille: {key:select} setzt Wegpunkte · {key:command} oder Enter: fertig · Esc bricht ab");
+    public static string PatrolHintText => KeyText.Resolve("Patrouille: {key:select} setzt Wegpunkte · {key:command} oder Eingabe: fertig · Esc bricht ab");
     public static string RallyHintText => KeyText.Resolve("Sammelpunkt: {key:select} auf den Boden setzt die Fahne · {key:command} oder Esc bricht ab");
 
     readonly Dictionary<int, List<long>> _groups = new();
@@ -298,7 +298,7 @@ public partial class UnitView
         // The hint next to the mouse.
         string hint = !active ? "" : TroopWindow.PendingRally != 0 ? "Sammelpunkt: Linksklick setzt die Fahne · Rechtsklick oder Esc bricht ab"
             : _patrolMode ? (_patrolPoints.Count == 0 ? "Patrouille: Linksklick setzt den ersten Wegpunkt · Rechtsklick oder Esc bricht ab"
-                : $"Patrouille: {_patrolPoints.Count} Wegpunkt{(_patrolPoints.Count == 1 ? "" : "e")} · Linksklick: weiterer Punkt · Rechtsklick oder Enter: fertig")
+                : Plural.Text(_patrolPoints.Count, "Patrouille: {0} Wegpunkt · {1}: weiterer Punkt · {2} oder Eingabe: fertig", "Patrouille: {0} Wegpunkte · {1}: weiterer Punkt · {2} oder Eingabe: fertig", KeyText.Resolve("{key:select}"), KeyText.Resolve("{key:command}")))
             : "";
         _cursorHint.Visible = hint.Length > 0;
         if (hint.Length > 0)

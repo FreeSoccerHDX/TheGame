@@ -54,7 +54,7 @@ public static class SiteRules
     /// <summary>"Im Weg: Hütte" – what stands on the spot; {0} = its name.</summary>
     public const string TextBlockedBy = "Im Weg: {0}";
     public const string TextBlockedRock = "Im Weg: Fels hinter {0}";
-    public const string TextBlockedFigure = "Im Weg: eine Spielfigur";
+    public const string TextBlockedFigure = "Im Weg: ein Held";
     public const string TextBlockedNode = "Im Weg: {0}";
     public const string TextClearsFirst = "Wird vorher geräumt: {0}";
     public const string TextWaitsForClearing = "Erst räumen: {0}";

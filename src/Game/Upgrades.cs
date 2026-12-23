@@ -31,7 +31,7 @@ public static class UpgradeRules
     public const string TextRunning = "Wird schon ausgebaut";
     public const string TextNotFinished = "Erst fertig bauen";
     public const string TextCannot = "Dieses Gebäude kann nicht ausgebaut werden";
-    public const string TextNotOwn = "Das ist nicht euer Gebäude";
+    public const string TextNotOwn = "Das ist nicht dein Gebäude";
 
     /// <summary>A single work building (workers employed there; no wall, tower, field or pasture).</summary>
     public static bool CanUpgrade(BuildingDef def) =>
@@ -120,7 +120,7 @@ public static class UpgradeRules
 
     /// <summary>"20 Holz, 10 Stein".</summary>
     public static string CostText(IEnumerable<BuildCost> cost) =>
-        string.Join(", ", (cost ?? Enumerable.Empty<BuildCost>()).Select(c => $"{c.Amount} {VillageRules.NameOf(c.Item)}"));
+        string.Join(", ", (cost ?? Enumerable.Empty<BuildCost>()).Select(c => $"{VillageRules.Amount(c.Item, c.Amount)}"));
 
     /// <summary>"Arbeiter 1 → 2 · Lagerplätze 4 → 6" for the next level (empty at the highest level).</summary>
     public static string EffectText(Building b, BuildingDef def)

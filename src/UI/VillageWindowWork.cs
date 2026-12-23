@@ -72,7 +72,7 @@ public partial class VillageWindow
         var row = CraftingStyle.Quiet(UiTheme.HBox(16));
         col.AddChild(row);
         // 0.17: worker intelligence level and the button of the rules window.
-        row.AddChild(SectionColumn("Arbeiter-Intelligenz", out var left));
+        row.AddChild(SectionColumn("Arbeiter-Stufe", out var left));
         intelligence = WrapText("Intelligence", 13, new Color(0.56f, 0.71f, 0.94f));
         intelligence.MouseFilter = MouseFilterEnum.Pass; // 0.30: tooltip
         left.AddChild(intelligence);
@@ -80,7 +80,7 @@ public partial class VillageWindow
         _ruleLines = WrapText("RuleLines", 13, UiTheme.Text);
         rulesButton = CraftingStyle.SmallButton("Arbeiterregeln", 150, 30, 14);
         rulesButton.Name = "RulesButton";
-        rulesButton.TooltipText = "Wenn-dann-Regeln für die Arbeiter: Vorrang, Mindest- und Höchstzahl, Trupps, Pausen, Alarm.\n" + IntelligenceRules.TextNeedsRules;
+        rulesButton.TooltipText = "Wenn-dann-Regeln für die Arbeiter: Priorität, Mindest- und Höchstzahl, Trupps, Pausen, Alarm.\n" + IntelligenceRules.TextNeedsRules;
         rulesButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         rulesButton.Pressed += () =>
         {
@@ -112,7 +112,7 @@ public partial class VillageWindow
         _porterText = CraftingStyle.Text("", 14, UiTheme.Text);
         _porterText.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _porterText.MouseFilter = MouseFilterEnum.Pass;
-        _porterText.TooltipText = "Träger holen volle Ausgänge ab und bringen Material. Nur sie tragen Ware für das Dorf.\nAutomatisch: so viele, wie der Vorrang von „Transport“ erlaubt.\nEinzelne Arbeiter machst du in ihrer Leiste zum Träger.\nHandkarren holen sie sich selbst aus dem Dorflager; der Werkzeugmacher baut sie (Forschung „Handkarren“).";
+        _porterText.TooltipText = "Träger holen volle Ausgänge ab und bringen Material. Nur sie tragen Ware für das Dorf.\nAutomatisch: so viele, wie die Priorität von „Transport“ erlaubt.\nEinzelne Arbeiter machst du in ihrer Leiste zum Träger.\nHandkarren holen sie sich selbst aus dem Dorflager; der Werkzeugmacher baut sie (Forschung „Handkarren“).";
         row.AddChild(_porterText);
         Button Add(string name, string text, float width, Func<int> count)
         {

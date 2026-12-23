@@ -465,7 +465,7 @@ public sealed partial class GameAuthority
         ChangeAiRelation47(d.Team, team, AiRelationRules.Trade, "trade");
         AiRefreshOffers47(d.Team, v);
         _aiPublish47 = true;
-        Sink?.Send(netId, new NoticeEvent($"Handel mit „{village}“: {offer.GiveCount}× {VillageRules.NameOf(offer.Give)} gegen {offer.GetCount}× {VillageRules.NameOf(offer.Get)}", false));
+        Sink?.Send(netId, new NoticeEvent($"Handel mit „{village}“: {VillageRules.Amount(offer.Give, offer.GiveCount)} gegen {VillageRules.Amount(offer.Get, offer.GetCount)}", false));
         AiVillageChanged?.Invoke(d.Team, "trade", $"{team} {offer.Give}x{offer.GiveCount}>{offer.Get}x{offer.GetCount} rel {rel}");
         return true;
     }

@@ -54,7 +54,7 @@ public partial class BuildMenu
 
     /// <summary>"4 m · 12 Äste aus dem Lager": the first line beside the mouse while a line is drawn (null = nothing would be built).</summary>
     string LinePayHint(int ok) => ok <= 0 || _selected == null ? null
-        : $"{ok} {(WayRules.IsStrip(_selected) ? ok == 1 ? "Feld" : "Felder" : "m")} · {PayRules.PaidText(_selected.Cost, Purse, ok)}";
+        : $"{(WayRules.IsStrip(_selected) ? Plural.Text(ok, "{0} Feld", "{0} Felder") : $"{ok} m")} · {PayRules.PaidText(_selected.Cost, Purse, ok)}";
 
     /// <summary>The open chest or building window (empty = none; set by Hud).</summary>
     public Func<Rect2> WindowRect { get; set; }

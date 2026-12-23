@@ -264,7 +264,7 @@ public static class AttributeDatabase
         new() { Id = "hero.armor", Name = "Rüstung", Base = 0, Min = 0, Max = 500, Integer = true },
         new() { Id = "hero.damage", Name = "Schaden", Base = 3, Min = 0.1, Decimals = 1, TechKey = "hero.damage" },
         new() { Id = "hero.attackSpeed", Name = "Angriffstempo", Unit = "%", Base = 100, Min = 25, Max = 300 },
-        new() { Id = "hero.moveSpeed", Name = "Laufgeschwindigkeit", Unit = "m/s", Base = 4.2, Min = 1, Max = 8.4, Decimals = 2 },
+        new() { Id = "hero.moveSpeed", Name = "Lauftempo", Unit = "m/s", Base = 4.2, Min = 1, Max = 8.4, Decimals = 2 },
         new() { Id = "hero.gatherSpeed", Name = "Abbautempo", Unit = "%", Base = 100, Min = 25, Max = 400 },
         new() { Id = "hero.workSpeed", Name = "Arbeitstempo", Unit = "%", Base = 100, Min = 25, Max = 400 }, // 0.16 stage 38
         new() { Id = "hero.workAura", Name = "Anführer-Aura", Unit = "%", Base = 0, Min = 0, Max = 100 },

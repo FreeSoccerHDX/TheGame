@@ -275,7 +275,7 @@ public static class TransportTests
         {
             (a, _, sink) = Setup(level);
             Run(a, 90);
-            int hints = sink.Notices.Count(n => n.StartsWith("Deine Arbeiter: " + IntelligenceRules.LevelText(level)) && n.Contains("Nächste Stufe"));
+            int hints = sink.Notices.Count(n => n.StartsWith("Deine Arbeiter stehen auf " + IntelligenceRules.LevelText(level)) && n.Contains("Danach: "));
             Assert.Equal(level < 2 ? 1 : 0, hints, $"start hint on level {level}");
         }
     }

@@ -220,7 +220,7 @@ public static class ModValidator
                     if (kinds.Any(k => known.Has(k, target))) continue;
                     int refLine = ModManifestInfo.LineAt(text, ModManifestInfo.IndexOfQuoted(text, target, Math.Max(pos, 0)));
                     into.Add(new ModMessage(ModSeverity.Warning, modId,
-                        $"{where}: „{id}“ verweist auf unbekannte(n) {KindLabel(kind)} „{target}“ ({path.Replace("[]", "")})", where, refLine > 0 ? refLine : line));
+                        $"{where}: „{id}“ verweist auf {KindLabel(kind)} „{target}“ – nicht gefunden ({path.Replace("[]", "")})", where, refLine > 0 ? refLine : line));
                 }
             }
         }

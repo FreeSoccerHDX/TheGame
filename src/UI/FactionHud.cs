@@ -149,7 +149,7 @@ public partial class FactionHud : Control
         col.AddChild(CraftingStyle.Text("Angebote – bezahlt wird aus dem Dorflager", 16, UiTheme.Text, bold: true));
         _rows = CraftingStyle.Quiet(UiTheme.VBox(6));
         col.AddChild(_rows);
-        _hint = CraftingStyle.Text("Handel verbessert die Beziehung. Freundliche Fraktionen geben mehr; feindliche nehmen nur Tribut.", 12, UiTheme.TextDim);
+        _hint = CraftingStyle.Text("Handel verbessert die Beziehung. Freundliche Siedlungen geben mehr; feindliche nehmen nur Tribut.", 12, UiTheme.TextDim);
         _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_hint);
     }
@@ -198,7 +198,7 @@ public partial class FactionHud : Control
     {
         if (_world?.Generator?.Factions?.Get(_open) is not { } site) return;
         ConfirmPanel.Ask(this, $"{site.Name} den Krieg erklären?",
-            "Die Siedlung wird feindlich: Sie tauscht nicht mehr mit euch, nimmt nur noch Tribut und kann euer Dorf überfallen.\nDafür können eure Rammböcke und Katapulte sie belagern. Nur mit Tribut verbessert sich die Beziehung wieder.",
+            "Die Siedlung wird feindlich: Sie tauscht nicht mehr mit dir, nimmt nur noch Tribut und kann dein Dorf überfallen.\nDafür können deine Rammböcke und Katapulte sie belagern. Nur mit Tribut verbessert sich die Beziehung wieder.",
             ConquestRules.TextWarButton, DeclareWar);
     }
 
@@ -308,16 +308,16 @@ public partial class FactionHud : Control
         double rel = FactionRules.Relation(s, team);
         var stance = FactionRules.Stance(s, team); // 0.34: "unterworfen" too
         _title.Text = site.Name;
-        _subtitle.Text = $"{a?.Name} · {FactionRules.LevelName(s.Level)} · bisher {s.Trades} Tauschgeschäft{(s.Trades == 1 ? "" : "e")}";
+        _subtitle.Text = Plural.Text(s.Trades, "{1} · {2} · bisher {0} Tausch", "{1} · {2} · bisher {0} Tausche", a?.Name, FactionRules.LevelName(s.Level));
         _desc.Text = a?.Description ?? "";
         _relation.Text = $"Beziehung: {FactionRules.StanceText(stance)} ({rel:0})";
         _relation.AddThemeColorOverride("font_color", FactionView.StanceColor(stance));
-        _goal.Text = $"Ziel: {FactionRules.GoalText(s.Goal)} · Stärke {s.Strength:0}" + (s.Raids > 0 ? $" · {s.Raids} Überfäll{(s.Raids == 1 ? "" : "e")}" : "") + "\n" + TownText(site, s);
+        _goal.Text = $"Ziel: {FactionRules.GoalText(s.Goal)} · Stärke {s.Strength:0}" + (s.Raids > 0 ? Plural.Text(s.Raids, " · {0} Überfall", " · {0} Überfälle") : "") + "\n" + TownText(site, s);
         // 0.34 sieges
         var (left, max) = ConquestRules.SettlementHealth(site, s);
         _siege.Text = stance == FactionStance.Subjugated
-            ? $"Euch unterworfen: kein Überfall, Handel wie mit Freunden, Tribut alle {ConquestRules.TributeEveryTicks} Minuten ({ConquestRules.Text(ConquestRules.TickTribute(s) is { } t ? new[] { t } : null)})"
-            : left < max - 0.5f ? $"Widerstand der Siedlung: {left:0} / {max:0}" + (stance == FactionStance.Hostile ? " – eure Rammböcke belagern sie" : "")
+            ? $"Dir unterworfen: kein Überfall, Handel wie mit Freunden, Tribut alle {ConquestRules.TributeEveryTicks} Minuten ({ConquestRules.Text(ConquestRules.TickTribute(s) is { } t ? new[] { t } : null)})"
+            : left < max - 0.5f ? $"Widerstand der Siedlung: {left:0} / {max:0}" + (stance == FactionStance.Hostile ? " – deine Rammböcke belagern sie" : "")
             : stance == FactionStance.Hostile ? "Im Krieg: Rechtsklick mit einem Rammbock auf ein Gebäude belagert die Siedlung" : "";
         _siege.Visible = _siege.Text.Length > 0;
         _siege.AddThemeColorOverride("font_color", stance == FactionStance.Subjugated ? FactionView.StanceColor(stance) : UiTheme.TextDim);

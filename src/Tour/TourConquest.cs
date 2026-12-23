@@ -223,7 +223,7 @@ public partial class Main
             string siegeLine = hud.SiegeText;
             await Shot(dir, "conquest_surrender");
             hud.Close();
-            GD.Print(Inv($"[auto] conquest: ram order {besieging}, house blows {_authority.HouseBlows - hb0}, bar '{houseBar}', hall broken look {broken}, surrendered {surrendered}, stance {FactionRules.StanceText(FactionRules.Stance(st, team))}, sign '{sign}', notice {told}, window '{siegeLine}' ok={besieging && rammed && houseBar != null && broken && surrendered && sign.Contains("unterworfen") && told && siegeLine.StartsWith("Euch unterworfen")}"));
+            GD.Print(Inv($"[auto] conquest: ram order {besieging}, house blows {_authority.HouseBlows - hb0}, bar '{houseBar}', hall broken look {broken}, surrendered {surrendered}, stance {FactionRules.StanceText(FactionRules.Stance(st, team))}, sign '{sign}', notice {told}, window '{siegeLine}' ok={besieging && rammed && houseBar != null && broken && surrendered && sign.Contains("unterworfen") && told && siegeLine.StartsWith("Dir unterworfen")}"));
         }
         catch (Exception e)
         {

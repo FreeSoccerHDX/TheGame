@@ -365,7 +365,7 @@ public partial class DiplomacyWindow : Control, INeedsMouse
                 acts.AddChild(Text("Lager: " + StockText(t), 14, UiTheme.TextDim));
                 acts.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }));
                 Btn(acts, "Bündnis beenden", () => ConfirmPanel.Ask(this, $"Das Bündnis mit {_teams.NameOf(t)} beenden?",
-                    "Ihr seid danach neutral: keine gemeinsame Verteidigung und kein Blick mehr in das Lager des anderen.\nEin neues Bündnis braucht wieder die Zustimmung beider Seiten.",
+                    "Beide Clans sind danach neutral: keine gemeinsame Verteidigung und kein Blick mehr in das Lager des anderen.\nEin neues Bündnis braucht wieder die Zustimmung beider Seiten.",
                     "Bündnis beenden", () => Send(new DiplomacyCommand("peace", t))));
             }
             else
@@ -454,7 +454,7 @@ public partial class DiplomacyWindow : Control, INeedsMouse
         var items = _session?.Village?.Of(team);
         if (items == null || items.Count == 0) return "leer";
         return string.Join(", ", items.Where(kv => kv.Value > 0 && ItemDatabase.Get(kv.Key) != null).OrderByDescending(kv => kv.Value).Take(6)
-            .Select(kv => $"{kv.Value}× {DiplomacyRules.ItemName(kv.Key)}"));
+            .Select(kv => ItemDatabase.Amount(kv.Key, kv.Value)));
     }
 
     static Color StanceColor(DiplomacyStance s) => s switch

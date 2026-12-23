@@ -50,7 +50,7 @@ public partial class JobsSection : PanelContainer
         AddChild(rows);
         _lock = CraftingStyle.Quiet(UiTheme.HBox(12));
         _lock.Visible = false;
-        var why = CraftingStyle.Text($"Der Vorrang wirkt erst ab Arbeiter-{IntelligenceRules.LevelText(IntelligenceRules.BoardLevel)}. Bis dahin tun Arbeiter nur, was du ihnen befiehlst.", 14, UiTheme.Warning);
+        var why = CraftingStyle.Text($"Die Priorität wirkt erst ab Arbeiter-{IntelligenceRules.LevelText(IntelligenceRules.BoardLevel)}. Bis dahin tun Arbeiter nur, was du ihnen befiehlst.", 14, UiTheme.Warning);
         why.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         why.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _lock.AddChild(why);
@@ -94,7 +94,7 @@ public partial class JobsSection : PanelContainer
             _table.AddChild(row);
             _shown[i] = _ruled[i] = -1;
         }
-        var hint = CraftingStyle.Text("Ab Arbeiter-Stufe 2 suchen sich untätige Arbeiter selbst Arbeit – bei höherem Vorrang öfter. "
+        var hint = CraftingStyle.Text("Ab Arbeiter-Stufe 2 suchen sich untätige Arbeiter selbst Arbeit – bei höherer Priorität öfter. "
             + "„Aus“: niemand übernimmt diese Arbeit von selbst. Ist das Lager voll, warten sie (zählen als untätig).", 12, UiTheme.TextDim);
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         hint.CustomMinimumSize = new Vector2(640, 0);
@@ -126,7 +126,7 @@ public partial class JobsSection : PanelContainer
             _ruled[i] = ruled[i];
             string name = JobRules.NameOf((JobCategory)i);
             _rules[i].Text = ruled[i] >= 0 ? "(Regel)" : "";
-            _rules[i].TooltipText = ruled[i] >= 0 ? $"Eine Arbeiterregel setzt den Vorrang von „{name}“ gerade auf „{JobRules.PriorityText(ruled[i])}“.\nDeine Wahl gilt wieder, wenn die Regel nicht mehr greift." : "";
+            _rules[i].TooltipText = ruled[i] >= 0 ? $"Eine Arbeiterregel setzt die Priorität von „{name}“ gerade auf „{JobRules.PriorityText(ruled[i])}“.\nDeine Wahl gilt wieder, wenn die Regel nicht mehr greift." : "";
             for (int p = 0; p <= JobRules.MaxPriority; p++)
             {
                 Style(_options[i, p], p, p == cur);

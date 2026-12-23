@@ -315,7 +315,7 @@ public static class SkillRules
 
     /// <summary>"40 Nahrung" (cost of a reset).</summary>
     public static string ResetCostText() => SkillDatabase.Data.ResetCost.Count == 0 ? "kostenlos"
-        : string.Join(", ", SkillDatabase.Data.ResetCost.Select(c => $"{c.Amount} {VillageRules.NameOf(c.Item)}"));
+        : string.Join(", ", SkillDatabase.Data.ResetCost.Select(c => $"{VillageRules.Amount(c.Item, c.Amount)}"));
 }
 
 /// <summary>Progress of one hero as the server sends it (and as it is saved).</summary>

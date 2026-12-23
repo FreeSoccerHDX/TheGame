@@ -55,7 +55,7 @@
     { "id": "hall", "name": "Halle", "def": "building.town_center", "cost": 200, "health": 500, "strength": 18, "guards": 2, "goods": 0.5 },
     { "id": "house", "name": "Haus", "def": "building.house", "cost": 90, "health": 250, "strength": 1.5, "villagers": 2 },
     { "id": "field", "name": "Feld", "def": "building.field", "cost": 50, "health": 100, "passable": true },
-    { "id": "store", "name": "Lagerhaus", "def": "building.storehouse", "cost": 130, "health": 300, "goods": 1 },
+    { "id": "store", "name": "Lager", "def": "building.storehouse", "cost": 130, "health": 300, "goods": 1 },
     { "id": "workshop", "name": "Werkstatt", "def": "building.toolmaker", "cost": 110, "health": 250 },
     { "id": "barracks", "name": "Kaserne", "def": "building.barracks", "cost": 160, "health": 350, "strength": 24, "guards": 4 },
     { "id": "tower", "name": "Turm", "def": "building.watchtower", "cost": 90, "health": 250, "strength": 6, "guards": 1, "shoots": true },

@@ -11,7 +11,7 @@ public partial class PlayerCharacter
     double _heroStatsAge = double.PositiveInfinity;
     float _heroMove = 1f, _heroGather = 1f, _heroAttack = 1f;
 
-    /// <summary>"Laufgeschwindigkeit" total / base (walking, running and swimming).</summary>
+    /// <summary>"Lauftempo" total / base (walking, running and swimming).</summary>
     public float HeroMoveFactor { get { RefreshHeroStats(); return _heroMove; } }
     /// <summary>"Abbautempo" total / base (strike cycle on trees and rocks).</summary>
     public float HeroGatherFactor { get { RefreshHeroStats(); return _heroGather; } }

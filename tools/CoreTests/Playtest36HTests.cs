@@ -99,9 +99,9 @@ public static class Playtest36HTests
         foreach (var f in VillageRules.FoodItems()) w.Village.Take(Team, f, 100000);
         w.Village.Add(Team, "item.fish", 4);
         var e = w.FireEvent("event.good_harvest");
-        Assert.True(e != null && e.Effects.Contains("+16 Fisch"), "+16 Fisch: " + string.Join(", ", e?.Effects ?? new List<string>()));
+        Assert.True(e != null && e.Effects.Contains("+16 Fische"), "+16 Fisch: " + string.Join(", ", e?.Effects ?? new List<string>()));
         Assert.Equal(20, w.Village.Count(Team, "item.fish"), "fish in the stockpile");
-        Assert.True(e.Text.Contains("16 Fisch"), "text names the food: " + e.Text);
+        Assert.True(e.Text.Contains("16 Fische"), "text names the food: " + e.Text);
     }
 
     static void Sounds()

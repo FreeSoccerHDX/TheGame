@@ -148,7 +148,7 @@ public partial class TowerSection : PanelContainer
         int slots = UpgradeRules.WorkerSlots(b, def), crew = TowerRules.CrewSlots(b, def);
         _stats.Text = $"{(UpgradeRules.CanUpgrade(def) ? $"Stufe {UpgradeRules.Level(b)}: " : "")}Reichweite {TowerRules.Range(b, d):0} m · {TowerRules.Damage(b, d):0.#} Schaden je Pfeil · ein Pfeil je {d.Seconds:0.#} s und Schütze";
         if (LateTowerRules.IsLate(def)) _stats.Text = LateTowerRules.ShotText(d, TowerRules.Range(b, d), TowerRules.Damage(b, d)); // 0.46
-        _stats.TooltipText = slots <= 0 ? "Forschung (Kaserne) und Nebel ändern Reichweite und Schaden noch." : "Forschung (Kaserne) und Nebel ändern Reichweite und Schaden noch.\nBei Alarm steigen freie Bogenschützen in der Nähe auf alle Plätze.\nNur Bogenschützen besetzen Türme – Arbeiter haben keinen Bogen.";
+        _stats.TooltipText = slots <= 0 ? "Forschung in der Kriegsakademie und Nebel ändern Reichweite und Schaden noch." : "Forschung in der Kriegsakademie und Nebel ändern Reichweite und Schaden noch.\nBei Alarm steigen freie Bogenschützen in der Nähe auf alle Plätze.\nNur Bogenschützen besetzen Türme – Arbeiter haben keinen Bogen.";
 
         // Archers employed here (up or on the way).
         var archers = new List<Unit>();
@@ -193,7 +193,7 @@ public partial class TowerSection : PanelContainer
         bool damaged = DefenseRules.NeedsRepair(b);
         if (damaged)
         {
-            var cost = DefenseRules.RepairCost(def, b.Damage).Select(c => $"{Math.Ceiling(c.Amount):0} {VillageRules.NameOf(c.Item)}");
+            var cost = DefenseRules.RepairCost(def, b.Damage).Select(c => VillageRules.Amount(c.Item, (long)Math.Ceiling(c.Amount)));
             _repair.Text = $"Beschädigt – Arbeiter („Bauen“) reparieren ihn, solange das Material im Dorflager reicht.\nVolle Reparatur kostet: {string.Join(", ", cost)}";
             _repair.AddThemeColorOverride("font_color", UiTheme.Warning);
         }

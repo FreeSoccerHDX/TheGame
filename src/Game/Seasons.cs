@@ -147,7 +147,7 @@ public static class SeasonRules
             Winter => "Kurze Tage, Schnee bremst, Felder wachsen nicht, kaum Äpfel, keine Jungtiere, Arbeiter brauchen mehr Essen.",
             _ => "Felder wachsen normal, Tiere bekommen Junge, Regenschauer.",
         };
-        string rest = left <= 0 ? $"Morgen beginnt der {next}." : $"Noch {left} {(left == 1 ? "Tag" : "Tage")} bis {next}.";
+        string rest = left <= 0 ? $"Morgen beginnt der {next}." : Plural.Text(left, "Noch {0} Tag bis zum {1}.", "Noch {0} Tage bis zum {1}.", next);
         return $"{Name(season)}: {effects}\n{rest}";
     }
 

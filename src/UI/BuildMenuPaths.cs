@@ -103,7 +103,7 @@ public partial class BuildMenu
         WallPreviewOk = ok;
         WallPreviewCount = cells.Count;
         WallPreviewJoints = 0;
-        string costText = string.Join(", ", _selected.Cost.Where(c => c != null && c.Amount > 0).Select(c => $"{ok * c.Amount} {ItemDatabase.NameOf(c.Item)}"));
+        string costText = string.Join(", ", _selected.Cost.Where(c => c != null && c.Amount > 0).Select(c => $"{ItemDatabase.Amount(c.Item, ok * c.Amount)}"));
         string width = $"Breite {PathWidth} ({KeyLabel("build_rotate")}, + / −{(_lineActive ? ", Mausrad" : "")})";
         SetStatus(_lineActive
             ? $"{_selected.Name}: {ok} von {cells.Count} Feldern · {width} · {costText} · loslassen: bauen · Rechtsklick: verwerfen"

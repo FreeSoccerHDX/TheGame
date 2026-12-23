@@ -300,7 +300,7 @@ public sealed partial class GameAuthority
         Aliases = new[] { "wegpunkt", "wp" },
         Usage = "/wegpunkt <liste|hier|fenster> [Name]",
         Description = "Eigene und geteilte Wegpunkte auflisten oder hier einen setzen",
-        Details = "/wegpunkt fenster (oder /wegpunkt allein) – öffnet die Wegpunkte-Liste (auch Taste L).\n/wegpunkt liste – alle Wegpunkte, die du sehen darfst, mit Entfernung und Richtung.\n/wegpunkt hier [Name] – setzt an deinem Standort einen Wegpunkt (nur für dich; Teilen im Fenster auf der Karte).",
+        Details = "/wegpunkt fenster (oder /wegpunkt allein) – öffnet die Wegpunkte-Liste (auch Taste {key:toggle_waypoint_list}).\n/wegpunkt liste – alle Wegpunkte, die du sehen darfst, mit Entfernung und Richtung.\n/wegpunkt hier [Name] – setzt an deinem Standort einen Wegpunkt (nur für dich; Teilen im Fenster auf der Karte).",
         Permission = "game.command.waypoint",
         Public = true,
         Args = new[] { new CommandArg("liste|hier", Options: new List<string> { "liste", "hier", "fenster" }), new CommandArg("Name", Optional: true, Rest: true) },
@@ -321,14 +321,14 @@ public sealed partial class GameAuthority
             return Waypoints.Count > before ? ("", false) : (WaypointRules.TextLimit, true);
         }
         if (sub is "fenster" or "window") // 0.33: the game opens the list itself (Main.ChatLocalCommand); a console gets a hint
-            return ("Die Wegpunkte-Liste öffnet sich im Spiel: Taste L, „/wegpunkt“ allein oder „Wegpunkte-Liste“ in der Karte (M).", false);
+            return ("Die Wegpunkte-Liste öffnet sich im Spiel: Taste {key:toggle_waypoint_list}, „/wegpunkt“ allein oder „Wegpunkte-Liste“ in der Karte ({key:toggle_map}).", false);
         if (sub is not ("liste" or "list" or "l"))
             return ("Benutzung: /wegpunkt liste, /wegpunkt fenster oder /wegpunkt hier [Name]", true);
         var list = Waypoints.All.Where(w => CanSeeWaypoint(netId, w))
             .Select(w => (W: w, D: Math.Sqrt((w.X - p.X) * (w.X - p.X) + (w.Z - p.Z) * (w.Z - p.Z))))
             .OrderBy(x => x.D).ToList();
-        if (list.Count == 0) return ("Du kennst noch keine Wegpunkte. Baue einen „Wegpunkt“ (Baumenü „Wege“) oder Umschalt + Klick auf der Karte (M).", false);
+        if (list.Count == 0) return ("Du kennst noch keine Wegpunkte. Baue einen „Wegpunkt“ (Baumenü „Wege“) oder Umschalt+Klick auf der Karte ({key:toggle_map}).", false);
         var lines = list.Take(12).Select(x => $"• {WaypointRules.Describe(x.W, x.D)} {WaypointRules.Direction(x.W.X - p.X, x.W.Z - p.Z)}");
-        return ($"Wegpunkte ({list.Count}):\n" + string.Join("\n", lines) + (list.Count > 12 ? $"\n… und {list.Count - 12} weitere (Karte M)" : ""), false);
+        return ($"Wegpunkte ({list.Count}):\n" + string.Join("\n", lines) + (list.Count > 12 ? $"\n… und {list.Count - 12} weitere (Karte: {{key:toggle_map}})" : ""), false);
     }
 }

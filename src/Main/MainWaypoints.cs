@@ -50,7 +50,7 @@ public partial class Main
         {
             _wpLayerRegistered = true;
             MapLayers.Register(new MapLayer(WaypointLayer, "Wegpunkte", true, 45, c => DrawWaypoints(c, _wpView),
-                "Wegpunkte (eigene und geteilte) mit Symbol und Namen\nUmschalt + Klick auf die Karte setzt einen neuen,\nKlick auf einen Wegpunkt öffnet ihn.\nAus: auch auf dem Kompass und in der Welt ausgeblendet."));
+                "Wegpunkte (eigene und geteilte) mit Symbol und Namen\nUmschalt+Klick auf die Karte setzt einen neuen,\nKlick auf einen Wegpunkt öffnet ihn.\nAus: auch auf dem Kompass und in der Welt ausgeblendet."));
         }
         var map = MapWindow.Find(_hud);
         if (map != null) map.View.Clicked = OnMapClicked;

@@ -23,7 +23,7 @@
       "description": "Schaden eines Schlags mit der besten Waffe (Grundwert = Waffe)." },
     { "id": "hero.attackSpeed", "name": "Angriffstempo", "target": "hero", "unit": "%", "base": 100, "min": 25, "max": 300,
       "description": "Schläge pro Zeit im Kampf (200 % = doppelt so schnell)." },
-    { "id": "hero.moveSpeed", "name": "Laufgeschwindigkeit", "target": "hero", "unit": "m/s", "base": 4.2, "min": 1, "max": 8.4, "decimals": 2,
+    { "id": "hero.moveSpeed", "name": "Lauftempo", "target": "hero", "unit": "m/s", "base": 4.2, "min": 1, "max": 8.4, "decimals": 2,
       "description": "Gehtempo; Rennen und Schwimmen werden im selben Verhältnis schneller." },
     { "id": "hero.gatherSpeed", "name": "Abbautempo", "target": "hero", "unit": "%", "base": 100, "min": 25, "max": 400,
       "description": "Wie schnell der Held Bäume fällt und Steine abbaut." },
@@ -38,6 +38,6 @@
     { "id": "worker.moveSpeed", "name": "Lauftempo der Arbeiter", "target": "worker", "unit": "%", "base": 100, "min": 10, "techKey": "worker.moveSpeed",
       "description": "Wie schnell Arbeiter laufen (Forschung)." },
     { "id": "build.speed", "name": "Bautempo", "target": "worker", "unit": "%", "base": 100, "min": 10, "techKey": "build.speed",
-      "description": "Baugeschwindigkeit auf Baustellen, für Arbeiter und Held (Forschung)." },
+      "description": "Bautempo auf Baustellen, für Arbeiter und Held (Forschung)." },
   ],
 }

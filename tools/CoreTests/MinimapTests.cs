@@ -188,7 +188,7 @@ public static class MinimapTests
         var (a, s) = Setup();
         a.Handle(P2, new ChatCommand("/wegpunkt fenster"));
         string reply = string.Join("\n", s.Events.Where(e => e.To == P2).Select(e => e.Event).OfType<ChatEvent>().Select(c => c.Text));
-        Assert.True(reply.Contains("Wegpunkte-Liste") && reply.Contains("Taste L"), $"hint to the key and the map: '{reply}'");
+        Assert.True(reply.Contains("Wegpunkte-Liste") && reply.Contains("Taste {key:toggle_waypoint_list}"), $"hint to the key and the map: '{reply}'");
         int before = a.Waypoints?.Count ?? 0;
         Assert.Equal(before, a.Waypoints?.Count ?? 0, "nothing set");
     }

@@ -60,7 +60,7 @@ public sealed partial class GameAuthority
         int levels = g.AddXp(amount);
         if (levels > 0)
         {
-            Sink?.Send(netId, new NoticeEvent($"Stufe {g.Level} erreicht – {g.Points} Skillpunkt{(g.Points == 1 ? "" : "e")} frei (Taste E)", false));
+            Sink?.Send(netId, new NoticeEvent(Plural.Text(g.Points, "Stufe {1} erreicht – {0} Skillpunkt frei (Taste {2})", "Stufe {1} erreicht – {0} Skillpunkte frei (Taste {2})", g.Level, "{key:toggle_inventory}"), false));
             SendProgress(netId);
         }
         else _progressDirty.Add(netId);

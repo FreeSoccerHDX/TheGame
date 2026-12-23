@@ -144,7 +144,7 @@ public static class TradeGoods
     public static string AvailableText(SortedDictionary<string, (int Hero, int Workers)> available, Func<string, bool> tradeable)
     {
         var parts = available.Where(kv => tradeable(kv.Key) && kv.Value.Hero + kv.Value.Workers > 0)
-            .Select(kv => $"{kv.Value.Hero + kv.Value.Workers}× {DiplomacyRules.ItemName(kv.Key)}"
+            .Select(kv => ItemDatabase.Amount(kv.Key, kv.Value.Hero + kv.Value.Workers)
                           + (kv.Value.Workers > 0 ? $" ({(kv.Value.Hero > 0 ? $"{kv.Value.Hero} Inventar, " : "")}{kv.Value.Workers} Arbeiter)" : ""))
             .ToList();
         return parts.Count == 0 ? "nichts" : string.Join(", ", parts);

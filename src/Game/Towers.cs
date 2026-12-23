@@ -18,7 +18,7 @@ public static class TowerRules
     /// <summary>Extra hit points per upgrade step (share of the base health).</summary>
     public const float HealthPerLevel = 0.25f;
 
-    public const string TextNotOwnTower = "Das ist nicht euer Wachturm";
+    public const string TextNotOwnTower = "Das ist nicht dein Wachturm";
 
     /// <summary>0.33: seconds a kicked archer may not climb the same tower again ("Hinauswerfen" swaps him).</summary>
     public const double KickCooldownSeconds = 60;

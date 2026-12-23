@@ -213,7 +213,7 @@ public sealed partial class GameAuthority
                 SetUpTeam(team.Id, p.X, p.Z, firstClan);
                 // 0.42: say where the clan's town centre stands; the old one stays with everybody without a clan.
                 var tc = Buildings?.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team.Id);
-                string where = tc == null ? "" : $" – euer Clanhaus steht {ClanHouseDirection(p.X, p.Z, tc)}; das alte Dorfzentrum gehört weiter der {DiplomacyRules.DefaultTeamName}";
+                string where = tc == null ? "" : $" – dein Clanhaus steht {ClanHouseDirection(p.X, p.Z, tc)}; das alte Dorfzentrum gehört weiter der {DiplomacyRules.DefaultTeamName}";
                 Sink?.Send(netId, new NoticeEvent($"Clan „{name}“ gegründet – du bist Anführer{where}", false));
                 if (!firstClan) Sink?.Send(netId, new NoticeEvent(ClanRules.TextNoStartStock, false));
                 PublishTeams($"#{netId} founded team {team.Id} '{name}' colour {team.Color} start stock={firstClan}");
@@ -244,7 +244,7 @@ public sealed partial class GameAuthority
                     return;
                 }
                 if (!own.Invites.Contains(other)) own.Invites.Add(other);
-                if (NetOfKey(other) is int to) Sink?.Send(to, new NoticeEvent($"Einladung in den Clan „{own.Name}“ – annehmen oder ablehnen (Taste P)", false));
+                if (NetOfKey(other) is int to) Sink?.Send(to, new NoticeEvent($"Einladung in den Clan „{own.Name}“ – annehmen oder ablehnen (Taste {{key:toggle_diplomacy}})", false));
                 PublishTeams($"#{netId} invited {(NetOfKey(other) is int n ? $"#{n}" : other)} to team {own.Id}");
                 return;
             }
@@ -278,7 +278,7 @@ public sealed partial class GameAuthority
                 if (team.Members.Count == 0 && team != Teams.Home) { DiplomacyRefuse(netId, ClanJoinProblem(netId, team), "request"); return; } // 0.43: nobody to ask
                 team.Requests.Add(key);
                 Sink?.Send(netId, new NoticeEvent($"Beitrittsanfrage an „{team.Name}“ gesendet", false));
-                NoticeTeam(team.Id, $"{NameOfNet(netId)} möchte eurem Clan beitreten (Taste P)");
+                NoticeTeam(team.Id, $"{NameOfNet(netId)} möchte deinem Clan beitreten (Taste {{key:toggle_diplomacy}})");
                 PublishTeams($"#{netId} asked to join team {team.Id}");
                 return;
             }
@@ -407,7 +407,7 @@ public sealed partial class GameAuthority
                 SetStance(r, DiplomacyStance.War);
                 foreach (var t in Teams.Data.Trades.Where(t => (t.FromTeam == mine && t.ToTeam == other2) || (t.FromTeam == other2 && t.ToTeam == mine)).ToList())
                     Teams.Data.Trades.Remove(t);
-                NoticeTeam(other2, $"„{Teams.NameOf(mine)}“ hat euch den Krieg erklärt");
+                NoticeTeam(other2, $"„{Teams.NameOf(mine)}“ hat deinem Clan den Krieg erklärt");
                 PublishTeams($"#{netId} declared war {pair} stance=war");
                 return;
             case "accept":

@@ -6,7 +6,7 @@
     "feindselig": "",
     "Beziehung +{0} ({1})": "",
     "Beziehung {0} ({1})": "",
-    "Das Dorf traut euch nicht – erst die Beziehung verbessern": "",
+    "Das Dorf traut dir nicht – verbessere erst die Beziehung": "",
     "Zum Handeln musst du beim Dorf stehen": "",
     "Dieses Angebot gibt es nicht mehr": "",
     "Das Dorf hat das nicht mehr": "",
@@ -27,10 +27,10 @@
     "{0} ist verlassen – die KI führt den Clan als Dorf weiter": "",
     "KI-Dorf ({0})": "",
     "{0} · Zeitalter {1} · Stärke {2}": "",
-    "{0} Arbeiter, {1} Soldaten, {2} Türme – Alarm!": "",
-    "{0} Arbeiter, {1} Soldaten, {2} Türme": "",
-    "{0} Arbeiter, {1} Soldaten, {2} Türme – {3} – Alarm!": "",
-    "{0} Arbeiter, {1} Soldaten, {2} Türme – {3}": ""
+    "{0}, {1}, {2} – Alarm!": "",
+    "{0}, {1}, {2} – {3} – Alarm!": "",
+    "{0} Turm": "",
+    "{0} Türme": ""
   },
   "src/Game/BossAttacks.cs": {
     "Keulenschwung": "",
@@ -141,13 +141,13 @@
     "Nur Rammbock und Katapult können die Häuser einer Siedlung beschädigen": "",
     "Hier steht kein Gebäude der Siedlung mehr": "",
     "Krieg erklären": "",
-    "Erklärt dieser Siedlung den Krieg (Beziehung feindlich).\nDanach können eure Rammböcke und Katapulte ihre Häuser belagern;\nfällt die Halle und steht keine Wache mehr, ergibt sich die Siedlung.\nDann zahlt sie Tribut, oder ihr übernehmt sie ganz.\nAchtung: feindliche Fraktionen handeln nicht und können euer Dorf überfallen.": "",
-    "Ihr seid nicht im Krieg mit {0} – erkläre im Siedlungsfenster den Krieg": "",
-    "Ihr seid bereits im Krieg mit {0}": "",
-    "{0} ist euch bereits unterworfen": "",
-    "Ihr habt {0} den Krieg erklärt – eure Rammböcke können die Siedlung jetzt belagern": "",
+    "Erklärt dieser Siedlung den Krieg (Beziehung feindlich).\nDanach können deine Rammböcke und Katapulte ihre Häuser belagern;\nfällt die Halle und steht keine Wache mehr, ergibt sich die Siedlung.\nDann zahlt sie Tribut, oder du übernimmst sie ganz.\nAchtung: feindliche Siedlungen handeln nicht und können dein Dorf überfallen.": "",
+    "Du bist nicht im Krieg mit {0} – erkläre im Siedlungsfenster den Krieg": "",
+    "Du bist bereits im Krieg mit {0}": "",
+    "{0} ist dir bereits unterworfen": "",
+    "Dein Clan hat {0} den Krieg erklärt – deine Rammböcke können die Siedlung jetzt belagern": "",
     "Ein Gebäude von {0} ist zerstört": "",
-    "{0} ergibt sich! Die Siedlung ist euch jetzt unterworfen und zahlt Tribut: {1}": "",
+    "{0} ergibt sich! Die Siedlung ist deinem Clan jetzt unterworfen und zahlt Tribut: {1}": "",
     "{0} hat sich {1} unterworfen": "",
     "Tribut von {0}: {1}": ""
   },
@@ -165,7 +165,7 @@
     "Siedlergemeinschaft": "",
     "Das gehört einem anderen Clan": "",
     "PvP ist auf diesem Server ausgeschaltet": "",
-    "Ihr seid nicht im Krieg mit dieser Fraktion": "",
+    "Du bist nicht im Krieg mit diesem Clan": "",
     "Erst Frieden schließen, dann ein Bündnis": "",
     "Mit Kriegsgegnern wird nicht gehandelt": "",
     "Bitte einen Namen für den Clan eingeben": "",
@@ -356,24 +356,24 @@
     "Vernetzt": "Networked",
     "Arbeiter tun nur, was du befiehlst: ein Ziel einmal, dann warten sie; im Betrieb bleiben sie und arbeiten.": "Workers only do what you order: one target once, then they wait; at a workplace they stay and work.",
     "Arbeiter wiederholen deinen Befehl in der Umgebung: nächster Baum, nächste Baustelle, dasselbe Feld.": "Workers repeat your order nearby: the next tree, the next construction site, the same field.",
-    "Untätige Arbeiter holen sich selbst Arbeit nach deinem Vorrang; Träger laufen, wenn ein Ausgang voll oder Material verbraucht ist.": "Idle workers find work on their own by your priorities; carriers run when an output is full or material has run out.",
+    "Untätige Arbeiter holen sich selbst Arbeit nach deiner Priorität; Träger laufen, wenn ein Ausgang voll oder Material verbraucht ist.": "Idle workers find work on their own by your priorities; carriers run when an output is full or material is used up.",
     "Arbeiter denken voraus: Träger laufen schon bei 75 % vollem Ausgang und 25 % Material, Werkzeug wird rechtzeitig getauscht.": "",
     "Das Dorf denkt gemeinsam: Jeden Auftrag übernimmt der freie Arbeiter mit dem kürzesten Weg, auch vom anderen Ende des Dorfes.": "",
-    "Arbeiter befolgen deine Wenn-dann-Regeln: Vorrang, Mindest- und Höchstzahl, Trupps, Pausen und Alarm.": "",
+    "Arbeiter befolgen deine Wenn-dann-Regeln: Priorität, Mindest- und Höchstzahl, Trupps, Pausen und Alarm.": "",
     "Befehle werden in der Umgebung wiederholt": "",
-    "Arbeitsverteilung nach Vorrang und Träger für volle Betriebe": "",
+    "Arbeitsverteilung nach Priorität und Träger für volle Betriebe": "",
     "Träger laufen früher, Werkzeug wird rechtzeitig getauscht": "",
     "Der Arbeiter mit dem kürzesten Weg bekommt den Auftrag, Aufträge reichen doppelt so weit": "",
     "Wenn-dann-Regeln, Trupps, Pausen und automatischer Alarm": "",
     "Stufe {0} – {1}": "Level {0} – {1}",
     "Wie das Dorf": "",
-    "Der Arbeiter nutzt die volle Arbeiter-Intelligenz des Dorfes.": "",
-    "Stufe 0: {0}\nGut als Reserve, die das Dorf nie verplant.": "",
-    "Stufe 1: {0}": "",
-    "Stufe 2: {0}": "",
-    "Nächste Stufe: {0} – {1}. Forschung im Dorfzentrum: „{2}“": "",
-    "Nächste Stufe: {0} – {1}. Forschung im Dorfzentrum": "",
-    "Deine Arbeiter: {0}. {1} {2}": "",
+    "Der Arbeiter arbeitet auf der vollen Arbeiter-Stufe des Dorfes.": "",
+    "Arbeiter-Stufe 0: {0}\nGut als Reserve, die das Dorf nie verplant.": "",
+    "Arbeiter-Stufe 1: {0}": "",
+    "Arbeiter-Stufe 2: {0}": "",
+    "Danach: {0} – {1}. Forschung im Dorfzentrum: „{2}“": "",
+    "Danach: {0} – {1}. Forschung im Dorfzentrum": "",
+    "Deine Arbeiter stehen auf {0}. {1} {2}": "",
     "Einzelne Arbeiter kannst du in ihrer Leiste bei „Selbstständigkeit“ niedriger halten.": "",
     "(gehalten: {0})": "",
     "Feinde im Dorf": "",
@@ -386,7 +386,7 @@
     "Trupp von {0} Arbeitern: {1}": "",
     "mindestens {0}: {1}": "",
     "höchstens {0}: {1}": "",
-    "Vorrang {0}: {1}": "",
+    "Priorität {0}: {1}": "",
     "es Tag ist": "",
     "es Nacht ist": "",
     "die Jahreszeit nicht {0} ist": "",
@@ -412,8 +412,8 @@
     "{0} Leben/s, {1} s lang": ""
   },
   "src/Game/MinimapRules.cs": {
-    "Minikarte\nKlick: große Karte ({0}) an dieser Stelle öffnen\nMausrad oder + / −: zoomen\nKnopf mit dem Drehpfeil: Karte mit der Kamera drehen oder nach Norden ausrichten\n{1}: Minikarte ein- und ausblenden\nDunkelgrüne Punkte: Bäume · graue Punkte: Felsen\nGebäude in Teamfarbe: eigene weiß umrandet, Verbündete grün, Feinde rot\nNPC-Siedlungen in der Farbe ihres Volkes": "",
-    "Du kennst noch keine Wegpunkte.\nBaue einen „Wegpunkt“ (Baumenü „Wege“) oder setze einen mit Umschalt + Klick auf der Karte (M).": "",
+    "Minikarte\nKlick: große Karte ({0}) an dieser Stelle öffnen\nMausrad oder + / −: zoomen\nKnopf mit dem Drehpfeil: Karte mit der Kamera drehen oder nach Norden ausrichten\n{1}: Minikarte ein- und ausblenden\nDunkelgrüne Punkte: Bäume · graue Punkte: Felsen\nGebäude in Clanfarbe: eigene weiß umrandet, Verbündete grün, Feinde rot\nSiedlungen in der Farbe ihres Volkes": "",
+    "Du kennst noch keine Wegpunkte.\nBaue einen „Wegpunkt“ (Baumenü „Wege“) oder setze einen mit Umschalt+Klick auf der Karte ({key:toggle_map}).": "",
     "Ziel: {0} · {1} m {2}": ""
   },
   "src/Game/Navigation.cs": {
@@ -447,6 +447,11 @@
     "Du verdurstest – trink etwas!": "",
     "Du bist geschwächt – iss und trink etwas": ""
   },
+  "src/Game/Plural49.cs": {
+    "{0} Soldat": "",
+    "{0} Skillpunkt": "",
+    "{0} Skillpunkte": ""
+  },
   "src/Game/TerrainEdits.cs": {
     "Zu kurz": "",
     "Zu lang (höchstens 60 m)": "",
@@ -457,18 +462,18 @@
     "Zu steil (höchstens 70 % Steigung) – länger ziehen": ""
   },
   "src/Game/Towns.cs": {
-    "Die Siedlung wird Teil eures Dorfes: Gebäude, Vorräte und Bewohner gehören euch.\nZerstörte Häuser übernehmt ihr als Ruinen. Es gibt dann keinen Tribut und keinen Handel mehr.": "",
-    "Übernehmen könnt ihr nur eine Siedlung, die euch unterworfen ist": "",
-    "{0} gehört jetzt euch: {1} Gebäude": "",
-    "{0} gehört jetzt euch: {1} Gebäude, 1 neuer Arbeiter": "",
-    "{0} gehört jetzt euch: {1} Gebäude, {2} neue Arbeiter": "",
+    "Die Siedlung wird Teil deines Dorfes: Gebäude, Vorräte und Bewohner gehören dir.\nZerstörte Häuser übernimmst du als Ruinen. Es gibt dann keinen Tribut und keinen Handel mehr.": "",
+    "Übernehmen kannst du nur eine Siedlung, die dir unterworfen ist": "",
+    "{0} gehört jetzt deinem Clan: {1} Gebäude": "",
+    "{0} gehört jetzt deinem Clan: {1} Gebäude, 1 neuer Arbeiter": "",
+    "{0} gehört jetzt deinem Clan: {1} Gebäude, {2} neue Arbeiter": "",
     "{0} hat {1} übernommen": "",
     "Die Wache von {0} rückt aus": "",
     "Lager von {0} aufgebrochen: {1}": ""
   },
   "src/Game/WaterRules.cs": {
     "Muss am Ufer stehen: höchstens {0} m bis zum Wasser": "",
-    "Die Wasserseite zeigt zum Land – mit R drehen": "",
+    "Die Wasserseite zeigt zum Land – mit {key:build_rotate} drehen": "",
     "Das Wasser davor ist zu flach für Boote – such eine steilere Küste": "",
     "Dieses Gewässer ist zu klein": ""
   },
@@ -502,7 +507,7 @@
   },
   "src/Game/Wonder49.cs": {
     "angelockt von der Weltenuhr": "",
-    "Gibt es in eurer Welt Überfälle, lockt der Bau bei halber Arbeit einen großen Trupp an. Er wird 3 Minuten vorher angekündigt.": "",
+    "Gibt es in deiner Welt Überfälle, lockt der Bau bei halber Arbeit einen großen Trupp an. Er wird 3 Minuten vorher angekündigt.": "",
     "Neu für dich: das Kostüm „Weltenuhr“ unter „Held gestalten“ und ein großes Startlager für neue Welten.": ""
   },
   "src/Main/MainCaves.cs": {
@@ -534,7 +539,7 @@
     "{0} · an der Oberfläche": ""
   },
   "src/Main/MainWaypoints.cs": {
-    "Wegpunkte (eigene und geteilte) mit Symbol und Namen\nUmschalt + Klick auf die Karte setzt einen neuen,\nKlick auf einen Wegpunkt öffnet ihn.\nAus: auch auf dem Kompass und in der Welt ausgeblendet.": "",
+    "Wegpunkte (eigene und geteilte) mit Symbol und Namen\nUmschalt+Klick auf die Karte setzt einen neuen,\nKlick auf einen Wegpunkt öffnet ihn.\nAus: auch auf dem Kompass und in der Welt ausgeblendet.": "",
     "Dieser Wegpunkt ist privat – nur sein Besitzer sieht ihn": ""
   },
   "src/Main/MainWindows36.cs": {
@@ -544,7 +549,7 @@
     "{0} {1} in {2}s": "",
     "{0} called off": "",
     "war declared": "",
-    "Handel mit „{0}“: {1}× {2} gegen {3}× {4}": "",
+    "Handel mit „{0}“: {1} gegen {2}": "",
     "{0} {1}x{2}>{3}x{4} rel {5}": "",
     "debug-ai-attack {0}: none (alarm {1}, squad {2}, free soldiers {3}, war with {4})": ""
   },
@@ -595,14 +600,14 @@
   },
   "src/Net/GameAuthority.Diplomacy.cs": {
     "{0} on #{1} of team {2}": "",
-    "euer Clanhaus steht {0}; das alte Dorfzentrum gehört weiter der {1}": "",
+    "dein Clanhaus steht {0}; das alte Dorfzentrum gehört weiter der {1}": "",
     "Clan „{0}“ gegründet – du bist Anführer{1}": "",
     "Diese Farbe trägt schon „{0}“": "",
     "Clanfarbe: {0}": "",
-    "Einladung in den Clan „{0}“ – annehmen oder ablehnen (Taste P)": "",
+    "Einladung in den Clan „{0}“ – annehmen oder ablehnen (Taste {key:toggle_diplomacy})": "",
     "{0} hat die Einladung abgelehnt": "",
     "Beitrittsanfrage an „{0}“ gesendet": "",
-    "{0} möchte eurem Clan beitreten (Taste P)": "",
+    "{0} möchte deinem Clan beitreten (Taste {key:toggle_diplomacy})": "",
     "„{0}“ hat deine Beitrittsanfrage abgelehnt": "",
     "{0} ist jetzt Gast im Dorf": "",
     "„{0}“ ruht jetzt – nur frühere Mitglieder können zurück": "",
@@ -617,7 +622,7 @@
     "„{0}“ schlägt ein Bündnis vor": "",
     "„{0}“ hat das Bündnis beendet": "",
     "„{0}“ bietet Frieden an": "",
-    "„{0}“ hat euch den Krieg erklärt": "",
+    "„{0}“ hat deinem Clan den Krieg erklärt": "",
     "„{0}“ hat angenommen: {1}": "",
     "Ein Mitglied": "",
     "Du bist jetzt im Clan „{0}“ – alles im Clan steuerst du wie der Anführer": "",
@@ -652,13 +657,9 @@
     "attack_hero #{0} with rams only": "",
     "attack_hero #{0} of team {1}": ""
   },
-  "src/Net/GameAuthority.HeroLeader45.cs": {
-    "{0} {1} Soldat": "",
-    "{0} {1} Soldaten": ""
-  },
   "src/Net/GameAuthority.HeroSkills.cs": {
-    "Stufe {0} erreicht – {1} Skillpunkt frei (Taste E)": "",
-    "Stufe {0} erreicht – {1} Skillpunkte frei (Taste E)": "",
+    "Stufe {1} erreicht – {0} Skillpunkt frei (Taste {2})": "",
+    "Stufe {1} erreicht – {0} Skillpunkte frei (Taste {2})": "",
     "{0}: {1} Gegner getroffen": "",
     "{0}: {1} s lang {2} % mehr Schaden": "",
     "{0}: {1} s lang arbeiten Arbeiter in deiner Nähe schneller (gerade ist keiner da)": "",
@@ -680,18 +681,18 @@
   },
   "src/Net/GameAuthority.Intelligence.cs": {
     "Alle Regeln entfernt": "",
-    "Arbeiter-Intelligenz {0}: {1}": "",
+    "Arbeiter-{0}: {1}": "",
     "Regel: Feinde im Dorf – Alarm!": ""
   },
   "src/Net/GameAuthority.Occupants.cs": {
-    "Dem Arbeiter gegeben: {0} {1} ({2})": ""
+    "Dem Arbeiter gegeben: {0} ({1})": ""
   },
   "src/Net/GameAuthority.SiteClear49.cs": {
     "site {0} cancelled: {1} marks gone": ""
   },
   "src/Net/GameAuthority.TownCentre.cs": {
-    "Entnommen: {0} {1} (mehr passt nicht ins Inventar)": "",
-    "Entnommen: {0} {1}": ""
+    "Entnommen: {0} (mehr passt nicht ins Inventar)": "",
+    "Entnommen: {0}": ""
   },
   "src/Net/GameAuthority.Towns.cs": {
     "settlement #{0} sends {1} guards out against team {2}": "",
@@ -716,10 +717,10 @@
     "marker #{0} gone: waypoint #{1} '{2}' removed": "",
     "Eigene und geteilte Wegpunkte auflisten oder hier einen setzen": "",
     "Nur für Spieler in der Welt.": "",
-    "Die Wegpunkte-Liste öffnet sich im Spiel: Taste L, „/wegpunkt“ allein oder „Wegpunkte-Liste“ in der Karte (M).": "",
+    "Die Wegpunkte-Liste öffnet sich im Spiel: Taste {key:toggle_waypoint_list}, „/wegpunkt“ allein oder „Wegpunkte-Liste“ in der Karte ({key:toggle_map}).": "",
     "Benutzung: /wegpunkt liste, /wegpunkt fenster oder /wegpunkt hier [Name]": "",
-    "Du kennst noch keine Wegpunkte. Baue einen „Wegpunkt“ (Baumenü „Wege“) oder Umschalt + Klick auf der Karte (M).": "",
-    "Wegpunkte ({0}):\n{1}\n… und {2} weitere (Karte M)": "",
+    "Du kennst noch keine Wegpunkte. Baue einen „Wegpunkt“ (Baumenü „Wege“) oder Umschalt+Klick auf der Karte ({key:toggle_map}).": "",
+    "Wegpunkte ({0}):\n{1}\n… und {2} weitere (Karte: {key:toggle_map})": "",
     "Wegpunkte ({0}):\n{1}": ""
   },
   "src/Net/GameAuthority.cs": {
@@ -761,14 +762,14 @@
     "Werte mit allem, was der Held trägt und gelernt hat": "",
     "höchste Stufe": "",
     "{0} / {1} EP": "",
-    "Stufe {0} · {1} · {2} Skillpunkt": "",
-    "Stufe {0} · {1} · {2} Skillpunkte": "",
+    "Stufe {0} · {1} · {2}": "",
+    "Stufe {0} · {1}": "",
     "Waffe und Werkzeuge": "",
-    "Kampf: mit den Fäusten · Schaden {0} · {1} · {2} Pfeile": "",
+    "Kampf: mit den Fäusten · Schaden {0} · {1} · {2}": "",
     "Kampf: mit den Fäusten · Schaden {0} · {1}": "",
-    "Kampf: {0} · Schaden {1} · {2} · {3} Pfeile": "",
+    "Kampf: {0} · Schaden {1} · {2} · {3}": "",
     "Kampf: {0} · Schaden {1} · {2}": "",
-    "Kampf ohne Waffe: {0} (schwächer) · Schaden {1} · {2} · {3} Pfeile": "",
+    "Kampf ohne Waffe: {0} (schwächer) · Schaden {1} · {2} · {3}": "",
     "Kampf ohne Waffe: {0} (schwächer) · Schaden {1} · {2}": "",
     "Kleidung und Schmuck": "",
     "Ablegen": "",
@@ -791,7 +792,7 @@
     "Fähigkeiten": "",
     "Taste {0}: {1} – {2}": "",
     "Taste {0}: {1} – {2} (gesperrt: Skill {3})": "",
-    "1 Punkt": "",
+    "{0} Punkt": "",
     "{0} Punkte": "",
     "gelernt": "",
     "Lernen": "",
@@ -847,11 +848,11 @@
     "Annehmen, hier bleiben": "",
     "Ablehnen": "",
     "{0} möchte Mitglied im Dorf werden": "",
-    "{0} möchte eurem Clan beitreten": "",
+    "{0} möchte deinem Clan beitreten": "",
     "Später": ""
   },
   "src/UI/Compass.cs": {
-    "Kompass – Klick: Kamera um 90° drehen\nUmschalt + Klick: um 45° drehen\nRechtsklick: nach Norden ausrichten": ""
+    "Kompass – Klick: Kamera um 90° drehen\nUmschalt+Klick: um 45° drehen\nRechtsklick: nach Norden ausrichten": ""
   },
   "src/UI/DigitKeyHint44.cs": {
     "Gruppe {0}: 1 Einheit. Klick oder Taste {1} wählt sie aus.": "",
@@ -860,7 +861,9 @@
   "src/UI/DiplomacyWindow.AiVillage47.cs": {
     "{0} – Bündnis ab {1}, Krieg ab {2}": "",
     "Angriff angekündigt: {0} Krieger": "",
-    "{0} Krieger des Dorfs helfen euch": "",
+    "{0} Krieger des Dorfs hilft dir": "",
+    "{0} Krieger des Dorfs helfen dir": "",
+    "{0} Krieger des Dorfs greift an": "",
     "{0} Krieger des Dorfs greifen an": "",
     "Handel": "",
     "das Dorf hat nichts übrig": "",
@@ -926,7 +929,7 @@
     "Lager: {0}": "",
     "Bündnis beenden": "",
     "Das Bündnis mit {0} beenden?": "",
-    "Ihr seid danach neutral: keine gemeinsame Verteidigung und kein Blick mehr in das Lager des anderen.\nEin neues Bündnis braucht wieder die Zustimmung beider Seiten.": "",
+    "Beide Clans sind danach neutral: keine gemeinsame Verteidigung und kein Blick mehr in das Lager des anderen.\nEin neues Bündnis braucht wieder die Zustimmung beider Seiten.": "",
     "Frieden annehmen": "",
     "Frieden angeboten": "",
     "Frieden anbieten": "",
@@ -960,9 +963,7 @@
     "Stufe 1": "",
     "{0}\nImmer: Soldaten nah am Helden haben {1}.": "",
     "{0} bereit": "",
-    "Höchste Stufe": "",
-    "{0} Skillpunkt ({1})": "",
-    "{0} Skillpunkte ({1})": ""
+    "Höchste Stufe": ""
   },
   "src/UI/Hud.cs": {
     "Leistung": "",
@@ -991,7 +992,7 @@
   },
   "src/UI/InventoryWindow.cs": {
     "Held ▸": "",
-    "Ziehen: verschieben · Rechtsklick: essen bzw. teilen\nUmschalt+Rechtsklick: teilen · Aus dem Fenster ziehen: ablegen": "",
+    "Ziehen: verschieben · Rechtsklick: essen oder teilen\nUmschalt+Rechtsklick: teilen · Aus dem Fenster ziehen: ablegen": "",
     "Umschalt+Klick: hineinlegen": "",
     "Held ◂": "",
     "Heldenteil zuklappen: nur die Gegenstände sehen (zum Laufen und Verteilen)": "",
@@ -1076,8 +1077,8 @@
     "möglich": ""
   },
   "src/UI/WaypointListWindow.cs": {
-    "Schließen (Esc oder L)": "",
-    "Ziel: Kompass und Minikarte zeigen dorthin, bis du ankommst (nochmal klicken = aus).\nUmschalt + Klick auf der Karte ({key:toggle_map}) setzt neue Wegpunkte.": "",
+    "Schließen (Esc oder {key:toggle_waypoint_list})": "",
+    "Ziel: Kompass und Minikarte zeigen dorthin, bis du ankommst (nochmal klicken = aus).\nUmschalt+Klick auf der Karte ({key:toggle_map}) setzt neue Wegpunkte.": "",
     "von einem Mitspieler": "",
     "{0} · {1} · {2} · Pfosten": "",
     "Ziel aufheben": "",
@@ -1085,21 +1086,21 @@
     "Wegpunkte ({0})": "",
     "Ziel": "",
     "Öffnet den Wegpunkt: Name, Symbol, Farbe, Teilen mit.\nOhne Recht zum Ändern nur zum Ansehen.": "",
-    "Löschen\nEntfernt diesen Wegpunkt für alle, die ihn sehen.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten (Abrissmodus).": ""
+    "Löschen\nEntfernt diesen Wegpunkt für alle, die ihn sehen.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten.": ""
   },
   "src/UI/WaypointWindow.cs": {
-    "Name des Wegpunkts\nHöchstens {0} Zeichen; erscheint auf Karte, Kompass und über dem Pfosten.\nEnter speichert.": "",
+    "Name des Wegpunkts\nHöchstens {0} Zeichen; erscheint auf Karte, Kompass und über dem Pfosten.\nEingabe speichert.": "",
     "Symbol": "",
     "Symbol: {0}\nSo erscheint der Wegpunkt auf Karte und Kompass.": "",
     "Teilen mit": "",
     "Speichern\nName, Symbol, Farbe und „Teilen mit“ übernehmen.\nDer Server sendet den Wegpunkt dann an alle, die ihn sehen dürfen.": "",
-    "Löschen\nEntfernt diesen Wegpunkt für alle.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten (Abrissmodus).": "",
+    "Löschen\nEntfernt diesen Wegpunkt für alle.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten.": "",
     "Wegpunkt (Pfosten)": "",
     "Neuer Wegpunkt": "",
     "Bei {0} / {1}{2}": "",
     "Nur der Besitzer kann diesen Wegpunkt ändern – geteilte Wegpunkte auch sein Clan.": "",
     "Dieser Wegpunkt gehört zum Pfosten: Reißt du ihn ab, verschwindet der Wegpunkt.": "",
-    "Tipp: Umschalt + Klick auf der Karte ({key:toggle_map}) setzt weitere Wegpunkte, ein Klick auf einen Wegpunkt öffnet ihn.": "",
+    "Tipp: Umschalt+Klick auf der Karte ({key:toggle_map}) setzt weitere Wegpunkte, ein Klick auf einen Wegpunkt öffnet ihn.": "",
     "einem Mitspieler": "",
     "Gesetzt von {0} · bei {1} / {2}{3}": "",
     "Name: {0}": "",
@@ -1113,9 +1114,10 @@
   "src/World/AreaOverlay.cs": {
     "Danach auf den Boden klicken: dort liegt die Mitte des Bereichs (Rechtsklick oder Esc bricht ab).": "",
     "Arbeitsbereich festlegen · {0}": "",
-    "Klicke auf den Boden: dort liegt die Mitte · WASD oder Mausrand: Kamera schieben · Rechtsklick oder Esc: abbrechen": "",
+    "Klicke auf den Boden: dort liegt die Mitte · {key:move} oder Mausrand: Kamera schieben · {key:command} oder Esc: abbrechen": "",
     "Radius {0} m (höchstens {1} m) · verschoben": "",
     "Radius {0} m (höchstens {1} m) · um das Gebäude": "",
+    "{0} Setzling wächst · {1} auf Lager": "",
     "{0} Setzlinge wachsen · {1} auf Lager": ""
   },
   "src/World/CaveView.cs": {
@@ -1164,7 +1166,7 @@
     "{0} oder {1}": "",
     "Figur auswählen": "",
     "Infos": "",
-    "Umschalt + {0}: Reparieren": "",
+    "Umschalt+{0}: Reparieren": "",
     "{0}/{1} Schläge · ergibt {2}": "",
     "{0}/{1} Schläge": "",
     "{0} / {1} Leben": "",

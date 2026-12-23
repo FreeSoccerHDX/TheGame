@@ -110,7 +110,7 @@ public static class PayRules
     /// <summary>"2 Bogen (0 im Lager, 1 im Inventar), 10 Holz (5 im Lager, 0 im Inventar)" of what is missing; empty = nothing.</summary>
     public static string MissingList(IEnumerable<BuildCost> cost, PaySource from) => string.Join(", ", Sum(cost)
         .Where(c => from.Have(c.Item) < c.Amount)
-        .Select(c => $"{c.Amount - from.Have(c.Item)} {VillageRules.NameOf(c.Item)} ({from.Places(c.Item)})"));
+        .Select(c => $"{VillageRules.Amount(c.Item, c.Amount - from.Have(c.Item))} ({from.Places(c.Item)})"));
 
     /// <summary>0.49: "14 Äste (0 im Lager, 1 im Inventar)": what is missing to pay a cost <paramref name="times"/> times (a drawn line); null = nothing.</summary>
     public static string ShortText(IEnumerable<BuildCost> cost, PaySource from, int times)
@@ -143,8 +143,8 @@ public static class PayRules
         var items = Sum(cost);
         string unit = per != null ? $" je {per}" : "";
         if (items.Count == 0) return "Kostet nichts";
-        if (items.Count == 1) return $"{items[0].Amount} {VillageRules.NameOf(items[0].Item)}{unit} · aus Lager: {from.Stock(items[0].Item)} · Inventar: {from.Pack(items[0].Item)}";
-        return (per != null ? $"Je {per}: " : "") + string.Join(" · ", items.Select(c => $"{c.Amount} {VillageRules.NameOf(c.Item)} (Lager {from.Stock(c.Item)}, Inventar {from.Pack(c.Item)})"));
+        if (items.Count == 1) return $"{VillageRules.Amount(items[0].Item, items[0].Amount)}{unit} · aus Lager: {from.Stock(items[0].Item)} · Inventar: {from.Pack(items[0].Item)}";
+        return (per != null ? $"Je {per}: " : "") + string.Join(" · ", items.Select(c => $"{VillageRules.Amount(c.Item, c.Amount)} (Lager {from.Stock(c.Item)}, Inventar {from.Pack(c.Item)})"));
     }
 
     /// <summary>"12 Äste aus dem Lager, 3 Äste aus dem Inventar" for a cost paid <paramref name="times"/> times (as far as it can be paid).</summary>
@@ -154,8 +154,8 @@ public static class PayRules
         foreach (var (item, amount) in Sum(cost))
         {
             int all = amount * times, stock = Math.Min(all, from.Stock(item)), pack = all - stock;
-            if (stock > 0) parts.Add($"{stock} {VillageRules.NameOf(item)} {TextFromStock}");
-            if (pack > 0) parts.Add($"{pack} {VillageRules.NameOf(item)} {TextFromPack}");
+            if (stock > 0) parts.Add($"{VillageRules.Amount(item, stock)} {TextFromStock}");
+            if (pack > 0) parts.Add($"{VillageRules.Amount(item, pack)} {TextFromPack}");
         }
         return string.Join(", ", parts);
     }

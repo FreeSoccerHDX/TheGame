@@ -278,7 +278,7 @@ public partial class HeroBar : Control
         _xp.Value = need <= 0 ? 1 : Math.Clamp((g.Xp - from) / (double)need, 0, 1);
         _xpText.Text = need <= 0 ? "Höchste Stufe" : $"{g.Xp - from} / {need} EP";
         int points = g.Points;
-        _points.Text = points > 0 ? $"{points} Skillpunkt{(points == 1 ? "" : "e")} ({HeroKey()})" : "";
+        _points.Text = points > 0 ? $"{Plural.SkillPoints(points)} ({HeroKey()})" : "";
         var unlocked = SkillRules.UnlockedAbilities(g.Skills);
         string key = string.Join(",", unlocked.Select(a => a.Id));
         if (key == _shownAbilities) return;

@@ -92,7 +92,7 @@ public static class PowerOverview
             : n.Running == 0 ? "kein Erzeuger läuft (Brennstoff, Heizer oder Schalter prüfen)"
             : n.Running < n.Generators ? $"es fehlen {Math.Max(1, n.Demand - n.Supply):0} kW, {n.Generators - n.Running} von {n.Generators} Erzeugern stehen still"
             : $"es fehlen {Math.Max(1, n.Demand - n.Supply):0} kW, baue mehr Erzeuger oder Ausbauten";
-        if (n.Stopped.Count > 0) return $"{Names(n.Stopped)} {(n.Stopped.Count == 1 ? "steht" : "stehen")} still: {(n.Demand <= n.Supply + 0.01f ? "läuft gleich wieder an" : help)}";
+        if (n.Stopped.Count > 0) return Plural.Text(n.Stopped.Count, "{1} steht still: {2}", "{1} stehen still: {2}", Names(n.Stopped), n.Demand <= n.Supply + 0.01f ? "läuft gleich wieder an" : help);
         if (n.Level == 1) return (n.Supply - n.Required <= 0.01f ? "Beschleuniger und Lampen bekommen nichts: " : $"Beschleuniger und Lampen bekommen {100 * (n.Supply - n.Required) / Math.Max(n.Extra, 0.01f):0} %: ") + help;
         return n.Consumers == 0 ? "Kein Verbraucher angeschlossen" : n.Supply <= 0 ? "Kein Verbrauch, " + help : $"Alles versorgt, {n.Supply - n.Demand:0} kW frei";
     }

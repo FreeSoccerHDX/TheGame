@@ -88,7 +88,7 @@ public partial class Main
             .SelectMany(s => s.Solid(store.Get(s.Id)).Select(b => b.Footprint)).ToList();
         if (store != null) store.Changed += _ => ObstacleField.ExtraVersion++; // a settlement grew or a wall fell
         ObstacleField.ExtraVersion++;
-        MapLayers.Register(new MapLayer("factions", "Siedlungen", true, 26, DrawFactions, "NPC-Siedlungen (Farbe der Fraktion, Ring: Beziehung)"));
+        MapLayers.Register(new MapLayer("factions", "Siedlungen", true, 26, DrawFactions, "Siedlungen (Farbe ihres Volkes, Ring: Beziehung)"));
         MapLayers.Register(new MapLayer("camps", "Banditenlager", true, 27, DrawCamps, "Banditenlager (rot) und zerstörte Lager (grau)")); // 0.34
     }
 

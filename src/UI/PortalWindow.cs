@@ -111,7 +111,7 @@ public partial class PortalWindow : Control, INeedsMouse
         _rename = UiTheme.Button("Umbenennen", 130, 34, 14);
         _rename.Name = "Rename";
         _rename.FocusMode = FocusModeEnum.None;
-        _rename.TooltipText = "Umbenennen\nDen Namen aus dem Feld übernehmen (auch Enter).";
+        _rename.TooltipText = "Umbenennen\nDen Namen aus dem Feld übernehmen (auch mit Eingabe).";
         _rename.Pressed += () => { Rename(_nameEdit.Text); _nameEdit.ReleaseFocus(); };
         nameRow.AddChild(_rename);
         col.AddChild(_upgrade);

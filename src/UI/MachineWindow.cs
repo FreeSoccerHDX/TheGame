@@ -233,8 +233,8 @@ public partial class MachineWindow : Control, INeedsMouse
             if (c is not Button btn) continue;
             var r = RecipeDatabase.Get(btn.GetMeta("recipe").AsString());
             if (r == null) continue;
-            string ins = string.Join(" + ", r.Inputs.ConvertAll(i => $"{i.Count} {ItemDatabase.NameOf(i.Item)}"));
-            string outs = string.Join(" + ", r.Outputs.ConvertAll(o => $"{o.Count} {ItemDatabase.NameOf(o.Item)}"));
+            string ins = string.Join(" + ", r.Inputs.ConvertAll(i => $"{ItemDatabase.Amount(i.Item, i.Count)}"));
+            string outs = string.Join(" + ", r.Outputs.ConvertAll(o => $"{ItemDatabase.Amount(o.Item, o.Count)}"));
             btn.Text = (m.RecipeId == r.Id ? "● " : "") + $"{ins} → {outs}";
         }
     }

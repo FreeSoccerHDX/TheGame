@@ -173,7 +173,7 @@ public partial class CharacterWindow
         var g = Progress;
         int level = g.Level, need = SkillRules.XpForNext(level), from = SkillRules.XpToReach(level);
         string xp = need <= 0 ? "höchste Stufe" : $"{g.Xp - from} / {need} EP";
-        _levelLabel.Text = $"Stufe {level} · {xp}" + (g.Points > 0 ? $" · {g.Points} Skillpunkt{(g.Points == 1 ? "" : "e")}" : "");
+        _levelLabel.Text = $"Stufe {level} · {xp}" + (g.Points > 0 ? " · " + Plural.SkillPoints(g.Points) : "");
         _tabButtons[TabSkills].Text = TabNames[TabSkills] + (g.Points > 0 ? $" ({g.Points})" : "");
         StyleTabs();
         Clear(_equipSlots);
@@ -199,7 +199,7 @@ public partial class CharacterWindow
         string fight = (weapon.Item == null ? $"Kampf: mit den Fäusten · Schaden {AttributeFormat.Number(weapon.Damage, 1)}"
             : weapon.Slot == GearRules.Weapon ? $"Kampf: {ItemDatabase.NameOf(weapon.Item)} · Schaden {AttributeFormat.Number(weapon.Damage, 1)}"
             : $"Kampf ohne Waffe: {ItemDatabase.NameOf(weapon.Item)} (schwächer) · Schaden {AttributeFormat.Number(weapon.Damage, 1)}")
-            + " · " + WeaponReachText.Of(weapon.Reach, ranged) + (ranged ? $" · {inv?.Count(GearRules.Arrows) ?? 0} Pfeile" : ""); // 0.36: the attack range of every weapon
+            + " · " + WeaponReachText.Of(weapon.Reach, ranged) + (ranged ? " · " + ItemDatabase.Amount(GearRules.Arrows, inv?.Count(GearRules.Arrows) ?? 0) : ""); // 0.36: the attack range of every weapon
         var bowItem = inv?.Gear(GearRules.Weapon).Item; // 0.40: a bow without arrows is not used: say so and where they are made
         bool noArrows = bowItem != null && GearRules.IsRanged(ItemDatabase.Get(bowItem)) && inv.Count(GearRules.Arrows) == 0;
         if (noArrows) fight += "\n" + CraftSources.NoArrows(_session?.Tech?.Of(VillageRules.LocalTeam));
@@ -415,7 +415,7 @@ public partial class CharacterWindow
         }
     }
 
-    static string PointsText(int n) => n == 1 ? "1 Punkt" : $"{n} Punkte";
+    static string PointsText(int n) => Plural.Text(n, "{0} Punkt", "{0} Punkte");
 
     /// <summary>A small coloured plate (price of a skill, free points).</summary>
     static PanelContainer Badge(string text, int size, Color color)

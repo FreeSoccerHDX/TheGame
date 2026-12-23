@@ -7,7 +7,7 @@ namespace Gnomeworks.UI;
 /// <summary>0.46: "Drohnen" in the window of a Drohnenhafen: what they can do (research), range, what they do now and goods waiting here.</summary>
 public partial class DroneSection : PanelContainer, IBuildingWindowSection
 {
-    const string Tip = "Drohnen nehmen dieselben Aufträge wie Träger und Bauarbeiter, nach deinem Vorrang bei „Transport“ und „Bauen“.\n"
+    const string Tip = "Drohnen nehmen dieselben Aufträge wie Träger und Bauarbeiter, nach deiner Priorität bei „Transport“ und „Bauen“.\n"
         + "Sie zählen nicht zur Bevölkerung, essen und schlafen nicht.\nOhne Strom kehren sie mit ihrer Ladung zurück und warten.";
 
     readonly Label _count, _skill, _waiting;

@@ -23,7 +23,7 @@ public partial class DiplomacyWindow
         Line($"{AiRelationRules.RelationText(rel)} – Bündnis ab {AiRelationRules.AcceptAlliance}, Krieg ab {war.WarAt}", RelationColor47(rel), 14);
         if (v.Dip is { AttackAt: > 0 } d && d.AttackTarget == mine) Line($"Angriff angekündigt: {d.AttackSize} Krieger", UiTheme.Danger, 15);
         if (v.Dip is { Squad.Count: > 0 } s && s.SquadTarget == mine)
-            Line(s.SquadKind == "help" ? $"{s.Squad.Count} Krieger des Dorfs helfen euch" : $"{s.Squad.Count} Krieger des Dorfs greifen an", s.SquadKind == "help" ? UiTheme.Positive : UiTheme.Danger, 15);
+            Line(s.SquadKind == "help" ? Plural.Text(s.Squad.Count, "{0} Krieger des Dorfs hilft dir", "{0} Krieger des Dorfs helfen dir") : Plural.Text(s.Squad.Count, "{0} Krieger des Dorfs greift an", "{0} Krieger des Dorfs greifen an"), s.SquadKind == "help" ? UiTheme.Positive : UiTheme.Danger, 15);
 
         var stock = _session?.Village?.Of(mine);
         int Have(string item) => stock == null ? 0 : VillageRules.CountIn(stock, item);
@@ -34,7 +34,7 @@ public partial class DiplomacyWindow
         if (offers.Count == 0) trade.AddChild(Text("das Dorf hat nichts übrig", 14, UiTheme.TextDim));
         bool near = NearVillage47(t);
         foreach (var o in offers)
-            Btn(trade, $"{o.GiveCount} {DiplomacyRules.ItemName(o.Give)} → {o.GetCount} {DiplomacyRules.ItemName(o.Get)}",
+            Btn(trade, $"{ItemDatabase.Amount(o.Give, o.GiveCount)} → {ItemDatabase.Amount(o.Get, o.GetCount)}",
                 () => Send(new DiplomacyCommand("ai-trade", t, Name: $"{o.Give}>{o.Get}")), problem == null && near && Have(o.Give) >= o.GiveCount);
         if (problem != null) Line(problem, UiTheme.Warning, 14);
         else if (offers.Count > 0 && !near) Line($"{AiRelationRules.TextTooFar} (bis {AiRelationRules.TradeReach:0} m)", UiTheme.TextDim, 14);
@@ -42,7 +42,7 @@ public partial class DiplomacyWindow
         var gift = Row();
         gift.AddChild(Text("Geschenk:", 15, UiTheme.Text));
         foreach (string item in AiRelationRules.Currency)
-            Btn(gift, $"{GiftCount47} {DiplomacyRules.ItemName(item)} (+{AiRelationRules.GiftGain(item, GiftCount47):0})",
+            Btn(gift, $"{ItemDatabase.Amount(item, GiftCount47)} (+{AiRelationRules.GiftGain(item, GiftCount47):0})",
                 () => Send(new DiplomacyCommand("ai-gift", t, GiftCount47, item)), Have(item) >= GiftCount47);
     }
 

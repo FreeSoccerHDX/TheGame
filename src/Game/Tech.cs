@@ -607,7 +607,7 @@ public static class TechRules
     // ---------------------------------------------------------------- 0.36: worker intelligence as research
 
     /// <summary>"Nicht nötig: …" when the workers already have the tech's level (the world started there).</summary>
-    public const string TextWorkerLevelGiven = "Nicht nötig: Die Arbeiter haben diese Stufe schon";
+    public const string TextWorkerLevelGiven = "Nicht nötig: Dein Dorf hat diese Arbeiter-Stufe schon";
 
     /// <summary>The team's worker intelligence level as its tech data knows it (null = <see cref="IntelligenceRules.StartLevel"/>).</summary>
     public static int WorkerLevelOf(TechTeamData t) => Math.Clamp(t?.WorkerLevel ?? IntelligenceRules.StartLevel, 0, IntelligenceRules.MaxLevel);
@@ -652,7 +652,7 @@ public static class TechRules
     public static int LaneLength(TechTeamData t, long building, bool age) =>
         t?.Queue?.Count(j => j != null && j.BuildingId == building && IsAge(j.Id) == age) ?? 0;
 
-    /// <summary>German text of an effect: "+5 Tragekraft der Arbeiter", "+15 % Sammelgeschwindigkeit".</summary>
+    /// <summary>German text of an effect: "+5 Tragekraft der Arbeiter", "+15 % Sammeltempo".</summary>
     public static string EffectText(TechEffect e)
     {
         if (e == null) return "";
@@ -660,14 +660,14 @@ public static class TechRules
         return e.Modifier switch
         {
             KeyCarry => $"{v} Tragekraft der Arbeiter",
-            KeyGather => $"{v} % Sammelgeschwindigkeit",
+            KeyGather => $"{v} % Sammeltempo",
             KeyGather + ".tree" => $"{v} % Holzfällen",
             KeyGather + ".rock" => $"{v} % Steinabbau",
-            KeyMove => $"{v} % Laufgeschwindigkeit der Arbeiter",
-            KeyBuild => $"{v} % Baugeschwindigkeit",
+            KeyMove => $"{v} % Lauftempo der Arbeiter",
+            KeyBuild => $"{v} % Bautempo",
             KeyStorage => $"{v} % Lagerkapazität (Dorfzentrum und alle Lager)",
             StoreRules.KeyLevels => $"Schaltet eine Ausbaustufe „Lagerplatz“ frei (jedes Lager einzeln ausbauen, +{StoreRules.PercentPerLevel} % Platz)", // 0.36
-            KeyResearch => $"{v} % Forschungsgeschwindigkeit",
+            KeyResearch => $"{v} % Forschungstempo",
             KeyTrain => $"{v} % Ausbildungstempo neuer Arbeiter",
             KeyProduction => $"{v} % Arbeitstempo von Mühle, Säge und Ofen",
             KeyFieldYield => $"{v} % Getreide je Ernte", // 0.49
@@ -773,7 +773,7 @@ public static class TechRules
         int fromStock = Math.Min(stock, c.Amount), fromHero = Math.Min(hero, c.Amount - fromStock);
         int missing = c.Amount - fromStock - fromHero;
         string from = fromHero > 0 ? $"Lager {fromStock} + Held {fromHero}" : $"Lager {fromStock}";
-        return $"{c.Amount} {VillageRules.NameOf(c.Item)} – {from}" + (missing > 0 ? $" (fehlen {missing})" : "");
+        return $"{VillageRules.Amount(c.Item, c.Amount)} – {from}" + (missing > 0 ? $" (fehlen {missing})" : "");
     }
 
     /// <summary>

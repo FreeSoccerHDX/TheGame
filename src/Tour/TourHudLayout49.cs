@@ -126,7 +126,7 @@ public partial class Main
             column.Log.Clear();
             column.Log.Add(WarningRules.KindAttack, WarningRules.TextAttacked("Mühle"), TestClock, p.WorldX, p.WorldZ);
             column.Log.Add(WarningRules.KindFallen, WarningRules.TextFallen("Arbeiter"), TestClock, p.WorldX, p.WorldZ);
-            column.Log.Add(WarningRules.KindDestroyed, WarningRules.TextDestroyed("Lagerhaus"), TestClock, p.WorldX, p.WorldZ);
+            column.Log.Add(WarningRules.KindDestroyed, WarningRules.TextDestroyed("Lager"), TestClock, p.WorldX, p.WorldZ);
         }
         void Feed()
         {

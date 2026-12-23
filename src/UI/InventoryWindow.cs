@@ -159,7 +159,7 @@ public partial class InventoryWindow : Control, INeedsMouse
         _grid.AddThemeConstantOverride("v_separation", SlotGap);
         col.AddChild(_grid);
 
-        var hint = UiTheme.Label("Ziehen: verschieben · Rechtsklick: essen bzw. teilen\nUmschalt+Rechtsklick: teilen · Aus dem Fenster ziehen: ablegen", 13, UiTheme.TextDim);
+        var hint = UiTheme.Label("Ziehen: verschieben · Rechtsklick: essen oder teilen\nUmschalt+Rechtsklick: teilen · Aus dem Fenster ziehen: ablegen", 13, UiTheme.TextDim);
         hint.MouseFilter = MouseFilterEnum.Ignore;
         col.AddChild(hint);
         _storageHint = UiTheme.Label("Umschalt+Klick: hineinlegen", 13, UiTheme.AccentHover);

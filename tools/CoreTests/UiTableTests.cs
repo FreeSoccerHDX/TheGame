@@ -46,11 +46,11 @@ public static class UiTableTests
         Assert.Equal("Arbeiter", arrow.Label, "label before the numbers");
         Assert.Equal("1 → 2", arrow.Value, "value with the arrow");
         Assert.Equal(RowTone.Good, arrow.Tone, "more workers is good");
-        var lead = TableRules.FromText("+15 % Sammelgeschwindigkeit");
-        Assert.Equal("Sammelgeschwindigkeit", lead.Label, "leading value: label");
+        var lead = TableRules.FromText("+15 % Sammeltempo");
+        Assert.Equal("Sammeltempo", lead.Label, "leading value: label");
         Assert.Equal("+15 %", lead.Value, "leading value with %");
-        var trail = TableRules.FromText("Laufgeschwindigkeit −0,3 m/s");
-        Assert.Equal("Laufgeschwindigkeit", trail.Label, "trailing value: label");
+        var trail = TableRules.FromText("Lauftempo −0,3 m/s");
+        Assert.Equal("Lauftempo", trail.Label, "trailing value: label");
         Assert.Equal(RowTone.Bad, trail.Tone, "slower is bad");
         var kw = TableRules.FromText("Leistung 50 → 70 kW");
         Assert.Equal("50 → 70 kW", kw.Value, "unit kept");
