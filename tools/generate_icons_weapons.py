@@ -1,6 +1,5 @@
 """Generates the 0.34 weapon icons in the style of tools/generate_icons.py (stylized, faceted, outlined, soft drop
-shadow): sword, bow, arrows, the shared iron bar (iron_bar, agent E owns the item) and the buildings Waffenwerkbank
-(weapon_bench) and Waffenschmiede (weapon_smith). 128x128 RGBA like the other icons.
+shadow): sword, bow, arrows and the iron bar (iron_bar). 128x128 RGBA like the other icons.
 
 Usage:  python -I tools/generate_icons_weapons.py [output_dir] [preview.png]
 Default output: assets/icons next to this tools folder; a contact sheet only if a preview path is given.
@@ -27,8 +26,6 @@ WOOD_DARK = [(48, 31, 18), (70, 45, 26), (94, 62, 36)]
 LEATHER = [(84, 50, 30), (118, 74, 44), (150, 100, 62)]
 FEATHER = [(170, 52, 40), (214, 86, 64), (236, 220, 200)]
 STONES = [(104, 102, 98), (138, 134, 128), (176, 172, 162)]
-ROOF = [(88, 60, 36), (122, 86, 52), (156, 114, 72)]
-FIRE = [(196, 64, 20), (240, 128, 32), (255, 210, 90)]
 
 
 def along(a, b, t):
@@ -125,65 +122,11 @@ def icon_iron_bar(ic, rng):
     bar(70, 230)
 
 
-def icon_weapon_bench(ic, rng):
-    """A heavy wooden bench with an anvil, a vice and a sword and bow on a rack behind it."""
-    with ic.piece() as L:  # rack with a bow and a sword
-        L.line([(110, 140), (110, 300)], WOOD[1], 14)
-        L.line([(400, 140), (400, 300)], WOOD[1], 14)
-        L.line([(100, 160), (410, 160)], WOOD_DARK[2], 12)
-    with ic.piece() as L:
-        L.line([(170, 170), (300, 300)], STEEL[2], 16)
-        L.line([(146, 194), (194, 146)], BRASS[1], 12)
-        for k in range(9):
-            t = k / 8
-            L.line([(330 + 40 * math.sin(math.pi * t), 168 + 120 * t), (330 + 40 * math.sin(math.pi * (t + 0.125)), 168 + 120 * (t + 0.125))], WOOD[2], 10)
-    with ic.piece() as L:  # bench top and legs
-        L.poly([(70, 300), (442, 300), (442, 336), (70, 336)], WOOD[2])
-        for x in (96, 416):
-            L.poly([(x - 14, 336), (x + 14, 336), (x + 14, 452), (x - 14, 452)], WOOD_DARK[2])
-    with ic.piece() as L:  # anvil
-        L.poly([(170, 256), (300, 256), (290, 282), (180, 282)], IRON[2])
-        L.poly([(300, 256), (344, 262), (300, 274)], IRON[2])
-        L.poly([(206, 282), (264, 282), (276, 300), (194, 300)], IRON[1])
-        L.poly([(170, 256), (300, 256), (296, 248), (174, 248)], IRON[3])
-    with ic.piece() as L:  # vice
-        L.poly([(360, 268), (404, 268), (404, 300), (360, 300)], IRON[1])
-        L.line([(352, 284), (412, 284)], IRON[3], 6)
-
-
-def icon_weapon_smith(ic, rng):
-    """A smithy: stone forge with fire and chimney, a roof, an anvil in front and a sword on it."""
-    with ic.piece() as L:  # chimney
-        L.poly([(330, 60), (386, 60), (386, 200), (330, 200)], STONES[0])
-    with ic.piece() as L:  # back wall of planks
-        L.poly([(100, 200), (420, 200), (420, 400), (100, 400)], WOOD[2])
-        for y in (250, 300, 350):
-            L.line([(104, y), (416, y)], WOOD[1], 5)
-    with ic.piece() as L:  # roof
-        L.poly([(60, 210), (460, 210), (420, 130), (100, 130)], ROOF[1])
-        L.poly([(60, 210), (460, 210), (460, 226), (60, 226)], ROOF[0])
-    with ic.piece() as L:  # forge with fire
-        L.poly([(270, 300), (410, 300), (410, 420), (270, 420)], STONES[1])
-        L.poly([(296, 320), (384, 320), (384, 372), (296, 372)], (60, 30, 20))
-        L.poly([(304, 372), (340, 330), (376, 372)], FIRE[1])
-        L.poly([(322, 372), (340, 348), (358, 372)], FIRE[2])
-    with ic.piece() as L:  # anvil on a block
-        L.poly([(120, 360), (240, 360), (232, 384), (128, 384)], IRON[2])
-        L.poly([(240, 360), (276, 366), (240, 376)], IRON[2])
-        L.poly([(150, 384), (210, 384), (220, 456), (140, 456)], WOOD[1])
-        L.poly([(120, 360), (240, 360), (236, 352), (124, 352)], IRON[3])
-    with ic.piece() as L:  # sword on the anvil
-        L.line([(130, 346), (236, 330)], STEEL[3], 9)
-        L.line([(122, 336), (126, 360)], BRASS[1], 8)
-
-
 ICONS = [
     ("sword", icon_sword),
     ("bow", icon_bow),
     ("arrows", icon_arrows),
     ("iron_bar", icon_iron_bar),
-    ("weapon_bench", icon_weapon_bench),
-    ("weapon_smith", icon_weapon_smith),
 ]
 
 

@@ -157,24 +157,8 @@ public static class IndustryModels46
 
     static Node3D Workshop()
     {
-        var root = new Node3D();
-        Box(root, 3.8f, 0.1f, 3.7f, SmeltModels.StoneDark, 0, 0.05f, 0.05f);
-        // House: plaster between dark timber on a brick foot, the gable to the front.
-        const float front = -0.45f, back = 1.75f, mid = 0.65f, slope = 34.5f;
-        Box(root, 3.2f, 2.2f, 2.2f, Plaster, 0, 1.2f, mid);
-        Box(root, 3.3f, 0.5f, 2.3f, SmeltModels.Brick, 0, 0.34f, mid);
-        foreach (float x in new[] { -1.6f, 1.6f })
-            foreach (float z in new[] { front, back }) Box(root, 0.22f, 2.24f, 0.22f, SmeltModels.WoodDark, x, 1.21f, z);
-        Box(root, 3.0f, 0.16f, 0.12f, SmeltModels.WoodDark, 0, 2.2f, front - 0.03f);
-        foreach (float s in new[] { -1f, 1f })
-        {
-            Box(root, 0.12f, 1.6f, 0.08f, SmeltModels.WoodDark, s * 0.64f, 1.36f, front - 0.02f);
-            Box(root, 0.5f, 0.5f, 0.06f, SmeltModels.WoodDark, s * 1.08f, 1.35f, front - 0.01f);
-            Box(root, 0.38f, 0.38f, 0.06f, Glass, s * 1.08f, 1.35f, front - 0.03f);
-        }
-        root.AddChild(new MeshInstance3D { Mesh = new PrismMesh { Size = new Vector3(3.1f, 1.06f, 2.16f) }, MaterialOverride = Plaster, Position = new Vector3(0, 2.83f, mid) });
-        foreach (float s in new[] { -1f, 1f }) Box(root, 2.25f, 0.12f, 2.7f, SmeltModels.Roof, s * 0.925f, 2.86f, mid, new Vector3(0, 0, -s * slope));
-        Box(root, 0.24f, 0.16f, 2.8f, SmeltModels.WoodDark, 0, 3.53f, mid);
+        var root = Look48.MechanicsHall(); // 0.48
+        const float front = -0.45f;
         SmeltModels.Door(root, front - 0.05f, 0.95f, 1.75f);
         // Gears that mesh on the gable, driven by a shaft from the house.
         const float gz = front - 0.4f;
@@ -182,15 +166,10 @@ public static class IndustryModels46
         Cyl(root, 0.04f, 0.04f, 0.5f, SmeltModels.Iron, 0.74f, 2.45f, gz + 0.24f, new Vector3(90, 0, 0), 8);
         Gear(root, 0.5f, 14, Brass, new Vector3(0, 2.72f, gz), 0, 0.8f, 0.14f);
         Gear(root, 0.27f, 8, SmeltModels.Iron, new Vector3(0.74f, 2.45f, gz), 1, -1.45f, 0.07f); // meshing gears are thinner: no faces in one plane
-        // Workbench with finished gears on the left.
-        Box(root, 1.05f, 0.08f, 0.6f, SmeltModels.Wood, -1.25f, 0.86f, -1.25f);
-        foreach (float x in new[] { -1.68f, -0.82f }) Box(root, 0.1f, 0.72f, 0.48f, SmeltModels.WoodDark, x, 0.46f, -1.25f);
+        // Finished gears on the workbench on the left.
         Gear(root, 0.2f, 9, Brass, new Vector3(-1.45f, 0.95f, -1.25f), depth: 0.07f).RotationDegrees = new Vector3(90, 0, 0);
         Gear(root, 0.14f, 8, Steel, new Vector3(-1.0f, 0.95f, -1.15f), depth: 0.07f).RotationDegrees = new Vector3(90, 20, 0);
         Box(root, 0.18f, 0.14f, 0.24f, SmeltModels.Iron, -0.95f, 0.97f, -1.42f);
-        // Crate of iron bars on the right.
-        Box(root, 0.8f, 0.34f, 0.5f, SmeltModels.Wood, 1.2f, 0.28f, -1.5f);
-        for (int i = 0; i < 4; i++) Box(root, 0.12f, 0.1f, 0.4f, SmeltModels.Iron, 0.93f + i * 0.18f, 0.5f + (i % 2) * 0.02f, -1.5f);
 
         // Level 2: a third gear and a pillar drill under a small roof on the right.
         var two = Level(root, 2);
@@ -217,49 +196,23 @@ public static class IndustryModels46
 
     static Node3D BlastFurnace()
     {
-        var root = new Node3D();
-        Box(root, 4.8f, 0.08f, 3.7f, SmeltModels.StoneDark, 0, 0.04f, 0.05f);
-        // The stack: a stone hearth, a tapered brick body with iron bands and a brass throat.
+        var root = Look48.BlastFurnace(SkipLow, SkipHigh); // 0.48
         const float kx = 1.15f, kz = 0.55f;
-        Cyl(root, 1.14f, 1.24f, 0.7f, SmeltModels.Stone, kx, 0.43f, kz, null, 16);
-        Cyl(root, 0.72f, 1.06f, 3.0f, SmeltModels.Brick, kx, 2.26f, kz, null, 16);
-        foreach (var (y, r) in new[] { (1.1f, 1.06f), (1.95f, 0.96f), (2.8f, 0.87f) }) Cyl(root, r - 0.01f, r + 0.01f, 0.11f, SmeltModels.Iron, kx, y, kz, null, 16);
-        Cyl(root, 0.94f, 0.80f, 0.34f, Brass, kx, 3.9f, kz, null, 16);
-        Cyl(root, 0.42f, 0.5f, 0.7f, SmeltModels.Iron, kx, 4.4f, kz, null, 12);
-        Cyl(root, 0.5f, 0.5f, 0.12f, SmeltModels.Iron, kx, 4.79f, kz, null, 12);
         SteamModels.AddSmoke(root, new Vector3(kx, 4.9f, kz));
-        // Tap hole with the runner and the casting bed.
-        Box(root, 0.95f, 0.95f, 0.5f, SmeltModels.StoneDark, kx, 0.56f, kz - 1.05f);
-        Box(root, 1.1f, 0.14f, 0.62f, SmeltModels.Stone, kx, 1.1f, kz - 1.05f);
+        // The tap hole glows, iron runs in the casting bed.
         var fire = Box(root, 0.46f, 0.5f, 0.06f, SmeltModels.CoalMat, kx, 0.46f, kz - 1.32f);
         fire.Name = SteamModels.FireName;
         root.AddChild(new OmniLight3D { Name = SmeltModels.LightName, Position = new Vector3(kx, 0.8f, kz - 1.8f), LightColor = new Color(1f, 0.55f, 0.2f), OmniRange = 4.5f, LightEnergy = 1.7f, Visible = false });
-        Box(root, 0.95f, 0.14f, 0.82f, SmeltModels.Stone, kx, 0.16f, -1.28f);
         for (int i = 0; i < 3; i++) Lamp(Box(root, 0.18f, 0.04f, 0.62f, MeltCold, kx - 0.27f + i * 0.27f, 0.24f, -1.28f), "melt");
-        // Inclined hoist: two rails on trestles from the ground to the throat, a skip runs on them.
-        Vector3 dir = SkipHigh - SkipLow, centre = (SkipLow + SkipHigh) / 2;
+        // The skip runs on the inclined hoist.
+        Vector3 dir = SkipHigh - SkipLow;
         float angle = Mathf.RadToDeg(Mathf.Atan2(dir.Y, dir.X));
-        foreach (float z in new[] { -0.2f, 0.2f }) Box(root, dir.Length() + 0.5f, 0.09f, 0.08f, SmeltModels.WoodDark, centre.X + 0.14f, centre.Y - 0.24f, centre.Z + z, new Vector3(0, 0, angle));
-        foreach (var (x, h) in new[] { (-1.2f, 1.1f), (-0.45f, 2.3f) })
-        {
-            foreach (float z in new[] { -0.3f, 0.3f }) Box(root, 0.12f, h, 0.12f, SmeltModels.Wood, x, 0.08f + h / 2, SkipLow.Z + z);
-            Box(root, 0.1f, 0.1f, 0.74f, SmeltModels.Wood, x, h - 0.02f, SkipLow.Z);
-        }
         var skip = new Node3D { Name = SkipName, Position = SkipLow, RotationDegrees = new Vector3(0, 0, angle) };
         root.AddChild(skip);
         Box(skip, 0.52f, 0.3f, 0.34f, SmeltModels.Iron, 0, 0.02f, 0);
         Box(skip, 0.42f, 0.1f, 0.24f, SmeltModels.CoalMat, 0, 0.16f, 0);
         // Winch that pulls it.
-        Box(root, 0.5f, 0.5f, 0.5f, SmeltModels.Wood, -2.05f, 0.34f, 0.1f);
         Gear(root, 0.32f, 10, Brass, new Vector3(-2.05f, 0.72f, -0.24f), 0, 1.6f, 0.09f);
-        // Coal heap, bars and finished steel at the front left.
-        for (int i = 0; i < 9; i++)
-        {
-            float a = i * 2.4f, r = i == 0 ? 0 : 0.12f + 0.035f * i;
-            Box(root, 0.26f, 0.22f, 0.24f, SmeltModels.CoalMat, -1.75f + r * Mathf.Cos(a), 0.36f - 0.022f * i, -1.2f + 0.6f * r * Mathf.Sin(a), new Vector3(20 * i, 37 * i, 0));
-        }
-        for (int row = 0; row < 3; row++)
-            for (int i = 0; i < 4 - row; i++) Box(root, 0.17f, 0.11f, 0.6f, Steel, -0.75f + i * 0.2f + row * 0.1f, 0.145f + row * 0.125f, -1.3f);
 
         // Level 2: a hot-blast stove with its pipe into the stack.
         var two = Level(root, 2);

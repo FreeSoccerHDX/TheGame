@@ -19,6 +19,10 @@ public static partial class DefenseModels
 
     static StandardMaterial3D Stake => Mat(ref _stake, new Color(0.50f, 0.35f, 0.21f));
     static StandardMaterial3D StakeDark => Mat(ref _stakeDark, new Color(0.36f, 0.24f, 0.14f));
+    static StandardMaterial3D _barkLight, _barkDark, _lashing;
+    static StandardMaterial3D BarkLight => Mat(ref _barkLight, new Color(0.40f, 0.27f, 0.17f));
+    static StandardMaterial3D BarkDark => Mat(ref _barkDark, new Color(0.30f, 0.20f, 0.12f));
+    static StandardMaterial3D Lashing => Mat(ref _lashing, new Color(0.72f, 0.60f, 0.40f));
     static StandardMaterial3D Tip => Mat(ref _tip, new Color(0.74f, 0.58f, 0.38f));
     static StandardMaterial3D Beam => Mat(ref _beam, new Color(0.29f, 0.19f, 0.11f));
     static StandardMaterial3D Roof => Mat(ref _roof, new Color(0.42f, 0.27f, 0.16f));
@@ -39,12 +43,12 @@ public static partial class DefenseModels
         DefenseRules.WattleFence or "wattle_fence" => Joined(id, WallJoin.E | WallJoin.W), // 0.36
         WayRules.WallWalk or "wall_walk" => Joined(id, WallJoin.E | WallJoin.W), // 0.37 (DefenseModelsWays.cs)
         DefenseRules.StoneGate or "stone_gate" => Baked("stone_gate", StoneGate(WayRules.Deck(def)), "DoorL", "DoorR"),
-        DefenseRules.StoneTower or "stone_tower" => Baked($"stone_tower:{def?.Height ?? 7.2f}", StoneTower(def?.Height ?? 7.2f), "Guard"),
-        CastleRules.Castle or "castle" => Baked($"castle:{def?.Height ?? 10f}", Castle(def?.Height ?? 10f), "Guard"), // 0.45 (CastleModel.cs)
+        DefenseRules.StoneTower or "stone_tower" => StoneTower(def?.Height ?? 7.2f),
+        CastleRules.Castle or "castle" => Castle(def?.Height ?? 10f), // 0.45 (CastleModel.cs)
         LateTowerRules.CannonTower or "cannon_tower" => CannonTower(), // 0.46 (LateTowerModels46.cs)
         LateTowerRules.TeslaTower or "tesla_tower" => Baked("tesla_tower", TeslaTower(), "Coil"),
-        DefenseRules.Gate or "gate" => Baked("gate", Gate(), "DoorL", "DoorR"),
-        DefenseRules.Watchtower or "watchtower" => Baked($"tower:{def?.Height ?? 5.4f}", Watchtower(def?.Height ?? 5.4f), "Guard"),
+        DefenseRules.Gate or "gate" => Gate(),
+        DefenseRules.Watchtower or "watchtower" => Watchtower(def?.Height ?? 5.4f),
         _ => null,
     };
 
@@ -201,6 +205,10 @@ public static partial class DefenseModels
         // 0.8 m in the ground: on a slope (walls may stand steeper than houses) no stake floats.
         Cyl(parent, radius, radius * 1.08f, height + 0.8f, dark ? StakeDark : Stake, new Vector3(x, (height - 0.8f) * 0.5f, z));
         Cyl(parent, 0.01f, radius, 0.28f, Tip, new Vector3(x, height + 0.14f, z));
+        // 0.48: bark on the lower part, rope around every stake at the binding beam.
+        float bark = 0.95f + (dark ? 0.12f : 0f);
+        Cyl(parent, radius * 1.1f, radius * 1.16f, bark + 0.2f, dark ? BarkDark : BarkLight, new Vector3(x, (bark - 0.2f) * 0.5f, z));
+        Cyl(parent, radius * 1.13f, radius * 1.13f, 0.09f, Lashing, new Vector3(x, 1.35f, z));
     }
 
     static Node3D Palisade(int mask)
@@ -234,6 +242,10 @@ public static partial class DefenseModels
         return root;
     }
 
+    static StandardMaterial3D _wattleLight;
+    static StandardMaterial3D WattleLight => Mat(ref _wattleLight, new Color(0.60f, 0.45f, 0.28f));
+    static StandardMaterial3D WattleTone(int i) => (i % 4) switch { 0 => Tip, 1 => Stake, 2 => WattleLight, _ => BarkLight };
+
     // 0.36 Flechtzaun: a post in the middle, per arm thin stakes and woven branch bands (1.2 m high).
     static Node3D Wattle(int mask)
     {
@@ -246,12 +258,22 @@ public static partial class DefenseModels
             float len = ArmLength(d);
             var arm = new Node3D { Rotation = new Vector3(0f, ArmYaw(d), 0f) };
             root.AddChild(arm);
-            for (float t = 0.25f; t < len - 0.05f; t += 0.25f, k++)
-                Cyl(arm, 0.035f, 0.04f, 1.6f, k % 2 == 0 ? Stake : StakeDark, new Vector3(t, 0.4f, 0));
-            for (int row = 0; row < 5; row++)
+            // 0.48: rods woven round the stakes: in front of one, behind the next; in the middle of the wall at the cell's
+            // edge, so they run on into the neighbour's whatever way that one is turned.
+            float last = WallJoin.Diagonal(d) ? 0.5f : 0.25f;
+            for (float t = 0.25f; t <= last; t += 0.25f, k++)
+                Cyl(arm, 0.032f, 0.042f, 1.62f + k * 5 % 3 * 0.05f, k % 2 == 0 ? BarkLight : StakeDark, new Vector3(t, 0.41f, 0));
+            for (int row = 0; row < 9; row++)
             {
-                float z = (row % 2 == 0 ? 0.03f : -0.03f);
-                Box(arm, new Vector3(len, 0.09f, 0.05f), row % 2 == 0 ? Tip : Stake, new Vector3(len * 0.5f, 0.25f + row * 0.2f, z));
+                float y = 0.12f + row * 0.117f, from = 0f, z0 = 0f;
+                for (int i = 1; from < len - 0.01f; i++)
+                {
+                    float to = i * 0.25f > last ? len : i * 0.25f, z1 = i * 0.25f > last ? 0f : (i + row) % 2 == 0 ? 0.06f : -0.06f;
+                    var rod = new Vector3(to - from, 0, z1 - z0);
+                    Cyl(arm, 0.056f, 0.056f, rod.Length() + (z1 == 0f ? 0f : 0.014f), WattleTone(row), new Vector3((from + to) / 2, y, (z0 + z1) / 2),
+                        new Vector3(0, -Mathf.RadToDeg(Mathf.Atan2(rod.Z, rod.X)), 90), 5);
+                    (from, z0) = (to, z1);
+                }
             }
         }
         return root;
@@ -259,41 +281,8 @@ public static partial class DefenseModels
 
     static Node3D StoneTower(float height)
     {
-        var root = new Node3D();
+        var root = Look48.StoneTowerBody(height); // 0.48
         float deck = height - 1.3f;
-        // A square masonry body that narrows a little, courses, arrow slits, a door at the front (−Z).
-        var body = Cyl(root, 1.3f, 1.42f, deck + 0.6f, StoneLight, new Vector3(0, (deck + 0.6f) * 0.5f - 0.6f, 0), null, 4);
-        body.RotationDegrees = new Vector3(0, 45, 0);
-        var plinth = Cyl(root, 1.5f, 1.52f, 0.4f, StoneDark, new Vector3(0, 0.12f, 0), null, 4);
-        plinth.RotationDegrees = new Vector3(0, 45, 0);
-        for (float y = 1.0f; y < deck - 0.3f; y += 1.1f)
-        {
-            float r = 1.42f - (1.42f - 1.3f) * (y + 0.6f) / (deck + 0.6f) + 0.02f;
-            var ring = Cyl(root, r, r, 0.06f, StoneMid, new Vector3(0, y, 0), null, 4);
-            ring.RotationDegrees = new Vector3(0, 45, 0);
-        }
-        for (int side = 0; side < 4; side++)
-        {
-            var face = new Node3D { RotationDegrees = new Vector3(0, side * 90, 0) };
-            root.AddChild(face);
-            Box(face, new Vector3(0.1f, 0.55f, 0.06f), StoneDark, new Vector3(0, deck * 0.62f, -0.95f));
-            if (side != 0) Box(face, new Vector3(0.1f, 0.45f, 0.06f), StoneDark, new Vector3(0, deck * 0.3f, -0.98f));
-        }
-        Box(root, new Vector3(0.7f, 1.4f, 0.08f), StakeDark, new Vector3(0, 0.7f, -0.99f));
-        Box(root, new Vector3(0.82f, 0.12f, 0.12f), StoneDark, new Vector3(0, 1.46f, -0.99f));
-        // Top: a platform jutting out, merlons all around.
-        Box(root, new Vector3(2.3f, 0.3f, 2.3f), StoneDark, new Vector3(0, deck, 0));
-        for (int side = 0; side < 4; side++)
-        {
-            var wall = new Node3D { RotationDegrees = new Vector3(0, side * 90, 0) };
-            root.AddChild(wall);
-            Box(wall, new Vector3(2.3f, 0.5f, 0.24f), StoneLight, new Vector3(0, deck + 0.4f, -1.03f));
-            foreach (float x in new[] { -0.9f, -0.3f, 0.3f, 0.9f })
-                Box(wall, new Vector3(0.34f, 0.4f, 0.24f), StoneMid, new Vector3(x, deck + 0.85f, -1.03f));
-        }
-        // A banner pole.
-        Cyl(root, 0.03f, 0.03f, 1.6f, Beam, new Vector3(0.8f, deck + 1.0f, 0.8f), null, 5);
-        Box(root, new Vector3(0.5f, 0.32f, 0.02f), Cloth, new Vector3(1.05f, deck + 1.55f, 0.8f));
         // The archer (shown while the tower is manned).
         var guard = new Node3D { Name = "Guard", Position = new Vector3(0, deck + 0.15f, 0), Visible = false };
         root.AddChild(guard);
@@ -303,6 +292,7 @@ public static partial class DefenseModels
         Cyl(guard, 0.17f, 0.17f, 0.06f, Iron, new Vector3(0, 1.02f, 0), null, 10);
         Box(guard, new Vector3(0.05f, 0.95f, 0.05f), Bow, new Vector3(0.12f, 0.6f, -0.28f));
         Box(guard, new Vector3(0.24f, 0.07f, 0.07f), Skin, new Vector3(0.06f, 0.62f, -0.2f));
+        BakeLater("stone_tower/Guard", guard);
         return root;
     }
 
@@ -322,73 +312,28 @@ public static partial class DefenseModels
 
     static Node3D Gate()
     {
-        var root = new Node3D();
-        // Posts and lintel with a small roof.
-        foreach (float x in new[] { -1.38f, 1.38f })
-        {
-            Cyl(root, 0.2f, 0.22f, 2.57f, StakeDark, new Vector3(x, 1.285f, 0)); // 0.40: not at the stone wall's deck height
-            Cyl(root, 0.01f, 0.2f, 0.32f, Tip, new Vector3(x, 2.76f, 0));
-        }
-        Box(root, new Vector3(3.0f, 0.22f, 0.3f), Beam, new Vector3(0, 2.3f, 0));
-        Box(root, new Vector3(3.2f, 0.08f, 0.7f), Roof, new Vector3(0, 2.48f, 0), new Vector3(8, 0, 0));
+        var root = Look48.GateFrame(); // 0.48
         // Two door leaves on pivots at the posts (the view turns "DoorL"/"DoorR" around Y to open them).
         foreach (var (name, px, dir) in new[] { ("DoorL", -1.18f, 1f), ("DoorR", 1.18f, -1f) })
         {
             var pivot = new Node3D { Name = name, Position = new Vector3(px, 0, 0) };
             root.AddChild(pivot);
-            for (int i = 0; i < 5; i++)
-            {
-                float x = dir * (0.12f + i * 0.235f);
-                Box(pivot, new Vector3(0.22f, 2.0f - (i % 2) * 0.06f, 0.1f), i % 2 == 0 ? Stake : StakeDark, new Vector3(x, 1.08f, 0));
-            }
-            Box(pivot, new Vector3(1.18f, 0.12f, 0.06f), Beam, new Vector3(dir * 0.59f, 0.6f, 0.08f));
-            Box(pivot, new Vector3(1.18f, 0.12f, 0.06f), Beam, new Vector3(dir * 0.59f, 1.6f, 0.08f));
-            Box(pivot, new Vector3(1.3f, 0.1f, 0.06f), Beam, new Vector3(dir * 0.59f, 1.1f, 0.08f), new Vector3(0, 0, dir * 38f));
+            Look48.GateLeaf(pivot, dir);
+            BakeLater("gate/" + name, pivot);
         }
         return root;
     }
 
+    /// <summary>0.48: bakes a moving part of a Look48 model (its body goes through StaticBatch, which keeps the fine detail apart).</summary>
+    static void BakeLater(string key, Node3D part)
+    {
+        if (Look48.Trace == null) BakeGroup(key, part, Array.Empty<string>());
+    }
+
     static Node3D Watchtower(float height)
     {
-        var root = new Node3D();
+        var root = Look48.WatchtowerBody(height); // 0.48
         float deck = height * 0.64f;
-        // Four log legs leaning a little inwards.
-        foreach (var (x, z) in new[] { (-0.82f, -0.82f), (0.82f, -0.82f), (-0.82f, 0.82f), (0.82f, 0.82f) })
-        {
-            var leg = Cyl(root, 0.11f, 0.14f, deck + 0.9f, StakeDark, new Vector3(x * 0.94f, (deck + 0.9f) * 0.5f, z * 0.94f));
-            leg.RotationDegrees = new Vector3(z > 0 ? -2.5f : 2.5f, 0, x > 0 ? 2.5f : -2.5f);
-        }
-        // Cross braces on every side.
-        for (int side = 0; side < 4; side++)
-        {
-            var brace = new Node3D { RotationDegrees = new Vector3(0, side * 90, 0) };
-            root.AddChild(brace);
-            Box(brace, new Vector3(0.08f, deck * 0.95f, 0.08f), Beam, new Vector3(0, deck * 0.48f, -0.8f), new Vector3(0, 0, 38));
-            Box(brace, new Vector3(0.08f, deck * 0.95f, 0.08f), Beam, new Vector3(0, deck * 0.48f, -0.8f), new Vector3(0, 0, -38));
-            Box(brace, new Vector3(1.7f, 0.1f, 0.1f), Beam, new Vector3(0, deck * 0.45f, -0.8f));
-        }
-        // Platform and parapet of small stakes.
-        Box(root, new Vector3(2.1f, 0.16f, 2.1f), Beam, new Vector3(0, deck, 0));
-        for (int side = 0; side < 4; side++)
-        {
-            var wall = new Node3D { RotationDegrees = new Vector3(0, side * 90, 0) };
-            root.AddChild(wall);
-            for (int i = 0; i < 8; i++)
-            {
-                if (side == 0 && i is 3 or 4) continue; // 0.42: the opening where the ladder comes up
-                float x = -0.92f + i * 0.263f;
-                Cyl(wall, 0.065f, 0.07f, 0.85f, i % 2 == 0 ? Stake : StakeDark, new Vector3(x, deck + 0.5f - (i % 2) * 0.02f, -0.98f)); // 0.40: at the corners two stakes of different wood meet
-            }
-            if (side != 0) Box(wall, new Vector3(2.05f, 0.08f, 0.08f), Beam, new Vector3(0, deck + 0.7f, -0.94f));
-            else
-                foreach (float sx in new[] { -1f, 1f })
-                    Box(wall, new Vector3(0.74f, 0.08f, 0.08f), Beam, new Vector3(sx * 0.655f, deck + 0.7f, -0.94f));
-        }
-        // Corner posts carrying a pointed four-sided roof.
-        foreach (var (x, z) in new[] { (-0.92f, -0.92f), (0.92f, -0.92f), (-0.92f, 0.92f), (0.92f, 0.92f) })
-            Cyl(root, 0.06f, 0.06f, height - deck - 0.8f, StakeDark, new Vector3(x, deck + (height - deck - 0.8f) * 0.5f, z)); // 0.42: they end under the roof (they stuck out of it)
-        var roof = Cyl(root, 0.02f, 1.62f, 0.95f, Roof, new Vector3(0, height - 0.45f, 0), null, 4);
-        roof.RotationDegrees = new Vector3(0, 45, 0);
         // Ladder at the front (−Z), 0.42 (playtest: "the ladder of the tower looks odd"): it leans against the platform –
         // the foot out in front, the top at the edge of the deck – and its rails reach past the deck as handholds through
         // the opening of the parapet; the rungs follow the rails.
@@ -412,6 +357,7 @@ public static partial class DefenseModels
         Cyl(guard, 0.17f, 0.17f, 0.06f, Cloth, new Vector3(0, 1.02f, 0), null, 10);
         Box(guard, new Vector3(0.05f, 0.95f, 0.05f), Bow, new Vector3(0.12f, 0.6f, -0.28f), new Vector3(0, 0, 0));
         Box(guard, new Vector3(0.24f, 0.07f, 0.07f), Skin, new Vector3(0.06f, 0.62f, -0.2f));
+        BakeLater("tower/Guard", guard);
         return root;
     }
 }

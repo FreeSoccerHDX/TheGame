@@ -1,4 +1,4 @@
-"""Generates the 0.46 icons of the drones (drone, drone_port) in the style of the other icons.
+"""Generates the 0.46 icon of the drone in the style of the other icons.
 
 Usage:  python -I tools/generate_icons_drones46.py [output_dir] [preview.png]
 Default output: assets/icons. Colours and drawing helpers come from the other icon scripts; fixed seed, reproducible output.
@@ -9,11 +9,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_icons_weapons as gw  # noqa: E402
-from generate_icons_weapons import IRON, STONES, WOOD, WOOD_DARK  # noqa: E402
+from generate_icons_weapons import (  # noqa: E402
+    IRON, WOOD, WOOD_DARK,
+)
 
 BRASS = [(120, 82, 30), (176, 128, 48), (222, 178, 84)]
 COPPER = [(110, 52, 30), (164, 84, 50), (206, 122, 78)]
-BRICK = [(92, 42, 30), (134, 66, 48), (164, 88, 64)]
 GLOW = [(60, 150, 170), (120, 225, 240), (214, 250, 255)]
 
 
@@ -58,26 +59,7 @@ def icon_drone(ic, rng):
     drone(ic, 256, 226, 1.0, True)
 
 
-def icon_drone_port(ic, rng):
-    """A brick hall with a copper roof and a landing pad, a drone above it."""
-    with ic.piece() as L:  # hall
-        L.poly([(84, 300), (428, 300), (428, 430), (84, 430)], BRICK[1])
-        L.poly([(84, 300), (428, 300), (428, 318), (84, 318)], BRICK[0])
-    with ic.piece() as L:  # roof
-        L.poly([(66, 306)] + [(256 + math.cos(math.pi - math.pi * i / 16) * 190, 306 - math.sin(math.pi * i / 16) * 64) for i in range(17)] + [(446, 306)], COPPER[1])
-        L.poly([(96, 290), (160, 256), (256, 246), (256, 262), (170, 272)], COPPER[2])
-    with ic.piece() as L:  # gate
-        L.poly([(196, 340), (316, 340), (316, 430), (196, 430)], (34, 30, 30))
-        L.line([(196, 340), (316, 340)], BRASS[2], 12)
-    with ic.piece() as L:  # pad
-        L.poly(oval(256, 446, 206, 36), STONES[0])
-        L.poly(oval(256, 438, 190, 30), IRON[1])
-        L.poly(oval(256, 438, 120, 18), GLOW[1])
-        L.poly(oval(256, 438, 96, 13), IRON[1])
-    drone(ic, 256, 148, 0.82, False)
-
-
-gw.ICONS = [("drone", icon_drone), ("drone_port", icon_drone_port)]
+gw.ICONS = [("drone", icon_drone), ]
 gw.SEED = 20264605
 
 if __name__ == "__main__":

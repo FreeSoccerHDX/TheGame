@@ -49,8 +49,9 @@ public partial class BuildingView
             var xf = root ? Transform3D.Identity : n is Node3D n3 ? parent * n3.Transform : parent;
             if (n is MeshInstance3D mi && mi.Mesh != null)
             {
+                bool detail = mi.Name == StaticBatch.DetailName; // 0.48: shingles, stones and boards of a whole building
                 var size = mi.Mesh.GetAabb().Size * xf.Basis.Scale.Abs();
-                bool small = !keepAll && Mathf.Max(size.X, Mathf.Max(size.Y, size.Z)) < SmallPart && mi.Name != "GroundShadow";
+                bool small = detail || !keepAll && Mathf.Max(size.X, Mathf.Max(size.Y, size.Z)) < SmallPart && mi.Name != "GroundShadow";
                 float end = small ? q.PartRange : q.BuildingRange;
                 if (mi.VisibilityRangeEnd != end)
                 {

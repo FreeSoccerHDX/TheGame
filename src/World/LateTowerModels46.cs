@@ -26,33 +26,7 @@ public static partial class DefenseModels
 
     static Node3D CannonTower()
     {
-        var root = new Node3D();
-        // The drum: 12 sides, a dark foot, two brass bands with rivets.
-        Cyl(root, 0.84f, 0.95f, 4.9f, StoneLight, new Vector3(0, 1.85f, 0), null, 12);
-        Cyl(root, 0.97f, 0.99f, 0.7f, StoneDark, new Vector3(0, 0.05f, 0), null, 12);
-        foreach (float y in new[] { 1.5f, 3.3f })
-        {
-            Cyl(root, 0.93f, 0.95f, 0.16f, Brass46, new Vector3(0, y, 0), null, 16);
-            for (int i = 0; i < 8; i++)
-            {
-                float a = i * Mathf.Tau / 8f + 0.2f;
-                Box(root, new Vector3(0.07f, 0.07f, 0.07f), Iron, new Vector3(Mathf.Sin(a) * 0.94f, y, Mathf.Cos(a) * 0.94f), new Vector3(0, Mathf.RadToDeg(a), 0));
-            }
-        }
-        // Door at the front (-Z), loopholes at the sides, the powder hoist at the back.
-        Box(root, new Vector3(0.66f, 1.35f, 0.3f), StakeDark, new Vector3(0, 0.72f, -0.86f));
-        Box(root, new Vector3(0.8f, 0.14f, 0.36f), Brass46, new Vector3(0, 1.47f, -0.87f));
-        foreach (float x in new[] { -0.86f, 0.86f }) Box(root, new Vector3(0.14f, 0.5f, 0.14f), Black46, new Vector3(x, 2.4f, 0));
-        Box(root, new Vector3(0.12f, 2.6f, 0.12f), Beam, new Vector3(0, 2.6f, 0.95f));
-        Cyl(root, 0.14f, 0.14f, 0.2f, Brass46, new Vector3(0, 3.95f, 0.98f), new Vector3(0, 0, 90), 10);
-        // The deck on corbels, battlements of eight blocks.
-        Cyl(root, 1.12f, 0.9f, 0.4f, StoneMid, new Vector3(0, 4.45f, 0), null, 12);
-        Cyl(root, 1.16f, 1.16f, 0.16f, StoneDark, new Vector3(0, 4.72f, 0), null, 12);
-        for (int i = 0; i < 8; i++)
-        {
-            float a = (i + 0.5f) * Mathf.Tau / 8f;
-            Box(root, new Vector3(0.5f, 0.42f, 0.18f), i % 2 == 0 ? StoneLight : StoneMid, new Vector3(Mathf.Sin(a) * 1.02f, 4.99f, Mathf.Cos(a) * 1.02f), new Vector3(0, Mathf.RadToDeg(a), 0));
-        }
+        var root = Look48.CannonTowerBody(); // 0.48
         // The cannon on its turntable.
         var turret = new Node3D { Name = TurretName, Position = new Vector3(0, 4.82f, 0) };
         root.AddChild(turret);
@@ -76,7 +50,9 @@ public static partial class DefenseModels
         Box(guard, new Vector3(0.24f, 0.07f, 0.06f), Brass46, new Vector3(0, 0.88f, -0.13f));
         Cyl(guard, 0.03f, 0.17f, 0.3f, Roof, new Vector3(0, 1.08f, 0.02f), null, 8);
         Cyl(guard, 0.02f, 0.02f, 1.2f, Stake, new Vector3(0.24f, 0.6f, -0.08f), null, 6);
-        return Baked("cannon_tower", root, TurretName, "Guard");
+        BakeLater("cannon_tower/" + TurretName, turret);
+        BakeLater("cannon_tower/Guard", guard);
+        return root;
     }
 
     static Node3D TeslaTower()

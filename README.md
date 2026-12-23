@@ -242,6 +242,6 @@ tools/                       Generatoren (Texturen, Icons, Audio), make_release.
 docs/                        Roadmap, Konzept, Bilder
 ```
 
-Neu erzeugen: `python tools/generate_textures.py`, `python tools/generate_icons.py`, `python tools/generate_logo.py` (Logo und Programmsymbol), `python tools/generate_audio.py`.
+Neu erzeugen: `python tools/generate_textures.py`, `python tools/generate_icons.py`, `python tools/generate_logo.py` (Logo und Programmsymbol), `python tools/generate_audio.py`. Die Symbole aller Gebäude entstehen aus ihren 3D-Modellen: `tools\build_icons.ps1` (nach jeder Änderung an einem Modell).
 Tests der Spiellogik: `dotnet run --project tools/CoreTests`.
 Karte einer Welt ansehen: `dotnet run --project tools/MapPreview -- <Ausgabeordner> <Seed> <Breite> <Höhe> [<Kartentyp>] [<Landbrücken 1|0>]`; Übersicht aller Typen als ein Bild: `-- --sheet <Datei.png> all <Größe> <Seed,Seed,…>`.

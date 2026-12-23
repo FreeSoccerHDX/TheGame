@@ -80,34 +80,17 @@ public static class ToolmakerModels
 
     static Node3D Toolmaker()
     {
-        var root = new Node3D();
-        // Packed earth floor and the four posts of the lean-to (higher at the back).
-        Box(root, new Vector3(1.9f, 0.09f, 1.9f), WoodDark, new Vector3(0, 0.045f, 0)); // 0.40: 9 cm, clear of the contact shadow on the ground
-        foreach (float x in new[] { -0.88f, 0.88f })
-        {
-            Box(root, new Vector3(0.12f, 1.9f, 0.12f), Wood, new Vector3(x, 0.95f, -0.85f));
-            Box(root, new Vector3(0.12f, 2.35f, 0.12f), Wood, new Vector3(x, 1.18f, 0.85f));
-        }
-        // Back wall of planks and the sloping plank roof.
-        Box(root, new Vector3(1.76f, 1.7f, 0.06f), WoodLight, new Vector3(0, 1.0f, 0.86f));
-        for (int i = 0; i < 4; i++) Box(root, new Vector3(1.76f, 0.03f, 0.07f), WoodDark, new Vector3(0, 0.35f + i * 0.42f, 0.82f));
-        Box(root, new Vector3(2.15f, 0.08f, 2.2f), Roof, new Vector3(0, 2.2f, 0), new Vector3(-13, 0, 0));
-        Box(root, new Vector3(2.19f, 0.06f, 0.08f), WoodDark, new Vector3(0, 1.97f, -1.07f)); // 0.40: 2 cm beyond the roof's sides
-        // 0.39: side walls and the front wall with the door (half open) and a window; the roof reaches over the yard in front.
+        var root = Look48.ToolShed(); // 0.48: walls, lean-to roof and yard
         const float front = -0.22f;
-        foreach (float x in new[] { -0.88f, 0.88f }) Box(root, new Vector3(0.06f, 1.95f, 1.06f), WoodLight, new Vector3(x, 1.0f, 0.3f));
-        Box(root, new Vector3(0.52f, 1.95f, 0.06f), WoodLight, new Vector3(-0.59f, 1.0f, front));
-        Box(root, new Vector3(0.52f, 1.95f, 0.06f), WoodLight, new Vector3(0.59f, 1.0f, front));
-        Box(root, new Vector3(0.68f, 0.6f, 0.06f), WoodLight, new Vector3(0, 1.67f, front));
         foreach (float x in new[] { -0.35f, 0.35f }) Box(root, new Vector3(0.08f, 1.4f, 0.1f), WoodDark, new Vector3(x, 0.7f, front - 0.03f));
         Box(root, new Vector3(0.82f, 0.09f, 0.12f), WoodDark, new Vector3(0, 1.4f, front - 0.02f));
         var door = new Node3D { Name = "Door", Position = new Vector3(0.31f, 0, front - 0.05f), RotationDegrees = new Vector3(0, -60, 0) };
         root.AddChild(door);
         Box(door, new Vector3(0.6f, 1.28f, 0.04f), Wood, new Vector3(-0.31f, 0.7f, 0));
         foreach (float y in new[] { 0.3f, 1.1f }) Box(door, new Vector3(0.56f, 0.07f, 0.03f), WoodDark, new Vector3(-0.31f, y, -0.03f));
-        Box(root, new Vector3(0.3f, 0.28f, 0.03f), Dark, new Vector3(-0.63f, 1.2f, front - 0.04f)).Name = WindowName;
-        Box(root, new Vector3(0.36f, 0.05f, 0.05f), WoodDark, new Vector3(-0.63f, 1.04f, front - 0.05f));
-        Box(root, new Vector3(0.36f, 0.05f, 0.05f), WoodDark, new Vector3(-0.63f, 1.36f, front - 0.05f));
+        Box(root, new Vector3(0.3f, 0.28f, 0.03f), Dark, new Vector3(-0.63f, 1.2f, front - 0.06f)).Name = WindowName;
+        Box(root, new Vector3(0.36f, 0.05f, 0.05f), WoodDark, new Vector3(-0.63f, 1.04f, front - 0.075f));
+        Box(root, new Vector3(0.36f, 0.05f, 0.05f), WoodDark, new Vector3(-0.63f, 1.36f, front - 0.075f));
         // A sign with an axe over the door.
         Box(root, new Vector3(0.5f, 0.28f, 0.03f), WoodDark, new Vector3(0, 1.66f, front - 0.06f));
         Box(root, new Vector3(0.32f, 0.04f, 0.02f), WoodLight, new Vector3(0, 1.66f, front - 0.085f), new Vector3(0, 0, 25));
@@ -130,11 +113,6 @@ public static class ToolmakerModels
         Cyl(root, 0.2f, 0.22f, 0.45f, WoodLight, new Vector3(0.62f, 0.225f, -0.6f));
         Box(root, new Vector3(0.04f, 0.04f, 0.36f), Wood, new Vector3(0.62f, 0.55f, -0.7f), new Vector3(-35, 0, 0));
         Box(root, new Vector3(0.14f, 0.09f, 0.04f), Stone, new Vector3(0.62f, 0.46f, -0.58f), new Vector3(-35, 0, 0));
-        // A small heap of stones and two logs (front left).
-        foreach (var (x, z, r) in new[] { (-0.66f, -0.72f, 0.13f), (-0.48f, -0.78f, 0.1f), (-0.5f, -0.62f, 0.09f) })
-            root.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = r, Height = r * 1.4f, RadialSegments = 6, Rings = 3 }, MaterialOverride = Stone, Position = new Vector3(x, r * 0.55f, z) });
-        Cyl(root, 0.08f, 0.08f, 0.5f, Wood, new Vector3(-0.64f, 0.1f, -0.4f), new Vector3(0, 0, 90), 8);
-        Cyl(root, 0.07f, 0.07f, 0.46f, WoodLight, new Vector3(-0.65f, 0.24f, -0.4f), new Vector3(0, 0, 90), 8);
         return root;
     }
 }

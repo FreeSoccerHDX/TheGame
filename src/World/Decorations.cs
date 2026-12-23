@@ -1,4 +1,5 @@
 using Godot;
+using Gnomeworks.Game;
 
 namespace Gnomeworks.World;
 
@@ -78,45 +79,113 @@ public static partial class Decorations
 
     static Transform3D At(float x, float y, float z) => Transform3D.Identity.Translated(new Vector3(x, y, z));
 
+    /// <summary>0.48: five storeys of drooping, jagged branches (flat facets), dark near the trunk and light at the tips.</summary>
     static Mesh BuildConifer()
     {
         var mesh = new ArrayMesh();
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        st.AppendFrom(new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.26f, Height = 2.4f, RadialSegments = 6, Rings = 1 }, 0, At(0, 1.2f, 0));
-        st.Commit(mesh);
-        mesh.SurfaceSetMaterial(0, Mat(new Color(0.36f, 0.25f, 0.16f)));
+        var st = Begin();
+        Limb(st, new Vector3(0, -0.2f, 0), new Vector3(0, 2.4f, 0), 0.28f, 0.16f);
+        End(st, mesh, Mat(new Color(0.36f, 0.25f, 0.16f)));
 
-        st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        float y = 1.6f;
-        foreach (var (radius, height) in new[] { (2.3f, 3.2f), (1.85f, 2.8f), (1.3f, 2.4f) })
+        st = Begin();
+        const int n = 7;
+        float y = 1.35f;
+        int storey = 0;
+        foreach (var (radius, height) in new[] { (2.35f, 2.3f), (2.0f, 2.15f), (1.6f, 2.0f), (1.18f, 1.85f), (0.75f, 1.7f) })
         {
-            st.AppendFrom(new CylinderMesh { TopRadius = 0f, BottomRadius = radius, Height = height, RadialSegments = 7, Rings = 1 }, 0, At(0, y + height * 0.5f, 0));
-            y += height * 0.55f;
+            float light = 0.92f + storey * 0.07f;
+            var top = new Vector3(0, y + height, 0);
+            Vector3 Rim(int k) // tips and notches in turn
+            {
+                k %= 2 * n;
+                float a = (k + storey * 0.9f) * Mathf.Pi / n, u = (float)SplitMix64.Unit(SplitMix64.Hash(48, k, storey, 1), 0);
+                float r = radius * (k % 2 == 0 ? 0.98f + u * 0.12f : 0.70f);
+                return new Vector3(Mathf.Cos(a) * r, y + (k % 2 == 0 ? -0.1f - u * 0.16f : 0.2f), Mathf.Sin(a) * r);
+            }
+            for (int k = 0; k < 2 * n; k++)
+            {
+                Vector3 a = Rim(k), b = Rim(k + 1);
+                var outward = (a + b) with { Y = 0f } + Vector3.Up;
+                float tone = light * (k % 2 == 0 ? 1.06f : 0.95f);
+                Shaded(st, a, b, top, outward, k % 2 == 0 ? tone * 1.22f : tone * 0.86f, k % 2 == 0 ? tone * 0.86f : tone * 1.22f, tone * 0.82f);
+                if (k % 2 == 1) Shaded(st, a, b, Rim(k + 2), Vector3.Down, 0.5f, 0.6f, 0.5f); // under side
+            }
+            y += height * 0.52f;
+            storey++;
         }
-        st.Commit(mesh);
-        mesh.SurfaceSetMaterial(1, CrownMat(new Color(0.16f, 0.34f, 0.19f)));
+        End(st, mesh, CrownMat(new Color(0.16f, 0.34f, 0.19f)));
         return mesh;
     }
 
+    /// <summary>0.48: a trunk with roots and forks under a crown of six leaf clumps, light on top and dark below.</summary>
     static Mesh BuildBroadleaf()
     {
         var mesh = new ArrayMesh();
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        st.AppendFrom(new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.3f, Height = 3.2f, RadialSegments = 6, Rings = 1 }, 0, At(0, 1.6f, 0));
-        st.Commit(mesh);
-        mesh.SurfaceSetMaterial(0, Mat(new Color(0.38f, 0.27f, 0.17f)));
+        var st = Begin();
+        Limb(st, new Vector3(0, 0.25f, 0), new Vector3(0.05f, 3.2f, 0), 0.25f, 0.17f);
+        Limb(st, new Vector3(0, -0.25f, 0), new Vector3(0, 0.3f, 0), 0.42f, 0.25f);
+        Limb(st, new Vector3(0.03f, 2.0f, 0), new Vector3(1.05f, 3.4f, 0.45f), 0.12f, 0.06f, 4);
+        Limb(st, new Vector3(0.03f, 2.3f, 0), new Vector3(-0.95f, 3.5f, -0.5f), 0.11f, 0.06f, 4);
+        End(st, mesh, Mat(new Color(0.38f, 0.27f, 0.17f)));
 
-        st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        st.AppendFrom(new SphereMesh { Radius = 2.0f, Height = 3.4f, RadialSegments = 9, Rings = 5 }, 0, At(0, 4.3f, 0));
-        st.AppendFrom(new SphereMesh { Radius = 1.4f, Height = 2.4f, RadialSegments = 8, Rings = 4 }, 0, At(0.95f, 3.7f, 0.45f));
-        st.AppendFrom(new SphereMesh { Radius = 1.3f, Height = 2.2f, RadialSegments = 8, Rings = 4 }, 0, At(-0.85f, 3.9f, -0.55f));
-        st.Commit(mesh);
-        mesh.SurfaceSetMaterial(1, CrownMat(new Color(0.30f, 0.47f, 0.19f)));
+        st = Begin();
+        const float low = 2.6f, high = 6.0f;
+        Clump(st, new Vector3(0, 4.75f, 0), 1.65f, 2.6f, 8, 1, low, high);
+        Clump(st, new Vector3(1.15f, 3.95f, 0.5f), 1.2f, 1.9f, 7, 2, low, high);
+        Clump(st, new Vector3(-1.1f, 4.1f, -0.6f), 1.2f, 1.9f, 7, 3, low, high);
+        Clump(st, new Vector3(-0.45f, 3.75f, 1.15f), 1.1f, 1.7f, 7, 4, low, high);
+        Clump(st, new Vector3(0.5f, 3.85f, -1.2f), 1.1f, 1.7f, 7, 5, low, high);
+        End(st, mesh, CrownMat(new Color(0.30f, 0.47f, 0.19f)));
         return mesh;
+    }
+
+    /// <summary>One flat triangle facing <paramref name="outward"/> with a brightness per corner (vertex colour, times the instance colour).</summary>
+    static void Shaded(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 outward, float la, float lb, float lc)
+    {
+        var normal = (c - a).Cross(b - a);
+        if (normal.LengthSquared() < 1e-10f) return;
+        if (normal.Dot(outward) < 0f)
+        {
+            normal = -normal;
+            (b, c, lb, lc) = (c, b, lc, lb);
+        }
+        normal = normal.Normalized();
+        foreach (var (p, l) in new[] { (a, la), (b, lb), (c, lc) })
+        {
+            st.SetNormal(normal);
+            st.SetColor(new Color(l, l, l));
+            st.AddVertex(p);
+        }
+    }
+
+    /// <summary>
+    /// 0.48: a clump of leaves: an uneven, facetted ball (three rings), whose brightness rises with the height between
+    /// <paramref name="low"/> and <paramref name="high"/> of the whole crown. 6 × <paramref name="sides"/> triangles.
+    /// </summary>
+    static void Clump(SurfaceTool st, Vector3 centre, float radius, float height, int sides, int seed, float low, float high)
+    {
+        var lat = new[] { 46f, 4f, -42f };
+        Vector3 P(int ring, int i)
+        {
+            if (ring < 0) return centre + new Vector3(0, height * 0.5f, 0);
+            if (ring > 2) return centre - new Vector3(0, height * 0.42f, 0);
+            i %= sides;
+            float jitter = 0.9f + (float)SplitMix64.Unit(SplitMix64.Hash(481, i, ring, seed), 0) * 0.24f;
+            float a = (i + ring * 0.5f + seed * 0.37f) * Mathf.Tau / sides, l = Mathf.DegToRad(lat[ring]);
+            return centre + new Vector3(Mathf.Cos(a) * Mathf.Cos(l) * radius, Mathf.Sin(l) * height * 0.5f, Mathf.Sin(a) * Mathf.Cos(l) * radius) * jitter;
+        }
+        float L(Vector3 p) => Mathf.Lerp(0.58f, 1.24f, Mathf.Clamp((p.Y - low) / (high - low), 0f, 1f));
+        void T(Vector3 a, Vector3 b, Vector3 c) => Shaded(st, a, b, c, (a + b + c) / 3f - centre, L(a), L(b), L(c));
+        for (int i = 0; i < sides; i++)
+        {
+            T(P(-1, 0), P(0, i), P(0, i + 1));
+            for (int r = 0; r < 2; r++)
+            {
+                T(P(r, i), P(r, i + 1), P(r + 1, i));
+                T(P(r, i + 1), P(r + 1, i + 1), P(r + 1, i));
+            }
+            T(P(3, 0), P(2, i), P(2, i + 1));
+        }
     }
 
     /// <summary>Jittered low-poly sphere with flat shading.</summary>

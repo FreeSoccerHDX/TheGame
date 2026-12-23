@@ -104,27 +104,10 @@ public static class HerdModels
 
     static Node3D Pasture()
     {
-        var root = new Node3D();
+        var k = HerdRules.Sheep;
+        var root = Look48.PastureFence(new Vector3((float)k.TroughX, 0.05f, (float)k.TroughZ)); // 0.48
         var ground = Box(root, new Vector3(7.9f, 0.1f, 7.9f), new StandardMaterial3D { AlbedoColor = HerdView.GrassColor(1f), Roughness = 1f }, new Vector3(0, 0.05f, 0));
         ground.Name = HerdView.GroundName;
-        // Fence with a gate in the middle of the front (−Z).
-        const float e = 3.85f, h = 0.95f, gate = 0.75f;
-        Fence(root, new Vector2(-e, e), new Vector2(e, e), h, 1.3f, WoodDark, Wood);
-        Fence(root, new Vector2(-e, -e), new Vector2(-e, e), h, 1.3f, WoodDark, Wood);
-        Fence(root, new Vector2(e, -e), new Vector2(e, e), h, 1.3f, WoodDark, Wood);
-        Fence(root, new Vector2(-e, -e), new Vector2(-gate, -e), h, 1.3f, WoodDark, Wood);
-        Fence(root, new Vector2(gate, -e), new Vector2(e, -e), h, 1.3f, WoodDark, Wood);
-        // The gate, swung half open inwards, with a diagonal brace.
-        var hinge = new Node3D { Position = new Vector3(-gate, 0, -e), RotationDegrees = new Vector3(0, -35, 0) };
-        root.AddChild(hinge);
-        foreach (float y in new[] { 0.35f, 0.8f }) Box(hinge, new Vector3(1.4f, 0.08f, 0.05f), WoodLight, new Vector3(0.72f, y, 0));
-        Box(hinge, new Vector3(1.5f, 0.07f, 0.05f), WoodLight, new Vector3(0.72f, 0.57f, 0), new Vector3(0, 0, 18));
-        Box(hinge, new Vector3(0.08f, 0.6f, 0.06f), WoodLight, new Vector3(1.4f, 0.57f, 0));
-        // Trough with grain in the back right corner, a hay pile in the back left.
-        var k = HerdRules.Sheep;
-        Box(root, new Vector3(1.1f, 0.28f, 0.45f), Wood, new Vector3((float)k.TroughX, 0.24f, (float)k.TroughZ));
-        Box(root, new Vector3(0.95f, 0.06f, 0.32f), Straw, new Vector3((float)k.TroughX, 0.37f, (float)k.TroughZ));
-        Ball(root, 0.45f, Straw, new Vector3(-3.0f, 0.15f, 3.0f), new Vector3(1.3f, 0.6f, 1.1f));
         root.AddChild(new HerdView(k) { Name = ViewName });
         return root;
     }
@@ -143,21 +126,7 @@ public static class HerdModels
         // The henhouse on stilts at the back, with a ramp down into the run.
         var house = new Node3D { Position = new Vector3(0, 0, 0.85f) };
         root.AddChild(house);
-        foreach (var (x, z) in new[] { (-1.2f, -0.5f), (1.2f, -0.5f), (-1.2f, 0.5f), (1.2f, 0.5f) })
-            Box(house, new Vector3(0.12f, 0.35f, 0.12f), WoodDark, new Vector3(x, 0.175f, z));
-        Box(house, new Vector3(2.6f, 0.08f, 1.2f), WoodDark, new Vector3(0, 0.39f, 0));
-        Box(house, new Vector3(2.5f, 0.75f, 1.1f), Wood, new Vector3(0, 0.8f, 0));
-        foreach (float y in new[] { 0.55f, 0.8f, 1.05f }) Box(house, new Vector3(2.52f, 0.03f, 1.12f), WoodDark, new Vector3(0, y, 0));
-        Box(house, new Vector3(0.32f, 0.38f, 0.04f), Face, new Vector3(-0.6f, 0.62f, -0.56f)); // the hens' door
-        Box(house, new Vector3(0.3f, 0.04f, 0.75f), WoodLight, new Vector3(-0.6f, 0.26f, -0.88f), new Vector3(-26, 0, 0)); // ramp
-        // Thatched gable roof (ridge along X).
-        house.AddChild(new MeshInstance3D
-        {
-            Mesh = new PrismMesh { Size = new Vector3(1.55f, 0.6f, 2.9f) },
-            MaterialOverride = Thatch,
-            Position = new Vector3(0, 1.47f, 0),
-            RotationDegrees = new Vector3(0, 90, 0),
-        });
+        Look48.Henhouse(house); // 0.48
         // Feed trough in the run.
         Box(root, new Vector3(0.5f, 0.12f, 0.22f), Wood, new Vector3((float)k.TroughX, 0.1f, (float)k.TroughZ));
         Box(root, new Vector3(0.42f, 0.03f, 0.15f), Straw, new Vector3((float)k.TroughX, 0.17f, (float)k.TroughZ));

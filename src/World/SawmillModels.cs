@@ -12,7 +12,7 @@ public static class SawmillModels
 {
     const string BladeName = "Blade";
 
-    static StandardMaterial3D _wood, _woodDark, _woodLight, _roof, _stone, _iron, _blade, _bark, _cut;
+    static StandardMaterial3D _wood, _woodDark, _woodLight, _iron, _blade, _bark, _cut;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.9f, float metal = 0f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough, Metallic = metal };
@@ -20,8 +20,6 @@ public static class SawmillModels
     static StandardMaterial3D Wood => Mat(ref _wood, new Color(0.55f, 0.37f, 0.21f));
     static StandardMaterial3D WoodDark => Mat(ref _woodDark, new Color(0.31f, 0.20f, 0.11f));
     static StandardMaterial3D WoodLight => Mat(ref _woodLight, new Color(0.80f, 0.64f, 0.42f));
-    static StandardMaterial3D Roof => Mat(ref _roof, new Color(0.42f, 0.28f, 0.17f));
-    static StandardMaterial3D Stone => Mat(ref _stone, new Color(0.50f, 0.49f, 0.46f));
     static StandardMaterial3D Iron => Mat(ref _iron, new Color(0.25f, 0.25f, 0.27f), 0.55f, 0.6f);
     static StandardMaterial3D BladeMat => Mat(ref _blade, new Color(0.72f, 0.74f, 0.78f), 0.3f, 0.8f);
     static StandardMaterial3D Bark => Mat(ref _bark, new Color(0.30f, 0.20f, 0.13f));
@@ -64,45 +62,7 @@ public static class SawmillModels
 
     static Node3D Sawmill()
     {
-        var root = new Node3D();
-        // Stone footing and a plank floor.
-        Box(root, new Vector3(2.95f, 0.16f, 2.95f), Stone, new Vector3(0, 0.08f, 0));
-        for (int i = 0; i < 7; i++)
-            Box(root, new Vector3(2.8f, 0.05f, 0.38f), i % 2 == 0 ? Wood : WoodLight, new Vector3(0, 0.185f, -1.2f + i * 0.4f));
-        // Posts (corners and middles), the back wall and the side wall at the log pile.
-        const float postH = 2.0f;
-        foreach (float x in new[] { -1.35f, 0f, 1.35f })
-        foreach (float z in new[] { -1.35f, 1.35f })
-            Box(root, new Vector3(0.16f, postH, 0.16f), WoodDark, new Vector3(x, 0.16f + postH / 2, z));
-        for (int i = 0; i < 4; i++)
-            Box(root, new Vector3(2.7f, 0.3f, 0.06f), i % 2 == 0 ? Wood : WoodLight, new Vector3(0, 0.4f + i * 0.32f, 1.36f));
-        foreach (float z in new[] { -1.35f, 1.35f })
-            Box(root, new Vector3(2.86f, 0.16f, 0.18f), WoodDark, new Vector3(0, 0.16f + postH, z));
-        foreach (float x in new[] { -1.35f, 1.35f })
-            Box(root, new Vector3(0.18f, 0.16f, 2.86f), WoodDark, new Vector3(x, 0.16f + postH, 0));
-        // Gable roof, ridge along X (open at the gable ends). 0.34: the slabs rest on the eave beams (their underside
-        // touches the beam tops at the posts' line) and the gable boards and ridge fit under/over them – before, the roof
-        // floated about 0.15 m above the frame.
-        float roofBase = 0.16f + postH + 0.08f; // top of the eave beams
-        const float slope = 35f, slab = 2.0f, thick = 0.08f, eave = 1.35f;
-        float tan = Mathf.Tan(Mathf.DegToRad(slope));
-        float run = slab * Mathf.Cos(Mathf.DegToRad(slope));
-        float halfT = thick / 2 / Mathf.Cos(Mathf.DegToRad(slope)); // vertical half thickness of a tilted slab
-        float centreY = roofBase + halfT + (eave - run / 2) * tan; // slab centre line at z = run / 2
-        float ridgeUnder = centreY + run / 2 * tan - halfT; // underside of the slabs at the ridge (z = 0)
-        foreach (float s in new[] { -1f, 1f })
-            Box(root, new Vector3(3.3f, thick, slab), Roof, new Vector3(0, centreY, s * run / 2), new Vector3(s * slope, 0, 0));
-        Box(root, new Vector3(3.4f, 0.14f, 0.14f), WoodDark, new Vector3(0, ridgeUnder + 2 * halfT + 0.02f, 0));
-        // Triangular gable boards under the roof at both ends, so the ridge reads from every side.
-        float gable = ridgeUnder - roofBase;
-        foreach (float x in new[] { -1.36f, 1.36f })
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = new PrismMesh { Size = new Vector3(2 * eave, gable, 0.06f) },
-                MaterialOverride = Wood,
-                Position = new Vector3(x, roofBase + gable / 2, 0),
-                RotationDegrees = new Vector3(0, 90, 0),
-            });
+        var root = Look48.SawHall(); // 0.48
         // The saw bench along Z with a log on its rollers and the big blade.
         const float benchY = 0.85f;
         Box(root, new Vector3(0.7f, 0.1f, 2.3f), Wood, new Vector3(-0.2f, benchY, 0.05f));
@@ -121,7 +81,7 @@ public static class SawmillModels
         for (int i = 0; i < 8; i++)
         {
             float a = Mathf.Tau * i / 8;
-            Box(blade, new Vector3(0.07f, 0.07f, 0.03f), Iron, new Vector3(Mathf.Cos(a) * 0.42f, Mathf.Sin(a) * 0.42f, 0), new Vector3(0, 0, Mathf.RadToDeg(a) + 45));
+            Box(blade, new Vector3(0.07f, 0.07f, 0.04f), Iron, new Vector3(Mathf.Cos(a) * 0.42f, Mathf.Sin(a) * 0.42f, 0), new Vector3(0, 0, Mathf.RadToDeg(a) + 45));
         }
         Cyl(blade, 0.07f, 0.06f, Iron, Vector3.Zero, new Vector3(90, 0, 0), 8);
         // Logs piled at the right side (+X), cut ends towards the front.
