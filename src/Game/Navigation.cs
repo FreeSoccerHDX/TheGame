@@ -124,6 +124,37 @@ public sealed class NavSearch
         /// <summary>Buildings within 1 m of the tile (null = none).</summary>
         public List<(Footprint F, int A, int B)> Boxes;
         public List<Footprint> Walk;
+        /// <summary>0.49: the two lists of an earlier use, empty.</summary>
+        public List<(Footprint F, int A, int B)> BoxesBefore;
+        public List<Footprint> WalkBefore;
+    }
+
+    /// <summary>0.49: the lists of a search. A finished search gives them to the next one (a town starts dozens a second, each made about 10 KB).</summary>
+    sealed class Workspace
+    {
+        const int MaxFree = 16;
+        [ThreadStatic] static Stack<Workspace> _free;
+
+        public readonly List<(Footprint F, int A, int B)> Boxes = new();
+        public readonly List<Footprint> Walk = new();
+        public readonly HashSet<(int, int)> Decks = new();
+        public readonly Dictionary<(int, int), float> PathCells = new();
+        public readonly PriorityQueue<int, float> Open = new();
+        public readonly Stack<Tile> Tiles = new();
+        public Tile[] Grid = Array.Empty<Tile>();
+
+        public static Workspace Rent() => _free is { Count: > 0 } ? _free.Pop() : new Workspace();
+
+        public void Return()
+        {
+            Boxes.Clear();
+            Walk.Clear();
+            Decks.Clear();
+            PathCells.Clear();
+            Open.Clear();
+            _free ??= new Stack<Workspace>();
+            if (_free.Count < MaxFree) _free.Push(this);
+        }
     }
 
     readonly struct Stand
@@ -148,10 +179,11 @@ public sealed class NavSearch
     readonly bool _allowWater;
     readonly int _budget;
     readonly int _goalLevel;
-    readonly List<(Footprint F, int A, int B)> _boxes = new();
-    readonly List<Footprint> _walk = new();
+    Workspace _space;
+    readonly List<(Footprint F, int A, int B)> _boxes;
+    readonly List<Footprint> _walk;
     /// <summary>0.37: wall walk decks (footprint grown by WalkwayRules.Margin): the level rules apply there too.</summary>
-    readonly HashSet<(int, int)> _decks = new();
+    readonly HashSet<(int, int)> _decks;
     /// <summary>0.44: finished paths ("Kiesweg") in the area: 1 m cell → speed factor (null = none). Steps on them cost less.</summary>
     Dictionary<(int, int), float> _pathCells;
     float _pathMax = 1f;
@@ -162,18 +194,19 @@ public sealed class NavSearch
     bool _pathHelps;
 
     readonly NavLimits _limits;
-    readonly Tile[] _tiles;
-    readonly int _tx;
+    /// <summary>The first <see cref="_tileCount"/> are this search's; null = none, or the search is finished.</summary>
+    Tile[] _tiles;
+    readonly int _tx, _tileCount;
     bool _closedChecked, _goalClosed;
     HashSet<int> _goalSeen;
-    readonly Queue<int> _goalQueue = new();
+    Queue<int> _goalQueue;
     /// <summary>0.40 (hero): the found way is straightened piece by piece: its corners, the one reached and the one tried next.</summary>
     List<(double X, double Z, Stand S)> _runs;
     int _runAt, _runTry;
     NavStatus _runStatus;
     int _bestAt;
     bool _seeded;
-    readonly PriorityQueue<int, float> _open = new();
+    readonly PriorityQueue<int, float> _open;
     int _startCell, _goalCell;
     int _best = -1;
     double _bestH = double.MaxValue;
@@ -233,7 +266,11 @@ public sealed class NavSearch
             return;
         }
         _tx = (_nx + TileSide - 1) >> TileShift;
-        _tiles = new Tile[_tx * ((_nz + TileSide - 1) >> TileShift)];
+        _tileCount = _tx * ((_nz + TileSide - 1) >> TileShift);
+        _space = Workspace.Rent();
+        (_boxes, _walk, _decks, _open) = (_space.Boxes, _space.Walk, _space.Decks, _space.Open);
+        if (_space.Grid.Length < _tileCount) _space.Grid = new Tile[Math.Max(_tileCount, 64)];
+        _tiles = _space.Grid;
         CollectBuildings();
         // Straight line: no grid needed (0.36: for walkers that avoid slopes only over gentle ground; 0.44: not when a path
         // nearby could make a quicker way).
@@ -337,6 +374,7 @@ public sealed class NavSearch
         {
             if (_goalLevel > 0 || !FreeGround(_goalCell) || InWalk(WorldX(CellX(_goalCell)), WorldZ(CellZ(_goalCell)))) return false;
             _goalSeen = new HashSet<int> { _goalCell };
+            _goalQueue = new Queue<int>();
             _goalQueue.Enqueue(_goalCell);
         }
         var (seen, queue) = (_goalSeen, _goalQueue);
@@ -884,16 +922,19 @@ public sealed class NavSearch
             if (b.Construction == null && b.Level == 0 && WayRules.IsPath(def)) // 0.44: walking time on paths (like WayIndex)
             {
                 float s = WayRules.PathSpeed(def);
-                _pathCells ??= new Dictionary<(int, int), float>();
-                foreach (var cell in f.Cells())
+                _pathCells ??= _space.PathCells;
+                for (int cz = f.Z0; cz < f.Z1; cz++)
+                for (int cx = f.X0; cx < f.X1; cx++)
                 {
+                    var cell = (cx, cz);
                     if (_pathCells.TryGetValue(cell, out float had) && had != s) pathClash = true;
                     _pathCells[cell] = s;
                 }
                 _pathMax = Math.Max(_pathMax, s);
             }
             if (WalkwayRules.Carries(b, def)) // 0.37: a wall walk blocks the ground and carries walkers on level +1; 0.40: stone gates and towers too
-                foreach (var cell in f.Cells()) _decks.Add(cell);
+                for (int cz = f.Z0; cz < f.Z1; cz++)
+                    for (int cx = f.X0; cx < f.X1; cx++) _decks.Add((cx, cz));
             if (_w.Passable != null && _w.Passable(b)) continue; // 0.14: an open gate (the ground below its deck stays free)
             if (SiteRules.Waits(b)) continue; // 0.49: its ground is still being cleared, everybody walks in
             if (LevelRules.IsWalkable(b, def)) // 0.38: a site of stairs or a platform blocks
@@ -902,7 +943,12 @@ public sealed class NavSearch
                 continue;
             }
             if (WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue; // walked over (low buildings with a stepHeight)
-            AddBoxes(b, def);
+            if (PortalGateRules.HasGate(b, def) || MineRules.IsWallMine(def)) AddBoxes(b, def);
+            else
+            {
+                var (a, c) = LevelRules.Occupied(def, b.Level);
+                _boxes.Add((f, a, c)); // 0.49: what AddBoxes comes to for all other buildings, without its iterators
+            }
         }
         near.Clear();
         if (pathClash) PathsInStoreOrder(x0, z0, x1, z1);
@@ -955,13 +1001,13 @@ public sealed class NavSearch
 
     Tile NewTile(int index)
     {
-        var t = new Tile();
+        var t = _space.Tiles.Count > 0 ? _space.Tiles.Pop() : new Tile();
         int tx = index % _tx << TileShift, tz = index / _tx << TileShift;
         double x0 = WorldX(tx) - 1, z0 = WorldZ(tz) - 1, x1 = WorldX(tx + TileSide) + 1, z1 = WorldZ(tz + TileSide) + 1;
         foreach (var e in _boxes)
-            if (e.F.X1 > x0 && e.F.X0 < x1 && e.F.Z1 > z0 && e.F.Z0 < z1) (t.Boxes ??= new()).Add(e);
+            if (e.F.X1 > x0 && e.F.X0 < x1 && e.F.Z1 > z0 && e.F.Z0 < z1) (t.Boxes ??= t.BoxesBefore ??= new()).Add(e);
         foreach (var f in _walk)
-            if (f.X1 > x0 && f.X0 < x1 && f.Z1 > z0 && f.Z0 < z1) (t.Walk ??= new()).Add(f);
+            if (f.X1 > x0 && f.X0 < x1 && f.Z1 > z0 && f.Z0 < z1) (t.Walk ??= t.WalkBefore ??= new()).Add(f);
         return _tiles[index] = t;
     }
 
@@ -1015,15 +1061,22 @@ public sealed class NavSearch
     float GOf(int state) => Data(state / _levels).G[LocalState(state, state / _levels)];
 
     /// <summary>
-    /// 0.47: the search is finished: the tiles' search arrays go back to the pool (a later look at a tile would make new
-    /// ones, filled as at the start: nothing depends on them after the end).
+    /// 0.47: the search is finished: the tiles' search arrays go back to the pool; 0.49: the tiles and lists too (only the
+    /// status and the path are asked for after the end).
     /// </summary>
     void ReleaseTiles()
     {
         if (_tiles == null) return;
-        foreach (var t in _tiles)
+        for (int i = 0; i < _tileCount; i++)
         {
-            if (t?.G == null) continue;
+            if (_tiles[i] is not { } t) continue;
+            _tiles[i] = null;
+            t.Boxes?.Clear();
+            t.Walk?.Clear();
+            t.Boxes = null;
+            t.Walk = null;
+            _space.Tiles.Push(t);
+            if (t.G == null) continue;
             TilePool<float>.Return(t.Ground);
             TilePool<float>.Return(t.Steep);
             TilePool<byte>.Return(t.Natural);
@@ -1037,6 +1090,9 @@ public sealed class NavSearch
             t.BoxBlocked = null;
             t.Parent = null;
         }
+        _tiles = null;
+        _space.Return();
+        _space = null;
     }
 
     /// <summary>0.47: free arrays of the tiles per length, one pool per thread (searches run on the tick thread).</summary>

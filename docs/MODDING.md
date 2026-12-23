@@ -265,19 +265,20 @@ meine_mod/
     textures/ground_00_gras.png  ersetzt eine Bodentextur
     textures/buildings/building.workbench.png  legt sich über das Modell der Werkbank
     audio/sfx/chop_wood.ogg    ersetzt alle chop_wood-Geräusche (Varianten: chop_wood_1.ogg, _2 …)
-    audio/music/explore.ogg    ersetzt die Musik (läuft in Schleife)
+    audio/music/explore.ogg    ersetzt das Titelstück; die anderen ruhigen Stücke: music_day_1..3, music_night_1..2, music_late_1..2
     models/my_hut.glb          Modell für ein Gebäude mit "model": "my_hut" (oder der Id building.my_hut)
 ```
 
 | Art | Formate | Verwendung |
 |---|---|---|
 | Bilder | `.png`, `.jpg`, `.jpeg`, `.webp` | Symbole (128×128), Bodentexturen, Gebäudetexturen |
-| Töne | `.ogg`, `.wav` (16 Bit PCM) | Geräusche (`audio/sfx/<id>`), Musik und Umgebung (`audio/music/…`) |
+| Töne | `.ogg`, `.wav` (16 Bit PCM) | Geräusche (`audio/sfx/<id>`), Musik und Umgebung (`audio/music/…`; ruhige Stücke laufen einmal mit Pausen dazwischen, `music_danger` und `music_cave` in Schleife) |
 | Modelle | `.glb`, `.gltf` (Puffer eingebettet oder daneben) | Gebäude |
 
 Eine Datei ersetzt die Datei des Spiels mit demselben Pfad; die Endung darf innerhalb derselben Art abweichen (`.ogg` ersetzt
 `.wav`, `.jpg` ersetzt `.png`). Die Namen der Geräusche sind die Dateinamen in `assets/audio/sfx/` (zum Beispiel `chop_wood`, `mine_rock`,
-`build_place`). Bei Modellen liegt der Ursprung in der Mitte der Grundfläche auf dem Boden, 1 Einheit = 1 m, die Tür zeigt nach −Z.
+`build_place`). Die Lautstärke jedes Geräuschs stellt das Spiel selbst ein (`src/Game/AudioMix49.cs`); es erwartet Dateien mit
+etwa -22 dB(A) in den lautesten 125 ms. `tools/check_audio.py <Audio-Ordner>` misst WAV-Dateien. Bei Modellen liegt der Ursprung in der Mitte der Grundfläche auf dem Boden, 1 Einheit = 1 m, die Tür zeigt nach −Z.
 
 Statt über den Pfad kannst du auch über die Id ersetzen, mit dem Abschnitt `assets` in `mod.json`:
 

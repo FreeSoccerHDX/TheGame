@@ -141,7 +141,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'widecam' = @('widecam'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'combat49' = @('combat49'); 'heroattack44' = @('heroattack44')
-    'ages44' = @('ages44'); 'look49' = @('look49'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46'); 'drones46' = @('drones46'); 'ai47' = @('ai47'); 'ai47rel' = @('ai47rel'); 'windows49' = @('windows49'); 'units49' = @('units49') }
+    'ages44' = @('ages44'); 'look49' = @('look49'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46'); 'drones46' = @('drones46'); 'ai47' = @('ai47'); 'ai47rel' = @('ai47rel'); 'windows49' = @('windows49'); 'units49' = @('units49'); 'rights49' = @('rights49') }
 # 0.46: a key nobody knows ran nothing and still said "ALLES OK".
 $script:KnownKeys = @($script:GroupKeys.Values | ForEach-Object { $_ } | Select-Object -Unique)
 $script:BadKeys = @($script:OnlyKeys | Where-Object { $script:KnownKeys -notcontains $_ })
@@ -3398,6 +3398,52 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'units49') {
         }
     }
     Test-Errors 'units49' @('u9a', 'u9b')
+}
+
+# ---------------------------------------------------------------- 0.49 guests, members, connections
+
+# Hanna lets Gustl in at the door; as a guest he tears nothing down, as a member he does. He founds a clan and gives it up
+# after a question with numbers, sees the silence of the host, finds his hero at another port and comes back by himself
+# after a restart. A second machine named Gustl gets the hero back with "/zuordnen" (TourNet49.cs, MainReconnect49.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'rights49') {
+    $r9port = Get-FreeUdpPort
+    $setR9A = Write-Settings 'r9a' 'Hanna' 'a0000000000000000000000000000149'
+    $setR9B = Write-Settings 'r9b' 'Gustl' 'b0000000000000000000000000000149'
+    $setR9C = Write-Settings 'r9c' 'Gustl' 'c0000000000000000000000000000149'
+    New-Item -ItemType Directory -Force "$RunDir\r9a_config" | Out-Null # his own server.json: guests must ask here only
+    Start-Game 'r9a' @("--host=$r9port", "--config=$RunDir\r9a_config\server.json", '--bind=127.0.0.1', '--world=Rechte49', '--seed=4747', '--mp-test=r9a', '--mp-time=600',
+        '--new-players=guests', '--access=ask', "--saves=$RunDir\r9a_saves", "--settings=$setR9A") | Out-Null
+    $r9Open = Wait-Line 'r9a' '^\[mp\] host open' 120
+    Add-Result 'rights49' 'Hanna opens her world' ([bool]("$r9Open" -match ': True')) "$r9Open"
+    if ($r9Open -match ': True') {
+        Start-Game 'r9b' @("--join=127.0.0.1:$r9port", '--name=Gustl', '--mp-test=r9b', '--mp-time=420', '--reconnect', "--saves=$RunDir\r9b_saves", "--settings=$setR9B") | Out-Null
+        Wait-Exit 'r9b' 480 | Out-Null
+        $r9next = $r9port + 1
+        Start-Game 'r9c' @("--join=127.0.0.1:$r9next", '--name=Gustl', '--mp-test=r9c', '--mp-time=200', '--reconnect', "--saves=$RunDir\r9c_saves", "--settings=$setR9C") | Out-Null
+        Wait-Exit 'r9c' 240 | Out-Null
+        Wait-Exit 'r9a' 120 | Out-Null
+        foreach ($c in @(
+            @('r9a', '^\[mp\] rights49: host lets', 'the host lets the waiting player in'),
+            @('r9b', '^\[mp\] rights49: guest may not', 'a guest tears nothing down and reads why'),
+            @('r9b', '^\[mp\] rights49: guest is a member', 'taken in he may'),
+            @('r9a', '^\[mp\] rights49: host: guest changed', 'the chat tells the host who tears down what'),
+            @('r9a', '^\[mp\] rights49: host reads', 'clan chat and whisper arrive'),
+            @('r9b', '^\[mp\] rights49: guest: clan', 'giving up the own clan asks first, with numbers'),
+            @('r9a', '^\[mp\] rights49: host: own clan', 'the village has him back'),
+            @('r9b', '^\[mp\] rights49: guest: silence', 'a silent host shows the banner'),
+            @('r9b', "^\[mp\] rights49: guest: 'Die Welt", 'the host closed the world: own title, no tries'),
+            @('r9b', '^\[mp\] rights49: guest at the new address', 'another port: the same hero, still a member'),
+            @('r9a', '^\[mp\] rights49: host at another port', 'the host knows him without a question'),
+            @('r9b', "^\[mp\] rights49: guest: 'Der Server", 'after a restart he comes back by himself'),
+            @('r9a', '^\[mp\] rights49: host after the restart', 'the host sees him again'),
+            @('r9c', "^\[mp\] rights49: other machine: 'Dieser", 'the same name on another machine: the server says so'),
+            @('r9a', '^\[mp\] rights49: host: another machine', '"/zuordnen" gives the hero back'),
+            @('r9c', "^\[mp\] rights49: other machine: 'Einmal", 'he logs in again by himself as his earlier hero'))) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'rights49' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+    }
+    Test-Errors 'rights49' @('r9a', 'r9b', 'r9c')
 }
 
 # ---------------------------------------------------------------- 0.44 game speed

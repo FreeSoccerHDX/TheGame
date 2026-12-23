@@ -60,7 +60,8 @@ public partial class Main
         };
         _chat.AdminsChanged += () => _hud.Players.MarkDirty();
         _hud.Players.IsAdmin = id => _chat.IsAdmin(id);
-        _hud.Players.LocalIsAdmin = () => _chat.LocalIsAdmin;
+        _hud.Players.CanUse = _chat.CanUse; // 0.49: moderators see their buttons too
+        _hud.Players.Slots = () => _net == NetMode.Client ? _client?.MaxPlayers ?? NetConst.MaxPlayers : _server?.MaxPlayers ?? NetConst.MaxPlayers;
         _hud.Players.SendCommand = text => _chat.Send(text);
         _chat.PlayerNames = () => (_net == NetMode.Client ? (IPlayerDirectory)_client : _server)?.Players.Select(p => p.Name)
                                   ?? new[] { _authority?.HostName ?? GameSettings.CleanPlayerName(GameSettings.Current.PlayerName) }; // 0.31 completion
@@ -120,16 +121,13 @@ public partial class Main
         _backupTimer -= delta;
         if (_backupTimer > 0) return;
         _backupTimer = GameSettings.Current.BackupMinutes > 0 ? GameSettings.Current.BackupMinutes * 60.0 : double.PositiveInfinity;
-        SaveNow(quiet: true);
-        MakeBackup(WorldBackups.Auto);
+        // 0.49: a backup of a failed save would only repeat the last one; the failed save shows its own notice.
+        SaveNow(quiet: true, r =>
+        {
+            if (r.Complete) MakeBackup(WorldBackups.Auto, (text, failed) => { if (failed) _saveIndicator?.ShowNotice(text); });
+        });
     }
 
-    /// <summary>Leaving a world (main menu, quit, window closed): a backup of what was just saved.</summary>
-    void BackupOnLeave()
-    {
-        if (_save == null || _net == NetMode.Client || _state is State.Menu or State.Loading or State.Server) return;
-        MakeBackup(WorldBackups.Shutdown);
-    }
 
     /// <summary>
     /// Backs up the saved files of the running world. 0.20: the zip is made in the background after a pending save
@@ -276,6 +274,7 @@ public partial class Main
             var reader = new Thread(ReadConsole) { IsBackground = true, Name = "ServerConsole" };
             reader.Start();
         }
+        OnOpened49(_server.Port, _server.BindAddress, dedicated: true); // 0.49: home clan, local network (MainHost49.cs)
         StartWebAdmin(); // 0.42: web administration (MainWebAdmin.cs)
         GD.Print($"[server] admin: {admin.Config.Admins.Count} admins, {admin.Bans.Entries.Count} bans ({admin.BansPath}); console: type /hilfe");
     }
@@ -401,7 +400,7 @@ public partial class Main
         Console.CancelKeyPress -= OnCancelKey;
         StopWebAdmin(); // 0.42: the port is free for the next process
         SaveServer("before restore");
-        _server?.Shutdown("Der Server startet neu: Eine Sicherung wird wiederhergestellt.");
+        _server?.Shutdown("Der Server startet neu: Eine Sicherung wird wiederhergestellt.", ByeKinds.Restart);
         SaveSystem.WaitForWrites("restore"); // 0.20: the save is on disk before the backup is copied back
         _state = State.Menu;
         try
@@ -462,6 +461,10 @@ public partial class Main
         }
 
         public bool Kick(int netId, string text) => _main._server?.Kick(netId, text) == true;
+        public bool Rejoin(int netId, string text) => _main._server?.Kick(netId, text, ByeKinds.Rejoin) == true; // 0.49
+        public IReadOnlyList<PlayerInfo> Waiting => _main._server?.Waiting ?? Array.Empty<PlayerInfo>();
+        public bool AnswerJoin(int netId, bool allow) => _main._server?.AnswerJoin(netId, allow) == true;
+        public string AddressOf(int netId) => _main._server?.AddressOf(netId);
 
         /// <summary>Blocking form (waits for the background write).</summary>
         public string Save()
@@ -476,7 +479,7 @@ public partial class Main
         public string Save(Action<string, bool> done)
         {
             string name = _main._save?.Meta.Name;
-            Action<Gnomeworks.Game.SaveResult> reply = r => done(r.Ok ? $"Welt „{name}“ gespeichert." : "Speichern fehlgeschlagen: " + r.Error, !r.Ok);
+            Action<Gnomeworks.Game.SaveResult> reply = r => done(r.Complete ? $"Welt „{name}“ gespeichert." : "Speichern fehlgeschlagen: " + r.Problem, !r.Complete);
             if (IsDedicated)
             {
                 if (_main._save == null) return "Keine Welt geladen.";
@@ -491,7 +494,7 @@ public partial class Main
         {
             string text = null;
             if (Backup((t, _) => text = t) is { Length: > 0 } now) return now;
-            SaveSystem.WaitForWrites("/backup");
+            while (text == null && SaveSystem.Writing) SaveSystem.WaitForWrites("/backup"); // the save, then the zip
             return text ?? "";
         }
 
@@ -503,9 +506,11 @@ public partial class Main
                 _main.ServerBackup(WorldBackups.Manual, done);
                 return "";
             }
-            _main.SaveNow(quiet: true);
-            _main.MakeBackup(WorldBackups.Manual, done);
-            return "";
+            return _main.SaveNow(quiet: true, r =>
+            {
+                if (r.Complete) _main.MakeBackup(WorldBackups.Manual, done);
+                else done?.Invoke("Speichern fehlgeschlagen: " + r.Problem, true);
+            }) ? "" : "Speichern ist hier nicht möglich.";
         }
 
         public string Restore(string which)

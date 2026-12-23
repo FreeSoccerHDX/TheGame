@@ -416,12 +416,18 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- tick
 
     /// <summary>Training queues and the population numbers (see <see cref="Tick"/>).</summary>
+    /// <summary>0.49: the buildings training somebody in this tick (was a copy of the list of all buildings).</summary>
+    readonly List<Building> _trainingNow = new();
+
     void TickVillage(double dt)
     {
         if (Buildings == null || Village == null) return;
         TickTownDrink(dt); // 0.13: drinking at the town centre (GameAuthority.TownCentre.cs)
         TickHeroWork(dt); // 0.13: the hero works at a building (GameAuthority.HeroWork.cs)
-        foreach (var b in Buildings.All.ToList())
+        _trainingNow.Clear();
+        foreach (var b in Buildings.All)
+            if (b.Training is { Queued: > 0 }) _trainingNow.Add(b);
+        foreach (var b in _trainingNow)
         {
             var t = b.Training;
             if (t == null || t.Queued <= 0 || b.Construction != null || DefenseRules.Wrecked(b)) continue; // 0.36: training pauses below 20 %

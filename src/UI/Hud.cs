@@ -357,6 +357,9 @@ public partial class Hud : Control
 
     static string Escape(string text) => text.Replace("[", "[lb]");
 
+    /// <summary>0.49: the last short message (tests).</summary>
+    internal string ToastText => _toast.Text;
+
     public void Toast(string text)
     {
         _toast.Text = text;

@@ -38,6 +38,15 @@ public sealed class ServerConfig
     public int MaxPlayers { get; set; } = NetConst.MaxPlayers;
     /// <summary>Join password; "" = none.</summary>
     public string Password { get; set; } = "";
+    /// <summary>0.49: who may join: "open", "ask" (somebody with /allow lets new players in) or "list" (only <see cref="Allowed"/>); ServerAccess.</summary>
+    public string Access { get; set; } = ServerAccess.Open;
+    /// <summary>0.49: PlayerIds that were let in ("ask", "list"); /allow and /deny change it.</summary>
+    public List<string> Allowed { get; set; } = new();
+    /// <summary>
+    /// 0.49: what new players are in the shared village: "guests" help but do not manage, "members" may do everything. ""
+    /// = a host's world takes guests; on a dedicated server everybody without a clan is equal (HomeClan49.cs).
+    /// </summary>
+    public string NewPlayers { get; set; } = "";
     /// <summary>PlayerIds (from the players' settings, see /players) with admin rights.</summary>
     public List<string> Admins { get; set; } = new();
     /// <summary>Message of the day, sent to every player on join ("" = none).</summary>
@@ -90,6 +99,9 @@ public sealed class ServerConfig
     public void Normalize()
     {
         Admins = (Admins ?? new()).Where(NetRules.IsValidPlayerId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        Allowed = (Allowed ?? new()).Where(NetRules.IsValidPlayerId).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); // 0.49
+        Access = ServerAccess.Clean(Access);
+        NewPlayers = (NewPlayers ?? "").Trim().ToLowerInvariant() is "guests" or "members" ? NewPlayers.Trim().ToLowerInvariant() : "";
         MaxPlayers = Math.Clamp(MaxPlayers, 1, 64);
         BackupsKept = Math.Clamp(BackupsKept, 1, 1000);
         BackupMinutes = double.IsFinite(BackupMinutes) ? Math.Max(0, BackupMinutes) : 0;
@@ -125,10 +137,20 @@ public sealed class ServerConfig
 /// <summary>One ban (bans.json next to server.json).</summary>
 public sealed record BanEntry(string PlayerId, string Name, string Reason, string By, DateTime Utc);
 
+/// <summary>0.49: an address nobody may join from until <paramref name="UntilUtc"/> ("/ban" with "--ip"; addresses change hands, so it always ends).</summary>
+public sealed record AddressBan(string Ip, string PlayerId, string Name, DateTime UntilUtc);
+
 /// <summary>Persistent bans by PlayerId.</summary>
 public sealed class BanList
 {
     public List<BanEntry> Entries { get; set; } = new();
+    /// <summary>0.49: temporary bans of addresses, beside the ban of the player.</summary>
+    public List<AddressBan> Addresses { get; set; } = new();
+    /// <summary>Hours an address stays banned.</summary>
+    public const double AddressHours = 24;
+
+    public AddressBan FindAddress(string ip, DateTime utc) =>
+        string.IsNullOrEmpty(ip) ? null : Addresses.FirstOrDefault(a => a.UntilUtc > utc && string.Equals(a.Ip, ip, StringComparison.OrdinalIgnoreCase));
 
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true };
 
@@ -145,7 +167,7 @@ public sealed class BanList
         Entries.Add(ban);
     }
 
-    public bool Remove(string playerId) => Entries.RemoveAll(b => string.Equals(b.PlayerId, playerId, StringComparison.OrdinalIgnoreCase)) > 0;
+    public bool Remove(string playerId) => Addresses.RemoveAll(a => string.Equals(a.PlayerId, playerId, StringComparison.OrdinalIgnoreCase)) + Entries.RemoveAll(b => string.Equals(b.PlayerId, playerId, StringComparison.OrdinalIgnoreCase)) > 0;
 
     public static BanList Load(string path, out string error)
     {
@@ -155,6 +177,7 @@ public sealed class BanList
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return new BanList();
             var list = JsonSerializer.Deserialize<BanList>(ServerConfig.StripBom(File.ReadAllText(path)), Json) ?? new BanList();
             list.Entries = (list.Entries ?? new()).Where(b => b != null && NetRules.IsValidPlayerId(b.PlayerId)).ToList();
+            list.Addresses = (list.Addresses ?? new()).Where(a => a != null && !string.IsNullOrWhiteSpace(a.Ip) && a.UntilUtc > DateTime.UtcNow).ToList(); // 0.49
             return list;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or NotSupportedException)
@@ -315,6 +338,31 @@ public sealed class ServerAdmin
         return true;
     }
 
+    /// <summary>0.49: nobody joins from this address for <see cref="BanList.AddressHours"/> (never this machine itself).</summary>
+    public bool BanAddress(string ip, BanEntry ban)
+    {
+        if (string.IsNullOrWhiteSpace(ip) || ConnectionGuard.IsLoopback(ip)) return false;
+        Bans.Addresses.RemoveAll(a => string.Equals(a.Ip, ip, StringComparison.OrdinalIgnoreCase));
+        Bans.Addresses.Add(new AddressBan(ip, ban.PlayerId, ban.Name, ban.Utc.AddHours(BanList.AddressHours)));
+        SaveBans();
+        return true;
+    }
+
+    /// <summary>0.49: join check of the address.</summary>
+    public string AddressBanText(string ip, DateTime utc) => Bans.FindAddress(ip, utc) == null ? null : AdminText.AddressBanned;
+
+    /// <summary>0.49: changes server.json (the host's dialog, /allow, /deny) and writes it.</summary>
+    public void Change(Action<ServerConfig> change)
+    {
+        change(Config);
+        Config.Normalize();
+        SaveConfig();
+    }
+
+    /// <summary>0.49: was this player let in before?</summary>
+    public bool IsAllowed(string playerId) =>
+        !string.IsNullOrEmpty(playerId) && (Config.Allowed.Contains(playerId, StringComparer.OrdinalIgnoreCase) || IsAdminId(playerId));
+
     /// <summary>Join check: German refusal text for a banned player, else null.</summary>
     public string BanText(string playerId) => Bans.Find(playerId) is { } b ? AdminText.Banned(b.Reason) : null;
 
@@ -322,7 +370,7 @@ public sealed class ServerAdmin
     public JoinPassword.Verdict CheckPassword(string given, int wrongBefore, out bool wrong) =>
         JoinPassword.Check(Config.Password, given, wrongBefore, out wrong);
 
-    void SaveConfig()
+    public void SaveConfig()
     {
         if (string.IsNullOrEmpty(ConfigPath)) return;
         try { Config.Save(ConfigPath); }
@@ -344,6 +392,7 @@ public static class AdminText
     public static string Kicked(string reason) => string.IsNullOrWhiteSpace(reason) ? "Du wurdest vom Server geworfen." : $"Du wurdest vom Server geworfen. Grund: {reason}";
     public static string BannedNow(string reason) => string.IsNullOrWhiteSpace(reason) ? "Du wurdest auf diesem Server gesperrt." : $"Du wurdest auf diesem Server gesperrt. Grund: {reason}";
     public static string Banned(string reason) => string.IsNullOrWhiteSpace(reason) ? "Du bist auf diesem Server gesperrt." : $"Du bist auf diesem Server gesperrt. Grund: {reason}";
+    public const string AddressBanned = "Von dieser Adresse darf im Moment niemand beitreten.";
     public const string Unknown = "Unbekannter Befehl. „/hilfe“ zeigt alle Befehle.";
 }
 
@@ -379,7 +428,14 @@ public static class AdminCommands
             C("revoke", "/revoke <Spieler> <Recht|@Gruppe>", "Ein eigens gegebenes Recht oder eine Gruppe wieder nehmen", new[] { "entziehen" },
                 new[] { player, new CommandArg("Recht|@Gruppe", Completers.Permission) }, "game.command.permissions"),
             C("kick", "/kick <Spieler> [Grund]", "Spieler hinauswerfen", new[] { "kicken" }, new[] { player, reason }),
-            C("ban", "/ban <Spieler|Spieler-Id> [Grund]", "Spieler sperren (bleibt gespeichert)", new[] { "sperren" }, new[] { player, reason }),
+            C("ban", "/ban <Spieler|Spieler-Id> [--ip] [Grund]", "Spieler sperren (bleibt gespeichert)", new[] { "sperren" }, new[] { player, reason },
+                details: "Sperrt die Spieler-Id. Mit einer neuen Installation bekommt jemand eine neue Id: „--ip“ sperrt zusätzlich seine Adresse für 24 Stunden. Sicher ist nur, wer herein darf, selbst zu bestimmen (Zugang „ask“ oder „list“)."),
+            C("allow", "/allow <Spieler|#Id>", "Einen wartenden Spieler hereinlassen (bleibt gespeichert)", new[] { "zulassen" }, new[] { player }, PermissionNodes.Command("kick")), // 0.49
+            C("deny", "/deny <Spieler|#Id>", "Einen wartenden Spieler abweisen oder eine Zulassung zurücknehmen", new[] { "abweisen" }, new[] { player }, PermissionNodes.Command("kick")),
+            C("identity", "/zuordnen <Spieler> [früherer Name|Spieler-Id]", "Einem Spieler seinen früheren Helden zurückgeben", new[] { "zuordnen" },
+                new[] { player, new CommandArg("früherer Name|Spieler-Id", Optional: true, Rest: true) }, "game.command.permissions",
+                "Für Spieler, die nach einem Umzug oder mit neuem Rechner als Neue ankommen: Der verbundene Spieler bekommt Held, Inventar, Clan und Rechte des früheren. Ohne zweiten Namen: der letzte Spieler, der unter demselben Namen hier war."),
+            C("w", "/w <Spieler> <Text>", "Einem Spieler etwas flüstern", new[] { "flüstern", "msg" }, new[] { player, new CommandArg("Text", Rest: true) }, PermissionNodes.Command("help")),
             C("unban", "/unban <Name|Spieler-Id>", "Sperre aufheben", new[] { "entsperren" }, new[] { new CommandArg("Gesperrter", Completers.Banned) }),
             C("save", "/save", "Welt jetzt speichern", new[] { "speichern" }),
             C("backup", "/backup", "Sicherung der Welt anlegen", new[] { "sichern" }),

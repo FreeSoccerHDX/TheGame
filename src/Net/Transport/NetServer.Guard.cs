@@ -16,7 +16,7 @@ public partial class NetServer
     /// <summary>A new connection: false (and closed) when its address already has too many connections logging in.</summary>
     bool GuardConnect(Guest g)
     {
-        int pending = _guests.Values.Count(o => o != g && !o.Welcomed && !o.Gone && o.RejectedMsec == 0 && o.Ip == g.Ip);
+        int pending = _guests.Values.Count(o => o != g && !o.Welcomed && !o.Gone && o.RejectedMsec == 0 && o.Waiting == null && o.Ip == g.Ip);
         if (Guard.AllowPending(g.Ip, pending)) return true;
         GD.Print($"[guard] #{g.NetId} from {g.Ip}: {pending} connections of this address are still logging in, closed");
         _guests.Remove(g.NetId);

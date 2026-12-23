@@ -37,7 +37,7 @@ public static class SmeltModels
     public static void Animate(Node3D model, bool working, double delta)
     {
         SteamModels.Animate(model, working, delta);
-        if (model?.GetNodeOrNull<OmniLight3D>(LightName) is { } light) light.Visible = working;
+        if (model?.Part<OmniLight3D>(LightName) is { } light) light.Visible = working;
     }
 
     internal static MeshInstance3D Box(Node3D parent, Vector3 size, Material mat, Vector3 pos, Vector3? rotDeg = null)

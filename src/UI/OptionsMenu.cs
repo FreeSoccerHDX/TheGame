@@ -252,7 +252,7 @@ public partial class OptionsMenu : Control
             _volumeText[i] = value;
             box.AddChild(row);
         }
-        box.AddChild(Hint("Musik, Umgebung, Effekte und Oberfläche werden zusätzlich mit der Gesamtlautstärke verrechnet."));
+        box.AddChild(Hint("Musik, Umgebung, Effekte und Oberfläche werden zusätzlich mit der Gesamtlautstärke verrechnet. Die ruhige Musik kommt in einzelnen Stücken mit Pausen dazwischen."));
         return page;
     }
 

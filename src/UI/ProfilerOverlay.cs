@@ -43,8 +43,10 @@ public partial class ProfilerOverlay : VBoxContainer
         ["net.apply"] = "Netz: empfangen", ["net.server"] = "Netz (Server)", ["net.send"] = "Netz: senden",
         ["audio"] = "Audio", ["world"] = "Welt", ["entities"] = "Objekte", ["fields"] = "Felder", ["effects"] = "Effekte",
         ["piles"] = "Haufen", ["mines"] = "Minen", ["saplings"] = "Setzlinge", ["remotes"] = "Mitspieler",
-        ["selection"] = "Auswahl", ["overlays"] = "Bereichsanzeige", ["daynight"] = "Tag/Nacht", ["snapshot"] = "Snapshot",
-        ["profiler"] = "Profiler selbst",
+        ["selection"] = "Auswahl", ["overlays"] = "Bereichsanzeige", ["daynight"] = "Tag/Nacht", ["snapshot"] = "Weltstand für Mitspieler",
+        ["profiler"] = "Profiler selbst", ["droneview"] = "Drohnen (Ansicht)",
+        ["unitview.collect"] = "Sichtbare auswählen", ["unitview.draw"] = "Menge zeichnen", ["unitview.full"] = "volle Modelle",
+        ["unitview.control"] = "Auswahl, Befehle", ["unitview.combat"] = "Kampf, Lebensbalken",
         // 0.31: inside the hero ("Held")
         ["hero.input"] = "Eingabe, Klickziel", ["hero.work"] = "Arbeiten, Aufheben", ["hero.hover"] = "Zeiger-Ziel (Tooltip)",
         ["pick.ground"] = "Boden unter Zeiger", ["hero.pick.pile"] = "Haufen unter Zeiger", ["hero.pick.building"] = "Gebäude unter Zeiger",
@@ -68,6 +70,7 @@ public partial class ProfilerOverlay : VBoxContainer
         ["units.net"] = "Netz-Abgleich", ["units.classify"] = "Einteilung", ["food"] = "Nahrung", ["forestry"] = "Forst", ["economy"] = "Lager & Ausbau",
         ["herds"] = "Herden", ["combat"] = "Kampf", ["defense"] = "Verteidigung", ["military"] = "Militär", ["hero_down"] = "Helden besiegt",
         ["player_health"] = "Helden-Leben", ["upgrades"] = "Ausbau, Sägewerk", ["hero_skills"] = "Helden-Skills, Auren", ["other"] = "übrige Systeme", ["tick:terrain"] = "Rampen (Gelände)", ["caves"] = "Höhlen", ["factions"] = "NPC-Fraktionen", ["conquest"] = "Belagerungen (Lager, Siedlungen)", ["world_events"] = "Ereignisse", ["intelligence"] = "Arbeiter-Regeln", ["stock_history"] = "Lager-Verlauf", ["scripts"] = "Skript-Mods", ["seasons"] = "Jahreszeiten, Blitze", ["waypoints"] = "Wegpunkte", ["clearmarks"] = "Markierte Bäume und Felsen", ["boats"] = "Boote, Wasserwege", ["portals"] = "Portale", ["weapons"] = "Waffenschmiede", // 0.34: weapons
+        ["ai_villages"] = "KI-Dörfer", ["transport"] = "Träger", ["drones"] = "Drohnen", ["fishing"] = "Fischerboote", ["oremap"] = "Erzkarte", ["interest"] = "Umkreis der Mitspieler",
     };
 
     readonly Hud _hud;

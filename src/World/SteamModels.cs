@@ -42,9 +42,9 @@ public static class SteamModels
     public static void Animate(Node3D model, bool running, double delta)
     {
         if (model == null) return;
-        if (running && model.GetNodeOrNull<Node3D>(WheelName) is { } wheel) wheel.RotateX((float)delta * 3.2f);
-        if (model.GetNodeOrNull<MeshInstance3D>(FireName) is { } fire) fire.MaterialOverride = running ? FireOn : FireOff;
-        if (model.GetNodeOrNull<Node3D>(SmokeName) is not { } smoke) return;
+        if (running && model.Part<Node3D>(WheelName) is { } wheel) wheel.RotateX((float)delta * 3.2f);
+        if (model.Part<MeshInstance3D>(FireName) is { } fire) fire.MaterialOverride = running ? FireOn : FireOff;
+        if (model.Part<Node3D>(SmokeName) is not { } smoke) return;
         smoke.Visible = running;
         if (!running) return;
         foreach (var child in smoke.GetChildren())

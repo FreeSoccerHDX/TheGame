@@ -14,7 +14,7 @@ public partial class AudioManager
         if (m.Culled(parent.ToGlobal(at))) return null;
         var p = new AudioStreamPlayer3D
         {
-            Bus = BusSfx, Stream = m.Pick(set), Position = at, VolumeDb = set.Db + volumeDb, UnitSize = UnitSize, MaxDb = 0f, MaxDistance = 500f,
+            Bus = BusSfx, Stream = m.Pick(set), Position = at, VolumeDb = set.Db + volumeDb, UnitSize = UnitSize, MaxDb = 6f, MaxDistance = 500f,
             AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance, AttenuationFilterCutoffHz = 6000f, AttenuationFilterDb = -12f,
             DopplerTracking = AudioStreamPlayer3D.DopplerTrackingEnum.Disabled,
         };

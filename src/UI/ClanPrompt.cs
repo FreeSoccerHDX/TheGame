@@ -31,6 +31,9 @@ public partial class ClanPrompt : Control
     public Func<bool> CanShow { get; set; }
     /// <summary>0.42: the box waits for an answer: first person frees the mouse (Main.PopupNeedsMouse).</summary>
     public bool NeedsMouse => Visible && _panel.Visible;
+    /// <summary>0.49: players who wait to be let into the world (only for those who may; ChatBox keeps the list).</summary>
+    public Func<IReadOnlyList<JoinRequestInfo>> AtTheDoor { get; set; }
+    public void Refresh() => _dirty = true;
     /// <summary>The text of the box as shown (tests).</summary>
     public string ShownText { get; private set; } = "";
 
@@ -83,20 +86,23 @@ public partial class ClanPrompt : Control
     List<(string Key, string Text, List<(string Label, GameCommand Command)> Buttons)> Pending()
     {
         var list = new List<(string, string, List<(string, GameCommand)>)>();
+        foreach (var p in AtTheDoor?.Invoke() ?? Array.Empty<JoinRequestInfo>()) // 0.49
+            list.Add(($"door:{p.NetId}", $"{p.Name} möchte in deine Welt",
+                new List<(string, GameCommand)> { ("Hereinlassen", new ChatCommand($"/allow #{p.NetId}")), ("Abweisen", new ChatCommand($"/deny #{p.NetId}")) }));
         if (_teams == null || string.IsNullOrEmpty(LocalPlayerId)) return list;
         int mine = _teams.TeamOfPlayer(LocalPlayerId);
-        foreach (var t in _teams.Teams.Where(t => t.Id != mine && t.Invites.Contains(LocalPlayerId)))
-            list.Add(($"invite:{t.Id}", $"Einladung in den Clan „{t.Name}“",
+        foreach (var t in _teams.AllClans().Where(t => t.Id != mine && t.Invites.Contains(LocalPlayerId))) // 0.49: the host's village too
+            list.Add(($"invite:{t.Id}", $"Einladung in den Clan „{_teams.NameOf(t.Id)}“",
                 new List<(string, GameCommand)>
                 {
                     ("Annehmen", new DiplomacyCommand("join", t.Id, Travel: true)),
                     ("Annehmen, hier bleiben", new DiplomacyCommand("join", t.Id)),
                     ("Ablehnen", new DiplomacyCommand("decline-invite", t.Id)),
                 }));
-        var own = _teams.Get(mine);
+        var own = _teams.ClanOf(mine); // 0.49: the host's village too
         if (own != null && TeamRules.CanControl(_teams, LocalPlayerId, mine, mine, ClanRight.Manage))
             foreach (string q in own.Requests)
-                list.Add(($"request:{q}", $"{NameOfPlayer(q)} möchte eurem Clan beitreten",
+                list.Add(($"request:{q}", own == _teams.Home ? $"{NameOfPlayer(q)} möchte Mitglied im Dorf werden" : $"{NameOfPlayer(q)} möchte eurem Clan beitreten",
                     new List<(string, GameCommand)>
                     {
                         ("Aufnehmen", new DiplomacyCommand("accept-request", Target: q)),
@@ -121,6 +127,21 @@ public partial class ClanPrompt : Control
         _panel.Position = new Vector2(Mathf.Round((size.X - _panel.Size.X) * 0.5f), 110f);
     }
 
+    /// <summary>0.49: an invitation that would hand over the own village asks first (ClanMoveAsk49.cs).</summary>
+    void Answer(GameCommand command)
+    {
+        if (command is DiplomacyCommand { Op: "join" } join && _teams?.ClanOf(join.Team) is { } target) ClanMoveAsk.Join(this, _session, LocalPlayerId, target, join);
+        else _session?.Actions?.Send(command);
+    }
+
+    /// <summary>Tests: presses a button of the box.</summary>
+    internal bool PressForTest(string label)
+    {
+        var b = _body.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(x => !x.IsQueuedForDeletion() && x.Text == label);
+        b?.EmitSignal(BaseButton.SignalName.Pressed);
+        return b != null;
+    }
+
     void Rebuild(bool allowed)
     {
         foreach (var c in _body.GetChildren()) c.QueueFree();
@@ -136,7 +157,7 @@ public partial class ClanPrompt : Control
             {
                 var b = CraftingStyle.SmallButton(label, 0, 30, 14);
                 b.FocusMode = FocusModeEnum.None;
-                b.Pressed += () => _session?.Actions?.Send(command);
+                b.Pressed += () => Answer(command);
                 row.AddChild(b);
                 shown.Add($"[{label}]");
             }

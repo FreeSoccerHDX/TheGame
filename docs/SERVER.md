@@ -65,6 +65,9 @@ mit den Standardwerten und meldet den Fehler im Log.
 | `port` | 7777 | UDP-Port |
 | `bind` | leer (alle) | IP-Adresse, z. B. `127.0.0.1` nur lokal |
 | `maxPlayers` | 8 | Höchstzahl gleichzeitiger Spieler |
+| `access` | `open` | 0.49, wer beitreten darf: `open` jeder, `ask` Neue erst nach Bestätigung (`/zulassen`, `/abweisen` oder Knopf im Spiel), `list` nur bereits Zugelassene |
+| `allowed` | `[]` | 0.49: Spieler-Ids, die bei `ask` und `list` ohne Frage hereinkommen (Admins immer) |
+| `newPlayers` | leer | 0.49: `guests` = neue Spieler sind Gäste im gemeinsamen Dorf, `members` = Mitglieder; leer = wie bis 0.48 darf dort jeder alles |
 | `password` | leer | Passwort zum Beitreten. 0.42: Der Server fragt beim Beitreten danach (60 s, höchstens 5 Versuche, ein falsches wird neu erfragt); Spieler können es je Server speichern |
 | `admins` | `[]` | Spieler-Ids (32 Hex-Zeichen, `/players` oder Web-Verwaltung; einfacher: `/op <Name>`) – Gruppe `admin` |
 | `permissions` | Standardgruppen | 0.31: Gruppen und Rechte je Spieler (siehe „Rollen, Rechte und Befehle“) |
@@ -77,7 +80,8 @@ mit den Standardwerten und meldet den Fehler im Log.
 | `mods` | fehlt | Liste der Mod-Ids, die der Server aktiviert; fehlt = Auswahl bleibt wie sie ist |
 | `webAdmin` | siehe unten | 0.42: Web-Verwaltung: `enabled` (true), `port` (7780, 0 = aus), `bind` (`127.0.0.1`), `token` (beim ersten Start erzeugt), `password` (von Hand eingetragen, wird beim Start zu `passwordHash`), `sessionMinutes` (60) |
 
-Gesperrte Spieler stehen in `bans.json` neben `server.json` (Spieler-Id, Name, Grund, wer, wann). 0.43: `identities.json`
+Eine Sperre gilt der Kennung: Wer das Spiel neu einrichtet, bekommt eine neue. Sicher schützt nur ein Passwort oder
+`access` = `ask` bzw. `list`. Gesperrte Spieler stehen in `bans.json` neben `server.json` (Spieler-Id, Name, Grund, wer, wann). 0.43: `identities.json`
 daneben bindet jede Spieler-Id an den geheimen Schlüssel ihres Spielers (nur Hashes, siehe MULTIPLAYER.md
 „Spieler-Identität“) – nicht löschen: ohne sie gehört jede Id wieder dem ersten Schlüssel, der sie nennt.
 `/op`, `/deop`, `/grant` und `/revoke` schreiben `admins` bzw. `permissions` in `server.json` zurück.
@@ -146,6 +150,10 @@ sie gelten nur für die Empfänger und 10 Minuten.
 | `/revoke <Spieler> <Recht\|@Gruppe>` | `game.command.permissions` (admin) | eigens gegebenes Recht oder Gruppe nehmen |
 | `/kick <Name\|#Id> [Grund]` | `game.command.kick` (moderator) | wirft hinaus; der Spieler sieht den Grund |
 | `/ban <Name\|#Id\|Spieler-Id> [Grund]` | `game.command.ban` (admin) | sperrt (auch offline per Spieler-Id); Wiederbeitritt wird abgelehnt |
+| `/ban <Name\|#Id> --ip [Grund]` | `game.command.ban` (admin) | 0.49: sperrt zusätzlich seine Internetadresse für 24 Stunden |
+| `/zulassen <Name\|#Id>`, `/abweisen <Name\|#Id>` (`/allow`, `/deny`) | `game.command.kick` (moderator) | 0.49: lässt einen wartenden Spieler herein oder weist ihn ab; ändert auch die Liste `allowed` |
+| `/zuordnen <Name> [früherer Name]` (`/identity`) | `game.command.permissions` (admin) | 0.49: gibt einem Spieler seinen früheren Helden zurück (anderer Rechner, verlorener Schlüssel) |
+| `/w <Name> <Text>` | `game.command.help` (alle) | 0.49: flüstert einem Spieler |
 | `/unban <Name\|Spieler-Id>` | `game.command.unban` (admin) | hebt die Sperre auf |
 | `/save` | `game.command.save` (admin) | speichert die Welt sofort |
 | `/backup` | `game.command.backup` (admin) | legt eine Sicherung an (Art „manuell“) |
@@ -271,11 +279,11 @@ braucht nur glibc ab 2.28 (Ubuntu 20.04 und neuer, Debian 10 und neuer). Seit 0.
 
 ```sh
 sudo apt install curl unzip python3         # python3 (oder jq) liest die Antwort von GitHub
-sudo useradd -m -s /bin/bash sandbox        # eigener Benutzer für den Server (empfohlen)
-sudo -u sandbox mkdir -p /home/gnomeworks/server && cd /home/sandbox/server
-sudo -u sandbox wget https://github.com/FreeSoccerHDX/TheGame/releases/latest/download/start-server.sh
-sudo -u sandbox chmod +x start-server.sh
-sudo -u sandbox ./start-server.sh --world=Server --port=7777
+sudo useradd -m -s /bin/bash gnomeworks        # eigener Benutzer für den Server (empfohlen)
+sudo -u gnomeworks mkdir -p /home/gnomeworks/server && cd /home/gnomeworks/server
+sudo -u gnomeworks wget https://github.com/FreeSoccerHDX/TheGame/releases/latest/download/start-server.sh
+sudo -u gnomeworks chmod +x start-server.sh
+sudo -u gnomeworks ./start-server.sh --world=Server --port=7777
 ```
 
 * `start-server.sh` lädt beim ersten Start `Gnomeworks-<Version>-linux.zip` der neuesten Version (curl oder
@@ -290,7 +298,7 @@ sudo -u sandbox ./start-server.sh --world=Server --port=7777
   `data_Gnomeworks_linuxbsd_x86_64/`) und `start-server.sh` wieder starten – oder das neue Zip darüber entpacken.
   Welt, `server.json`, Sicherungen und Logs liegen im Ordner `Server` neben dem Skript und bleiben (0.42).
 * Konsole: Befehle über die Standardeingabe (`players`, `say Hallo`, `stop`). Im Hintergrund mit Konsole:
-  `tmux new -s sandbox ./start-server.sh`, später `tmux attach -t sandbox`. **Strg+C** speichert und beendet,
+  `tmux new -s gnomeworks ./start-server.sh`, später `tmux attach -t gnomeworks`. **Strg+C** speichert und beendet,
   ebenso SIGTERM und SIGHUP (0.42).
 * Pfade unterscheiden Groß- und Kleinschreibung: Mod-Ids und Dateinamen in `data/` müssen genau passen.
 * Ohne Bildschirm und Grafikkarte: `--headless` braucht weder X11 noch Wayland noch Vulkan.

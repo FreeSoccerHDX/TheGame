@@ -32,7 +32,8 @@ public partial class Main
         {
             // 1. Chat: commands as the single-player admin.
             SaveNow(quiet: true);
-            int before = WorldBackups.List(folder, false).Count;
+            int Manual() => WorldBackups.List(folder, false).Count(b => b.Reason == WorldBackups.Manual); // 0.49: a save may add a rolling copy
+            int before = Manual();
             _chat.Open();
             await Wait(0.2);
             _chat.Send("/backup");
@@ -42,7 +43,7 @@ public partial class Main
             await Wait(0.4);
             await WaitFor(() => _chat.LineTexts.Any(l => l.Contains("Sicherung angelegt") || l.Contains("Sicherung fehlgeschlagen")), 20); // 0.20: zipped in the background
             var lines = _chat.LineTexts.ToList();
-            bool backedUp = WorldBackups.List(folder, false).Count == before + 1 && lines.Any(l => l.StartsWith("System:") && l.Contains("Sicherung angelegt"));
+            bool backedUp = Manual() == before + 1 && lines.Any(l => l.StartsWith("System:") && l.Contains("Sicherung angelegt"));
             bool timeSet = Math.Abs((_session.Clock?.HourOfDay ?? 0) - 12.5) < 0.05;
             bool chatLine = lines.Any(l => l.StartsWith("Player:") && l.EndsWith("Hallo Welt"));
             bool kickRefused = lines.Any(l => l.StartsWith("Error:"));
@@ -249,10 +250,15 @@ public partial class Main
         int before = _chat.LineTexts.Count();
         _chat.Send("/hilfe");
         await WaitFor(() => _chat.LineTexts.Skip(before).Any(l => l.Contains(" von ")), 10);
+        if (role != "user") // 0.49: with /allow, /deny and /w the kick is on the second page
+        {
+            _chat.Send("/hilfe 2");
+            await WaitFor(() => _chat.LineTexts.Skip(before).Any(l => l.Contains("/kick")), 10);
+        }
         var help = _chat.LineTexts.Skip(before).ToList();
         bool helpKick = help.Any(l => l.Contains("/kick"));
         bool ok = role == "user"
-            ? !_chat.CanUse("kick") && k.Count == 0 && all.Count == 4 && all.Contains("/help") && all.Contains("/waypoint") /* 0.32: /wegpunkt is public */ && !helpKick && help.Count >= 3
+            ? !_chat.CanUse("kick") && k.Count == 0 && all.Count == 5 && all.Contains("/w") && all.Contains("/help") && all.Contains("/waypoint") /* 0.32: /wegpunkt is public */ && !helpKick && help.Count >= 3
             : _chat.CanUse("kick") && k.SequenceEqual(new[] { "/kick " }) && all.Count >= 15 && names.Contains("Udo") && helpKick;
         GD.Print($"[mp] admin-commands: {role} {_chat.Commands.Count} commands [{string.Join(",", all.Take(6))}…], groups [{string.Join(",", _chat.Groups)}], '/k' -> [{string.Join(",", k)}], '/kick U' -> [{string.Join(",", names)}], /hilfe lists /kick {helpKick} ({help.Count} lines) ok={ok}");
     }

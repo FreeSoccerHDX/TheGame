@@ -18,7 +18,7 @@ public static class TeamLook
     /// <summary>Palette index of a team's colour.</summary>
     public static int PaletteIndex(int team, TeamStore store = null)
     {
-        var t = (store ?? Store)?.Get(team);
+        var t = (store ?? Store)?.ClanOf(team);
         if (t != null && t.Color >= 0) return t.Color % NetConst.ColorCount;
         return Math.Max(0, (team <= 0 ? VillageRules.DefaultTeam : team) - 1);
     }

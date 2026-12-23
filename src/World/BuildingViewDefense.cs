@@ -267,7 +267,7 @@ public partial class BuildingView
         AddChild(node);
         var flat = new Vector2(to.X - from.X, to.Z - from.Z).Length();
         _arrows.Add(new Arrow { Node = node, From = from, To = to, Duration = (float)ProjectileRules.FlightSeconds(flat, from.Y - to.Y) }); // 0.36: same flight as the authority
-        AudioManager.PlayAt(Sfx.ArrowShot, from, -4f);
+        AudioManager.PlayAt(Sfx.ArrowShot, from);
     }
 
     void AnimateArrows(float dt)
@@ -291,7 +291,7 @@ public partial class BuildingView
             if ((ahead - pos).LengthSquared() > 1e-6f && Mathf.Abs((ahead - pos).Normalized().Y) < 0.999f) a.Node.LookAt(ahead + (ahead - pos) * 10f, Vector3.Up); // 0.33: no LookAt straight down (colinear warning)
             if (t >= 1f)
             {
-                AudioManager.PlayAt(Sfx.ArrowHit, a.To, -5f);
+                AudioManager.PlayAt(Sfx.ArrowHit, a.To);
                 a.Node.QueueFree();
                 _arrows.RemoveAt(i);
             }

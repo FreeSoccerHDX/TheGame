@@ -112,6 +112,7 @@ public static class MenuBrowser
         titleLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
         top.AddChild(titleLabel);
         var n = UiTheme.Label(note, 14, UiTheme.TextDim);
+        n.Name = "NoteLabel";
         n.MouseFilter = Control.MouseFilterEnum.Ignore;
         n.VerticalAlignment = VerticalAlignment.Center;
         top.AddChild(n);
