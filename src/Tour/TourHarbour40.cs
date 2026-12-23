@@ -69,7 +69,7 @@ public partial class Main
             rig.SetFreeMode(false);
             _authority.ClearEnemies();
             if (TechRules.AgeIndex(tech) < TechDatabase.AgeIndex("age.village")) tech.Age = "age.village";
-            foreach (var item in new[] { "item.wood", "item.planks", "item.stone", "item.wool", "item.iron_ingot" }) _authority.VillageDeposit(team, item, 190);
+            foreach (var item in new[] { "item.wood", "item.planks", "item.stone", "item.wool", "item.cloth", "item.iron_ingot" }) _authority.VillageDeposit(team, item, 190);
             _authority.VillageDeposit(team, VillageRules.Food, 60);
             var def = BuildingDatabase.Get(HarbourRules.Harbour);
             if (ShoreCell(def, ShoreNeeds.Harbour, p.WorldX, p.WorldZ) is not { } shore)

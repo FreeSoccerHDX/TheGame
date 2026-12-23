@@ -127,7 +127,7 @@ public partial class Main
             // 2) The needs: everything but electricity, then a net.
             var house = houses[0];
             var def = BuildingDatabase.Get(house.Def);
-            foreach (var item in new[] { "item.stone_brick", "item.planks", "item.steel", "item.gear", "item.coil" }) _authority.VillageDeposit(team, item, 100);
+            foreach (var item in new[] { "item.stone_brick", "item.planks", "item.steel", "item.gear", "item.coil", "item.cloth" }) _authority.VillageDeposit(team, item, 100);
             foreach (var item in VillageRules.FoodItems().Take(4)) _authority.VillageDeposit(team, item, 5);
             Put(VillageRules.Well, gx - 4, gz + 4);
             Age("age.steam");
@@ -248,7 +248,7 @@ public partial class Main
                 a.SetJobPriorities(team, JobRules.OffPriorities);
                 a.Tech.Team(team).Age = "age.steam";
                 a.Tech.Raise(team);
-                foreach (var item in new[] { "item.stone_brick", "item.planks", "item.steel", "item.gear", "item.coil" }) a.VillageDeposit(team, item, 100);
+                foreach (var item in new[] { "item.stone_brick", "item.planks", "item.steel", "item.gear", "item.coil", "item.cloth" }) a.VillageDeposit(team, item, 100);
                 foreach (var item in VillageRules.FoodItems().Take(3)) a.VillageDeposit(team, item, 5);
                 var house = SpawnNow45(HousingRules.Tenement, _world.Player.WorldX + 10, _world.Player.WorldZ, null);
                 var f = house.GetFootprint();

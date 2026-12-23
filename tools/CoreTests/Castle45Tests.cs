@@ -143,9 +143,9 @@ public static class Castle45Tests
     static void Smith()
     {
         LoadData();
-        var none = new TechTeamData();
+        var none = new TechTeamData { Age = "age.craft" }; // 0.49: swords from the Handwerk on
         Assert.Equal("item.sword,item.spear,item.bow", string.Join(",", WeaponRules.Products.Where(p => WeaponRules.Unlocked(p, none)).Select(p => p.Item)), "without research: as before");
-        var both = new TechTeamData { Researched = { MilitaryRules.TechCrossbow, MilitaryRules.TechKnight } };
+        var both = new TechTeamData { Age = "age.craft", Researched = { MilitaryRules.TechCrossbow, MilitaryRules.TechKnight } };
         Assert.Equal(5, WeaponRules.Products.Count(p => WeaponRules.Unlocked(p, both)), "with both: five products");
         foreach (var d in new[] { none, both })
         {

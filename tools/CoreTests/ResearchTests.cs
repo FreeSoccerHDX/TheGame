@@ -111,7 +111,7 @@ public static class ResearchTests
         }
         foreach (var a in TechDatabase.Ages.Where(a => a.Index <= 2))
             Assert.True(a.Cost.All(c => c.Item != "item.planks"), $"{a.Id}: costs raw wood, not planks (before Handwerk)");
-        Assert.Near(300, TechDatabase.GetAge("age.village").Seconds, 1e-6, "Dorf: 5 min");
+        Assert.Near(150, TechDatabase.GetAge("age.village").Seconds, 1e-6, "Dorf: 2:30 (0.49, 5 min before)");
         Assert.Near(300, TechDatabase.GetAge("age.craft").Seconds, 1e-6, "Handwerk: 5 min");
         Assert.Near(600, TechDatabase.GetAge("age.mechanics").Seconds, 1e-6, "Mechanik: 10 min");
         Assert.True(TechDatabase.Ages.Skip(1).All(a => a.Effects.Count > 0), "every age advance has a milestone bonus");

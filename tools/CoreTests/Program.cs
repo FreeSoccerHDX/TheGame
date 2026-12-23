@@ -140,6 +140,7 @@ public static class Program
         RuinTests.Register(Add); // destroyed buildings
         RaidTests.Register(Add); // threat budget and raids
         Combat43Tests.Register(Add); // 0.43 combat fixes
+        Balance49Tests.Register(Add); // 0.49 economy and balance
         Combat49Tests.Register(Add); // 0.49 raids, targets, dodge roll, fair defeat
         Troops44Tests.Register(Add); // 0.44 (agent B): troops from data/troops.json, attack order on foreign heroes
         Ages44Tests.Register(Add); // 0.44 (agent A): values per age from ages.json, threat line of the town centre

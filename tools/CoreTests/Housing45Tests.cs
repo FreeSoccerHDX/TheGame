@@ -110,6 +110,7 @@ public static class Housing45Tests
         a.Village.Add(Team, "item.wood", 500);
         a.Village.Add(Team, "item.planks", 500);
         a.Village.Add(Team, "item.stone", 500);
+        a.Village.Add(Team, "item.cloth", 10); // 0.49: curtains and beds of the Großes Haus
         bool Upgrade()
         {
             if (!a.StartUpgrade(Me, b.Id)) return false;

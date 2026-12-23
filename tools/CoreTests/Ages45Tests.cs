@@ -74,8 +74,9 @@ public static class Ages45Tests
                 more = false;
                 foreach (var p in built.Keys.SelectMany(SmeltRules.AllOf).Where(p => Power(BuildingDatabase.Get(p.Building)) && p.Inputs.All(i => items.Contains(i.Item)) && (!FactoryRules.Is(p.Building) || FactoryRules.Lock(p.Output, TechRules.AgeIndex(team)) == null)))
                     more |= items.Add(p.Output); // 0.46: workshops (gears, steel, coils)
-                foreach (var p in built.Keys.SelectMany(WeaponRules.ProductsOf).Where(p => (p.Tech == null || team.Has(p.Tech)) && p.Inputs.All(i => items.Contains(i.Item))))
+                foreach (var p in built.Keys.SelectMany(WeaponRules.ProductsOf).Where(p => WeaponRules.Unlocked(p, team) && p.Inputs.All(i => items.Contains(i.Item))))
                     more |= items.Add(p.Item); // the Waffenschmiede and the Werkzeugmacher
+                if (built.ContainsKey(HerdRules.Pasture)) more |= items.Add(HerdRules.Wool); // 0.49: cloth for big houses
                 if (built.ContainsKey(MineRules.Mine)) more |= items.Add(IronRules.Ore) | items.Add(VeinRules.Coal);
                 foreach (var r in RecipeDatabase.All.Where(r => (r.Handcraft || Station(r.Station)) && TechRules.RecipeLock(r.Id, team) == null && r.Inputs.All(i => items.Contains(i.Item))))
                     foreach (var o in r.Outputs) more |= items.Add(o.Item);

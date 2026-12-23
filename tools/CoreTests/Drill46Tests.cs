@@ -173,22 +173,22 @@ public static class Drill46Tests
         Run(a, 30);
         Assert.True(b.Drilling && b.Food?.Working != true, "drills, draws no power before the Dampfzeit");
         double factor = a.GatherFactor(Team, ResourceKind.Rock);
-        double got = CountOut(a, 1200) / 20.0, want = 2 * 1.2 * factor;
+        double got = CountOut(a, 1200) / 20.0, want = 2 * 2.4 * factor;
         Assert.True(Math.Abs(got - want) < want * 0.1, $"two workers {got:0.00} a minute, expected {want:0.00}");
         Assert.Equal(IronRules.Ore, string.Join(",", items), "only iron ore");
         Assert.Equal(1.0, Math.Round(a.DrillSpeed(b, Def), 6), "basic speed");
         Research(a, "age.steam", "tech.drill_rods", "tech.steam_drill");
-        Assert.Equal(1.7, Math.Round(a.DrillSpeed(b, Def), 6), "+30 % +40 %");
+        Assert.Equal(1.2, Math.Round(a.DrillSpeed(b, Def), 6), "+10 % +10 % (0.49: the base is doubled instead)");
         Run(a, 3);
         Assert.True(b.Food?.Working == true, "asks for power in the Dampfzeit");
         a.Buildings.Add(new Building { Def = "building.power_pole", X = 6, Z = 1, Team = Team });
         a.Buildings.Add(new Building { Def = "building.water_wheel", X = 8, Z = 0, Team = Team });
         Run(a, 5);
-        Assert.Equal(3.4, Math.Round(a.DrillSpeed(b, Def), 6), "electricity doubles it");
+        Assert.Equal(2.4, Math.Round(a.DrillSpeed(b, Def), 6), "electricity doubles it");
         a.Tech.Team(Team).Age = "age.mechanics";
         a.Tech.Raise(Team);
         Run(a, 3);
-        Assert.True(Math.Abs(a.DrillSpeed(b, Def) - 1.7) < 1e-6 && b.Food.Working == false, "before the Dampfzeit it neither helps nor is drawn");
+        Assert.True(Math.Abs(a.DrillSpeed(b, Def) - 1.2) < 1e-6 && b.Food.Working == false, "before the Dampfzeit it neither helps nor is drawn");
         var mine = BuildingDatabase.Get(MineRules.Mine);
         Assert.Equal(1.0, a.DrillSpeed(new Building { Def = MineRules.Mine, Team = Team }, mine), "a mine is not touched");
         foreach (var u in a.Units.All.ToList()) a.Units.Remove(u.Id);
@@ -309,7 +309,7 @@ public static class Drill46Tests
         Assert.True(ore > 1500 && hours / 4 > 50, $"{ore} ore an hour, {hours:0} hours");
         // The drill beside it, level 3 with all research, stays an addition.
         b.Def = DrillRules.Drill;
-        double drill = 4 * 1.2 * 60 * a.GatherFactor(Team, ResourceKind.Rock) * a.DrillSpeed(b, Def);
+        double drill = 4 * 2.4 * 60 * a.GatherFactor(Team, ResourceKind.Rock) * a.DrillSpeed(b, Def);
         Console.WriteLine($"       drill at full upgrade, all research: {drill:0} iron ore an hour, with electricity {drill * 2:0}");
         Assert.True(drill * 2 < ore, "never faster than the mine");
     }

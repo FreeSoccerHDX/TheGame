@@ -7,7 +7,7 @@ using Gnomeworks.Net;
 
 namespace Gnomeworks.CoreTests;
 
-/// <summary>0.32 (agent B): fuel generators – 10 kW, upgrades, fuel lit at once (no take-out exploit), on/off switch, save.</summary>
+/// <summary>0.32 (agent B): fuel generators – 16 kW (0.49), upgrades, fuel lit at once (no take-out exploit), on/off switch, save.</summary>
 public static class GeneratorTests
 {
     const int Me = NetConst.HostNetId;
@@ -15,7 +15,7 @@ public static class GeneratorTests
 
     public static void Register(Action<string, Action> add)
     {
-        add("generator: Holzgenerator 10 kW, upgrades 15 / 20 kW with ×1.5 / ×2 burn time, upgrade texts", Balance);
+        add("generator: Holzgenerator 16 kW, upgrades 24 / 32 kW with ×1.5 / ×2 burn time, upgrade texts", Balance);
         add("generator: put-in fuel is lit at once; taking the rest out keeps the burning item and its power (no exploit)", NoTakeBackExploit);
         add("generator: the burning item runs down only while power is drawn, then the next item is lit", BurnsDown);
         add("generator: Deaktiviert keeps fuel and the burning item, delivers and burns nothing; Aktiviert again; other teams refused", OnOff);
@@ -75,7 +75,7 @@ public static class GeneratorTests
     {
         Setup();
         var def = BuildingDatabase.Get(Gen);
-        Assert.Equal(10f, def.PowerOutput, "plain Holzgenerator gives 10 kW (was 30)");
+        Assert.Equal(16f, def.PowerOutput, "plain Holzgenerator gives 16 kW (10 before 0.49)");
         Assert.True(UpgradeRules.CanUpgrade(def) && GeneratorRules.UpgradesEfficiency(def), "the Holzgenerator can be upgraded");
         // 0.33: the steam engine's upgrades raise output and burn time too (one stoker at every level).
         var steam = BuildingDatabase.Get(PowerRules.SteamEngine);
@@ -95,7 +95,7 @@ public static class GeneratorTests
         Assert.True(steamText.Contains("Leistung 50 → 70 kW") && !steamText.Contains("Arbeiter"), "steam upgrade text: " + steamText);
         Assert.True(GeneratorRules.IsFuelGenerator(BuildingDatabase.Get(PowerRules.SteamEngine)), "but it is a fuel generator (switch, bar)");
         var b = new Building { Def = Gen };
-        float[] kw = { 10, 15, 20 };
+        float[] kw = { 16, 24, 32 };
         double[] wood = { 60, 90, 120 };
         for (int tier = 0; tier < 3; tier++)
         {
@@ -104,19 +104,19 @@ public static class GeneratorTests
             Assert.Near(wood[tier], PowerRules.FuelSecondsOf(b, def, "item.wood"), 1e-6, $"level {tier + 1} wood seconds");
         }
         b.Tier = 0;
-        Assert.True(UpgradeRules.EffectText(b, def).Contains("Leistung 10 → 15 kW") && !UpgradeRules.EffectText(b, def).Contains("Arbeiter"), "upgrade text: " + UpgradeRules.EffectText(b, def));
-        // energy per log grows with the level: 600 → 1350 → 2400 kJ
-        Assert.True(10 * 60 < 15 * 90 && 15 * 90 < 20 * 120, "more power per log");
+        Assert.True(UpgradeRules.EffectText(b, def).Contains("Leistung 16 → 24 kW") && !UpgradeRules.EffectText(b, def).Contains("Arbeiter"), "upgrade text: " + UpgradeRules.EffectText(b, def));
+        // energy per log grows with the level: 960 → 2160 → 3840 kJ
+        Assert.True(16 * 60 < 24 * 90 && 24 * 90 < 32 * 120, "more power per log");
         // a real upgrade raises the network supply
         var (a, _, _) = Setup();
         var (g, lamp) = Grid(a);
         a.InsertInto(g, "item.wood", 2);
         a.RecomputePower();
-        Assert.Near(10, a.PowerNetwork(lamp).Supply, 1e-4, "network 10 kW");
+        Assert.Near(16, a.PowerNetwork(lamp).Supply, 1e-4, "network 16 kW");
         g.Tier = 2;
         a.RecomputePower();
-        Assert.Near(20, a.PowerNetwork(lamp).Supply, 1e-4, "level 3: 20 kW");
-        Assert.Near(20, PowerInfo.Of(lamp, a.Buildings.All)?.Supply ?? -1, 1e-4, "client info uses the level too");
+        Assert.Near(32, a.PowerNetwork(lamp).Supply, 1e-4, "level 3: 32 kW");
+        Assert.Near(32, PowerInfo.Of(lamp, a.Buildings.All)?.Supply ?? -1, 1e-4, "client info uses the level too");
     }
 
     static void NoTakeBackExploit()
@@ -188,7 +188,7 @@ public static class GeneratorTests
         var (g, lamp) = Grid(a);
         a.InsertInto(g, "item.planks", 3);
         Run(a, 5);
-        Assert.Near(25, g.BurnLeft, 0.3, "5 s of a plank burnt");
+        Assert.Near(5, g.BurnLeft, 0.3, "5 s of a plank (10 s since 0.49) burnt");
         Assert.Near(1, a.PowerSatisfaction(lamp), 1e-6, "on");
         bool? switched = null;
         a.GeneratorSwitched += (b, on) => switched = on;
@@ -198,7 +198,7 @@ public static class GeneratorTests
         Run(a, 60);
         Assert.Near(0, a.PowerSatisfaction(lamp), 1e-6, "off: no power");
         Assert.Near(0, g.Power, 1e-6, "off: shows idle");
-        Assert.Near(25, g.BurnLeft, 0.3, "off: the burning plank waits");
+        Assert.Near(5, g.BurnLeft, 0.3, "off: the burning plank waits");
         Assert.Equal(2, GameAuthority.StoredCount(g, "item.planks"), "off: fuel kept");
         a.InsertInto(g, "item.sticks", 1);
         Assert.Equal("item.planks", g.BurnItem, "off: nothing new is lit");
