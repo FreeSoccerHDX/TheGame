@@ -39,8 +39,8 @@ public static class ReleaseAssets
     /// </summary>
     public static string DotnetFolder(string platform) => $"data_Gnomeworks_{(platform == Linux ? "linuxbsd" : platform)}_x86_64";
 
-    public static string BuildInfoText(string version, string platform) =>
-        $"# Gnomeworks player build (read by the in-game updater)\nname=Gnomeworks\nversion={version}\nplatform={platform}\n";
+    public static string BuildInfoText(string version, string platform, int worldFormat) =>
+        $"# Gnomeworks player build (read by the in-game updater)\nname=Gnomeworks\nversion={version}\nplatform={platform}\nworldformat={worldFormat}\n";
 
     /// <summary>Version and platform from the text of build_info.txt; null parts if missing.</summary>
     public static (string Version, string Platform) ParseBuildInfo(string text)
@@ -57,6 +57,17 @@ public static class ReleaseAssets
             else if (key.Equals("platform", StringComparison.OrdinalIgnoreCase)) platform = value.ToLowerInvariant();
         }
         return (string.IsNullOrEmpty(version) ? null : version, string.IsNullOrEmpty(platform) ? null : platform);
+    }
+
+    /// <summary>0.49: the world format of the build ("worldformat=3"), null for builds before 0.49.</summary>
+    public static int? ParseWorldFormat(string text)
+    {
+        foreach (var raw in (text ?? "").Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.StartsWith("worldformat=", StringComparison.OrdinalIgnoreCase) && int.TryParse(line["worldformat=".Length..].Trim(), out int n)) return n;
+        }
+        return null;
     }
 
     /// <summary>

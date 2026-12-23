@@ -2,12 +2,12 @@
 {
   "recipes": [
     {
-      "id": "recipe.stone_slab",
+      "id": "recipe.ornate_slab",
       "inputs": [
         { "item": "item.stone", "count": 2 },
       ],
       "outputs": [
-        { "item": "item.stone_slab", "count": 1 },
+        { "item": "item.ornate_slab", "count": 1 },
       ],
       "duration": 1.0,
       "handcraft": true,

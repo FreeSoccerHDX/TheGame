@@ -46,7 +46,7 @@ public static class Ui40Tests
         Assert.Equal("Gnomeworks-1.2.3-linux.zip", ReleaseAssets.BuildZip("1.2.3", ReleaseAssets.Linux), "linux zip");
         Assert.Equal("Gnomeworks.exe", ReleaseAssets.Binary(ReleaseAssets.Windows), "windows exe");
         Assert.Equal("Gnomeworks.x86_64", ReleaseAssets.Binary(ReleaseAssets.Linux), "linux binary");
-        Assert.True(ReleaseAssets.BuildInfoText("1.2.3", "linux").Contains("\nname=Gnomeworks\n"), "build_info.txt");
+        Assert.True(ReleaseAssets.BuildInfoText("1.2.3", "linux", 3).Contains("\nname=Gnomeworks\n"), "build_info.txt");
         string updater = File.ReadAllText(Path.Combine(Root, "src", "Core", "Updater.cs"));
         Assert.True(updater.Contains("FreeSoccerHDX/TheGame") && updater.Contains("Gnomeworks"), "repo of the updates, name in the texts");
         foreach (var f in new[] { "tools/build_release.ps1", "tools/make_release.ps1" })

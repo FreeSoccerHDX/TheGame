@@ -1,6 +1,6 @@
 #!/bin/sh
-# Entfernt Gnomeworks (Linux): Programmdateien, Menueeintrag, Symbol, Befehl. Welten, Einstellungen und eigene
-# Dateien im Spielordner bleiben.
+# Entfernt Gnomeworks (Linux): Programmdateien, Menueeintrag, Symbol, Befehl und Reste des Updaters. Eigene Dateien im
+# Spielordner bleiben. Welten und Einstellungen: im Terminal wird gefragt, sonst bleiben sie.
 DIR=$(cd "$(dirname "$0")" && pwd) || exit 1
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 fail() { printf 'Fehler: %s\n' "$*" >&2; exit 1; }
@@ -24,6 +24,20 @@ rm -rf ./data_Gnomeworks_linuxbsd_x86_64
 rm -f release_manifest.txt uninstall.sh
 find . -depth -type d ! -name . -exec rmdir {} \; 2>/dev/null
 cd / && rmdir "$DIR" 2>/dev/null
-echo "Gnomeworks ist entfernt. Welten und Einstellungen liegen weiter in $DATA/Gnomeworks."
+echo "Gnomeworks ist entfernt."
+WORLDS="$DATA/Gnomeworks"
+rm -rf -- "$WORLDS/update"
+if [ -d "$WORLDS" ]; then
+    answer=''
+    if [ -t 0 ]; then
+        echo "Sollen auch deine Welten, Einstellungen, Mods und Sicherungen geloescht werden? Das laesst sich nicht rueckgaengig machen."
+        printf 'Zum Loeschen "ja" eintippen, sonst bleibt alles in %s: ' "$WORLDS"
+        read -r answer
+    fi
+    case "$answer" in
+        ja|Ja|JA) rm -rf -- "$WORLDS" && echo "Welten und Einstellungen sind geloescht." ;;
+        *) echo "Welten und Einstellungen liegen weiter in $WORLDS." ;;
+    esac
+fi
 [ ! -d "$DIR" ] || echo "Eigene Dateien liegen noch in $DIR."
 exit 0

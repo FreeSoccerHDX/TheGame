@@ -43,20 +43,13 @@ public static partial class CrashLog
         try
         {
             using var me = Process.GetCurrentProcess();
-            _info = new SessionInfo
-            {
-                Session = Guid.NewGuid().ToString("N")[..12],
-                Pid = me.Id,
-                ProcessStartUtc = me.StartTime.ToUniversalTime(),
-                StartedUtc = DateTime.UtcNow,
-                BeatUtc = DateTime.UtcNow,
-                Exe = System.Environment.ProcessPath ?? "",
-                Version = SaveSystem.GameVersion(),
-                Os = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) ? $"Windows 11 ({OS.GetVersion()})" : $"{OS.GetDistributionName()} {OS.GetVersion()}", // Windows 11 calls itself 10.0
-                Gpu = $"{RenderingServer.GetVideoAdapterName()} ({RenderingServer.GetCurrentRenderingMethod()}, {RenderingServer.GetVideoAdapterApiVersion()})",
-                Display = DisplayServer.GetName(),
-                Scene = "Start",
-            };
+            _info = SystemInfo();
+            _info.Session = Guid.NewGuid().ToString("N")[..12];
+            _info.Pid = me.Id;
+            _info.ProcessStartUtc = me.StartTime.ToUniversalTime();
+            _info.StartedUtc = _info.BeatUtc = DateTime.UtcNow;
+            _info.Exe = System.Environment.ProcessPath ?? "";
+            _info.Scene = "Start";
             _marker = SessionMarker.Create(Folder, _info);
         }
         catch (Exception e)
@@ -70,6 +63,32 @@ public static partial class CrashLog
         TaskScheduler.UnobservedTaskException += OnTaskException;
         OS.AddLogger(_catcher = new Catcher());
     }
+
+    /// <summary>Game version, system and graphics.</summary>
+    static SessionInfo SystemInfo() => new()
+    {
+        Version = SaveSystem.GameVersion(),
+        Os = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) ? $"Windows 11 ({OS.GetVersion()})" : $"{OS.GetDistributionName()} {OS.GetVersion()}", // Windows 11 calls itself 10.0
+        Gpu = $"{RenderingServer.GetVideoAdapterName()} ({RenderingServer.GetCurrentRenderingMethod()}, {RenderingServer.GetVideoAdapterApiVersion()})",
+        Display = DisplayServer.GetName(),
+    };
+
+    /// <summary>0.49 "Fehler melden": the text about the running game (BugReport.Text); <paramref name="fill"/> adds the place.</summary>
+    public static string ProblemText(Action<SessionInfo> fill, string world)
+    {
+        lock (Gate)
+        {
+            var s = _info ?? SystemInfo(); // no marker in scripted runs
+            fill(s);
+            string folder = LogFolder();
+            string log = !Directory.Exists(folder) ? null : _info != null ? FindLog(folder, _info.Session)
+                : new DirectoryInfo(folder).GetFiles("*.log").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;
+            return BugReport.Text(s, world, log == null ? null : CrashRules.ReadTail(log), DateTime.Now, Home);
+        }
+    }
+
+    /// <summary>0.49: a text for the public issue page, without the user folder, addresses and ids.</summary>
+    public static string ForPublic(string text) => BugReport.Scrub(text, Home);
 
     /// <summary>Every normal way out (quit, updater, window closed). Later calls do nothing.</summary>
     public static void End()

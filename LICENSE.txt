@@ -1,0 +1,21 @@
+Gnomeworks – Nutzungsbedingungen
+
+Copyright © 2026 FreeSoccerHDX (https://github.com/FreeSoccerHDX/TheGame)
+
+Erlaubt ist ohne Bezahlung und ohne Rückfrage:
+
+- Gnomeworks herunterladen, installieren und spielen, allein und mit anderen.
+- Einen Server für Gnomeworks betreiben, auch öffentlich.
+- Bilder, Videos und Übertragungen des Spiels machen und veröffentlichen, auch mit Werbeeinnahmen.
+- Mods für Gnomeworks machen und weitergeben. Dafür darfst du den Quellcode und die Daten dieses Repositorys
+  lesen, auf deinem Rechner ändern und Teile davon in deine Mod übernehmen, soweit die Mod sie braucht.
+  Eine Mod darf nicht das ganze Spiel enthalten. Deine eigenen Teile einer Mod gehören dir.
+
+Alle übrigen Rechte bleiben beim Eigentümer des Repositorys (GitHub: FreeSoccerHDX). Ohne seine Zustimmung ist
+insbesondere nicht erlaubt, das Spiel oder veränderte Fassungen davon weiterzugeben, zu verkaufen oder als eigenes
+Werk auszugeben. Verweise bitte auf die Download-Seite: https://github.com/FreeSoccerHDX/TheGame/releases
+
+Für fremde Software im Spiel gelten deren eigene Lizenzen, siehe THIRD_PARTY.txt.
+
+Das Spiel wird so bereitgestellt, wie es ist, ohne Zusage, dass es fehlerfrei läuft oder zu einem bestimmten Zweck
+passt. Für Schäden wird nur gehaftet, soweit das Gesetz es zwingend vorschreibt.

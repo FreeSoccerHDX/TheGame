@@ -14,13 +14,6 @@ namespace Gnomeworks;
 // Worker units (0.11, stage 31): loading, the single-player tour step and the multiplayer step.
 public partial class Main
 {
-    static void LoadUnits(SaveInfo save, WorldSession session)
-    {
-        session.Units.Load(SaveSystem.EntitiesFolder(save));
-        if (session.Units.LastError != null) GD.PushWarning($"[save] {session.Units.LastError}");
-        GD.Print($"[save] units: {session.Units.Count}");
-    }
-
     /// <summary>
     /// Single-player tour step (--shots), after TourPath: spawns three workers next to the hero in a
     /// forest (GameAuthority.SpawnWorker), takes the close-up "workers", selects them with a real

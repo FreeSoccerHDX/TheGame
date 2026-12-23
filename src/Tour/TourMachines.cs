@@ -13,15 +13,6 @@ namespace Gnomeworks;
 // Machines (roadmap stage 23): opening the machine window and the single-player tour step.
 public partial class Main
 {
-    /// <summary>Opens the inventory and the machine window of a machine building (Main.OpenBuildingWindow).</summary>
-    void OpenMachine(long buildingId)
-    {
-        if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
-        _hud.Storage.Close();
-        StationWindow.Find(_hud)?.Close();
-        MachineWindow.OpenFor(_hud, _session, buildingId);
-    }
-
     /// <summary>
     /// Tour step (--shots), runs after TourLevels: places a furnace and a saw next to the player through
     /// the store, fills them through the machine window path (Shift+click on inventory slots), waits for

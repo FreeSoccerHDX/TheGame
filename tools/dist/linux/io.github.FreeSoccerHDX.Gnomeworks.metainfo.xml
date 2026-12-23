@@ -5,9 +5,9 @@
   <name>Gnomeworks</name>
   <summary>Aufbauspiel mit Held und Kolonie</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>LicenseRef-proprietary=https://github.com/FreeSoccerHDX/TheGame/blob/main/LICENSE.txt</project_license>
   <developer id="io.github.FreeSoccerHDX">
-    <name>Gnomeworks</name>
+    <name>FreeSoccerHDX</name>
   </developer>
   <description>
     <p>Gnomeworks ist ein Aufbauspiel: Ein Held erkundet die Welt, Wichtel bauen ein Dorf, sammeln Rohstoffe,
@@ -25,6 +25,9 @@
     <content_attribute id="violence-fantasy">mild</content_attribute>
     <content_attribute id="social-chat">intense</content_attribute>
   </content_rating>
+  <languages>
+    <lang percentage="100">de</lang>
+  </languages>
   <supports>
     <control>keyboard</control>
     <control>pointing</control>

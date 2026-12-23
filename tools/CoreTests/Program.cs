@@ -218,6 +218,7 @@ public static class Program
         Site49Tests.Register(Add); // 0.49: sites at once, clearing, refunds, undo, lines
         Housing46Tests.Register(Add); // 0.46: Mietshaus, Wohnblock, electricity as a need, reach of the way to bed
         Windows49Tests.Register(Add); // 0.49: windows and map
+        Delivery49Tests.Register(Add); // 0.49: updates and world format, leftovers, bug report, licences, release scripts, first mod
         Controls49Tests.Register(Add); // 0.49: keys, UI size, window, background, map colours
         Workers49Tests.Register(Add); // 0.49: famine recovery, night hours, idle reasons, Stopp, order queue, formations, names
 

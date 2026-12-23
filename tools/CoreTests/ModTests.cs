@@ -132,7 +132,7 @@ public static class ModTests
     static ModSource ExampleSource()
     {
         string dir = Path.Combine(Path.GetDirectoryName(Program.DataFolder), "mods", "example");
-        var s = new ModSource { Folder = dir, Origin = "res", ManifestJson = File.ReadAllText(Path.Combine(dir, "mod.json")) };
+        var s = new ModSource { Folder = dir, Origin = "res", EnabledOverride = true, ManifestJson = File.ReadAllText(Path.Combine(dir, "mod.json")) }; // 0.49: off by default
         foreach (var f in Directory.GetFiles(Path.Combine(dir, "data"), "*.json")) s.DataFiles[Path.GetFileName(f)] = File.ReadAllText(f);
         foreach (var f in Directory.GetFiles(Path.Combine(dir, "icons"), "*.png")) s.IconFiles.Add(Path.GetFileName(f));
         return s;
@@ -151,11 +151,11 @@ public static class ModTests
         Assert.Equal(0, ItemDatabase.Warnings.Count + RecipeDatabase.Warnings.Count + BuildingDatabase.Warnings.Count,
             "database warnings: " + string.Join("; ", ItemDatabase.Warnings.Concat(RecipeDatabase.Warnings).Concat(BuildingDatabase.Warnings)));
         Assert.Equal(0, RecipeDatabase.CheckReferences().Count, "recipe references: " + string.Join("; ", RecipeDatabase.CheckReferences()));
-        var slab = ItemDatabase.Get("item.stone_slab");
-        Assert.True(slab != null && slab.Name == "Steinplatte" && File.Exists(slab.Icon), "slab with icon " + slab?.Icon);
-        Assert.True(RecipeDatabase.Get("recipe.stone_slab")?.Handcraft == true, "slab recipe by hand");
-        var bench = BuildingDatabase.Get("building.stone_bench");
-        Assert.True(bench != null && bench.Cost.Single().Item == "item.stone_slab" && File.Exists(bench.Icon), "bench");
+        var slab = ItemDatabase.Get("item.ornate_slab");
+        Assert.True(slab != null && slab.Name == "Zierplatte" && File.Exists(slab.Icon), "slab with icon " + slab?.Icon);
+        Assert.True(RecipeDatabase.Get("recipe.ornate_slab")?.Handcraft == true, "slab recipe by hand");
+        var bench = BuildingDatabase.Get("building.ornate_bench");
+        Assert.True(bench != null && bench.Cost.Single().Item == "item.ornate_slab" && File.Exists(bench.Icon), "bench");
         Assert.True(ItemDatabase.Get("item.wood") != null && BuildingDatabase.Get("building.chest") != null, "base content still there");
     }
 

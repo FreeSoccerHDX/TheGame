@@ -229,6 +229,7 @@ public static class ModResolver
             }
             if (byId.TryGetValue(entry.Id, out var older))
                 entry.Messages.Add(new ModMessage(ModSeverity.Info, entry.Id, $"auch in {older.Source?.Folder} installiert; verwendet wird {src.Folder}"));
+            entry.Manifest.Enabled = src.EnabledOverride ?? entry.Manifest.Enabled;
             byId[entry.Id] = entry;
         }
         foreach (var e in byId.Values)
