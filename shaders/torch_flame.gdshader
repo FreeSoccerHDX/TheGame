@@ -4,6 +4,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
+instance uniform float cold = 0.0; // 1 = the blue flame of the ice caves
+
 varying float v_seed;
 
 void vertex() {
@@ -55,6 +57,7 @@ void fragment() {
 		vec2 off = (p - at) * vec2(0.62, 1.0);
 		spark = max(spark, (1.0 - smoothstep(0.008, 0.02, length(off))) * (1.0 - age) * step(hash(vec2(k, run)), 0.75));
 	}
-	ALBEDO = mix(col, vec3(2.4, 1.0, 0.25), spark);
+	vec3 fire = mix(col, vec3(2.4, 1.0, 0.25), spark);
+	ALBEDO = mix(fire, vec3(fire.b * 1.1, fire.g * 0.95 + fire.r * 0.08, fire.r), cold);
 	ALPHA = clamp(max(a, spark), 0.0, 1.0);
 }

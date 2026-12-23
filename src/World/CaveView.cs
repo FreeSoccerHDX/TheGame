@@ -206,7 +206,7 @@ public partial class CaveView : Node3D
         foreach (var (tx, tz) in s.Layout.Torches)
         {
             var (x, z) = s.World(tx, tz);
-            var t = TorchFire.Create(Vector3.Zero, 11f);
+            var t = TorchFire.Create(Vector3.Zero, 11f, s.Theme?.TorchRgb);
             _torches.Add((-1, t));
             t.SetMeta("wx", x);
             t.SetMeta("wz", z);
