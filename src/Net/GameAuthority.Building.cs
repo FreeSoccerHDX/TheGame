@@ -185,6 +185,7 @@ public sealed partial class GameAuthority
         }
         var info = new SpotInfo(SiteFor(def)); // 0.49: trees and rocks are cleared first
         string problem = PlacementProblem(def, c.X, c.Z, c.Rotation, GroundAt, Nodes, Changes, Buildings, FiguresFor(netId, def), c.Level, info)
+            ?? LandProblem(netId, f.CenterX, f.CenterZ) // 0.49: land around foreign town centres (GameAuthority.HomeClan49.cs)
             ?? ShoreBuildingProblem(def, f, c.Rotation) // 0.40: the harbour faces deep water (GameAuthority.Harbour.cs)
             ?? DrillPlacementProblem(def, f, TeamOf(netId)) // 0.46: deposits the clan knows (GameAuthority.Drill46.cs)
             ?? FisherPlacementProblem(def, f, c.Rotation) // 0.40: boats need navigable water (GameAuthority.Fishing.cs)
@@ -253,6 +254,7 @@ public sealed partial class GameAuthority
         var f = building.GetFootprint(def);
         if (cancel)
         {
+            if (building.Demolish != null) TellTearDown(netId, VillageRules.TeamOf(building), building, 1, stops: true); // 0.49
             CancelDemolish(netId, building); // 0.34 (GameAuthority.Demolish.cs)
             return;
         }
@@ -261,6 +263,7 @@ public sealed partial class GameAuthority
             BuildRejected(netId, BuildRules.TextTooFar);
             return;
         }
+        if (building.Construction == null && building.Demolish == null) TellTearDown(netId, VillageRules.TeamOf(building), building, 1); // 0.49 (GameAuthority.HomeClan49.cs)
         if (timed && building.Construction == null)
         {
             StartDemolish(netId, building); // 0.34: a finished building is torn down over time; refund at 100 %

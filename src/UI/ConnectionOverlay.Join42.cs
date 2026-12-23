@@ -21,7 +21,7 @@ public partial class ConnectionOverlay
     int _pwTries;
 
     /// <summary>The password dialog is open (tests).</summary>
-    public bool PasswordShown => Visible && _mode == Mode.Password;
+    public bool PasswordShown => Visible && _mode == Mode.Password && _pwBox.Visible;
     /// <summary>Label of the extra button of an error, null = none (tests).</summary>
     public string ExtraLabel => Visible && _extra is { Visible: true } ? _extra.Text : null;
 
@@ -76,6 +76,37 @@ public partial class ConnectionOverlay
     {
         if (ExtraLabel != null) RunExtra();
     }
+
+    /// <summary>0.49: the connection broke: a countdown to the next try, "Jetzt verbinden" and "Abbrechen".</summary>
+    public void ShowRetry(string title, string detail, Action now)
+    {
+        ShowConnecting(null);
+        _mode = Mode.Password; // like the password question: no moving dots, Esc cancels
+        EnsureJoin42();
+        _pwLeft = 0;
+        _title.Text = title;
+        _title.AddThemeColorOverride("font_color", UiTheme.Warning);
+        _retryDetail = detail?.Trim() ?? "";
+        _extra.Text = "Jetzt verbinden";
+        _extraAction = now;
+        _extra.Visible = true;
+        Present(_extra);
+    }
+
+    string _retryDetail = "";
+
+    public void SetRetryInfo(string info) => _detail.Text = _retryDetail.Length > 0 ? $"{_retryDetail}\n{info}" : info;
+
+    /// <summary>0.49: what the connection does right now (while "Verbinde mit …" shows).</summary>
+    public void SetDetail(string text)
+    {
+        if (_mode != Mode.Connecting) return;
+        _detail.Text = text ?? "";
+        _detail.Visible = _detail.Text.Length > 0;
+    }
+
+    /// <summary>The title shown (tests).</summary>
+    public string ShownTitle => Visible ? _title.Text : "";
 
     void EnsureJoin42()
     {

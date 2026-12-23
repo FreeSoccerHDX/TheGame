@@ -170,6 +170,8 @@ public sealed class GameSettings
     public string LastJoinAddress { get; set; } = "127.0.0.1";
     /// <summary>Port used by "Für Mitspieler öffnen" (<see cref="MinHostPort"/>..<see cref="MaxHostPort"/>).</summary>
     public int HostPort { get; set; } = Net.NetConst.DefaultPort;
+    /// <summary>0.49: the host's internet address as typed into the host dialog (only shown and copied there).</summary>
+    public string HostPublicAddress { get; set; } = "";
     /// <summary>
     /// 0.43: the PlayerId the server of the running client game gave this player (PlayerIdentities: another one than
     /// <see cref="PlayerId"/> when that id belongs to another key there); null outside a client game.

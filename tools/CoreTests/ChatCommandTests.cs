@@ -171,7 +171,7 @@ public static class ChatCommandTests
         var r = new CommandRegistry();
         foreach (var c in AdminCommands.BuiltIns()) Assert.True(r.Register(c) == null, $"built-in {c.Name}");
         Assert.True(r.Find("/HILFE")?.Name == "help" && r.Find("wetter")?.Name == "weather" && r.Find("fly") == null, "names and aliases");
-        Assert.True(r.All.All(c => c.Permission == "game.command." + c.Name || c.Permission == "game.command.permissions"), "built-in nodes");
+        Assert.True(r.All.All(c => c.Permission == "game.command." + c.Name || c.Permission == "game.command.permissions" /* 0.49: */ || c.Name is "allow" or "deny" && c.Permission == "game.command.kick" || c.Name == "w" && c.Permission == "game.command.help"), "built-in nodes");
         Assert.True(r.All.All(c => c.Description.Length > 0 && c.Usage.StartsWith("/")), "every command has usage and description");
         Assert.True(r.Register(new CommandSpec { Name = "tanz", Owner = "tanzmod", Description = "Tanzen", Aliases = new[] { "dance" } }) == null, "mod command");
         Assert.Equal("tanzmod.command.tanz", r.Find("dance")?.Permission, "default mod node");
@@ -211,7 +211,7 @@ public static class ChatCommandTests
             Completers.Command => udo.Select(c => c.Name),
             _ => alma.Values.TryGetValue(key, out var v) ? v : Enumerable.Empty<string>(),
         };
-        Assert.True(ChatCompletion.Complete("/", udo, Values).Select(x => x.Label).SequenceEqual(new[] { "/help", "/perms", "/players", "/waypoint" }), "Udo sees only his commands (0.32: + the public /wegpunkt): " + string.Join(",", ChatCompletion.Complete("/", udo, Values).Select(x => x.Label)));
+        Assert.True(ChatCompletion.Complete("/", udo, Values).Select(x => x.Label).SequenceEqual(new[] { "/help", "/perms", "/players", "/w", "/waypoint" }), "Udo sees only his commands (0.32: + the public /wegpunkt): " + string.Join(",", ChatCompletion.Complete("/", udo, Values).Select(x => x.Label)));
         Assert.True(ChatCompletion.Complete("/k", udo, Values).Count == 0, "no /kick for Udo");
         Assert.True(ChatCompletion.Complete("/k", alma.Commands, Values).Select(x => x.Line).SequenceEqual(new[] { "/kick " }), "Alma: /kick");
         Assert.True(ChatCompletion.Complete("/hil", udo, Values).Single().Line == "/hilfe ", "alias completes");
@@ -224,7 +224,7 @@ public static class ChatCommandTests
         Assert.True(ChatCompletion.Complete("/grant Udo game.command.ti", alma.Commands, Values).Single().Label == "game.command.time", "permission nodes");
         Assert.True(ChatCompletion.Complete("/kick Udo Grund ", alma.Commands, Values).Count == 0, "free text has no values");
         Assert.True(ChatCompletion.Complete("hallo", alma.Commands, Values).Count == 0, "plain chat");
-        Assert.True(ChatCompletion.Complete("/hilfe ", udo, Values).Select(x => x.Label).SequenceEqual(new[] { "help", "perms", "players", "waypoint" }), "help completes commands");
+        Assert.True(ChatCompletion.Complete("/hilfe ", udo, Values).Select(x => x.Label).SequenceEqual(new[] { "help", "perms", "players", "w", "waypoint" }), "help completes commands");
         Assert.Equal("/kick <Spieler> [Grund]", ChatCompletion.Current("/kick U", alma.Commands)?.Usage, "usage of the typed command");
         Assert.False(a.CommandListFor(6).Values.ContainsKey(Completers.Permission), "no permission list for Udo");
     }
@@ -255,7 +255,7 @@ public static class ChatCommandTests
         s.Events.Clear();
         a.Handle(6, new ChatCommand("/hilfe"));
         var u = s.ChatTo(6);
-        Assert.True(u.Count == 6 && u[0].Text.StartsWith("Befehle – Seite 1/1") /* 0.32: + /wegpunkt */ && !u.Any(l => l.Text.Contains("/kick")), "Udo's help hides /kick");
+        Assert.True(u.Count == 7 && u[0].Text.StartsWith("Befehle – Seite 1/1") /* 0.32: + /wegpunkt, 0.49: + /w */ && !u.Any(l => l.Text.Contains("/kick")), "Udo's help hides /kick");
         s.Events.Clear();
         a.Handle(6, new ChatCommand("/hilfe kick"));
         Assert.True(s.ChatTo(6).Last().Kind == ChatKind.Error, "details of a hidden command refused");
@@ -375,7 +375,7 @@ public static class ChatCommandTests
         sp.AddPlayer(NetConst.HostNetId, null, 0, 0);
         Assert.True(sp.Can(NetConst.HostNetId, "anything.at.all") && sp.CommandsFor(NetConst.HostNetId).Count == AdminCommands.BuiltIns().Count + 1, "owner has * (0.32: built-ins + /wegpunkt)");
         sp.AddPlayer(2, null, 0, 0);
-        Assert.True(sp.CommandsFor(2).Count == 4, "guest without server.json: default group (0.32: + /wegpunkt)");
+        Assert.True(sp.CommandsFor(2).Count == 5, "guest without server.json: default group (0.32: + /wegpunkt, 0.49: + /w)");
     }
 
     static void ScriptCommands()

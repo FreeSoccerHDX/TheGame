@@ -207,7 +207,8 @@
         "military46": 80,
         "castle45": 60,
         "wonder46": 70,
-        "units49": 60
+        "units49": 60,
+        "net49": 60
     },
     "mp": {
         "academy": 50,
@@ -340,6 +341,7 @@
         "factory46": 60,
         "leader45": 60,
         "units49": 60,
+        "rights49": 200,
         "military46": 80,
         "castle45": 70,
         "wonder46": 110,

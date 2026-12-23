@@ -250,10 +250,15 @@ public partial class Main
         int before = _chat.LineTexts.Count();
         _chat.Send("/hilfe");
         await WaitFor(() => _chat.LineTexts.Skip(before).Any(l => l.Contains(" von ")), 10);
+        if (role != "user") // 0.49: with /allow, /deny and /w the kick is on the second page
+        {
+            _chat.Send("/hilfe 2");
+            await WaitFor(() => _chat.LineTexts.Skip(before).Any(l => l.Contains("/kick")), 10);
+        }
         var help = _chat.LineTexts.Skip(before).ToList();
         bool helpKick = help.Any(l => l.Contains("/kick"));
         bool ok = role == "user"
-            ? !_chat.CanUse("kick") && k.Count == 0 && all.Count == 4 && all.Contains("/help") && all.Contains("/waypoint") /* 0.32: /wegpunkt is public */ && !helpKick && help.Count >= 3
+            ? !_chat.CanUse("kick") && k.Count == 0 && all.Count == 5 && all.Contains("/w") && all.Contains("/help") && all.Contains("/waypoint") /* 0.32: /wegpunkt is public */ && !helpKick && help.Count >= 3
             : _chat.CanUse("kick") && k.SequenceEqual(new[] { "/kick " }) && all.Count >= 15 && names.Contains("Udo") && helpKick;
         GD.Print($"[mp] admin-commands: {role} {_chat.Commands.Count} commands [{string.Join(",", all.Take(6))}…], groups [{string.Join(",", _chat.Groups)}], '/k' -> [{string.Join(",", k)}], '/kick U' -> [{string.Join(",", names)}], /hilfe lists /kick {helpKick} ({help.Count} lines) ok={ok}");
     }

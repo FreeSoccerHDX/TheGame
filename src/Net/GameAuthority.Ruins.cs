@@ -133,6 +133,11 @@ public sealed partial class GameAuthority
             BuildRejected(netId, RuinRules.TextNotOwn);
             return true;
         }
+        if (c.Rebuild && LandProblem(netId, list[0].Of.X, list[0].Of.Z) is { } land) // 0.49
+        {
+            BuildRejected(netId, land);
+            return true;
+        }
         foreach (var r in list)
         {
             if (c.Rebuild)

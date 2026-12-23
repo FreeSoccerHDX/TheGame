@@ -603,6 +603,7 @@ public partial class BuildMenu : Control
             problem = GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup, _session.Changes, _session.Buildings, players, lvl, info);
         }
         if (problem == null && GameAuthority.ReplacesForeign(_session.Buildings, def, f, VillageRules.LocalTeam)) problem = DefenseRules.TextForeign; // 0.49
+        problem ??= HomeClanRules.LandProblem(_session.Teams, _session.Buildings, VillageRules.LocalTeam, f.CenterX, f.CenterZ); // 0.49
         problem ??= DrillProblem(def, x, z, rotation); // 0.46 (BuildMenuDrill46.cs)
         problem ??= ShoreProblemOf(def, f, rotation); // 0.40: the harbour faces deep water (BuildMenuWater.cs, remembers its answers)
         if (problem != null) return problem;
