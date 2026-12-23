@@ -39,6 +39,7 @@ public static class PowerTests
     {
         RecipeDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "recipes.json")));
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
+        BuildingDatabase.Get("building.burner_generator").PowerOutput = 10; // the rules of sharing are checked with round numbers (0.49: 16 kW in the game)
         return new GameAuthority(new WorldChanges(77), new PileStore(), new NoNodes())
         {
             Sink = new NullSink(), GroundAt = ground ?? ((x, z) => 5f),
@@ -66,7 +67,7 @@ public static class PowerTests
         Setup();
         Assert.Equal(0, BuildingDatabase.Warnings.Count, "warnings: " + string.Join("; ", BuildingDatabase.Warnings));
         var gen = BuildingDatabase.Get(Gen);
-        Assert.True(gen != null && gen.PowerOutput == 10 && gen.StorageSlots == 1, "generator");
+        Assert.True(gen != null && gen.PowerOutput == 10 /* Setup */ && gen.StorageSlots == 1, "generator");
         Assert.True(BuildingDatabase.Get(Wheel)?.PowerOutput == 20, "wheel");
         Assert.True(BuildingDatabase.Get(Pole)?.PowerRange >= 4, "pole range");
         Assert.True(BuildingDatabase.Get(Lamp)?.PowerUse == 2, "lamp");

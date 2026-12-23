@@ -63,6 +63,7 @@ public static class Power46Tests
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "items.json")));
         RecipeDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "recipes.json")));
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
+        BuildingDatabase.Get("building.burner_generator").PowerOutput = 10; // the rules of sharing are checked with round numbers (0.49: 16 kW in the game)
     }
 
     static void Run(GameAuthority a, double seconds, Action every = null, double step = 0.25)

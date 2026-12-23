@@ -49,7 +49,16 @@ public sealed class WonderState
     /// <summary>Set when it was finished the first time, stays for good.</summary>
     public WonderRecord Record { get; set; }
 
-    public WonderState Clone() => new() { Fallen = Fallen, Record = Record?.Clone() };
+    /// <summary>0.49: the section whose big raid was announced last, and the highest one whose raid came (WonderRules49).</summary>
+    public int RaidCalled { get; set; }
+    public int RaidCame { get; set; }
+
+    public WonderState Clone()
+    {
+        var c = (WonderState)MemberwiseClone();
+        c.Record = Record?.Clone();
+        return c;
+    }
 }
 
 /// <summary>What a clan did since its beginning (VillageTeamData.Tally): the numbers of the closing window.</summary>
@@ -68,7 +77,7 @@ public sealed class ClanTally
 }
 
 /// <summary>Rules and texts of the wonder.</summary>
-public static class WonderRules
+public static partial class WonderRules
 {
     public const string Wonder = "building.wonder";
     /// <summary>Workers that may build at one section at once.</summary>

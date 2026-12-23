@@ -66,7 +66,7 @@ public static class TransportRules
     /// <summary>Room the next piece of work needs for its yield.</summary>
     public static int OutputStep(string defId, string item) => defId switch
     {
-        FoodRules.Field => FoodRules.GrainPerHarvest,
+        FoodRules.Field => FoodRules.HarvestRoom, // 0.49
         FoodRules.Fisher => FishingRules.RoomForTrip,
         SawmillRules.Sawmill => SawmillRules.PlanksPerUnit,
         HerdRules.Pasture when item == HerdRules.Meat => HerdRules.Sheep.MeatPerAnimal,

@@ -634,6 +634,28 @@ public partial class CharacterModel
                 m.Add("hatmetal", Tube(Vector3.Right, 1f, 12, 2, rows));
                 break;
             }
+            case 16: // 0.49 clockwork crown: a gear as its rim, points, a clock face in front, a small gear on top
+            {
+                static float Teeth(float a) => Mathf.PosMod(a, Mathf.Tau / 12f) < Mathf.Tau / 24f ? 1.1f : 1f;
+                m.Add("hatmetal", Lathe(0f, cz, 96, Teeth, (0.17f, 1.19f), (0.214f, 1.192f), (0.222f, 1.2f), (0.222f, 1.24f), (0.214f, 1.25f), (0.17f, 1.252f)),
+                    Lathe(0f, cz, 28, null, (0.17f, 1.19f), (0.208f, 1.2f), (0.208f, 1.29f), (0.198f, 1.3f), (0.17f, 1.29f)));
+                m.Add("extra", Lathe(0f, cz, 24, null, (0.17f, 1.2f), (0.195f, 1.27f), (0.18f, 1.34f), (0.11f, 1.39f), (0.001f, 1.4f)));
+                for (int i = 1; i < 8; i++)
+                {
+                    // Points round the rim, none behind the clock face (a = 0 is his front).
+                    float a = i * Mathf.Tau / 8f, x = Mathf.Sin(a), z = -Mathf.Cos(a);
+                    m.Add("hatmetal", Tube(new Vector4(x * 0.2f, 1.27f, cz + z * 0.2f, 0.03f), new Vector4(x * 0.208f, 1.34f, cz + z * 0.208f, 0.022f), new Vector4(x * 0.215f, 1.41f, cz + z * 0.215f, 0.008f)));
+                    m.Add(i % 2 == 0 ? "red" : "blue", Ball(x * 0.216f, 1.418f, cz + z * 0.216f, 0.02f));
+                }
+                m.Add("white", Ball(0f, 1.335f, -0.205f, 0.098f, 0.098f, 0.026f, 22, 8));
+                m.Add("hatmetal", Torus(0f, 0f, 0f, 0.1f, 0.1f, 0.018f, 0.018f).Turn(Vector3.Right, Mathf.Pi / 2f, Vector3.Zero).Map(p => new Vector3(p.X, 1.335f + p.Y, -0.21f + p.Z)));
+                m.Add("black", Tube(new Vector4(0f, 1.33f, -0.232f, 0.008f), new Vector4(0f, 1.4f, -0.222f, 0.005f)), Tube(new Vector4(0f, 1.335f, -0.232f, 0.008f), new Vector4(0.045f, 1.31f, -0.228f, 0.006f)));
+                m.Add("gold", Ball(0f, 1.335f, -0.234f, 0.013f));
+                m.Add("hatmetal", Tube(new Vector4(0f, 1.38f, cz, 0.026f), new Vector4(0f, 1.47f, cz, 0.02f)),
+                    Lathe(0f, 0f, 64, a => Mathf.PosMod(a, Mathf.Tau / 8f) < Mathf.Tau / 16f ? 1.22f : 1f, (0.001f, -0.016f), (0.07f, -0.016f), (0.07f, 0.016f), (0.001f, 0.016f)).Turn(Vector3.Right, Mathf.Pi / 2f, Vector3.Zero).Map(p => new Vector3(p.X, 1.53f + p.Y, cz + p.Z)));
+                m.Add("red", Ball(0f, 1.53f, cz, 0.03f));
+                break;
+            }
             default: // dragon horns
                 m.Both("hat", () => Tube(new Vector4(0.08f, 1.2f, 0f, 0.05f), new Vector4(0.12f, 1.32f, 0.02f, 0.045f), new Vector4(0.165f, 1.42f, 0.09f, 0.033f), new Vector4(0.18f, 1.48f, 0.19f, 0.018f), new Vector4(0.16f, 1.52f, 0.27f, 0.003f)));
                 break;

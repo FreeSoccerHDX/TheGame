@@ -146,7 +146,7 @@ public sealed partial class GameAuthority
             case FoodRules.Field:
             {
                 int stage = FoodRules.FieldStage(s, now);
-                bool sow = stage == 0, harvest = stage == FoodRules.RipeStage && Room(b, FoodRules.Grain) >= FoodRules.GrainPerHarvest;
+                bool sow = stage == 0, harvest = stage == FoodRules.RipeStage && Room(b, FoodRules.Grain) >= FoodRules.RoomForHarvest(FieldYieldFactor(b));
                 if (stage != j.Stage)
                 {
                     j.Stage = stage;
@@ -159,7 +159,7 @@ public sealed partial class GameAuthority
                 if (sow) s.Sown = Math.Max(now, 1e-3);
                 else
                 {
-                    int put = InsertInto(b, FoodRules.Grain, FoodRules.GrainPerHarvest);
+                    int put = InsertInto(b, FoodRules.Grain, FoodRules.HarvestYield(FieldYieldFactor(b)));
                     if (put > 0) FoodProduced?.Invoke(b, FoodRules.Grain, put);
                     s.Sown = 0;
                 }
@@ -197,7 +197,7 @@ public sealed partial class GameAuthority
             {
                 bool fish = b.Def == FoodRules.Fisher;
                 string item = fish ? FoodRules.Fish : FoodRules.Venison;
-                var (max, regen) = FoodRules.StockOf(b.Def);
+                var (max, regen) = TripStockOf(b);
                 if (FoodRules.StockLeft(s, max, regen, now) < 1 || Room(b, item) < 1) return false;
                 j.Timer += dt;
                 if (j.Timer < (fish ? FoodRules.FishSeconds : FoodRules.HuntSeconds) + HeroWorkRules.TripSeconds) return true;

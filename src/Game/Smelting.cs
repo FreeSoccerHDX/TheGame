@@ -35,7 +35,7 @@ public static class SmeltRules
     public const string Wood = "item.wood", Coal = "item.coal", Charcoal = "item.charcoal", Sticks = "item.sticks";
     public const string Tech = "tech.metallurgy";
     /// <summary>Every workshop that runs a SmeltProcess (0.45: Ziegelei and Weberei, Crafts45.cs).</summary>
-    public static readonly IReadOnlyList<string> Workshops = new[] { Smelter, Kiln, CraftRules45.Brickworks, CraftRules45.Weaving, IndustryRules46.Mechanics, IndustryRules46.BlastFurnace, IndustryRules46.Factory };
+    public static readonly IReadOnlyList<string> Workshops = new[] { Smelter, Kiln, CraftRules45.Brickworks, CraftRules45.Weaving, IndustryRules46.Mechanics, IndustryRules46.BlastFurnace, IndustryRules46.Factory, GreenhouseRules.Id /* 0.49 */ };
 
     static readonly SmeltProcess Smelting = new(Smelter, IronRules.Ore, 2, IronRules.Bar, 1, 10, true);
     static readonly SmeltProcess Burning = new(Kiln, Wood, 4, Charcoal, 3, 24, false);
@@ -69,7 +69,8 @@ public static class SmeltRules
     public static SmeltProcess Of(string defId) => defId switch
     {
         Smelter => Smelting, Kiln => Burning, CraftRules45.Brickworks => Bricks, CraftRules45.Weaving => Weaving,
-        IndustryRules46.Mechanics => Gears, IndustryRules46.BlastFurnace => Steel, IndustryRules46.Factory => FactoryRules.Series[0], _ => null,
+        IndustryRules46.Mechanics => Gears, IndustryRules46.BlastFurnace => Steel, IndustryRules46.Factory => FactoryRules.Series[0],
+        GreenhouseRules.Id => GreenhouseRules.Process, _ => null, // 0.49
     };
     /// <summary>0.46: what this building makes now (the Fabrik: the player's choice).</summary>
     public static SmeltProcess Of(Building b) => FactoryRules.Is(b?.Def) ? FactoryRules.Current(b) : Of(b?.Def);
@@ -206,6 +207,7 @@ public static class SmeltRules
     {
         CraftRules45.Stone => TextNoStone, CraftRules45.Wool => TextNoWool,
         IronRules.Bar => TextNoBars, SawmillRules.Planks => TextNoPlanks, Coal => TextNoCoal, CraftRules45.Brick => TextNoBricks, // 0.46
+        FoodRules.Grain => GreenhouseRules.TextNoGrain, // 0.49
         _ => TextNoOre,
     };
 
@@ -217,6 +219,7 @@ public static class SmeltRules
         IndustryRules46.Mechanics => "Fräst Zahnräder", // 0.46
         IndustryRules46.BlastFurnace => "Kocht Stahl",
         IndustryRules46.Factory => $"Fertigt in Serie: {ItemDatabase.NameOf(FactoryRules.Current(b).Output)}",
+        GreenhouseRules.Id => GreenhouseRules.TextWork, // 0.49
         _ => "Schmilzt Eisen",
     };
 

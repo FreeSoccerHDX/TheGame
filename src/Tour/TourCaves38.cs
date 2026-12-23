@@ -47,10 +47,12 @@ public partial class Main
             _session.Actions.Send(new DebugCaveCommand(id, "teleport"));
             await WaitFor(() => Dist(p.WorldX, p.WorldZ, site.OutsidePos.X, site.OutsidePos.Z) < 1.5, 5);
             await WaitFor(() => hud.PromptShown == CaveRules.TextEnter, 3);
+            GD.Print($"[auto] caves38: at the mouth of #{id}: {Dist(p.WorldX, p.WorldZ, site.OutsidePos.X, site.OutsidePos.Z):0.0} m, prompt '{hud.PromptShown}', input {_world.InputEnabled}, first person {_caveFirstPerson.Active}, server {(_authority.TryGetPosition(NetConst.HostNetId, out double ux, out double uz) ? Dist(ux, uz, site.OutsidePos.X, site.OutsidePos.Z) : -1):0.0} m, down {_authority.HeroIsDown(NetConst.HostNetId)}, health {_authority.VitalsOf(NetConst.HostNetId)?.Health:0}, swimming {p.Swimming}");
             _authority.EnemyMode = EnemyMode.Off; // a walk without fights (the cave counts as cleared; reset at the end)
             Heal();
             hud.Press();
             bool inside = await WaitFor(() => site.Contains(p.WorldX, p.WorldZ) && _caveView.HeroCave == id, 6);
+            if (!inside) GD.Print($"[auto] caves38: still outside: hero {Dist(p.WorldX, p.WorldZ, site.OutsidePos.X, site.OutsidePos.Z):0.0} m from the mouth, server {(_authority.TryGetPosition(NetConst.HostNetId, out double tx, out double tz) ? Dist(tx, tz, site.OutsidePos.X, site.OutsidePos.Z) : -1):0.0} m, HeroCave {_caveView.HeroCave}, commands {_caveView.CommandsSent}, paused {GetTree().Paused}, speed {Engine.TimeScale}");
             bool fp = await WaitFor(() => _caveFirstPerson.Active && rig.FirstPerson, 3);
             bool shell = await WaitFor(() => _caveView.ShellReady, 20);
             await WaitUntil(() => _world.Terrain.IsSettled, 20);

@@ -833,7 +833,7 @@
     "Sammelpunkt versetzen": "",
     "Dauer {0} s · Unterhalt {1} Nahrung/min · Kosten": "",
     "und": "",
-    "Braucht {0} aus dem Dorflager oder deinem Inventar – die Waffenschmiede fertigt Waffen": ""
+    "Braucht {0} aus dem Dorflager oder deinem Inventar. Hergestellt: {1}": ""
   },
   "src/UI/UiTables.cs": {
     "[color=#": ""
@@ -952,7 +952,7 @@
     "Alles Material ist da.": "",
     "Material (Dorflager, dann Inventar)": "",
     "„{0}“ beginnen": "",
-    "Arbeitszeit: {0} Arbeiterminuten. Je mehr Arbeiter bauen, desto schneller geht es.": "",
-    "Euer Clan hat das große Ziel erreicht. Dauerhafter Bonus: {0}.": ""
+    "Arbeitszeit: {0} Arbeiterminuten. Je mehr Arbeiter bauen, desto schneller geht es.\n{1}": "",
+    "Euer Clan hat das große Ziel erreicht. Dauerhafter Bonus: {0}.\n{1}": ""
   }
 }

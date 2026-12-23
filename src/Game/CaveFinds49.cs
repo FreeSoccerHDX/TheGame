@@ -166,7 +166,7 @@ public static class CaveFindRules
         foreach (var s in open)
         {
             var knows = all.Where(t => explored?.IsExplored(t, s.EntranceX, s.EntranceZ) == true).ToList();
-            if (knows.Count == 0 && states?.Get(s.Id)?.Visited == true) knows = all;
+            if (knows.Count == 0 && (states?.Get(s.Id)?.Visited == true || states?.Maps.AnyOf(s.Id) == true)) knows = all;
             foreach (int t in knows) finds.Add(t, s.Id);
         }
     }

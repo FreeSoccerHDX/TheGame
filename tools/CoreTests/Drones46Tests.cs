@@ -128,7 +128,7 @@ public static class Drones46Tests
             Assert.True(TechRules.EffectLines(t).Any(l => l.StartsWith("Drohnen")), $"{id}: {string.Join(" | ", TechRules.EffectLines(t))}");
         }
         var five = TechRules.WorkerTech(5);
-        Assert.True(five is { Id: "tech.workers_network", Age: "age.gnometech" }, "level 5");
+        Assert.True(five is { Id: "tech.workers_network", Age: "age.electric" }, "level 5");
         Assert.Equal("Stufe 5 – Vernetzt", IntelligenceRules.LevelText(5), "name");
         Assert.Equal("Stufe 4 – Programmierbar", IntelligenceRules.LevelText(4), "name of level 4");
         Assert.True(IntelligenceRules.Description(5).Contains("kürzesten Weg") && IntelligenceRules.Description(4).Contains("Wenn-dann"), "descriptions");

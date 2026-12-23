@@ -70,6 +70,7 @@ public static class DisplayTexts
         ["building.mechanics_workshop"] = "In der Mechanikwerkstatt", // 0.46
         ["building.blast_furnace"] = "Am Hochofen",
         ["building.factory"] = "In der Fabrik",
+        ["building.greenhouse"] = "Im Gewächshaus", // 0.49
         ["building.harbour"] = "Im Hafen", // 0.40
     };
 

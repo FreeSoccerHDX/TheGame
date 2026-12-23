@@ -279,6 +279,10 @@
     "Zwiebelturm": "",
     "Kohlenglut": ""
   },
+  "src/Game/Greenhouse49.cs": {
+    "Pflegt und pflückt unter Glas": "",
+    "Hier wächst es im Winter so schnell wie im Sommer. Getreide liefert ein Feld.": ""
+  },
   "src/Game/HeroAttack44.cs": {
     "Nur Helden eines Clans im Krieg mit dir können angegriffen werden": "",
     "PvP ist aus – Helden können nicht angegriffen werden": "",
@@ -335,6 +339,10 @@
     "Reicht noch etwa 1 Minute.": "",
     "Reicht noch über 2 Stunden.": "",
     "Reicht noch etwa {0} Minuten.": ""
+  },
+  "src/Game/Hunting49.cs": {
+    "Wild in der Umgebung: {0}": "",
+    "{0}\nAndere Jagdhütten jagen im selben Gebiet und bekommen einen Teil des Wilds. Weiter weg gibt es mehr.": ""
   },
   "src/Game/Intelligence.cs": {
     "Regeln brauchen Arbeiter-Stufe 4 „Programmierbar“ (Forschung im Dorfzentrum)": "",
@@ -491,6 +499,11 @@
   "src/Game/WideCamera47.cs": {
     "Die freie Kamera fliegt über das ganze Clan-Gebiet (150 m um jedes eigene Gebäude), nicht nur 190 m um den Helden": "",
     "Vogelschau: über dem ganzen Clan-Gebiet": ""
+  },
+  "src/Game/Wonder49.cs": {
+    "angelockt von der Weltenuhr": "",
+    "Gibt es in eurer Welt Überfälle, lockt der Bau bei halber Arbeit einen großen Trupp an. Er wird 3 Minuten vorher angekündigt.": "",
+    "Neu für dich: das Kostüm „Weltenuhr“ unter „Held gestalten“ und ein großes Startlager für neue Welten.": ""
   },
   "src/Main/MainCaves.cs": {
     "world input off": "",

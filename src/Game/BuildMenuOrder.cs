@@ -21,7 +21,7 @@ public static class BuildMenuOrder
         ["Wege"] = new[] { "building.path", "building.level_site", "building.platform", "building.stairs", "building.ramp", "building.stone_stairs", "building.stone_ramp", "building.waypoint" },
         ["Dorf"] = new[] { "building.town_center", "building.house", "building.longhouse", "building.stone_house", "building.tenement", "building.apartment_block", "building.storehouse", "building.drone_port", "building.school", "building.laboratory", "building.portal", "building.wonder" },
         // Water and collected food (no chain), then grain → bread, then the animals.
-        ["Nahrung"] = new[] { "building.well", "building.gatherer", "building.hunter", "building.field", "building.mill", "building.coop", "building.pasture" },
+        ["Nahrung"] = new[] { "building.well", "building.gatherer", "building.hunter", "building.field", "building.mill", "building.coop", "building.pasture", "building.greenhouse" },
         ["Wasser"] = new[] { "building.fisher", "building.pier", "building.harbour" },
         // Wood chain, tools, stone and ore, weapons, then charcoal → iron.
         ["Produktion"] = new[] { "building.woodcutter_hut", "building.forester", "building.toolmaker", "building.weapon_smith", "building.weaving_mill", "building.mechanics_workshop", "building.factory", "building.sawmill", "building.mine", "building.drill", "building.charcoal_kiln", "building.smelter", "building.brickworks", "building.blast_furnace" },

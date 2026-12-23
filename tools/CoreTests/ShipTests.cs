@@ -69,7 +69,7 @@ public static class ShipTests
     {
         var (a, s) = Open(-2, 0);
         var def = BuildingDatabase.Get(PierRules.Pier);
-        Assert.True(PierRules.IsPier(def) && def.Category == "Wasser" && def.Age == "age.village" && WayRules.IsLine(def) && WayRules.IsStrip(def), "data");
+        Assert.True(PierRules.IsPier(def) && def.Category == "Wasser" && def.Age == "age.craft" && WayRules.IsLine(def) && WayRules.IsStrip(def), "data");
         a.Handle(P1, new PlaceWallCommand(PierRules.Pier, 12, 0, 18, 0, 2)); // out at sea
         Assert.True(a.Buildings.All.Count() == 1, "not connected to the shore");
         a.Handle(P1, new PlaceWallCommand(PierRules.Pier, 14, 0, -4, 0, 2)); // drawn from the sea towards the land

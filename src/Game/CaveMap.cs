@@ -140,6 +140,9 @@ public sealed class CaveMapStore
     public byte[] Get(string player, int cave) =>
         _maps.TryGetValue(player ?? "", out var m) && m.TryGetValue(cave, out var b) ? b : null;
 
+    /// <summary>0.49: anybody was in the cave (its state forgets that when the guardian returns).</summary>
+    public bool AnyOf(int cave) => _maps.Values.Any(m => m.TryGetValue(cave, out var b) && CaveMapRules.Count(b) > 0);
+
     /// <summary>The bits of a player's cave (created empty for the layout on first use; fitted if the layout changed).</summary>
     public byte[] Of(string player, int cave, CaveLayout lay)
     {

@@ -157,7 +157,7 @@
       "fuel": [
         { "item": "item.wood", "seconds": 8 },
         { "item": "item.sticks", "seconds": 3 },
-        { "item": "item.planks", "seconds": 4 },
+        { "item": "item.planks", "seconds": 1.3 },
         { "item": "item.charcoal", "seconds": 20 },
         { "item": "item.coal", "seconds": 30 }, // 0.34: mined coal burns longest
       ],
@@ -201,10 +201,10 @@
     {
       "id": "building.burner_generator",
       "name": "Holzgenerator",
-      "description": "Verbrennt Holz, Bretter oder Äste aus seinem Brennstofffach und liefert dabei 10 kW Strom (ausgebaut 15 / 20 kW, jedes Holz brennt länger). Eingelegter Brennstoff wird sofort angezündet; im Fenster lässt er sich ein- und ausschalten.",
+      "description": "Verbrennt Holz, Bretter oder Äste aus seinem Brennstofffach und liefert dabei 16 kW Strom, genug für ein Sägewerk oder eine Mühle (ausgebaut 24 / 32 kW, jedes Holz brennt länger). Eingelegter Brennstoff wird sofort angezündet; im Fenster lässt er sich ein- und ausschalten.",
       "category": "Energie",
       "group": "Stromerzeuger",
-      "age": "age.mechanics",
+      "age": "age.guild",
       "sizeX": 1,
       "sizeZ": 1,
       "height": 1.3,
@@ -214,7 +214,7 @@
       ],
       "icon": "burner_generator.png",
       "storageSlots": 1,
-      "powerOutput": 10, // 0.32: was 30; upgrades: 15 / 20 kW and ×1.5 / ×2 burn time (GeneratorRules)
+      "powerOutput": 16, // 0.49: was 10 (one sawmill or mill, 15 kW each); upgrades: 24 / 32 kW and ×1.5 / ×2 burn time (GeneratorRules)
     },
     {
       "id": "building.power_pole",
@@ -341,7 +341,7 @@
           { "name": "Haus", "places": 7, "age": "age.village", "seconds": 20,
             "cost": [ { "item": "item.wood", "amount": 25 }, { "item": "item.stone", "amount": 15 } ] },
           { "name": "Großes Haus", "places": 9, "age": "age.craft", "seconds": 30,
-            "cost": [ { "item": "item.planks", "amount": 25 }, { "item": "item.stone", "amount": 25 } ] },
+            "cost": [ { "item": "item.planks", "amount": 25 }, { "item": "item.stone", "amount": 25 }, { "item": "item.cloth", "amount": 3 } ] },
         ],
       },
     },
@@ -411,9 +411,9 @@
         "levels": [
           { "name": "Mietshaus", "places": 30 },
           { "name": "Hohes Mietshaus", "places": 40, "age": "age.steam", "seconds": 45,
-            "cost": [ { "item": "item.stone_brick", "amount": 40 }, { "item": "item.planks", "amount": 30 }, { "item": "item.steel", "amount": 10 } ] },
+            "cost": [ { "item": "item.stone_brick", "amount": 40 }, { "item": "item.planks", "amount": 30 }, { "item": "item.steel", "amount": 10 }, { "item": "item.cloth", "amount": 10 } ] },
           { "name": "Großes Mietshaus", "places": 50, "age": "age.electric", "seconds": 60,
-            "cost": [ { "item": "item.stone_brick", "amount": 50 }, { "item": "item.planks", "amount": 30 }, { "item": "item.steel", "amount": 12 }, { "item": "item.gear", "amount": 12 } ] },
+            "cost": [ { "item": "item.stone_brick", "amount": 50 }, { "item": "item.planks", "amount": 30 }, { "item": "item.steel", "amount": 12 }, { "item": "item.gear", "amount": 12 }, { "item": "item.cloth", "amount": 10 } ] },
         ],
       },
     },
@@ -441,9 +441,9 @@
         "levels": [
           { "name": "Wohnblock", "places": 60 },
           { "name": "Hoher Wohnblock", "places": 80, "age": "age.electric", "seconds": 60,
-            "cost": [ { "item": "item.stone_brick", "amount": 60 }, { "item": "item.planks", "amount": 40 }, { "item": "item.steel", "amount": 25 } ] },
+            "cost": [ { "item": "item.stone_brick", "amount": 60 }, { "item": "item.planks", "amount": 40 }, { "item": "item.steel", "amount": 25 }, { "item": "item.cloth", "amount": 20 } ] },
           { "name": "Wohnturm", "places": 100, "age": "age.gnometech", "seconds": 80,
-            "cost": [ { "item": "item.stone_brick", "amount": 80 }, { "item": "item.planks", "amount": 40 }, { "item": "item.steel", "amount": 25 }, { "item": "item.coil", "amount": 12 } ] },
+            "cost": [ { "item": "item.stone_brick", "amount": 80 }, { "item": "item.planks", "amount": 40 }, { "item": "item.steel", "amount": 25 }, { "item": "item.coil", "amount": 12 }, { "item": "item.cloth", "amount": 20 } ] },
         ],
       },
     },
@@ -482,7 +482,7 @@
       "icon": "field.png",
       "buildSeconds": 15,
       "storageSlots": 2,
-      "outputCap": 10,
+      "outputCap": 60,
       "workerSlots": 1,
     },
     {
@@ -636,7 +636,7 @@
       // and minute on the richest ground, without research. Near a rock wall, later anywhere on the explored ore map.
       "id": "building.drill",
       "name": "Bohrturm",
-      "description": "Ein Turm mit Bohrgestänge. Zwei Arbeiter bohren sehr langsam nach dem, was darunter liegt: Eisenerz, Kohle oder Stein (beim Bauen angezeigt). Steht nahe einer Felswand; Forschung erlaubt später auch andere erkundete Orte und macht ihn schneller. Ab der Dampfzeit verdoppelt Strom das Tempo.",
+      "description": "Ein Turm mit Bohrgestänge. Zwei Arbeiter bohren nach dem, was darunter liegt: Eisenerz, Kohle oder Stein (beim Bauen angezeigt). Steht nahe einer Felswand; Forschung erlaubt später auch andere erkundete Orte und macht ihn schneller. Ab der Dampfzeit verdoppelt Strom das Tempo.",
       "category": "Produktion",
       "group": "Mine",
       "age": "age.mechanics",
@@ -659,10 +659,10 @@
       "mine": {
         "drill": true,
         "produces": [
-          { "item": "item.stone", "perMinute": 2 },
-          { "item": "item.coal", "perMinute": 1.5 },
-          { "item": "item.iron_ore", "perMinute": 1.2 },
-          { "item": "item.gold_nugget", "perMinute": 0.15 },
+          { "item": "item.stone", "perMinute": 4 },
+          { "item": "item.coal", "perMinute": 3 },
+          { "item": "item.iron_ore", "perMinute": 2.4 },
+          { "item": "item.gold_nugget", "perMinute": 0.3 },
         ],
       },
     },
@@ -690,7 +690,7 @@
     {
       "id": "building.pasture",
       "name": "Weide",
-      "age": "age.village",
+      "age": "age.craft",
       "description": "Eine eingezäunte Weide mit zwei Schafen. Sie vermehren sich langsam bis 8, solange Gras (oder Getreide als Futter) da ist. Der Hirte schert Wolle und schlachtet überzählige Tiere (Fleisch).",
       "category": "Nahrung",
       "sizeX": 8,
@@ -1490,9 +1490,9 @@
     {
       "id": "building.weapon_smith",
       "name": "Waffenschmiede",
-      "description": "Eine Schmiede mit Esse und Amboss. Ein Schmied fertigt Schwerter (Eisenbarren und Holz), Speere (Holz und Stein) und Bögen (Holz) für das Dorflager, mit der passenden Forschung auch Armbrüste und Plattenrüstungen – immer die Waffe, von der am wenigsten da ist. Krieger und Reiter brauchen ein Schwert, Speerträger einen Speer, Bogenschützen einen Bogen.",
+      "description": "Eine Schmiede mit Esse und Amboss. Ein Schmied fertigt Speere (Holz und Stein) und Bögen (Holz) für das Dorflager, ab dem Handwerk auch Schwerter (Eisenbarren und Holz) und mit der passenden Forschung Armbrüste und Plattenrüstungen – immer die Waffe, von der am wenigsten da ist. Krieger und Reiter brauchen ein Schwert, Speerträger einen Speer, Bogenschützen einen Bogen.",
       "category": "Produktion",
-      "age": "age.iron",
+      "age": "age.village",
       "group": "Werkstatt",
       "sizeX": 5,
       "sizeZ": 5,
@@ -1727,7 +1727,7 @@
       "name": "Portal",
       "description": "Ein breiter Steinbogen mit leuchtendem Runentor. Ist ein Heimportal gebunden, einfach hineingehen (oder Rechtsklick auf das Portal): Nach kurzem Aufladen geht es los. Linksklick: ein eigenes Portal in Reichweite (400 m, jeder Ausbau +250 m) wählen, das Heimportal binden (immer erreichbar) oder das Portal benennen. Eine Reise kostet das Dorflager 100 Nahrung, 10 Stein und 50 Holz, aber erst bei der Abreise; Weggehen oder ein Treffer bricht ab. Forschung macht Reisen billiger und weiter. Ausgewählte Arbeiter und Soldaten: Rechtsklick auf das Portal schickt sie zum Heimportal (je ein Viertel der Gebühr). Nicht in der Nähe feindlicher Dörfer und Banditenlager; Banditen in der Nähe greifen es an und können es zerstören.",
       "category": "Dorf",
-      "age": "age.village",
+      "age": "age.craft",
       "sizeX": 6,
       "sizeZ": 3,
       "height": 5.4,
@@ -1739,13 +1739,44 @@
       "buildSeconds": 35,
       "health": 400,
     },
+    // 0.49 Gewächshaus (src/Game/Greenhouse49.cs): grain into apples, by the code of the workshops; needs power, no season.
+    {
+      "id": "building.greenhouse",
+      "name": "Gewächshaus",
+      "description": "Ein Haus aus Glas und Messing. Bis zu drei Gärtner ziehen darin Äpfel, im Winter so schnell wie im Sommer: Aus 2 Getreide werden 6 Äpfel. Wärme und Licht brauchen Strom.",
+      "category": "Nahrung",
+      "age": "age.gnometech",
+      "requires": [ "tech.greenhouse" ],
+      "sizeX": 6,
+      "sizeZ": 6,
+      "height": 4.2,
+      "cost": [
+        { "item": "item.stone", "amount": 120 },
+        { "item": "item.stone_brick", "amount": 60 },
+        { "item": "item.planks", "amount": 80 },
+        { "item": "item.steel", "amount": 30 },
+        { "item": "item.coil", "amount": 10 },
+      ],
+      "icon": "greenhouse.png",
+      "buildSeconds": 80,
+      "health": 500,
+      "storageSlots": 6,
+      "outputCap": 40,
+      "workerSlots": 3,
+      "jobCategory": "food",
+      "powerUse": 40,
+      "requiresPower": true,
+      "inputs": [
+        { "item": "item.grain", "amount": 24 },
+      ],
+    },
     // 0.46 the wonder (src/Game/Wonder46.cs), the goal of the last age: "cost" and "buildSeconds" are section 1, the others
     // are paid and built one after the other at the wonder itself. Each item of a section must fit into the stockpile.
     // Later (package A): gears in section 2, steel in sections 3 and 4, glow coils in section 5 instead of most iron bars.
     {
       "id": "building.wonder",
       "name": "Weltenuhr",
-      "description": "Das Wunder eures Clans: eine himmelhohe Uhr aus Messing und Stein, die den Lauf der Welt zeigt. Sie entsteht in fünf Abschnitten; jeder braucht viel Material aus dem Dorflager und viele Arbeiter.\nJeder Clan kann nur ein Wunder bauen. Gegner können es niederkämpfen, dabei geht höchstens ein Abschnitt verloren. Vollendet macht es das ganze Dorf etwas schneller.",
+      "description": "Das Wunder eures Clans: eine himmelhohe Uhr aus Messing und Stein, die den Lauf der Welt zeigt. Sie entsteht in fünf Abschnitten; jeder braucht viel Material aus dem Dorflager und viele Arbeiter.\nJeder Clan kann nur ein Wunder bauen. Gegner können es niederkämpfen, dabei geht höchstens ein Abschnitt verloren. Jeder Abschnitt nach dem Fundament lockt einen großen, angekündigten Überfall an. Vollendet macht es das ganze Dorf ein Viertel schneller und eure Truppen stärker.",
       "category": "Dorf",
       "age": "age.gnometech",
       "requires": [ "tech.wonder" ],
@@ -1762,7 +1793,11 @@
       "health": 8000,
       "maxPerClan": 1,
       "wonder": {
-        "effects": [ { "modifier": "production.speed", "value": 5 }, { "modifier": "research.speed", "value": 5 } ],
+        "effects": [
+          { "modifier": "production.speed", "value": 25 }, { "modifier": "research.speed", "value": 25 },
+          { "modifier": "worker.gatherSpeed", "value": 25 }, { "modifier": "build.speed", "value": 25 },
+          { "modifier": "worker.trainSpeed", "value": 25 }, { "modifier": "troop.damage", "value": 25 },
+        ],
         "sections": [
           { "name": "Fundament" },
           { "name": "Räderwerk", "seconds": 1800, "cost": [
@@ -1797,7 +1832,7 @@
       "name": "Hafen",
       "description": "Steht am Ufer, die Vorderseite zum Wasser, und baut Schiffe aus dem Dorflager: ein Segelboot für 4 oder ein großes Segelschiff für 12 Leute. Mit Linksklick öffnen und bestellen – Arbeiter („Bauen“) zimmern sie und reparieren beschädigte Schiffe, die in der Nähe liegen.",
       "category": "Wasser",
-      "age": "age.village",
+      "age": "age.craft",
       "sizeX": 6,
       "sizeZ": 5,
       "height": 4.6,
@@ -1817,7 +1852,7 @@
       "name": "Steg",
       "description": "Ein Holzsteg vom Ufer übers Wasser. Linksklick halten und eine Linie ziehen (2 Holz je Meter und Bahn).\nHeld, Arbeiter und Soldaten laufen darüber, Schiffe legen daran an.",
       "category": "Wasser",
-      "age": "age.village",
+      "age": "age.craft",
       "sizeX": 1,
       "sizeZ": 1,
       "height": 0.05,

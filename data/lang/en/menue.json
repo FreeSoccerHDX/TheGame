@@ -250,6 +250,7 @@
     "Bedürfnisse": "Needs",
     "Vorkommen": "Deposits",
     "KI-Dörfer": "AI villages",
+    "Startlager": "Starting supplies",
     "Aus: keine Gegner · Friedlich: nur scheue Wölfe · Normal: Wolfsrudel und ein Banditenlager · Stark: mehr und stärkere Gegner": "Off: no enemies · Peaceful: only shy wolves · Normal: wolf packs and a bandit camp · Strong: more and stronger enemies",
     "Wie viele Spieltage Frühling, Sommer, Herbst und Winter dauern. Im Winter wachsen keine Felder.": "How many game days spring, summer, fall, and winter last. No crops grow in winter.",
     "Jahreszeiten": "Seasons",
@@ -289,6 +290,11 @@
     "Seed, genaue Größe, Gegner, Arbeiter, Jahreszeiten, Mods und mehr": "Seed, exact size, enemies, workers, seasons, mods, and more",
     "Weniger ▴": "Less ▴",
     "Erweitert ▾": "Advanced ▾"
+  },
+  "src/UI/NewWorldDialogLegacy49.cs": {
+    "Erbe der Weltenuhr": "Legacy of the World Clock",
+    "Dein Dorf beginnt mit mehr Vorräten: zusätzlich {0}.": "Your village starts with extra supplies: {0}.",
+    "Vollende in einer Welt die Weltenuhr. Danach kannst du neue Welten mit einem großen Startlager beginnen.": "Complete the World Clock in any world. After that, you can start new worlds with large starting supplies."
   },
   "src/UI/OptionsMenu.Controls49.cs": {
     "Zurücksetzen": "Reset",

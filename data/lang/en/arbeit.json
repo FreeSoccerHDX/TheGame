@@ -19,6 +19,8 @@
     "Kerbe, Keil und Fallrichtung: Arbeiter fällen Bäume deutlich schneller.": "",
     "Steinbruch": "",
     "Keile und Hebel: Arbeiter brechen Stein deutlich schneller.": "",
+    "Dreifelderwirtschaft": "",
+    "Ein Drittel ruht, zwei Drittel tragen: Der Boden bleibt fett und jede Ernte bringt mehr Getreide.": "",
     "Langbögen": "",
     "Lange Eibenbögen für die Wachtürme: sie treffen Gegner schon von weiter weg.": "",
     "Verstärkte Palisaden": "",
@@ -80,7 +82,7 @@
     "Bodenkunde": "",
     "Gesteinsproben verraten, was tief im Boden liegt: Bohrtürme stehen auch fern von Felswänden, überall wo der Boden erkundet ist.": "",
     "Dampfbohrer": "",
-    "Ein Kolben schlägt, das Gestänge dreht: Bohrtürme arbeiten deutlich schneller.": "",
+    "Ein Kolben schlägt, das Gestänge dreht: Bohrtürme arbeiten noch etwas schneller.": "",
     "Tiefbohrung": "",
     "Gehärtete Bohrköpfe dringen bis zum Gold der Erz-Karte vor und machen jeden Bohrturm schneller.": "",
     "Vorkommen auffrischen": "",
@@ -89,6 +91,8 @@
     "Isolatoren aus Porzellan und Gittermasten aus Metall: Strom fließt über weite Strecken. Schaltet den Hochspannungsmast frei (20 m zwischen Masten).": "",
     "Kraftwerksbau": "",
     "Turbinen und Leuchtspulen machen aus Dampf viel mehr Strom. Schaltet das Kraftwerk frei (250 kW, so viel wie fünf Dampfmaschinen).": "",
+    "Gewächshausbau": "",
+    "Glas, Messing und warmes Licht: Schaltet das Gewächshaus frei. Es gibt zu jeder Jahreszeit Äpfel.": "",
     "Die klügsten Gnome zeichnen den Bauplan eures Wunders. Schaltet die Weltenuhr frei, das größte Bauwerk eures Clans.": "",
     "Stahlwerkzeug": "",
     "Gehärtete Klingen: Werkzeuge halten länger und Arbeiter sammeln schneller. Der Werkzeugmacher und der Held an der Werkbank machen Äxte, Spitzhacken und Harken aus Stahl.": "",
@@ -226,6 +230,7 @@
     "In der Mechanikwerkstatt": "",
     "Am Hochofen": "",
     "In der Fabrik": "",
+    "Im Gewächshaus": "",
     "Im Hafen": "",
     "Im Gebäude": "",
     "Im Turm": "",
@@ -439,6 +444,7 @@
     "{0} % Forschungsgeschwindigkeit": "",
     "{0} % Ausbildungstempo neuer Arbeiter": "",
     "{0} % Arbeitstempo von Mühle, Säge und Ofen": "",
+    "{0} % Getreide je Ernte": "",
     "{0} % Haltbarkeit der Werkzeuge": "",
     "{0} % Reichweite der Wachtürme": "",
     "{0} % Schaden der Wachtürme": "",
@@ -651,7 +657,8 @@
     "Genug Waffen im Dorflager – der Schmied wartet": "",
     "Fertigt: {0}": "",
     "Schmiedet: {0}": "",
-    "{0}: {1} · {2} s (Forschung {3})": ""
+    "{0}: {1} · {2} s (Forschung {3})": "",
+    "{0}: {1} · {2} s (ab Zeitalter {3})": ""
   },
   "src/Game/WorkerFood.cs": {
     "Das kann man nicht essen": "",
@@ -859,6 +866,7 @@
     "Ausgabe": ""
   },
   "src/UI/ResearchWindow.cs": {
+    "Zeitalter {0}": "",
     "Stufe {0} · {1}": "",
     "Nichts in Forschung.": "",
     "Aufstieg in die nächste Stufe und allgemeine Forschung (Verwaltung, Lager, Grundlagen). Arbeiter-, Kriegs- und Werkstattforschung gibt es in Schule, Kriegsakademie und Labor.": "",
@@ -896,7 +904,6 @@
     "VII": "",
     "VIII": "",
     "IX": "",
-    "Zeitalter {0}": "",
     "Aktuell": "",
     "Erreicht": "",
     "Noch nicht erreicht": "",

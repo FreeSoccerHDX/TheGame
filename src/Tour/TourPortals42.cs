@@ -48,7 +48,7 @@ public partial class Main
             await CloseEventCard();
             await WaitFor(() => !_authority.HeroIsDown(me), GameAuthority.HeroDownSeconds + 20);
             _authority.ClearEnemies(p.WorldX, p.WorldZ, 300);
-            _session.Actions.Send(new DebugTroopsCommand("age", "age.village"));
+            _session.Actions.Send(new DebugTroopsCommand("age", "age.craft"));
             _authority.VillageDeposit(team, "item.wood", 300);
             _authority.VillageDeposit(team, "item.stone", 300);
             await Wait(2);
@@ -212,7 +212,7 @@ public partial class Main
             var window = PortalWindow.Find(_hud);
             var menu = _hud.Build;
             int myTeam = VillageRules.LocalTeam;
-            _session.Actions.Send(new DebugTroopsCommand("age", "age.village"));
+            _session.Actions.Send(new DebugTroopsCommand("age", "age.craft"));
             foreach (var (item, n) in new[] { (VillageRules.Food, 300), ("item.stone", 300), ("item.wood", 300), ("item.planks", 80) })
                 _session.Actions.Send(new DebugGrantCommand(item, n));
             await WaitFor(() => !InGame || _session.Village.Count(myTeam, "item.planks") >= 80 && TechRules.BuildingLock(def, _session.Tech.Of(myTeam)) == null, 8);

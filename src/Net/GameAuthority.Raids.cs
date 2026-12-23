@@ -15,7 +15,7 @@ namespace Gnomeworks.Net;
 // town centre on the side they come from, fight for RaidSeconds (Raiding in GameAuthority.Combat.cs), walk home and vanish.
 public sealed partial class GameAuthority
 {
-    /// <summary>A raid arrived: raided team, its attackers, where from ("camp", "faction", "event", "debug") (tests, logs).</summary>
+    /// <summary>A raid arrived: raided team, its attackers, where from ("camp", "faction", "wonder", "event", "debug") (tests, logs).</summary>
     public event Action<int, RaidPlan, string> WarbandSent;
     /// <summary>A raid was announced: team, plan, source (tests, logs).</summary>
     public event Action<int, RaidPlan, string> RaidAnnounced;
@@ -118,7 +118,7 @@ public sealed partial class GameAuthority
         if (warn <= 0) return LaunchRaid(r) > 0;
         var f = tc.GetFootprint();
         if (RaidSpawn(r, f) is { } sp) (r.SpawnX, r.SpawnZ, r.SpawnSea, r.HasSpawn) = (sp.X, sp.Z, sp.Sea, true); // 0.43: the warning names the side they really come from
-        r.Sides = r.HasSpawn && source is "camp" or "faction" ? MoreSides49(r, f) : null; // 0.49: big late raids come from several directions
+        r.Sides = r.HasSpawn && source is "camp" or "faction" or WonderRules.RaidSource ? MoreSides49(r, f) : null; // 0.49: big late raids come from several directions
         TeamNotice(team, ThreatRules.TextWarning(plan, RaidName(r), RaidWind(r, f), warn) + " · " + ThreatText(team));
         SyncRaidStates49(); // 0.49: the banner (GameAuthority.RaidState49.cs)
         RaidAnnounced?.Invoke(team, plan, source);
@@ -128,7 +128,8 @@ public sealed partial class GameAuthority
 
     /// <summary>"Grauwolf-Clan aus Wolfsklamm" for a faction raid, else empty.</summary>
     string RaidName(TeamRaid r) =>
-        r.Source == "faction" && FactionStates?.Get(r.SourceId) is { } s ? $"{FactionDatabase.Archetype(s.Archetype)?.Name} aus {Settlements?.Get(r.SourceId)?.Name}" : "";
+        r.Source == "faction" && FactionStates?.Get(r.SourceId) is { } s ? $"{FactionDatabase.Archetype(s.Archetype)?.Name} aus {Settlements?.Get(r.SourceId)?.Name}"
+        : r.Source == WonderRules.RaidSource ? WonderRules.TextRaidName : ""; // 0.49
 
     /// <summary>
     /// 0.43: where the attackers of a raid appear: on the village's land (GameAuthority.LandReach.cs), out of sight of the
@@ -175,6 +176,7 @@ public sealed partial class GameAuthority
     {
         var plan = r.Plan;
         r.ArrivesAt = 0;
+        WonderRaidCame(r); // 0.49
         var tc = NearestTownCentre(r.Team, r.FromX, r.FromZ);
         if (tc == null || plan == null) return 0;
         var f = tc.GetFootprint();
