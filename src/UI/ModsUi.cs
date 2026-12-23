@@ -8,8 +8,8 @@ using Gnomeworks.World;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// Roadmap stage 5 in the interface: a quiet "Mods: 1 geladen – Beispiel-Mod 1.0" line in the
-/// bottom right corner of the main menu (tooltip: details and warnings) and the sections "Mods"
+/// Roadmap stage 5 in the interface: a quiet "Mods: 1 geladen – Mein Mod 1.0" line in the
+/// bottom right corner of the main menu, only with own mods (0.49; tooltip: details and warnings) and the sections "Mods"
 /// and "Statistik" in the debug window (F2).
 /// </summary>
 public static class ModsUi
@@ -19,7 +19,7 @@ public static class ModsUi
 
     public static void Attach(MainMenu menu, DebugPanel debug, Func<WorldSession> session)
     {
-        MenuLabel = UiTheme.Label(ModLoader.Summary, 14, UiTheme.TextDim);
+        MenuLabel = UiTheme.Label("", 14, UiTheme.TextDim);
         MenuLabel.Name = "ModsInfo";
         MenuLabel.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
         MenuLabel.GrowHorizontal = Control.GrowDirection.Begin;
@@ -32,8 +32,8 @@ public static class ModsUi
         MenuLabel.AddThemeColorOverride("font_color", UiTheme.Text);
         MenuLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.05f, 0.07f, 0.85f));
         MenuLabel.AddThemeConstantOverride("outline_size", 5);
-        MenuLabel.TooltipText = Details();
         menu.AddChild(MenuLabel);
+        RefreshMenuLabel();
 
         debug.AddLine("Mods", "mods", () => ModLoader.Summary);
         debug.AddLine("Mods", "warnings", () => ModLoader.Warnings.Count == 0 ? null : $"{ModLoader.Warnings.Count} Warnungen (siehe Log)");
@@ -84,11 +84,21 @@ public static class ModsUi
         };
     }
 
+    /// <summary>0.49: the player's own mods, empty without any (then the menu shows no line).</summary>
+    public static string MenuText()
+    {
+        var own = ModLoader.Mods.Where(m => m.Source?.Origin == "user").ToList();
+        int broken = ModLoader.Resolution.Entries.Count(e => e.Source?.Origin == "user" && e.Status == ModStatus.Error);
+        string errors = broken switch { 0 => "", 1 => "1 Mod mit Fehlern", _ => $"{broken} Mods mit Fehlern" };
+        return own.Count == 0 ? errors : broken == 0 ? ModRules.Summary(own) : $"{ModRules.Summary(own)} · {errors}";
+    }
+
     /// <summary>The menu line after the profile or the loaded set changed.</summary>
     public static void RefreshMenuLabel()
     {
         if (MenuLabel == null) return;
-        MenuLabel.Text = ModLoader.Summary;
+        MenuLabel.Text = MenuText();
+        MenuLabel.Visible = MenuLabel.Text.Length > 0;
         MenuLabel.TooltipText = Details();
     }
 

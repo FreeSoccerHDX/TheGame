@@ -43,6 +43,17 @@
       "handcraft": true,
     },
     {
+      "id": "recipe.stone_slab",
+      "inputs": [
+        { "item": "item.stone", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.stone_slab", "count": 1 },
+      ],
+      "duration": 1.0,
+      "handcraft": true,
+    },
+    {
       "id": "recipe.stone_axe",
       "inputs": [
         { "item": "item.sticks", "count": 2 },

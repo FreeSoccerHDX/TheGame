@@ -16,8 +16,6 @@ namespace Gnomeworks;
 public partial class Main
 {
     bool _rights49Done;
-    /// <summary>Tour: seconds of silence the banner shows (there is no real server that falls silent).</summary>
-    double? _silenceTest;
 
     /// <summary>Three made-up players for the pictures of player list and clan window.</summary>
     sealed class Players49 : IPlayerDirectory

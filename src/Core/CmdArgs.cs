@@ -14,8 +14,11 @@ public sealed class CmdArgs
         {
             if (!raw.StartsWith("--")) continue;
             int eq = raw.IndexOf('=');
-            if (eq < 0) _values[raw[2..]] = "";
-            else _values[raw[2..eq]] = raw[(eq + 1)..].Trim('"');
+            string key = eq < 0 ? raw[2..] : raw[2..eq];
+#if GW_PLAYER
+            if (Gnomeworks.Game.TestSwitches.Contains(key)) continue; // 0.49: no test switches in the game players get
+#endif
+            _values[key] = eq < 0 ? "" : raw[(eq + 1)..].Trim('"');
         }
     }
 

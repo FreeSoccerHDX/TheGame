@@ -7,7 +7,7 @@
 #   sh Gnomeworks-@VERSION@-linux-install.sh --uninstall  entfernen
 #
 # Ohne root, nur fuer den angemeldeten Benutzer. Welten und Einstellungen liegen in ~/.local/share/Gnomeworks;
-# weder Upgrade noch Entfernen fasst sie an.
+# ein Upgrade fasst sie nie an, das Entfernen fragt danach.
 set -u
 VERSION='@VERSION@'
 SHA256='@SHA256@'
@@ -138,6 +138,7 @@ command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t 
 if [ -z "$OLD" ]; then say "Gnomeworks $VERSION ist installiert: $DIR"
 elif [ "$OLD" = "$VERSION" ]; then say "Gnomeworks $VERSION wurde neu installiert: $DIR"
 else say "Upgrade von $OLD auf $VERSION fertig: $DIR"; fi
+say "Sprache des Spiels: Deutsch"
 say "Starten: im Anwendungsmenue unter Spiele oder mit $BIN/gnomeworks"
 say "Entfernen: sh \"$DIR/uninstall.sh\""
 exit 0

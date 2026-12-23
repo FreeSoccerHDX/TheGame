@@ -115,7 +115,7 @@ public static class CraftingTests
         LoadRecipes();
         Assert.Equal(0, RecipeDatabase.Warnings.Count, "recipe warnings: " + string.Join("; ", RecipeDatabase.Warnings));
         var hand = RecipeDatabase.All.Where(r => !r.NeedsStation).ToList();
-        Assert.True(hand.Count is >= 5 and <= 8, $"5–8 hand recipes (got {hand.Count})");
+        Assert.True(hand.Count is >= 5 and <= 9, $"5–9 hand recipes (got {hand.Count})");
         var problems = RecipeDatabase.CheckReferences();
         Assert.Equal(0, problems.Count, "unknown items: " + string.Join("; ", problems));
         Assert.True(RecipeDatabase.HandcraftMultiplier > 1f, "handcrafting is slower than a machine");

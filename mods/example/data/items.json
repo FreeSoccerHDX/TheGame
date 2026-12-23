@@ -2,12 +2,12 @@
 {
   "items": [
     {
-      "id": "item.stone_slab",
-      "name": "Steinplatte",
-      "description": "Eine flach geschlagene Steinplatte – Baumaterial aus der Beispiel-Mod.",
+      "id": "item.ornate_slab",
+      "name": "Zierplatte",
+      "description": "Eine sauber geglättete Steinplatte – Baumaterial aus der Beispiel-Mod.",
       "category": "resource",
       "stackSize": 20,
-      "icon": "stone_slab.png",
+      "icon": "ornate_slab.png",
     },
   ],
 }

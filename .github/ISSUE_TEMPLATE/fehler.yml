@@ -1,0 +1,42 @@
+name: Fehler melden
+description: Etwas in Gnomeworks funktioniert nicht oder das Spiel ist abgestürzt.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! Dieses Formular ist **öffentlich**. Schreib bitte keine Passwörter, Adressen oder echten Namen hinein.
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du gemacht, was ist passiert und was hättest du erwartet?
+      placeholder: Ich habe eine Mühle ausgebaut. Danach ging kein Müller mehr hinein.
+    validations:
+      required: true
+  - type: textarea
+    id: bericht
+    attributes:
+      label: Bericht aus dem Spiel
+      description: Im Spiel Esc drücken, „Fehler melden“ und „Kopieren und Formular öffnen“ anklicken. Dann hier mit Strg+V einfügen. Nach einem Absturz bietet das Spiel den Bericht beim nächsten Start von selbst an.
+      render: text
+    validations:
+      required: false
+  - type: dropdown
+    id: wie_oft
+    attributes:
+      label: Passiert es wieder?
+      options:
+        - Jedes Mal
+        - Manchmal
+        - Bisher nur einmal
+        - Weiß ich nicht
+    validations:
+      required: false
+  - type: textarea
+    id: mehr
+    attributes:
+      label: Bilder und Weiteres
+      description: Bilder kannst du einfach hier hineinziehen. Spielst du mit Mods oder auf einem Server? Dann schreib es dazu.
+    validations:
+      required: false

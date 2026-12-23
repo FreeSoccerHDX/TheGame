@@ -61,6 +61,7 @@ $Inv = [Globalization.CultureInfo]::InvariantCulture
 # ---------------------------------------------------------------- helpers
 
 $script:NextPort = $PortBase
+$env:GW_TEST_MODS = '1' # 0.49: servers and clients load the example mod (switched off by default), group "mods"
 if ($NetTimeoutMs -gt 0) { $env:GW_NET_TIMEOUT_MS = "$NetTimeoutMs" } # inherited by every Godot process started below
 function Get-FreeUdpPort {
     while ($script:NextPort -gt 0 -and $script:NextPort -lt 65000) {
@@ -1863,12 +1864,13 @@ if ($ready) {
     Add-Result 'village' 'Carl (joining later) sees the stockpile Anna left' ((& $noWater $carlFin) -eq (& $noWater $finA) -and $waterC -ge $waterA -and $treeOk -and $finA -match 'item\.') "Anna: $finA | Carl: $carlFin"
     # Research and ages (0.12, Main.MpTech / MpWatchTech): Anna researches Tragekoerbe and advances to Dorf;
     # Carl (joining later) gets age, techs and the unlocked school with the snapshot; the server saves tech.json.
+    # 0.49: the steps portals and ships on the same server raise the age on to Handwerk (portal and harbour need it).
     $techA = Get-Line 'anna' '^\[mp\] tech: '
     Add-Result 'research' 'Anna researches a tech and advances to Dorf through the research window; the school unlocks' ([bool]("$techA" -match 'ok=True')) "$techA"
     $techC = Get-FirstLine 'carl' '^\[mp\] tech= '
-    Add-Result 'research' 'Carl (joining later) sees age Dorf, the researched tech and the unlocked school' ([bool]("$techC" -match 'age=age\.village .*tech\.baskets.* school=open')) "$techC"
+    Add-Result 'research' 'Carl (joining later) sees age Dorf, the researched tech and the unlocked school' ([bool]("$techC" -match 'age=age\.(village|craft) .*tech\.baskets.* school=open')) "$techC"
     $tfile = if ($world) { Join-Path $world.FullName 'entities/tech.json' } else { '' }
-    Add-Result 'research' 'server saves the research state (entities/tech.json)' ([bool]($tfile -and (Test-Path $tfile) -and ((Get-Content $tfile -Raw) -match 'age\.village'))) "$tfile"
+    Add-Result 'research' 'server saves the research state (entities/tech.json)' ([bool]($tfile -and (Test-Path $tfile) -and ((Get-Content $tfile -Raw) -match 'age\.(village|craft)'))) "$tfile"
     # 0.15 (Main.MpResearch): Anna pays Vorratsgruben with the wood in her inventory; the shown storage capacity rises;
     # Carl (joining later) gets the storage bonus with the snapshot.
     $res2A = Get-Line 'anna' '^\[mp\] research2: '

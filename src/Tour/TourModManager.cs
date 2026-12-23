@@ -36,7 +36,7 @@ public partial class Main
             var own = ModLoader.WorldSelection(_save);
             bool worldFile = own != null && !own.NewModsEnabled && own.Find("example")?.Enabled == true;
             GD.Print($"[auto] modmanager: world selection ok={worldFile} (mods.json: {(own == null ? "none" : string.Join(", ", own.Mods.Select(m => $"{m.Id}={(m.Enabled ? "an" : "aus")}")))}; scope {ModLoader.ActiveScope}; order {ModLoader.Resolution.OrderText})");
-            int benches = _session.Buildings.All.Count(b => b.Def == "building.stone_bench");
+            int benches = _session.Buildings.All.Count(b => b.Def == "building.ornate_bench");
             string profileBefore = ModLoader.Profile.ToJson();
 
             SaveNow();
@@ -130,9 +130,9 @@ public partial class Main
             LoadWorld(SaveSystem.ListWorlds().First(s => s.FolderPath == folder));
             await WaitUntil(() => _state == State.Playing, 60);
             await Wait(2.5);
-            bool without = _state == State.Playing && ModLoader.Reloads == reloads + 1 && ItemDatabase.Get("item.stone_slab") == null && BuildingDatabase.Get("building.stone_bench") == null
-                           && !ModRegistry.Active.Any(m => m.Id == "example") && _session.Buildings.All.Count(b => b.Def == "building.stone_bench") == benches;
-            GD.Print($"[auto] modmanager: world without mod ok={without} (scope {scope}, reloads {reloads} -> {ModLoader.Reloads}, active {ModRules.ListText(ModRegistry.Active)}, slab def {ItemDatabase.Get("item.stone_slab") != null}, benches kept {benches}, state {_state})");
+            bool without = _state == State.Playing && ModLoader.Reloads == reloads + 1 && ItemDatabase.Get("item.ornate_slab") == null && BuildingDatabase.Get("building.ornate_bench") == null
+                           && !ModRegistry.Active.Any(m => m.Id == "example") && _session.Buildings.All.Count(b => b.Def == "building.ornate_bench") == benches;
+            GD.Print($"[auto] modmanager: world without mod ok={without} (scope {scope}, reloads {reloads} -> {ModLoader.Reloads}, active {ModRules.ListText(ModRegistry.Active)}, slab def {ItemDatabase.Get("item.ornate_slab") != null}, benches kept {benches}, state {_state})");
             await Shot(dir, "modmanager_welt_ohne_mod");
 
             // ---- switched on again: back to the old data
@@ -145,8 +145,8 @@ public partial class Main
             LoadWorld(SaveSystem.ListWorlds().First(s => s.FolderPath == folder));
             await WaitUntil(() => _state == State.Playing, 60);
             await Wait(1.0);
-            bool back = _state == State.Playing && ItemDatabase.Get("item.stone_slab") != null && BuildingDatabase.Get("building.stone_bench") != null
-                        && ModRegistry.Active.Any(m => m.Id == "example") && ModsUi.MenuLabel?.Text == ModLoader.Summary;
+            bool back = _state == State.Playing && ItemDatabase.Get("item.ornate_slab") != null && BuildingDatabase.Get("building.ornate_bench") != null
+                        && ModRegistry.Active.Any(m => m.Id == "example") && ModsUi.MenuLabel?.Text == ModsUi.MenuText();
             GD.Print($"[auto] modmanager: mod back ok={back} (active {ModRules.ListText(ModRegistry.Active)}, reloads {ModLoader.Reloads}, menu '{ModsUi.MenuLabel?.Text}')");
         }
         catch (Exception e)

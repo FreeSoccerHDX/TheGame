@@ -50,7 +50,9 @@ public partial class Main
         authority.Clock = clock;
         session.Clock = clock;
         if (_args.Has("log-time") || _args.Has("mp-test")) authority.ClockSynced += c => GD.Print(ClockLine(c, session.Changes.Now));
+#if !GW_PLAYER
         if (_args.Has("log-time") && !_args.Has("mp-test")) ServerWatchWeatherRamp(authority, clock); // 0.33: the dedicated server logs storm ramps too (TourHealth.cs)
+#endif
         GD.Print($"[game] world time: {clock.Text} (day = {clock.DayMinutes:0.#} min)");
     }
 

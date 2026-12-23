@@ -1,0 +1,40 @@
+Fremde Software in Gnomeworks
+
+Bilder, Modelle, Musik, Geräusche und Texte des Spiels sind selbst gemacht. Diese Software anderer steckt darin:
+
+
+1. Godot Engine 4.7.2 (https://godotengine.org)
+
+Lizenz: MIT
+
+Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md).
+Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Godot enthält weitere freie Bibliotheken und eine Schrift. Alle Namen, Urheber und Lizenztexte zeigt das Spiel im
+Hauptmenü unter „Über das Spiel“ („Teile der Engine“, „Lizenztexte“).
+
+
+2. .NET 10 Laufzeit (https://github.com/dotnet/runtime)
+
+Lizenz: MIT, Copyright (c) .NET Foundation and Contributors
+
+Die fertigen Versionen des Spiels bringen die Laufzeit mit. Ihr Lizenztext und die Hinweise zu den darin enthaltenen
+Teilen liegen im Spielordner unter licenses/dotnet/ (LICENSE.TXT, THIRD-PARTY-NOTICES.TXT).
+
+
+3. Inno Setup (https://jrsoftware.org), nur im Installer für Windows
+
+Copyright (C) 1997-2026 Jordan Russell, Teile Copyright (C) 2000-2026 Martijn Laan. Alle Rechte vorbehalten.

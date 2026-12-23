@@ -13,6 +13,14 @@
     <Compile Remove="tools/**" />
     <None Remove="tools/**" />
   </ItemGroup>
+  <!-- 0.49 player builds (tools/build_release.ps1 sets GW_PLAYER_BUILD=1): the test tour, the multiplayer test scripts and the
+       benchmarks (src/Tour, the test part of Main.cs) are left out; GW_PLAYER marks the few places that call them. -->
+  <PropertyGroup Condition="'$(GW_PLAYER_BUILD)' == '1'">
+    <DefineConstants>$(DefineConstants);GW_PLAYER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(GW_PLAYER_BUILD)' == '1'">
+    <Compile Remove="src/Tour/**" />
+  </ItemGroup>
   <!-- 0.35 player builds (tools/build_release.ps1, Godot's .NET export publishes self-contained): only the plain .NET
        runtime pack is needed, and the build script may pin its version (GW_EXPORT_RUNTIME_VERSION) to one in the
        local NuGet cache, because nuget.config builds offline. -->

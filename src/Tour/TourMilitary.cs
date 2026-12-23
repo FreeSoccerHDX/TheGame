@@ -251,15 +251,6 @@ public partial class Main
 
     // ---------------------------------------------------------------- server log and multiplayer
 
-    /// <summary>Authority side: "[military] …" lines (commands, training, refusals) for the MP test.</summary>
-    void InitMilitary(GameAuthority authority)
-    {
-        authority.MilitaryChanged -= OnMilitaryChanged;
-        authority.MilitaryChanged += OnMilitaryChanged;
-    }
-
-    static void OnMilitaryChanged(string text) => GD.Print($"[military] {text}");
-
     bool _milDone;
 
     /// <summary>

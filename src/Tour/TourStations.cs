@@ -15,16 +15,6 @@ namespace Gnomeworks;
 // single-player tour step and multiplayer test step.
 public partial class Main
 {
-    /// <summary>Opens a crafting station's own window (centred) with the inventory; the C window and other building windows close.</summary>
-    void OpenStation(long buildingId)
-    {
-        if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
-        _hud.Storage.Close();
-        _hud.Crafting.Close();
-        _hud.GetNodeOrNull<MachineWindow>("Machine")?.Close();
-        StationWindow.OpenFor(_hud, _session, buildingId);
-    }
-
     /// <summary>
     /// Single-player tour step (--shots), runs after TourBuilding: places a workbench, a campfire and
     /// a chest next to the player through the authority's store, opens the workbench and the campfire
