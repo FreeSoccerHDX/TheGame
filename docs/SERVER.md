@@ -44,6 +44,8 @@ Godot_v4.7.2-stable_mono_win64_console.exe --headless --path <Quellordner> -- --
   von Hand nach `Server/` kopieren (Welten nach `Server/Welten/`).
 * Schalter auf der Kommandozeile gehen vor (`--world=`, `--port=`, `--bind=`, `--max-players=`), sonst
   gilt die Datei.
+* Sprache der Startskripte und des Linux-Installers: Deutsch auf deutschen Systemen (`LC_ALL`, `LC_MESSAGES`, `LANG`; Windows:
+  Anzeigesprache), sonst Englisch; `GW_LANG=de` oder `GW_LANG=en` geht vor.
 * `--no-console`: kein Lesen von der Standardeingabe (z. B. wenn sie nicht angeschlossen ist).
 * `--admin-port=<Port>` (0 = aus) und `--admin-bind=<IP>`: Web-Verwaltung (siehe „Web-Verwaltung“); sonst gilt `webAdmin` in `server.json`.
 * `--no-restart`: `/restore` beendet den Server mit Exit-Code 75, statt ihn selbst neu zu starten
@@ -183,6 +185,10 @@ Server-Rechner** öffnen.
 Token oder einem **Admin-Passwort** meldet man sich an. Das Passwort setzt man auf der Seite unter „Zugang“ oder trägt es
 als `"password": "…"` in `webAdmin` ein; der Server ersetzt es beim nächsten Start durch einen Hash (`passwordHash`,
 PBKDF2). „Neuen Token erzeugen“ macht den alten sofort ungültig.
+
+**Sprache (0.49):** Die Seite spricht Deutsch und Englisch: zuerst die Sprache des Browsers, oben rechts umschaltbar
+(die Wahl bleibt in diesem Browser gespeichert). Antworten des Servers kommen in derselben Sprache; Konsole, Server-Log
+und `webadmin.log` bleiben deutsch. Texte: `src/Net/WebAdminTexts49.cs`.
 
 **Was die Seite kann:**
 
