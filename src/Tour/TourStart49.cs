@@ -133,6 +133,7 @@ public partial class Main
             settings.Onboard = savedOnboard;
             settings.TownCentreTab = savedTab;
             settings.Skin = lookBefore;
+            settings.Save(); // "Übernehmen" stored the test look: the next run would start with it
             settings.UiScale = scale0;
             GetWindow().Size = size0;
             UiScale.Refresh();
@@ -211,6 +212,8 @@ public partial class Main
         GD.Print($"[auto] start49: pause menu fits {fits}, help opens {open} and leads back {back} ok={fits && open && back}");
 
         var skins = GetTree().Root.FindChildren("SkinEditor", "Control", true, false).OfType<SkinEditor>().Single();
+        GameSettings.Current.Skin = null; // the usual gnome, whatever look the player wears
+        _world.Player.HeroModel.SetSkin(HeroSkin.Parse(null));
         Press("Held gestalten");
         await Wait(0.3);
         var look0 = skins.Skin;
