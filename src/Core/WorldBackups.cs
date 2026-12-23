@@ -32,8 +32,15 @@ public static class WorldBackups
     public const string Extension = ".zip";
     /// <summary>Kinds of backups (part of the file name).</summary>
     public const string Auto = "auto", Shutdown = "beenden", Manual = "manuell", BeforeUpdate = "vor-update", BeforeRestore = "vor-wiederherstellung";
+    /// <summary>0.49: the state a save is about to replace (<see cref="CreateRolling"/>).</summary>
+    public const string Rolling = "zwischenstand";
     /// <summary>How many backups of each non-rotating kind are kept.</summary>
     public const int SpecialKept = 5;
+    /// <summary>0.49: rolling copies kept, and the least time between the states of two of them (saving three times in a minute must not push the older ones out).</summary>
+    public const int RollingKept = 3;
+    public static readonly TimeSpan RollingGap = TimeSpan.FromMinutes(2);
+
+    static int KeptOf(string reason) => reason == Rolling ? RollingKept : SpecialKept;
     const string StampFormat = "yyyyMMdd-HHmmss-fff";
 
     /// <summary>Kinds that share the rotation of the configurable count (interval and clean shutdown).</summary>
@@ -46,6 +53,7 @@ public static class WorldBackups
         Manual => "Von Hand",
         BeforeUpdate => "Vor Versions-Update",
         BeforeRestore => "Vor Wiederherstellung",
+        Rolling => "Zwischenstand",
         _ => string.IsNullOrEmpty(reason) ? "Sicherung" : reason,
     };
 
@@ -102,6 +110,75 @@ public static class WorldBackups
         return (Read(final), removed);
     }
 
+    /// <summary>
+    /// 0.49: before a save replaces the world's files, the whole current state goes into a backup of kind
+    /// <see cref="Rolling"/> (time = when that state was saved), so the "Sicherungen" list and the damaged-save dialog
+    /// offer the last few saves with everything in them. Null when this state is backed up already (an interval backup
+    /// after the last save), when the newest rolling copy is younger than <see cref="RollingGap"/>, or for a new world.
+    /// </summary>
+    public static BackupInfo CreateRolling(string worldFolder)
+    {
+        string meta = Path.Combine(worldFolder, "metadata.json");
+        if (!File.Exists(meta)) return null;
+        var saved = File.GetLastWriteTimeUtc(meta);
+        foreach (var b in List(worldFolder, withDetails: false))
+        {
+            if (b.Reason == Rolling ? saved - b.CreatedUtc < RollingGap : b.CreatedUtc >= saved) return null;
+        }
+        var (made, _) = Create(worldFolder, Rolling, SpecialKept, saved);
+        // The partial copies of older versions (folders with a few files) are covered by this one.
+        foreach (var dir in Directory.GetDirectories(BackupFolder(worldFolder)))
+        {
+            if (!DateTime.TryParseExact(Path.GetFileName(dir), "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) continue;
+            try { Directory.Delete(dir, true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        return made;
+    }
+
+    /// <summary>0.49: the text of a file inside a backup, or null (missing, unreadable backup).</summary>
+    public static string ReadEntry(string backupPath, string rel)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(backupPath);
+            if (zip.GetEntry(rel) is not { } entry) return null;
+            using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
+            return reader.ReadToEnd();
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 0.49: why this folder of the saves folder cannot be shown as a world (a German sentence), or null when it is no
+    /// world at all (an empty or foreign folder).
+    /// </summary>
+    public static string UnreadableReason(string folder)
+    {
+        bool world = File.Exists(Path.Combine(folder, "metadata.json")) || File.Exists(Path.Combine(folder, "world_config.json"))
+                     || Directory.Exists(Path.Combine(folder, "entities")) || Directory.Exists(Path.Combine(folder, "chunks"));
+        if (!world) return null;
+        foreach (string must in new[] { "metadata.json", "world_config.json" })
+        {
+            string path = Path.Combine(folder, must);
+            if (!File.Exists(path)) return $"Die Datei {must} fehlt.";
+            try
+            {
+                using var s = File.OpenRead(path);
+                if (CheckStream(must, s) != null) return $"Die Datei {must} ist beschädigt.";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return $"Die Datei {must} lässt sich nicht öffnen. Vielleicht benutzt sie gerade ein anderes Programm.";
+            }
+        }
+        return "Die Beschreibung der Welt ist beschädigt.";
+    }
+
     /// <summary>Removes the oldest backups beyond the limits; returns how many were removed.</summary>
     public static int Rotate(string worldFolder, int keep)
     {
@@ -109,7 +186,7 @@ public static class WorldBackups
         int removed = 0;
         foreach (var group in List(worldFolder, withDetails: false).GroupBy(b => IsRotating(b.Reason) ? "*" : b.Reason))
         {
-            int limit = group.Key == "*" ? keep : SpecialKept;
+            int limit = group.Key == "*" ? keep : KeptOf(group.Key);
             foreach (var old in group.OrderByDescending(b => b.FileName, StringComparer.Ordinal).Skip(limit))
             {
                 try

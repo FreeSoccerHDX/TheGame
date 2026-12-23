@@ -120,6 +120,8 @@ public static class Program
         Linux42Tests.Register(Add); // 0.42: German formats, UI scale damping, display driver, engine errors
         DiplomacyTests.Register(Add); // 0.19: player factions, ownership, stances, trade, PvP setting
         ClanTests.Register(Add); // 0.30: clans - members control everything like the leader, invitations, requests, ranks
+        Rights49Tests.Register(Add); // 0.49: the host's clan, guests, land around foreign town centres
+        Net49Tests.Register(Add); // 0.49: known servers, access, versions, chat channels
         Clan43Tests.Register(Add); // 0.43: start stock only for the first clan, founding wait, resting abandoned clans
         AiVillage47Tests.Register(Add); // 0.47: AI villages from abandoned clans (package D)
         AiRelations47Tests.Register(Add); // 0.47: AI villages trade, ally, attack, defend (package E)
@@ -129,6 +131,7 @@ public static class Program
         AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)
         Audio49Tests.Register(Add); // 0.49: mix, loops by sound, volume curve, music pieces
         SaveWriterTests.Register(Add); // 0.20: asynchronous saving (capture on the main thread, background writer)
+        Save49Tests.Register(Add); // 0.49: failed and partial saves, rolling copies, damaged worlds, profiler names
         WorkerLevelTests.Register(Add); // 0.30: worker intelligence levels 0-2 (stage 31)
         TransportTests.Register(Add); // carriers
         Workers43Tests.Register(Add); // 0.43 (agent E): carry places by real load, no-way blocks, "Handwerk", store choice

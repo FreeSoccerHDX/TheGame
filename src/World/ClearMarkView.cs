@@ -79,8 +79,12 @@ public partial class ClearMarkView : Node3D
         };
     }
 
-    /// <summary>A red disc with a white rim and the tool's icon.</summary>
-    static ImageTexture Badge(string icon)
+    static readonly Dictionary<string, ImageTexture> Badges = new();
+
+    /// <summary>A red disc with a white rim and the tool's icon (0.49: painted once, not for every world: 100 ms).</summary>
+    static ImageTexture Badge(string icon) => Badges.TryGetValue(icon, out var known) ? known : Badges[icon] = PaintBadge(icon);
+
+    static ImageTexture PaintBadge(string icon)
     {
         const int n = 96, inner = 68;
         var img = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);

@@ -615,7 +615,7 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- tree and rock obstacles for unit paths
 
     const double ObstacleCell = 4, ObstacleSeconds = 15;
-    const int ObstacleTileCells = 4;
+    const int ObstacleTileShift = 2, ObstacleTileCells = 1 << ObstacleTileShift;
     const double ObstacleTile = ObstacleCell * ObstacleTileCells;
 
     /// <summary>Present trees and rocks of a 16 m tile in 4 m cells (positions and trunk/rock radius).</summary>
@@ -637,13 +637,15 @@ public sealed partial class GameAuthority
         if (Caves != null && Caves.WallAt(x, z, rad)) return true; // 0.16: cave walls (GameAuthority.Caves.cs)
         if (Settlements != null && SettlementBuildingAt(x, z, rad)) return true; // 0.18: NPC settlement buildings (GameAuthority.Factions.cs)
         long kx = (long)Math.Floor(x / ObstacleCell), kz = (long)Math.Floor(z / ObstacleCell);
+        ObstacleTileData left = null, right = null; // 0.49: the (up to two) tiles of a row are looked up once, not once per cell
+        long row = long.MinValue, tx0 = (kx - 1) >> ObstacleTileShift;
         for (long gz = kz - 1; gz <= kz + 1; gz++)
         for (long gx = kx - 1; gx <= kx + 1; gx++)
         {
-            long tx = gx >= 0 ? gx / ObstacleTileCells : (gx - ObstacleTileCells + 1) / ObstacleTileCells;
-            long tz = gz >= 0 ? gz / ObstacleTileCells : (gz - ObstacleTileCells + 1) / ObstacleTileCells;
-            var tile = ObstacleTileAt(tx, tz);
-            var list = tile.Cells[(int)(gz - tz * ObstacleTileCells) * ObstacleTileCells + (int)(gx - tx * ObstacleTileCells)];
+            long tx = gx >> ObstacleTileShift, tz = gz >> ObstacleTileShift; // rounds down below 0 too
+            if (tz != row) (row, left, right) = (tz, null, null);
+            var tile = tx == tx0 ? left ??= ObstacleTileAt(tx, tz) : right ??= ObstacleTileAt(tx, tz);
+            var list = tile.Cells[(int)(gz & ObstacleTileCells - 1) * ObstacleTileCells + (int)(gx & ObstacleTileCells - 1)];
             if (list == null) continue;
             foreach (var c in list)
             {

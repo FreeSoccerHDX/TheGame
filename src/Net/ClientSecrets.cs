@@ -17,7 +17,7 @@ namespace Gnomeworks.Net;
 // exports. Elsewhere there is no such store: the values stay readable, but the file gets the rights 600 (only this user)
 // and says so in "hinweis". Godot-free (CoreTests).
 
-public sealed class ClientSecrets
+public sealed partial class ClientSecrets
 {
     public const string Suffix = ".secrets.json";
     const string DpapiPrefix = "dpapi:", PlainPrefix = "plain:";
@@ -29,6 +29,10 @@ public sealed class ClientSecrets
     public Dictionary<string, string> Keys { get; set; } = new();
     /// <summary>Server key → protected join password.</summary>
     public Dictionary<string, string> Passwords { get; set; } = new();
+    /// <summary>0.49: what this player has on a server, by the server's fixed id (ClientServers49.cs).</summary>
+    public Dictionary<string, KnownServer> Servers { get; set; } = new();
+    /// <summary>0.49: address ("host:port") → id of the server met there last.</summary>
+    public Dictionary<string, string> Addresses { get; set; } = new();
 
     [JsonIgnore] public string FilePath { get; private set; }
 
@@ -56,6 +60,8 @@ public sealed class ClientSecrets
         s ??= new ClientSecrets();
         s.Keys = Clean(s.Keys);
         s.Passwords = Clean(s.Passwords);
+        s.Addresses = Clean(s.Addresses);
+        s.Servers = (s.Servers ?? new()).Where(kv => !string.IsNullOrEmpty(kv.Key) && kv.Value != null).Take(200).ToDictionary(kv => kv.Key, kv => kv.Value);
         s.FilePath = string.IsNullOrEmpty(path) ? null : Path.GetFullPath(path);
         return s;
     }

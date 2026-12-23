@@ -510,7 +510,11 @@ public partial class MapWindow : Control, INeedsMouse
     public override void _Process(double delta)
     {
         using var prof = Gnomeworks.Game.Profiler.Scope("ui.map"); // 0.15 profiler
-        if (!Visible) return;
+        if (!Visible)
+        {
+            if (_terrain is { CoverReady: false }) _terrain.Process(); // 0.49: the overview of the whole world is there before the map opens
+            return;
+        }
         if (_world == null || !IsInstanceValid(_world) || Refuse?.Invoke() != null) // 0.31: closes when the hero goes underground
         {
             Close();

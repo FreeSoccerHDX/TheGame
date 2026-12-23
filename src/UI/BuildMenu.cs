@@ -603,6 +603,7 @@ public partial class BuildMenu : Control, INeedsMouse
             problem = GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup, _session.Changes, _session.Buildings, players, lvl, info);
         }
         if (problem == null && GameAuthority.ReplacesForeign(_session.Buildings, def, f, VillageRules.LocalTeam)) problem = DefenseRules.TextForeign; // 0.49
+        problem ??= HomeClanRules.LandProblem(_session.Teams, _session.Buildings, VillageRules.LocalTeam, f.CenterX, f.CenterZ); // 0.49
         problem ??= DrillProblem(def, x, z, rotation); // 0.46 (BuildMenuDrill46.cs)
         problem ??= ShoreProblemOf(def, f, rotation); // 0.40: the harbour faces deep water (BuildMenuWater.cs, remembers its answers)
         if (problem != null) return problem;
@@ -699,6 +700,7 @@ public partial class BuildMenu : Control, INeedsMouse
         _hasCell = true;
         _problem = SpotProblem(_selected, x, z, _rotation, false, _level, out _spot, Cache); // 0.40: from memory (BuildMenuPreview40.cs)
         view.WarmSite(_selected); // 0.40
+        if (_problem == null && _level == 0) view.WarmMine(_selected, x, z, _rotation); // 0.49
         view.ShowGhost(_selected, x, z, DoorSide(x, z), _problem == null, _level, ClearsText(_spot) != null); // orange: trees or rocks are cleared first
         view.ShowObstacle(_spot, _problem != null); // 0.49 (BuildingViewObstacle49.cs)
         if (LevelRules.IsConnector(_selected) || StairsPreview != null) UpdateStairsInfo(x, z); // 0.37: heights of stairs (BuildMenuWays.cs)
@@ -879,27 +881,6 @@ public partial class BuildMenu : Control, INeedsMouse
         // Lay the cards out right away (tests read card rectangles in the same frame).
         _cardScroll.ScrollVertical = 0;
         _cards.Notification((int)Container.NotificationSortChildren);
-    }
-
-    void BuildCards()
-    {
-        ClearGroupParts(); // 0.44
-        foreach (var c in _cardList) c.QueueFree();
-        _cardList.Clear();
-        foreach (var def in BuildMenuOrder.Sort(BuildingDatabase.All)) // 0.40: explicit order per tab; 0.15: others player buildings first, then village buildings (stable)
-        {
-            var card = new BuildCard(def);
-            card.Pressed += () =>
-            {
-                if (Current == Mode.Place && _selected == card.Def) SetMode(Mode.None);
-                else Select(card.Def.Id);
-            };
-            _cards.AddChild(card);
-            _cardList.Add(card);
-            AddGroupParts(card); // 0.44: arrow and drop-down copy of a group's variant
-        }
-        BuildTabs();
-        RefreshCosts();
     }
 
     void RefreshCosts()

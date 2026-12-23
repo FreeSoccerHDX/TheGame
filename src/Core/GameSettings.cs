@@ -159,6 +159,8 @@ public sealed class GameSettings
     public int BackupMinutes { get; set; } = 15;
     /// <summary>0.19: automatic backups kept per world (older ones are removed).</summary>
     public int BackupsKept { get; set; } = 5;
+    /// <summary>0.49: folders of worlds that were saved at another place because the usual one could not be written; the world list shows them too.</summary>
+    public List<string> WorldFolders { get; set; } = new();
 
     /// <summary>Changed key bindings: action name → list of binding codes ("key:W", "mouse:1"; see InputSetup). Missing actions use the defaults; an empty list means unbound.</summary>
     public Dictionary<string, List<string>> KeyBindings { get; set; } = new();
@@ -186,6 +188,8 @@ public sealed class GameSettings
     public string LastJoinAddress { get; set; } = "127.0.0.1";
     /// <summary>Port used by "Für Mitspieler öffnen" (<see cref="MinHostPort"/>..<see cref="MaxHostPort"/>).</summary>
     public int HostPort { get; set; } = Net.NetConst.DefaultPort;
+    /// <summary>0.49: the host's internet address as typed into the host dialog (only shown and copied there).</summary>
+    public string HostPublicAddress { get; set; } = "";
     /// <summary>
     /// 0.43: the PlayerId the server of the running client game gave this player (PlayerIdentities: another one than
     /// <see cref="PlayerId"/> when that id belongs to another key there); null outside a client game.
