@@ -18,7 +18,7 @@ public sealed partial class FrostTrollModel : TrollModel
         for (int i = 0; i < 7; i++)
         {
             float x = (i % 4 - 1.5f) * 0.26f, y = 1.05f - (i / 4) * 0.34f;
-            Part(torso, new CylinderMesh { TopRadius = 0f, BottomRadius = 0.085f, Height = 0.42f - (i / 4) * 0.08f, RadialSegments = 5, Rings = 1 }, i % 2 == 0 ? Ice : IceDark, x, y, 0.5f,
+            Part(torso, new CylinderMesh { TopRadius = 0f, BottomRadius = 0.085f, Height = 0.42f - (i / 4) * 0.08f, RadialSegments = 5, Rings = 1 }, i % 2 == 0 ? Ice : IceDark, x, y, 0.62f - 0.45f * x * x,
                 rotation: new Vector3(0.75f, 0f, -x * 0.6f));
         }
         for (int i = 0; i < 3; i++)
