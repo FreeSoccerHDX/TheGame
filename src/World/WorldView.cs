@@ -55,6 +55,7 @@ public partial class WorldView : Node3D
 
     public override void _Ready()
     {
+        Core.LoadTrace.Mark(); // 0.49: longer pieces are in the log
         double startX = _start.PlayerX ?? _start.FocusX;
         double startZ = _start.PlayerZ ?? _start.FocusZ;
         OriginX = Snap(startX);
@@ -64,6 +65,7 @@ public partial class WorldView : Node3D
         Terrain.Init(Generator, this);
         if (Session != null) Terrain.AttachChanges(Session.Changes);
         AddChild(Terrain);
+        Core.LoadTrace.Mark("terrain view");
 
         Game.PierDecks.Shown = Session != null ? new Game.PierDecks().Refresh(Session.Buildings) : null; // 0.40: before anything asks for heights
         if (Session != null)
@@ -75,15 +77,20 @@ public partial class WorldView : Node3D
             Piles = new ItemPileView { Name = "Piles" };
             Piles.Init(this, Session.Piles);
             AddChild(Piles);
+            Core.LoadTrace.Mark("piles view");
             Buildings = new BuildingView { Name = "Buildings" };
             Buildings.Init(this, Session.Buildings);
             AddChild(Buildings);
+            Core.LoadTrace.Mark("buildings view");
             AddChild(PowerView.For(this, Session.Buildings)); // stage 24: wires, lamps, water wheels
+            Core.LoadTrace.Mark("power view");
             AddChild(EntityView.For(this, Session.Entities)); // stage 5: test entity (signpost)
             AddChild(Units = UnitView.For(this, Session.Units)); // 0.11: worker units
+            Core.LoadTrace.Mark("units view");
             AddChild(DroneView46.For(this, Session.Buildings)); // 0.46: drones
             AddChild(Boats = BoatView.For(this, Session.Boats)); // 0.40: boats
             AddChild(Fishers = FisherView.For(this, Session.Buildings)); // 0.40: the fishers' jetties
+            Core.LoadTrace.Mark("boats and fishers view");
             Highlight = new SelectionHighlight { Name = "Highlight" };
             Highlight.Init(this);
             AddChild(Highlight);
@@ -107,6 +114,7 @@ public partial class WorldView : Node3D
             Player = new PlayerCharacter { Name = "Player" };
             Player.Init(this, startX, startZ, _start.Facing);
             AddChild(Player);
+            Core.LoadTrace.Mark("hero view");
             Terrain.SetDetailPoint(Player.WorldX, Player.WorldZ);
         }
 

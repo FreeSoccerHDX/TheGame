@@ -80,6 +80,7 @@ public partial class Main
         if (_world != null) _world.InputEnabled = false;
         GetViewport().GuiReleaseFocus(); // the menu stays below until the world is accepted (damaged save: back to it)
         _loading.Begin(worldName, detail, firstStep);
+        LoadTrace.Begin(worldName);
         _ = RunLoading(run, failed, work);
     }
 
@@ -305,7 +306,9 @@ public partial class Main
         StopNetwork();
         run.Text = "Lade Mods …";
         await DrawnFrame(run);
+        LoadTrace.Mark();
         ModLoader.ApplyForWorld(save); // 0.18: the world's mods (reloads the game data when they differ)
+        LoadTrace.Mark("mods");
         var (session, authority) = await OffThread(run, "Lese Spielstand …", 0.45f, () =>
         {
             var s = CreateSession(save, player);
@@ -315,12 +318,14 @@ public partial class Main
             InitClock(a, s, save);
             InitVillage(a, s, save, gen); // 0.11 (MainVillage.cs)
             MoveHeroToNewGround(player, a); // MainNewGround.cs
+            SaveSystem.WarmUpCapture(save, player, s); // 0.49: the first save while playing does not stutter
             return (s, a);
         });
         run.Text = "Baue Landschaft auf …";
         run.Progress = 0.95f;
         await DrawnFrame(run);
 
+        LoadTrace.Mark();
         // From here on it is the running game (EnterMenu leaves it like any other).
         _net = NetMode.Offline;
         _loadingTime = 0;
@@ -328,6 +333,7 @@ public partial class Main
         _worldName = save.Meta.Name;
         _worldSeed = save.Config.Seed;
         _unsavedPlay = 0;
+        _lastGoodSave = null; // 0.49 (MainLeave49.cs)
         _autosave = _autosaveInterval;
         HideMenuDialogs();
         _session = session;
@@ -339,14 +345,26 @@ public partial class Main
         var view = new WorldView { Name = "World" };
         view.Setup(gen, player, withPlayer: true, _session);
         SwapWorld(view);
+        LoadTrace.Mark("world view (rest)");
         await DrawnFrame(run); // the windows follow in the next frame
+        LoadTrace.Mark();
         view.Player.ItemsGained += (item, count) => _hud.Feed.Add(item, count);
         view.Player.Notice += (text, warning) => _hud.Feed.Message(text, warning);
         _hud.Inventory.Close();
-        BindGameWindows();
+        long busy = System.Diagnostics.Stopwatch.GetTimestamp();
+        foreach (var (name, bind) in WindowBinds()) // 0.49: in several frames
+        {
+            bind();
+            LoadTrace.Mark("window " + name);
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(busy).TotalMilliseconds < 12) continue;
+            await DrawnFrame(run);
+            busy = System.Diagnostics.Stopwatch.GetTimestamp();
+            LoadTrace.Mark();
+        }
         _hud.Reset();
         _hud.Players.Unbind();
         _pause.SetMode(PauseMode.Single);
+        LoadTrace.Mark("windows");
         _loadRun = null;
         _preparing = false; // _Process goes on with the terrain and the buildings and finishes (Main.FinishLoading)
     }

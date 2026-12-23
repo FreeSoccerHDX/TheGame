@@ -126,6 +126,7 @@ public static class Program
         Ident43Tests.Register(Add); // 0.43: player identity by a secret key per server
         AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)
         SaveWriterTests.Register(Add); // 0.20: asynchronous saving (capture on the main thread, background writer)
+        Save49Tests.Register(Add); // 0.49: failed and partial saves, rolling copies, damaged worlds, profiler names
         WorkerLevelTests.Register(Add); // 0.30: worker intelligence levels 0-2 (stage 31)
         TransportTests.Register(Add); // carriers
         Workers43Tests.Register(Add); // 0.43 (agent E): carry places by real load, no-way blocks, "Handwerk", store choice

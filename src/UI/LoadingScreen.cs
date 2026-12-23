@@ -5,6 +5,7 @@ namespace Gnomeworks.UI;
 /// <summary>Full-screen loading screen with progress; fades out when the world is ready.</summary>
 public partial class LoadingScreen : Control
 {
+    readonly Label _title;
     readonly Label _world;
     readonly ProgressBar _bar;
     readonly Label _status;
@@ -54,7 +55,8 @@ public partial class LoadingScreen : Control
 
         box.AddChild(GameLogo.Title(84, 42)); // 0.40
         box.AddChild(UiTheme.Spacer(10));
-        box.AddChild(UiTheme.Label("Welt wird geladen", 26, UiTheme.Text, bold: true));
+        _title = UiTheme.Label(LoadingTitle, 26, UiTheme.Text, bold: true);
+        box.AddChild(_title);
         _world = UiTheme.Label("", 18, UiTheme.TextDim);
         box.AddChild(_world);
         _bar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(560, 14) };
@@ -74,9 +76,12 @@ public partial class LoadingScreen : Control
     /// <summary>The world shown in the second line.</summary>
     public void SetWorld(string worldName, string detail) => _world.Text = string.IsNullOrEmpty(detail) ? worldName : $"{worldName} · {detail}";
 
-    /// <summary>Shows the screen at once; 0.39: <paramref name="status"/> is the first step.</summary>
-    public void Begin(string worldName, string detail, string status = "Gelände wird erzeugt …")
+    const string LoadingTitle = "Welt wird geladen";
+
+    /// <summary>Shows the screen at once; 0.39: <paramref name="status"/> is the first step; 0.49: leaving a world shows it too, with its own title.</summary>
+    public void Begin(string worldName, string detail, string status = "Gelände wird erzeugt …", string title = null)
     {
+        _title.Text = title ?? LoadingTitle;
         _fade?.Kill();
         Modulate = Colors.White;
         Visible = true;
