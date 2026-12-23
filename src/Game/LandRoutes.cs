@@ -220,7 +220,9 @@ public sealed class LandRoutes
     Chunk Get(int cx, int cz)
     {
         if (_chunks.TryGetValue((cx, cz), out var c)) return c;
-        return Work <= 0 ? null : _chunks[(cx, cz)] = Build(cx, cz);
+        if (Work <= 0) return null;
+        _built = true;
+        return _chunks[(cx, cz)] = Build(cx, cz);
     }
 
     double PointX(Chunk c, int i) => c.PX != null ? c.PX[i] : c.X * Side + (i % c.N + 0.5) * Side / c.N;
@@ -514,6 +516,41 @@ public sealed class LandRoutes
     /// </summary>
     public bool? LineClear(double ax, double az, double bx, double bz)
     {
+        // 0.49: who waits for his path search asks the same line again in every step (in a town some hundred units at a time).
+        // The answer depends only on the ground (Revision); the samples it took are counted again, so that everybody else
+        // gets his answer in the same step as before.
+        ref var known = ref Known(ax, az, bx, bz);
+        if (known.Revision == Revision + 1 && known.AX == ax && known.AZ == az && known.BX == bx && known.BZ == bz)
+        {
+            Work -= known.Samples;
+            Samples += known.Samples;
+            return known.Clear;
+        }
+        int work = Work;
+        var clear = LookAlong(ax, az, bx, bz);
+        // Built a chunk on the way: the next time takes fewer samples; nothing to keep yet.
+        if (clear is { } c && !_built) known = new KnownLine { AX = ax, AZ = az, BX = bx, BZ = bz, Revision = Revision + 1, Samples = work - Work, Clear = c };
+        return clear;
+    }
+
+    struct KnownLine
+    {
+        public double AX, AZ, BX, BZ;
+        /// <summary>Of the ground + 1; 0 = empty.</summary>
+        public int Revision, Samples;
+        public bool Clear;
+    }
+
+    const int KnownLines = 4096;
+    readonly KnownLine[] _known = new KnownLine[KnownLines];
+    /// <summary>The last look along a line built a chunk.</summary>
+    bool _built;
+
+    ref KnownLine Known(double ax, double az, double bx, double bz) => ref _known[HashCode.Combine(ax, az, bx, bz) & (KnownLines - 1)];
+
+    bool? LookAlong(double ax, double az, double bx, double bz)
+    {
+        _built = false;
         double len = LandRoute.Dist(ax, az, bx, bz);
         int n = (int)Math.Ceiling(len / 1.9);
         Chunk c = null, pc = null;

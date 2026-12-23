@@ -189,8 +189,14 @@ public sealed class OreExplored
         if (!_byTeam.TryGetValue(team, out var set)) _byTeam[team] = set = new HashSet<long>();
         int added = 0;
         var log = _log.GetValueOrDefault(team);
-        foreach (long k in OreMapRules.SeenFrom(x, z))
+        if (!double.IsFinite(x) || !double.IsFinite(z)) return 0;
+        // SeenFrom without its iterator: asked for every worker once a second.
+        var (x0, z0) = OreMapRules.ChunkOf(x - OreMapRules.SeeRadius, z - OreMapRules.SeeRadius);
+        var (x1, z1) = OreMapRules.ChunkOf(x + OreMapRules.SeeRadius, z + OreMapRules.SeeRadius);
+        for (long cx = x0; cx <= x1; cx++)
+        for (long cz = z0; cz <= z1; cz++)
         {
+            long k = OreMapRules.Key(cx, cz);
             if (!set.Add(k)) continue;
             log?.Add(k);
             added++;
