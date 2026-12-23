@@ -194,7 +194,7 @@ public partial class Main
                 GD.Print(Inv($"[auto] building: hover '{hover}' shown {hoverShown}, right click walks to the chest {usedBuilding?.Id == chest.Id}, left click opens it {opens}, distance {chest.GetFootprint().DistanceTo(p.WorldX, p.WorldZ):0.00} m ok={used}"));
                 _hud.Storage.Close();
                 _hud.Crafting.Close();
-                _hud.Inventory.Close();
+                CloseWindows49();
             }
         }
         finally

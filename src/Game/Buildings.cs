@@ -798,7 +798,7 @@ public static class BuildRules
     public const string TextNoRoom = "Hier ist kein Platz";
     public const string TextTooSteep = "Zu steil";
     public const string TextWater = "Nicht im Wasser";
-    public const string TextMissing = PayRules.TextMissing; // 0.39: "Es fehlt: 2 Bretter (0 im Lager, 1 im Rucksack)"
+    public const string TextMissing = PayRules.TextMissing; // 0.39: "Es fehlt: 2 Bretter (0 im Lager, 1 im Inventar)"
 
     /// <summary>True if (px, pz) is within building reach of the footprint.</summary>
     public static bool InReach(Footprint f, double px, double pz, double slack = 0) => f.DistanceTo(px, pz) <= Reach + slack;

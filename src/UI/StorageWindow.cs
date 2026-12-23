@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Gnomeworks.Core;
 using Gnomeworks.Game;
@@ -9,10 +10,10 @@ using Gnomeworks.World;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// Storage window of a chest (roadmap stage 22), shown left of the inventory window (Main opens
-/// both when the player uses a chest). Shows the building's Storage from session.Buildings and
+/// Storage window of a chest (roadmap stage 22), shown left of the inventory window (0.49: which opens with
+/// it only where the player moves items, InventoryBeside; else the button "Inventar"). Shows the building's Storage from session.Buildings and
 /// refreshes on its Changed event; closes when the building is removed, when the player walks
-/// farther than GameAuthority.StationRange + 1 m away or when the inventory window closes.
+/// farther than GameAuthority.StationRange + 1 m away or, at his own storage, when the inventory window closes.
 /// Moving items sends StorageTransferCommand through session.Actions:
 /// click a chest slot = take the stack, right click = take half, drag onto an inventory slot = take
 /// it there; Shift+click on an inventory slot = put it into the chest, drag an inventory slot onto
@@ -20,13 +21,13 @@ namespace Gnomeworks.UI;
 /// </summary>
 /// <remarks>
 /// Layout: like the other windows a full-screen, input-transparent root holds the panel and the
-/// tooltip. The panel sits left of the inventory panel (12 px gap), top aligned with it, with three
-/// slot columns; when the crafting window is open as well and three columns do not fit between it
-/// and the inventory (1280×720), it switches to two.
+/// tooltip. The panel sits left of the inventory panel (12 px gap), top aligned with it, with four
+/// slot columns; when the crafting window is open as well and they do not fit between it
+/// and the inventory (1280×720), it uses fewer.
 /// </remarks>
 public partial class StorageWindow : Control
 {
-    public const int Columns = 3;
+    public const int Columns = 4; // 0.49: three left half of the window empty; with more the build menu no longer fits beside it
     const int SlotGap = 6;
     const float Gap = 12;
     const float ScreenMargin = 24;
@@ -44,7 +45,34 @@ public partial class StorageWindow : Control
     readonly UpgradeSection _upgrade = new(); // 0.15: building upgrades (UpgradeSection.cs)
     readonly WorkplaceSection _workplace; // 0.15: village work buildings: workers, recipe, "Mitarbeiten" (WorkplaceSection.cs)
     readonly TowerSection _tower = new(); // 0.31: watchtower: crew, "Hinauswerfen", hit points (TowerSection.cs)
-    readonly VBoxContainer _extras; // 0.15: parts other features register (BuildingWindowSections)
+    readonly List<Control> _extras = new(); // 0.15: parts other features register (BuildingWindowSections)
+    readonly VBoxContainer _content; // 0.49: slots, their buttons and the hint
+    readonly StorageBulkBar _bulk;
+    readonly InventoryBeside _beside;
+
+    /// <summary>0.49: the place of a part in the window: state 0–2, content 3, settings 4–7, residents 8–9, upgrades 10–11.</summary>
+    static int OrderOf(Control part) => part switch
+    {
+        WorkplaceSection or TowerSection => 0,
+        TransportSection => 1,
+        PowerSection or HarbourSection or DroneSection or GroundSection or WonderSection => 2,
+        VBoxContainer => 3,
+        HerdSection => 4,
+        FactorySection => 5,
+        BuildingSettingsSection or FuelSection => 6,
+        WorkAreaSection => 7,
+        OccupantsSection => 9,
+        UpgradeSection => 10,
+        FocusSection => 11,
+        _ => 8,
+    };
+
+    /// <summary>0.49 (tests): the names of the shown parts from top to bottom.</summary>
+    public List<string> ShownParts => _workplace.GetParent().GetChildren().OfType<Control>().Where(c => c.Visible).Select(c => c.Name.ToString()).ToList();
+    /// <summary>0.49: the buttons below the slots (tests).</summary>
+    public StorageBulkBar Bulk => _bulk;
+    /// <summary>0.49: the button "Inventar" (tests).</summary>
+    public Button InventoryButton => _beside.Button;
 
     WorldSession _session;
     BuildingStore _store;
@@ -86,11 +114,14 @@ public partial class StorageWindow : Control
         close.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(1, 1, 1, 0.14f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
+        _beside = new InventoryBeside(this, header); // 0.49: "Inventar" (InventoryBeside49.cs)
+        header.AddChild(WikiWindow.Spot()); // 0.49: "?" beside ×
         header.AddChild(close);
         // 0.40: steam engine (upgrade, power, fuels) and mine (upgrade, focus) are higher than a small screen: all below the title scrolls.
         var outer = col;
         col = CraftingStyle.Quiet(UiTheme.VBox(10));
         outer.AddChild(_body = UiDialogs.Scroll(col, 1f));
+        _body.BelowBar = true; // 0.49
 
         _farNote = CraftingStyle.Text(RemoteView.TextFar, 14, UiTheme.Warning, bold: true); // 0.40 "Gedankenlenkung"
         _farNote.Name = "FarNote";
@@ -101,23 +132,22 @@ public partial class StorageWindow : Control
         outer.MoveChild(_farNote, _body.GetParent() == outer ? _body.GetIndex() : 1);
 
         _workplace = new WorkplaceSection(this); // 0.15: above the storage
-        col.AddChild(_workplace);
-        col.AddChild(_tower); // 0.31
-
         _grid = new GridContainer { Columns = Columns, MouseFilter = MouseFilterEnum.Ignore };
         _grid.AddThemeConstantOverride("h_separation", SlotGap);
         _grid.AddThemeConstantOverride("v_separation", SlotGap);
-        col.AddChild(_grid);
-
+        _content = CraftingStyle.Quiet(UiTheme.VBox(8));
+        _content.Name = "Content";
+        _content.AddChild(_grid);
+        _content.AddChild(_bulk = new StorageBulkBar(SendBulk)); // 0.49: "Alles nehmen", "Gleiches einlagern" … (StorageBulkBar49.cs)
         _hint = CraftingStyle.Text(HintPut, 13, UiTheme.TextDim);
-        col.AddChild(_hint);
-        col.AddChild(_herd); // 0.14
-        col.AddChild(_upgrade); // 0.15
-        _extras = CraftingStyle.Quiet(UiTheme.VBox(8)); // 0.15
-        _extras.Name = "Extras";
-        col.AddChild(_extras);
+        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _hint.CustomMinimumSize = new Vector2(220, 0);
+        _content.AddChild(_hint);
+        // 0.49: one order for every building: how it is doing (with the one thing to do about it), what lies in it, what the
+        // player sets, who lives there, and the upgrades last.
         foreach (var factory in BuildingWindowSections.Factories)
-            if (factory?.Invoke() is { } part) _extras.AddChild(part);
+            if (factory?.Invoke() is { } part) _extras.Add(part); // 0.15
+        foreach (var part in new Control[] { _workplace, _tower, _content, _herd, _upgrade }.Concat(_extras).OrderBy(OrderOf)) col.AddChild(part);
 
         _tooltip = new ItemTooltip { Name = "Tooltip", Visible = false };
         AddChild(_tooltip);
@@ -177,13 +207,16 @@ public partial class StorageWindow : Control
         _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : HousingRules.NameOf(b, def))
             + (BuildingUseRules.AcceptsSomePlayerItems(def) || WorkplaceSection.HandlesBuilding(def) || def.StorageSlots <= 0 ? "" : " – Vorrat (nur Entnahme)"); // 0.31: sawmill, steam engine say it in their section // 0.13; 0.15: work buildings say it in their section; 0.16: no storage
         RoleTag.Attach(_title, def); // 0.15: player or village building
+        // 0.49: "Spielerlager" says it already; without the tag the build menu keeps its place beside the window.
+        if (_title.GetParent().GetNodeOrNull<Label>(RoleTag.TagName) is { } tag && _title.Text.StartsWith("Spieler", StringComparison.Ordinal)) tag.Visible = false;
         EnsureSlots(UpgradeRules.StorageSlots(b, def)); // 0.15: upgraded buildings hold more
         _hint.Text = BuildingUseRules.AcceptsPlayerItems(def) ? HintPut : BuildingUseRules.AcceptsSomePlayerItems(def) ? HintSaplings : HintTake; // 0.13; 0.15: forester
         _usage.Visible = _slots.Count > 0; // 0.15
         UpdateReach(b); // 0.40
-        _grid.Visible = _slots.Count > 0 && !BuildingStock.ShowsAsFlow(def);
+        _content.Visible = _grid.Visible = _slots.Count > 0 && !BuildingStock.ShowsAsFlow(def);
         _hint.Visible = _grid.Visible && !OutOfReach; // 0.31: production buildings show their storage once (WorkplaceSection)
         _usage.TooltipText = BuildingStock.ShowsAsFlow(def) ? "Belegte Lagerplätze (jeder Platz hält einen Stapel)" : "";
+        if (!wasOpen) _beside.Want(_session, BuildingUseRules.OpensInventory(def) && !OutOfReach); // 0.49
         HookInventoryWindow();
         if (_pointer.X < 0 && IsInsideTree()) _pointer = GetGlobalMousePosition();
         Visible = true;
@@ -203,6 +236,7 @@ public partial class StorageWindow : Control
         _dragFrom = -1;
         foreach (var s in _slots) s.ClearHover();
         UnhookInventoryWindow();
+        if (wasOpen) _beside.Release(); // 0.49
         if (wasOpen) AudioManager.Play(Sfx.ChestClose);
     }
 
@@ -242,6 +276,7 @@ public partial class StorageWindow : Control
             }
         }
         if (_dirty) Refresh();
+        _beside.Update();
         Place();
         if (_tooltip.Visible) PlaceTooltip();
     }
@@ -329,7 +364,7 @@ public partial class StorageWindow : Control
 
     void OnInventoryClosed()
     {
-        if (Visible) Close();
+        if (Visible && AcceptsOwnItems) Close(); // 0.49: a workplace stays open, its inventory was only beside it
     }
 
     // ---------------------------------------------------------------- slots and commands
@@ -384,8 +419,12 @@ public partial class StorageWindow : Control
         var shown = _store?.Get(BuildingId);
         _workplace.Show(shown, _session); // 0.15
         _tower.Show(shown, _session); // 0.31
-        foreach (var part in _extras.GetChildren())
+        foreach (var part in _extras)
+        {
+            if (part is TransportSection transport) transport.StateAbove = _workplace.SaysOutputFull; // 0.49: one message, not two
             if (part is IBuildingWindowSection section) section.ShowFor(shown, BuildingDatabase.Get(shown?.Def), _session);
+        }
+        _bulk.Show(_grid.Visible && !OutOfReach, AcceptsItems, used > 0, _session?.Actions != null);
         if (_hovered >= 0) UpdateTooltip();
     }
 
@@ -393,6 +432,14 @@ public partial class StorageWindow : Control
     {
         if (_session?.Actions == null || BuildingId == 0) return;
         _session.Actions.Send(command);
+        AudioManager.Play(Sfx.UiClick);
+    }
+
+    /// <summary>0.49: a button below the slots; the authority moves the stacks (GameAuthority.Storage49.cs).</summary>
+    void SendBulk(StorageBulk action)
+    {
+        if (_session?.Actions == null || BuildingId == 0 || OutOfReach) return;
+        _session.Actions.Send(new StorageBulkCommand(BuildingId, action, GameSettings.Current.KeepProvisions));
         AudioManager.Play(Sfx.UiClick);
     }
 
@@ -420,12 +467,15 @@ public partial class StorageWindow : Control
     internal bool CanAcceptInventoryDrop(Variant data) => Visible && AcceptsItems && _inventoryWindow != null && _inventoryWindow.IsOwnDrag(data, out _);
 
     /// <summary>0.13: the open building takes items from the player (chests, fuel slots); workplaces do not (BuildingUseRules).</summary>
-    const string HintPut = "Klick: nehmen\nRechtsklick: Hälfte\nUmschalt+Klick im\nInventar: hineinlegen";
-    const string HintTake = "Arbeiter füllen\nund leeren den Vorrat"; // 0.34: the click hint only in player storage
-    const string HintSaplings = "Der Förster pflanzt\nseine Setzlinge selbst"; // 0.15: forester; 0.36: no put-in hint outside the store
+    const string HintPut = "Klick: Stapel nehmen · Rechtsklick: Hälfte\nUmschalt+Klick im Inventar: hineinlegen";
+    const string HintTake = "Arbeiter füllen und leeren den Vorrat"; // 0.34: the click hint only in player storage
+    const string HintSaplings = "Der Förster pflanzt seine Setzlinge selbst"; // 0.15: forester; 0.36: no put-in hint outside the store
     Label _hint;
 
     public bool AcceptsItems => !OutOfReach && BuildingUseRules.AcceptsSomePlayerItems(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def)); // 0.15: or saplings (forester)
+
+    /// <summary>0.49: the player's own storage or fuel slots: window and inventory belong together.</summary>
+    bool AcceptsOwnItems => BuildingUseRules.OpensInventory(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def));
 
     internal void DropFromInventory(Variant data, int toSlot)
     {
@@ -483,19 +533,18 @@ public partial class StorageWindow : Control
         var screen = GetViewportRect().Size;
         var inv = _inventoryWindow?.PanelRect ?? new Rect2();
         float right = inv.Size.X > 0 ? inv.Position.X - Gap : screen.X - InventoryAnchor.RightMargin - InventoryAnchor.Width - Gap; // 0.38: the inventory's one place
-        // Two columns when three do not fit between an open crafting window and the inventory (1280×720).
+        // Fewer columns when they do not fit between an open crafting window and the inventory (1280×720).
         var crafting = GetParent()?.GetNodeOrNull<CraftingWindow>("Crafting");
         float left = crafting != null && crafting.IsOpen ? crafting.PanelRect.End.X + Gap : 8;
-        _grid.Columns = Columns;
-        _panel.ResetSize();
-        if (right - left < _panel.GetCombinedMinimumSize().X)
+        for (int columns = Columns; columns >= 2; columns--)
         {
-            _grid.Columns = Columns - 1;
+            _grid.Columns = columns;
             _panel.ResetSize();
+            if (right - left >= _panel.GetCombinedMinimumSize().X) break;
         }
         var size = _panel.GetCombinedMinimumSize();
         float top = inv.Size.X > 0 ? inv.Position.Y : (screen.Y - size.Y) / 2;
-        top = Mathf.Clamp(top, 8, Mathf.Max(8, screen.Y - size.Y - 8));
+        top = WindowPlacement.Below(this, screen, size.Y, top); // 0.49: below the resource bar
         _panel.Position = new Vector2(Mathf.Round(Mathf.Max(8, right - size.X)), Mathf.Round(top));
         _panel.Size = size;
     }

@@ -617,15 +617,15 @@ public partial class Main : Node
         else HeroAtBuilding(building, def); // MainVillage.cs
     }
 
-    /// <summary>Opens the building's own window (centred, with the inventory).</summary>
+    /// <summary>Opens the building's own window (0.49: the inventory comes along only where items are moved, InventoryBeside).</summary>
     void OpenBuildingWindow(Building building, BuildingDef def)
     {
         if (OpenVillageBuilding(building, def)) return; // town centre, storehouse, research, troops, work buildings (MainVillage.cs)
         if (PortalUsed(building, def)) return; // 0.37 portal window (MainPortals.cs)
         if (def.StorageSlots > 0 || DefenseRules.IsTower(def) || def.Population > 0 || BuildingUseRules.InfoWindow(def)) // 0.38: Holzfällerhütte (work area); 0.31: the watchtower window (TowerSection); 0.36: houses (who sleeps inside, OccupantsSection)
         {
-            if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
             StationWindow.Find(_hud)?.Close();
+            VillageWindow.Find(_hud)?.Close();
             _hud.Storage.Open(building.Id);
         }
         else if (MachineRules.IsMachine(def)) OpenMachine(building.Id);
@@ -1221,6 +1221,7 @@ public partial class Main : Node
                 else if (WonderWindow.Find(_hud)?.IsOpen == true) WonderWindow.Find(_hud).Close(); // 0.46
                 else if (_hud.Storage.IsOpen) _hud.Storage.Close();
                 else if (_hud.Crafting.IsOpen) _hud.Crafting.Close();
+                else if (VillageWindow.Find(_hud)?.IsOpen == true) VillageWindow.Find(_hud).Close(); // 0.49: may be open without the inventory
                 else if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
                 else if (!CancelHeroOrders()) Pause(); // 0.13: Esc first ends a walk to a far placement (MainConstruction.cs)
                 break;
@@ -1539,6 +1540,7 @@ public partial class Main : Node
             if (role is "h4a" or "h4b" && InGame) await MpHeroAttack44(role, dir); // 0.44 soldiers ordered against a foreign hero (MpHeroAttack44.cs)
             if (role is "l5a" or "l5b" && InGame) await MpLeader45(role, dir); // 0.45 the hero as leader: clan mate sees the order, another clan gets nothing (TourLeader45.cs)
             if (role is "ho5a" or "ho5b" && InGame) await MpHousing45(role, dir); // 0.45 housing (TourHousing45.cs)
+            if (role is "w49a" or "w49b" && InGame) await MpWindows49(role, dir); // 0.49 (TourWindows49.cs)
             if (role is "ho6a" or "ho6b" && InGame) await MpHousing46(role, dir); // 0.46 housing (TourHousing46.cs)
             if (role is "m6a" or "m6b" && InGame) await MpMilitary46(role, dir); // 0.46 Teslaturm, Kanonenturm, Kampfdrohne (TourMilitary46.cs)
             if (role is "c5a" or "c5b" && InGame) await MpCastle45(role, dir); // 0.45 Katapult, Burg: the second player sees stone and damage (TourCastle45.cs)
@@ -1580,6 +1582,7 @@ public partial class Main : Node
                 if (role is "h4a" or "h4b" && _heroAttack44Done) break; // 0.44 (MpHeroAttack44.cs)
                 if (role is "l5a" or "l5b" && _leader45Done) break; // 0.45 (TourLeader45.cs)
                 if (role is "ho5a" or "ho5b" && _housing45Done) break; // 0.45 (TourHousing45.cs)
+                if (role is "w49a" or "w49b" && _windows49Done) break; // 0.49 (TourWindows49.cs)
                 if (role is "ho6a" or "ho6b" && _housing46Done) break; // 0.46 (TourHousing46.cs)
                 if (role is "m6a" or "m6b" && _military46Done) break; // 0.46 (TourMilitary46.cs)
                 if (role is "c5a" or "c5b" && _castle45Done) break; // 0.45 (TourCastle45.cs)
@@ -1871,6 +1874,8 @@ public partial class Main : Node
         ("ages45", TourAges45), // 0.45 seven ages in the research window and the build menu, worlds of older versions (TourAges45.cs)
         ("popcap45", TourPopCap45), // 0.45 population limit per age (TourPopCap45.cs)
         ("housing45", TourHousing45), // 0.45 house levels, Langhaus, Steinhaus, needs, house bonus (TourHousing45.cs)
+        ("windows49", TourWindows49), // 0.49 inventory only where needed, order and folding, chest buttons, provisions, questions (TourWindows49.cs)
+        ("map49", TourMap49), // 0.49 names without overlaps, grouped layers, ore legend and share (TourWindows49.cs)
         ("housing46", TourHousing46), // 0.46 Mietshaus, Wohnblock, electricity as a need, reach of the way to bed (TourHousing46.cs)
         ("leader45", TourLeader45), // 0.45 the hero as leader: aura ring, Sammeln, Angriff, Halten (TourLeader45.cs)
         ("military46", TourMilitary46), // 0.46 Kanonenturm, Teslaturm, Kampfdrohne (TourMilitary46.cs)

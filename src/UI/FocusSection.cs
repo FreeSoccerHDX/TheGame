@@ -67,6 +67,7 @@ public partial class FocusSection : PanelContainer, IBuildingWindowSection
         _cancel.Name = "FocusCancel";
         _cancel.Pressed += () => Send(new UpgradeBuildingCommand(_buildingId, Cancel: true));
         row.AddChild(_cancel);
+        _ = new SectionFold(col, "focus"); // 0.49
     }
 
     public void ShowFor(Building b, BuildingDef def, WorldSession session)
@@ -102,8 +103,8 @@ public partial class FocusSection : PanelContainer, IBuildingWindowSection
         var cost = FocusRules.Cost(level + 1);
         var purse = PaySource.Of(session?.Village, VillageRules.TeamOf(b), session?.Inventory, b);
         string lack = session?.Village == null ? "" : PayRules.Missing(cost, purse) ?? "";
-        _detail.Text = lack.Length > 0 ? lack : "Doppelt so viel Erz, dafür weniger Stein.";
-        UiTables.Fill(_costs, new[] { new TableRow("Kosten (Dorflager, dann Rucksack)", "") }.Concat(TableRules.CostRows(cost, session?.Village == null ? null : purse.Have)));
+        _detail.Text = "Doppelt so viel Erz, dafür weniger Stein."; // 0.49: what is missing stands red in the table
+        UiTables.Fill(_costs, new[] { new TableRow("Kosten (Dorflager, dann Inventar)", "") }.Concat(TableRules.CostRows(cost, session?.Village == null ? null : purse.Have)));
         _start.Text = $"Fokus auf Stufe {level + 1}";
         _start.Disabled = lack.Length > 0;
         _start.TooltipText = $"{Tip}\n{FocusRules.Seconds(level + 1):0} s Arbeit („Bauen“); die Mine arbeitet weiter." + (lack.Length > 0 ? "\n" + lack : "");

@@ -344,13 +344,13 @@ public partial class ModManagerWindow : Control
         text.MouseFilter = MouseFilterEnum.Pass;
         var name = UiTheme.Label($"{e.Name}  {e.Version}", 17, e.Status == ModStatus.Disabled ? UiTheme.TextDim : UiTheme.Text, bold: true);
         name.MouseFilter = MouseFilterEnum.Pass;
-        name.ClipText = true;
+        CraftingStyle.Ellipsis(name);
         text.AddChild(name);
         string by = string.IsNullOrWhiteSpace(e.Author) ? "" : $"von {e.Author} · ";
         string origin = e.Source?.Origin switch { "res" => "mitgeliefert", "test" => "Testordner", _ => "Mod-Ordner" };
         var sub = UiTheme.Label($"{by}{e.Id} · {origin}", 13, UiTheme.TextDim);
         sub.MouseFilter = MouseFilterEnum.Pass;
-        sub.ClipText = true;
+        CraftingStyle.Ellipsis(sub);
         text.AddChild(sub);
         h.AddChild(text);
 

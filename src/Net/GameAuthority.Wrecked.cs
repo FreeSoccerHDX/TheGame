@@ -18,6 +18,7 @@ public sealed partial class GameAuthority
         long id = command switch
         {
             StorageTransferCommand c => c.BuildingId,
+            StorageBulkCommand c => c.BuildingId, // 0.49
             MachineTransferCommand c => c.BuildingId,
             MachineRecipeCommand c => c.BuildingId,
             StationCraftCommand c => c.BuildingId,

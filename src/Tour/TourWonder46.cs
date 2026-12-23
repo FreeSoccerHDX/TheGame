@@ -78,7 +78,7 @@ public partial class Main
             async Task CloseAll()
             {
                 _hud.Storage.Close();
-                _hud.Inventory.Close();
+                CloseWindows49();
                 WonderWindow.Find(_hud)?.Close();
                 await View();
             }
@@ -205,7 +205,7 @@ public partial class Main
         {
             WonderWindow.Find(_hud)?.Close();
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             foreach (long id in placed) _session.Buildings.Remove(id);
             _authority.SetJobPriorities(team, jobs0);
             tech.Team(team).Age = age0;

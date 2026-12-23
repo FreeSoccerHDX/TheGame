@@ -158,7 +158,8 @@ public partial class WaypointWindow : Control
         _delete.Name = "Delete";
         _delete.FocusMode = FocusModeEnum.None;
         _delete.TooltipText = "Löschen\nEntfernt diesen Wegpunkt für alle.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten (Abrissmodus).";
-        _delete.Pressed += Delete;
+        ConfirmPanel.Danger(_delete);
+        _delete.Pressed += AskDelete; // 0.49
         buttons.AddChild(_delete);
         var cancel = UiTheme.Button("Schließen", 0, 38, 16);
         cancel.FocusMode = FocusModeEnum.None;
@@ -294,6 +295,18 @@ public partial class WaypointWindow : Control
         else
             _session.Actions.Send(new WaypointCommand("edit", WaypointId, Name: name, Icon: _icon, Share: (int)_share, Color: _color));
         Close();
+    }
+
+    /// <summary>0.49: the question before deleting (also from the list of waypoints).</summary>
+    public static string DeleteTitle(Waypoint w) => $"Wegpunkt „{w.Name}“ löschen?";
+    public static string DeleteText(Waypoint w) => w.Share == WaypointShare.Me
+        ? "Er verschwindet von Karte, Kompass und Minikarte. Das lässt sich nicht rückgängig machen."
+        : "Er verschwindet auch für alle Mitspieler, mit denen er geteilt ist. Das lässt sich nicht rückgängig machen.";
+
+    void AskDelete()
+    {
+        long id = WaypointId;
+        if (_store?.Get(id) is { } w) ConfirmPanel.Ask(this, DeleteTitle(w), DeleteText(w), "Löschen", () => { if (WaypointId == id) Delete(); });
     }
 
     void Delete()

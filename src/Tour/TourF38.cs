@@ -92,7 +92,7 @@ public partial class Main
         bool hover = p.HoverBuilding?.Id == b.Id;
         p.AimOverride = null;
         if (_hud.Storage.IsOpen) _hud.Storage.Close();
-        _hud.Inventory.Close();
+        CloseWindows49();
         bool started = await OpenByClick(b);
         bool opened = started && await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == b.Id, 15);
         return (picked, hover, opened, title);

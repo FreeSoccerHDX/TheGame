@@ -160,7 +160,7 @@ public partial class NewWorldDialog : Control
         modsRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _mods = UiTheme.Label("", 16, UiTheme.Text);
         _mods.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _mods.ClipText = true;
+        CraftingStyle.Ellipsis(_mods);
         _mods.VerticalAlignment = VerticalAlignment.Center;
         modsRow.AddChild(_mods);
         var chooseMods = UiTheme.Button("Mods wählen …", 170, 40, 16);

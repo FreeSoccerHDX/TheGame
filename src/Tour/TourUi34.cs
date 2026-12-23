@@ -116,7 +116,7 @@ public partial class Main
             p.AimOverride = null;
             ip.PointerOverride = null;
             GD.Print($"[auto] ui34: hover over the mill '{p.HoverTitle}': '{millHover.Replace("\n", " | ")}' ok={p.HoverBuilding?.Id == mill.Id && millHover.Split('\n').Length >= 2}");
-            bool hintOk = chestHint.Contains("Klick: nehmen") && !millFlowHint && !millHint.Contains("Klick") && !foresterHint.Contains("Klick");
+            bool hintOk = chestHint.Contains("Klick: Stapel nehmen") && !millFlowHint && !millHint.Contains("Klick") && !foresterHint.Contains("Klick");
             GD.Print($"[auto] ui34: click hint chest '{chestHint.Replace("\n", " ")}', mill flow hint {millFlowHint} '{millHint}', forester '{foresterHint.Replace("\n", " ")}' ok={hintOk}");
 
             // 4) The workbench bar never runs backwards within a unit (the host's live progress was counted twice).
@@ -151,7 +151,7 @@ public partial class Main
             }
             await Shot(dir, "ui34_workbench");
             st?.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(inv);
+            CloseWindows49();
             GD.Print(Inv($"[auto] ui34: workbench bar {samples} frames, backwards {back} (worst {worst:0.000}), next units {resets} ok={samples > 30 && back == 0}"));
 
             // 5) Tearing down too far away: the orange "Zu weit weg" at the mouse (hover), nothing down in the build menu.

@@ -103,7 +103,7 @@ public partial class Main
             bool ok0 = line2.Contains(IntelligenceRules.LevelText(2)) && locked && porters.Contains("Träger") && window?.PorterMore.Disabled == false;
             GD.Print($"[auto] intelligence: level 2 '{line2}', rules locked {locked}, carriers '{porters}' ok={ok0}");
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // 1) Research "Arbeiter: Selbstständig" in the town centre (by click; the age "Dorf" and the cost are
             //    granted, the time is skipped) -> level 3; the card shows "Erforscht".
@@ -150,7 +150,7 @@ public partial class Main
                        && JobRules.Priority(store.JobsOf(team), JobCategory.Wood) == 0;
             GD.Print($"[auto] intelligence: rule by click {added}, holds {holds} (Holz < {wood + 30}), summary '{summary}', rules '{rulesText}', idle workers chop {chopping} ok={ok2}");
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             // "×" removes the rule: the priority goes back to "Aus".
             window = await OpenTownCentre();
             if (window != null && !window.Rules.IsOpen) await ClickRulesButton(window);
@@ -162,7 +162,7 @@ public partial class Main
 
             // 3) "+ Trupp" for wood recruits exactly two workers.
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             // Step 2 (and earlier steps) may have felled every tree in reach of a drop-off: then a storehouse goes up next
             // to the nearest live tree, finished at once.
             bool inReach = FindTree();
@@ -208,7 +208,7 @@ public partial class Main
             rulesText = rules?.Text ?? "";
             await Shot(dir, "intelligence_squad");
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             var member = _session.Units.All.FirstOrDefault(u => u.Team == team && u.Squad == 1);
             if (member != null) units.Select(new[] { member.Id });
             await Wait(0.5);
@@ -231,7 +231,7 @@ public partial class Main
             if (alarmRect.Size.X > 0) Click(alarmRect.GetCenter());
             bool alarmAdded = await WaitFor(() => store.RulesOf(team)?.Rules.Count == 2, 3);
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             long wolf = _authority.SpawnEnemy(CombatRules.Wolf, tf.CenterX + 18, tf.CenterZ - 18, tf.CenterX + 18, tf.CenterZ - 18);
             bool alarm = await WaitFor(() => store.RulesOf(team)?.RuleAlarm == true && _authority.AlarmActive(team), 4);
             window = await OpenTownCentre();
@@ -239,7 +239,7 @@ public partial class Main
             string line4 = window?.IntelligenceText ?? "";
             await Shot(dir, "intelligence_alarm");
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             _authority.DebugKillEnemy(wolf, NetConst.HostNetId);
             await Wait(4);
             bool stillOn = _authority.AlarmActive(team);
@@ -271,7 +271,7 @@ public partial class Main
         finally
         {
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             cw.Close();
             units.Select(null);
             _authority.ClearEnemies();

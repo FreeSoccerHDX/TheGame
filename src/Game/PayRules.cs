@@ -8,7 +8,7 @@ namespace Gnomeworks.Game;
 // or a soldier costs is paid from the village stockpile first, the rest from the BACKPACK of the player who orders it
 // (the bag slots; never the weapon and tool slots, Inventory.Gear). An upgrade also counts what already lies in the
 // building's own storage. One place for "can it be paid", "who pays what" and the text of what is missing, so a button,
-// its table and the authority always say the same: "Es fehlt: 2 Bogen (0 im Lager, 1 im Rucksack)".
+// its table and the authority always say the same: "Es fehlt: 2 Bogen (0 im Lager, 1 im Inventar)".
 
 /// <summary>0.39: one item of a payment and where it comes from (Own = the upgraded building's storage).</summary>
 public readonly record struct PayPart(string Item, int Amount, int FromOwn, int FromStock, int FromPack);
@@ -33,12 +33,12 @@ public sealed class PaySource
     /// <summary>Everything that may be used for the payment (cost tables).</summary>
     public int Have(string item) => (int)Math.Min(int.MaxValue, (long)Stock(item) + Pack(item) + Own(item));
 
-    /// <summary>"0 im Lager, 1 im Rucksack" (the building's storage only when something lies there).</summary>
+    /// <summary>"0 im Lager, 1 im Inventar" (the building's storage only when something lies there).</summary>
     public string Places(string item)
     {
         string text = $"{Stock(item)} im Lager";
         if (Own(item) > 0) text += $", {Own(item)} im Gebäude";
-        return _pack == null ? text : text + $", {Pack(item)} im Rucksack";
+        return _pack == null ? text : text + $", {Pack(item)} im Inventar";
     }
 }
 
@@ -48,7 +48,7 @@ public static class PayRules
     /// <summary>First words of every "something is missing" message.</summary>
     public const string TextMissing = "Es fehlt";
     /// <summary>Where the costs come from (windows, tooltips).</summary>
-    public const string TextSources = "zuerst aus dem Dorflager, der Rest aus deinem Rucksack";
+    public const string TextSources = "zuerst aus dem Dorflager, der Rest aus deinem Inventar";
 
     /// <summary>Count of an item in the bag slots (never the gear slots); Nahrung = the points of the food in the bag.</summary>
     public static int PackCount(Inventory bag, string item)
@@ -107,12 +107,12 @@ public static class PayRules
         return n;
     }
 
-    /// <summary>"2 Bogen (0 im Lager, 1 im Rucksack), 10 Holz (5 im Lager, 0 im Rucksack)" of what is missing; empty = nothing.</summary>
+    /// <summary>"2 Bogen (0 im Lager, 1 im Inventar), 10 Holz (5 im Lager, 0 im Inventar)" of what is missing; empty = nothing.</summary>
     public static string MissingList(IEnumerable<BuildCost> cost, PaySource from) => string.Join(", ", Sum(cost)
         .Where(c => from.Have(c.Item) < c.Amount)
         .Select(c => $"{c.Amount - from.Have(c.Item)} {VillageRules.NameOf(c.Item)} ({from.Places(c.Item)})"));
 
-    /// <summary>"Es fehlt: 2 Bogen (0 im Lager, 1 im Rucksack)", or null when the cost can be paid.</summary>
+    /// <summary>"Es fehlt: 2 Bogen (0 im Lager, 1 im Inventar)", or null when the cost can be paid.</summary>
     public static string Missing(IEnumerable<BuildCost> cost, PaySource from)
     {
         string list = MissingList(cost, from);
@@ -130,17 +130,17 @@ public static class PayRules
         }
     }
 
-    /// <summary>"3 Äste je Meter · aus Lager: 75 · Rucksack: 0" of a building to be placed (<paramref name="per"/> = "Meter", "Feld" of something drawn, null = the whole building); several items one after another.</summary>
+    /// <summary>"3 Äste je Meter · aus Lager: 75 · Inventar: 0" of a building to be placed (<paramref name="per"/> = "Meter", "Feld" of something drawn, null = the whole building); several items one after another.</summary>
     public static string SourceText(IEnumerable<BuildCost> cost, PaySource from, string per = null)
     {
         var items = Sum(cost);
         string unit = per != null ? $" je {per}" : "";
         if (items.Count == 0) return "Kostet nichts";
-        if (items.Count == 1) return $"{items[0].Amount} {VillageRules.NameOf(items[0].Item)}{unit} · aus Lager: {from.Stock(items[0].Item)} · Rucksack: {from.Pack(items[0].Item)}";
-        return (per != null ? $"Je {per}: " : "") + string.Join(" · ", items.Select(c => $"{c.Amount} {VillageRules.NameOf(c.Item)} (Lager {from.Stock(c.Item)}, Rucksack {from.Pack(c.Item)})"));
+        if (items.Count == 1) return $"{items[0].Amount} {VillageRules.NameOf(items[0].Item)}{unit} · aus Lager: {from.Stock(items[0].Item)} · Inventar: {from.Pack(items[0].Item)}";
+        return (per != null ? $"Je {per}: " : "") + string.Join(" · ", items.Select(c => $"{c.Amount} {VillageRules.NameOf(c.Item)} (Lager {from.Stock(c.Item)}, Inventar {from.Pack(c.Item)})"));
     }
 
-    /// <summary>"12 Äste aus dem Lager, 3 Äste aus dem Rucksack" for a cost paid <paramref name="times"/> times (as far as it can be paid).</summary>
+    /// <summary>"12 Äste aus dem Lager, 3 Äste aus dem Inventar" for a cost paid <paramref name="times"/> times (as far as it can be paid).</summary>
     public static string PaidText(IEnumerable<BuildCost> cost, PaySource from, int times)
     {
         var parts = new List<string>();
@@ -153,7 +153,7 @@ public static class PayRules
         return string.Join(", ", parts);
     }
 
-    public const string TextFromStock = "aus dem Lager", TextFromPack = "aus dem Rucksack";
+    public const string TextFromStock = "aus dem Lager", TextFromPack = "aus dem Inventar";
 
     /// <summary>
     /// Takes a part out of the backpack. Nahrung takes whole food items, the cheapest first; what the last one is worth

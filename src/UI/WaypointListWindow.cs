@@ -182,9 +182,9 @@ public partial class WaypointListWindow : Control
             row.Badge.Color = WaypointIcons.ColorOf(w.Color);
             row.Badge.Own = e.Own;
             row.Badge.QueueRedraw();
-            row.Name.Text = w.Name;
+            row.Name.Text = row.Name.TooltipText = w.Name;
             string owner = e.Own ? "von dir" : string.IsNullOrEmpty(w.OwnerName) ? "von einem Mitspieler" : $"von {w.OwnerName}";
-            row.Info.Text = $"{WaypointRules.IconName(w.Icon)} · {WaypointRules.ShareText(w.Share)} · {owner}{(w.Building != 0 ? " · Pfosten" : "")}";
+            row.Info.Text = row.Info.TooltipText = $"{WaypointRules.IconName(w.Icon)} · {WaypointRules.ShareText(w.Share)} · {owner}{(w.Building != 0 ? " · Pfosten" : "")}";
             row.Distance.Text = $"{UiTheme.Number(e.Distance)} m {e.Direction}";
             row.Target.SetPressedNoSignal(w.Id == target);
             row.Target.TooltipText = w.Id == target ? "Ziel aufheben" : $"Als Ziel setzen\nKompass und Minikarte zeigen auf „{w.Name}“,\nbis du dort ankommst.";
@@ -210,10 +210,12 @@ public partial class WaypointListWindow : Control
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         h.AddChild(text);
         row.Name = CraftingStyle.Text("", 16, UiTheme.Text, bold: true);
-        row.Name.ClipText = true;
+        CraftingStyle.Ellipsis(row.Name);
+        row.Name.MouseFilter = MouseFilterEnum.Pass; // 0.49: the full name as tooltip
         text.AddChild(row.Name);
         row.Info = CraftingStyle.Text("", 12, UiTheme.TextDim);
-        row.Info.ClipText = true;
+        CraftingStyle.Ellipsis(row.Info);
+        row.Info.MouseFilter = MouseFilterEnum.Pass;
         text.AddChild(row.Info);
         row.Distance = CraftingStyle.Text("", 14, UiTheme.Text);
         row.Distance.CustomMinimumSize = new Vector2(92, 0);
@@ -236,7 +238,8 @@ public partial class WaypointListWindow : Control
         row.Delete.FocusMode = FocusModeEnum.None;
         row.Delete.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.Delete.TooltipText = "Löschen\nEntfernt diesen Wegpunkt für alle, die ihn sehen.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten (Abrissmodus).";
-        row.Delete.Pressed += () => PressDelete(row.Id);
+        ConfirmPanel.Danger(row.Delete);
+        row.Delete.Pressed += () => AskDelete(row.Id); // 0.49
         h.AddChild(row.Delete);
         _rows.AddChild(row.Panel);
         return row;
@@ -255,6 +258,12 @@ public partial class WaypointListWindow : Control
     {
         if (_store?.Get(id) == null) return;
         OpenWaypoint?.Invoke(id);
+    }
+
+    /// <summary>0.49: the button asks first: there is no way back.</summary>
+    void AskDelete(long id)
+    {
+        if (_store?.Get(id) is { } w) ConfirmPanel.Ask(this, WaypointWindow.DeleteTitle(w), WaypointWindow.DeleteText(w), "Löschen", () => PressDelete(id));
     }
 
     /// <summary>"Löschen": only for rows that allow it (the server checks the rights again).</summary>

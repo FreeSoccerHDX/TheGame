@@ -43,7 +43,7 @@ public partial class Main
         finally
         {
             if (_hud.Storage.IsOpen) _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             _authority?.SetJobPriorities(team, JobRules.OffPriorities);
             foreach (long id in spawned) _authority?.RemoveUnit(id);
             foreach (var b in placed)
@@ -66,7 +66,7 @@ public partial class Main
     {
         var d = BuildingDatabase.Get(id);
         var p = _world.Player;
-        if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+        CloseWindows49();
         var o = OpenGround(d, p.WorldX + dx, p.WorldZ + dz, 7, 240, noUnits: true) ?? OpenGround(d, p.WorldX + dx, p.WorldZ + dz, 5, 260);
         return o is { } at ? await Place38(id, (int)Math.Floor(at.X) - 2, (int)Math.Floor(at.Z) - 2, placed) : null;
     }
@@ -85,7 +85,7 @@ public partial class Main
 
     async Task CloseUp45(Building b, string dir, string shot, float distance = 13f, float pitch = 28f)
     {
-        if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+        CloseWindows49();
         await LookAtFront38(b, distance, pitch);
         await Wait(0.8);
         await Shot(dir, shot);

@@ -87,7 +87,7 @@ public partial class PickupFeed : Control
         }
     }
 
-    /// <summary>What was just paid: "-12 Äste aus dem Lager", "-3 Äste aus dem Rucksack".</summary>
+    /// <summary>What was just paid: "-12 Äste aus dem Lager", "-3 Äste aus dem Inventar".</summary>
     public void Paid(IEnumerable<PayPart> parts)
     {
         foreach (var p in parts ?? Array.Empty<PayPart>())

@@ -102,7 +102,7 @@ public partial class CraftingWindow : Control
         header.AddChild(CraftingStyle.Text("Herstellen", 24, UiTheme.Text, bold: true));
         _subtitle = CraftingStyle.Text("von Hand", 14, UiTheme.TextDim);
         _subtitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _subtitle.ClipText = true; // station names must not widen the panel
+        CraftingStyle.Ellipsis(_subtitle); // station names must not widen the panel
         _subtitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(_subtitle);
         header.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }));
@@ -153,7 +153,7 @@ public partial class CraftingWindow : Control
         dtext.Alignment = BoxContainer.AlignmentMode.Center;
         _detailHead.AddChild(dtext);
         _detailName = CraftingStyle.Text("", 19, UiTheme.Text, bold: true);
-        _detailName.ClipText = true;
+        CraftingStyle.Ellipsis(_detailName);
         dtext.AddChild(_detailName);
         _detailInfo = CraftingStyle.Text("", 13, UiTheme.TextDim);
         dtext.AddChild(_detailInfo);

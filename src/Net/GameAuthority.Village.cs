@@ -254,16 +254,17 @@ public sealed partial class GameAuthority
             if (!string.IsNullOrEmpty(c.Item) && item != c.Item) continue;
             if (!VillageRules.CanDeposit(item)) continue;
             var (key, per) = VillageRules.KeyOf(item);
-            int have = p.Inventory.Count(item), free = FreeOfKey(team, key); // 0.12: storage capacity
+            int have = p.Inventory.Count(item) - (string.IsNullOrEmpty(c.Item) ? HeroKeepRules.Keep(p.Inventory, item, c.KeepOwn) : 0), free = FreeOfKey(team, key); // 0.12: storage capacity
             int fits = free == int.MaxValue ? have : Math.Min(have, free / Math.Max(1, per));
             if (fits < have) full.Add(VillageRules.NameOf(key));
+            if (have <= 0) continue; // 0.49: his own provisions and weapons
             int removed = fits > 0 ? p.Inventory.Remove(item, fits) : 0;
             if (removed <= 0) continue;
             Village.Add(team, item, removed); // 0.15: food stays a real item
             keys.Add(item);
             moved.Add(new ItemStack(item, removed));
         }
-        DepositTools(team, p, string.IsNullOrEmpty(c.Item) ? null : c.Item, moved, keys, full); // 0.13: spare tools (GameAuthority.Tools.cs)
+        DepositTools(team, p, string.IsNullOrEmpty(c.Item) ? null : c.Item, c.KeepOwn, moved, keys, full); // 0.13: spare tools (GameAuthority.Tools.cs)
         if (moved.Count == 0)
         {
             Sink?.Send(netId, new NoticeEvent(full.Count > 0 ? $"Das Lager ist voll: {string.Join(", ", full)}" : VillageRules.TextNothingToStore, true));

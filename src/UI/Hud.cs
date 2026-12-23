@@ -219,7 +219,7 @@ public partial class Hud : Control
         var mouse = GetViewport().GetMousePosition();
         bool overMachine = GetNodeOrNull<MachineWindow>("Machine") is { IsOpen: true } mw && mw.PanelRect.HasPoint(mouse);
         bool overStation = GetNodeOrNull<StationWindow>("Station") is { IsOpen: true } sw && sw.PanelRect.HasPoint(mouse);
-        Interaction.HoverSuppressed = Inventory.IsPointerOver || Crafting.IsPointerOver || Storage.IsPointerOver || Build.IsPointerOver || overMachine || overStation
+        Interaction.HoverSuppressed = ConfirmPanel.Find(this)?.IsOpen == true || Inventory.IsPointerOver || Crafting.IsPointerOver || Storage.IsPointerOver || Build.IsPointerOver || overMachine || overStation
             || Resources.PanelRect.HasPoint(mouse) || Resources.ListRect.HasPoint(mouse) || (GetNodeOrNull<VillageWindow>("Village") is { IsOpen: true } vw && vw.PanelRect.HasPoint(mouse))
             || (GetNodeOrNull<ResearchWindow>("Research") is { IsOpen: true } rw && rw.PanelRect.HasPoint(mouse)) // 0.12
             || (GetNodeOrNull<WikiWindow>("Wiki") is { IsOpen: true } ww && ww.PanelRect.HasPoint(mouse)); // 0.42 help

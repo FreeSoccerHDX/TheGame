@@ -168,7 +168,7 @@ public partial class Main
             string countText = _hud.Storage.Herd.CountText, detail = _hud.Storage.Herd.DetailText;
             await Shot(dir, "animals_window");
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             GD.Print($"[auto] animals: window '{countText}' / '{detail.Replace('\n', '|')}' slaughter switch {_hud.Storage.Herd.SlaughterOn} ok={countText == $"Schafe {ph.Count} / {HerdRules.Sheep.Capacity}" && detail.Contains("Weide") && _hud.Storage.Herd.SlaughterOn}");
 
             // 6) Carriers take the wool to the stockpile (it stays a resource there).

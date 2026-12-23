@@ -158,7 +158,6 @@ public partial class Main
 
     void OpenVillage(long buildingId)
     {
-        if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
         _hud.Storage.Close();
         _hud.Crafting.Close();
         _hud.GetNodeOrNull<MachineWindow>("Machine")?.Close();

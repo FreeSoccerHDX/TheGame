@@ -255,7 +255,7 @@ public partial class Main
         {
             _session.Actions.EventReceived -= OnNotice;
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             _authority.ClearRaiders();
             _authority.ClearEnemies();
             _authority.EnemyMode = mode0;

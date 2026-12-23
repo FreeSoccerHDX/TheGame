@@ -730,7 +730,7 @@ public static class TechRules
         return plan;
     }
 
-    /// <summary>"Es fehlt: 20 Holz (5 im Lager, 0 im Rucksack)" when stockpile and hero inventory together cannot pay, else null.</summary>
+    /// <summary>"Es fehlt: 20 Holz (5 im Lager, 0 im Inventar)" when stockpile and hero inventory together cannot pay, else null.</summary>
     public static string MissingCost(IEnumerable<BuildCost> cost, Func<string, int> stock, Func<string, int> hero)
     {
         return PayRules.Missing(cost, new PaySource(stock, hero ?? (_ => 0))); // 0.39: names the places

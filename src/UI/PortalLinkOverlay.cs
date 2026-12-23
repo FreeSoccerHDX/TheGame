@@ -154,7 +154,6 @@ public static class PortalMapLayer
 
     static void Draw(MapDrawContext c)
     {
-        var font = c.Canvas.GetThemeDefaultFont();
         foreach (var (b, label) in Shown(c.Session, c.LocalTeam))
         {
             var f = b.GetFootprint();
@@ -163,10 +162,7 @@ public static class PortalMapLayer
             float r = c.Compact ? 4f : 6f;
             c.Canvas.DrawArc(p, r + 1.5f, 0f, Mathf.Tau, 20, Colors.Black, 3f);
             c.Canvas.DrawArc(p, r, 0f, Mathf.Tau, 20, b.Construction == null ? Violet : Violet with { A = 0.5f }, 2.5f);
-            if (c.Compact || font == null) continue;
-            var at = p + new Vector2(r + 5f, 5f);
-            c.Canvas.DrawStringOutline(font, at, label, HorizontalAlignment.Left, -1, 13, 4, Colors.Black);
-            c.Canvas.DrawString(font, at, label, HorizontalAlignment.Left, -1, 13, Violet.Lightened(0.35f));
+            c.Label(label, p, r + 2f, Violet.Lightened(0.35f), 3);
         }
     }
 }

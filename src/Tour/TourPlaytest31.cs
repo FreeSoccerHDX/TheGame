@@ -316,7 +316,7 @@ public partial class Main
             await Shot(dir, "well_window");
             GD.Print($"[auto] welldrink: not thirsty: window opens {window}, no 'Mitarbeiten' {noWork} ok={window && noWork}");
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
         }
         catch (Exception e)
         {

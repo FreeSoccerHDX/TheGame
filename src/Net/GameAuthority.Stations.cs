@@ -20,6 +20,11 @@ public sealed partial class GameAuthority
     /// <summary>StorageTransferCommand; false = not handled.</summary>
     bool HandleStations(int netId, Player p, GameCommand command)
     {
+        if (command is StorageBulkCommand bulk) // 0.49 (GameAuthority.Storage49.cs)
+        {
+            BulkStorage(netId, p, bulk);
+            return true;
+        }
         if (command is not StorageTransferCommand c) return HandleStationCrafting(netId, p, command);
         TransferStorage(netId, p, c);
         return true;
@@ -30,24 +35,8 @@ public sealed partial class GameAuthority
 
     void TransferStorage(int netId, Player p, StorageTransferCommand c)
     {
-        var b = Buildings?.Get(c.BuildingId);
-        if (b == null)
-        {
-            Sink?.Send(netId, new BuildingRemovedEvent(c.BuildingId, 0)); // the sender's mirror is out of date
-            return;
-        }
-        var def = BuildingDatabase.Get(b.Def);
-        if (def == null || def.StorageSlots <= 0)
-        {
-            Sink?.Send(netId, new NoticeEvent(TextNotStorage, true));
-            return;
-        }
-        if (StationRules.Distance(b, p.X, p.Z) > StationRange)
-        {
-            Sink?.Send(netId, new NoticeEvent(TextTooFar, true));
-            return;
-        }
-        if (SiteRefused(netId, b)) return; // 0.11: construction site
+        var b = StorageInReach(netId, p, c.BuildingId, out var def); // GameAuthority.Storage49.cs
+        if (b == null) return;
         if (c.IntoStorage && !BuildingUseRules.AcceptsSomePlayerItems(def)) // 0.13: workplaces are filled by workers only
         {
             Sink?.Send(netId, new NoticeEvent(BuildingUseRules.TextNoPutIn, true));

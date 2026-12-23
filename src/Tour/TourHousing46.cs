@@ -89,7 +89,7 @@ public partial class Main
         void CloseWindow()
         {
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
         }
         try
         {
@@ -97,7 +97,7 @@ public partial class Main
             _authority.ClearEnemies();
             clock.Frozen = true;
             clock.TotalHours = Math.Floor(clock.TotalHours / 24) * 24 + 36; // noon
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             var clear = new List<(int, int)>();
             for (int z = gz - 14; z <= gz + 24; z++)
             for (int x = gx - 16; x <= gx + 28; x++)

@@ -319,8 +319,8 @@ public sealed class MapTerrain : IDisposable
 
     static readonly Color DeepWater = new(0.07f, 0.17f, 0.33f), ShallowWater = new(0.24f, 0.47f, 0.62f);
     static readonly Color Forest = new(0.07f, 0.24f, 0.09f), RockColor = new(0.68f, 0.66f, 0.62f);
-    static readonly Color IronColor = new(0.90f, 0.50f, 0.22f), IronRich = new(0.78f, 0.14f, 0.04f); // 0.34
-    static readonly Color CoalColor = new(0.30f, 0.30f, 0.32f), CoalRich = new(0.05f, 0.05f, 0.06f); // 0.34
+    internal static readonly Color IronPoor = new(0.95f, 0.58f, 0.25f), IronRich = new(0.78f, 0.12f, 0.04f); // 0.34, 0.49 also the legend (MapOreLegend)
+    internal static readonly Color CoalPoor = new(0.42f, 0.40f, 0.50f), CoalRich = new(0.05f, 0.05f, 0.08f); // 0.34
 
     /// <summary>
     /// Biome (RGB8) and resource (RGBA8) pixels of one chunk. Heights on a grid with a one-pixel border
@@ -436,8 +436,8 @@ public sealed class MapTerrain : IDisposable
                     float strength = Gnomeworks.Game.VeinRules.MapStrength(vs);
                     if (vk != Gnomeworks.Game.VeinKind.None && strength > 0f)
                     {
-                        float ia = 0.3f + 0.62f * Mathf.Sqrt(strength); // 0.36: patches fade out towards their rims
-                        var ic = (vk == Gnomeworks.Game.VeinKind.Coal ? CoalColor.Lerp(CoalRich, strength) : IronColor.Lerp(IronRich, strength)) * Mathf.Clamp(shade, 0.9f, 1.1f);
+                        float ia = 0.7f + 0.25f * strength;
+                        var ic = (vk == Gnomeworks.Game.VeinKind.Coal ? CoalPoor.Lerp(CoalRich, strength) : IronPoor.Lerp(IronRich, strength)) * Mathf.Clamp(shade, 0.9f, 1.1f);
                         iron[ri] = ToByte(ic.R);
                         iron[ri + 1] = ToByte(ic.G);
                         iron[ri + 2] = ToByte(ic.B);

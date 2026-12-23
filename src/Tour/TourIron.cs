@@ -140,7 +140,7 @@ public partial class Main
         try
         {
             if (_hud.Storage.IsOpen) _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             foreach (var c in def.Cost) _authority.VillageDeposit(team, c.Item, c.Amount * 2);
 
             // 1) A mine spot on a vein (20 % or more) near the hero, the cursor hint and the status line.
@@ -339,7 +339,7 @@ public partial class Main
                 bars = Bars();
                 await Shot(dir, "iron_furnace");
                 _hud.GetNodeOrNull<MachineWindow>("Machine")?.Close();
-                if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+                CloseWindows49();
             }
             foreach (var (item, count) in invBefore) // what the furnace did not take goes again
                 if (_session.Inventory.Count(item) > count) _session.Inventory.Remove(item, _session.Inventory.Count(item) - count);

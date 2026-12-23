@@ -194,7 +194,7 @@ public partial class Main
             StationWindow.Find(_hud)?.Close();
             VillageWindow.Find(_hud)?.Close();
             _hud.GetNodeOrNull<MachineWindow>("Machine")?.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             if (menu.IsOpen) menu.Close();
         }
         bool allOk = true;
@@ -248,6 +248,7 @@ public partial class Main
                 var f = tc.GetFootprint(); // the window closes when the hero is far from the building
                 _world.TeleportPlayer(f.X0 - 1.0, f.CenterZ);
                 OpenVillage(tc.Id);
+                VillageWindow.Find(_hud)?.ShowTab(VillageWindow.TabStock); // 0.49: the inventory comes with the tab "Lager"
                 return Task.CompletedTask;
             }, () => VillageWindow.Find(_hud)?.PanelRect ?? new Rect2()));
 

@@ -40,6 +40,9 @@ public static class BuildingUseRules
     /// <summary>True if the player may put items into the building's storage by hand (chests, fuel slots), false for workplaces.</summary>
     public static bool AcceptsPlayerItems(BuildingDef def) => def != null && def.StorageSlots > 0 && !IsWorkplace(def);
 
+    /// <summary>0.49: the inventory opens together with the window: the player keeps things or fuel here (elsewhere a button opens it).</summary>
+    public static bool OpensInventory(BuildingDef def) => AcceptsPlayerItems(def);
+
     /// <summary>0.15: the forester takes saplings from the player (and gives them back).</summary>
     public const string TextOnlySaplings = "In den Förster kannst du nur Setzlinge legen";
 

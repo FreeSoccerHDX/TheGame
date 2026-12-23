@@ -230,7 +230,7 @@ public partial class Main
         {
             if (events != null) events.Visible = events0;
             VillageWindow.Find(_hud)?.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             if (window.Size != oldSize)
             {
                 window.Size = oldSize;

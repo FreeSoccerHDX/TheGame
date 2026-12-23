@@ -175,7 +175,7 @@ public partial class Main
             bool ok5 = sawText.Contains("×2,0");
             GD.Print($"[auto] industry: sawmill window '{(section?.BuildingId == saw.Id ? section.NetText : "")}' '{sawText}' ok={ok5}");
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
 
             // 5b) 0.33: the steam engine's upgrade raises its output (50 → 70 → 90 kW), not the stokers.
             {
@@ -186,7 +186,7 @@ public partial class Main
                 string offer = _hud.Storage.Upgrade.EffectsText;
                 await Shot(dir, "industry_engine_upgrade");
                 _hud.Storage.Close();
-                if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+                CloseWindows49();
                 for (int level = 2; level <= 3; level++)
                 {
                     foreach (var c in UpgradeRules.Cost(steamDef, level)) _authority.VillageDeposit(team, c.Item, c.Amount);

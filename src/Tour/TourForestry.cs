@@ -113,7 +113,7 @@ public partial class Main
             _world.TeleportPlayer(heroX, heroZ);
             GD.Print($"[auto] forestry: window shows circle and panel {selected}, move mode {moving}, area moved to ({acx:0.0}, {acz:0.0}) {moved} (target ({tx:0.0}, {tz:0.0}), set {forester.Food?.AreaSet == true}, overlay moving {overlay.Moving}, circle at ({overlay.SelectedCentre.X:0.0}, {overlay.SelectedCentre.Z:0.0})), far click clamped {clamped} ok={selected && moving && moved && clamped}");
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // 3) Saplings in the store; carriers bring them, the forester plants them in the moved area. A storehouse
             // next to the forester is the drop-off the carriers take them from (the town centre is far away).
@@ -206,7 +206,7 @@ public partial class Main
             bool sent = _hud.Inventory.ConsumeSlot(slot);
             await WaitUntil(() => changes.Find((id, s) => ForestryRules.IsSapling(s)).Count > before, 3);
             var mine = changes.Find((id, s) => ForestryRules.IsSapling(s) && Dist(s.Plant.X, s.Plant.Z, p.WorldX, p.WorldZ) <= ForestryRules.PlayerPlantRange + 0.5).ToList();
-            _hud.Inventory.Close();
+            CloseWindows49();
             rig.ZoomTo(14f, 45f);
             rig.SnapToTarget();
             await Wait(1.0);
@@ -312,7 +312,7 @@ public partial class Main
                 rig.ZoomTo(11f, 48f);
                 rig.SnapToTarget();
                 await Wait(0.8);
-                _hud.Inventory.Close();
+                CloseWindows49();
                 foreach (var pile in _session.Piles.Near(sx, sz, 3).ToList()) _session.Piles.Remove(pile.Id); // a bundle on top would take the click
                 float g = Mathf.Max(p.GroundAt(sx, sz), 0f);
                 Vector2 Screen() => rig.Camera.UnprojectPosition(new Vector3((float)(sx - _world.OriginX), g + 0.25f, (float)(sz - _world.OriginZ)));
@@ -495,7 +495,7 @@ public partial class Main
             }
             _session.Actions.EventReceived -= OnNotice;
             var hero = Hero();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
 
             // A stump vanishes: fell a tree (the server's rules), then age the stumps.
             // 0.34: a tree standing alone - its cleared spot must be able to hold the sapling dropped there later (natural

@@ -18,7 +18,7 @@ public partial class VillageWindow
         l.Name = "Threat";
         l.TooltipText = "Wie stark Überfälle auf dein Dorf ausfallen können, und was sie vor allem anlockt";
         l.MouseFilter = MouseFilterEnum.Pass;
-        l.ClipText = true;
+        CraftingStyle.Ellipsis(l);
         l.Visible = false;
         return l;
     }

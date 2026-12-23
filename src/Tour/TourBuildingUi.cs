@@ -148,7 +148,7 @@ public partial class Main
             GD.Print($"[auto] buildingui: mill miller #{miller?.Id} inside {inside} hidden {hidden} line '{insideText}', bar up to {barMax:0.00}, batches {_authority.MillBatches - batches0}, grain {grain0} -> {grain1} (6 per bread), came out {cameOut} carries bread {carries} "
                      + $"ok={inside && insideText.Contains("1 drinnen") && barMax > 0.3 && twoBatches && grain0 - grain1 == 2 * FoodRules.GrainPerBread && cameOut && !carries}");
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // 6) Saplings into the forester and back out (from the hero's inventory).
             var inv = _authority.InventoryOf(NetConst.HostNetId);
@@ -172,7 +172,7 @@ public partial class Main
             bool back = await WaitFor(() => _session.Inventory.Count(ForestryRules.SaplingConifer) == 1, 3);
             GD.Print($"[auto] buildingui: forester window {foWindow} accepts saplings {accepts} put {put && inFo}, wood refused {refused}, one taken back {back} ok={foWindow && accepts && put && inFo && refused && back}");
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // 7) Machine slots hover like the inventory's (the icon keeps its size, the count its place).
             inv.Add("item.wood", 4);
@@ -205,7 +205,7 @@ public partial class Main
                 mw.Close();
             }
             GD.Print($"[auto] buildingui: machine slot hover {hover} ok={hoverOk}");
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // 8) "½" is half of the maximum, whatever the current value.
             var sel = new AmountSelector { Name = "TestAmount" };
@@ -228,7 +228,7 @@ public partial class Main
         {
             _session.Actions.EventReceived -= OnNotice;
             if (_hud.Storage.IsOpen) _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             if (p.IsHeroWorking) p.EndHeroWork();
             _authority.SetJobPriorities(team, prios0);
             foreach (long id in cleanup)
@@ -441,7 +441,7 @@ public partial class Main
             if (!InGame) return;
             int storedNow = Stored();
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             if (!InGame) return;
             okFo = got && foOpen && sent && put && took;
             fo = $"forester #{fid} saplings {stored0} -> {stored0 + 2} (given {got}, window {foOpen}, sent {sent}) put {put} -> {storedNow} took one back {took}";

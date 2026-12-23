@@ -74,7 +74,7 @@ public partial class Main
             // 0.44 fix (T4 cavegate42): the town centre opens the inventory beside its window; left open, it held the mouse
             // in first person for the later cave steps.
             VillageWindow.Find(_hud)?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
         }
     }
 
@@ -99,6 +99,6 @@ public partial class Main
         bool ok = InGame && watch.Received > 0 && line.StartsWith("Bedrohung: ") && line == watch.Text;
         GD.Print($"[mp] ages44: town centre window '{line}' from {watch.Received} server events ok={ok}");
         w?.Close();
-        _hud.Inventory.Close(); // opened beside the town centre window
+        CloseWindows49(); // opened beside the town centre window
     }
 }

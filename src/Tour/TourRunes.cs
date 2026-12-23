@@ -60,7 +60,7 @@ public partial class Main
             await Frames(2);
             bool first = rightClick && runes[0] == RuneStrength && inv.Count(RuneStrength) == 1;
             await Shot(dir, "runes_inventory");
-            _hud.Inventory.Close();
+            CloseWindows49();
             GD.Print($"[auto] runes: right click in the inventory sets {runes[0] ?? "-"} into slot 1 ok={first}");
 
             // 2) K opens the character window; "Einsetzen" sets the second Rune der Stärke (diminishing).
@@ -146,7 +146,7 @@ public partial class Main
         {
             _authority.RuneDropScale = dropScale;
             w.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             for (int i = 0; i < RuneRules.SlotCount; i++) _session.Actions.Send(new UnsocketRuneCommand(i)); // later steps run without runes
         }
     }

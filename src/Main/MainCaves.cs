@@ -121,7 +121,6 @@ public partial class Main
     {
         var caves = c.World?.Generator?.Caves;
         if (caves == null) return;
-        var font = ThemeDB.FallbackFont;
         foreach (var s in caves.Open)
         {
             var p = c.ToScreen(s.EntranceX, s.EntranceZ);
@@ -134,9 +133,7 @@ public partial class Main
             c.Canvas.DrawCircle(p, r + 2f, new Color(0f, 0f, 0f, 0.85f));
             c.Canvas.DrawCircle(p, r, col);
             c.Canvas.DrawCircle(p + new Vector2(0f, r * 0.25f), r * 0.5f, new Color(0.05f, 0.04f, 0.04f));
-            if (c.Compact || font == null) continue;
-            c.Canvas.DrawStringOutline(font, p + new Vector2(r + 4f, 5f), CaveRules.Label(s, c.Session?.Caves?.Get(s.Id)), HorizontalAlignment.Left, -1, 14, 4, new Color(0.08f, 0.05f, 0.03f, 0.9f));
-            c.Canvas.DrawString(font, p + new Vector2(r + 4f, 5f), CaveRules.Label(s, c.Session?.Caves?.Get(s.Id)), HorizontalAlignment.Left, -1, 14, col.Lightened(0.3f));
+            c.Label(CaveRules.Label(s, c.Session?.Caves?.Get(s.Id)), p, r + 2f, col.Lightened(0.3f), cleared ? 0 : 2);
         }
     }
 }

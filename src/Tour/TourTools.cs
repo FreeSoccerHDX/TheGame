@@ -107,7 +107,7 @@ public partial class Main
             _hud.Inventory.Open(inv);
             await Wait(0.6);
             await Shot(dir, "tools_inventory");
-            _hud.Inventory.Close();
+            CloseWindows49();
             GD.Print(Inv($"[auto] tools: hero's {axeItem} has {left}/{ToolWear.Max(axeItem)} left, '{ToolWear.Text(axeItem, gearAxe.Wear)}' ok={axeItem != null && left > 0 && left < ToolWear.Max(axeItem)}"));
 
             _authority.Handle(me, new DebugWearCommand(0, 0, TourStoneAxe, int.MaxValue)); // one strike left

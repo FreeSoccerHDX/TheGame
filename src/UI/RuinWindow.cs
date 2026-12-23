@@ -16,6 +16,7 @@ public partial class RuinWindow : PanelContainer
     WorldSession _session;
     long _id;
     readonly Label _title, _info;
+    readonly GridContainer _cost;
     readonly Button _rebuild, _all, _clear;
     double _refresh;
 
@@ -56,6 +57,8 @@ public partial class RuinWindow : PanelContainer
         _info = UiTheme.Label("", 15, UiTheme.TextDim);
         _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_info);
+        _cost = UiTables.Table(null, 14); // 0.49: have / need like everywhere
+        col.AddChild(_cost);
         _rebuild = UiTheme.Button(RuinRules.TextRebuild, 0, 40, 17);
         _rebuild.Pressed += () => Send(_id, true);
         col.AddChild(_rebuild);
@@ -63,9 +66,16 @@ public partial class RuinWindow : PanelContainer
         _all.Pressed += () => Send(0, true);
         col.AddChild(_all);
         _clear = UiTheme.Button(RuinRules.TextClear, 0, 34, 15);
-        _clear.Pressed += () => Send(_id, false);
+        ConfirmPanel.Danger(_clear);
+        _clear.Pressed += AskClear; // 0.49
         col.AddChild(_clear);
         foreach (var b in new[] { _rebuild, _all, _clear }) b.FocusMode = FocusModeEnum.None;
+    }
+
+    void AskClear()
+    {
+        long id = _id;
+        ConfirmPanel.Ask(this, $"{_title.Text} abräumen?", "Der Bauplatz wird frei. Der Wiederaufbau zum halben Preis ist dann nicht mehr möglich.", RuinRules.TextClear, () => Send(id, false));
     }
 
     void Send(long id, bool rebuild) => _session?.Actions?.Send(new RuinCommand(id, rebuild));
@@ -91,7 +101,13 @@ public partial class RuinWindow : PanelContainer
         var def = BuildingDatabase.Get(r.Of.Def);
         bool own = r.Of.Team == VillageRules.LocalTeam;
         _title.Text = $"Ruine: {def?.Name ?? r.Of.Def}";
-        _info.Text = own ? $"Wiederaufbau zum halben Preis: {VillageRules.CostText(RuinRules.Cost(def))}" : RuinRules.TextNotOwn;
+        _info.Text = own ? $"Wiederaufbau zum halben Preis, bezahlt {PayRules.TextSources}:" : RuinRules.TextNotOwn;
+        var cost = own ? RuinRules.Cost(def) : null;
+        var purse = PaySource.Of(_session.Village, VillageRules.LocalTeam, _session.Inventory);
+        UiTables.Fill(_cost, cost == null ? null : TableRules.CostRows(cost, purse.Have));
+        string missing = cost == null ? null : PayRules.Missing(cost, purse);
+        _rebuild.Disabled = !string.IsNullOrEmpty(missing);
+        _rebuild.TooltipText = missing ?? "";
         int ruins = _session.Buildings.Ruins.All.Count(x => x.Of.Team == VillageRules.LocalTeam);
         _rebuild.Visible = _clear.Visible = own;
         _all.Visible = own && ruins > 1;

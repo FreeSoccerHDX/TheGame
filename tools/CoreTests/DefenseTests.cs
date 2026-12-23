@@ -238,8 +238,8 @@ public static class DefenseTests
         // Texts of the build menu.
         var from = BuildRules.Purse(q.Inv, new Dictionary<string, int> { [sticks] = 75 });
         string name = ItemDatabase.NameOf(sticks);
-        Assert.Equal($"3 {name} je Meter · aus Lager: 75 · Rucksack: 0", PayRules.SourceText(BuildingDatabase.Get(fence).Cost, from, "Meter"), "source line");
-        Assert.Equal($"75 {name} aus dem Lager, 15 {name} aus dem Rucksack", PayRules.PaidText(BuildingDatabase.Get(fence).Cost, from, 30), "line text");
+        Assert.Equal($"3 {name} je Meter · aus Lager: 75 · Inventar: 0", PayRules.SourceText(BuildingDatabase.Get(fence).Cost, from, "Meter"), "source line");
+        Assert.Equal($"75 {name} aus dem Lager, 15 {name} aus dem Inventar", PayRules.PaidText(BuildingDatabase.Get(fence).Cost, from, 30), "line text");
     }
 
     static void NavBlocking()

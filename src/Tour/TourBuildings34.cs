@@ -110,7 +110,7 @@ public partial class Main
             await Wait(0.3);
             await Shot(dir, "buildings34_mill");
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             GD.Print($"[auto] buildings34: mill window: no Mitarbeiten button {noButton}, role '{role.Replace('\n', '|')}', hero work refused {refused}, grain in by hand {grainIn} ({GameAuthority.StoredCount(mill, FoodRules.Grain)}), {FoodRules.GrainPerBread} grain/bread in {FoodRules.MillSeconds:0} s ok={noButton && refused && grainIn && FoodRules.GrainPerBread == 6 && FoodRules.MillSeconds == 30}");
 
             // 2) The sawmill: the sawyer works inside, hidden; he comes out with the planks.
@@ -144,7 +144,7 @@ public partial class Main
             bool canPress = section.Visible && section.UpgradeButton.Visible && !section.UpgradeButton.Disabled;
             if (canPress) section.UpgradeButton.EmitSignal(BaseButton.SignalName.Pressed);
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             bool started = await WaitFor(() => saw.Upgrade != null, 3);
             // 0.46: every job is off here, so he brings the material himself (it used to depend on what earlier steps left in his backpack).
             foreach (var kv in (saw.UpgradeMissing ?? new Dictionary<string, int>()).ToList()) _authority.InventoryOf(NetConst.HostNetId)?.Add(kv.Key, kv.Value);
@@ -259,7 +259,7 @@ public partial class Main
             _authority.TimedDemolish = timed0;
             CancelAutoBuild();
             if (_hud.Storage.IsOpen) _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             foreach (var id in spawned) _authority.RemoveUnit(id);
             foreach (var b in placed)
                 if (_session.Buildings.Get(b.Id) != null) menu.RemoveBuilding(b);

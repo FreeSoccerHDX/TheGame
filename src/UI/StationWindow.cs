@@ -108,7 +108,7 @@ public partial class StationWindow : Control
         header.AddChild(_title);
         _status = CraftingStyle.Text("", 14, UiTheme.TextDim);
         _status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _status.ClipText = true;
+        CraftingStyle.Ellipsis(_status);
         header.AddChild(_status);
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
@@ -117,6 +117,7 @@ public partial class StationWindow : Control
         close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
+        header.AddChild(WikiWindow.Spot()); // 0.49: "?" beside ×
         header.AddChild(close);
 
         var body = CraftingStyle.Quiet(UiTheme.HBox(16));
@@ -147,10 +148,10 @@ public partial class StationWindow : Control
         dtext.Alignment = BoxContainer.AlignmentMode.Center;
         head.AddChild(dtext);
         _detailName = CraftingStyle.Text("", 18, UiTheme.Text, bold: true);
-        _detailName.ClipText = true;
+        CraftingStyle.Ellipsis(_detailName);
         dtext.AddChild(_detailName);
         _detailInfo = CraftingStyle.Text("", 13, UiTheme.TextDim);
-        _detailInfo.ClipText = true;
+        CraftingStyle.Ellipsis(_detailInfo);
         dtext.AddChild(_detailInfo);
         dcol.AddChild(CraftingStyle.Text("Zutaten (im Inventar / benötigt)", 13, UiTheme.AccentHover));
         _ingredients = CraftingStyle.Quiet(UiTheme.VBox(4));
@@ -650,7 +651,7 @@ internal static class WindowPlacement
         if (avoid.Size.X > 0 && x + eff.X > avoid.Position.X - Gap && x < avoid.End.X)
             x = avoid.Position.X - Gap - eff.X;
         x = Mathf.Clamp(x, Edge, Mathf.Max(Edge, screen.X - eff.X - Edge));
-        float y = Mathf.Clamp((screen.Y - eff.Y) / 2, Edge, Mathf.Max(Edge, screen.Y - eff.Y - Edge));
+        float y = Below(panel, screen, eff.Y, (screen.Y - eff.Y) / 2);
         // Anchored at the screen centre: offsets from it (the panel draws scaled from its top-left corner).
         float left = Mathf.Round(x - screen.X / 2), top = Mathf.Round(y - screen.Y / 2);
         if (panel.OffsetLeft != left || panel.OffsetTop != top || panel.OffsetRight != left + size.X || panel.OffsetBottom != top + size.Y)
@@ -660,6 +661,21 @@ internal static class WindowPlacement
             panel.OffsetRight = left + size.X;
             panel.OffsetBottom = top + size.Y;
         }
+    }
+
+    /// <summary>0.49: lower edge of the resource bar with a gap (0 without a bar): windows start below it.</summary>
+    public static float BarBottom(Node inWindow)
+    {
+        for (var n = inWindow; n != null; n = n.GetParent())
+            if (n is Hud hud) return hud.Resources.PanelRect is { Size.Y: > 0 } bar ? bar.End.Y + 6 : 0;
+        return 0;
+    }
+
+    /// <summary>0.49: top of a window of this height near <paramref name="wish"/>: on the screen and below the resource bar (only a window too high for that covers it).</summary>
+    public static float Below(Node inWindow, Vector2 screen, float height, float wish)
+    {
+        float last = Mathf.Max(Edge, screen.Y - height - Edge);
+        return Mathf.Clamp(wish, Mathf.Min(last, Mathf.Max(Edge, BarBottom(inWindow))), last);
     }
 
     /// <summary>0.38: smallest drawing scale of a window squeezed beside the inventory.</summary>

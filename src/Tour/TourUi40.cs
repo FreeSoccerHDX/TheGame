@@ -30,7 +30,7 @@ public partial class Main
         ResearchWindow.Find(_hud)?.Close();
         TroopWindow.Find(_hud)?.Close();
         UpgradeWindow.Find(_hud)?.Close();
-        _hud.Inventory.Close();
+        CloseWindows49();
     }
 
     /// <summary>

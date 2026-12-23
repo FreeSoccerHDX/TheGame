@@ -201,7 +201,7 @@ public partial class Main
                 refused = windowSays && empty && notices.Contains(BuildingUseRules.TextNoPutIn);
                 await Shot(dir, "construction_field_window");
                 _hud.Storage.Close();
-                _hud.Inventory.Close();
+                CloseWindows49();
                 cleanup.Add(field.Id);
             }
             GD.Print($"[auto] construction: field #{field?.Id} refuses items {refused} (notices: {string.Join(" / ", notices)}) ok={refused}");
@@ -405,7 +405,7 @@ public partial class Main
                 p.WalkToAndOpen(field); // walk there (the window opens), then try to put an item in
                 await WaitFor(() => !InGame || (p.UseTarget == null && field.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) < 2.0), 15);
                 _hud.Storage.Close();
-                _hud.Inventory.Close();
+                CloseWindows49();
                 notices.Clear();
                 _session.Actions.Send(new StorageTransferCommand(field.Id, true, slot.Slot, -1, 0));
                 bool said = await WaitFor(() => !InGame || notices.Contains(BuildingUseRules.TextNoPutIn), 4);

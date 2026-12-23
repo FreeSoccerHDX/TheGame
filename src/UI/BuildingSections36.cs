@@ -93,6 +93,7 @@ public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
             if (_buildingId != 0) _session?.Actions?.Send(new SetWorkAreaCommand(_buildingId, 0, 0, true));
         };
         row.AddChild(_reset);
+        _ = new SectionFold(col, "area"); // 0.49
     }
 
     public void ShowFor(Building b, BuildingDef def, WorldSession session)
@@ -171,7 +172,10 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
         col.AddChild(_rows);
         _empty = CraftingStyle.Text(OccupantRules.TextNone, 13, UiTheme.TextDim);
         col.AddChild(_empty);
+        _fold = new SectionFold(col, "occupants"); // 0.49
     }
+
+    readonly SectionFold _fold;
 
     /// <summary>0.40: five times a second while the window shows a building: somebody went in or came out.</summary>
     public override void _Process(double delta)
@@ -207,6 +211,9 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
         _buildingId = b.Id;
         _title.Text = $"{(SleepRules.IsHouse(def) ? "Gerade im Haus" : OccupantRules.TextTitle)} ({inside.Count})"; // 0.45: a house's residents are in HousingSection
         _empty.Visible = inside.Count == 0;
+        _fold.Slim = inside.Count == 0; // 0.49: nobody inside is one line
+        if (inside.Count == 0) _title.Text = SleepRules.IsHouse(def) ? "Gerade ist niemand im Haus" : "Gerade ist niemand im Gebäude";
+        _title.AddThemeColorOverride("font_color", inside.Count == 0 ? UiTheme.TextDim : UiTheme.AccentHover);
         if (!same)
         {
             foreach (var c in _rows.GetChildren())

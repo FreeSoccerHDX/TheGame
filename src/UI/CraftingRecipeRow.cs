@@ -41,10 +41,10 @@ public partial class CraftingRecipeRow : Button
         h.AddChild(v);
         int outCount = recipe.Outputs.Count > 0 ? recipe.Outputs[0].Count : 1;
         _name = CraftingStyle.Text(outCount > 1 ? $"{recipe.DisplayName} ×{outCount}" : recipe.DisplayName, 17, UiTheme.Text, bold: true);
-        _name.ClipText = true;
+        CraftingStyle.Ellipsis(_name);
         v.AddChild(_name);
         _inputs = CraftingStyle.Text(InputsText(recipe), 13, UiTheme.TextDim);
-        _inputs.ClipText = true;
+        CraftingStyle.Ellipsis(_inputs);
         v.AddChild(_inputs);
 
         var right = CraftingStyle.Quiet(UiTheme.VBox(0));

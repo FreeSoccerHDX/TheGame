@@ -59,10 +59,12 @@ public partial class OreMapWatch45 : Node
         Known = m.Spots ?? new List<OreSpot>();
     }
 
+    public static readonly Color GoldColor = new(1f, 0.82f, 0.2f);
+
     /// <summary>Map painter: a gold diamond with a dark rim per known deposit, its name beside it when zoomed in.</summary>
     public static void Draw(MapDrawContext c)
     {
-        var gold = new Color(1f, 0.82f, 0.2f);
+        var gold = GoldColor;
         float r = c.Compact ? 3f : 5f;
         foreach (var s in Known)
         {
@@ -71,8 +73,7 @@ public partial class OreMapWatch45 : Node
             var pts = new[] { p + new Vector2(0, -r), p + new Vector2(r, 0), p + new Vector2(0, r), p + new Vector2(-r, 0) };
             c.Canvas.DrawColoredPolygon(pts, s.Item == OreMapRules.Gold ? gold : Colors.White);
             c.Canvas.DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, new Color(0.15f, 0.1f, 0f), 1.2f);
-            if (!c.Compact && c.MetresPerPixel <= 3f)
-                c.Canvas.DrawString(ThemeDB.FallbackFont, p + new Vector2(r + 3, 4), OreMapRules.NameOf(s.Item), HorizontalAlignment.Left, -1, 12, gold);
+            if (c.MetresPerPixel <= 3f) c.Label(OreMapRules.NameOf(s.Item), p, r, gold, 0);
         }
     }
 }

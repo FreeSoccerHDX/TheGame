@@ -18,7 +18,7 @@ public partial class MapView : Control
 {
     public const float MinMpp = 0.15f, MaxMpp = 64f;
 
-    public readonly MapDrawContext Context = new();
+    public readonly MapDrawContext Context = new() { Labels = new MapLabels() };
     /// <summary>Ids of the layers to draw.</summary>
     public Func<string, bool> LayerOn = _ => true;
     /// <summary>Keep the centre on the camera focus.</summary>
@@ -29,7 +29,9 @@ public partial class MapView : Control
     /// <summary>0.32: a click without dragging (local position, Shift held); true = handled (waypoints), the map does not centre.</summary>
     public Func<Vector2, bool, bool> Clicked;
 
-    bool _dragging, _moved;
+    bool _dragging, _moved, _mouseOver;
+    /// <summary>0.49 (tests): the point the mouse counts as standing on.</summary>
+    internal Vector2? HoverPoint;
     Vector2 _pressAt;
 
     public MapView()
@@ -38,6 +40,8 @@ public partial class MapView : Control
         MouseFilter = MouseFilterEnum.Stop;
         TextureFilter = TextureFilterEnum.Linear;
         FocusMode = FocusModeEnum.None;
+        MouseEntered += () => _mouseOver = true;
+        MouseExited += () => _mouseOver = false;
     }
 
     public void CenterOn(double x, double z)
@@ -82,6 +86,7 @@ public partial class MapView : Control
         c.Size = Size;
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.05f, 0.09f, 0.12f));
         if (c.World == null) return;
+        c.Labels.Clear();
         foreach (var layer in MapLayers.All)
         {
             if (!LayerOn(layer.Id)) continue;
@@ -94,6 +99,7 @@ public partial class MapView : Control
                 GD.PushWarning($"[map] layer {layer.Id} failed: {e.Message}");
             }
         }
+        c.Labels.Draw(this, GetThemeDefaultFont(), HoverPoint ?? (_mouseOver ? GetLocalMousePosition() : null)); // 0.49
         DrawCamera(c);
         DrawOrderMark(c);
     }
@@ -214,7 +220,7 @@ public partial class MapView : Control
         w.Rig.PanTo(new Vector3((float)(x - w.OriginX), 0f, (float)(z - w.OriginZ)));
     }
 
-    void UpdateHover(Vector2 local)
+    internal void UpdateHover(Vector2 local)
     {
         var w = Context.World;
         var gen = Context.Terrain?.Generator;
@@ -230,6 +236,13 @@ public partial class MapView : Control
                 double d = Math.Sqrt((x - w.Player.WorldX) * (x - w.Player.WorldX) + (z - w.Player.WorldZ) * (z - w.Player.WorldZ));
                 text += $" · {UiTheme.Number(d)} m vom Helden";
             }
+        }
+        // 0.49: the marker under the mouse first, and the exact share of the ore while its layer is on
+        if (Context.Labels.NameAt(local) is { } name) text = $"{name} · {text}";
+        if (LayerOn(MapLayers.Ore) && gen.InBounds(x, z) && gen.Height(x, z) >= 0)
+        {
+            var vein = Gnomeworks.Game.VeinRules.At(gen.Seed, x, z);
+            text += vein.Kind == Gnomeworks.Game.VeinKind.None ? " · kein Erz" : $" · {Gnomeworks.Game.VeinRules.Text(vein)}";
         }
         if (text == HoverText) return;
         HoverText = text;
@@ -251,6 +264,9 @@ public partial class MapWindow : Control
 
     readonly PanelContainer _panel;
     readonly MapBiomeLegend _legend;
+    readonly MapOreLegend _oreLegend;
+    /// <summary>0.49: the legend of the layer "Erze" is shown (tests).</summary>
+    public bool OreLegendShown => _oreLegend.IsVisibleInTree();
     readonly HFlowContainer _layerRow; // 0.40: wraps into a second row instead of running over the edge
     readonly Label _hover;
     readonly Dictionary<string, Button> _layerButtons = new();
@@ -300,6 +316,7 @@ public partial class MapWindow : Control
         LayerState[id] = on;
         if (changed) LayerChanged?.Invoke(id, on);
         if (id == "biome" && _legend != null) _legend.Visible = on;
+        if (id == MapLayers.Ore && _oreLegend != null) _oreLegend.Visible = on; // 0.49
         if (_layerButtons.TryGetValue(id, out var b)) b.SetPressedNoSignal(on);
         View.QueueRedraw();
     }
@@ -323,14 +340,13 @@ public partial class MapWindow : Control
         var title = CraftingStyle.Text("Karte", 24, UiTheme.Text, bold: true);
         title.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         header.AddChild(title);
-        header.AddChild(new Control { CustomMinimumSize = new Vector2(12, 0), MouseFilter = MouseFilterEnum.Ignore });
         _layerRow = CraftingStyle.Quiet(new HFlowContainer());
-        _layerRow.AddThemeConstantOverride("h_separation", 6);
-        _layerRow.AddThemeConstantOverride("v_separation", 4);
+        _layerRow.AddThemeConstantOverride("h_separation", 10);
+        _layerRow.AddThemeConstantOverride("v_separation", 6);
         _layerRow.Name = "Layers";
         _layerRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _layerRow.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        header.AddChild(_layerRow);
+        col.AddChild(_layerRow); // 0.49: an own line below the title, in groups
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var list = UiTheme.Button("Wegpunkte-Liste", 0, 34, 15); // 0.33 (WaypointListWindow)
         list.Name = "WaypointList";
         list.FocusMode = FocusModeEnum.None;
@@ -361,12 +377,14 @@ public partial class MapWindow : Control
 
         _legend = new MapBiomeLegend { Visible = IsLayerOn("biome") };
         col.AddChild(_legend);
-        var footer = CraftingStyle.Quiet(UiTheme.HBox(12));
+        _oreLegend = new MapOreLegend { Visible = IsLayerOn(MapLayers.Ore) };
+        col.AddChild(_oreLegend);
+        var footer = CraftingStyle.Quiet(UiTheme.VBox(2)); // 0.49: two lines: both ran into each other on small screens
         col.AddChild(footer);
         _hover = CraftingStyle.Text("", 14, UiTheme.Text);
-        _hover.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        CraftingStyle.Ellipsis(_hover);
         footer.AddChild(_hover);
-        footer.AddChild(CraftingStyle.Text("Mausrad zoomen · Ziehen verschieben · Klick zentriert · Rechtsklick: hinlaufen (Auswahl, sonst Held) · Strg+Rechtsklick: Kamera · Umschalt+Klick: Wegpunkt", 13, UiTheme.TextDim));
+        footer.AddChild(CraftingStyle.Ellipsis(CraftingStyle.Text("Mausrad zoomen · Ziehen verschieben · Klick zentriert · Rechtsklick: hinlaufen (Auswahl, sonst Held) · Strg+Rechtsklick: Kamera · Umschalt+Klick: Wegpunkt", 13, UiTheme.TextDim)));
         View.HoverChanged += () => _hover.Text = View.HoverText;
 
         BuildLayerButtons();
@@ -376,18 +394,34 @@ public partial class MapWindow : Control
     {
         foreach (var child in _layerRow.GetChildren()) child.QueueFree();
         _layerButtons.Clear();
-        foreach (var layer in MapLayers.All)
+        foreach (string group in MapLayers.Groups)
         {
-            var b = UiTheme.Button(layer.Label, 0, 32, 15);
-            b.Name = "Layer_" + layer.Id;
-            b.ToggleMode = true;
-            b.FocusMode = FocusModeEnum.None;
-            b.TooltipText = layer.Tooltip;
-            b.SetPressedNoSignal(IsLayerOn(layer.Id));
-            string id = layer.Id;
-            b.Toggled += on => SetLayer(id, on);
-            _layerRow.AddChild(b);
-            _layerButtons[id] = b;
+            var layers = MapLayers.All.Where(l => MapLayers.GroupOf(l.Id) == group).ToList();
+            if (layers.Count == 0) continue;
+            var box = new PanelContainer { Name = "Group_" + group, MouseFilter = MouseFilterEnum.Ignore };
+            box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(1f, 1f, 1f, 0.035f), 6, new Color(1f, 1f, 1f, 0.06f), 1, 8, 3));
+            _layerRow.AddChild(box);
+            var row = CraftingStyle.Quiet(UiTheme.HBox(4));
+            box.AddChild(row);
+            var caption = CraftingStyle.Text(group, 12, UiTheme.TextDim);
+            caption.VerticalAlignment = VerticalAlignment.Center;
+            row.AddChild(caption);
+            foreach (var layer in layers)
+            {
+                var b = CraftingStyle.SmallButton(layer.Label, 0, 28, 13);
+                b.Name = "Layer_" + layer.Id;
+                b.ToggleMode = true;
+                b.FocusMode = FocusModeEnum.None;
+                b.TooltipText = layer.Tooltip;
+                b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.15f), 5, UiTheme.AccentHover, 1, 8, 2));
+                b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(UiTheme.Accent, 5, UiTheme.AccentHover, 1, 8, 2));
+                b.AddThemeColorOverride("font_pressed_color", Colors.White);
+                b.SetPressedNoSignal(IsLayerOn(layer.Id));
+                string id = layer.Id;
+                b.Toggled += on => SetLayer(id, on);
+                row.AddChild(b);
+                _layerButtons[id] = b;
+            }
         }
     }
 

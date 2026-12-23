@@ -106,7 +106,7 @@ public partial class Main
             await Frames(3);
             bool rightClick = _hud.Inventory.ConsumeSlot(SlotOf(inv, EquipVest));
             bool vest = await WaitFor(() => g.EquippedIn(1) == EquipVest, 3);
-            _hud.Inventory.Close();
+            CloseWindows49();
             w.Open();
             w.ShowTab(CharacterWindow.TabEquipment);
             await Frames(4);
@@ -168,7 +168,7 @@ public partial class Main
         finally
         {
             w.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             await ResetHeroProgress(); // later steps run with a fresh hero
             foreach (var item in new[] { EquipCap, EquipVest }) if (inv.Count(item) > 0) _session.Actions.Send(new DebugHeroItemsCommand(item, -inv.Count(item)));
         }

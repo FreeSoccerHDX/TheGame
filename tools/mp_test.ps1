@@ -140,7 +140,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'widecam' = @('widecam'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'combat49' = @('combat49'); 'heroattack44' = @('heroattack44')
-    'ages44' = @('ages44'); 'look49' = @('look49'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46'); 'drones46' = @('drones46'); 'ai47' = @('ai47'); 'ai47rel' = @('ai47rel') }
+    'ages44' = @('ages44'); 'look49' = @('look49'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46'); 'drones46' = @('drones46'); 'ai47' = @('ai47'); 'ai47rel' = @('ai47rel'); 'windows49' = @('windows49') }
 # 0.46: a key nobody knows ran nothing and still said "ALLES OK".
 $script:KnownKeys = @($script:GroupKeys.Values | ForEach-Object { $_ } | Select-Object -Unique)
 $script:BadKeys = @($script:OnlyKeys | Where-Object { $script:KnownKeys -notcontains $_ })
@@ -3336,6 +3336,35 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'housing46') {
         }
     }
     Test-Errors 'housing46' @('ho6a', 'ho6b')
+}
+
+# ---------------------------------------------------------------- 0.49 windows
+
+# Gustl puts his things into Hanna's chest with one button (his bread stays with him), takes all back and deposits the rest
+# in the stockpile (GameAuthority.Storage49.cs, HeroKeep49.cs, TourWindows49.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'windows49') {
+    $w49port = Get-FreeUdpPort
+    $setW49A = Write-Settings 'w49a' 'Hanna' 'a0000000000000000000000000000149'
+    $setW49B = Write-Settings 'w49b' 'Gustl' 'b0000000000000000000000000000149'
+    Start-Game 'w49a' @("--host=$w49port", '--bind=127.0.0.1', '--world=Fenster49', '--seed=4949', '--mp-test=w49a', '--mp-time=240',
+        "--saves=$RunDir\w49a_saves", "--settings=$setW49A") | Out-Null
+    $w49Open = Wait-Line 'w49a' '^\[mp\] host open' 120
+    Add-Result 'windows49' 'Hanna opens her world' ([bool]("$w49Open" -match ': True')) "$w49Open"
+    if ($w49Open -match ': True') {
+        Start-Game 'w49b' @("--join=127.0.0.1:$w49port", '--name=Gustl', '--mp-test=w49b', '--mp-time=220', "--saves=$RunDir\w49b_saves", "--settings=$setW49B") | Out-Null
+        Wait-Exit 'w49b' 260 | Out-Null
+        Wait-Exit 'w49a' 120 | Out-Null
+        foreach ($c in @(
+            @('w49b', '^\[mp\] windows49: guest chest', 'the guest puts all in and takes all out with one button each, his bread stays'),
+            @('w49a', '^\[mp\] windows49: host sees the guest', 'the host sees the things in the chest'),
+            @('w49a', '^\[mp\] windows49: host sees the chest', 'the host sees the chest emptied'),
+            @('w49b', '^\[mp\] windows49: guest deposit', 'the guest deposits everything but his bread'),
+            @('w49a', '^\[mp\] windows49: host stockpile', 'the host sees the deposit, the bread stayed'))) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'windows49' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+    }
+    Test-Errors 'windows49' @('w49a', 'w49b')
 }
 
 # ---------------------------------------------------------------- 0.44 game speed

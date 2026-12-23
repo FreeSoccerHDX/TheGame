@@ -28,7 +28,7 @@ public partial class Main
         string age0 = _session.Tech.Team(team).Age;
         try
         {
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             _session.Tech.Team(team).Age = "age.settlement";
             _session.Tech.Raise(team);
             await Frames(2);

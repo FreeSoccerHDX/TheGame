@@ -165,7 +165,7 @@ public partial class Main
             }
             await SetLayout38((size0, scale0, ""));
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             GD.Print($"[auto] economy40: steam engine window (picked {click.Picked}), order, off and reserve by clicks:{fuelLog} ok={fuelOk}");
 
             // … and it burns the first allowed fuel (a second worker carries it to the stoker).
@@ -214,7 +214,7 @@ public partial class Main
             bool doubled = M()?.FocusLevel == 1 && Math.Abs(_authority.MineVeinShare(M()) - 0.24) < 1e-6 && focus?.ShareText == "Eisen 24 % → 48 %";
             GD.Print($"[auto] economy40: mine focus shown {shown}, click {pressedFocus} starts it {runs} ('{running}'), then '{focus?.ShareText}' {doubled} ok={shown && pressedFocus && runs && doubled}");
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // 5) "Ausbauten": locked, then the table; mills by "Max" and "+", start, the line, cancel; workers build the rest.
             string mill = FoodRules.Mill;
@@ -312,7 +312,7 @@ public partial class Main
 
             // Workers bring the material and build all of a new order.
             w.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             foreach (var b in Under()) _session.Actions.Send(new UpgradeBuildingCommand(b.Id, Cancel: true));
             await WaitFor(() => Under().Count == 0, 4);
             foreach (var b in extra)
@@ -347,7 +347,7 @@ public partial class Main
             await SetLayout38((size0, scale0, ""));
             VillageWindow.Find(_hud)?.Close();
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             CancelAutoBuild();
             GameSettings.Current.TownCentreTab = tab0;
             GameSettings.Current.Save();

@@ -114,7 +114,7 @@ public partial class CharacterWindow
         var dv = CraftingStyle.Quiet(UiTheme.VBox(3));
         _skillDetailBox.AddChild(dv);
         _skillDetailTitle = CraftingStyle.Text("Skill-Details", 15, UiTheme.AccentHover, bold: true);
-        _skillDetailTitle.ClipText = true;
+        CraftingStyle.Ellipsis(_skillDetailTitle);
         dv.AddChild(_skillDetailTitle);
         var ds = new ScrollContainer { CustomMinimumSize = new Vector2(0, 86), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         dv.AddChild(ds);

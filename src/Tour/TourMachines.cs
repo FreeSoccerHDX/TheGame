@@ -91,7 +91,7 @@ public partial class Main
         finally
         {
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             foreach (var b in placed)
             {
                 store.Remove(b.Id);

@@ -51,7 +51,7 @@ public partial class Main
         try
         {
             if (_hud.Storage.IsOpen) _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             _authority.ClearEnemies();
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
             _session.Actions.Send(new TransportCommand(TransportCommand.Count, Value: -1));

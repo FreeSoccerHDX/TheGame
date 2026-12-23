@@ -132,7 +132,7 @@ public partial class CharacterWindow : Control
         var ev = CraftingStyle.Quiet(UiTheme.VBox(3));
         box.AddChild(ev);
         _explainTitle = CraftingStyle.Text("Erklärung", 15, UiTheme.AccentHover, bold: true);
-        _explainTitle.ClipText = true;
+        CraftingStyle.Ellipsis(_explainTitle);
         ev.AddChild(_explainTitle);
         // 0.31: a fixed area (scrolls inside) so another explanation never changes the window's layout.
         var explainScroll = new ScrollContainer { Name = "ExplainScroll", CustomMinimumSize = new Vector2(410, 150), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };

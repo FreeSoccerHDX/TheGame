@@ -58,7 +58,7 @@ public partial class Main
                 if (shot != null) await Shot(dir, shot);
                 if (_hud.Debug.IsOpen) _hud.ToggleDebug();
                 _hud.Crafting.Close();
-                _hud.Inventory.Close();
+                CloseWindows49();
 
                 _hud.Build.Open();
                 await Wait(0.3);
@@ -154,7 +154,7 @@ public partial class Main
             bool minOk = Mathf.Abs(v.Size.X - 1280) < 2 && Mathf.Abs(v.Size.Y - 720) < 2 && UiScale.Fits(ir2, v) && UiScale.Fits(cr2, v) && !ir2.Intersects(cr2);
             await Shot(dir, "ui_1280x720_units");
             _hud.Crafting.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             allOk &= minOk;
             GD.Print($"[auto] ui scale 1280×720 units: ok={minOk} (factor {UiScale.Factor:0.00}, visible {v.Size.X:0}×{v.Size.Y:0}, crafting {cr2.Position.X:0},{cr2.Position.Y:0} {cr2.Size.X:0}×{cr2.Size.Y:0}, inventory {ir2.Position.X:0},{ir2.Position.Y:0} {ir2.Size.X:0}×{ir2.Size.Y:0})");
             GameSettings.Current.UiScale = choice;

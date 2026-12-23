@@ -23,11 +23,10 @@ public partial class Main
     /// <summary>Who works where (tests, logs): net id → (building, busy).</summary>
     public IReadOnlyDictionary<int, (long Building, bool Busy)> HeroWorkers => _heroWorkers;
 
-    /// <summary>0.15: the window of a work building with the inventory (like a chest's).</summary>
+    /// <summary>0.15: the window of a work building (0.49: the inventory only by its button).</summary>
     void OpenWorkBuilding(long buildingId)
     {
         HookWorkplaceWindow();
-        if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
         StationWindow.Find(_hud)?.Close();
         VillageWindow.Find(_hud)?.Close();
         _hud.Storage.Open(buildingId);

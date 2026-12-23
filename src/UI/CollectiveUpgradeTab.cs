@@ -93,7 +93,7 @@ public partial class CollectiveUpgradeTab : HBoxContainer
         sumCol.AddChild(buttons);
         _start = CraftingStyle.SmallButton("Ausbauen", 130, 34, 15);
         _start.Name = "Start";
-        _start.TooltipText = "Das Material wird im Dorflager reserviert, dein Rucksack bleibt unberührt.\nDie Arbeiter holen es und bauen eins nach dem anderen aus:\ndie nächsten am Dorfzentrum zuerst.";
+        _start.TooltipText = "Das Material wird im Dorflager reserviert, dein Inventar bleibt unberührt.\nDie Arbeiter holen es und bauen eins nach dem anderen aus:\ndie nächsten am Dorfzentrum zuerst.";
         _start.Pressed += Start;
         buttons.AddChild(_start);
         _clear = CraftingStyle.SmallButton("Leeren", 0, 34, 13);

@@ -59,7 +59,7 @@ public partial class Main
             foreach (long id in placed) _authority.Buildings.Remove(id);
             _authority.SetPopulationCap45(false, PopulationRules.DefaultWorldLimit);
             VillageWindow.Find(_hud)?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
         }
     }
 }

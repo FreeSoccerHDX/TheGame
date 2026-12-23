@@ -132,7 +132,7 @@ public partial class Main
             _hud.Inventory.Open(_session.Inventory);
             await Frames(3);
             bool freed = !_caveFirstPerson.WantsCapture;
-            _hud.Inventory.Close();
+            CloseWindows49();
             await Frames(3);
             bool back = _caveFirstPerson.WantsCapture;
             GameSettings.Current.MouseSensitivity = 2f;
@@ -231,7 +231,7 @@ public partial class Main
             _world.TeleportPlayer(homeX, homeZ);
             rig.SnapToTarget();
             await Frames(3);
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             SetWaypointTarget(0);
             if (wp != 0) _session.Actions.Send(new WaypointCommand("remove", wp));
             map.SetLayer(WaypointLayer, mapLayer0);

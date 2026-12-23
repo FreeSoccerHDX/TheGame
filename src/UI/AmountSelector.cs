@@ -10,7 +10,8 @@ namespace Gnomeworks.UI;
 /// "½" (half of the maximum) and "Max". The value stays within 1..max(1, <see cref="Max"/>); with
 /// Max 0 (nothing can be made) every button is disabled. 0.32: the step buttons snap to multiples of
 /// their step (+10 from 1 → 10, 20, …; −10 from 25 → 20; StationCraftRules.SnapStep). Raises <see cref="Changed"/> after a button
-/// changed the value.
+/// changed the value. 0.49: the one selector of the game, also for trade and troops; <c>compact</c> leaves out ±10 and "½"
+/// where only a few can be chosen.
 /// </summary>
 public partial class AmountSelector : HBoxContainer
 {
@@ -24,7 +25,9 @@ public partial class AmountSelector : HBoxContainer
 
     public event Action<int> Changed;
 
-    public AmountSelector()
+    public AmountSelector() : this(false) { }
+
+    public AmountSelector(bool compact)
     {
         AddThemeConstantOverride("separation", 3);
         MouseFilter = MouseFilterEnum.Ignore;
@@ -42,6 +45,7 @@ public partial class AmountSelector : HBoxContainer
         _half = Add("½", 30, () => Pick(StationCraftRules.Half(Max)));
         _half.TooltipText = "Hälfte der möglichen Menge";
         _max = Add("Max", 44, () => Pick(Math.Max(1, Max)));
+        _m10.Visible = _p10.Visible = _half.Visible = !compact;
         Refresh();
     }
 

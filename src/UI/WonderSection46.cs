@@ -129,7 +129,7 @@ public partial class WonderSection : PanelContainer, IBuildingWindowSection
         var purse = PaySource.Of(village, team, session?.Inventory, b);
         string missing = village == null ? "" : PayRules.Missing(cost, purse) ?? "";
         _detail.Text = broken + (missing.Length > 0 ? "Für den nächsten Abschnitt fehlt noch Material." : "Alles Material ist da.");
-        UiTables.Fill(_costs, new[] { new TableRow("Material (Dorflager, dann Rucksack)", "") }.Concat(TableRules.CostRows(cost, village == null ? null : purse.Have)));
+        UiTables.Fill(_costs, new[] { new TableRow("Material (Dorflager, dann Inventar)", "") }.Concat(TableRules.CostRows(cost, village == null ? null : purse.Have)));
         _start.Text = $"„{WonderRules.NameOf(def, done + 1)}“ beginnen";
         _start.Disabled = missing.Length > 0 || broken.Length > 0;
         _start.TooltipText = $"Arbeitszeit: {WonderRules.Seconds(def, done + 1) / 60:0} Arbeiterminuten. Je mehr Arbeiter bauen, desto schneller geht es.";

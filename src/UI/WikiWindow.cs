@@ -61,6 +61,14 @@ public partial class WikiWindow : Control
     /// <summary>The search field got (true) or lost the keyboard focus.</summary>
     public event Action<bool> TypingChanged;
 
+    /// <summary>0.49: the place of the small "?" in a window's title row (beside ×); the button itself belongs to the help window.</summary>
+    public static Control Spot() => new() { Name = "WikiSpot", CustomMinimumSize = new Vector2(26, 26), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+
+    /// <summary>0.49: where the "?" of an open window goes: its spot, else above its right corner.</summary>
+    public static Rect2 SpotOf(Node window, Rect2 panel) =>
+        window?.FindChild("WikiSpot", true, false) is Control { } s && s.IsVisibleInTree() ? s.GetGlobalRect()
+            : new Rect2(Mathf.Max(0, panel.End.X - 34), Mathf.Max(0, panel.Position.Y - 30), 26, 26);
+
     public static WikiWindow Find(Control hud) => hud?.GetNodeOrNull<WikiWindow>("Wiki");
 
     public static WikiWindow Ensure(Control hud)
@@ -467,7 +475,7 @@ public partial class WikiWindow : Control
         {
             _contextId = c.Id;
             _contextButton.Visible = true;
-            _contextButton.Position = new Vector2(Mathf.Max(0, c.Rect.End.X - 34), Mathf.Max(0, c.Rect.Position.Y - 30));
+            _contextButton.Position = c.Rect.Position;
             if (_contextButton.GetParent() is Node p && _contextButton.GetIndex() != p.GetChildCount() - 1) p.MoveChild(_contextButton, p.GetChildCount() - 1);
         }
         else

@@ -114,7 +114,7 @@ public partial class PortalWindow : Control
         nameRow.AddChild(_rename);
         col.AddChild(_upgrade);
 
-        col.AddChild(Caption("Kosten je Reise, fällig bei der Abreise (Dorflager, dann Rucksack)"));
+        col.AddChild(Caption("Kosten je Reise, fällig bei der Abreise (Dorflager, dann Inventar)"));
         _fee = UiTables.CostRows(Array.Empty<BuildCost>(), null, 14);
         _fee.TooltipText = "Kosten einer Reise des Helden\nNahrung zählt jedes Essen nach seinem Nahrungswert.\nGrün: genug im Dorflager, rot: fehlt (vorhanden/nötig).\nForschung im Dorfzentrum und im Labor macht Reisen billiger.";
         _fee.MouseFilter = MouseFilterEnum.Pass;
@@ -126,6 +126,7 @@ public partial class PortalWindow : Control
         _homeLine = CraftingStyle.Text("", 15, UiTheme.Text);
         _homeLine.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _homeLine.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _homeLine.AutowrapMode = TextServer.AutowrapMode.WordSmart; // 0.49: a long name or reason does not widen the window
         homeRow.AddChild(_homeLine);
         _homeTravel = UiTheme.Button("Zum Heimportal", 0, 34, 15);
         _homeTravel.Name = "HomeTravel";
@@ -262,6 +263,7 @@ public partial class PortalWindow : Control
             var name = CraftingStyle.Text($"{(isHome ? "⌂ " : "")}{PortalRules.Label(b)}", 15, problem == null ? UiTheme.Text : UiTheme.TextDim);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            CraftingStyle.Ellipsis(name); // 0.49
             row.AddChild(name);
             string state = problem == null ? $"{UiTheme.Number(d)} m" : !PortalRules.Ready(b) ? (DefenseRules.Wrecked(b) ? "beschädigt" : "noch nicht fertig") : $"{UiTheme.Number(d)} m – zu weit";
             var dist = CraftingStyle.Text(state, 14, problem == null ? UiTheme.Positive : UiTheme.TextDim);

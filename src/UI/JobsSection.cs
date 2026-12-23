@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 using Gnomeworks.Game;
 
@@ -15,7 +16,9 @@ public partial class JobsSection : PanelContainer
 {
     readonly Button[,] _options = new Button[JobRules.CategoryCount, JobRules.MaxPriority + 1];
     readonly Label[] _counts = new Label[JobRules.CategoryCount];
+    readonly Label[] _rules = new Label[JobRules.CategoryCount];
     readonly int[] _shown = new int[JobRules.CategoryCount];
+    readonly int[] _ruled = new int[JobRules.CategoryCount];
 
     /// <summary>A choice was clicked: category, priority 0..JobRules.MaxPriority.</summary>
     public event Action<JobCategory, int> Chosen;
@@ -69,20 +72,27 @@ public partial class JobsSection : PanelContainer
             for (int p = 0; p <= JobRules.MaxPriority; p++)
             {
                 int prio = p;
-                var b = CraftingStyle.SmallButton(JobRules.PriorityText(p), p == 0 ? 52 : 96, 28, 13);
+                var b = CraftingStyle.SmallButton(JobRules.PriorityText(p), p == 0 ? 52 : 88, 28, 13);
                 b.Name = $"Job_{JobRules.KeyOf(cat)}_{p}";
                 b.TooltipText = $"{JobRules.NameOf(cat)}: {JobRules.PriorityText(p)}";
                 b.Pressed += () => Chosen?.Invoke(cat, prio);
                 _options[i, p] = b;
                 row.AddChild(b);
             }
+            // 0.49: a rule that holds right now decides instead of the choice: said in the row it changes
+            var rule = CraftingStyle.Text("", 13, UiTheme.Warning, bold: true);
+            rule.Name = $"Rule_{JobRules.KeyOf(cat)}";
+            rule.CustomMinimumSize = new Vector2(56, 0);
+            rule.MouseFilter = MouseFilterEnum.Pass;
+            _rules[i] = rule;
+            row.AddChild(rule);
             var count = CraftingStyle.Text("0 Arbeiter", 13, UiTheme.TextDim);
             count.CustomMinimumSize = new Vector2(86, 0);
             count.HorizontalAlignment = HorizontalAlignment.Right;
             _counts[i] = count;
             row.AddChild(count);
             _table.AddChild(row);
-            _shown[i] = -1;
+            _shown[i] = _ruled[i] = -1;
         }
         var hint = CraftingStyle.Text("Ab Arbeiter-Stufe 2 suchen sich untätige Arbeiter selbst Arbeit – bei höherem Vorrang öfter. "
             + "„Aus“: niemand übernimmt diese Arbeit von selbst. Ist das Lager voll, warten sie (zählen als untätig).", 12, UiTheme.TextDim);
@@ -91,11 +101,16 @@ public partial class JobsSection : PanelContainer
         rows.AddChild(hint);
     }
 
+    /// <summary>What holds in every row ("Holz Sehr hoch (Regel) · Stein Aus · …"; tests).</summary>
+    public string EffectiveText => string.Join(" · ", Enumerable.Range(0, JobRules.CategoryCount).Select(i =>
+        $"{JobRules.NameOf((JobCategory)i)} {JobRules.PriorityText(Math.Max(0, _ruled[i] >= 0 ? _ruled[i] : _shown[i]))}{(_rules[i].Text.Length > 0 ? " " + _rules[i].Text : "")}"));
+
     /// <summary>
-    /// Shows the current priorities and worker counts; <paramref name="enabled"/> = commands can be sent,
-    /// <paramref name="level"/> = the clan's worker level (0.49: below 2 the table is grey and says why).
+    /// Shows the current priorities and worker counts; <paramref name="ruled"/> = priority a holding rule sets instead (-1 =
+    /// none); <paramref name="enabled"/> = commands can be sent, <paramref name="level"/> = the clan's worker level (0.49: below
+    /// 2 the table is grey and says why).
     /// </summary>
-    public void ShowState(int[] priorities, int[] counts, bool enabled, int level)
+    public void ShowState(int[] priorities, int[] counts, int[] ruled, bool enabled, int level)
     {
         bool locked = !IntelligenceRules.UsesBoard(level);
         _lock.Visible = locked;
@@ -106,9 +121,17 @@ public partial class JobsSection : PanelContainer
             int cur = Math.Clamp(priorities[i], 0, JobRules.MaxPriority);
             for (int p = 0; p <= JobRules.MaxPriority; p++) _options[i, p].Disabled = !enabled;
             _counts[i].Text = counts[i] == 1 ? "1 Arbeiter" : $"{counts[i]} Arbeiter";
-            if (_shown[i] == cur) continue;
+            if (_shown[i] == cur && _ruled[i] == ruled[i]) continue;
             _shown[i] = cur;
-            for (int p = 0; p <= JobRules.MaxPriority; p++) Style(_options[i, p], p, p == cur);
+            _ruled[i] = ruled[i];
+            string name = JobRules.NameOf((JobCategory)i);
+            _rules[i].Text = ruled[i] >= 0 ? "(Regel)" : "";
+            _rules[i].TooltipText = ruled[i] >= 0 ? $"Eine Arbeiterregel setzt den Vorrang von „{name}“ gerade auf „{JobRules.PriorityText(ruled[i])}“.\nDeine Wahl gilt wieder, wenn die Regel nicht mehr greift." : "";
+            for (int p = 0; p <= JobRules.MaxPriority; p++)
+            {
+                Style(_options[i, p], p, p == cur);
+                if (p == ruled[i]) _options[i, p].AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.30f, 0.24f, 0.10f), 5, UiTheme.Warning, 2, 6, 2));
+            }
         }
     }
 
