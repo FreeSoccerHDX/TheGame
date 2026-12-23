@@ -90,8 +90,6 @@ public static class RampRules
     public const string TextTooShort = "Zu kurz";
     public const string TextTooLong = "Zu lang (höchstens 60 m)";
     public const string TextTooSteep = "Zu steil (höchstens 50 % Steigung) – länger ziehen";
-    public const string TextBuildings = "Gebäude im Weg";
-    public const string TextNature = "Bäume oder Felsen im Weg";
     public const string TextWater = "Nicht im Wasser";
     public const string TextPlanned = "Hier ist schon eine Rampe geplant";
     public const string TextTooFar = "Zu weit weg";

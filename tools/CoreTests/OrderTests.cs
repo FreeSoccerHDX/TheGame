@@ -15,7 +15,7 @@ public static class OrderTests
 
     public static void Register(Action<string, Action> add)
     {
-        add("orders: a far placement waits until the hero walked there (no site, no worker before), then is placed and built", PlacementAfterWalk);
+        add("orders: a far placement is a paid site at once (0.49), the worker nearby builds it; beyond hero and village it is refused", FarPlacement);
         add("orders: workers sent to a field or mill are employed at once (no idle wait), extra ones walk next to it", OrderedWorkersStartAtOnce);
         add("orders: the hero works at a field (sows, harvests) like a worker; walking away stops it; 0.34: not at the mill (grain in by hand)", HeroWorksAtFieldAndMill);
         add("orders: 0.34: the hero does not work at a mine (only workers; a notice says so)", HeroWorksAtMine);
@@ -64,46 +64,25 @@ public static class OrderTests
         }
     }
 
-    static void PlacementAfterWalk()
+    static void FarPlacement()
     {
         var (a, c, sink, _) = Setup(build: 2);
         var def = BuildingDatabase.Get(VillageRules.Storehouse);
-        var pp = new PendingPlacement(def.Id, 40, 0, 0, 0, 1);
-        var f = pp.Footprint;
         long worker = a.SpawnWorker(Team, 44, 8); // idle, near the far spot
-        double hx = 0, hz = 0;
-        Assert.False(PlacementWalk.Arrived(f, hx, hz), "the spot is beyond the reach at the start");
-        // Placing from here is refused by the authority: that is why the hero walks there first.
-        a.Handle(Me, new PlaceBuildingCommand(def.Id, pp.X, pp.Z, pp.Rotation));
-        Assert.True(a.Buildings.All.All(b => b.Def != def.Id), "no site from far away");
-        Assert.True(sink.Events.OfType<NoticeEvent>().Any(n => n.Text == BuildRules.TextTooFar), "too far notice");
-        // The hero walks towards the approach point; nothing exists until he arrives.
-        var (ax, az) = PlacementWalk.ApproachPoint(f, hx, hz);
-        Assert.True(f.DistanceTo(ax, az) <= PlacementWalk.StandOff + 1e-6 && !f.Contains(ax, az), $"approach point next to the footprint ({ax:0.0}, {az:0.0})");
-        int steps = 0;
-        while (!PlacementWalk.Arrived(f, hx, hz) && steps++ < 200)
-        {
-            double dx = ax - hx, dz = az - hz, d = Math.Sqrt(dx * dx + dz * dz);
-            double step = Math.Min(d, 0.5);
-            hx += dx / d * step;
-            hz += dz / d * step;
-            a.UpdatePosition(Me, hx, hz, false);
-            Run(a, c, 0.1);
-            Assert.True(a.Buildings.All.All(b => b.Def != def.Id), "no site while the hero walks");
-            Assert.Equal(UnitOrder.Idle, a.Units.Get(worker).Order, "no worker can start before the site exists");
-        }
-        Assert.True(PlacementWalk.Arrived(f, hx, hz), "the hero arrives");
-        Assert.True(BuildRules.InReach(f, hx, hz), "arrived = within the placement reach");
-        a.Handle(Me, new PlaceBuildingCommand(def.Id, pp.X, pp.Z, pp.Rotation, pp.Level));
-        var site = a.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == pp.X && b.Z == pp.Z);
-        Assert.True(site != null && site.Construction != null, "placed as a site on arrival");
+        a.Handle(Me, new PlaceBuildingCommand(def.Id, 40, 0, 0));
+        var site = a.Buildings.All.FirstOrDefault(b => b.Def == def.Id);
+        Assert.True(site is { Construction: 0f }, "a site 40 m from the hero");
+        foreach (var cost in def.Cost) Assert.Equal(500 - cost.Amount, a.Village.Count(Team, cost.Item), "paid at once: " + cost.Item);
         Run(a, c, 1.0);
-        Assert.True(a.Units.Get(worker) is { Order: UnitOrder.Build } u && u.Target == site.Id, "the worker nearby starts building only now");
-        // Costs are paid at the placement: an empty stockpile refuses it then.
+        Assert.True(a.Units.Get(worker) is { Order: UnitOrder.Build } u && u.Target == site.Id, "the worker nearby builds, the hero never walked");
+        a.Handle(Me, new PlaceBuildingCommand(def.Id, 400, 0, 0));
+        Assert.True(a.Buildings.All.Count(b => b.Def == def.Id) == 1 && sink.Events.OfType<NoticeEvent>().Any(n => n.Text == BuildRules.TextTooFar), "400 m away: refused with a notice");
+        a.Buildings.Add(new Building { Def = "building.house", X = 380, Z = 0, Team = Team });
+        a.Handle(Me, new PlaceBuildingCommand(def.Id, 400, 0, 0));
+        Assert.Equal(2, a.Buildings.All.Count(b => b.Def == def.Id), "beside an own finished house: fine");
         var (a2, _, sink2, _) = Setup();
         foreach (var item in new[] { "item.wood", "item.stone", "item.planks" }) a2.Village.Take(Team, item, a2.Village.Count(Team, item));
-        a2.UpdatePosition(Me, ax, az, false);
-        a2.Handle(Me, new PlaceBuildingCommand(def.Id, pp.X, pp.Z, pp.Rotation));
+        a2.Handle(Me, new PlaceBuildingCommand(def.Id, 40, 0, 0));
         Assert.True(a2.Buildings.All.All(b => b.Def != def.Id), "nothing placed without the resources");
         Assert.True(sink2.Events.OfType<NoticeEvent>().Any(n => n.Warning), "a notice says why");
     }

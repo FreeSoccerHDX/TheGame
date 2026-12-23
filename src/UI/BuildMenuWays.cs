@@ -38,7 +38,7 @@ public partial class BuildMenu
         string help = Current == Mode.Place ? WayRules.HelpOf(_selected) : null;
         if (_wayHelp == null)
         {
-            if (help == null || _ageHint?.GetParent() is not { } col) return;
+            if (help == null || _placeBox?.GetParent() is not { } col) return; // 0.49: also under the compact row
             _wayHelp = CraftingStyle.Text("", 13, UiTheme.TextDim);
             _wayHelp.Name = "WayHelp";
             _wayHelp.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -214,27 +214,23 @@ public partial class BuildMenu
         _world?.Generator == null ? null : LevelToolRules.Make(ax, az, bx, bz, _levelMode, (x, z) => _world.Generator.Height(x, z));
 
     /// <summary>The local check of levelling the area between two points (lock, reach, shape, obstacles, cost); null = allowed.</summary>
-    public string LevelCheck(double ax, double az, double bx, double bz) => LevelCheck(MakeLevel(ax, az, bx, bz));
+    public string LevelCheck(double ax, double az, double bx, double bz) => LevelCheck(MakeLevel(ax, az, bx, bz), out _);
 
-    string LevelCheck(TerrainEdit e)
+    string LevelCheck(TerrainEdit e, out SpotInfo info)
     {
+        info = new SpotInfo(true);
         var def = BuildingDatabase.Get(WayRules.LevelSite);
         if (e == null || def == null || _session == null || _world == null) return BuildRules.TextNoRoom;
         if (LockOf?.Invoke(def) is { } locked) return locked;
-        var p = _world.Player;
-        if (p != null)
-        {
-            if (p.Swimming) return BuildRules.TextWater;
-            double cx = (e.X0 + e.X1) * 0.5, cz = (e.Z0 + e.Z1) * 0.5;
-            if (Math.Sqrt((cx - p.WorldX) * (cx - p.WorldX) + (cz - p.WorldZ) * (cz - p.WorldZ)) > RampRules.Reach) return RampRules.TextTooFar;
-        }
+        var (sx, sz) = LevelToolRules.SiteOrigin(e, def);
+        if (!Reachable(Footprint.Of(def, sx, sz, 0))) return BuildRules.TextTooFar; // 0.49
         if (_lookup == null || _lookupField != _world.Resources)
         {
             _lookupField = _world.Resources;
             _lookup = _lookupField != null ? new ResourceFieldLookup(_lookupField) : null;
         }
         var gen = _world.Generator;
-        string problem = GameAuthority.LevelProblem(e, (x, z) => gen.Height(x, z), _lookup, _session.Changes, _session.Buildings, gen.Edits);
+        string problem = GameAuthority.LevelProblem(e, (x, z) => gen.Height(x, z), _lookup, _session.Changes, _session.Buildings, gen.Edits, info);
         if (problem != null) return problem;
         if (!BuildRules.CanAfford(def, _session.Inventory, Stock)) return $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory, Stock)}";
         return null;
@@ -278,6 +274,7 @@ public partial class BuildMenu
         {
             _levelEdit = null;
             _levelProblem = null;
+            _spot = null;
             ShowLevelNode(null, true);
             HideWayLabels();
             return;
@@ -285,7 +282,8 @@ public partial class BuildMenu
         _levelCX = wx;
         _levelCZ = wz;
         _levelEdit = _levelHasStart ? MakeLevel(_levelSX, _levelSZ, wx, wz) : MakeLevel(wx, wz, wx, wz);
-        _levelProblem = _levelHasStart ? LevelCheck(_levelEdit) : null;
+        _spot = null;
+        _levelProblem = _levelHasStart ? LevelCheck(_levelEdit, out _spot) : null;
         ShowLevelNode(_levelEdit, _levelProblem == null);
         ShowLevelLabels(_levelEdit);
     }

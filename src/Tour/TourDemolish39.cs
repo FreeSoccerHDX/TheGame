@@ -19,8 +19,8 @@ public partial class Main
 
     /// <summary>
     /// Tour step "demolish39": Entf opens and closes the tool (not while a text field has the focus); clicks on two houses
-    /// beyond the reach: the hero walks there and tears them down one after the other, a second click takes one back, WASD
-    /// ends it; a rectangle marks the trees and leaves the house in it alone, again = marks off, single clicks, "Alle
+    /// 18 m away: both start at once (0.49), the hero goes there and tears them down one after the other, a second click stops
+    /// one, WASD ends only his part; a rectangle marks the trees and leaves the house in it alone, again = marks off, single clicks, "Alle
     /// Markierungen aufheben"; workers fell everything marked and bring the wood to the store with "Holz" switched off.
     /// Screenshots demolish39_*. Prints "[auto] demolish39: … ok=…".
     /// </summary>
@@ -103,9 +103,9 @@ public partial class Main
             await Frames(2);
             string hint = Hud.HintText();
             GD.Print($"[auto] demolish39: Entf opens the tool {opened} ('{status}', '{count0}'), closes it {closed}, not while typing {typing}, key hint {hint.Contains("Entf")} "
-                + $"ok={opened && closed && typing && status.Contains("Entf") && help.Contains("läuft der Held hin") && hint.Contains("Entf")}");
+                + $"ok={opened && closed && typing && status.Contains("Entf") && help.Contains("Strg") && hint.Contains("Entf")}");
 
-            // 2) Two houses beyond the reach: the hero walks there by himself, one after the other.
+            // 2) Two houses far from him: both start at once, the hero walks there by himself, one after the other.
             _authority.TimedDemolish = true;
             var h1 = Put(houseDef.Id, ox - 12, oz - 9);
             var h2 = Put(houseDef.Id, ox - 12, oz + 2);
@@ -119,38 +119,42 @@ public partial class Main
             string hover = p.HoverDetail ?? "";
             Click(HouseScreen(h1));
             Click(HouseScreen(h2));
-            bool two = WaitingDemolitions.Count == 2;
-            Click(HouseScreen(h2)); // takes it back …
-            bool one = WaitingDemolitions.Count == 1 && WaitingDemolitions[0] == h1.Id;
+            bool two = store.Get(h1.Id)?.Demolish != null && store.Get(h2.Id)?.Demolish != null;
+            await Wait(0.6); // not a double click
+            Click(HouseScreen(h2)); // stops it …
+            await Frames(2);
+            bool one = store.Get(h1.Id)?.Demolish != null && store.Get(h2.Id) is { Demolish: null };
+            await Wait(0.6);
             Click(HouseScreen(h2)); // … and again
             await Wait(0.4);
-            string waits = p.HoverTitle ?? "";
-            bool notYet = h1.Demolish == null && h2.Demolish == null;
+            string runs = p.HoverTitle ?? "";
             await Shot(dir, "demolish39_walk");
             p.AimOverride = null;
             PressKey(Key.Delete); // the orders stay when the tool is closed
-            bool started = await WaitFor(() => store.Get(h1.Id)?.Demolish != null, 25);
+            bool hammers = await WaitFor(() => p.IsBuilding && p.BuildSiteId == h1.Id, 25);
             double walked = Math.Sqrt((p.WorldX - hx0) * (p.WorldX - hx0) + (p.WorldZ - hz0) * (p.WorldZ - hz0));
-            bool hammers = await WaitFor(() => p.IsBuilding && p.BuildSiteId == h1.Id, 10);
             bool gone1 = await WaitFor(() => store.Get(h1.Id) == null, 90);
             bool gone2 = await WaitFor(() => store.Get(h2.Id) == null, 110);
-            GD.Print(Inv($"[auto] demolish39: far houses: hover '{hover}', queued {two}, one taken back {one}, waiting '{waits}', not started from afar {notYet}; hero walked {walked:0.0} m, started {started}, hammers {hammers}, first gone {gone1}, then the second {gone2} ")
-                + $"ok={two && one && notYet && started && walked > 5 && hammers && gone1 && gone2 && hover.Contains("läuft hin") && waits.Contains("gleich ab")}");
+            GD.Print(Inv($"[auto] demolish39: far houses: hover '{hover}', both started {two}, one stopped {one}, hover '{runs}'; hero walked {walked:0.0} m, hammers {hammers}, first gone {gone1}, then the second {gone2} ")
+                + $"ok={two && one && walked > 5 && hammers && gone1 && gone2 && hover.Contains("zurück") && runs.Contains("wird abgerissen")}");
 
-            // 3) WASD ends the walk: the house stays.
+            // 3) WASD ends the hero's walk, the tear-down stays for the workers; a click stops it.
             await Look(ox + 8, oz, 34f, 58f);
             var h3 = Put(houseDef.Id, ox - 8, oz - 2);
             await Wait(0.5);
             PressKey(Key.Delete);
             await Frames(3);
             Click(HouseScreen(h3));
-            bool walking = WaitingDemolitions.Count == 1 && await WaitFor(() => p.HasTarget, 3);
+            bool walking = h3.Demolish != null && await WaitFor(() => p.HasTarget, 3);
             Input.ActionPress("move_right");
             await Wait(0.3);
             Input.ActionRelease("move_right");
             await Wait(0.3);
-            bool ended = WaitingDemolitions.Count == 0 && h3.Demolish == null && store.Get(h3.Id) != null;
-            GD.Print($"[auto] demolish39: WASD ends the walk: walking {walking}, list empty and house untouched {ended} ok={walking && ended}");
+            bool ended = AutoBuildSites.Count == 0 && !p.HasTarget && store.Get(h3.Id)?.Demolish != null;
+            menu.RemoveBuilding(store.Get(h3.Id));
+            await Frames(2);
+            bool stopped = store.Get(h3.Id) is { Demolish: null };
+            GD.Print($"[auto] demolish39: WASD ends the hero's walk: walking {walking}, hero free and tear-down goes on {ended}, stopped by a click {stopped} ok={walking && ended && stopped}");
             _authority.TimedDemolish = timed0;
 
             // 4) A rectangle marks trees; the house in it stays.
@@ -187,7 +191,7 @@ public partial class Main
             bool marked = trees.Count >= 3 && trees.All(t => _markSet.Has(t.Id));
             int n1 = _markSet.Count;
             string count1 = menu.MarkCountText;
-            bool houseStays = store.Get(h3.Id) is { Demolish: null } && WaitingDemolitions.Count == 0;
+            bool houseStays = store.Get(h3.Id) is { Demolish: null };
             var view = _world.GetNodeOrNull<ClearMarkView>("ClearMarks");
             bool shown = await WaitFor(() => view?.ShownCount == _markSet.Count, 3);
             await Shot(dir, "demolish39_marked");
@@ -286,7 +290,7 @@ public partial class Main
     /// MP group "marks39": Hilda hosts (mka), Gerd joins (mkb). Gerd marks three trees near him with the demolish tool's
     /// command; Hilda sees the same marks and spawns workers that fell them; the marks vanish for both. Hilda then marks two
     /// trees, Gerd sees them and takes one back; the other one stays (the host's world is saved with it). A building of the
-    /// clan far from Gerd: his click lets his hero walk there, then the host tears it down.
+    /// clan far from Gerd: his click starts the tear-down at once, his hero goes there and does it.
     /// </summary>
     async Task MpMarks39(string role, IPlayerDirectory dir)
     {
@@ -329,6 +333,7 @@ public partial class Main
                     GD.Print($"[mp] marks39: host: campfire #{b.Id} torn down by the guest {torn} ok={torn}");
                 }
                 else GD.Print("[mp] marks39: host: campfire no spot ok=False");
+                await MpSites49(true); // 0.49: TourBuild49.cs
                 await Wait(2);
                 SaveNow();
                 await Wait(3);
@@ -359,12 +364,12 @@ public partial class Main
                     await Wait(2);
                     PressKey(Key.Delete);
                     await Frames(3);
-                    _hud.Build.RemoveClick(fire);
-                    queued = WaitingDemolitions.Count == 1;
+                    queued = _hud.Build.RemoveBuilding(fire);
                     torn = await WaitFor(() => !InGame || _session.Buildings.Get(fire.Id) == null, 60);
                     _hud.Build.Close();
                 }
-                GD.Print($"[mp] marks39: guest: far campfire {there}: hero queued to walk {queued}, torn down on arrival {torn} ok={there && queued && torn}");
+                GD.Print($"[mp] marks39: guest: far campfire {there}: tear-down sent from afar {queued}, torn down {torn} ok={there && queued && torn}");
+                await MpSites49(false); // 0.49: TourBuild49.cs
             }
         }
         catch (Exception e)

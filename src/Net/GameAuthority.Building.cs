@@ -31,6 +31,9 @@ public sealed partial class GameAuthority
             case RemoveBuildingCommand c:
                 RemoveBuilding(netId, p, c.Id, c.Cancel, c.Timed ?? TimedDemolish); // 0.34: timed tear-down (GameAuthority.Demolish.cs)
                 return true;
+            case RemoveBuildingsCommand c:
+                RemoveBuildings(netId, p, c); // 0.49 (GameAuthority.DemolishMany49.cs)
+                return true;
             default:
                 return false;
         }
@@ -40,11 +43,12 @@ public sealed partial class GameAuthority
     /// Why a building of <paramref name="def"/> cannot stand at origin cell (x, z) with this rotation
     /// (ground, slope, other buildings, resource nodes, player figures), or null if the spot is free.
     /// Reach and cost are checked separately. Shared by the authority and the client's build preview
-    /// (which passes its mirrored state); <paramref name="players"/> may be null.
+    /// (which passes its mirrored state); <paramref name="players"/> may be null. 0.49: <paramref name="info"/> gets the
+    /// building or node in the way, or (SpotInfo.Clears) the trees and rocks the site clears first instead of being blocked.
     /// </summary>
     public static string PlacementProblem(BuildingDef def, int x, int z, int rotation,
         Func<double, double, float> groundAt, INodeLookup nodes, WorldChanges changes, BuildingStore buildings,
-        IEnumerable<(double X, double Z)> players = null, int level = 0)
+        IEnumerable<(double X, double Z)> players = null, int level = 0, SpotInfo info = null)
     {
         if (def == null || !BuildAngle.Valid(def, rotation)) return BuildRules.TextNoRoom; // 0.36: gates also at 45°
         var f = Footprint.Of(def, x, z, rotation);
@@ -87,9 +91,9 @@ public sealed partial class GameAuthority
             foreach (var b in close)
             {
                 var bdef = BuildingDatabase.Get(b.Def);
-                if (b.GetFootprint(bdef).Overlaps(f) && LevelRules.Conflicts(def, level, bdef, b.Level) && !DefenseRules.Replaces(def, bdef)) return BuildRules.TextNoRoom; // 0.14: a gate replaces wall segments
-                if (!DefenseRules.Replaces(def, bdef) && EntranceRules.Problem(def, f, rotation, level, b, bdef) is { } entrance) return entrance; // 0.15: entrances stay free (Entrances.cs)
-                if (!elevated && level == 0 && MineBodyRules.BlocksPlacement(b, bdef, def, f, rotation, groundAt)) return BuildRules.TextNoRoom; // 0.38: the rock behind a mine is solid (MineBody.cs)
+                if (b.GetFootprint(bdef).Overlaps(f) && LevelRules.Conflicts(def, level, bdef, b.Level) && !DefenseRules.Replaces(def, bdef)) return Blocked(info, b, SiteRules.BlockedBy(bdef, b)); // 0.14: a gate replaces wall segments
+                if (!DefenseRules.Replaces(def, bdef) && EntranceRules.Problem(def, f, rotation, level, b, bdef) is { } entrance) return Blocked(info, b, entrance); // 0.15: entrances stay free (Entrances.cs)
+                if (!elevated && level == 0 && MineBodyRules.BlocksPlacement(b, bdef, def, f, rotation, groundAt)) return Blocked(info, b, string.Format(SiteRules.TextBlockedRock, bdef?.Name ?? b.Def)); // 0.38: the rock behind a mine is solid (MineBody.cs)
             }
             if (!elevated && DoorRules.Problem(def, f, rotation, level, buildings, groundAt) is { } door) return door; // no door shut in, a tower keeps a free side (DoorRules.cs)
         }
@@ -100,7 +104,7 @@ public sealed partial class GameAuthority
             foreach (var (id, facts) in nodes.Near(f.CenterX, f.CenterZ, half + BuildRules.Clearance))
             {
                 if (facts.Def == null || (changes != null && changes.IsDepleted(id))) continue;
-                if (f.DistanceTo(facts.X, facts.Z) < facts.ReachRadius + BuildRules.Clearance) return BuildRules.TextNoRoom;
+                if (f.DistanceTo(facts.X, facts.Z) < facts.ReachRadius + BuildRules.Clearance && NodeInWay(info, id, facts) is { } node) return node;
             }
         }
 
@@ -118,14 +122,50 @@ public sealed partial class GameAuthority
     {
         if (players == null || LevelRules.Elevated(def, level) || LevelRules.IsPlatform(def) || WayRules.IsStrip(def)) return null; // 0.37: a path (0.40: or pier) may go under a figure
         foreach (var (px, pz) in players)
-            if (f.DistanceTo(px, pz) < PlayerRadius) return BuildRules.TextNoRoom;
+            if (f.DistanceTo(px, pz) < PlayerRadius) return SiteRules.TextBlockedFigure;
         return null;
     }
+
+    static string Blocked(SpotInfo info, Building b, string text)
+    {
+        if (info != null) info.Building = b.Id;
+        return text;
+    }
+
+    /// <summary>0.49: a tree or rock on the spot: collected for the clearing (null = no obstacle) or named as the obstacle.</summary>
+    static string NodeInWay(SpotInfo info, ResourceId id, NodeFacts facts)
+    {
+        if (info?.Clears == true)
+        {
+            if (!info.Nodes.Contains(id)) info.Nodes.Add(id);
+            return null;
+        }
+        if (info != null) info.Node = id;
+        return string.Format(SiteRules.TextBlockedNode, facts.Def.Name);
+    }
+
+    /// <summary>0.49: the figures that block a spot: a site is no obstacle for the hero who places it, he steps aside.</summary>
+    List<(double, double)> FiguresFor(int netId, BuildingDef def)
+    {
+        bool site = SiteFor(def);
+        var list = new List<(double, double)>();
+        foreach (var (id, other) in _players)
+            if (id != netId || !site) list.Add((other.X, other.Z));
+        return list;
+    }
+
+    /// <summary>0.49: near the hero or the village (src/Game/SiteRules49.cs), or anywhere with "Gedankenlenkung".</summary>
+    bool SiteInReach(int netId, Player p, Footprint f) =>
+        NoReachLimit(TeamOf(netId)) || SiteRules.InReach(f, p.X, p.Z, Buildings, TeamOf(netId), ReachSlack);
 
     void PlaceBuilding(int netId, Player p, PlaceBuildingCommand c)
     {
         var def = BuildingDatabase.Resolve(c.Def); // 0.40: a retired type (building.wall_walk) gives its replacement
-        if (def == null || !BuildAngle.Valid(def, c.Rotation)) return; // 0.36: gates also at 45°
+        if (def == null || !BuildAngle.Valid(def, c.Rotation)) // 0.36: gates also at 45°
+        {
+            BuildRejected(netId, SiteRules.TextInvalid);
+            return;
+        }
         string locked = BuildingLocked(TeamOf(netId), def); // 0.12: age and tech requirements (GameAuthority.Tech.cs)
         if (locked != null)
         {
@@ -138,23 +178,17 @@ public sealed partial class GameAuthority
             return;
         }
         var f = Footprint.Of(def, c.X, c.Z, c.Rotation);
-        bool remote = NoReachLimit(TeamOf(netId)); // 0.34 "Gedankenlenkung": anywhere, also while swimming (GameAuthority.ResearchPerks.cs)
-        if (p.Swimming && !remote)
-        {
-            BuildRejected(netId, BuildRules.TextWater);
-            return;
-        }
-        if (!remote && !BuildRules.InReach(f, p.X, p.Z, ReachSlack))
+        if (!SiteInReach(netId, p, f))
         {
             BuildRejected(netId, BuildRules.TextTooFar);
             return;
         }
-        var positions = new List<(double, double)>();
-        foreach (var other in _players.Values) positions.Add((other.X, other.Z));
-        string problem = PlacementProblem(def, c.X, c.Z, c.Rotation, GroundAt, Nodes, Changes, Buildings, positions, c.Level)
+        var info = new SpotInfo(SiteFor(def)); // 0.49: trees and rocks are cleared first
+        string problem = PlacementProblem(def, c.X, c.Z, c.Rotation, GroundAt, Nodes, Changes, Buildings, FiguresFor(netId, def), c.Level, info)
             ?? ShoreBuildingProblem(def, f, c.Rotation) // 0.40: the harbour faces deep water (GameAuthority.Harbour.cs)
             ?? DrillPlacementProblem(def, f, TeamOf(netId)) // 0.46: deposits the clan knows (GameAuthority.Drill46.cs)
-            ?? FisherPlacementProblem(def, f, c.Rotation); // 0.40: boats need navigable water (GameAuthority.Fishing.cs)
+            ?? FisherPlacementProblem(def, f, c.Rotation) // 0.40: boats need navigable water (GameAuthority.Fishing.cs)
+            ?? ClearingProblem(TeamOf(netId), info.Nodes); // 0.49 (GameAuthority.SiteClear49.cs)
         if (problem != null)
         {
             BuildRejected(netId, problem);
@@ -164,7 +198,7 @@ public sealed partial class GameAuthority
         int turn = DefenseRules.IsTower(def) && c.Level == 0 && DoorRules.TowerSide(def, f, c.Rotation, team, Buildings, GroundAt) is >= 0 and var side ? side : c.Rotation;
         if (ReplacesForeign(def, f, team)) // 0.31: never over another team's walls (GameAuthority.Defense.cs)
         {
-            BuildRejected(netId, BuildRules.TextNoRoom);
+            BuildRejected(netId, DefenseRules.TextForeign);
             return;
         }
         var stock = Village?.Of(team); // 0.11: costs come from the village stockpile first, then the inventory
@@ -174,7 +208,8 @@ public sealed partial class GameAuthority
             return;
         }
 
-        TellPaid(netId, PayBuildCost(team, def, p.Inventory));
+        var paid = PayBuildCost(team, def, p.Inventory);
+        TellPaid(netId, paid);
         ReplaceWalls(def, f, team); // 0.14: a gate goes over wall segments (GameAuthority.Defense.cs)
         var building = new Building
         {
@@ -187,6 +222,8 @@ public sealed partial class GameAuthority
             Team = team,
             Construction = SiteFor(def) ? 0f : null, // 0.11: a construction site until AddBuildWork finishes it
         };
+        NotePaid(building, paid); // 0.49: cancelling gives back what the backpack paid
+        ClearForSite(building, info.Nodes); // 0.49
         if (def.StorageSlots > 0)
         {
             building.Storage = new List<SlotData>();
@@ -200,6 +237,7 @@ public sealed partial class GameAuthority
         Events?.Publish(new BuildingPlaced(netId, building.Id, building.Def));
         SyncInventory(netId, p);
         WonderPlaced(building, def); // 0.46
+        ClearingStarts(netId, team, info.Nodes.Count); // 0.49
         if (building.Construction != null) OnSitePlaced(building); // 0.13: nearby idle workers start at once (GameAuthority.BuildingOrder.cs)
     }
 
@@ -218,7 +256,7 @@ public sealed partial class GameAuthority
             CancelDemolish(netId, building); // 0.34 (GameAuthority.Demolish.cs)
             return;
         }
-        if (!NoReachLimit(TeamOf(netId)) && !BuildRules.InReach(f, p.X, p.Z, ReachSlack)) // 0.34: "Gedankenlenkung"
+        if (!SiteInReach(netId, p, f)) // 0.34: "Gedankenlenkung"; 0.49: near the hero or the village
         {
             BuildRejected(netId, BuildRules.TextTooFar);
             return;
@@ -238,13 +276,14 @@ public sealed partial class GameAuthority
         _demolishBy.Remove(id);
         _demolishWork.Remove(id); // 0.40
         Buildings.Remove(id);
+        ReleaseClearing(building); // 0.49: marks this site set itself (GameAuthority.SiteClear49.cs)
         Sink?.Broadcast(new BuildingRemovedEvent(id, netId));
         Events?.Publish(new BuildingRemoved(netId, id, building.Def));
 
         var gained = new List<ItemStack>();
         var rest = new List<ItemStack>();
         bool refundOverflow = false;
-        bool toVillage = RefundToVillage(building, def); // 0.11: a site refunds into the stockpile
+        bool toVillage = RefundToVillage(building, def, PackRefund(netId, p, building, def, gained)); // 0.11: a site refunds into the stockpile; 0.49: what the backpack paid goes back there
         foreach (var cost in toVillage ? new List<BuildCost>() : BuildPriceRules.Refund(building, def) /* 0.39: what was paid */)
         {
             if (p == null) // 0.40: no hero did it: the material lies there for the workers
@@ -265,7 +304,8 @@ public sealed partial class GameAuthority
             if (s != null && !string.IsNullOrEmpty(s.Item) && s.Count > 0) rest.Add(new ItemStack(s.Item, s.Count));
         }
         rest.AddRange(StationContents(building)); // crafting station: held ingredients and output (0.10)
-        if (gained.Count > 0 && p != null)
+        if (gained.Count > 0 && _batchGains != null) _batchGains.AddRange(gained); // 0.49: told once for all
+        else if (gained.Count > 0 && p != null)
         {
             SyncInventory(netId, p);
             foreach (var g in gained) Sink?.Send(netId, new ItemsGainedEvent(g.Item, g.Count, null));

@@ -137,6 +137,7 @@ public partial class Hud : Control
         AddChild(Feed);
         AddChild(Build);
         AddChild(Inventory);
+        Build.VitalsRect = () => Vitals.PanelRect; // 0.49
         Build.InventoryRect = () => InventoryAnchor.WithWindow(Inventory.HomeRect, Storage.PanelRect);
         AddChild(Crafting);
         AddChild(Storage);

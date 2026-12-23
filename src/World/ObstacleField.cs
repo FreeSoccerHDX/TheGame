@@ -71,7 +71,7 @@ public sealed class ObstacleField
     public bool Blocks(Building b)
     {
         var def = BuildingDatabase.Get(b.Def);
-        return def != null && !LevelRules.IsWalkable(b, def) && LevelRules.SharesLevel((_level, _level), LevelRules.Occupied(def, b.Level))
+        return def != null && !SiteRules.Waits(b) && !LevelRules.IsWalkable(b, def) && LevelRules.SharesLevel((_level, _level), LevelRules.Occupied(def, b.Level))
                && !DefenseRules.IsGate(def) && !WalkRules.Passes(WalkRules.TopOf(def), FeetAbove);
     }
 
@@ -129,6 +129,7 @@ public sealed class ObstacleField
             foreach (var b in _buildings.All)
             {
                 var def = BuildingDatabase.Get(b.Def);
+                if (SiteRules.Waits(b)) continue; // 0.49: its ground is still being cleared
                 if (LevelRules.IsWalkable(b, def) || !LevelRules.SharesLevel((_level, _level), LevelRules.Occupied(def, b.Level))) continue;
                 if (DefenseRules.IsGate(def)) continue; // 0.14: gates open for heroes
                 if (b.Id == _passThrough) continue; // 0.40: he is walking out of it

@@ -40,12 +40,20 @@ public static class CanopyFade
     static readonly StringName FocusParam = "canopy_focus";
     static readonly StringName CameraParam = "canopy_camera";
     static readonly StringName ShapeParam = "canopy_shape";
+    static readonly StringName GhostParam = "canopy_ghost";
 
     static bool _registered;
     static Camera3D _camera;
     static Vector3 _focus;
     static float _target, _strength, _radius = OuterRadius, _sentRadius = -1f;
     static ulong _lastTicks;
+
+    /// <summary>
+    /// 0.49: the building being placed (render position of its middle, w = radius; 0 = none): crowns between it and the camera
+    /// give way like those over the character, at every zoom, so the ghost is seen in a wood.
+    /// </summary>
+    public static Vector4 Ghost { get; set; }
+    static Vector4 _sentGhost;
 
     /// <summary>Option "Baumkronen ausblenden" (default on).</summary>
     public static bool Enabled { get; set; } = true;
@@ -86,6 +94,7 @@ public static class CanopyFade
         Add(FocusParam, RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);
         Add(CameraParam, RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);
         Add(ShapeParam, RenderingServer.GlobalShaderParameterType.Vec4, Shape(OuterRadius));
+        Add(GhostParam, RenderingServer.GlobalShaderParameterType.Vec4, Vector4.Zero);
         // The camera and the character move after the WorldView's _Process (child order), so
         // the parameters are taken right before drawing, when every transform of the frame is final.
         RenderingServer.FramePreDraw += OnFramePreDraw;
@@ -113,7 +122,22 @@ public static class CanopyFade
         // Linear ramp: reaches 0 exactly, so no stray dither dots linger after switching off.
         _strength = Mathf.MoveToward(_strength, target, dt / RampTime);
         if (_strength != before || _strength > 0f) RenderingServer.GlobalShaderParameterSet(StrengthParam, _strength);
-        if (_strength <= 0f || !live) return;
+        // Render coordinates are local to the WorldView, the camera's grandparent (WorldView → CameraRig → Camera).
+        var space = live ? _camera.GetParentNode3D()?.GetParentNode3D() : null;
+        var ghost = live ? Ghost : Vector4.Zero;
+        if (ghost.W > 0f && space != null)
+        {
+            var g = space.GlobalTransform * new Vector3(ghost.X, ghost.Y, ghost.Z);
+            ghost = new Vector4(g.X, g.Y, g.Z, ghost.W);
+        }
+        if (ghost != _sentGhost)
+        {
+            _sentGhost = ghost;
+            RenderingServer.GlobalShaderParameterSet(GhostParam, ghost);
+        }
+        if ((_strength <= 0f && ghost.W <= 0f) || !live) return;
+        RenderingServer.GlobalShaderParameterSet(CameraParam, _camera.GlobalPosition);
+        if (_strength <= 0f) return;
 
         if (Mathf.Abs(_radius - _sentRadius) > 0.005f)
         {
@@ -121,11 +145,8 @@ public static class CanopyFade
             RenderingServer.GlobalShaderParameterSet(ShapeParam, Shape(_radius));
         }
 
-        // Render coordinates are local to the WorldView, the camera's grandparent (WorldView → CameraRig → Camera).
-        var space = _camera.GetParentNode3D()?.GetParentNode3D();
         var centre = _focus + new Vector3(0f, CentreHeight, 0f);
         if (space != null) centre = space.GlobalTransform * centre;
         RenderingServer.GlobalShaderParameterSet(FocusParam, centre);
-        RenderingServer.GlobalShaderParameterSet(CameraParam, _camera.GlobalPosition);
     }
 }

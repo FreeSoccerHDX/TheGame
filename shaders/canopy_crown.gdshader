@@ -25,6 +25,7 @@ global uniform vec3 canopy_camera;    // position of the main camera; other view
 // season_leaf_shift = how far broadleaf crowns turn (autumn 1); conifers turn only a little.
 global uniform vec4 season_leaf;
 global uniform float season_leaf_shift;
+global uniform vec4 canopy_ghost;     // 0.49 building being placed: middle and radius (0 = none)
 global uniform vec4 canopy_shape;     // x: inner, y: outer radius (m at the character's depth),
                                       // z: depth behind the centre still fully cut, w: no cut beyond
 
@@ -58,8 +59,15 @@ void fragment() {
 
 	float cut = 1.0 - opacity;
 	// Main camera only: shadow maps (orthographic or another position) keep the full crown.
-	if (canopy_strength > 0.0 && PROJECTION_MATRIX[3][3] < 0.5
-			&& distance(CAMERA_POSITION_WORLD, canopy_camera) < 0.25) {
+	bool main_view = PROJECTION_MATRIX[3][3] < 0.5 && distance(CAMERA_POSITION_WORLD, canopy_camera) < 0.25;
+	if (canopy_ghost.w > 0.0 && main_view) {
+		vec3 g = (VIEW_MATRIX * vec4(canopy_ghost.xyz, 1.0)).xyz;
+		float g_depth = -g.z;
+		float g_at = distance(VERTEX.xy * (g_depth / max(-VERTEX.z, 0.001)), g.xy);
+		float g_front = 1.0 - smoothstep(g_depth + canopy_ghost.w, g_depth + canopy_ghost.w + 1.5, -VERTEX.z);
+		cut = max(cut, 0.86 * (1.0 - smoothstep(canopy_ghost.w, canopy_ghost.w + 1.6, g_at)) * g_front);
+	}
+	if (canopy_strength > 0.0 && main_view) {
 		vec3 focus = (VIEW_MATRIX * vec4(canopy_focus, 1.0)).xyz;
 		float focus_depth = -focus.z;
 		float depth = -VERTEX.z;

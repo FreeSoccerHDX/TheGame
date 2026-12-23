@@ -130,14 +130,14 @@
       "title": "Bauen",
       "category": "steuerung",
       "aliases": ["Baumenü", "Baustelle", "Baustellen"],
-      "text": "{key:toggle_build} öffnet das Baumenü. {key:build_rotate} dreht, {key:select} setzt die Baustelle, mit Umschalt baust du mehrere hintereinander, {key:command} beendet.\n\nDie Kosten kommen aus dem Dorflager, den Rest aus dem Inventar. Held und freie Arbeiter bauen die Baustelle fertig. Palisaden, Mauern und Wege zieht man als Linie.",
+      "text": "{key:toggle_build} öffnet das Baumenü. {key:build_rotate} dreht, {key:select} setzt die Baustelle, mit Umschalt baust du mehrere hintereinander, {key:command} beendet. {key:build_pick} über einem Gebäude nimmt das gleiche in die Hand.\n\nBaustellen setzt du bis 100 m um den Helden und überall am Dorf; sie sind sofort bezahlt. Die Kosten kommen aus dem Dorflager, der Rest aus dem Inventar. Bäume und Felsen auf dem Platz werden zuerst geräumt, dann bauen Held und freie Arbeiter.\n\nPalisaden, Mauern und Wege zieht man als Linie und danach am Ende weiter. **Strg+Z** nimmt die letzte Baustelle oder Linie zurück, solange niemand daran gebaut hat – mit allem Material.",
       "see": ["wiki.demolish", "wiki.ages"],
     },
     {
       "id": "wiki.demolish",
       "title": "Abreißen",
       "category": "steuerung",
-      "text": "Entf öffnet das Abreißen-Werkzeug. Abreißen dauert eine Weile und gibt Material zurück. Bäume und Felsen kannst du einzeln oder mit einem Rahmen zum Räumen markieren.",
+      "text": "{key:toggle_demolish} öffnet das Abreißen-Werkzeug; bei offenem Gebäudefenster reißt die Taste dieses Gebäude ab. Abreißen dauert eine Weile und gibt Material zurück, ein zweiter Klick hält es an.\n\n- **Strg+Klick** oder Doppelklick nimmt die ganze Mauer oder den ganzen Weg.\n- **Strg+Rahmen** nimmt alle Mauern und Wege im Rahmen.\n- Ein Rahmen ohne Strg markiert Bäume und Felsen zum Räumen.",
     },
     {
       "id": "wiki.wonder",

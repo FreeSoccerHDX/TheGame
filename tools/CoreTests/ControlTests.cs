@@ -12,7 +12,7 @@ public static class ControlTests
     {
         add("controls: right click commands the selected units, else the hero; Alt always the hero", RightClick);
         add("controls: compass clicks turn to the next 90° (Shift 45°) step and back to north", CompassSteps);
-        add("controls: too far alone is orange 'Zu weit weg – der Held läuft hin', too far and blocked is red with both lines", PlacementLookRules);
+        add("controls: a refused spot is red with the reason, one with trees to clear orange with their number, a free one green", PlacementLookRules);
         add("controls: age advance time display (duration text, smooth progress between updates, pause)", AgeClock);
         add("controls: the build tab 'Lager' (Spieler) holds the player stations", Ui34);
     }
@@ -53,21 +53,15 @@ public static class ControlTests
 
     static void PlacementLookRules()
     {
-        var ok = ControlRules.Placement(false, null);
-        Assert.Equal(PlacementLook.Ok, ok.Look, "free spot in reach");
+        var ok = ControlRules.Placement(null);
+        Assert.Equal(PlacementLook.Ok, ok.Look, "free spot");
         Assert.Equal("", ok.Text, "no hint");
-        var far = ControlRules.Placement(true, null);
-        Assert.Equal(PlacementLook.Far, far.Look, "free far spot is orange");
-        Assert.Equal(ControlRules.TextFarWalk, far.Text, "far hint");
-        var farSteep = ControlRules.Placement(true, BuildRules.TextTooSteep);
-        Assert.Equal(PlacementLook.Blocked, farSteep.Look, "far and steep is red");
-        Assert.Equal($"{BuildRules.TextTooFar}\n{BuildRules.TextTooSteep}", farSteep.Text, "both lines");
-        var steep = ControlRules.Placement(false, BuildRules.TextTooSteep);
-        Assert.Equal(PlacementLook.Blocked, steep.Look, "steep in reach is red");
-        Assert.Equal(BuildRules.TextTooSteep, steep.Text, "one line");
-        var noWalk = ControlRules.Placement(true, null, canWalk: false);
-        Assert.Equal(PlacementLook.Blocked, noWalk.Look, "far without walking there is a blocker");
-        Assert.Equal(BuildRules.TextTooFar, noWalk.Text, "only 'Zu weit weg'");
+        var clears = ControlRules.Placement(null, "2 Bäume");
+        Assert.Equal(PlacementLook.Clear, clears.Look, "trees go first: orange");
+        Assert.Equal("Wird vorher geräumt: 2 Bäume", clears.Text, "says what");
+        var steep = ControlRules.Placement(BuildRules.TextTooSteep, "2 Bäume");
+        Assert.Equal(PlacementLook.Blocked, steep.Look, "a real blocker wins");
+        Assert.Equal(BuildRules.TextTooSteep, steep.Text, "only the reason");
     }
 
     static void AgeClock()

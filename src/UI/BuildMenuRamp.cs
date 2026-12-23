@@ -42,7 +42,7 @@ public partial class BuildMenu
     public int RampsSent { get; private set; }
 
     /// <summary>The local check of a ramp between two points: lock, figure, reach, shape, obstacles, cost. Null = allowed.</summary>
-    public string RampCheck(double ax, double az, double bx, double bz) => RampCheck(MakeRamp(ax, az, bx, bz));
+    public string RampCheck(double ax, double az, double bx, double bz) => RampCheck(MakeRamp(ax, az, bx, bz), out _);
 
     /// <summary>0.37: the chosen ramp type (earth or stone ramp).</summary>
     BuildingDef RampDef => RampRules.IsRamp(_selected) ? _selected : BuildingDatabase.Get(RampRules.SiteDef);
@@ -50,24 +50,21 @@ public partial class BuildMenu
     TerrainEdit MakeRamp(double ax, double az, double bx, double bz) =>
         _world?.Generator == null ? null : RampRules.Make(ax, az, bx, bz, (x, z) => _world.Generator.Height(x, z), RampDef);
 
-    string RampCheck(TerrainEdit e)
+    string RampCheck(TerrainEdit e, out SpotInfo info)
     {
+        info = new SpotInfo(true);
         var def = RampDef;
         if (e == null || def == null || _session == null || _world == null) return BuildRules.TextNoRoom;
         if (LockOf?.Invoke(def) is { } locked) return locked;
-        var p = _world.Player;
-        if (p != null)
-        {
-            if (p.Swimming) return BuildRules.TextWater;
-            if (RampRules.DistanceToAxis(e, p.WorldX, p.WorldZ) > RampRules.Reach) return RampRules.TextTooFar;
-        }
+        var (sx, sz) = RampRules.SiteOrigin(e, def);
+        if (!Reachable(Footprint.Of(def, sx, sz, 0))) return BuildRules.TextTooFar; // 0.49
         if (_lookup == null || _lookupField != _world.Resources)
         {
             _lookupField = _world.Resources;
             _lookup = _lookupField != null ? new ResourceFieldLookup(_lookupField) : null;
         }
         var gen = _world.Generator;
-        string problem = GameAuthority.RampProblem(e, (x, z) => gen.Height(x, z), _lookup, _session.Changes, _session.Buildings, gen.Edits);
+        string problem = GameAuthority.RampProblem(e, (x, z) => gen.Height(x, z), _lookup, _session.Changes, _session.Buildings, gen.Edits, info);
         if (problem != null) return problem;
         if (!BuildRules.CanAfford(def, _session.Inventory, Stock)) return $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory, Stock)}";
         return null;
@@ -114,6 +111,7 @@ public partial class BuildMenu
         {
             _rampEdit = null;
             _rampProblem = null;
+            _spot = null;
             ShowRampNode(null, true);
             HideWayLabels(); // 0.37
             return;
@@ -122,12 +120,13 @@ public partial class BuildMenu
         {
             _rampEdit = MakeRamp(wx, wz, wx, wz);
             _rampProblem = null;
+            _spot = null;
             ShowRampNode(_rampEdit, true);
             ShowRampLabels(_rampEdit); // 0.37
             return;
         }
         _rampEdit = MakeRamp(_rampSX, _rampSZ, wx, wz);
-        _rampProblem = RampCheck(_rampEdit);
+        _rampProblem = RampCheck(_rampEdit, out _spot);
         ShowRampNode(_rampEdit, _rampProblem == null);
         ShowRampLabels(_rampEdit); // 0.37: heights at both ends and the rise (BuildMenuWays.cs)
     }

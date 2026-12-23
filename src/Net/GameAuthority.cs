@@ -164,7 +164,11 @@ public sealed partial class GameAuthority
         if (HandleAdmin(netId, command)) return; // 0.19 chat and admin commands (GameAuthority.Admin.cs)
         if (HandleCameraFocus(netId, p, command)) return; // 0.37 camera point (GameAuthority.CameraFocus.cs)
         if (HeroIsDown(netId) && command is TakePileCommand or StrikeNodeCommand or HeroBuildCommand or HitEnemyCommand
-                or PlaceBuildingCommand or PlaceWallCommand) return; // 0.14: a defeated hero lies still (GameAuthority.HeroDown.cs)
+                or PlaceBuildingCommand or PlaceWallCommand or PlaceRampCommand or LevelGroundCommand)
+        {
+            if (command is PlaceBuildingCommand or PlaceWallCommand or PlaceRampCommand or LevelGroundCommand) BuildRejected(netId, SiteRules.TextHeroDown); // 0.49: never without an answer
+            return; // 0.14: a defeated hero lies still (GameAuthority.HeroDown.cs)
+        }
         if (WreckedRefused(netId, command)) return; // 0.36: buildings below 20 % cannot be used (GameAuthority.Wrecked.cs)
         if (HandleDiplomacy(netId, p, command)) return; // 0.19 player factions, ownership, trade, PvP (GameAuthority.Diplomacy.cs)
         if (HandleWaypoints(netId, p, command)) return; // 0.32 map waypoints (GameAuthority.Waypoints.cs)
@@ -296,7 +300,7 @@ public sealed partial class GameAuthority
         TickSeasons(dt); prof.Lap("seasons"); // 0.19: crops by season, lightning (GameAuthority.Seasons.cs)
         TickPortals(dt); prof.Lap("portals"); // 0.37: units step through portals (GameAuthority.Portals.cs)
         TickWaypoints(dt); prof.Lap("waypoints"); // 0.32: built waypoints, per-player sending by sharing rule (GameAuthority.Waypoints.cs)
-        TickClearMarks(dt); prof.Lap("clearmarks"); // 0.39: marked trees and rocks (GameAuthority.ClearMarks.cs)
+        TickClearMarks(dt); TickSiteClearing(dt); prof.Lap("clearmarks"); // 0.39: marked trees and rocks (GameAuthority.ClearMarks.cs)
         TickBoats(dt); prof.Lap("boats"); // 0.40: boats, routes over the water, boarding (GameAuthority.Boats.cs, .Ships.cs)
         TickPileMerging(dt); prof.Lap("piles"); // 0.40: piles close together become one (GameAuthority.Piles40.cs)
         TickFishing(dt); prof.Lap("fishing"); // 0.40: the fishers' boats (GameAuthority.Fishing.cs)

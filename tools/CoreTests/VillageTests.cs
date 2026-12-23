@@ -220,8 +220,8 @@ public static class VillageTests
         Assert.Equal(20, w.Inv.Count(Wood), "inventory paid the rest");
         w.A.Handle(Me, new RemoveBuildingCommand(house.Id));
         Assert.True(w.A.Buildings.Get(house.Id) == null, "removed");
-        Assert.Equal(30, w.A.VillageCount(Team, Wood), "the whole cost goes into the stockpile");
-        Assert.Equal(20, w.Inv.Count(Wood), "inventory unchanged");
+        Assert.True(w.A.VillageCount(Team, Wood) == 20 && w.Inv.Count(Wood) == 30, "0.49: everything goes back where it came from");
+        Assert.Equal(30, w.Inv.Count(Wood), "inventory as before");
         Assert.Equal(0, w.A.Piles.All.Count, "no pile");
         // A finished building refunds into the inventory as before.
         var house2 = Place(w, VillageRules.House, 12, 12);

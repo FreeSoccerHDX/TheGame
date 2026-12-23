@@ -386,7 +386,7 @@ public partial class PlayerCharacter
         {
             var def = BuildingDatabase.Get(b.Def);
             if (_navStore.Get(b.Id) == null || _nav.Passable(b)) continue;
-            if (LevelRules.IsWalkable(b, def) || WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue;
+            if (SiteRules.Waits(b) || LevelRules.IsWalkable(b, def) || WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue;
             bool carries = WalkwayRules.Carries(b, def);
             foreach (var part in PortalGateRules.SolidParts(b, def)) boxes.Add((part, carries)); // 0.40: the gate of a portal is open
             foreach (var mb in MineBodyRules.BoxesOf(b, def, _nav.FillGround ?? _nav.Ground)) boxes.Add((mb, false)); // 0.40: the rock behind a mine too (as the search)

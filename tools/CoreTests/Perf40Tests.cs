@@ -236,7 +236,7 @@ public static class Perf40Tests
                 {
                     var def = defs[r.Next(defs.Length)];
                     int x = r.Next(-45, 45), z = r.Next(-50, 45), rot = r.Next(4);
-                    string real = GameAuthority.PlacementProblem(def, x, z, rot, a.GroundAt, nodes, a.Changes, a.Buildings);
+                    string real = GameAuthority.PlacementProblem(def, x, z, rot, a.GroundAt, nodes, a.Changes, a.Buildings, info: new SpotInfo(true)); // 0.49: sites clear trees and rocks
                     Assert.Equal(real, cache.Problem(def, x, z, rot, 0), $"{when}: {def.Id} at {x},{z} turn {rot} pass {pass}");
                     if (real == null) free++;
                     else refused++;

@@ -12,7 +12,8 @@ namespace Gnomeworks.UI;
 // 0.14 walls in build mode: with a wall type chosen (palisade) the left button is held and dragged: a row of
 // segment previews follows from the start cell to the cell under the cursor (green = will be built, red = blocked,
 // too far or no material left), releasing sends one PlaceWallCommand for the line (the authority places every
-// free cell as a segment of its own). Shift held keeps the palisade chosen, as for other buildings.
+// free cell as a segment of its own). 0.49: the tool stays chosen until a right click, the next line goes on at the last
+// end (Snap), and the reasons of blocked cells stand at the mouse (LineProblems, BuildMenuHint49.cs).
 public partial class BuildMenu
 {
     bool _lineActive;
@@ -55,15 +56,11 @@ public partial class BuildMenu
         {
             if (e is InputEventMouse m) _pointer = m.Position;
             UpdatePreview();
-            bool repeat = e is InputEventWithModifiers mod ? mod.ShiftPressed : Input.IsKeyPressed(Key.Shift);
-            EndWallLine(_hasCell ? _cellX : _lineX0, _hasCell ? _cellZ : _lineZ0, repeat);
+            EndWallLine(_hasCell ? _cellX : _lineX0, _hasCell ? _cellZ : _lineZ0);
             return true;
         }
         return false;
     }
-
-    /// <summary>0.40: set by Main: lets the hero walk beside the footprints, then runs the action; false = no way out (place at once).</summary>
-    public Func<List<Footprint>, Action, bool> StepAside { get; set; }
 
     /// <summary>Starts a wall line at cell (x, z) (button pressed; tests).</summary>
     public void BeginWallLine(int x, int z)
@@ -74,80 +71,100 @@ public partial class BuildMenu
         _lineZ0 = z;
     }
 
-    /// <summary>Ends the dragged line at cell (x, z) and sends it; null = sent, else the reason (nothing sent).</summary>
-    public string EndWallLine(int x, int z, bool repeat = false)
+    /// <summary>0.49: the end of the last drawn line: the next one starts there when the press is close to it.</summary>
+    (int X, int Z)? _lineEnd;
+    /// <summary>A press this close (cells) to the last end goes on from it.</summary>
+    const int SnapCells = 2;
+    /// <summary>The cell under the mouse was moved onto the end of the last line (tests).</summary>
+    public bool LineSnapped { get; private set; }
+    /// <summary>What the drawn line does and why cells stay empty (null = nothing drawn; tests).</summary>
+    public LineCheck Line { get; private set; }
+
+    /// <summary>
+    /// Ends the dragged line at cell (x, z) and sends it; null = sent, else the reason (nothing sent, told in the message
+    /// feed too). The tool stays chosen (0.49).
+    /// </summary>
+    public string EndWallLine(int x, int z)
     {
-        if (!_lineActive || _selected == null || _session?.Actions == null) return BuildRules.TextNoRoom;
+        if (!_lineActive || _selected == null || _session?.Actions == null) return SiteRules.TextInvalid;
         _lineActive = false;
         var def = _selected;
-        var (ok, _) = CheckWallLine(def, _lineX0, _lineZ0, x, z);
+        var check = CheckWallLine(def, _lineX0, _lineZ0, x, z);
         HideWallPreview();
-        if (ok == 0)
+        if (check.Ok == 0)
         {
             AudioManager.Play(Sfx.Denied);
-            string problem = !BuildRules.CanAfford(def, _session.Inventory, Stock)
-                ? $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory, Stock)}"
-                : PierRules.IsPier(def) ? PierRules.TextNoShore : DefenseRules.TextNoWall;
-            ShowProblem(problem);
+            string problem = DefenseRules.LineNotice(def, 0, check.Problems, check.Missing);
+            Told?.Invoke(problem);
             return problem;
         }
         // 0.31: the segments of the line count as placed by a click of one series: the hero builds them one after
-        // another (Main.OnPlacedByClick); Shift-drawn lines join the same series. Recorded before sending (single
-        // player answers within Send).
+        // another (Main.OnPlacedByClick); lines drawn one after the other join the same series. Recorded before sending
+        // (single player answers within Send).
         if (!_seriesOpen)
         {
             _series++;
             _seriesOpen = true;
         }
-        int x0 = _lineX0, z0 = _lineZ0, series = _series, width = PathWidth;
-        var cells = LineCellsOf(def, x0, z0, x, z).ToList();
-        void Send()
-        {
-            if (_session?.Actions == null) return;
-            ulong at = Time.GetTicksMsec();
-            foreach (var (cx, cz) in cells) _clicked.Add((def.Id, cx, cz, 0, series, at));
-            _session.Actions.Send(WayRules.IsStrip(def) ? new PlaceWallCommand(def.Id, x0, z0, x, z, width) : new PlaceWallCommand(def.Id, x0, z0, x, z));
-            WallLinesSent++;
-        }
-        // 0.40: the hero stands on the line: he walks beside it first (before, the line got a gap where he stood).
-        int rotation = Math.Abs(x - x0) >= Math.Abs(z - z0) ? 0 : 1;
-        var feet = cells.Select(c => Footprint.Of(def, c.X, c.Z, rotation)).ToList();
-        bool inLine = _world?.Player is { } hero && IsInstanceValid(hero) && feet.Any(f => hero.StandsIn(def, f, 0));
-        if (!inLine || StepAside?.Invoke(feet, Send) != true) Send();
-        if (!repeat) SetMode(Mode.None);
+        ulong at = Time.GetTicksMsec();
+        foreach (var (cx, cz, _) in check.Cells) _clicked.Add((def.Id, cx, cz, 0, _series, at));
+        _session.Actions.Send(WayRules.IsStrip(def) ? new PlaceWallCommand(def.Id, _lineX0, _lineZ0, x, z, PathWidth) : new PlaceWallCommand(def.Id, _lineX0, _lineZ0, x, z));
+        WallLinesSent++;
+        _lineEnd = DefenseRules.LineCells(_lineX0, _lineZ0, x, z)[^1];
         return null;
     }
 
-    /// <summary>Per cell of the line: will it be built (free, in reach, still paid for)?</summary>
-    (int Ok, List<(int X, int Z, bool Ok)> Cells) CheckWallLine(BuildingDef def, int x0, int z0, int x1, int z1)
+    /// <summary>A right click while drawing drops the line, the tool stays chosen (0.49).</summary>
+    bool CancelLine()
     {
-        var list = new List<(int, int, bool)>();
-        int afford = int.MaxValue;
+        if (!_lineActive) return false;
+        _lineActive = false;
+        HideWallPreview();
+        return true;
+    }
+
+    /// <summary>A message for the feed: a line that built nothing, nothing to take back (Main).</summary>
+    public event Action<string> Told;
+
+    /// <summary>Per cell of the line: will it be built (free or to be cleared, in reach, still paid for), and why not?</summary>
+    LineCheck CheckWallLine(BuildingDef def, int x0, int z0, int x1, int z1)
+    {
+        var check = new LineCheck { TooLong = Math.Max(Math.Abs(x1 - x0), Math.Abs(z1 - z0)) + 1 > DefenseRules.MaxWallSegments };
+        int afford = int.MaxValue, wanted = 0;
         foreach (var c in def.Cost)
             afford = Math.Min(afford, BuildRules.Have(c.Item, _session.Inventory, Stock) / Math.Max(1, c.Amount));
         int rotation = Math.Abs(x1 - x0) >= Math.Abs(z1 - z0) ? 0 : 1;
-        var p = _world?.Player;
-        int ok = 0;
         var line = LineCellsOf(def, x0, z0, x1, z1);
         // 0.40: a pier starts at the shore (PierRules.Connected, as in the authority).
         var pier = !PierRules.IsPier(def) ? null : PierRules.Connected(line, (x, z) => CheckSpot(def, x, z, rotation, true, 0, Cache) == null,
             PierRules.CellsIn(_session.Buildings), (x, z) => _world.Generator.Height(x, z)).ToHashSet();
         foreach (var (cx, cz) in line)
         {
-            if (pier != null && !pier.Contains((cx, cz)))
+            var f = Footprint.Of(def, cx, cz, rotation);
+            if (GameAuthority.LinePieceThere(_session.Buildings, def, f, VillageRules.LocalTeam)) // 0.49: drawn on from there
             {
-                list.Add((cx, cz, false));
+                check.Standing++;
                 continue;
             }
-            var f = Footprint.Of(def, cx, cz, rotation);
-            // Without the cost: the running count decides that here. 0.40: from memory; the own hero steps off the line (EndWallLine).
-            bool good = CheckSpot(def, cx, cz, rotation, true, 0, Cache) == null
-                        && (p == null || Remote || BuildRules.InReach(f, p.WorldX, p.WorldZ, DefenseRules.WallReach - BuildRules.Reach)); // 0.34
-            if (good && ok >= afford) good = false;
-            if (good) ok++;
-            list.Add((cx, cz, good));
+            // Without the cost: the running count decides that here. 0.40: from memory.
+            string problem = CheckSpot(def, cx, cz, rotation, false, 0, Cache, out var info);
+            if (problem == null && pier != null && !pier.Contains((cx, cz))) problem = PierRules.TextNoShore;
+            if (problem != null)
+            {
+                check.Problems.Add(problem);
+                if (info != null) check.Blockers.Add(info);
+            }
+            else
+            {
+                wanted++;
+                if (info != null) check.Clears.AddRange(info.Nodes);
+            }
+            bool good = problem == null && check.Ok < afford;
+            if (good) check.Ok++;
+            check.Cells.Add((cx, cz, good));
         }
-        return (ok, list);
+        if (wanted > check.Ok) check.Missing = PayRules.ShortText(def.Cost, Purse, wanted); // of the whole line
+        return check;
     }
 
     /// <summary>Build preview in wall mode (instead of the single ghost): the line from the start cell, or the cell under the cursor.</summary>
@@ -162,12 +179,18 @@ public partial class BuildMenu
             return;
         }
         var (x, z) = Footprint.OriginFor(_selected, 0, wx, wz);
+        LineSnapped = !_lineActive && _lineEnd is { } end && Math.Abs(end.X - x) <= SnapCells && Math.Abs(end.Z - z) <= SnapCells;
+        if (LineSnapped) (x, z) = _lineEnd.Value;
         _cellX = x;
         _cellZ = z;
         _hasCell = true;
         int x0 = _lineActive ? _lineX0 : x, z0 = _lineActive ? _lineZ0 : z;
-        var (ok, cells) = CheckWallLine(_selected, x0, z0, x, z);
+        var check = Line = CheckWallLine(_selected, x0, z0, x, z);
+        var cells = check.Cells;
+        int ok = check.Ok;
+        if (cells.Count == 0 && !_lineActive) cells.Add((x, z, true)); // over an own piece: a line may start there
         if (LineShown(x0, z0, x, z, cells)) return; // 0.40: the same line as in the last frame (BuildMenuPreview40.cs)
+        view.ShowObstacles(check.Blockers, check.Clears); // 0.49 (BuildingViewObstacle49.cs)
         view.WarmSite(_selected);
         if (WayRules.IsStrip(_selected))
         {
@@ -213,8 +236,8 @@ public partial class BuildMenu
         // 0.31: every material of the line (stone walls cost stone and planks).
         string costText = string.Join(", ", _selected.Cost.Where(c => c != null && c.Amount > 0).Select(c => $"{ok * c.Amount} {ItemDatabase.NameOf(c.Item)}"));
         SetStatus(_lineActive
-            ? $"{_selected.Name}: {ok} von {cells.Count} Abschnitten · {costText} · loslassen: bauen"
-            : $"{_selected.Name} · Linksklick halten und ziehen: {(WayRules.IsPath(_selected) ? "Weglinie" : "Mauerlinie")} · Umschalt halten: mehrere · Rechtsklick: fertig", ok == 0 && _lineActive); // 0.40
+            ? $"{_selected.Name}: {ok} von {cells.Count} Abschnitten · {costText} · loslassen: bauen · Rechtsklick: verwerfen"
+            : $"{_selected.Name} · Linksklick halten und ziehen · Rechtsklick: fertig", ok == 0 && _lineActive); // 0.40
     }
 
     /// <summary>One box of the line preview (pooled).</summary>
@@ -259,6 +282,8 @@ public partial class BuildMenu
     void HideWallPreview()
     {
         HidePathPreview(); // 0.38
+        Line = null;
+        if (_world?.Buildings is { } view && IsInstanceValid(view)) view.HideObstacle(); // 0.49
         foreach (var mi in _linePreview)
             if (IsInstanceValid(mi)) mi.Visible = false;
         WallPreviewOk = WallPreviewCount = WallPreviewJoints = 0;

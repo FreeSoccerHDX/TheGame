@@ -15,7 +15,7 @@ namespace Gnomeworks;
 // and multiplayer step "orders" (tools/mp_test.ps1).
 public partial class Main
 {
-    /// <summary>A free origin cell around (x, z) (rings up to 4 m) where the building may go once the hero walked there.</summary>
+    /// <summary>A free origin cell around (x, z) (rings up to 4 m) where the building may go.</summary>
     (int X, int Z)? FarFreeCell(BuildingDef def, int x, int z, int rotation = 0)
     {
         for (int r = 0; r <= 4; r++)
@@ -32,9 +32,8 @@ public partial class Main
         at is { } a ? _session.Buildings.All.FirstOrDefault(b => b.Def == d.Id && b.X == a.X && b.Z == a.Z) : null;
 
     /// <summary>
-    /// Tour step "orders": a storehouse clicked 20 m away is not refused – a ghost shows, the hero walks there and
-    /// places it only on arrival (no site and no worker before), then builds it; Esc / walking cancels a far
-    /// placement; workers sent to a field start at once; selected workers show target lines and activity labels
+    /// Tour step "orders": a storehouse clicked 20 m away is a paid site at once (0.49), the worker beside it and the
+    /// hero go there and build it; WASD ends the hero's walk, the site stays; workers sent to a field start at once; selected workers show target lines and activity labels
     /// (screenshot "orders_targets"); the hero works at a field himself (screenshot "orders_hero_field").
     /// Prints "[auto] orders: …".
     /// </summary>
@@ -74,7 +73,7 @@ public partial class Main
             rig.SnapToTarget();
             await Wait(0.6);
 
-            // 1) Far placement: the hero walks there, the site appears only on arrival.
+            // 1) Far placement: a site at once, the hero walks there and builds, the worker too.
             menu.Open();
             menu.Select(lagerDef.Id);
             await Frames(2);
@@ -82,8 +81,7 @@ public partial class Main
             foreach (var (dx, dz) in new[] { (-20, 0), (0, 20), (20, 4), (-16, -16), (16, 14) })
             {
                 far = FarFreeCell(lagerDef, (int)Math.Floor(p.WorldX) + dx, (int)Math.Floor(p.WorldZ) + dz);
-                if (far != null && menu.CheckPlacement(lagerDef, far.Value.X, far.Value.Z, 0) == BuildRules.TextTooFar) break;
-                far = null;
+                if (far != null) break;
             }
             _authority.SetJobPriorities(team, new Dictionary<string, int>(JobRules.OffPriorities) { ["build"] = 2 });
             long watcher = 0;
@@ -94,28 +92,18 @@ public partial class Main
                 spawned.Add(watcher);
             }
             await Wait(0.3);
-            int deferred0 = menu.DeferredCount;
+            int wood0 = store.Count(team, "item.wood"), woodCost = lagerDef.Cost.Where(c => c.Item == "item.wood").Sum(c => c.Amount);
+            double sx0 = p.WorldX, sz0 = p.WorldZ;
             string problem = far is { } f1 ? menu.PlaceClick(f1.X, f1.Z, false) : "no far spot";
             await Frames(2);
-            bool queued = problem == null && menu.DeferredCount == deferred0 + 1 && PendingPlacements.Count == 1;
-            bool ghost = _world.Buildings.PendingGhosts == 1;
-            bool noSiteYet = FoundAt(lagerDef, far) == null;
-            await Wait(0.6);
-            await Shot(dir, "orders_far_ghost");
-            bool workerWaited = true;
-            double placeDist = -1;
-            Building site = null;
-            for (int i = 0; i < 300 && site == null; i++)
-            {
-                await Wait(0.05);
-                site = FoundAt(lagerDef, far);
-                if (site == null && _session.Units.Get(watcher)?.Order == UnitOrder.Build) workerWaited = false;
-                if (site != null && far is { } f2) placeDist = Footprint.Of(lagerDef, f2.X, f2.Z, 0).DistanceTo(p.WorldX, p.WorldZ);
-            }
-            bool heroBuilds = site != null && await WaitFor(() => p.IsBuilding && p.BuildSiteId == site.Id, 8);
-            bool workerJoins = site != null && await WaitFor(() => _session.Units.Get(watcher) is { Order: UnitOrder.Build } u && u.Target == site.Id, 3);
-            bool ghostGone = _world.Buildings.PendingGhosts == 0;
-            GD.Print(Inv($"[auto] orders: far click '{problem ?? "ok"}' queued {queued}, ghost {ghost}, no site before {noSiteYet}, site #{site?.Id} placed at {placeDist:0.0} m (reach {BuildRules.Reach}), worker waited {workerWaited} then joins {workerJoins}, hero builds {heroBuilds}, ghost gone {ghostGone} ok={queued && ghost && noSiteYet && site != null && placeDist <= BuildRules.Reach && workerWaited && workerJoins && heroBuilds && ghostGone}"));
+            var site = FoundAt(lagerDef, far);
+            bool atOnce = problem == null && site is { Construction: not null } && site.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) > 8;
+            bool paid = store.Count(team, "item.wood") == wood0 - woodCost;
+            bool workerJoins = site != null && await WaitFor(() => _session.Units.Get(watcher) is { Order: UnitOrder.Build } u && u.Target == site.Id, 4);
+            await Shot(dir, "orders_far_site");
+            bool heroBuilds = site != null && await WaitFor(() => (p.IsBuilding && p.BuildSiteId == site.Id) || _session.Buildings.Get(site.Id) is not { Construction: not null }, 20);
+            double walked = Math.Sqrt((p.WorldX - sx0) * (p.WorldX - sx0) + (p.WorldZ - sz0) * (p.WorldZ - sz0));
+            GD.Print(Inv($"[auto] orders: far click '{problem ?? "ok"}' a site at once {atOnce} (#{site?.Id}), paid {paid}, worker joins {workerJoins}, hero walked {walked:0.0} m and builds {heroBuilds} ok={atOnce && paid && workerJoins && heroBuilds && walked > 5}"));
             if (site != null)
             {
                 _authority.AddBuildWork(site.Id, 10000);
@@ -124,7 +112,7 @@ public partial class Main
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
             await Wait(0.5);
 
-            // 2) Cancel: a far placement is dropped by Esc (no site, no ghost).
+            // 2) WASD ends the hero's walk only: the site stays, paid.
             menu.Open();
             menu.Select(lagerDef.Id);
             await Frames(2);
@@ -132,16 +120,19 @@ public partial class Main
             foreach (var (dx, dz) in new[] { (18, -6), (-18, 8), (6, -20), (-6, 20) })
             {
                 far2 = FarFreeCell(lagerDef, (int)Math.Floor(p.WorldX) + dx, (int)Math.Floor(p.WorldZ) + dz);
-                if (far2 != null && menu.CheckPlacement(lagerDef, far2.Value.X, far2.Value.Z, 0) == BuildRules.TextTooFar) break;
-                far2 = null;
+                if (far2 != null) break;
             }
             if (far2 is { } c2) menu.PlaceClick(c2.X, c2.Z, false);
             await Wait(0.4);
-            bool walking = p.HasTarget && PendingPlacements.Count == 1;
-            bool cancelled = CancelHeroOrders();
-            await Wait(1.5);
-            bool cancelOk = walking && cancelled && PendingPlacements.Count == 0 && FoundAt(lagerDef, far2) == null && _world.Buildings.PendingGhosts == 0 && !p.HasTarget;
-            GD.Print($"[auto] orders: Esc cancels a far placement: walking {walking}, cancelled {cancelled}, nothing placed {FoundAt(lagerDef, far2) == null} ok={cancelOk}");
+            bool walking = p.HasTarget && AutoBuildSites.Count == 1;
+            Input.ActionPress("move_right");
+            await Wait(0.3);
+            Input.ActionRelease("move_right");
+            await Wait(0.8);
+            var kept = FoundAt(lagerDef, far2);
+            bool keptOk = walking && AutoBuildSites.Count == 0 && kept is { Construction: not null } && !p.HasTarget;
+            GD.Print($"[auto] orders: WASD while walking to a site: walking {walking}, hero free {AutoBuildSites.Count == 0}, site stays {kept != null} ok={keptOk}");
+            if (kept != null) cleanup.Add(kept.Id);
 
             // 3) Workers sent to a field start at once.
             menu.Open();
@@ -352,7 +343,7 @@ public partial class Main
             await WaitFor(() => !InGame || store.Count(team, "item.wood") >= 100, 5);
             if (!InGame) return;
 
-            // 1) Far placement: placed only after the walk.
+            // 1) Far placement: a site at once.
             menu.Open();
             menu.Select(lagerDef.Id);
             await Frames(2);
@@ -360,8 +351,7 @@ public partial class Main
             foreach (var (dx, dz) in new[] { (16, -6), (-16, 6), (6, 16), (-6, -16), (14, 12) })
             {
                 far = FarFreeCell(lagerDef, (int)Math.Floor(p.WorldX) + dx, (int)Math.Floor(p.WorldZ) + dz);
-                if (far != null && menu.CheckPlacement(lagerDef, far.Value.X, far.Value.Z, 0) == BuildRules.TextTooFar) break;
-                far = null;
+                if (far != null) break;
             }
             if (far == null)
             {
@@ -370,22 +360,14 @@ public partial class Main
                 return;
             }
             string problem = menu.PlaceClick(far.Value.X, far.Value.Z, false);
-            await Frames(2);
-            bool queued = problem == null && PendingPlacements.Count == 1;
-            bool noSite = FoundAt(lagerDef, far) == null;
-            Building site = null;
-            double dist = -1;
-            for (int i = 0; i < 500 && site == null && InGame; i++)
-            {
-                await Wait(0.05);
-                site = FoundAt(lagerDef, far);
-                if (site != null) dist = site.GetFootprint().DistanceTo(p.WorldX, p.WorldZ);
-            }
+            double dist = Footprint.Of(lagerDef, far.Value.X, far.Value.Z, 0).DistanceTo(p.WorldX, p.WorldZ);
+            await WaitFor(() => !InGame || FoundAt(lagerDef, far) != null, 5);
             if (!InGame) return;
-            bool builds = site != null && await WaitFor(() => !InGame || (p.IsBuilding && p.BuildSiteId == site.Id), 10);
+            var site = FoundAt(lagerDef, far);
+            bool builds = site != null && await WaitFor(() => !InGame || (p.IsBuilding && p.BuildSiteId == site.Id), 25);
             menu.Close();
-            okPlace = queued && noSite && site != null && dist <= BuildRules.Reach + 0.5 && builds;
-            place = Inv($"site #{site?.Id} queued {queued} no site before {noSite} placed at {dist:0.0} m hero builds {builds}");
+            okPlace = problem == null && site != null && builds;
+            place = Inv($"site #{site?.Id} placed from {dist:0.0} m hero builds {builds}");
 
             // 2) The hero works at a field.
             menu.Open();

@@ -24,10 +24,10 @@ public static class DigitKeyRules
     public static int CategoryIndex(int digit, int count) => digit >= 1 && digit <= Math.Min(MaxDigit, count) ? digit - 1 : -1;
 
     /// <summary>The small line beside the hotbar: what 1–9 do now.</summary>
-    public static string Label(DigitKeyMode mode, int slots, IReadOnlyCollection<int> groups = null) => mode switch
+    public static string Label(DigitKeyMode mode, int slots, IReadOnlyCollection<int> groups = null, int cards = 0) => mode switch
     {
         DigitKeyMode.Weapons => $"1–{Math.Clamp(slots, 1, MaxDigit)}: Waffe und Werkzeug",
-        DigitKeyMode.BuildCategories => $"1–{Math.Clamp(slots, 1, MaxDigit)}: Baumenü-Reiter",
+        DigitKeyMode.BuildCategories => cards > 0 ? $"1–{Math.Clamp(cards, 1, MaxDigit)}: Gebäude wählen · 0: anderer Reiter" : $"1–{Math.Clamp(slots, 1, MaxDigit)}: Baumenü-Reiter", // 0.49
         _ => "1–9: Truppengruppen · Strg+Ziffer speichert" + (groups is { Count: > 0 } ? " · belegt: " + string.Join(" ", groups.OrderBy(g => g)) : ""),
     };
 }
@@ -35,6 +35,10 @@ public static class DigitKeyRules
 /// <summary>0.44: the build menu's tabs for the number keys (BuildMenuDigits44.cs; a rebuilt menu only has to keep these).</summary>
 public interface IDigitCategoryMenu
 {
+    /// <summary>0.49: a tab was chosen, the digits pick its cards now.</summary>
+    bool PickingCards { get; }
+    /// <summary>The cards the digits reach then.</summary>
+    IReadOnlyList<string> DigitCards { get; }
     /// <summary>The tabs shown right now, in screen order.</summary>
     IReadOnlyList<string> DigitCategories { get; }
     /// <summary>Shows the tab for key 1–9; false = no tab there.</summary>

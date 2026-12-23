@@ -114,6 +114,8 @@ public sealed partial class GameAuthority
         public LandRoute Way;
         public int WayAt, LegFrom, WayRevision, Detours;
         public double WayX, WayZ, LegX, LegZ;
+        /// <summary>0.49: the site an ordered worker goes back to when he has cleared a tree or rock on its ground (GameAuthority.SiteClear49.cs).</summary>
+        public long SiteAfter;
         public bool LegLast = true, LegInner, LegKnown;
         // 0.39 (GameAuthority.Entrances.cs): building whose entrance the unit could not reach: it uses the nearest side until then.
         public long SideDoor;
@@ -270,7 +272,7 @@ public sealed partial class GameAuthority
                     RefuseOrder(netId, units, c.X, c.Z, OrderReasons.NoPlaces);
                     return 0;
                 }
-                if (!SiteCheck(b) && !WorkForBuilders(b, team)) // 0.34: a tear-down takes builders like a site; 0.39: an upgrade or a repair too (GameAuthority.Builders39.cs)
+                if (!SiteCheck(b) && !SiteRules.Waits(b) && !WorkForBuilders(b, team)) // 0.34: a tear-down takes builders like a site; 0.39: an upgrade or a repair too (GameAuthority.Builders39.cs)
                 {
                     OrderToBuilding(netId, b, units); // a workplace employs them (GameAuthority.Orders.cs)
                     break;
@@ -330,6 +332,7 @@ public sealed partial class GameAuthority
         var b = Brain(u);
         EndBuilderErrand(b); // 0.39 (GameAuthority.Builders39.cs)
         b.EndCartPlan(); // 0.45
+        b.SiteAfter = 0; // 0.49
         b.HasGoal = false;
         b.Path = null;
         b.Timer = 0;
@@ -603,6 +606,7 @@ public sealed partial class GameAuthority
         if (b.HaulPile != 0 && HaulFellingStep(u, b, dt)) return; // 0.36: what the felled tree dropped goes to the store first
         if (u.Node is not { } id || !NodeFactsOf(b, id, out var facts) || facts.Def == null || NodeGone(id) || (Clears(u) && !StillMarked(u, id)))
         {
+            if (BackToSite(u, b)) return; // 0.49: he cleared the ground of his site
             if (DoesOnce(u) && HutOf(u) == null) // level 0: this tree or rock is done (a hut's worker stays at his place)
             {
                 if (u.CarryCount > 0) { u.Delivering = true; Mark(u); }
@@ -868,6 +872,7 @@ public sealed partial class GameAuthority
     void BuildStep(Unit u, UnitBrain b, double dt)
     {
         var site = Buildings.Get(u.Target);
+        if (!u.Auto && SiteRules.Waits(site) && ClearThenBuild(u, site)) return; // 0.49: trees and rocks on its ground first
         if (site == null || !SiteOrRepair(site) || (u.Auto && !NextSite(site))) // 0.14: or a damaged building to repair (GameAuthority.Defense.cs)
         {
             if (GoodsGoOn(u, b)) return; // 0.40: hands partly full of goods, another worker finished this one
@@ -991,7 +996,7 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- village rules (with test hooks)
 
     bool DropOffCheck(Building b) => DropOffOverride?.Invoke(b) ?? IsDropOff(b);
-    bool SiteCheck(Building b) => ConstructionSiteOverride?.Invoke(b) ?? (IsConstructionSite(b) && PierSiteReady(b)); // 0.40: a pier grows from the shore (GameAuthority.Piers.cs)
+    bool SiteCheck(Building b) => ConstructionSiteOverride?.Invoke(b) ?? (IsConstructionSite(b) && !SiteRules.Waits(b) && PierSiteReady(b)); // 0.40: a pier grows from the shore (GameAuthority.Piers.cs); 0.49: trees and rocks first
     int Deposit(int team, string item, int count) => DepositOverride?.Invoke(team, item, count) ?? StoreInVillage(team, item, count); // 0.39: also the toolmaker's tools
     bool BuildWork(long id, double seconds) => BuildWorkOverride?.Invoke(id, seconds) ?? AddBuildWork(id, seconds);
 

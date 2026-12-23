@@ -23,7 +23,7 @@ public partial class BuildMenu
     int _widestTab = 1;
 
     /// <summary>What pays for the chosen building, as shown ("" while closed; tests).</summary>
-    public string PayText => _payLine?.IsVisibleInTree() == true ? _payLine.Text : "";
+    public string PayText => _payLine?.IsVisibleInTree() == true || _slimPay?.IsVisibleInTree() == true ? _payLine.Text : "";
     /// <summary>Cards in one row (tests).</summary>
     public int Columns => _cards.Columns;
 
@@ -31,8 +31,8 @@ public partial class BuildMenu
     {
         _payLine = CraftingStyle.Text("", 13, UiTheme.AccentHover);
         _payLine.Name = "PayLine";
-        _payLine.ClipText = true;
-        _payLine.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _payLine.AutowrapMode = TextServer.AutowrapMode.WordSmart; // 0.49: never cut
+        _payLine.CustomMinimumSize = new Vector2(200, 0);
         col.AddChild(_payLine);
         UpdatePayLine();
     }
@@ -46,13 +46,15 @@ public partial class BuildMenu
         string text = chosen ? PayRules.SourceText(_selected.Cost, Purse, WayRules.IsStrip(_selected) ? "Feld" : WayRules.IsLine(_selected) ? "Meter" : null)
             : "Zahlt: erst Dorflager, dann Rucksack"; // 0.42 shorter
         if (_payLine.Text == text) return;
-        _payLine.Text = text;
-        _payLine.AddThemeColorOverride("font_color", !chosen ? UiTheme.TextDim : BuildRules.CanAfford(_selected, _session.Inventory, Stock) ? UiTheme.AccentHover : CraftingStyle.Missing);
+        _payLine.Text = _slimPay.Text = text;
+        var color = !chosen ? UiTheme.TextDim : BuildRules.CanAfford(_selected, _session.Inventory, Stock) ? UiTheme.AccentHover : CraftingStyle.Missing;
+        _payLine.AddThemeColorOverride("font_color", color);
+        _slimPay.AddThemeColorOverride("font_color", color);
     }
 
-    /// <summary>"4 m · 12 Äste aus dem Lager" beside the mouse while a line is drawn (null = no line).</summary>
-    string LinePayHint() => _lineActive && WallPreviewOk > 0 && _selected != null && !IsPointerOver
-        ? $"{WallPreviewOk} {(WayRules.IsStrip(_selected) ? WallPreviewOk == 1 ? "Feld" : "Felder" : "m")} · {PayRules.PaidText(_selected.Cost, Purse, WallPreviewOk)}" : null;
+    /// <summary>"4 m · 12 Äste aus dem Lager": the first line beside the mouse while a line is drawn (null = nothing would be built).</summary>
+    string LinePayHint(int ok) => ok <= 0 || _selected == null ? null
+        : $"{ok} {(WayRules.IsStrip(_selected) ? ok == 1 ? "Feld" : "Felder" : "m")} · {PayRules.PaidText(_selected.Cost, Purse, ok)}";
 
     /// <summary>The panels of the selected workers, soldiers and ships stand directly above the open menu and slide down when it closes.</summary>
     void PlaceUnitPanels()
@@ -69,6 +71,9 @@ public partial class BuildMenu
         if (!IsInsideTree()) return;
         var screen = GetViewportRect().Size;
         var (left, right) = InventoryAnchor.MenuRoom(screen, InventoryRect?.Invoke() ?? new Rect2());
+        // 0.49: the slim row stands beside the bars of the hero while there is room for it.
+        if (_slim.Visible && VitalsRect?.Invoke() is { Size.X: > 0 } bars && bars.End.Y > screen.Y - BottomOffset - _slim.GetCombinedMinimumSize().Y && right - bars.End.X > LeastSlimRoom)
+            left = Mathf.Max(left, bars.End.X + 8);
         float room = right - left;
         int columns = Math.Clamp((int)((room - PanelMargins - ScrollBar + CardGap) / (BuildCard.CardWidth + CardGap)), 1, MaxColumns);
         // Same width for every tab (the widest one), so switching does not move the panel.
@@ -76,6 +81,7 @@ public partial class BuildMenu
         var min = new Vector2(shown * BuildCard.CardWidth + (shown - 1) * CardGap, 0);
         if (_cards.Columns != columns) _cards.Columns = columns;
         if (_cards.CustomMinimumSize != min) _cards.CustomMinimumSize = min;
+        LayOutSlim(room - PanelMargins); // 0.49
         // All rows, or as many as fit under the resource bar together with the panel of the selected units; the rest scrolls.
         float want = _cards.GetCombinedMinimumSize().Y, others = _panel.GetCombinedMinimumSize().Y - _cardScroll.GetCombinedMinimumSize().Y;
         var units = _world != null && IsInstanceValid(_world) ? _world.Units : null;

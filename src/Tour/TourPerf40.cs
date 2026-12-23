@@ -51,7 +51,7 @@ public partial class Main
                 for (int i = 0; i < 120; i++)
                 {
                     int x = ox + rng.Next(-60, 60), z = oz + rng.Next(-60, 60), r = rng.Next(4);
-                    string real = GameAuthority.PlacementProblem(d, x, z, r, (hx, hz) => gen.Height(hx, hz), _authority.Nodes, _session.Changes, _session.Buildings);
+                    string real = GameAuthority.PlacementProblem(d, x, z, r, (hx, hz) => gen.Height(hx, hz), _authority.Nodes, _session.Changes, _session.Buildings, info: new SpotInfo(true)); // 0.49: sites clear trees and rocks
                     if (cache.Problem(d, x, z, r, 0) != real || cache.Problem(d, x, z, r, 0) != real) different++;
                     if (real == null) free++;
                     asked++;

@@ -94,36 +94,33 @@ public static class ResearchPerkTests
     {
         var (a, sink, inv) = Setup();
         const string Chest = "building.chest";
-        // Far (60 m): refused without the research.
-        a.Handle(Me, new PlaceBuildingCommand(Chest, 70, 10, 0));
+        // Beyond the reach of hero (100 m) and village: refused without the research.
+        a.Handle(Me, new PlaceBuildingCommand(Chest, 270, 10, 0));
         Assert.Equal(BuildRules.TextTooFar, sink.LastNotice(Me), "far placing refused");
         Assert.Equal(0, a.Buildings.All.Count, "nothing placed");
         a.Handle(Me, new PlaceBuildingCommand(Chest, 12, 10, 0));
         var near = a.Buildings.All.Single();
-        a.UpdatePosition(Me, 70, 70, false);
-        a.Handle(Me, new RemoveBuildingCommand(near.Id));
-        Assert.Equal(BuildRules.TextTooFar, sink.LastNotice(Me), "far tearing down refused");
-        Assert.Equal(1, a.Buildings.All.Count, "still standing");
+        a.UpdatePosition(Me, 370, 370, false);
         int placed = -1;
         a.WallPlaced += (_, n) => placed = n;
-        a.Handle(Me, new PlaceWallCommand(DefenseRules.Palisade, 0, 30, 3, 30));
+        a.Handle(Me, new PlaceWallCommand(DefenseRules.Palisade, 0, 130, 3, 130));
         Assert.Equal(0, placed, "far wall refused");
 
         // Gedankenlenkung: everything anywhere (also while swimming).
         a.Tech.Team(Team).Researched.Add(ResearchPerks.MindControl);
         Assert.True(a.NoReachLimit(Team), "authority sees the perk");
         a.Handle(Me, new RemoveBuildingCommand(near.Id));
-        Assert.Equal(0, a.Buildings.All.Count, "torn down from 60 m away");
+        Assert.Equal(0, a.Buildings.All.Count, "torn down from 500 m away");
         a.Handle(Me, new PlaceBuildingCommand(Chest, 10, 10, 0));
-        Assert.Equal(1, a.Buildings.All.Count(b => b.Def == Chest), "placed 60 m away: " + sink.LastNotice(Me));
+        Assert.Equal(1, a.Buildings.All.Count(b => b.Def == Chest), "placed 500 m away: " + sink.LastNotice(Me));
         a.UpdatePosition(Me, 300, 300, true);
         a.Handle(Me, new PlaceBuildingCommand(Chest, 20, 10, 0));
         Assert.Equal(2, a.Buildings.All.Count(b => b.Def == Chest), "placed while swimming 300 m away: " + sink.LastNotice(Me));
-        a.Handle(Me, new PlaceWallCommand(DefenseRules.Palisade, 0, 30, 3, 30));
+        a.Handle(Me, new PlaceWallCommand(DefenseRules.Palisade, 0, 130, 3, 130));
         Assert.Equal(4, placed, "far wall line placed");
         // The other rules stay: overlaps are still refused.
         a.Handle(Me, new PlaceBuildingCommand(Chest, 20, 10, 0));
-        Assert.Equal(BuildRules.TextNoRoom, sink.LastNotice(Me), "overlap still refused");
+        Assert.True(SiteRules.IsObstacle(sink.LastNotice(Me)), "overlap still refused");
     }
 
     static void PerTeamAndDebug()
@@ -138,7 +135,7 @@ public static class ResearchPerkTests
         Assert.True(a.TeamOf(Other) != Team, "own team");
         a.Tech.Team(Team).Researched.Add(ResearchPerks.MindControl);
         Assert.True(a.NoReachLimit(a.TeamOf(Me)) && !a.NoReachLimit(a.TeamOf(Other)), "per team");
-        a.Handle(Other, new PlaceBuildingCommand("building.chest", 100, 40, 0));
+        a.Handle(Other, new PlaceBuildingCommand("building.chest", 400, 40, 0));
         Assert.Equal(BuildRules.TextTooFar, sink.LastNotice(Other), "the other team still has the reach limit");
 
         // DebugTechCommand: ignored without debug commands, grants and takes with them.

@@ -38,6 +38,7 @@ public static class InputSetup
         new("toggle_build", "Bauen", GroupActions, new[] { "key:B" }),
         new("toggle_demolish", "Abreißen und Markieren", GroupActions, new[] { "key:Delete" }), // 0.39: demolish tool on/off (MainDemolish.cs)
         new("build_rotate", "Gebäude drehen", GroupActions, new[] { "key:R" }),
+        new("build_pick", "Pipette: Gebäude unter der Maus noch einmal bauen", GroupActions, new[] { "key:K" }), // 0.49 (MainDemolish49.cs)
         // 0.11: selects the next idle worker (also the HUD button "Untätige Arbeiter").
         new("select_idle_workers", "Untätige Arbeiter", GroupActions, new[] { "key:Period" }),
         // 0.36: cycles through all own villagers (also those inside buildings); the camera jumps to each (UnitControl.SelectNextVillager).

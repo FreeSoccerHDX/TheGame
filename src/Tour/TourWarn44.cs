@@ -126,11 +126,16 @@ public partial class Main
         PressKey(Key.Key2);
         await Frames(2);
         bool second = tabs.Count >= 2 && menu.Category == tabs[1];
+        // 0.49: now the digits choose this tab's cards; 0 goes back to the tabs.
+        bool cards = menu.PickingCards && hint.Text.Contains("0:");
+        PressKey(Key.Key0);
+        await Frames(2);
+        cards &= !menu.PickingCards;
         PressKey(Key.Key1);
         await Frames(2);
         bool first = tabs.Count >= 1 && menu.Category == tabs[0];
         await Shot(dir, "digits44_build");
-        GD.Print($"[auto] digits44: build menu '{hint.Text}' tabs [{string.Join(", ", tabs)}], key 2 -> second tab {second}, key 1 -> first {first}, keys {hint.CategoryKeys - keys0} ok={modeBuild && second && first && hint.CategoryKeys - keys0 == 2}");
+        GD.Print($"[auto] digits44: build menu '{hint.Text}' tabs [{string.Join(", ", tabs)}], key 2 -> second tab {second}, then cards and 0 = back {cards}, key 1 -> first {first}, keys {hint.CategoryKeys - keys0} ok={modeBuild && second && cards && first && hint.CategoryKeys - keys0 == 3}");
         PressKey(Key.B);
         await WaitFor(() => !menu.IsOpen, 2);
 

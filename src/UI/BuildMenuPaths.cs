@@ -105,8 +105,8 @@ public partial class BuildMenu
         string costText = string.Join(", ", _selected.Cost.Where(c => c != null && c.Amount > 0).Select(c => $"{ok * c.Amount} {ItemDatabase.NameOf(c.Item)}"));
         string width = $"Breite {PathWidth} ({KeyLabel("build_rotate")}, + / −{(_lineActive ? ", Mausrad" : "")})";
         SetStatus(_lineActive
-            ? $"{_selected.Name}: {ok} von {cells.Count} Feldern · {width} · {costText} · loslassen: bauen"
-            : $"{_selected.Name} · {width} · {(PierRules.IsPier(_selected) ? "am Ufer beginnen, Linksklick halten und übers Wasser ziehen" : "Linksklick halten und ziehen: Weglinie")} · Umschalt halten: mehrere · Rechtsklick: fertig", ok == 0 && _lineActive); // 0.40
+            ? $"{_selected.Name}: {ok} von {cells.Count} Feldern · {width} · {costText} · loslassen: bauen · Rechtsklick: verwerfen"
+            : $"{_selected.Name} · {width} · {(PierRules.IsPier(_selected) ? "am Ufer beginnen, Linksklick halten und übers Wasser ziehen" : "Linksklick halten und ziehen: Weglinie")} · Rechtsklick: fertig", ok == 0 && _lineActive); // 0.40
     }
 
     void HidePathPreview()

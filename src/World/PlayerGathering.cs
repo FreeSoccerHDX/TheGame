@@ -386,18 +386,11 @@ public partial class PlayerCharacter
                 HoverBlocked = false;
                 return;
             }
-            if (DemolishWaits?.Invoke(b.Id) == true) // 0.39: the hero is on his way
-            {
-                HoverTitle = $"{name} – der Held reißt es gleich ab";
-                HoverDetail = $"{BindingLabel("select")}: doch nicht abreißen";
-                HoverBlocked = false;
-                return;
-            }
             HoverTitle = $"{name} – abreißen";
             // 0.34: beyond the reach the warning sits right here at the mouse (orange), not in the build menu.
-            HoverBlocked = NoReachLimit?.Invoke() != true && !BuildRules.InReach(b.GetFootprint(def), WorldX, WorldZ);
-            string refund = def == null ? "" : string.Join(", ", BuildPriceRules.Refund(b, def).Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}"));
-            HoverDetail = HoverBlocked ? $"{ControlRules.TextFarWalk} und reißt es ab" // 0.39
+            HoverBlocked = NoReachLimit?.Invoke() != true && !SiteRules.InReach(b.GetFootprint(def), WorldX, WorldZ, _session.Buildings, VillageRules.LocalTeam);
+            string refund = DemolishRules.RefundText(b, def);
+            HoverDetail = HoverBlocked ? SiteRules.TextTooFar // 0.49
                 : $"{BindingLabel("select")} zum Abreißen" + (b.Construction == null ? $" · dauert {DemolishRules.Seconds(def):0} s Arbeit" : "")
                 + (refund.Length > 0 ? $" · zurück{(b.Construction == null ? " bei 100 %" : "")}: {refund}" : ""); // 0.34: tear-down takes time
             return;
@@ -1114,6 +1107,8 @@ public partial class PlayerCharacter
     // ---------------------------------------------------------------- helpers
 
     /// <summary>Why this node cannot be worked on right now, or null.</summary>
+    public string GatherProblem(ResourceNode node) => node == null || _session == null ? GameAuthority.TextInWater : BlockReason(node);
+
     string BlockReason(ResourceNode node)
     {
         if (Swimming) return GameAuthority.TextInWater;

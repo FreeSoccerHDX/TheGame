@@ -97,7 +97,7 @@ public static class WayRules
     public const string TextHelpStoneRamp = "Steinrampe: zwei Klicks – unten den Fuß, oben das Ende. Steiler als die Erdrampe: höchstens 70 % Steigung, 3 m breit.\nKostet Stein und Holz; Grün = möglich, Gelb = steil, Rot = geht nicht.";
     public const string TextHelpStoneStairs = "Steintreppe: kurz und steil (bis 125 %), 2 × 6 m. Das obere Ende (vorne, R dreht) muss an eine Geländekante,\neine Steinmauer oder eine Plattform stoßen. Die Vorschau zeigt Höhe unten, oben und den Anstieg.";
     public const string TextHelpWalkway = "Steinmauer: Linksklick halten und eine Linie ziehen. Oben (2,6 m) gehen und stehen Held, Soldaten und Bogenschützen, auch über\nSteintore und durch Steintürme. Hinauf über eine Holz- oder Steintreppe an der Mauer. Ersetzt Palisaden.";
-    public const string TextHelpLevel = "Planieren: zwei Klicks für zwei Ecken (2–32 m). R wechselt: Einebnen / Anheben +1 m / Absenken −1 m.\nHöchstens 2,5 m Unterschied, keine Gebäude, Bäume oder Felsen in der Fläche. Arbeiter erledigen die Erdarbeit.";
+    public const string TextHelpLevel = "Planieren: zwei Klicks für zwei Ecken (2–32 m). R wechselt: Einebnen / Anheben +1 m / Absenken −1 m.\nHöchstens 2,5 m Unterschied, keine Gebäude in der Fläche. Bäume und Felsen räumen Arbeiter vorher weg. Arbeiter erledigen die Erdarbeit.";
 }
 
 /// <summary>0.37: the top of a walkable wall (way kind "walkway").</summary>
@@ -237,8 +237,6 @@ public static class LevelToolRules
     public const string TextTooSmall = "Zu klein (mindestens 2 × 2 m)";
     public const string TextTooBig = "Zu groß (höchstens 32 × 32 m)";
     public const string TextTooMuch = "Zu großer Höhenunterschied (höchstens 2,5 m pro Stelle)";
-    public const string TextBuildings = "Gebäude in der Fläche oder am Rand";
-    public const string TextNature = "Bäume oder Felsen in der Fläche";
     public const string TextWater = "Nicht im oder unter Wasser";
     public const string TextPlanned = "Hier wird schon gegraben oder planiert";
     public const string TextUseTool = "Planieren geht mit zwei Klicks für die Ecken";

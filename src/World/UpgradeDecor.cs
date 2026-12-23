@@ -160,11 +160,16 @@ public static class EntranceMarker
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             AlbedoColor = new Color(1f, 0.82f, 0.2f, 0.55f),
+            NoDepthTest = true, // 0.49: seen through the preview when the door is on the far side
+            RenderPriority = 3,
         };
         _arrow ??= new StandardMaterial3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha, // drawn after the plates
             AlbedoColor = new Color(1f, 0.9f, 0.3f),
+            NoDepthTest = true,
+            RenderPriority = 4,
         };
         var root = new Node3D { Name = NodeName };
         float z = -def.SizeZ * 0.5f - 0.5f;

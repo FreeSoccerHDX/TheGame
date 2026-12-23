@@ -404,6 +404,12 @@ public sealed class Building
     /// <summary>0.46: beaten down, record of the finished wonder (src/Game/Wonder46.cs); null for other buildings.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public WonderState Wonder { get; set; }
+    /// <summary>0.49: trees and rocks the workers clear before this site is built (src/Game/SiteRules49.cs); null = nothing in the way.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<SiteNode> Clear { get; set; }
+    /// <summary>0.49: what the builder paid out of his backpack for this site (item, count): cancelling gives it back there; null once it is finished.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, int> FromPack { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -463,6 +469,8 @@ public sealed class Building
         FocusLevel = FocusLevel, // 0.40
         UpgradeQueue = UpgradeQueue,
         Wonder = Wonder?.Clone(), // 0.46
+        Clear = Clear?.ConvertAll(c => c.Clone()), // 0.49
+        FromPack = FromPack == null ? null : new Dictionary<string, int>(FromPack, StringComparer.Ordinal),
     };
 }
 
@@ -785,8 +793,6 @@ public static class BuildRules
 {
     /// <summary>Largest footprint side in cells.</summary>
     public const int MaxSize = 8;
-    /// <summary>Building reach: the player may be at most this far from the footprint centre (plus half its diagonal).</summary>
-    public const double Reach = 8.0;
     /// <summary>Highest allowed difference of the ground heights at the footprint corners (metres).</summary>
     public const float MaxSlope = 0.8f;
     /// <summary>The ground at every cell centre must lie this much above the water level.</summary>
@@ -794,14 +800,11 @@ public static class BuildRules
     /// <summary>Extra clearance (metres) around resource nodes and players.</summary>
     public const double Clearance = 0.1;
 
-    public const string TextTooFar = "Zu weit weg";
+    public const string TextTooFar = SiteRules.TextTooFar; // 0.49
     public const string TextNoRoom = "Hier ist kein Platz";
     public const string TextTooSteep = "Zu steil";
     public const string TextWater = "Nicht im Wasser";
     public const string TextMissing = PayRules.TextMissing; // 0.39: "Es fehlt: 2 Bretter (0 im Lager, 1 im Rucksack)"
-
-    /// <summary>True if (px, pz) is within building reach of the footprint.</summary>
-    public static bool InReach(Footprint f, double px, double pz, double slack = 0) => f.DistanceTo(px, pz) <= Reach + slack;
 
     /// <summary>
     /// "2 Bretter, 1 Stein" of what the inventory (plus the village stockpile <paramref name="stock"/>,
