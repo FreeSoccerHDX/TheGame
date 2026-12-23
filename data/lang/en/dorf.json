@@ -29,7 +29,9 @@
     "Ritter {0} {1} aussteigen lassen: geht hier an Land": "Let Knight {0!} {1!} disembark: goes ashore here",
     "{0} % gegen {1}": "{0}% against {1}",
     "Bogenschütze ist jetzt {0}": "Archer is now {0}",
-    "Armbrustschütze ist jetzt {0}": "Crossbowman is now {0}"
+    "Armbrustschütze ist jetzt {0}": "Crossbowman is now {0}",
+    "setzen": "place",
+    "drehen": "rotate"
   },
   "src/Game/Boats.cs": {
     "Das Segelboot": "The sailboat",
