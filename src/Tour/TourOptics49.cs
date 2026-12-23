@@ -327,7 +327,7 @@ public partial class Main
             int team = _authority.TeamOf(NetConst.HostNetId);
             _authority.EnemyMode = EnemyMode.Normal;
             _world.TeleportPlayer(at.X, at.Z + 9);
-            await OpticsView(11f, 35f, 0f);
+            await OpticsView(11f, 35f, Mathf.Pi * 0.4f);
             for (int i = 0; i < 3; i++)
             {
                 if (_authority.SpawnSoldier(team, i == 1 ? MilitaryRules.Spearman : MilitaryRules.Cavalry, at.X - 4 + i * 3.5, at.Z + 5) is { } own) ids.Add(own.Id);

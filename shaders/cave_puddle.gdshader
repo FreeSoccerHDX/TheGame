@@ -72,12 +72,12 @@ void fragment() {
 	// The glimmer of the surface: wherever a ripple leans, it catches a little light.
 	float shimmer = clamp(dot(slope, vec2(0.7, 0.7)) * 9.0, -0.35, 0.8);
 	float rim = smoothstep(0.045, 0.015, abs(d - 0.022)); // the thin bright line where the water ends
-	vec3 look = body + mirror * (flat_look * 0.55 + rim * 0.10) + mirror * max(shimmer, 0.0) * 0.35;
+	vec3 look = body + mirror * (flat_look * 0.55 + rim * 0.22) + mirror * max(shimmer, 0.0) * 0.35;
 	v_water = water;
 	ALBEDO = mix(vec3(0.018, 0.013, 0.010), body, water);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	EMISSION = look * 0.42 * water;
+	EMISSION = look * 0.62 * water;
 	ALPHA = max(wet * 0.55, water * mix(0.72, 0.92, depth));
 }
 
