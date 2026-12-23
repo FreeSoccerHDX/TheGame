@@ -92,6 +92,7 @@ public static class Onboard44Tests
         Assert.Equal("", Run(), "no new tick");
         Assert.True(state.IsDone("wood"), "the tick stays when the wood is used");
         Assert.Equal("Holz sammeln", OnboardRules.Line(wood, 0, 20, true), "done line without count");
+        Assert.Equal("Holz sammeln", OnboardRules.Line(wood, 20, 20, false), "a full count that waits for an earlier task is not shown");
 
         units.Add(new Unit { Id = 1, Team = Team, Order = UnitOrder.Gather });
         units.Add(new Unit { Id = 2, Team = Team + 1, Order = UnitOrder.Gather });

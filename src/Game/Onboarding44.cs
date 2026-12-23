@@ -309,9 +309,9 @@ public static class OnboardRules
         return ticked;
     }
 
-    /// <summary>The line of a task: "Holz sammeln 12/20" (count only where a player counts something and it is not done).</summary>
+    /// <summary>The line of a task: "Holz sammeln 12/20" (count only where a player counts something and it is not done; a full count waits for an earlier task, "40/40" would look stuck).</summary>
     public static string Line(OnboardTaskDef task, int have, int need, bool done) =>
-        done || need <= 1 || task.Kind is Age or Level or Tech ? task.Text : $"{task.Text} {have}/{need}";
+        done || need <= 1 || have >= need || task.Kind is Age or Level or Tech ? task.Text : $"{task.Text} {have}/{need}";
 
     /// <summary>The tip should show now: tips on and not seen yet.</summary>
     public static bool TipDue(OnboardSettings s, string id) =>
