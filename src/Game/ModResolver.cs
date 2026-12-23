@@ -131,7 +131,7 @@ public sealed class ModEntry
         ModStatus.Active when ErrorCount + WarningCount > 0 => "aktiv · " + string.Join(", ", new[]
         {
             ErrorCount > 0 ? $"{ErrorCount} Fehler in Daten" : null,
-            WarningCount > 0 ? $"{WarningCount} {(WarningCount == 1 ? "Warnung" : "Warnungen")}" : null,
+            WarningCount > 0 ? Plural.Text(WarningCount, "{0} Warnung", "{0} Warnungen") : null,
         }.Where(s => s != null)),
         ModStatus.Active => "aktiv",
         ModStatus.Disabled => "deaktiviert",

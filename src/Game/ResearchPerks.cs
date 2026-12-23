@@ -51,7 +51,7 @@ public static class ResearchPerks
                 break;
             default:
                 if (TechDatabase.Get(techId) is { WorkerLevel: > 0 } w) // 0.36: the worker intelligence ladder
-                    yield return $"Arbeiter-Intelligenz {IntelligenceRules.LevelText(w.WorkerLevel)} für alle Arbeiter des Dorfes";
+                    yield return $"Arbeiter-{IntelligenceRules.LevelText(w.WorkerLevel)} für alle Arbeiter des Dorfes";
                 break;
         }
     }

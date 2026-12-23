@@ -72,9 +72,9 @@ public sealed partial class GameAuthority
             if (ids.Any(id => Units.Get(id) != null)) Sink?.Send(netId, new NoticeEvent(TextNotYourUnit, true));
             return 0;
         }
-        string what = cap < 0 ? $"nutzen die Arbeiter-Intelligenz des Dorfes ({IntelligenceRules.LevelText(IntelligenceOf(team))})"
-            : $"gehalten auf {IntelligenceRules.LevelText(cap)}";
-        Sink?.Send(netId, new NoticeEvent($"{n} Arbeiter {what}", false));
+        Sink?.Send(netId, new NoticeEvent(cap < 0
+            ? Plural.Text(n, "{0} Arbeiter arbeitet wie das Dorf (Arbeiter-{1})", "{0} Arbeiter arbeiten wie das Dorf (Arbeiter-{1})", IntelligenceRules.LevelText(IntelligenceOf(team)))
+            : Plural.Text(n, "{0} Arbeiter wird auf Arbeiter-{1} gehalten", "{0} Arbeiter werden auf Arbeiter-{1} gehalten", IntelligenceRules.LevelText(cap)), false));
         return n;
     }
 

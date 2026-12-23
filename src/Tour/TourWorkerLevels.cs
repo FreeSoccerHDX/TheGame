@@ -149,7 +149,7 @@ public partial class Main
             bool level1 = r1 && await WaitFor(() => _authority.IntelligenceOf(team) == 1 && store.RulesOf(team)?.Level == 1, 3);
             var (r2, choiceRow) = await ResearchWorkerTechByClick(TechWorkersChoice, dir, "workerlevels_tree");
             bool level2 = r2 && await WaitFor(() => _authority.IntelligenceOf(team) == 2 && store.RulesOf(team)?.Level == 2, 3);
-            bool ok4 = level0 && line0.Contains(IntelligenceRules.LevelText(0)) && line0.Contains("Nächste Stufe") && choiceBefore.Contains("Benötigt: Arbeiter: Wiederholen")
+            bool ok4 = level0 && line0.Contains(IntelligenceRules.LevelText(0)) && line0.Contains("Danach: ") && choiceBefore.Contains("Benötigt: Arbeiter: Wiederholen")
                        && level1 && level2 && choiceRow.Contains("Erforscht");
             GD.Print($"[auto] workerlevels: start 0 {level0}, town centre '{line0.Replace('\n', ' ')}', Dorf koordiniert before '{choiceBefore}', Wiederholen by click -> 1 {level1}, Dorf koordiniert by click -> 2 {level2} ok={ok4}");
         }

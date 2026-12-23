@@ -175,9 +175,9 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
     static string Detail(Building b, BuildingDef def, int links, bool alone, System.Collections.Generic.IEnumerable<Building> all)
     {
         if (def.PowerRange > 0 && PowerRules.LocalRange(def) < def.PowerRange) // 0.33: Hochspannungsmast
-            return $"Verbunden mit {links} {(links == 1 ? "Gebäude" : "Gebäuden")}. Andere Masten bis {def.PowerRange:0} m, Erzeuger und Verbraucher bis {PowerRules.LocalRange(def):0} m werden von selbst angeschlossen.";
+            return Plural.Text(links, "Verbunden mit {0} Gebäude.", "Verbunden mit {0} Gebäuden.") + $" Andere Masten bis {def.PowerRange:0} m, Erzeuger und Verbraucher bis {PowerRules.LocalRange(def):0} m werden von selbst angeschlossen.";
         if (def.PowerRange > 0)
-            return $"Verbunden mit {links} {(links == 1 ? "Gebäude" : "Gebäuden")}. Alles im Kreis wird von selbst angeschlossen – Leitungen verlegst du nicht.";
+            return Plural.Text(links, "Verbunden mit {0} Gebäude.", "Verbunden mit {0} Gebäuden.") + " Alles im Kreis wird von selbst angeschlossen – Leitungen verlegst du nicht.";
         if (PowerRules.IsBoiler(def.Id))
         {
             if (b.Off) return "Ausgeschaltet – der Heizer wartet";
@@ -189,7 +189,7 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
         {
             double f = PowerRules.SpeedFactor(b.Power);
             if (alone || b.Power <= 0.01f)
-                return $"Ohne Strom: normale Geschwindigkeit. Mit Strom ({def.PowerUse:0} kW, Strommast zu einer Dampfmaschine) arbeitet es doppelt so schnell.";
+                return $"Ohne Strom: normale Geschwindigkeit. Mit Strom ({def.PowerUse:0} kW, über einen Strommast mit einem Stromerzeuger verbunden) arbeitet es doppelt so schnell.";
             return $"Mit Strom: arbeitet ×{f:0.0} so schnell ({def.PowerUse:0} kW während der Arbeit)".Replace('.', ',');
         }
         if (SleepRules.IsHouse(def)) return HousingRules.PowerText(b, def); // 0.46

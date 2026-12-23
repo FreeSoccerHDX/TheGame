@@ -288,7 +288,7 @@ public static class EventRules
 
     /// <summary>0.33: does the entry belong to <paramref name="team"/>?</summary>
     public static bool Of(EventEntry e, int team) => e != null && TeamOf(e.Team) == TeamOf(team);
-    public const string TextTooPoor = "Das könnt ihr nicht bezahlen";
+    public const string TextTooPoor = "Das kannst du nicht bezahlen";
 
     /// <summary>Season index (0 = spring) of a world day.</summary>
     public static int SeasonOf(int day, int seasonDays) => ((Math.Max(1, day) - 1) / Math.Max(1, seasonDays)) % 4;
@@ -390,7 +390,7 @@ public static class EventRules
 
     /// <summary>"40 Holz, 10 Stein" (empty without cost).</summary>
     public static string CostText(EventChoiceDef choice) =>
-        choice?.Cost == null ? "" : string.Join(", ", choice.Cost.Select(c => $"{c.Amount} {ItemName(c.Item)}"));
+        choice?.Cost == null ? "" : string.Join(", ", choice.Cost.Select(c => VillageRules.Amount(c.Item, c.Amount)));
 
     /// <summary>0.42: words for placeholders an effect did not fill (nobody came, no cave, no stock).</summary>
     public static readonly IReadOnlyDictionary<string, string> FallbackVars = new Dictionary<string, string>

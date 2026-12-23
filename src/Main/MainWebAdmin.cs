@@ -183,7 +183,7 @@ public partial class Main
                 s.Token = WebSecrets.NewToken();
                 SaveWebConfig();
                 int ended = _web.Auth.LogoutAll(session.Id);
-                _web.Audit(ip, $"new admin token made, {ended} other session(s) ended");
+                _web.Audit(ip, $"new admin token made, other sessions ended: {ended}");
                 return WebResponse.Json(new { ok = true, message = "Neuer Token erzeugt; andere Sitzungen sind beendet.", token = s.Token });
             }
             default:
@@ -417,7 +417,7 @@ public partial class Main
         _serverConfig.WebAdmin.Password = null;
         SaveWebConfig();
         int ended = _web.Auth.LogoutAll(session.Id);
-        _web.Audit(ip, $"admin password {(password.Length > 0 ? "set" : "removed")}, {ended} other session(s) ended");
+        _web.Audit(ip, $"admin password {(password.Length > 0 ? "set" : "removed")}, other sessions ended: {ended}");
         return WebResponse.Done(password.Length > 0 ? "Admin-Passwort gesetzt." : "Admin-Passwort entfernt – Anmeldung nur noch mit dem Token.");
     }
 

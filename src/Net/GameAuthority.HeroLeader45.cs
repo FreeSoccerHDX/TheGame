@@ -111,7 +111,7 @@ public sealed partial class GameAuthority
         var said = new HeroOrderEvent(netId, o.Id, p.X, p.Z, troops.Count, o.Duration);
         foreach (int other in _players.Keys)
             if (TeamOf(other) == team) Sink?.Send(other, said); // only the own clan hears it
-        Sink?.Send(netId, new NoticeEvent($"{o.Name} {troops.Count} {(troops.Count == 1 ? "Soldat" : "Soldaten")}", false));
+        Sink?.Send(netId, new NoticeEvent($"{o.Name} {Plural.Soldiers(troops.Count)}", false));
         SendProgress(netId);
         HeroOrderGiven?.Invoke(netId, o.Id, troops.Count);
         MilitaryChanged?.Invoke($"#{netId} team {team} hero order {o.Id}: {troops.Count} soldiers, {obeying} obey");

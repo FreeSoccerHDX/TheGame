@@ -51,7 +51,7 @@
       "hint": "Danach fällen Arbeiter von selbst den nächsten Baum. Im Dorfzentrum auf „Forschung und Zeitalter“ ({cost:tech.workers_repeat})." },
     { "id": "choice", "text": "„Arbeiter: Dorf koordiniert“ erforschen", "kind": "level", "amount": 2,
       "hint": "Danach suchen sich untätige Arbeiter selbst Arbeit und tragen volle Betriebe leer. Im Dorfzentrum auf „Forschung und Zeitalter“ ({cost:tech.workers_choice})." },
-    { "id": "jobs", "text": "Vorrang der Arbeiten festlegen", "kind": "jobs",
+    { "id": "jobs", "text": "Priorität der Arbeiten festlegen", "kind": "jobs",
       "hint": "Klicke mit {key:select} auf das Dorfzentrum und stelle im Reiter „Arbeit“ ein, was wichtiger ist – am Anfang meist Nahrung und Holz." },
     { "id": "baskets", "text": "„Tragekörbe“ erforschen", "kind": "tech", "keys": ["tech.baskets"],
       "hint": "Ohne Tragekörbe gibt es keinen Aufstieg. Im Dorfzentrum auf „Forschung und Zeitalter“ ({cost:tech.baskets})." },
@@ -158,7 +158,7 @@
     { "id": "drone_port", "text": "Drohnenhafen bauen", "kind": "build", "keys": ["building.drone_port"], "fromAge": 8,
       "hint": "Erforsche im Labor die Transportdrohnen ({cost:tech.drone_port}). Sie nehmen den Trägern weite Wege ab." },
     { "id": "age_gnometech", "text": "Ins Zeitalter Gnomen-Hochtechnik aufsteigen", "kind": "age", "amount": 9, "fromAge": 8,
-      "hint": "Dafür brauchst du Hochspannung, Stahlwerkzeug und eine Fabrik. Kosten: {cost:age.gnometech}. Starte im Dorfzentrum unter „Forschung und Zeitalter“." },
+      "hint": "Nötig sind Hochspannung, Stahlwerkzeug und eine Fabrik. Kosten: {cost:age.gnometech}. Starte im Dorfzentrum unter „Forschung und Zeitalter“." },
     // ---- 9 Gnomen-Hochtechnik
     { "id": "network", "text": "„Arbeiter: Vernetzt“ erforschen", "kind": "level", "amount": 5, "fromAge": 9,
       "hint": "Jeden Auftrag übernimmt dann der Arbeiter mit dem kürzesten Weg. Im Dorfzentrum auf „Forschung und Zeitalter“ ({cost:tech.workers_network})." },

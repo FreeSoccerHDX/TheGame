@@ -1050,7 +1050,7 @@ public partial class Main : Node
         {
             _pendingDrop = null;
             AudioManager.Play(Sfx.Drop);
-            _hud.Feed.Message($"{drop.Count} × {ItemDatabase.NameOf(drop.Item)} abgelegt");
+            _hud.Feed.Message($"{ItemDatabase.Amount(drop.Item, drop.Count)} abgelegt");
         }
         else if (e is HeroGearEvent gear) AudioManager.Play(GearSounds.Of(gear.Change, gear.Item)); // sent to the own hero only
         else if (e is CostPaidEvent paid) _hud.Feed.Paid(paid.Parts);
@@ -2445,7 +2445,7 @@ public partial class Main : Node
 
     static string PileText(ItemPile pile) => pile == null
         ? "none"
-        : $"#{pile.Id} " + string.Join(", ", pile.Items.Select(s => $"{s.Count} {ItemDatabase.NameOf(s.Item)}"));
+        : $"#{pile.Id} " + string.Join(", ", pile.Items.Select(s => $"{ItemDatabase.Amount(s.Item, s.Count)}"));
 
     /// <summary>Walks into a tree trunk: the figure must stop at the trunk. Then shows the x-ray silhouette behind the crown.</summary>
     async Task ForestTest(string dir)

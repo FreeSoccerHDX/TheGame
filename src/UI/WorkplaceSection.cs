@@ -222,7 +222,7 @@ public partial class WorkplaceSection : PanelContainer
         _recipeText.Visible = flow && recipe != null;
         if (recipe != null && flow)
         {
-            _recipeText.Text = $"Rezept: {recipe.Text} · {recipe.Batches(i => FoodStoredCount(b, i))} Ladung(en) da";
+            _recipeText.Text = Plural.Text(recipe.Batches(i => FoodStoredCount(b, i)), "Rezept: {1} · Material für {0} Durchgang", "Rezept: {1} · Material für {0} Durchgänge", recipe.Text);
             UpdateBar(b, recipe, def.Id == FoodRules.Mill ? inside + (heroHere ? 1 : 0) : employed);
         }
         _detail.Text = DetailOf(def);
@@ -346,8 +346,8 @@ public partial class WorkplaceSection : PanelContainer
         if (PowerNeedRules.Stopped(b, def)) return PowerNeedRules.Title(PowerNeedRules.Problem(b, def, int.MaxValue)); // 0.46: the cause stands in the power section
         if (MineRules.IsMine(def))
             return !def.Mine.Veins || _session?.Changes == null
-                ? "Bergwerk – Arbeiter hauen drinnen Stein, Träger holen ihn ab"
-                : "Bergwerk – Arbeiter hauen drinnen Stein, Träger holen ihn ab\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b, def)) // 0.34: iron or coal
+                ? "Mine – Arbeiter hauen drinnen Stein, Träger holen ihn ab"
+                : "Mine – Arbeiter hauen drinnen Stein, Träger holen ihn ab\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b, def)) // 0.34: iron or coal
                     + (DepositRules.LeftText(b.OreLeft) is { } left ? "\n" + left : ""); // 0.46
         if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager).\nDurst? Rechtsklick auf den Brunnen: dein Held trinkt hier."; // 0.31
         if (World.FisherView.Current?.StatusText(b) is { } fishing) return fishing; // 0.40: boats and fishing ground

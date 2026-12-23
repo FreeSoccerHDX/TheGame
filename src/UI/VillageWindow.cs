@@ -329,7 +329,7 @@ public partial class VillageWindow : Control, INeedsMouse
         _tabs.Name = "Tabs";
         col.AddChild(_tabs);
         _tabVillage = TabButton(TabVillage, "Arbeiter ausbilden und das Dorf im Überblick");
-        _tabWork = TabButton(TabWork, "Arbeitsverteilung, Arbeiter-Intelligenz und Arbeiterregeln"); // 0.39
+        _tabWork = TabButton(TabWork, "Arbeitsverteilung, Arbeiter-Stufe und Arbeiterregeln"); // 0.39
         _tabUpgrades = TabButton(TabUpgrades, "Viele Gebäude auf einmal ausbauen (Forschung „Bauplanung“)"); // 0.40
         _tabPower = TabButton(TabPower, "Stromnetze: Erzeugung, Verbrauch und Engpass"); // 0.46
         _tabStock = TabButton(TabStock, "Das Dorflager: Vorräte ansehen, entnehmen und einlagern");
@@ -429,8 +429,8 @@ public partial class VillageWindow : Control, INeedsMouse
         _quickHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _quickHint.CustomMinimumSize = new Vector2(ColumnWidth, 0);
         _quickHint.MouseFilter = MouseFilterEnum.Pass;
-        _quickHint.TooltipText = "Umschalt + Linksklick auf einen Inventarplatz: der ganze Stapel kommt ins Dorflager.\n"
-                                 + "Strg + Linksklick: nur ein Stück.\n"
+        _quickHint.TooltipText = "Umschalt+Linksklick auf einen Inventarplatz: der ganze Stapel kommt ins Dorflager.\n"
+                                 + "Strg+Linksklick: nur ein Stück.\n"
                                  + "Was nicht mehr ins Lager passt, bleibt im Inventar.";
         stockRight.AddChild(_quickHint);
 
@@ -993,7 +993,7 @@ public partial class VillageWindow : Control, INeedsMouse
             int n = _inventory.Count(item) - HeroKeepRules.Keep(_inventory, item, GameSettings.Current.KeepProvisions); // 0.49
             if (n <= 0) continue;
             int per = VillageRules.FoodValue(item);
-            parts.Add(VillageRules.IsFood(item) ? $"{n} {ItemDatabase.NameOf(item)} (= {n * per} Nahrung)" : $"{n} {ItemDatabase.NameOf(item)}");
+            parts.Add(VillageRules.IsFood(item) ? $"{ItemDatabase.Amount(item, n)} (= {n * per} Nahrung)" : $"{ItemDatabase.Amount(item, n)}");
         }
         if (_inventory != null) // 0.13: unused spare tools (the best of each class stays with the hero)
             for (int i = 0; i < _inventory.SlotCount; i++)

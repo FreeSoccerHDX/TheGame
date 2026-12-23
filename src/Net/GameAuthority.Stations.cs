@@ -14,7 +14,7 @@ namespace Gnomeworks.Net;
 // InventorySyncEvent.
 public sealed partial class GameAuthority
 {
-    public const string TextStorageFull = "Kiste voll";
+    public const string TextStorageFull = "Hier ist kein Platz mehr";
     public const string TextNotStorage = "Das ist kein Lager";
 
     /// <summary>StorageTransferCommand; false = not handled.</summary>

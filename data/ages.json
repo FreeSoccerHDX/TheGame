@@ -189,7 +189,7 @@
     {
       "id": "age.mechanics",
       "name": "Mechanik",
-      "description": "Zahnräder, Wellen und die ersten Generatoren: Maschinen nehmen den Gnomen schwere Arbeit ab.",
+      "description": "Zahnräder, Wellen und der Holzgenerator: Maschinen nehmen den Gnomen schwere Arbeit ab.",
       "cost": [
         { "item": "village.food", "amount": 1000 },
         { "item": "item.wood", "amount": 500 },

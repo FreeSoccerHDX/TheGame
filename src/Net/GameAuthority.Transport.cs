@@ -153,7 +153,7 @@ public sealed partial class GameAuthority
             if (u.Order == UnitOrder.Idle) JobOf(u).NextCheck = JobTime;
         }
         FlushUnits();
-        if (n > 0) Sink?.Send(netId, new NoticeEvent(on ? $"{n} Arbeiter {(n == 1 ? "ist" : "sind")} jetzt Träger" : $"{n} Arbeiter {(n == 1 ? "macht" : "machen")} wieder andere Arbeit", false));
+        if (n > 0) Sink?.Send(netId, new NoticeEvent(on ? Plural.Text(n, "{0} Arbeiter ist jetzt Träger", "{0} Arbeiter sind jetzt Träger") : Plural.Text(n, "{0} Arbeiter macht wieder andere Arbeit", "{0} Arbeiter machen wieder andere Arbeit"), false));
         else if (low) Sink?.Send(netId, new NoticeEvent(TransportRules.TextNeedsVillage, true));
         return n;
     }

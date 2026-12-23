@@ -530,6 +530,6 @@ public partial class Main
         }
 
         public string Status() => IsDedicated ? _main.StatusText()
-            : $"{Players.Count} Spieler · {_main._session?.Clock?.Text} · {(_main._save == null ? 0 : WorldBackups.List(_main._save.FolderPath, false).Count)} Sicherungen";
+            : $"{Players.Count} Spieler · {_main._session?.Clock?.Text} · {Plural.Text(_main._save == null ? 0 : WorldBackups.List(_main._save.FolderPath, false).Count, "{0} Sicherung", "{0} Sicherungen")}";
     }
 }

@@ -205,7 +205,7 @@ public partial class WonderWindow : Control, INeedsMouse
         var def = BuildingDatabase.Get(b?.Def);
         if (b?.Wonder?.Record is not { } r || def == null) return;
         _title.Text = WonderRules.TextComplete(def);
-        _text.Text = $"Euer Clan hat das große Ziel erreicht. Dauerhafter Bonus: {WonderRules.BonusText(def)}.";
+        _text.Text = $"Dein Clan hat das große Ziel erreicht. Dauerhafter Bonus: {WonderRules.BonusText(def)}.";
         UiTables.Fill(_rows, WonderRules.Rows(r));
         MoveToFront();
         Visible = true;

@@ -103,7 +103,7 @@ public partial class PickupFeed : Control
         get
         {
             foreach (var r in _rows)
-                if (r.Item != null) yield return $"{AmountText(r.Count)} {ItemDatabase.NameOf(r.Item)} {r.Source}".TrimEnd();
+                if (r.Item != null) yield return $"{AmountText(r.Count)} {ItemDatabase.NameFor(r.Item, r.Count)} {r.Source}".TrimEnd();
         }
     }
 
@@ -141,7 +141,7 @@ public partial class PickupFeed : Control
         row.Amount.VerticalAlignment = VerticalAlignment.Center;
         row.Amount.MouseFilter = MouseFilterEnum.Ignore;
         h.AddChild(row.Amount);
-        var name = UiTheme.Label(ItemDatabase.NameOf(itemId), 17, UiTheme.Text);
+        var name = UiTheme.Label(ItemDatabase.NameFor(itemId, count), 17, UiTheme.Text);
         name.VerticalAlignment = VerticalAlignment.Center;
         name.MouseFilter = MouseFilterEnum.Ignore;
         h.AddChild(name);

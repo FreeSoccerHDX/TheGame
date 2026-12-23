@@ -118,11 +118,11 @@ public static class PortalRules
     }
 
     /// <summary>"100 Nahrung, 10 Stein, 50 Holz".</summary>
-    public static string FeeText(IEnumerable<BuildCost> fee) => string.Join(", ", fee.Select(c => $"{c.Amount} {VillageRules.NameOf(c.Item)}"));
+    public static string FeeText(IEnumerable<BuildCost> fee) => string.Join(", ", fee.Select(c => $"{VillageRules.Amount(c.Item, c.Amount)}"));
 
     /// <summary>What the store lacks of a fee ("40 Nahrung, 5 Stein"; empty = enough). <paramref name="count"/>(key) = the store.</summary>
     public static string Missing(IEnumerable<BuildCost> fee, Func<string, int> count) =>
-        string.Join(", ", fee.Where(c => count(c.Item) < c.Amount).Select(c => $"{c.Amount - count(c.Item)} {VillageRules.NameOf(c.Item)}"));
+        string.Join(", ", fee.Where(c => count(c.Item) < c.Amount).Select(c => $"{VillageRules.Amount(c.Item, c.Amount - count(c.Item))}"));
 
     public static double Distance(Building a, Building b)
     {

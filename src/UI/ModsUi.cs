@@ -36,12 +36,12 @@ public static class ModsUi
         RefreshMenuLabel();
 
         debug.AddLine("Mods", "mods", () => ModLoader.Summary);
-        debug.AddLine("Mods", "warnings", () => ModLoader.Warnings.Count == 0 ? null : $"{ModLoader.Warnings.Count} Warnungen (siehe Log)");
+        debug.AddLine("Mods", "warnings", () => ModLoader.Warnings.Count == 0 ? null : Plural.Text(ModLoader.Warnings.Count, "{0} Warnung (siehe Log)", "{0} Warnungen (siehe Log)"));
         debug.AddLine("Statistik", "stats", () =>
         {
             var s = session();
             if (s == null) return null;
-            return s.Stats == null ? "Statistik wird nur beim Gastgeber geführt" : s.Stats.Summary();
+            return s.Stats == null ? "Statistik wird nur beim Host geführt" : s.Stats.Summary();
         });
         debug.AddLine("Statistik", "entities", () =>
         {
@@ -89,7 +89,7 @@ public static class ModsUi
     {
         var own = ModLoader.Mods.Where(m => m.Source?.Origin == "user").ToList();
         int broken = ModLoader.Resolution.Entries.Count(e => e.Source?.Origin == "user" && e.Status == ModStatus.Error);
-        string errors = broken switch { 0 => "", 1 => "1 Mod mit Fehlern", _ => $"{broken} Mods mit Fehlern" };
+        string errors = broken == 0 ? "" : Plural.Text(broken, "{0} Mod mit Fehlern", "{0} Mods mit Fehlern");
         return own.Count == 0 ? errors : broken == 0 ? ModRules.Summary(own) : $"{ModRules.Summary(own)} · {errors}";
     }
 
@@ -109,7 +109,7 @@ public static class ModsUi
         if (ModLoader.Disabled.Count > 0) lines.Add("Ausgeschaltet: " + string.Join(", ", ModLoader.Disabled.Select(d => d.Name)));
         lines.Add($"Eigene Mods: {ModLoader.UserFolder}");
         int broken = ModLoader.Resolution.Entries.Count(e => e.Status == ModStatus.Error);
-        if (broken > 0) lines.Add($"{broken} Mod(s) mit Fehlern – Details im Mod-Manager (Hauptmenü → Mods)");
+        if (broken > 0) lines.Add(Plural.Text(broken, "{0} Mod mit Fehlern – mehr dazu im Hauptmenü unter „Mods“", "{0} Mods mit Fehlern – mehr dazu im Hauptmenü unter „Mods“"));
         foreach (var w in ModLoader.Warnings.Take(8)) lines.Add("Warnung: " + w);
         return string.Join("\n", lines);
     }

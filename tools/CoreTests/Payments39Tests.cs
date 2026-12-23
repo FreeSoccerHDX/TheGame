@@ -103,7 +103,7 @@ public static class Payments39Tests
         var cost = Cost((GearRules.Bow, 3), (Wood, 10));
         var short_ = new PaySource(i => i == Wood ? 20 : 0, i => i == GearRules.Bow ? 1 : 0);
         Assert.True(PayRules.Plan(cost, short_) == null && !PayRules.CanPay(cost, short_), "not payable: no plan at all");
-        Assert.Equal("Es fehlt: 2 Bogen (0 im Lager, 1 im Inventar)", PayRules.Missing(cost, short_), "the user's example");
+        Assert.Equal("Es fehlt: 2 Bögen (0 im Lager, 1 im Inventar)", PayRules.Missing(cost, short_), "the user's example");
         var ok = new PaySource(i => 6, i => 50, i => i == Wood ? 3 : 0);
         var plan = PayRules.Plan(Cost((Wood, 5), (Wood, 7)), ok);
         Assert.Equal(new PayPart(Wood, 12, 3, 6, 3), plan.Single(), "own storage, stockpile, backpack; the same item twice is added up");

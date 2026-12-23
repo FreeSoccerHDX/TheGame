@@ -87,7 +87,7 @@ public sealed partial class GameAuthority
         line = (line ?? "").Trim();
         if (line.Length == 0) return "";
         if (!line.StartsWith("/")) line = "/" + line; // the console may leave the slash out
-        return Chat(ConsoleNetId, line);
+        return KeyText.Resolve(Chat(ConsoleNetId, line)); // 0.49: replies may name keys
     }
 
     /// <summary>After a join: the message of the day to the new player and the admin list to everybody.</summary>

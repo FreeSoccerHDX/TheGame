@@ -27,7 +27,7 @@ public partial class Compass : Control
     public int Clicks { get; private set; }
 
     /// <summary>Tooltip text (German).</summary>
-    public const string Tooltip = "Kompass – Klick: Kamera um 90° drehen\nUmschalt + Klick: um 45° drehen\nRechtsklick: nach Norden ausrichten";
+    public const string Tooltip = "Kompass – Klick: Kamera um 90° drehen\nUmschalt+Klick: um 45° drehen\nRechtsklick: nach Norden ausrichten";
 
     public Compass()
     {

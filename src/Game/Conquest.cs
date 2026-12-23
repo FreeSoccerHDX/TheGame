@@ -89,14 +89,14 @@ public static class ConquestRules
     public const string TextRamOnly = "Nur Rammbock und Katapult können die Häuser einer Siedlung beschädigen";
     public const string TextNoHouse = "Hier steht kein Gebäude der Siedlung mehr";
     public const string TextWarButton = "Krieg erklären";
-    public const string TextWarTooltip = "Erklärt dieser Siedlung den Krieg (Beziehung feindlich).\nDanach können eure Rammböcke und Katapulte ihre Häuser belagern;\nfällt die Halle und steht keine Wache mehr, ergibt sich die Siedlung.\nDann zahlt sie Tribut, oder ihr übernehmt sie ganz.\nAchtung: feindliche Fraktionen handeln nicht und können euer Dorf überfallen.";
+    public const string TextWarTooltip = "Erklärt dieser Siedlung den Krieg (Beziehung feindlich).\nDanach können deine Rammböcke und Katapulte ihre Häuser belagern;\nfällt die Halle und steht keine Wache mehr, ergibt sich die Siedlung.\nDann zahlt sie Tribut, oder du übernimmst sie ganz.\nAchtung: feindliche Siedlungen handeln nicht und können dein Dorf überfallen.";
 
-    public static string TextNotAtWar(string name) => $"Ihr seid nicht im Krieg mit {name} – erkläre im Siedlungsfenster den Krieg";
-    public static string TextAlreadyWar(string name) => $"Ihr seid bereits im Krieg mit {name}";
-    public static string TextSubjugated(string name) => $"{name} ist euch bereits unterworfen";
-    public static string TextWarDeclared(string name) => $"Ihr habt {name} den Krieg erklärt – eure Rammböcke können die Siedlung jetzt belagern";
+    public static string TextNotAtWar(string name) => $"Du bist nicht im Krieg mit {name} – erkläre im Siedlungsfenster den Krieg";
+    public static string TextAlreadyWar(string name) => $"Du bist bereits im Krieg mit {name}";
+    public static string TextSubjugated(string name) => $"{name} ist dir bereits unterworfen";
+    public static string TextWarDeclared(string name) => $"Dein Clan hat {name} den Krieg erklärt – deine Rammböcke können die Siedlung jetzt belagern";
     public static string TextHouseBroken(string name) => $"Ein Gebäude von {name} ist zerstört";
-    public static string TextSurrender(string name, string tribute) => $"{name} ergibt sich! Die Siedlung ist euch jetzt unterworfen und zahlt Tribut: {tribute}";
+    public static string TextSurrender(string name, string tribute) => $"{name} ergibt sich! Die Siedlung ist deinem Clan jetzt unterworfen und zahlt Tribut: {tribute}";
     public static string TextSurrenderOthers(string name, string team) => $"{name} hat sich {team} unterworfen";
     public static string TextTribute(string name, string tribute) => $"Tribut von {name}: {tribute}";
 

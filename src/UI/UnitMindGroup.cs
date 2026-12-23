@@ -90,8 +90,8 @@ public partial class UnitMindGroup : VBoxContainer
     /// </summary>
     public void Set(byte? mind, int teamLevel, int porters = 0, int workers = 1, int held = 0)
     {
-        _title.TooltipText = "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Intelligenz des Dorfes (Forschung im Dorfzentrum) nicht.\n"
-                             + $"Das Dorf: {IntelligenceRules.LevelText(teamLevel)}." + (mind != null || held == 0 ? "" : held == 1 ? "\n1 Arbeiter der Auswahl wird niedriger gehalten." : $"\n{held} Arbeiter der Auswahl werden niedriger gehalten.");
+        _title.TooltipText = "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Stufe des Dorfes (Forschung im Dorfzentrum) nicht.\n"
+                             + $"Das Dorf: Arbeiter-{IntelligenceRules.LevelText(teamLevel)}." + (mind != null || held == 0 ? "" : held == 1 ? "\n1 Arbeiter der Auswahl wird niedriger gehalten." : $"\n{held} Arbeiter der Auswahl werden niedriger gehalten.");
         _porter.SetPressedNoSignal(workers > 0 && porters == workers);
         _porter.Disabled = !IntelligenceRules.UsesBoard(teamLevel);
         _porter.TooltipText = _porter.Disabled ? TransportRules.TextNeedsVillage

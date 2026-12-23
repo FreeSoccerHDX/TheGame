@@ -170,7 +170,7 @@ public static class FactionDatabase
             new() { Id = "hall", Name = "Halle", Def = VillageRules.TownCenter, Health = 500, Strength = 18, Guards = 2, Goods = 0.5 },
             new() { Id = "house", Name = "Haus", Def = VillageRules.House, Cost = 90, Strength = 1.5, Villagers = 2 },
             new() { Id = "field", Name = "Feld", Def = "building.field", Cost = 50, Health = 100, Passable = true },
-            new() { Id = "store", Name = "Lagerhaus", Def = VillageRules.Storehouse, Cost = 130, Health = 300, Goods = 1 },
+            new() { Id = "store", Name = "Lager", Def = VillageRules.Storehouse, Cost = 130, Health = 300, Goods = 1 },
             new() { Id = "workshop", Name = "Werkstatt", Def = "building.toolmaker", Cost = 110 },
             new() { Id = "barracks", Name = "Kaserne", Def = "building.barracks", Cost = 160, Health = 350, Strength = 24, Guards = 4 },
             new() { Id = "tower", Name = "Turm", Def = "building.watchtower", Cost = 90, Health = 250, Strength = 6, Guards = 1, Shoots = true },
@@ -464,7 +464,7 @@ public static class FactionRules
 {
     public const string TextTrade = "Handeln";
     public const string TextNoStock = "Diese Ware ist gerade ausverkauft";
-    public const string TextHostile = "Diese Fraktion handelt nicht mit Feinden";
+    public const string TextHostile = "Diese Siedlung handelt nicht mit Feinden";
     public const string TextTooFar = "Du bist zu weit von der Siedlung entfernt";
     public const string TextNoRoom = "Kein Platz im Lager";
     public const string TextNoBuild = "Hier liegt eine Siedlung – hier kannst du nicht bauen";
@@ -646,5 +646,5 @@ public static class FactionRules
     }
 
     /// <summary>"10 Holz" with the item's German name.</summary>
-    public static string Amount(string item, int count) => $"{count} {ItemDatabase.Get(item)?.Name ?? item}";
+    public static string Amount(string item, int count) => VillageRules.Amount(item, count);
 }

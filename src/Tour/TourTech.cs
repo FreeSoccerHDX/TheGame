@@ -158,7 +158,7 @@ public partial class Main
             string ageButton = "";
             if (w != null)
             {
-                w.ShowEntry(AgeVillage); // 0.31: the age card is on its own tab "Stufe 2"
+                w.ShowEntry(AgeVillage); // 0.31: the age card is on its own tab "II · Dorf"
                 await Frames(2);
                 ageButton = w.ButtonText(AgeVillage);
                 Click(w.ButtonRect(AgeVillage).GetCenter());

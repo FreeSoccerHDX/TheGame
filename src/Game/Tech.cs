@@ -588,7 +588,7 @@ public static class TechRules
     // ---------------------------------------------------------------- 0.36: worker intelligence as research
 
     /// <summary>"Nicht nötig: …" when the workers already have the tech's level (the world started there).</summary>
-    public const string TextWorkerLevelGiven = "Nicht nötig: Die Arbeiter haben diese Stufe schon";
+    public const string TextWorkerLevelGiven = "Nicht nötig: Dein Dorf hat diese Arbeiter-Stufe schon";
 
     /// <summary>The team's worker intelligence level as its tech data knows it (null = <see cref="IntelligenceRules.StartLevel"/>).</summary>
     public static int WorkerLevelOf(TechTeamData t) => Math.Clamp(t?.WorkerLevel ?? IntelligenceRules.StartLevel, 0, IntelligenceRules.MaxLevel);
@@ -746,7 +746,7 @@ public static class TechRules
         int fromStock = Math.Min(stock, c.Amount), fromHero = Math.Min(hero, c.Amount - fromStock);
         int missing = c.Amount - fromStock - fromHero;
         string from = fromHero > 0 ? $"Lager {fromStock} + Held {fromHero}" : $"Lager {fromStock}";
-        return $"{c.Amount} {VillageRules.NameOf(c.Item)} – {from}" + (missing > 0 ? $" (fehlen {missing})" : "");
+        return $"{VillageRules.Amount(c.Item, c.Amount)} – {from}" + (missing > 0 ? $" (fehlen {missing})" : "");
     }
 
     /// <summary>

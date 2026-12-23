@@ -26,7 +26,7 @@ public static class PierRules
     public const string TextNoShore = "Ein Steg beginnt am Ufer oder an einem anderen Steg";
     public const string TextOnLand = "Hier ist Land – ein Steg führt übers Wasser";
     public const string TextTooDeep = "Hier ist das Wasser zu tief für einen Steg (höchstens 5 m)";
-    public const string TextHelp = "Steg: am Ufer beginnen, Linksklick halten und eine Linie übers Wasser ziehen. R wechselt die Breite.\nHeld und Einheiten laufen darüber; Schiffe legen daran an.";
+    public static string TextHelp => KeyText.Resolve("Steg: am Ufer beginnen, Linksklick halten und eine Linie übers Wasser ziehen. {key:build_rotate} wechselt die Breite.\nHeld und Einheiten laufen darüber; Schiffe legen daran an.");
 
     public static bool IsPier(BuildingDef def) => def?.Way?.Kind == Kind;
     public static bool IsPier(string defId) => IsPier(BuildingDatabase.Get(defId));

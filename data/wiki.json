@@ -36,7 +36,7 @@
       "title": "Held",
       "category": "grundlagen",
       "aliases": ["Helden"],
-      "text": "Deine Spielfigur. Er läuft per {key:command} oder mit {key:move}, fällt Bäume, baut Felsen ab, baut mit und kämpft. Besiegt steht er nach kurzer Zeit am Dorfzentrum wieder auf.\n\nMit Erfahrung steigt er auf und bekommt Skillpunkte; Ausrüstung und Runen machen ihn stärker. {key:toggle_inventory} öffnet Inventar und Heldenteil.",
+      "text": "Dein Held läuft mit {key:command} oder {key:move}, fällt Bäume, baut Felsen ab, baut mit und kämpft. Besiegt steht er nach kurzer Zeit am Dorfzentrum wieder auf.\n\nMit Erfahrung steigt er auf und bekommt Skillpunkte; Ausrüstung und Runen machen ihn stärker. {key:toggle_inventory} öffnet Inventar und Heldenteil.",
       "see": ["wiki.runes", "wiki.leader", "wiki.mouse"],
     },
     {
@@ -44,7 +44,7 @@
       "title": "Dorflager",
       "category": "grundlagen",
       "aliases": ["Lagerplatz"],
-      "text": "Das gemeinsame Lager deines Dorfes, oben in der Rohstoffleiste. Gebäude, Ausbildung und Forschung bezahlst du daraus.\n\nDas Dorfzentrum fasst 200 je Rohstoff, jedes Lager mehr. Ist ein Rohstoff voll, hören die Arbeiter auf, ihn zu sammeln. Ware kommt nur durch Träger hinein.\n\n**Ein- und auslagern:** Im Reiter „Lager“ legt „Alles einlagern“ deine Rohstoffe ab. Mit „Proviant und Ausrüstung behalten“ bleiben Essen, Waffen und Werkzeug bei dir. Umschalt+Klick auf einen Rohstoff nimmt einen Stapel heraus. Kisten haben eigene Knöpfe: alles nehmen, Gleiches oder alles einlagern, sortieren.",
+      "text": "Das gemeinsame Lager deines Dorfes, oben in der Rohstoffleiste. Gebäude, Ausbildung und Forschung bezahlst du daraus.\n\nDas Dorfzentrum fasst 200 je Rohstoff, jedes Lager 100 mehr. Ist ein Rohstoff voll, hören die Arbeiter auf, ihn zu sammeln. Was Betriebe herstellen, bringen Träger hinein.\n\n**Ein- und auslagern:** Im Reiter „Lager“ legt „Alles einlagern“ deine Rohstoffe ab. Mit „Proviant und Ausrüstung behalten“ bleiben Essen, Waffen und Werkzeug bei dir. Umschalt+Klick auf einen Rohstoff nimmt einen Stapel heraus. Truhen haben eigene Knöpfe: alles nehmen, Gleiches oder alles einlagern, sortieren.",
       "see": ["wiki.carriers", "building.storehouse"],
     },
     {
@@ -68,7 +68,7 @@
       "title": "Hunger und Durst",
       "category": "grundlagen",
       "aliases": ["Durst", "Hunger"],
-      "text": "Eine Einstellung pro Welt (Standard aus). Ist sie an, sinken Sättigung und Wasser des Helden. Essen: Rechtsklick im Inventar. Trinken: Rechtsklick auf Wasser oder einen Brunnen. Leer sinkt das Leben.",
+      "text": "Eine Einstellung pro Welt (Standard aus). Ist sie an, sinken Sättigung und Wasser des Helden. Essen: Rechtsklick im Inventar. Trinken: {key:command} auf Wasser oder einen Brunnen. Leer sinkt das Leben.",
       "see": ["wiki.food", "building.well"],
     },
     {
@@ -99,7 +99,7 @@
       "title": "Maus: auswählen und befehlen",
       "category": "steuerung",
       "aliases": ["Rechtsklick", "Linksklick"],
-      "text": "**Links wählt aus, rechts befiehlt.**\n\n- Linksklick: Arbeiter oder Soldaten wählen (Rahmen ziehen, Umschalt fügt hinzu), Gebäude öffnen, Infos ansehen.\n- Rechtsklick: Befehl an die Auswahl, ohne Auswahl an den Helden – laufen, fällen, abbauen, bauen, angreifen, betreten.\n- Umschalt + Rechtsklick: danach – bis zu 8 weitere Ziele, eine Linie mit Fahnen zeigt sie.\n- Alt + Rechtsklick: nur der Held läuft.\n- {key:unit_stop}: Stopp, die Auswahl hört sofort auf.\n\nLiegen Soldaten und Arbeiter im Rahmen, wählt er nur die Soldaten; mit gedrücktem Strg alle (abschaltbar in den Optionen). Der Hinweis an der Maus sagt, was ein Klick tut.",
+      "text": "**Links wählt aus, rechts befiehlt.**\n\n- {key:select}: Arbeiter oder Soldaten wählen (Rahmen ziehen, Umschalt fügt hinzu), Gebäude öffnen, Infos ansehen.\n- {key:command}: Befehl an die Auswahl, ohne Auswahl an den Helden – laufen, fällen, abbauen, bauen, angreifen, betreten.\n- Umschalt+{key:command}: danach – bis zu 8 weitere Ziele, eine Linie mit Fahnen zeigt sie.\n- Alt+{key:command}: nur der Held läuft.\n- {key:unit_stop}: Stopp, die Auswahl hört sofort auf.\n\nLiegen Soldaten und Arbeiter im Rahmen, wählt er nur die Soldaten; mit gedrücktem Strg alle (abschaltbar in den Optionen). Der Hinweis an der Maus sagt, was ein Klick tut.",
       "see": ["wiki.keys", "wiki.camera"],
     },
     {
@@ -107,7 +107,7 @@
       "title": "Tasten",
       "category": "steuerung",
       "aliases": ["Tastenbelegung"],
-      "text": "Maus und Tastatur; ändern: Optionen → Maus & Tasten.\n\n- {key:move} laufen, {key:move_sprint} rennen, {key:jump} springen\n- {key:select} auswählen und öffnen, {key:command} Befehl geben\n- {key:toggle_inventory} Inventar, {key:toggle_crafting} Herstellen, {key:toggle_build} Bauen, {key:build_rotate} Gebäude drehen, {key:toggle_demolish} Abreißen\n- {key:toggle_map} Karte, {key:toggle_minimap} Minikarte, {key:toggle_waypoint_list} Wegpunkte\n- {key:cam_to_hero} Kamera zum Helden, {key:cam_free} freie Kamera\n- {key:select_idle_workers} nächster untätiger Arbeiter, {key:select_next_villager} nächster Bewohner\n- {key:attack_nearest} nächsten Gegner angreifen, {key:ability_1}/{key:ability_2} Fähigkeiten des Helden\n- {key:troop_patrol}/{key:troop_hold}/{key:troop_stance} Soldaten: Patrouille, Stellung, Haltung; Strg+Ziffer speichert eine Gruppe\n- Ziffern (fest): in Höhlen Waffen, im Baumenü Reiter und Gebäude, sonst Truppengruppen\n- {key:ping} Signal an den Clan (halten: Auswahlrad)\n- {key:toggle_diplomacy} Clans, {key:chat} Chat, {key:show_players} Spielerliste\n- {key:toggle_fullscreen} Vollbild, {key:toggle_help} diese Hilfe, {key:toggle_debug} Debug, Esc Menü",
+      "text": "Ändern: Optionen → Maus & Tasten.\n\n- {key:move} laufen, {key:move_sprint} rennen, {key:jump} springen, {key:dodge} ausweichen\n- {key:select} auswählen und öffnen, {key:command} Befehl geben\n- {key:toggle_inventory} Inventar, {key:toggle_crafting} Herstellen, {key:toggle_build} Bauen, {key:build_rotate} drehen, {key:toggle_demolish} Abreißen\n- {key:toggle_map} Karte, {key:toggle_minimap} Minikarte, {key:toggle_waypoint_list} Wegpunkte\n- {key:cam_to_hero} Kamera zum Helden, {key:cam_free} freie Kamera\n- {key:select_idle_workers} untätiger Arbeiter · {key:select_next_villager} nächster Bewohner · {key:village_alarm} Dorfalarm\n- {key:attack_nearest} nächsten Gegner angreifen, {key:ability_1}/{key:ability_2} Fähigkeiten\n- {key:troop_patrol}/{key:troop_hold}/{key:troop_stance} Soldaten: Patrouille, Stellung, Haltung; Strg+Ziffer speichert eine Gruppe\n- Ziffern (fest): in Höhlen Waffen, im Baumenü Reiter und Gebäude, sonst Truppengruppen\n- {key:ping} Signal an den Clan (halten: Auswahlrad)\n- {key:toggle_diplomacy} Clans, {key:chat} Chat, {key:show_players} Spielerliste\n- {key:toggle_fullscreen} Vollbild, {key:toggle_help} diese Hilfe, {key:toggle_debug} Debug, Esc Menü",
     },
     {
       "id": "wiki.camera",
@@ -144,7 +144,7 @@
       "title": "Wunder",
       "category": "zusammenspiel",
       "aliases": ["Wunders", "Endziel"],
-      "text": "Das große Ziel der Gnomen-Hochtechnik ist die **Weltenuhr**. Jeder Clan kann eine bauen.\n\n**Fünf Abschnitte:** Das Fundament setzt du wie jedes Gebäude. Jeden weiteren Abschnitt beginnst du im Fenster der Weltenuhr, sobald das Material im Dorflager liegt. Er braucht bis zu 1500 Stück einer Ware: Baue genug Lager und baue sie aus.\n\n**Angriffe:** Niedergekämpft verliert sie höchstens einen Abschnitt. Repariert sie, dann geht es weiter.\n\n**Vollendet:** Betriebe und Forschung laufen dauerhaft 5 % schneller, und du kannst normal weiterspielen. Die Zahlen eures Dorfes stehen im Fenster der Weltenuhr.",
+      "text": "Das große Ziel der Gnomen-Hochtechnik ist die **Weltenuhr**. Jeder Clan kann eine bauen.\n\n**Fünf Abschnitte:** Das Fundament setzt du wie jedes Gebäude. Jeden weiteren Abschnitt beginnst du im Fenster der Weltenuhr, sobald das Material im Dorflager liegt. Er braucht bis zu 1500 Stück einer Ware: Baue genug Lager und baue sie aus.\n\n**Angriffe:** Niedergekämpft verliert sie höchstens einen Abschnitt. Repariere sie, dann geht es weiter.\n\n**Vollendet:** Betriebe und Forschung laufen dauerhaft 5 % schneller, und du kannst normal weiterspielen. Die Zahlen deines Dorfes stehen im Fenster der Weltenuhr.",
       "see": ["building.wonder", "building.storehouse", "wiki.ages"],
     },
     {
@@ -160,7 +160,7 @@
       "title": "Wegpunkte",
       "category": "steuerung",
       "aliases": ["Wegpunkt"],
-      "text": "Umschalt + Klick auf der Karte oder ein gebauter Pfosten setzt einen Wegpunkt mit Name, Symbol und Farbe. Teilen mit: nur ich, Clan, Verbündete oder alle. L zeigt die Liste; „Ziel“ lässt Kompass und Minikarte dorthin zeigen.",
+      "text": "Umschalt+Klick auf der Karte oder ein gebauter Pfosten setzt einen Wegpunkt mit Name, Symbol und Farbe. Teilen mit: nur ich, Clan, Verbündete oder alle. {key:toggle_waypoint_list} zeigt die Liste; „Ziel“ lässt Kompass und Minikarte dorthin zeigen.",
     },
     // ---------------------------------------------------------------- Zusammenspiel
     {
@@ -170,7 +170,7 @@
       "aliases": ["Wald nachpflanzen"],
       "image": "forestry.png",
       "caption": "Holzfällerhütte und Förster mit sich überlappenden Bereichen",
-      "text": "Gefällte Bäume wachsen nicht von selbst nach. Darum gehören Holzfällerhütte und Förster zusammen:\n\n- Die Holzfällerhütte fällt die Bäume in ihrem Bereich (20 m).\n- Der Förster pflanzt in seinem Bereich Setzlinge, bis kein Platz mehr frei ist.\n- Lege beide Bereiche übereinander: gefällt wird, wo nachgepflanzt wird.\n\nSetzlinge fallen beim Fällen ab; Träger bringen sie aus dem Lager zum Förster. Ein Lager in der Nähe spart lange Wege.",
+      "text": "Neue Bäume wachsen nur aus Setzlingen – ein Förster pflanzt sie. Darum gehören Holzfällerhütte und Förster zusammen:\n\n- Die Holzfällerhütte fällt die Bäume in ihrem Bereich (20 m).\n- Der Förster pflanzt in seinem Bereich Setzlinge, bis kein Platz mehr frei ist.\n- Lege beide Bereiche übereinander: gefällt wird, wo nachgepflanzt wird.\n\nSetzlinge fallen beim Fällen ab; Träger bringen sie aus dem Lager zum Förster. Ein Lager in der Nähe spart lange Wege.",
       "see": ["building.woodcutter_hut", "building.forester", "wiki.carriers"],
     },
     {
@@ -204,7 +204,7 @@
       "title": "Strom",
       "category": "zusammenspiel",
       "aliases": ["Stromnetz"],
-      "text": "Ab der Gildenzeit mit Wasserrad und Strommast; Holzgenerator, Dampfmaschine und Lampe kommen in der Dampfzeit, das Kraftwerk (250 kW) in der Elektrozeit. Nachts laufen beide Kessel mit ihrem Vorrat weiter. Strommasten verbinden alles im Umkreis von 8 m von selbst, Hochspannungsmasten überbrücken 20 m.\n\nMühle und Sägewerk arbeiten mit Strom doppelt so schnell. Späte Gebäude wie die Fabrik brauchen Strom: Ohne ihn stehen sie still, ein rotes Blitzzeichen schwebt darüber.\n\nReicht der Strom nicht, werden zuerst diese Gebäude versorgt – ganz oder gar nicht, hohe Priorität zuerst. Was übrig bleibt, teilen sich Mühle, Sägewerk und Lampen. Die Übersicht steht im Dorfzentrum unter „Strom“.",
+      "text": "Ab der Gildenzeit mit Wasserrad und Strommast. In der Mechanik folgt der Holzgenerator, in der Dampfzeit kommen Dampfmaschine und Lampe, in der Elektrozeit das Kraftwerk (250 kW). Strommasten verbinden alles im Umkreis von 8 m von selbst, Hochspannungsmasten überbrücken 20 m.\n\nMühle und Sägewerk arbeiten mit Strom doppelt so schnell. Späte Gebäude wie die Fabrik brauchen Strom: Ohne ihn stehen sie still, ein rotes Blitzzeichen schwebt darüber.\n\nReicht der Strom nicht, werden zuerst diese Gebäude versorgt – ganz oder gar nicht, hohe Priorität zuerst. Was übrig bleibt, teilen sich Mühle, Sägewerk und Lampen. Die Übersicht steht im Dorfzentrum unter „Strom“.",
       "see": ["building.power_pole", "building.steam_engine", "building.power_plant", "building.water_wheel"],
     },
     // ---------------------------------------------------------------- Arbeiter
@@ -213,30 +213,30 @@
       "title": "Arbeiter",
       "category": "arbeiter",
       "aliases": ["Arbeitern", "Gnome"],
-      "text": "Arbeiter bildest du im Dorfzentrum aus (Nahrung, Wohnraum). Sie fällen, bauen ab, bauen, tragen und arbeiten in Betrieben.\n\nAusgewählte Arbeiter schickst du per Rechtsklick. Was sie ohne Befehl tun, hängt von der Arbeiter-Stufe ab. Untätige tragen ein „Zz“ und nennen den Grund.\n\nJeder Gnom hat einen Namen. Steht in einer Meldung, wer einen Platz belegt, zeigt ein Klick auf die Meldung diesen Gnom.",
+      "text": "Arbeiter bildest du im Dorfzentrum aus (Nahrung, Wohnraum). Sie fällen, bauen ab, bauen, tragen und arbeiten in Betrieben.\n\nAusgewählte Arbeiter schickst du mit {key:command} los. Was sie ohne Befehl tun, hängt von der Arbeiter-Stufe ab. Untätige tragen ein „Zz“ und nennen den Grund.\n\nJeder Gnom hat einen Namen. Steht in einer Meldung, wer einen Platz belegt, zeigt ein Klick auf die Meldung diesen Gnom.",
       "see": ["wiki.worker_levels", "wiki.jobs", "wiki.idle"],
     },
     {
       "id": "wiki.worker_levels",
       "title": "Arbeiter-Stufen",
       "category": "arbeiter",
-      "aliases": ["Arbeiter-Intelligenz", "Arbeiter-Stufe"],
-      "text": "Neue Welten beginnen auf Stufe 0. Die Stufe erforschst du im Dorfzentrum (Reiter „Arbeit“).\n\n- 0 Befehle: nur was du sagst\n- 1 Wiederholen: bleiben an ihrer Arbeit\n- 2 Dorf koordiniert: suchen sich Aufträge selbst\n- 3 Selbstständig\n- 4 Programmierbar: Wenn-dann-Regeln\n- 5 Vernetzt: Der freie Arbeiter mit dem kürzesten Weg übernimmt den Auftrag",
+      "aliases": ["Arbeiter-Stufe"],
+      "text": "Neue Welten beginnen auf Arbeiter-Stufe 0 (beim Anlegen einstellbar). Höhere erforschst du im Dorfzentrum unter „Forschung und Zeitalter“, der Reiter „Arbeit“ zeigt die jetzige.\n\n- 0 Befehle: nur was du sagst\n- 1 Wiederholen: bleiben an ihrer Arbeit\n- 2 Dorf koordiniert: suchen sich Aufträge selbst\n- 3 Selbstständig\n- 4 Programmierbar: Wenn-dann-Regeln\n- 5 Vernetzt: Der freie Arbeiter mit dem kürzesten Weg übernimmt den Auftrag",
       "see": ["wiki.jobs"],
     },
     {
       "id": "wiki.jobs",
       "title": "Arbeitsverteilung",
       "category": "arbeiter",
-      "aliases": ["Vorrang", "Priorität"],
-      "text": "Im Dorfzentrum, Reiter „Arbeit“: Vorrang für Holz, Stein, Nahrung, Bauen und Transport (Aus bis Hoch) und wie viele Arbeiter was tun. Eigene Befehle gehen immer vor. Jedes Gebäude hat zusätzlich eine eigene Priorität.",
+      "aliases": ["Priorität"],
+      "text": "Im Dorfzentrum, Reiter „Arbeit“: Priorität für Holz, Stein, Nahrung, Bauen und Transport (Aus bis Sehr hoch) und wie viele Arbeiter was tun. Eigene Befehle gehen immer vor. Jedes Gebäude hat zusätzlich eine eigene Priorität.",
       "see": ["wiki.worker_levels", "wiki.carriers"],
     },
     {
       "id": "wiki.idle",
       "title": "Untätige Arbeiter",
       "category": "arbeiter",
-      "text": "Taste {key:select_idle_workers} oder der Knopf „Untätige Arbeiter“ wählt den nächsten und schwenkt die Kamera hin. Gezählt wird nur, wer wirklich frei ist – nicht, wer schläft oder als Träger bereitsteht. Wer wartet, weil das Lager voll ist, steht daneben unter dem Lagerhaus-Symbol.\n\nDer Grund steht im Feld der Auswahl, zum Beispiel: kein Werkzeug, kein Weg dorthin, zu weit weg, Gegner in der Nähe, Stufe 0 ohne Befehl.",
+      "text": "Taste {key:select_idle_workers} oder der Knopf „Untätige Arbeiter“ wählt den nächsten und schwenkt die Kamera hin. Gezählt wird nur, wer wirklich frei ist – nicht, wer schläft oder als Träger bereitsteht. Wer wartet, weil das Lager voll ist, steht daneben unter dem Lager-Symbol.\n\nDer Grund steht im Feld der Auswahl, zum Beispiel: kein Werkzeug, kein Weg dorthin, zu weit weg, Gegner in der Nähe, Arbeiter-Stufe 0 ohne Befehl.",
     },
     {
       "id": "wiki.housing",
@@ -251,7 +251,7 @@
       "title": "Feierabend",
       "category": "arbeiter",
       "aliases": ["Nacht", "Schlafen"],
-      "text": "Von 22 bis 5 Uhr schlafen die Arbeiter: im nächsten Haus mit freiem Platz, höchstens etwa 140 m weit (bei kurzen Tagen weniger), sonst an Ort und Stelle („Feierabend – schläft hier“). Baue für entfernte Arbeitsplätze also eigene Häuser.\n\n**Weiter geht es** auch nachts an Baustellen, Brunnen und auf Wachen. Ebenso arbeitet jeder weiter, den du selbst eingesetzt hast (auswählen, Rechtsklick auf den Arbeitsplatz).\n\nFeierabend ist eine Welt-Einstellung (beim Anlegen, Standard an). Kieswege lassen Arbeiter und Held schneller gehen; sie nehmen dafür gern einen kleinen Umweg.",
+      "text": "Von 22 bis 5 Uhr schlafen die Arbeiter: im nächsten Haus mit freiem Platz, höchstens etwa 140 m weit (bei kurzen Tagen weniger), sonst an Ort und Stelle („Feierabend – schläft hier“). Baue für entfernte Arbeitsplätze also eigene Häuser.\n\n**Weiter geht es** auch nachts an Baustellen, Brunnen und auf Wachen. Ebenso arbeitet jeder weiter, den du selbst eingesetzt hast (auswählen, {key:command} auf den Arbeitsplatz).\n\nFeierabend ist eine Welt-Einstellung (beim Anlegen, Standard an). Kieswege lassen Arbeiter und Held schneller gehen; sie nehmen dafür gern einen kleinen Umweg.",
       "see": ["wiki.workers", "wiki.speed", "wiki.housing"],
     },
     {
@@ -276,7 +276,7 @@
       "title": "Gegner",
       "category": "kampf",
       "aliases": ["Wölfe", "Banditen", "Banditenlager"],
-      "text": "Wolfsrudel streifen umher, nachts mehr. Banditenlager entstehen abseits und schicken Überfälle. Die Weltoption „Gegner“ stellt Aus, Friedlich, Normal oder Stark ein.\n\nRechtsklick auf einen Gegner greift an. Besiegte lassen Beute und manchmal Runen fallen.",
+      "text": "Wolfsrudel streifen umher, nachts mehr. Banditenlager entstehen abseits und schicken Überfälle. Die Weltoption „Gegner“ stellt Aus, Friedlich, Normal oder Stark ein.\n\n{key:command} auf einen Gegner greift an, {key:attack_nearest} nimmt den nächsten. {key:dodge} macht eine Ausweichrolle. Besiegte lassen Beute und manchmal Runen fallen.",
       "see": ["wiki.raids", "wiki.defense"],
     },
     {
@@ -284,7 +284,7 @@
       "title": "Überfälle",
       "category": "kampf",
       "aliases": ["Überfall", "Raubzug", "Panzerbandit", "Räuberdrohne"],
-      "text": "Überfälle wachsen mit deinen Arbeitern, Gebäuden und deiner Verteidigung und werden eine Minute vorher angekündigt. Ab der Mechanik kommen schwer gepanzerte **Panzerbanditen** mit (Armbrüste, Kanonen und Blitze helfen), in der Gnomen-Hochtechnik auch **Räuberdrohnen**, die über Mauern fliegen und nur von Schützen und Türmen getroffen werden. Zerstörte Gebäude werden zur Ruine (Wiederaufbau zum halben Preis); das Dorfzentrum ist geschützt.",
+      "text": "Überfälle wachsen mit deinen Arbeitern, Gebäuden und deiner Verteidigung und werden gut eine Minute vorher angekündigt. Ab der Mechanik kommen schwer gepanzerte **Panzerbanditen** mit (Armbrüste, Kanonen und Blitze helfen), in der Gnomen-Hochtechnik auch **Räuberdrohnen**, die über Mauern fliegen und nur von Schützen und Türmen getroffen werden. Zerstörte Gebäude werden zur Ruine (Wiederaufbau zum halben Preis); das Dorfzentrum ist geschützt.",
       "see": ["wiki.defense", "wiki.soldiers"],
     },
     {
@@ -292,7 +292,7 @@
       "title": "Verteidigung",
       "category": "kampf",
       "aliases": ["Alarm", "Kanonenturm", "Teslaturm"],
-      "text": "Palisaden und Steinmauern hält Gegner auf, Tore lassen nur deine Leute durch. Wachtürme, Steintürme und die Burg schießen mit Bogen- oder Armbrustschützen.\n\n- **Kanonenturm** (Dampfzeit): schießt langsam, trifft sehr hart und streift alle neben dem Einschlag. Unter 4 m trifft er nicht; zwei Schützen bedienen ihn.\n- **Teslaturm** (Elektrozeit): braucht keine Besatzung, aber 30 kW Strom. Sein Blitz springt auf bis zu drei weitere Gegner über. Ohne Strom schießt er nicht.\n\nGegen beide hilft keine Rüstung.\n\n**Alarm** im Dorfzentrum schickt alle Arbeiter hinein, nochmal = Entwarnung. Arbeiter und Held reparieren beschädigte Gebäude.",
+      "text": "Palisaden und Steinmauern halten Gegner auf, Tore lassen nur deine Leute durch. Wachtürme, Steintürme und die Burg schießen mit Bogen- oder Armbrustschützen.\n\n- **Kanonenturm** (Dampfzeit): schießt langsam, trifft sehr hart und streift alle neben dem Einschlag. Unter 4 m trifft er nicht; zwei Schützen bedienen ihn.\n- **Teslaturm** (Elektrozeit): braucht keine Besatzung, aber 30 kW Strom. Sein Blitz springt auf bis zu drei weitere Gegner über. Ohne Strom schießt er nicht.\n\nGegen beide hilft keine Rüstung.\n\n**Dorfalarm** ({key:village_alarm} oder im Dorfzentrum) schickt alle Arbeiter in Sicherheit, nochmal gibt Entwarnung. Arbeiter und Held reparieren beschädigte Gebäude.",
       "see": ["building.palisade", "building.stone_wall", "building.watchtower"],
     },
     {
@@ -300,7 +300,7 @@
       "title": "Soldaten",
       "category": "kampf",
       "aliases": ["Truppen", "Militär"],
-      "text": "Kaserne, Schießstand, Stall und Burg bilden aus; jede Ausbildung kostet Waffen aus dem Dorflager und Nahrung als Unterhalt. Geforscht wird in der Kriegsakademie.\n\n- {key:command}: bewegen oder angreifen\n- {key:troop_patrol} Patrouille, {key:troop_hold} Stellung halten, {key:troop_stance} Haltung\n- Strg+1–9 Gruppe speichern, 1–9 wählen, zweimal drücken zeigt sie\n- {key:unit_stop} Stopp, Umschalt + {key:command}: danach",
+      "text": "Kaserne, Schießstand, Stall und Burg bilden aus; jede Ausbildung kostet Waffen aus dem Dorflager und Nahrung als Unterhalt. Geforscht wird in der Kriegsakademie.\n\n- {key:command}: bewegen oder angreifen\n- {key:troop_patrol} Patrouille, {key:troop_hold} Stellung halten, {key:troop_stance} Haltung\n- Strg+1–9 Gruppe speichern, 1–9 wählen, zweimal drücken zeigt sie\n- {key:unit_stop} Stopp, Umschalt+{key:command}: danach",
       "see": ["wiki.leader", "wiki.siege", "building.barracks", "building.war_academy"],
     },
     {
@@ -308,7 +308,7 @@
       "title": "Ritter und Belagerung",
       "category": "kampf",
       "aliases": ["Katapult", "Ritter", "Armbrustschütze", "Belagerung", "Kampfdrohne"],
-      "text": "- **Armbrustschütze** (Eisenzeit): schießt langsam, seine Bolzen durchschlagen Rüstung.\n- **Ritter** (Ritterzeit, aus der Burg): zäh und teuer, schwach gegen Armbrüste.\n- **Katapult** (Ritterzeit, Kaserne): wirft Steine bis 36 m, unter 9 m nicht. Rechtsklick auf ein feindliches Gebäude oder Lager. Steht eine feindliche Mauer davor, trifft der Stein zuerst die Mauer; über eigene Mauern wirft es nicht.\n- **Kampfdrohne** (Gnomen-Hochtechnik, Schießstand): fliegt über Mauern und Wasser. Klingen erreichen sie nicht, Schützen und Türme schon.\n\nSchütze Katapulte mit Speerträgern: gegen einzelne Gegner sind sie schwach, Klingen zerstören sie schnell.",
+      "text": "- **Armbrustschütze** (Eisenzeit): schießt langsam, seine Bolzen durchschlagen Rüstung.\n- **Ritter** (Ritterzeit, aus der Burg): zäh und teuer, schwach gegen Armbrüste.\n- **Katapult** (Ritterzeit, Kaserne): wirft Steine bis 36 m, unter 9 m nicht. {key:command} auf ein feindliches Gebäude oder Lager. Steht eine feindliche Mauer davor, trifft der Stein zuerst die Mauer; über eigene Mauern wirft es nicht.\n- **Kampfdrohne** (Gnomen-Hochtechnik, Schießstand): fliegt über Mauern und Wasser. Klingen erreichen sie nicht, Schützen und Türme schon.\n\nSchütze Katapulte mit Speerträgern: gegen einzelne Gegner sind sie schwach, Klingen zerstören sie schnell.",
       "see": ["wiki.soldiers", "building.castle"],
     },
     {
@@ -345,7 +345,7 @@
       "aliases": ["Heimportal", "Portal-Reise"],
       "image": "portal.png",
       "caption": "Ein Portal",
-      "text": "Ab dem Zeitalter Dorf. Linksklick wählt ein eigenes Portal in Reichweite oder bindet das Heimportal; dann hineingehen. Nach kurzem Aufladen geht die Reise los, bezahlt wird aus dem Dorflager erst bei der Abreise.\n\nAusgewählte Arbeiter und Soldaten schickst du per Rechtsklick durch. Banditen in der Nähe greifen Portale an.",
+      "text": "Ab dem Zeitalter Dorf. {key:select} wählt ein eigenes Portal in Reichweite oder bindet das Heimportal; dann hineingehen. Nach kurzem Aufladen geht die Reise los, bezahlt wird aus dem Dorflager erst bei der Abreise.\n\nAusgewählte Arbeiter und Soldaten schickst du mit {key:command} durch. Banditen in der Nähe greifen Portale an.",
       "see": ["building.portal"],
     },
     {
@@ -353,7 +353,7 @@
       "title": "Schiffe",
       "category": "hoehlen",
       "aliases": ["Schiff", "Segelboot", "Großes Segelschiff", "Handelsschiff"],
-      "text": "Der Hafen baut Segelboote (4 Leute) und große Segelschiffe (12 Leute). Rechtsklick auf ein Schiff schickt Held oder Auswahl an Bord, Rechtsklick aufs Wasser fährt. Stege zieht man wie Wege ins Wasser.",
+      "text": "Der Hafen baut Segelboote (4 Leute) und große Segelschiffe (12 Leute). {key:command} auf ein Schiff schickt Held oder Auswahl an Bord, {key:command} aufs Wasser fährt. Stege zieht man wie Wege ins Wasser.",
       "see": ["building.harbour", "building.pier"],
     },
     // ---------------------------------------------------------------- Mehrspieler
@@ -362,7 +362,7 @@
       "title": "Mehrspieler",
       "category": "mehrspieler",
       "aliases": ["Mitspieler"],
-      "text": "Im Pausemenü öffnest du deine Welt mit „Für Mitspieler öffnen“. Das Fenster zeigt die Adressen zum Weitergeben, dazu Passwort, Plätze und wer beitreten darf. Einer fremden Welt trittst du über „Mehrspieler“ im Hauptmenü bei; offene Welten im selben Netz erscheinen dort von selbst.\n\nDas Dorf gehört dem Host. Gäste helfen mit, abreißen, forschen und Vorräte ausgeben dürfen nur Mitglieder. Tab zeigt die Spielerliste, Enter den Chat.",
+      "text": "Im Pausemenü öffnest du deine Welt mit „Für Mitspieler öffnen“. Das Fenster zeigt die Adressen zum Weitergeben, dazu Passwort, Plätze und wer beitreten darf. Einer fremden Welt trittst du über „Mehrspieler“ im Hauptmenü bei; offene Welten im selben Netz erscheinen dort von selbst.\n\nDas Dorf gehört dem Host. Gäste helfen mit, abreißen, forschen und Vorräte ausgeben dürfen nur Mitglieder. {key:show_players} zeigt die Spielerliste, {key:chat} den Chat.",
       "see": ["wiki.clans", "wiki.chat"],
     },
     {
@@ -378,7 +378,7 @@
       "title": "Chat und Befehle",
       "category": "mehrspieler",
       "aliases": ["Chat"],
-      "text": "Enter öffnet den Chat. Der Knopf „Alle“ oder Tab in der leeren Zeile wechselt zum Clan-Chat, „/w Name Text“ flüstert einem Spieler. Befehle beginnen mit „/“, zum Beispiel /hilfe, /wegpunkt; dort vervollständigt Tab. Admins haben weitere Befehle (/kick, /save, /backup).",
+      "text": "{key:chat} öffnet den Chat. Der Knopf „Alle“ oder Tab in der leeren Zeile wechselt zum Clan-Chat, „/w Name Text“ flüstert einem Spieler. Befehle beginnen mit „/“, zum Beispiel /hilfe, /wegpunkt; dort vervollständigt Tab. Admins haben weitere Befehle (/kick, /save, /backup).",
     },
     // ---------------------------------------------------------------- generated entries: extra words and links
     { "id": "building.forester", "aliases": ["Förstern", "Försters"], "see": ["wiki.forestry"] },

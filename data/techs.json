@@ -248,7 +248,7 @@
     {
       "id": "tech.weapon_craft",
       "name": "Waffenhandwerk",
-      "description": "Schmiedekunst für den Helden: schaltet die Waffenwerkbank frei (Bau-Tab Spieler). Dort entstehen Schwert, Speer, Bogen und Pfeile.",
+      "description": "Schmiedekunst für den Helden: schaltet die Waffenwerkbank frei (Baumenü, Reiter „Spieler“). Dort entstehen Schwert, Speer, Bogen und Pfeile.",
       "area": "combat",
       "age": "age.village",
       "building": "building.war_academy",
@@ -880,7 +880,7 @@
     {
       "id": "tech.wonder",
       "name": "Weltenuhr",
-      "description": "Die klügsten Gnome zeichnen den Bauplan eures Wunders. Schaltet die Weltenuhr frei, das größte Bauwerk eures Clans.",
+      "description": "Die klügsten Gnome zeichnen den Bauplan deines Wunders. Schaltet die Weltenuhr frei, das größte Bauwerk deines Clans.",
       "area": "automation",
       "age": "age.gnometech",
       "building": "building.laboratory",
@@ -1041,7 +1041,7 @@
     {
       "id": "tech.workers_choice",
       "name": "Arbeiter: Dorf koordiniert",
-      "description": "Untätige Arbeiter holen sich selbst Arbeit nach deinem Vorrang (Dorfzentrum, Reiter „Arbeit“); Träger laufen, wenn ein Ausgang voll oder Material verbraucht ist. Gilt für alle Arbeiter des Dorfes.",
+      "description": "Untätige Arbeiter holen sich selbst Arbeit nach deiner Priorität (Dorfzentrum, Reiter „Arbeit“); Träger laufen, wenn ein Ausgang voll oder Material verbraucht ist. Gilt für alle Arbeiter des Dorfes.",
       "area": "automation",
       "age": "age.settlement",
       "icon": "item.stone_pickaxe",
@@ -1070,7 +1070,7 @@
     {
       "id": "tech.workers_coordination",
       "name": "Arbeiter: Programmierbar",
-      "description": "Arbeiter befolgen deine Wenn-dann-Regeln (Dorfzentrum, Reiter „Arbeit“): Vorrang, Mindest- und Höchstzahl, Trupps, Pausen und Alarm. Gilt für alle Arbeiter des Dorfes.",
+      "description": "Arbeiter befolgen deine Wenn-dann-Regeln (Dorfzentrum, Reiter „Arbeit“): Priorität, Mindest- und Höchstzahl, Trupps, Pausen und Alarm. Gilt für alle Arbeiter des Dorfes.",
       "area": "automation",
       "age": "age.iron",
       "icon": "deco_flagpole.png",

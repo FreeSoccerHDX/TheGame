@@ -86,7 +86,7 @@ public static class ToolMakingRules
 
     /// <summary>"2 Holz, 3 Stein".</summary>
     public static string CostText(ItemDef def) =>
-        !Makeable(def) ? "" : string.Join(", ", def.WorkerCost.Where(c => c != null && c.Amount > 0).Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}"));
+        !Makeable(def) ? "" : string.Join(", ", def.WorkerCost.Where(c => c != null && c.Amount > 0).Select(c => $"{ItemDatabase.Amount(c.Item, c.Amount)}"));
 
     /// <summary>Tooltip line: "Arbeiter fertigen: 2 Holz, 3 Stein (beim Werkzeugmacher)", or "" if workers do not make it.</summary>
     public static string TooltipText(ItemDef def)

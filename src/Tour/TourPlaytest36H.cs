@@ -199,7 +199,7 @@ public partial class Main
             await Wait(0.5);
             string fx = string.Join(", ", entry?.Effects ?? new List<string>());
             var harvestItems = EventDatabase.Get("event.good_harvest")?.Effects.FirstOrDefault()?.Items ?? new List<string>();
-            bool named = entry != null && harvestItems.Any(i => fx.Contains(ItemDatabase.NameOf(i))) && !fx.Contains("Nahrung") && entry.Text.Contains(fx.TrimStart('+').Split(' ')[0]);
+            bool named = entry != null && harvestItems.Any(i => fx.Contains(ItemDatabase.NameFor(i, 2))) && !fx.Contains("Nahrung") && entry.Text.Contains(fx.TrimStart('+').Split(' ')[0]);
             bool soft = EventSounds.Skip(sounds0).Any(x => x.Id == entry?.Id && !x.Important);
             var scoutEntry = _authority.FireEvent("event.bandit_lone_scout", 0, team);
             await Wait(0.5);

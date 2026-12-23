@@ -394,7 +394,7 @@ public partial class EventPanel : Control, INeedsMouse
             _decision.Visible = e.Choices is { Count: > 0 } && !e.Open;
             if (_decision.Visible)
             {
-                string who = e.ChosenBy == 0 ? "Zeit abgelaufen" : e.ChosenBy == (_actions?.LocalNetId ?? -1) ? "von dir" : "vom Team";
+                string who = e.ChosenBy == 0 ? "Zeit abgelaufen" : e.ChosenBy == (_actions?.LocalNetId ?? -1) ? "von dir" : "vom Clan";
                 string chosen = e.Chosen >= 0 && e.Chosen < e.Choices.Count ? e.Choices[e.Chosen] : "";
                 _decision.Text = $"Entschieden ({who}): {chosen}\n{e.Result}";
             }
@@ -417,7 +417,7 @@ public partial class EventPanel : Control, INeedsMouse
         {
             int pick = def == null ? -1 : EventRules.DefaultChoice(def);
             string fallback = pick >= 0 && e.Choices != null && pick < e.Choices.Count ? e.Choices[pick] : "";
-            _deadline.Text = $"Das Team entscheidet – die erste Antwort zählt. Noch {Left(e, now)}, sonst „{fallback}“.";
+            _deadline.Text = $"Dein Clan entscheidet – die erste Antwort zählt. Noch {Left(e, now)}, sonst „{fallback}“.";
             _deadline.Visible = true;
         }
         else _deadline.Visible = false;

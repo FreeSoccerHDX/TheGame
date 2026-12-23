@@ -220,7 +220,7 @@ public static class TransportRules
 
     /// <summary>0.43: "Träger 6/8, ausgelastet 75 % · automatisch" for the village window (carriers now / quota, share of them at work).</summary>
     public static string PortersText(int porters, int busy, int quota, bool automatic) =>
-        $"Träger {porters}/{quota}" + (porters > 0 ? $", ausgelastet {Load(porters, busy)} %" : "") + (automatic ? " · automatisch nach Vorrang" : " · fest eingestellt");
+        $"Träger {porters}/{quota}" + (porters > 0 ? $", ausgelastet {Load(porters, busy)} %" : "") + (automatic ? " · automatisch nach Priorität" : " · fest eingestellt");
 
     /// <summary>Share of the carriers at work in percent (0..100).</summary>
     public static int Load(int porters, int busy) => porters <= 0 ? 0 : (int)Math.Round(100.0 * Math.Clamp(busy, 0, porters) / porters);

@@ -244,7 +244,7 @@ public partial class Main
         void OnEvent(GameEvent e)
         {
             warned |= e is RaidWarningEvent;
-            taken |= e is NoticeEvent n && n.Text.Contains("gehört jetzt euch");
+            taken |= e is NoticeEvent n && n.Text.Contains("gehört jetzt deinem Clan");
         }
         _session.Actions.EventReceived += OnEvent;
         try

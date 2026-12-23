@@ -71,7 +71,7 @@ public partial class UnitPanel : Control
     public Rect2 WorkerDropRect => InventoryVisible && IsVisibleInTree() ? _panel.GetGlobalTransformWithCanvas() * new Rect2(Vector2.Zero, _panel.Size) : new Rect2();
 
     /// <summary>0.15: the controls of a selection, also in the hero mode (right click orders the selection, Alt+right click lets the hero walk); one hint per " · ".</summary>
-    public static string HintText => KeyText.Resolve("{key:command}: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Umschalt+{key:command}: danach · Alt+{key:command}: Held läuft · {key:unit_stop}: Stopp · Doppelklick: alle dieser Art · Esc oder Klick ins Leere: abwählen");
+    public static string HintText => KeyText.Resolve("{key:command}: Befehl (Baum, Stein, Baustelle, Beutel, Boden) · Umschalt+{key:command}: danach · Alt+{key:command}: Held läuft · {key:unit_stop}: Stopp · Doppelklick: alle dieser Art · Esc oder Klick ins Leere: abwählen");
 
     /// <summary>Its place over the hint bar or above the open build menu.</summary>
     public BottomSlide Slide { get; } = new();
@@ -343,14 +343,14 @@ public partial class UnitPanel : Control
         for (int i = 0; i < _carrySlots.Length; i++)
         {
             int n = load == null ? 0 : UnitRules.CarryInSlot(i, unit.CarryCount, carryCapacity);
-            _carrySlots[i].Set(n > 0 ? load : null, 1, 0, n > 0 ? $"{n} {ItemDatabase.NameOf(load)}" : "", // the sum stands once, in the title
-                tip: load == null ? $"Trägt nichts, bis zu {carryCapacity} passen hinein" : $"Trägt {unit.CarryCount} von {carryCapacity} {ItemDatabase.NameOf(load)}");
+            _carrySlots[i].Set(n > 0 ? load : null, 1, 0, n > 0 ? ItemDatabase.Amount(load, n) : "", // the sum stands once, in the title
+                tip: load == null ? $"Trägt nichts, bis zu {carryCapacity} passen hinein" : $"Trägt {unit.CarryCount}/{ItemDatabase.Amount(load, carryCapacity)}");
         }
-        string carried = load == null ? $"nichts (0/{carryCapacity})" : $"{unit.CarryCount}/{carryCapacity} {ItemDatabase.NameOf(load)}";
+        string carried = load == null ? $"nichts (0/{carryCapacity})" : $"{unit.CarryCount}/{ItemDatabase.Amount(load, carryCapacity)}";
         _carryLabel.Text = $"Trägt {unit.CarryCount}/{carryCapacity}";
         _inventoryText = "Werkzeug: " + string.Join(", ", parts) + " | Trägt: " + carried;
         Food.Set(unit, CanGiveFood?.Invoke(unit) == true); // 0.15
-        _inventoryText += $" | Essen: {(unit.FoodCount > 0 ? $"{unit.FoodCount} {ItemDatabase.NameOf(unit.FoodItem)}" : "leer")}, {WorkerFoodRules.HungerText(unit)}";
+        _inventoryText += $" | Essen: {(unit.FoodCount > 0 ? $"{ItemDatabase.Amount(unit.FoodItem, unit.FoodCount)}" : "leer")}, {WorkerFoodRules.HungerText(unit)}";
     }
 
     /// <summary>Number of free workers of the own team and, apart from them (0.49), of those <paramref name="waiting"/> at a full store.</summary>
@@ -364,7 +364,7 @@ public partial class UnitPanel : Control
         IdleCount = count;
         _waiting.Visible = waiting > 0;
         _waiting.Text = waiting.ToString();
-        _waiting.TooltipText = DisplayTexts.WaitingText(waiting) + "\nEin Lagerhaus oder verbrauchte Vorräte bringen sie wieder an die Arbeit.\nKlick: den nächsten auswählen";
+        _waiting.TooltipText = DisplayTexts.WaitingText(waiting) + "\nEin weiteres Lager oder verbrauchte Vorräte bringen sie wieder an die Arbeit.\nKlick: den nächsten auswählen";
         WaitingCount = waiting;
     }
 

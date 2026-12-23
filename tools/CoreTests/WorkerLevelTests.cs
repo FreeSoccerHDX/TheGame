@@ -106,11 +106,11 @@ public static class WorkerLevelTests
         Assert.Equal("Befehle|Wiederholen|Dorf koordiniert|Selbstständig|Programmierbar", string.Join("|", Enumerable.Range(0, 5).Select(IntelligenceRules.Name)), "names");
         for (int l = 0; l <= IntelligenceRules.MaxLevel; l++)
             Assert.True(IntelligenceRules.Description(l).Count(c => c == '.') == 1 && IntelligenceRules.Description(l).Length < 150, $"one plain sentence for level {l}");
-        Assert.Equal("Arbeiter-Intelligenz Stufe 2 – Dorf koordiniert", IntelligenceRules.Summary(new WorkerRulesData { Level = 2 }), "summary 2");
+        Assert.Equal("Arbeiter-Stufe 2 – Dorf koordiniert", IntelligenceRules.Summary(new WorkerRulesData { Level = 2 }), "summary 2");
         string tip = IntelligenceRules.Tooltip(new WorkerRulesData { Level = 0 });
-        Assert.True(tip.Contains("Nächste Stufe: Stufe 1 – Wiederholen") && tip.Contains("„Arbeiter: Wiederholen“"), "tooltip: " + tip);
-        Assert.Equal("Intelligenz Stufe 0 – Befehle (gehalten: Befehle)", IntelligenceRules.UnitText(3, IntelligenceRules.MindOf(0)), "unit text");
-        Assert.Equal("Intelligenz Stufe 3 – Selbstständig", IntelligenceRules.UnitText(3, 0), "unit text, not held");
+        Assert.True(tip.Contains("Danach: Stufe 1 – Wiederholen") && tip.Contains("„Arbeiter: Wiederholen“"), "tooltip: " + tip);
+        Assert.Equal("Arbeiter-Stufe 0 – Befehle (gehalten: Befehle)", IntelligenceRules.UnitText(3, IntelligenceRules.MindOf(0)), "unit text");
+        Assert.Equal("Arbeiter-Stufe 3 – Selbstständig", IntelligenceRules.UnitText(3, 0), "unit text, not held");
         // The first step is within reach: its cost is in the start stock or gathered by hand, its age is the first one.
         var first = TechRules.WorkerTech(1);
         Assert.True(first.Age == TechDatabase.Ages[0].Id && first.Cost.All(c => c.Item is "item.wood" or "item.stone" or VillageRules.Food && c.Amount <= 40), "Wiederholen is cheap and open from the start");

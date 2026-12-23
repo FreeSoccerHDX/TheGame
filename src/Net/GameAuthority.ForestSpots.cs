@@ -102,7 +102,7 @@ public sealed partial class GameAuthority
     {
         int stock = StoredCount(b, ForestryRules.SaplingBroadleaf) + StoredCount(b, ForestryRules.SaplingConifer);
         if (DesertArea(b)) return $"{BiomeRules.TextNoTrees} · {stock} auf Lager";
-        return $"{GrowingSaplings(b)} Setzlinge wachsen · {stock} auf Lager · {ForestryRules.YieldText(b)}";
+        return Plural.Text(GrowingSaplings(b), "{0} Setzling wächst · {1} auf Lager · {2}", "{0} Setzlinge wachsen · {1} auf Lager · {2}", stock, ForestryRules.YieldText(b));
     }
 
     // ---------------------------------------------------------------- yield

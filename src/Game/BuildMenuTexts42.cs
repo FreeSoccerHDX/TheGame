@@ -78,7 +78,7 @@ public static class BuildMenuTexts
         ["building.blast_furnace"] = "Eisen zu Stahl.",
         ["building.factory"] = "Fertigt in Serie.",
         ["building.portal"] = "Reisen zwischen deinen Portalen.",
-        ["building.wonder"] = "Das Wunder eures Clans, in fünf Abschnitten.",
+        ["building.wonder"] = "Das Wunder deines Clans, in fünf Abschnitten.",
         ["building.harbour"] = "Baut Schiffe.",
         ["building.pier"] = "Steg ins Wasser, Schiffe legen an.",
     };

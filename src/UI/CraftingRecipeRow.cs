@@ -61,7 +61,7 @@ public partial class CraftingRecipeRow : Button
     static string InputsText(RecipeDef recipe)
     {
         var parts = new List<string>();
-        foreach (var i in recipe.Inputs) parts.Add($"{i.Count} {ItemDatabase.NameOf(i.Item)}");
+        foreach (var i in recipe.Inputs) parts.Add($"{ItemDatabase.Amount(i.Item, i.Count)}");
         return string.Join(" · ", parts);
     }
 

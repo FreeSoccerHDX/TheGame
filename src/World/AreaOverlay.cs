@@ -311,7 +311,7 @@ public partial class AreaOverlay : Node3D
         if (!_panel.Visible) return;
         var def = BuildingDatabase.Get(b.Def);
         _title.Text = $"Arbeitsbereich festlegen · {def?.Name ?? b.Def}";
-        _info.Text = "Klicke auf den Boden: dort liegt die Mitte · WASD oder Mausrand: Kamera schieben · Rechtsklick oder Esc: abbrechen";
+        _info.Text = KeyText.Resolve("Klicke auf den Boden: dort liegt die Mitte · {key:move} oder Mausrand: Kamera schieben · {key:command} oder Esc: abbrechen");
         _move.Text = "Abbrechen";
     }
 
@@ -327,7 +327,7 @@ public partial class AreaOverlay : Node3D
             double r = ForestryRules.AreaRadius(b) + 1; // 0.38
             int growing = session.Changes.Find((id, s) => ForestryRules.IsSapling(s) && Math.Sqrt((s.Plant.X - cx) * (s.Plant.X - cx) + (s.Plant.Z - cz) * (s.Plant.Z - cz)) <= r).Count;
             int stock = Net.GameAuthority.StoredCount(b, ForestryRules.SaplingBroadleaf) + Net.GameAuthority.StoredCount(b, ForestryRules.SaplingConifer);
-            text += $" · {growing} Setzlinge wachsen · {stock} auf Lager";
+            text += Plural.Text(growing, " · {0} Setzling wächst · {1} auf Lager", " · {0} Setzlinge wachsen · {1} auf Lager", stock);
         }
         return text;
     }

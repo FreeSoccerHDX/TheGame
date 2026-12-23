@@ -95,7 +95,7 @@ public sealed record WorkRecipe(string Input, int InputCount, string Output, int
         Math.Min(stored(Input) / Math.Max(1, InputCount), Input2 == null ? int.MaxValue : stored(Input2) / Math.Max(1, Input2Count));
 
     /// <summary>"8 Getreide → 1 Brot · 5 s".</summary>
-    public string Text => $"{InputCount} {ItemDatabase.NameOf(Input)}{(Input2 == null ? "" : $" + {Input2Count} {ItemDatabase.NameOf(Input2)}")} → {OutputCount} {ItemDatabase.NameOf(Output)} · {Seconds:0.#} s";
+    public string Text => $"{ItemDatabase.Amount(Input, InputCount)}{(Input2 == null ? "" : $" + {ItemDatabase.Amount(Input2, Input2Count)}")} → {ItemDatabase.Amount(Output, OutputCount)} · {Seconds:0.#} s";
 
     /// <summary>Share (0..1) of the current batch from the building's progress seconds.</summary>
     public double Share(double progress) => Seconds > 0 ? Math.Clamp(progress / Seconds, 0, 1) : 0;

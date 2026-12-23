@@ -206,11 +206,11 @@ public static class TownRules
     public const string GuardSpear = "guard_spear", GuardBow = "guard_bow";
 
     public const string TextAnnexButton = "Übernehmen";
-    public const string TextAnnexTooltip = "Die Siedlung wird Teil eures Dorfes: Gebäude, Vorräte und Bewohner gehören euch.\nZerstörte Häuser übernehmt ihr als Ruinen. Es gibt dann keinen Tribut und keinen Handel mehr.";
-    public const string TextAnnexNotBeaten = "Übernehmen könnt ihr nur eine Siedlung, die euch unterworfen ist";
+    public const string TextAnnexTooltip = "Die Siedlung wird Teil deines Dorfes: Gebäude, Vorräte und Bewohner gehören dir.\nZerstörte Häuser übernimmst du als Ruinen. Es gibt dann keinen Tribut und keinen Handel mehr.";
+    public const string TextAnnexNotBeaten = "Übernehmen kannst du nur eine Siedlung, die dir unterworfen ist";
 
     public static string TextAnnexed(string name, int buildings, int people) =>
-        $"{name} gehört jetzt euch: {buildings} Gebäude" + (people == 0 ? "" : people == 1 ? ", 1 neuer Arbeiter" : $", {people} neue Arbeiter");
+        $"{name} gehört jetzt deinem Clan: {buildings} Gebäude" + (people == 0 ? "" : people == 1 ? ", 1 neuer Arbeiter" : $", {people} neue Arbeiter");
     public static string TextAnnexedOthers(string name, string team) => $"{team} hat {name} übernommen";
     public static string TextGuards(string name) => $"Die Wache von {name} rückt aus";
     public static string TextLoot(string name, string goods) => $"Lager von {name} aufgebrochen: {goods}";

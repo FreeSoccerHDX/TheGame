@@ -68,8 +68,8 @@ public partial class PowerOverviewTab : ScrollContainer
         var nets = PowerOverview.Of(team, session?.Buildings?.All);
         int stopped = nets.Sum(n => n.Stopped.Count);
         _sum.Text = nets.Count == 0 ? "Noch kein Stromnetz"
-            : $"{nets.Count} {(nets.Count == 1 ? "Stromnetz" : "Stromnetze")} · Erzeugung {nets.Sum(n => n.Supply):0} kW · Verbrauch {nets.Sum(n => n.Demand):0} kW"
-              + (stopped > 0 ? $" · {stopped} {(stopped == 1 ? "Gebäude steht" : "Gebäude stehen")} still" : "");
+            : $"{Plural.Text(nets.Count, "{0} Stromnetz", "{0} Stromnetze")} · Erzeugung {nets.Sum(n => n.Supply):0} kW · Verbrauch {nets.Sum(n => n.Demand):0} kW"
+              + (stopped > 0 ? Plural.Text(stopped, " · {0} Gebäude steht still", " · {0} Gebäude stehen still") : "");
         _sum.AddThemeColorOverride("font_color", stopped > 0 ? UiTheme.Danger : UiTheme.Text);
         while (_list.Count < Math.Min(nets.Count, MaxRows)) _list.Add(NewRow());
         for (int i = 0; i < _list.Count; i++)

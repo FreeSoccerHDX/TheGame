@@ -202,7 +202,7 @@ public static class WikiFacts
         : text;
 
     static string Costs(IEnumerable<BuildCost> cost) =>
-        cost == null ? "" : string.Join(", ", cost.Where(c => c != null && c.Amount > 0).Select(c => $"{c.Amount} {Name(c.Item)}"));
+        cost == null ? "" : string.Join(", ", cost.Where(c => c != null && c.Amount > 0).Select(c => $"{VillageRules.Amount(c.Item, c.Amount)}"));
 
     public static string Building(BuildingDef b, string hand)
     {
@@ -233,9 +233,9 @@ public static class WikiFacts
         foreach (var r in made)
         {
             string where = string.IsNullOrEmpty(r.Station) ? "von Hand" : BuildingDatabase.Get(r.Station)?.Name ?? r.Station;
-            string ins = string.Join(", ", r.Inputs.Select(i => $"{i.Count} {Name(i.Item)}"));
+            string ins = string.Join(", ", r.Inputs.Select(i => $"{VillageRules.Amount(i.Item, i.Count)}"));
             int n = r.Outputs.First(o => o.Item == it.Id).Count;
-            facts.Add($"**Herstellung:** {(ins.Length > 0 ? ins + " → " : "")}{n} {it.Name} ({where})");
+            facts.Add($"**Herstellung:** {(ins.Length > 0 ? ins + " → " : "")}{ItemDatabase.Amount(it.Id, n)} ({where})");
         }
         if (it.WorkerCost is { Count: > 0 } && !string.IsNullOrEmpty(it.WorkerStation))
             facts.Add($"**Im Dorf:** {BuildingDatabase.Get(it.WorkerStation)?.Name ?? it.WorkerStation} aus {Costs(it.WorkerCost)}");

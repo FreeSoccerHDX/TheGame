@@ -165,7 +165,7 @@ public static class MilitaryRules
     public const string TextNoRoom = "Kein Wohnraum mehr – baue ein Haus";
     public const string TextHungry = "Die Truppen hungern – im Lager fehlt Nahrung für den Unterhalt";
     public const string TextFed = "Die Truppen sind wieder versorgt";
-    public const string TextNotYourTroops = "Diese Truppen gehören einer anderen Fraktion";
+    public const string TextNotYourTroops = "Diese Truppen gehören einem anderen Clan";
     public const string TextRallySet = "Sammelpunkt gesetzt";
     public const string TextPvpOff = "Diese Einheit ist kein Gegner";
     public const string TextNoSiegeTarget = "Belagerungsgeräte greifen nur Gebäude von Gegnern an (Krieg und PvP)";
@@ -204,7 +204,7 @@ public static class MilitaryRules
     public static int KillXp(Unit fallen) => fallen == null ? 0 : fallen.Kind == WarbandRules.BanditRam ? 3 : CombatRules.IsBanditKind(fallen.Kind) ? 2 : IsSoldier(fallen) ? 3 : 1;
 
     /// <summary>
-    /// 0.33: "Benötigt: Forschung Speerträger (Kaserne)" while the team has not researched the kind's tech, else null.
+    /// 0.33: "Benötigt: Forschung Speerträger (Kriegsakademie)" while the team has not researched the kind's tech, else null.
     /// The Krieger needs nothing. 0.44: "Benötigt: Zeitalter …" while the team is below the kind's age (troops.json "age").
     /// </summary>
     public static string TroopLock(TroopDef def, TechTeamData t)
@@ -213,7 +213,7 @@ public static class MilitaryRules
             return $"Benötigt: Zeitalter {age.Name}";
         if (def?.Tech == null || TechDatabase.Get(def.Tech) == null || t?.Has(def.Tech) == true) return null;
         var tech = TechDatabase.Get(def.Tech);
-        return $"Benötigt: Forschung {tech.Name} ({BuildingDatabase.Get(TechRules.BuildingOf(tech.Id))?.Name ?? "Kaserne"})";
+        return $"Benötigt: Forschung {tech.Name} ({BuildingDatabase.Get(TechRules.BuildingOf(tech.Id))?.Name ?? "Kriegsakademie"})";
     }
 
     /// <summary>0.33: true for a unit of a mounted kind (Reiter).</summary>
@@ -380,7 +380,7 @@ public static class MilitaryRules
     });
 
     public static string HoldTip => KeyText.Resolve("Stellung halten (Taste {key:troop_hold})\nDer Soldat verlässt seinen Platz nicht mehr:\nEr kämpft nur mit dem, was er von dort erreicht\n(Bogenschützen schießen so weit wie immer).\nNochmal {key:troop_hold} oder ein Klick hebt es auf.");
-    public static string PatrolTip => KeyText.Resolve("Patrouille (Taste {key:troop_patrol})\nDanach mit {key:select} die Wegpunkte setzen,\n{key:command} oder Enter beendet die Eingabe.\nDie Soldaten laufen die Punkte im Kreis ab\nund kämpfen nach ihrer Haltung. Esc bricht ab.");
+    public static string PatrolTip => KeyText.Resolve("Patrouille (Taste {key:troop_patrol})\nDanach mit {key:select} die Wegpunkte setzen,\n{key:command} oder Eingabe beendet die Eingabe.\nDie Soldaten laufen die Punkte im Kreis ab\nund kämpfen nach ihrer Haltung. Esc bricht ab.");
 
     /// <summary>0.34: may this unit garrison a tower (Bogenschützen, 0.45 Armbrustschützen – workers have no bow)?</summary>
     public static bool CanGarrison(Unit u) => u != null && Get(u.Kind) is { Ranged: true, Siege: false, Mounted: false, Flying: false };

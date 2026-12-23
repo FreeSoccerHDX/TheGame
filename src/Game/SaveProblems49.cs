@@ -34,7 +34,7 @@ public static class SaveProblems
 
     static readonly Dictionary<string, string> Parts = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["chunks"] = "Bäume und Felsen", ["item_piles.json"] = "Haufen", ["buildings.json"] = "Gebäude", ["units.json"] = "Arbeiter und Einheiten",
+        ["chunks"] = "Bäume und Felsen", ["item_piles.json"] = "Beutel am Boden", ["buildings.json"] = "Gebäude", ["units.json"] = "Arbeiter und Einheiten",
         ["entities.json"] = "Objekte", ["ruins.json"] = "Ruinen", ["stats.json"] = "Statistik", ["village.json"] = "Dorf", ["tech.json"] = "Forschung",
         ["terrain.json"] = "Geländeänderungen", ["caves.json"] = "Höhlen", ["factions.json"] = "Lager und Siedlungen", ["heroes.json"] = "Helden",
         ["worldevents.json"] = "Ereignisse", ["teams.json"] = "Clans", ["waypoints.json"] = "Wegpunkte", ["clearmarks.json"] = "Rodungsmarken",

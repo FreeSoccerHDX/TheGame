@@ -85,7 +85,7 @@ public static class MinimapRules
     /// <summary>German tooltip of the minimap.</summary>
     public static string Tooltip(string toggleKey, string mapKey) =>
         $"Minikarte\nKlick: große Karte ({mapKey}) an dieser Stelle öffnen\nMausrad oder + / −: zoomen\nKnopf mit dem Drehpfeil: Karte mit der Kamera drehen oder nach Norden ausrichten\n{toggleKey}: Minikarte ein- und ausblenden\n"
-        + "Dunkelgrüne Punkte: Bäume · graue Punkte: Felsen\nGebäude in Teamfarbe: eigene weiß umrandet, Verbündete grün, Feinde rot\nNPC-Siedlungen in der Farbe ihres Volkes"; // 0.33 (N2): legend
+        + "Dunkelgrüne Punkte: Bäume · graue Punkte: Felsen\nGebäude in Clanfarbe: eigene weiß umrandet, Verbündete grün, Feinde rot\nSiedlungen in der Farbe ihres Volkes"; // 0.33 (N2): legend
 }
 
 /// <summary>How a building is shown on the minimap (fill = team colour; the outline tells whose it is).</summary>
@@ -235,7 +235,7 @@ public static class WaypointListRules
     /// <summary>Colour index of a neutral pennant (a post whose waypoint the viewer may not see: private or not shared).</summary>
     public const int NeutralFlag = -1;
 
-    public const string TextEmpty = "Du kennst noch keine Wegpunkte.\nBaue einen „Wegpunkt“ (Baumenü „Wege“) oder setze einen mit Umschalt + Klick auf der Karte (M).";
+    public static string TextEmpty => KeyText.Resolve("Du kennst noch keine Wegpunkte.\nBaue einen „Wegpunkt“ (Baumenü „Wege“) oder setze einen mit Umschalt+Klick auf der Karte ({key:toggle_map}).");
 
     /// <summary>
     /// The rows of the list: every waypoint of the player's view (= what the server shares with it), nearest first,

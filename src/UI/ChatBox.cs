@@ -189,7 +189,7 @@ public partial class ChatBox : Control
         switch (e)
         {
             case ChatEvent c:
-                Add(c.Name, c.Text, c.Kind, c.FromNetId, c.Parts);
+                Add(c.Name, c.Kind is ChatKind.Player or ChatKind.Clan or ChatKind.Whisper ? c.Text : KeyText.Resolve(c.Text), c.Kind, c.FromNetId, c.Parts);
                 break;
             case AdminStateEvent a:
                 _admins.Clear();

@@ -199,7 +199,7 @@ public partial class OptionsMenu
         "Alle Lautstärken gehen auf den Standard zurück.",
         "Alle Einstellungen dieser Seite gehen auf den Standard zurück, auch Vollbild und UI-Größe.",
         "Alle Einstellungen dieser Seite gehen auf den Standard zurück. Spielername und Port bleiben.",
-        "Deine ganze Tastenbelegung, die Mausempfindlichkeit und die Sprint-Art gehen auf den Standard zurück.",
+        "Deine ganze Tastenbelegung, die Mausempfindlichkeit und die Art zu rennen gehen auf den Standard zurück.",
     };
 
     void AskDefaults49()

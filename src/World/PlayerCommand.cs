@@ -241,7 +241,7 @@ public partial class PlayerCharacter
     }
 
     const string TextInspect = "Infos";
-    static string TextShiftRepair => $"Umschalt + {BindingLabel("command")}: Reparieren";
+    static string TextShiftRepair => $"Umschalt+{BindingLabel("command")}: Reparieren";
 
     void DescribeNode(ResourceNode node)
     {
@@ -282,7 +282,7 @@ public partial class PlayerCharacter
 
     static string PileTitle(ItemPile pile, int max)
     {
-        var parts = pile.Items.Where(e => e != null && !string.IsNullOrEmpty(e.Item) && e.Count > 0).Select(e => $"{e.Count} × {ItemDatabase.NameOf(e.Item)}").ToList();
+        var parts = pile.Items.Where(e => e != null && !string.IsNullOrEmpty(e.Item) && e.Count > 0).Select(e => $"{ItemDatabase.Amount(e.Item, e.Count)}").ToList();
         return parts.Count == 0 ? "Gegenstände" : string.Join(", ", parts.Take(max)) + (parts.Count > max ? " …" : "");
     }
 
