@@ -1757,6 +1757,8 @@ if ($ready) {
         $againJoined = Wait-Line 'ben_again' '^\[mp\] joined as' 300
         Wait-Exit 'ben_again' 150 | Out-Null
         $replaced = Get-Line 'server' "^\[server\] 'Ben' #\d+ is replaced by a new connection"
+        # 0.49: a dead connection ends after 12 s (NetTimeouts); a game that starts slower than that finds the place free already.
+        if (-not $replaced) { $replaced = Get-Line 'server' "^\[server\] 'Ben' #\d+ left \(lost\)" }
         Add-Result $G 'rejoin after a crash replaces the stale connection' ([bool]$crashJoined -and [bool]$replaced -and [bool]$againJoined) "$replaced | $againJoined"
     }
     if ($aJoined) { Wait-Exit 'anna' 1700 | Out-Null } # 0.32: more steps (generator, stock tabs, regrowth); 0.33: more again (server --quit-after 1800)
