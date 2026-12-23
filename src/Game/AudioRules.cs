@@ -106,7 +106,7 @@ public static class AudioRules
         if (b.Def == DrillRules.Drill) return b.Drilling ? LoopKind.Drill : null;
         LoopKind? kind = b.Def switch
         {
-            FoodRules.Mill or CraftRules45.Weaving => LoopKind.Mill,
+            FoodRules.Mill or CraftRules45.Weaving or GreenhouseRules.Id => LoopKind.Mill,
             SawmillRules.Sawmill => LoopKind.Sawmill,
             Net.PowerRules.SteamEngine or Net.PowerRules.PowerPlant or IndustryRules46.Factory => LoopKind.Steam,
             SmeltRules.Smelter or SmeltRules.Kiln or CraftRules45.Brickworks or IndustryRules46.BlastFurnace => LoopKind.Fire,

@@ -157,7 +157,7 @@ public sealed partial class GameAuthority
             return;
         }
         EndFieldCare(u, j);
-        if (harvest && Room(b, FoodRules.Grain) < FoodRules.GrainPerHarvest)
+        if (harvest && Room(b, FoodRules.Grain) < FoodRules.RoomForHarvest(FieldYieldFactor(b)))
         {
             SetWaitReason(u, WaitReasons.OutputFull);
             Rest(u, j, f);
@@ -176,7 +176,7 @@ public sealed partial class GameAuthority
         if (sow) s.Sown = Math.Max(now, 1e-3);
         else
         {
-            int put = InsertInto(b, FoodRules.Grain, FoodRules.GrainPerHarvest);
+            int put = InsertInto(b, FoodRules.Grain, FoodRules.HarvestYield(FieldYieldFactor(b)));
             if (put > 0) FoodProduced?.Invoke(b, FoodRules.Grain, put);
             s.Sown = 0;
         }
@@ -230,7 +230,7 @@ public sealed partial class GameAuthority
                 }
                 else
                 {
-                    var (max, regen) = FoodRules.StockOf(b.Def);
+                    var (max, regen) = TripStockOf(b);
                     load = FoodRules.TakeStock(s, max, regen, now, b.Def == FoodRules.Fisher ? FoodRules.FishPerTrip : FoodRules.VenisonPerTrip);
                 }
                 MarkBuildingDirty(b);
@@ -292,7 +292,7 @@ public sealed partial class GameAuthority
             }
             case FoodRules.Hunter:
             {
-                var (max, regen) = FoodRules.StockOf(b.Def);
+                var (max, regen) = TripStockOf(b);
                 if (FoodRules.StockLeft(s, max, regen, now) < 1) return false;
                 var rng = new Random(unchecked((int)(u.Id * 7919 + (long)(now * 10))));
                 var (acx, acz) = ForestryRules.AreaCentre(b); // 0.13: movable hunting grounds

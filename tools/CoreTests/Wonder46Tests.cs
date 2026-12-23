@@ -116,7 +116,7 @@ public static class Wonder46Tests
             seconds += WonderRules.Seconds(Def, i);
         }
         Assert.True(seconds > 9000, "hours of work for one");
-        Assert.True(WonderRules.BonusText(Def).Contains("5"), WonderRules.BonusText(Def));
+        Assert.True(WonderRules.BonusText(Def).Contains("25"), WonderRules.BonusText(Def));
         Assert.True(TechDatabase.Get("tech.wonder").Unlocks.Contains(WonderRules.Wonder), "unlocked by its research");
     }
 
@@ -144,7 +144,7 @@ public static class Wonder46Tests
         Assert.True(done[^1].Item2 && done.Count(d => d.Item2) == 1, "finished once");
         Assert.True(WonderRules.Complete(b) && WonderRules.Works(b), "complete");
         Assert.False(w.A.StartUpgrade(Me, b.Id), "nothing more to build");
-        Assert.Near(5, w.A.Modifier(Team, "production.speed"), 1e-9, "bonus of the clan");
+        Assert.Near(25, w.A.Modifier(Team, "production.speed"), 1e-9, "bonus of the clan");
         Assert.Near(0, w.A.Modifier(Enemy, "production.speed"), 1e-9, "not of the others");
         var r = b.Wonder.Record;
         Assert.True(r.Goods == 1234 && r.Buildings == 1 && r.Day >= 1, "record");
@@ -187,7 +187,7 @@ public static class Wonder46Tests
         var b = Wonder(w, tier: 3);
         Raise(w, b);
         Run(w, 1.5);
-        Assert.Near(5, w.A.Modifier(Team, "research.speed"), 1e-9, "bonus");
+        Assert.Near(25, w.A.Modifier(Team, "research.speed"), 1e-9, "bonus");
         w.A.HurtBuilding(b, 1e6f, 0);
         Assert.True(w.A.Buildings.Get(b.Id) == b, "it stands");
         Assert.Equal(4, WonderRules.Done(b), "lost the last section");

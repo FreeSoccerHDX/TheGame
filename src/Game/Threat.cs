@@ -220,14 +220,15 @@ public static partial class ThreatRules
 
     /// <summary>
     /// The raid on a colony: spends at most its budget (and at most <paramref name="sourcePoints"/>, the strength of a
-    /// faction) on attackers; at least one scout. Null = this mode has no raids.
+    /// faction) on attackers; at least one scout. Null = this mode has no raids. <paramref name="factor"/> (0.49): bigger
+    /// than the caps allow, for the raids of the wonder.
     /// </summary>
-    public static RaidPlan Plan(ColonyFacts c, EnemyMode mode, double sourcePoints = double.MaxValue, RaidRules r = null)
+    public static RaidPlan Plan(ColonyFacts c, EnemyMode mode, double sourcePoints = double.MaxValue, RaidRules r = null, double factor = 1)
     {
         if (!CombatRules.Aggressive(mode)) return null;
         r ??= Rules;
-        double left = Math.Min(Budget(c, mode, r), sourcePoints);
-        int maxUnits = MaxUnits(c, mode, r); // 0.46: ages.json; 0.49: more for large colonies (Threat49.cs)
+        double left = Math.Min(Budget(c, mode, r) * factor, sourcePoints);
+        int maxUnits = MaxUnits(c, mode, r, factor); // 0.46: ages.json; 0.49: more for large colonies (Threat49.cs)
         var p = new RaidPlan();
         double bandit = r.CostOf(CombatRules.Bandit), warrior = r.CostOf(WarbandRules.BanditWarrior), archer = r.CostOf(WarbandRules.BanditArcher), ram = r.CostOf(WarbandRules.BanditRam);
         if (left < bandit)

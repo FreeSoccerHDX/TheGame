@@ -124,7 +124,7 @@ public partial class AgeProgressBanner : PanelContainer
         else if (!running)
         {
             Remaining = null;
-            var first = t.Queue.Find(j => j.BuildingId == job.BuildingId);
+            var first = t.Queue.Find(j => TechRules.SameLane(j, job));
             _info.Text = $"Wartet auf {TechRules.NameOf(first?.Id)}{place}";
         }
         else if (_clock.Remaining(total, _now) is { } left)

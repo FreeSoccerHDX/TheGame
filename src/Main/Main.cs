@@ -1578,6 +1578,7 @@ public partial class Main : Node
             if (role is "wpa" or "wpb" && InGame) await MpWaypoints(role, dir); // 0.32 map waypoints (TourWaypoints.cs)
             if (role is "mka" or "mkb" && InGame) await MpMarks39(role, dir); // 0.39 demolish tool: marks of the clan, walk to a far building (TourDemolish39.cs)
             if (role is "pga" or "pgb" or "cga" or "cgb" && InGame) await MpPings42(role, dir); // 0.42 signals of the clan, through a cave gate by standing (MpPings42.cs)
+            if (role is "k49a" or "k49b" && InGame) await MpBalance49(role, dir); // 0.49 advance beside research, raid and reward of the wonder (MpBalance49.cs)
             if (role is "j9a" or "j9b" && InGame) await MpCaves49(role, dir); // 0.49 each clan finds its own caves (MpCaves49.cs)
             if (role is "k9a" or "k9b" && InGame) await MpCombat49(role, dir); // 0.49 dodge roll, raid banner, fair defeat (MpCombat49.cs)
             if (role is "c4a" or "c4b" && InGame) await MpCombat43(role, dir); // 0.43 combat: clan notices, towers at war, no raid offline (MpCombat43.cs)
@@ -1625,6 +1626,7 @@ public partial class Main : Node
                 if (role is "pga" or "pgb" or "cga" or "cgb" && _pings42Done && (role is "pgb" or "cgb" || dir.Players.Count < 2 || up > 300)) break; // 0.42: the host waits for its guest
                 if (role is "j9a" or "j9b" && _caves49Done) break; // 0.49
                 if (role is "k9a" or "k9b" && _combat49Done) break; // 0.49
+                if (role is "k49a" or "k49b" && _balance49Done) break; // 0.49
                 if (role is "c4a" or "c4b" && _combat43Done) break; // 0.43 (MpCombat43.cs)
                 if (role is "h4a" or "h4b" && _heroAttack44Done) break; // 0.44 (MpHeroAttack44.cs)
                 if (role is "l5a" or "l5b" && _leader45Done) break; // 0.45 (TourLeader45.cs)
@@ -1976,6 +1978,7 @@ public partial class Main : Node
         ("windows36", TourWindows36), // 0.36 inventory+hero window on E, items to workers, "," villagers, "Rausholen", work area in the window (TourWindows36.cs)
         ("combat36", TourCombat36), // 0.36 arrows hurt on arrival, walls block archers, safe respawn, spear thrust and reach, rams out of walls (TourCombat36.cs)
         ("display36", TourDisplay36), // 0.36 display feedback: tables in colour, real research totals, progress bars, missing material, Nahrung pro Stück, idle counter, key bar with F2, health rate, sapling pull bar (TourDisplay36.cs)
+        ("balance49", TourBalance49), // 0.49 advance beside research, greenhouse, raid and reward of the wonder (TourBalance49.cs)
         ("start49", TourStart49), // 0.49 task list and "Zeig mir", job board lock, key lines, pause help and look, menu village, new world form, loading screen (TourStart49.cs)
         ("onboard44", TourOnboard44), // 0.44 task list ticks and folds, build menu tip once, key bar by situation and off after 30 sim minutes (TourOnboard44.cs)
         ("economy36", TourEconomy36), // 0.36 building priority, switched-off saplings, store levels, reserved upgrade materials, handling time, craft ingredients (TourEconomy36.cs)

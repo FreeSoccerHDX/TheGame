@@ -289,6 +289,7 @@ public partial class TroopWindow : Control, INeedsMouse
                 count.SetEnabled(problem == null);
             }
             int n = count?.Value ?? 1;
+            if (_weapons.TryGetValue(k.Id, out var w) && IsInstanceValid(w.Label)) w.Label.Text = WeaponText(k, w.Need); // 0.49
             if (_costs.TryGetValue(k.Id, out var line) && IsInstanceValid(line)) CostLine(line, k.Cost, n, purse);
             btn.Text = n > 1 ? $"{n} ausbilden" : "Ausbilden";
             btn.Disabled = problem != null;
@@ -325,6 +326,7 @@ public partial class TroopWindow : Control, INeedsMouse
         _train.Clear();
         _locks.Clear();
         _costs.Clear();
+        _weapons.Clear();
         _counts.Clear();
         foreach (var k in kinds)
         {
@@ -349,7 +351,8 @@ public partial class TroopWindow : Control, INeedsMouse
             _costs[k.Id] = costs;
             if (string.Join(" und ", k.Cost.Where(c => GearRules.IsVillageWeapon(c.Item)).Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}")) is { Length: > 0 } weapons) // 0.34: troops need a weapon from the stockpile
             {
-                var wl = CraftingStyle.Text($"Braucht {weapons} aus dem Dorflager oder deinem Inventar – die Waffenschmiede fertigt Waffen", 12, UiTheme.TextDim);
+                var wl = CraftingStyle.Text("", 12, UiTheme.TextDim);
+                _weapons[k.Id] = (wl, weapons);
                 wl.Name = "WeaponNeed";
                 wl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 text.AddChild(wl);
@@ -377,6 +380,21 @@ public partial class TroopWindow : Control, INeedsMouse
             _train[k.Id] = one;
         }
     }
+
+    /// <summary>0.49: the line below the cost of a troop kind and "1 Schwert und 1 Plattenrüstung".</summary>
+    readonly Dictionary<string, (Label Label, string Need)> _weapons = new();
+
+    /// <summary>0.49: where the weapons come from in the clan's age: "… Hergestellt: Waffenwerkbank oder Waffenschmiede" / "Waffenschmiede (Arbeiter) – braucht Zeitalter Handwerk".</summary>
+    string WeaponText(TroopDef k, string need)
+    {
+        var tech = _session?.Tech?.Of(Team);
+        var items = k.Cost.Where(c => GearRules.IsVillageWeapon(c.Item)).Select(c => c.Item).ToList();
+        string item = items.Find(i => CraftSources.Of(i, tech).TrueForAll(s => s.Lock != null)) ?? items[0]; // the one nobody can make yet
+        return $"Braucht {need} aus dem Dorflager oder deinem Inventar. Hergestellt: {CraftSources.Short(item, tech)}";
+    }
+
+    /// <summary>The line about the weapons of a troop kind (tests).</summary>
+    internal string WeaponNeedText(string kind) => _weapons.TryGetValue(kind, out var w) && IsInstanceValid(w.Label) ? w.Label.Text : "";
 
     /// <summary>0.49: symbol and "have / need" of every material side by side, for the chosen number.</summary>
     static void CostLine(HFlowContainer line, IEnumerable<BuildCost> cost, int n, PaySource purse)

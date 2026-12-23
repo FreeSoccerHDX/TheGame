@@ -144,6 +144,7 @@ public static class Program
         RuinTests.Register(Add); // destroyed buildings
         RaidTests.Register(Add); // threat budget and raids
         Combat43Tests.Register(Add); // 0.43 combat fixes
+        Balance49Tests.Register(Add); // 0.49 economy and balance
         Combat49Tests.Register(Add); // 0.49 raids, targets, dodge roll, fair defeat
         Caves49Tests.Register(Add); // 0.49 finding caves, themes, uses for gold and crystals, late gear
         Troops44Tests.Register(Add); // 0.44 (agent B): troops from data/troops.json, attack order on foreign heroes

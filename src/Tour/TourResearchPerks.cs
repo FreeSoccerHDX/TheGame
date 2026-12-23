@@ -63,7 +63,7 @@ public partial class Main
             var lore = TechDatabase.Get(ResearchPerks.WeatherLore);
             var mind = TechDatabase.Get(ResearchPerks.MindControl);
             bool dataOk = lore != null && mind != null && TechRules.BuildingOf(lore.Id) == "building.laboratory" && lore.Age == BuildingDatabase.Get("building.laboratory").Age
-                          && TechRules.BuildingOf(mind.Id) == VillageRules.TownCenter && TechDatabase.AgeIndex(mind.Age) == TechDatabase.Ages.Count - 1;
+                          && TechRules.BuildingOf(mind.Id) == VillageRules.TownCenter && mind.Age == "age.steam" /* 0.49, the last age before */;
             GD.Print($"[auto] perks: data lore={lore?.Name}@{TechRules.BuildingOf(ResearchPerks.WeatherLore)}/{lore?.Age} mind={mind?.Name}@{TechRules.BuildingOf(ResearchPerks.MindControl)}/{mind?.Age} ok={dataOk}");
             research.OpenFor("building.laboratory");
             research.ShowAge(TechDatabase.AgeIndex(lore.Age));

@@ -34,6 +34,7 @@ public sealed partial class GameAuthority
         if (_wonderTimer > 0) return;
         _wonderTimer = 1;
         ListWonders();
+        PlanWonderRaids(); // 0.49 (GameAuthority.Wonder49.cs)
     }
 
     void ListWonders()

@@ -282,9 +282,9 @@ public static class TechTests
         Assert.Equal("Der Aufstieg läuft bereits", w.Sink.LastNotice, "one advance at a time");
         string finished = null;
         w.A.ResearchFinished += (team, id) => finished = id;
-        Assert.Near(300, TechDatabase.GetAge("age.village").Seconds, 1e-6, "0.15: an age advance is a big step (5 min)");
-        Run(w, 290);
-        Assert.Equal(null, T(w).Age, "still advancing after 290 s");
+        Assert.Near(150, TechDatabase.GetAge("age.village").Seconds, 1e-6, "0.49: the first age advance takes 2:30 (5 min before)");
+        Run(w, 140);
+        Assert.Equal(null, T(w).Age, "still advancing after 140 s");
         Run(w, 11);
         Assert.Equal("age.village", T(w).Age, "Dorf reached");
         Assert.Equal("age.village", finished, "event");

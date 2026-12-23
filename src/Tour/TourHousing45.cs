@@ -94,7 +94,7 @@ public partial class Main
             await Look(sh, "housing45_stonehouse", 14f);
 
             // 2) The upgrade on the same house: locked in the first age, then level 2 and 3 with a new look.
-            foreach (var item in new[] { "item.wood", "item.planks", "item.stone" }) _authority.VillageDeposit(team, item, 100);
+            foreach (var item in new[] { "item.wood", "item.planks", "item.stone", "item.cloth" }) _authority.VillageDeposit(team, item, 100);
             foreach (var item in VillageRules.FoodItems().Take(3)) _authority.VillageDeposit(team, item, 5);
             Age("age.settlement");
             _world.TeleportPlayer(house.GetFootprint().CenterX, house.GetFootprint().Z0 - 1.4);
@@ -231,7 +231,7 @@ public partial class Main
                 a.SetJobPriorities(team, JobRules.OffPriorities);
                 a.Tech.Team(team).Age = "age.craft";
                 a.Tech.Raise(team);
-                foreach (var item in new[] { "item.wood", "item.planks", "item.stone" }) a.VillageDeposit(team, item, 100);
+                foreach (var item in new[] { "item.wood", "item.planks", "item.stone", "item.cloth" }) a.VillageDeposit(team, item, 100);
                 foreach (var item in VillageRules.FoodItems().Take(2)) a.VillageDeposit(team, item, 5);
                 var tc = Of(VillageRules.TownCenter) ?? SpawnNow45(VillageRules.TownCenter, hx + 8, hz, null);
                 var f = tc.GetFootprint();

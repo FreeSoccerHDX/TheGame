@@ -9,15 +9,15 @@ using Gnomeworks.UI;
 
 namespace Gnomeworks;
 
-// 0.32 (agent B, playtest feedback): the Holzgenerator – 10 kW, fuel lit at once (no take-out exploit), burn bar and
-// time left in its window, "Aktiviert / Deaktiviert", upgrades (15 kW). Single-player tour step "generator" and the
+// 0.32 (agent B, playtest feedback): the Holzgenerator – 16 kW (0.49, 10 before), fuel lit at once (no take-out exploit), burn bar and
+// time left in its window, "Aktiviert / Deaktiviert", upgrades (24 kW). Single-player tour step "generator" and the
 // multiplayer step (group "generator").
 public partial class Main
 {
     /// <summary>
     /// Tour step "generator": places a generator, a pole and a lamp on free ground, puts 3 logs in (one is lit at
     /// once), takes the stored ones out again (the lamp stays lit), opens the window (burn bar runs down, screenshots
-    /// at 1600×900 and 1280×720), switches it off and on with the button, upgrades it to level 2 (15 kW) and removes
+    /// at 1600×900 and 1280×720), switches it off and on with the button, upgrades it to level 2 (24 kW) and removes
     /// everything again. Prints "[auto] generator: … ok=…".
     /// </summary>
     async Task TourGenerator(string dir)
@@ -120,7 +120,7 @@ public partial class Main
             await Wait(2.0);
             double v1 = section?.BurnValue ?? -1;
             string text = section?.BurnText ?? "";
-            bool bar = shown && v0 > 0 && v1 < v0 && text.Contains("Brennt: Holz") && text.Contains("Vorrat im Fach") && text.Contains("10 kW");
+            bool bar = shown && v0 > 0 && v1 < v0 && text.Contains("Brennt: Holz") && text.Contains("Vorrat im Fach") && text.Contains("16 kW");
             await Shot(dir, "generator_window");
             window.Size = new Vector2I(1280, 720);
             await Wait(0.5);
@@ -149,7 +149,7 @@ public partial class Main
             bool on = !gen.Off && gen.Power > 0.99f && _authority.PowerSatisfaction(lamp) > 0.99f;
             GD.Print(Inv($"[auto] generator: off={off} kept={kept} '{button}' '{offText.Replace('\n', '|')}' on again={on} ok={off && kept && on && button.Contains(GeneratorRules.TextOff)}"));
 
-            // 5) Upgrade to level 2: 15 kW.
+            // 5) Upgrade to level 2: 24 kW.
             int team = VillageRules.TeamOf(gen);
             var cost = UpgradeRules.Cost(genDef, 2);
             foreach (var c in cost) _authority.Village.Add(team, c.Item, c.Amount);
@@ -159,7 +159,7 @@ public partial class Main
             await Wait(1.0);
             float supply = _authority.PowerNetwork(lamp).Supply;
             string up = _hud.Storage.Upgrade.DetailText;
-            bool upgraded = started && UpgradeRules.Level(gen) == 2 && Math.Abs(supply - 15f) < 0.01f && (section?.BurnText ?? "").Contains("15 kW");
+            bool upgraded = started && UpgradeRules.Level(gen) == 2 && Math.Abs(supply - 24f) < 0.01f && (section?.BurnText ?? "").Contains("24 kW");
             GD.Print(Inv($"[auto] generator: upgraded level {UpgradeRules.Level(gen)} supply {supply:0} kW '{up.Replace('\n', '|')}' ok={upgraded}"));
             if (!started) foreach (var c in cost) _authority.Village.Take(team, c.Item, c.Amount);
         }

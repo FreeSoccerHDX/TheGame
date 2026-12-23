@@ -52,7 +52,7 @@ public sealed class HeroSkin : IEquatable<HeroSkin>
     public static readonly IReadOnlyList<SkinSpec> Specs = new[]
     {
         Style(SkinSlot.Hat, "Kopfbedeckung", "Zipfelmütze", "Keine", "Zauberhut", "Wikingerhelm", "Krone", "Zylinder", "Kochmütze", "Piratenhut",
-            "Propellermütze", "Narrenkappe", "Fliegenpilz", "Weihnachtsmütze", "Kürbis", "Antennen", "Einhorn", "Drachenhörner"),
+            "Propellermütze", "Narrenkappe", "Fliegenpilz", "Weihnachtsmütze", "Kürbis", "Antennen", "Einhorn", "Drachenhörner", "Uhrwerkkrone"),
         Style(SkinSlot.Hair, "Haare", "Normal", "Keine", "Lockenkugel", "Irokese"),
         Style(SkinSlot.Beard, "Bart", "Rauschebart", "Keiner", "Zwei Zöpfe", "Ziegenbart"),
         Style(SkinSlot.Moustache, "Schnurrbart", "Normal", "Keiner", "Gezwirbelt"),
@@ -126,6 +126,13 @@ public sealed class HeroSkin : IEquatable<HeroSkin>
     /// <summary>A code as it may be stored and passed on to others (null = default look).</summary>
     public static string Clean(string code) => Parse(code).Code;
 
+    /// <summary>0.49: the hat of the wonder's costume; the editor offers it once a wonder was finished (GameSettings.WonderFinished).</summary>
+    public const int WonderHat = 16;
+    public const string WonderCostume = "Weltenuhr";
+    /// <summary>A part only players with a finished wonder can choose. Others see it on them like everything else.</summary>
+    public static bool Reward(SkinSlot slot, int value) => slot == SkinSlot.Hat && value == WonderHat;
+    public bool HasReward => Reward(SkinSlot.Hat, this[SkinSlot.Hat]);
+
     /// <summary>A random funny look: every style and colour may come up, sizes stay moderate most of the time.</summary>
     public static HeroSkin Random(Random rng)
     {
@@ -135,7 +142,7 @@ public sealed class HeroSkin : IEquatable<HeroSkin>
             var s = Specs[i];
             v[i] = s.Kind switch
             {
-                SkinKind.Style => s.Slot is SkinSlot.Glasses or SkinSlot.Back or SkinSlot.Tail or SkinSlot.Shoulder && rng.Next(2) == 0 ? 0 : rng.Next(s.Max + 1),
+                SkinKind.Style => s.Slot is SkinSlot.Glasses or SkinSlot.Back or SkinSlot.Tail or SkinSlot.Shoulder && rng.Next(2) == 0 ? 0 : rng.Next(s.Slot == SkinSlot.Hat ? WonderHat : s.Max + 1), // not the reward
                 SkinKind.Color => rng.Next(s.Max + 1),
                 _ => rng.Next(3) == 0 ? rng.Next(s.Min, s.Max + 1) : (s.Default * 2 + rng.Next(s.Min, s.Max + 1)) / 3,
             };
@@ -219,5 +226,7 @@ public sealed class HeroSkin : IEquatable<HeroSkin>
         ("Zyklop", Of(S(SkinSlot.Hat, "Propellermütze"), S(SkinSlot.Hair, "Keine"), S(SkinSlot.Beard, "Keiner"), S(SkinSlot.Moustache, "Keiner"), S(SkinSlot.Eyes, "Zyklop"), S(SkinSlot.Ears, "Elefant"),
             S(SkinSlot.Mouth, "Zunge raus"), S(SkinSlot.Back, "Schildkrötenpanzer"), K(SkinSlot.SkinColor, "7CC8F2"), K(SkinSlot.HatColor, "D0342C"), K(SkinSlot.CoatColor, "F07A22"), K(SkinSlot.PantsColor, "1E2F63"),
             K(SkinSlot.ExtraColor, "2F6B3A"), (SkinSlot.HeadSize, 130), (SkinSlot.HandSize, 170), (SkinSlot.MouthWidth, 160), (SkinSlot.NoseSize, 70))),
+        (WonderCostume, Of(S(SkinSlot.Hat, "Uhrwerkkrone"), S(SkinSlot.Back, "Umhang"), S(SkinSlot.Glasses, "Monokel"), S(SkinSlot.Moustache, "Gezwirbelt"), K(SkinSlot.HatColor, "F7C52B"), K(SkinSlot.CoatColor, "D9A441"),
+            K(SkinSlot.PantsColor, "7A4B28"), K(SkinSlot.FeetColor, "D9A441"), K(SkinSlot.BeardColor, "FFFFFF"), K(SkinSlot.ExtraColor, "F7C52B"), (SkinSlot.MoustacheSize, 140), (SkinSlot.HandSize, 115))), // 0.49
     };
 }

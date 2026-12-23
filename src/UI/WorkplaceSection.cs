@@ -375,7 +375,7 @@ public partial class WorkplaceSection : PanelContainer
         }
         if (def.Id == FoodRules.Mill) return "Wartet auf den Müller";
         if (def.Id == SawmillRules.Sawmill) return "Wartet auf einen Säger";
-        string text = FoodRules.StatusText(b, now);
+        string text = def.Id == FoodRules.Hunter ? HuntingRules.StatusText(b, _session?.Buildings?.All, now) : FoodRules.StatusText(b, now); // 0.49: game shared between huts
         return string.IsNullOrEmpty(text) ? HeroWorkRules.ActivityText(def.Id) : text;
     }
 
@@ -459,6 +459,7 @@ public partial class WorkplaceSection : PanelContainer
         CraftRules45.Brickworks => "Steinziegel sind Baustoff für steinerne Häuser.", // 0.45
         CraftRules45.Weaving => "Wolle geben die Schafe der Weide.",
         IndustryRules46.Mechanics => "Zahnräder stecken in allen Maschinen ab der Dampfzeit.", // 0.46
+        GreenhouseRules.Id => GreenhouseRules.TextDetail, // 0.49
         IndustryRules46.BlastFurnace => "Kohle liefert eine Mine an einem Kohlevorkommen.",
         ToolMakingRules.Toolmaker => ToolMakingRules.TextDetail + "\n" + string.Join("\n", WeaponRules.RecipeLines(def.Id)), // 0.39
         _ when DrillRules.IsDrill(def) => "Mehr Forschung macht ihn schneller, ab der Dampfzeit auch Strom.", // 0.46

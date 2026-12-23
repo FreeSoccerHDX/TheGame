@@ -74,7 +74,7 @@ public static class ResearchPerkTests
         Assert.True(mind != null, "Gedankenlenkung exists");
         Assert.Equal("Gedankenlenkung", mind.Name, "name");
         Assert.Equal(VillageRules.TownCenter, TechRules.BuildingOf(mind.Id), "researched in the Dorfzentrum");
-        Assert.Equal(TechDatabase.Ages.Count - 1, TechDatabase.AgeIndex(mind.Age), "highest age");
+        Assert.Equal("age.steam", mind.Age, "0.49: in the Dampfzeit (last age before)");
         Assert.True(TechRules.EffectLines(lore).Any(l => l.Contains("vorhersage")), "card line of Wetterkunde");
         Assert.True(TechRules.EffectLines(mind).Any(l => l.Contains("ohne Reichweite")), "card line of Gedankenlenkung");
         Assert.False(TechRules.EffectLines(TechDatabase.Get("tech.baskets")).Any(l => l.Contains("Reichweite")), "other techs keep their lines");

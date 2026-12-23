@@ -93,7 +93,7 @@ public static class PortalTests
     {
         LoadData();
         var def = BuildingDatabase.Get(PortalRules.Portal);
-        Assert.True(def != null && def.SizeX == 6 && def.SizeZ == 3 && def.Category == "Dorf" && def.Age == "age.village", "portal data");
+        Assert.True(def != null && def.SizeX == 6 && def.SizeZ == 3 && def.Category == "Dorf" && def.Age == "age.craft" /* 0.49 */, "portal data");
         Assert.True(DefenseRules.Destructible(def) && DefenseRules.MinHealth(def) == 0f, "a portal can be destroyed");
         Assert.Equal(BuildingUse.Portal, BuildingUseRules.UseOf(def), "a click opens the portal window");
         var fee = PortalRules.Fee(0);

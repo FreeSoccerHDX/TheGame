@@ -104,7 +104,7 @@ public static class HerdTests
             Assert.True(HeroWorkRules.CanWork(def), $"{id}: the hero can work there");
         }
         var pasture = BuildingDatabase.Get(HerdRules.Pasture);
-        Assert.True(pasture.SizeX == 8 && pasture.SizeZ == 8 && pasture.StepHeight > 0 && pasture.Age == "age.village", "pasture 8×8, walkable, age Dorf");
+        Assert.True(pasture.SizeX == 8 && pasture.SizeZ == 8 && pasture.StepHeight > 0 && pasture.Age == "age.craft", "pasture 8×8, walkable, 0.49: age Handwerk");
         Assert.True(BuildingDatabase.Get(HerdRules.Coop).Age == null, "coop in the first age");
         Assert.True(VillageRules.IsFood(HerdRules.Egg) && VillageRules.IsFood(HerdRules.Meat) && StockCategories.Of(HerdRules.Egg) == StockCategories.Food, "eggs and meat are Nahrung");
         Assert.True(VillageRules.KeyOf(HerdRules.Wool).Key == HerdRules.Wool && VillageRules.CanDeposit(HerdRules.Wool), "wool is a resource");

@@ -30,6 +30,7 @@
 //                production.speed (+% mill, saw, furnace), tool.durability (+% tool life),
 //                tower.range (+%), tower.damage (+%), wall.health (+% effective hit points of walls,
 //                gates and towers), hero.damage (+% the hero's weapon damage)
+//                field.yield (0.49: +% grain of a harvest)
 //   unlocks      building or recipe ids that stay locked until this tech is researched
 //   workerLevel  0.36: worker intelligence level 1..5 the tech gives the team (the former hero skills "Führung");
 //                fixed order: a tech needs the level below it, levels the world starts with count as done
@@ -200,6 +201,23 @@
       "seconds": 40,
       "effects": [ { "modifier": "worker.gatherSpeed.rock", "value": 25 } ],
     },
+    // 0.49: field.yield = percent more grain of a harvest (FoodRules.HarvestYield)
+    {
+      "id": "tech.crop_rotation",
+      "name": "Dreifelderwirtschaft",
+      "description": "Ein Drittel ruht, zwei Drittel tragen: Der Boden bleibt fett und jede Ernte bringt mehr Getreide.",
+      "area": "agriculture",
+      "age": "age.village",
+      "building": "building.school",
+      "icon": "item.grain",
+      "cost": [
+        { "item": "village.food", "amount": 100 },
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 40 },
+      ],
+      "seconds": 45,
+      "effects": [ { "modifier": "field.yield", "value": 50 } ],
+    },
     // ---- Kriegsakademie (0.37; was Kaserne)
     {
       "id": "tech.longbows",
@@ -299,10 +317,10 @@
       "name": "Befiederte Pfeile",
       "description": "Gerade Schäfte mit Federn: die Bogenschützen schießen weiter.",
       "area": "combat",
-      "age": "age.village",
+      "age": "age.craft",
       "building": "building.war_academy",
       "icon": "item.arrows",
-      "cost": [ { "item": "item.wood", "amount": 80 }, { "item": "item.stone", "amount": 30 } ],
+      "cost": [ { "item": "item.wood", "amount": 20 }, { "item": "item.planks", "amount": 25 }, { "item": "item.stone", "amount": 40 } ],
       "seconds": 40,
       "effects": [ { "modifier": "troop.range", "value": 15 } ],
     },
@@ -752,7 +770,7 @@
       ],
       "seconds": 100,
       "effects": [
-        { "modifier": "drill.speed", "value": 30 },
+        { "modifier": "drill.speed", "value": 10 },
       ],
     },
     {
@@ -777,7 +795,7 @@
     {
       "id": "tech.steam_drill",
       "name": "Dampfbohrer",
-      "description": "Ein Kolben schlägt, das Gestänge dreht: Bohrtürme arbeiten deutlich schneller.",
+      "description": "Ein Kolben schlägt, das Gestänge dreht: Bohrtürme arbeiten noch etwas schneller.",
       "area": "automation",
       "age": "age.steam",
       "building": "building.laboratory",
@@ -791,7 +809,7 @@
       ],
       "seconds": 120,
       "effects": [
-        { "modifier": "drill.speed", "value": 40 },
+        { "modifier": "drill.speed", "value": 10 },
       ],
     },
     {
@@ -811,7 +829,7 @@
       ],
       "seconds": 140,
       "effects": [
-        { "modifier": "drill.speed", "value": 50 },
+        { "modifier": "drill.speed", "value": 15 },
         { "modifier": "drill.gold", "value": 1 },
       ],
     },
@@ -875,6 +893,25 @@
       ],
       "seconds": 180,
       "unlocks": [ "building.power_plant" ],
+    },
+    {
+      "id": "tech.greenhouse", // 0.49
+      "name": "Gewächshausbau",
+      "description": "Glas, Messing und warmes Licht: Schaltet das Gewächshaus frei. Es gibt zu jeder Jahreszeit Äpfel.",
+      "area": "agriculture",
+      "age": "age.gnometech",
+      "building": "building.laboratory",
+      "icon": "greenhouse.png",
+      "requires": [ "tech.high_voltage" ],
+      "cost": [
+        { "item": "village.food", "amount": 400 },
+        { "item": "item.stone", "amount": 400 },
+        { "item": "item.planks", "amount": 180 },
+        { "item": "item.iron_bar", "amount": 40 },
+        { "item": "item.coil", "amount": 15 },
+      ],
+      "seconds": 150,
+      "unlocks": [ "building.greenhouse" ],
     },
     // 0.46 (package G): unlocks the wonder (building.wonder, src/Game/Wonder46.cs).
     {
@@ -1089,14 +1126,14 @@
       "name": "Arbeiter: Vernetzt",
       "description": "Ein Funkgerät in jeder Mütze: Jeden Auftrag im Dorf übernimmt der freie Arbeiter mit dem kürzesten Weg, auch vom anderen Ende des Dorfes. Gilt für alle Arbeiter des Dorfes.",
       "area": "automation",
-      "age": "age.gnometech",
+      "age": "age.electric",
       "icon": "tech_gears.png",
       "cost": [
         { "item": "village.food", "amount": 300 },
         { "item": "item.stone", "amount": 400 },
         { "item": "item.planks", "amount": 200 },
         { "item": "item.iron_bar", "amount": 10 },
-        { "item": "item.coil", "amount": 20 },
+        { "item": "item.coil", "amount": 12 },
       ],
       "seconds": 150,
       "workerLevel": 5,
@@ -1183,7 +1220,7 @@
       "name": "Gedankenlenkung",
       "description": "Der Held lenkt sein Volk aus der Ferne: Gebäude bauen, abreißen und ausbauen und Forschung starten geht überall auf der Welt, ohne hinzulaufen. Ferne Gebäude öffnen per Linksklick ihr Fenster, auch in der freien Kamera: Forschung, Arbeitsverteilung und Ausbau gehen, Lager nur ansehen. Arbeiter bauen weiterhin selbst.",
       "area": "logistics",
-      "age": "age.gnometech",
+      "age": "age.steam",
       "icon": "item.cave_crystal",
       "cost": [
         { "item": "village.food", "amount": 600 },
@@ -1191,8 +1228,8 @@
         { "item": "item.stone", "amount": 450 },
         { "item": "item.planks", "amount": 160 },
         { "item": "item.iron_bar", "amount": 15 },
-        { "item": "item.coil", "amount": 20 },
-        { "item": "item.cave_crystal", "amount": 5 },
+        { "item": "item.gear", "amount": 20 },
+        { "item": "item.cave_crystal", "amount": 3 },
       ],
       "seconds": 180,
     },
@@ -1261,12 +1298,13 @@
       "name": "Geschliffene Torsteine",
       "description": "Sauber geschliffene Runensteine halten das Tor mit weniger Kraft offen: jede Reise durch ein Portal kostet ein Viertel weniger.",
       "area": "logistics",
-      "age": "age.village",
+      "age": "age.craft",
       "icon": "item.cave_crystal",
       "cost": [
         { "item": "village.food", "amount": 150 },
         { "item": "item.wood", "amount": 60 },
         { "item": "item.stone", "amount": 120 },
+        { "item": "item.planks", "amount": 20 },
       ],
       "seconds": 45,
       "effects": [ { "modifier": "portal.fee", "value": -25 } ],
