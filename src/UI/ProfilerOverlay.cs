@@ -38,6 +38,7 @@ public partial class ProfilerOverlay : VBoxContainer
     {
         // frame
         ["main"] = "Hauptschleife", ["authority"] = "Server-Takt (lokal)", ["terrain"] = "Gelände/Kacheln",
+        ["buildings.lights"] = "Lichter bei Nacht", ["meadow"] = "Wiese",
         ["unitview"] = "Gnome (Ansicht)", ["buildings"] = "Gebäude", ["ui"] = "Oberfläche", ["ui.map"] = "Karte", ["ui.minimap"] = "Minikarte",
         ["camera"] = "Kamera", ["hero"] = "Held", ["hero.path"] = "Held: Wegsuche", ["net.client"] = "Netz (Client)",
         ["net.apply"] = "Netz: empfangen", ["net.server"] = "Netz (Server)", ["net.send"] = "Netz: senden",

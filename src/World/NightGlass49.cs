@@ -57,6 +57,9 @@ public static class NightGlass
         foreach (var c in node.GetChildren()) SetLit(c, lit);
     }
 
+    /// <summary>The material is the glass one.</summary>
+    public static bool Is(ShaderMaterial m) => _shader != null && m.Shader == _shader;
+
     /// <summary>A baked mesh with glowing glass.</summary>
     public static bool HasGlass(Mesh mesh)
     {

@@ -253,7 +253,8 @@ public partial class Main
         p.StopAttack();
         p.AimOverride = null;
         GD.Print($"[auto] cavefight40: crosshair on the chest: red {red}, a click attacks {attacks}, no red ring on the ground {!ring} ok={red && attacks && !ring}");
-        GD.Print(Inv($"[auto] cavefight40: pick: crosshair on the troll's parts {hit}/{parts}, missed at heights {string.Join(" ", missed)} ok={hit == parts && parts > 8}"));
+        // 0.49: the troll is one smooth mesh per moving part (body, head, arms, legs), no longer dozens of boxes.
+        GD.Print(Inv($"[auto] cavefight40: pick: crosshair on the troll's parts {hit}/{parts}, missed at heights {string.Join(" ", missed)} ok={hit == parts && parts >= 5}"));
     }
 
     // ---------------------------------------------------------------- 5) abilities
