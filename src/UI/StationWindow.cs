@@ -19,7 +19,7 @@ namespace Gnomeworks.UI;
 /// everybody at the station sees the same orders and output. Created lazily by <see cref="OpenFor"/>
 /// as child "Station" of the HUD.
 /// </summary>
-public partial class StationWindow : Control
+public partial class StationWindow : Control, INeedsMouse
 {
     const float LeftWidth = 360;
     const float RightWidth = 292;

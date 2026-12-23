@@ -13,7 +13,7 @@ public sealed record InputActionInfo(string Name, string Label, string Group, st
 /// Bindings are stored as short codes: "key:W" (physical keycode, Godot key name) or
 /// "mouse:1" (mouse button index: 1 left, 2 right, 3 middle, 8/9 side buttons). Player changes
 /// live in <see cref="GameSettings.KeyBindings"/>; <see cref="ApplyBindings"/> rebuilds each
-/// action from its defaults plus those overrides. Esc (ui_cancel) is fixed and not listed here.
+/// action from its defaults plus those overrides. Esc (ui_cancel) and the digits are fixed (Game.FixedKeys) and not listed here.
 /// </summary>
 public static class InputSetup
 {
@@ -47,12 +47,12 @@ public static class InputSetup
         new("unit_stop", "Auswahl: Stopp", GroupActions, new[] { "key:O" }), // 0.49 (UnitControlOrders49.cs)
         // The hero attacks the nearest enemy (a right click on an enemy does that too).
         new("attack_nearest", "Nächsten Gegner angreifen", GroupActions, new[] { "key:F" }),
-        new("village_alarm", "Dorfalarm / Entwarnung", GroupActions, new[] { "key:K" }), // 0.49 (also in the raid banner)
-        // Turning and tilting the camera are unbound by default (Q/E and R/F stay free); they can be bound in the options.
-        new("cam_rot_left", "Kamera links drehen", GroupCamera, Array.Empty<string>()),
-        new("cam_rot_right", "Kamera rechts drehen", GroupCamera, Array.Empty<string>()),
-        new("cam_tilt_up", "Kamera steiler", GroupCamera, Array.Empty<string>()),
-        new("cam_tilt_down", "Kamera flacher", GroupCamera, Array.Empty<string>()),
+        new("village_alarm", "Dorfalarm / Entwarnung", GroupActions, new[] { "key:I" }), // 0.49 (also in the raid banner)
+        // 0.49: beside dragging with the middle mouse button (laptops have none): the block above the arrows, or the number pad.
+        new("cam_rot_left", "Kamera links drehen", GroupCamera, new[] { "key:Home", "key:Kp 4" }),
+        new("cam_rot_right", "Kamera rechts drehen", GroupCamera, new[] { "key:PageUp", "key:Kp 6" }),
+        new("cam_tilt_up", "Kamera steiler", GroupCamera, new[] { "key:PageDown", "key:Kp 8" }),
+        new("cam_tilt_down", "Kamera flacher", GroupCamera, new[] { "key:End", "key:Kp 2" }),
         // 0.12: back to the hero after the camera showed an idle worker (any hero movement does that too).
         new("cam_to_hero", "Kamera zum Helden", GroupCamera, new[] { "key:H" }),
         // 0.13: free camera (WASD pans the camera, the hero stands still); again or H returns. Physical Y = the Z key on QWERTZ.
@@ -63,6 +63,7 @@ public static class InputSetup
         new("toggle_debug", "Debug-Fenster", GroupInterface, new[] { "key:F2" }),
         // 0.42: the help wiki (WikiWindow; also the "?" in the top left corner).
         new("toggle_help", "Hilfe", GroupInterface, new[] { "key:F1" }),
+        new("toggle_fullscreen", "Vollbild an / aus", GroupInterface, new[] { "key:F11" }), // 0.49 (WindowKeeper49.cs)
         // 0.13: the map window with layers (MapWindow).
         new("toggle_map", "Karte", GroupInterface, new[] { "key:M" }),
         // 0.33: corner minimap on/off (Minimap.cs) and the list of visible waypoints (WaypointListWindow.cs).
@@ -76,7 +77,7 @@ public static class InputSetup
         // 0.36: unbound by default – the hero is the right half of the inventory window (E, HeroInventoryDock); can still be bound.
         new("toggle_character", "Held (Inventar mit Heldenteil)", GroupInterface, Array.Empty<string>()),
         // 0.16: the hero's active abilities (unlocked in the skill trees; HeroBar).
-        // 0.49: keys of their own; the digits 1–4 are always the hero's weapon and tools in caves and first person.
+        // 0.49: own keys; the digits belong to troop groups, cave weapons and the build menu.
         new("ability_1", "Fähigkeit 1 (Kampfschrei)", GroupActions, new[] { "key:F3" }),
         new("ability_2", "Fähigkeit 2 (Wirbelschlag)", GroupActions, new[] { "key:F4" }),
         // 0.19: chat and admin commands (ChatBox): Enter opens the input line.
@@ -198,6 +199,9 @@ public static class InputSetup
     }
 
     public static bool IsValidCode(string code) => TryParseKey(code, out _) || TryParseMouse(code, out _);
+
+    /// <summary>0.49: valid and no fixed key (the digits, Game.FixedKeys).</summary>
+    public static bool IsFreeCode(string code) => IsValidCode(code) && Game.FixedKeys.UseOf(code) == null;
 
     static bool TryParseKey(string code, out Key key)
     {

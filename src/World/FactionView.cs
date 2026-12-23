@@ -191,8 +191,8 @@ public partial class FactionView : Node3D
 
     public static Color StanceColor(FactionStance st) => st switch
     {
-        FactionStance.Hostile => new Color(1f, 0.45f, 0.38f),
-        FactionStance.Friendly => new Color(0.6f, 0.95f, 0.55f),
+        FactionStance.Hostile => MapColors.ColorHelp ? new Color(1f, 0.62f, 0.15f) : new Color(1f, 0.45f, 0.38f), // 0.49 colour help
+        FactionStance.Friendly => MapColors.ColorHelp ? new Color(0.62f, 0.9f, 1f) : new Color(0.6f, 0.95f, 0.55f),
         FactionStance.Subjugated => new Color(0.95f, 0.8f, 0.4f), // 0.34
         _ => new Color(1f, 0.93f, 0.75f),
     };

@@ -9,7 +9,7 @@ namespace Gnomeworks.World;
 /// <see cref="Preset.BuildingRange"/>), and when chosen in the options also the shadows and the range of trees and rocks
 /// (GameSettings.ChoosePreset). "Hoch" is the default and keeps the look of 0.46 near the camera.
 /// </summary>
-public static class GraphicsQuality
+public static partial class GraphicsQuality
 {
     public static readonly string[] Names = { "Niedrig", "Mittel", "Hoch", "Ultra" };
     public const int Default = 2;
@@ -23,15 +23,17 @@ public static class GraphicsQuality
     /// <param name="SmallShadows">Small building parts cast shadows.</param>
     /// <param name="Shadows">Sun shadows (set when the preset is chosen).</param>
     /// <param name="TreeRange">Range of trees and rocks 0..3 (set when the preset is chosen).</param>
+    /// <param name="Smoothing">0.49: edge smoothing, index of <see cref="SmoothingNames"/> (set when the preset is chosen).</param>
+    /// <param name="ShadowMap">0.49: side of the sun's shadow map in pixels.</param>
     public readonly record struct Preset(float FullRadius, int MaxFull, float CrowdRadius, float FarRadius,
-        float PartRange, float BuildingRange, bool SmallShadows, bool Shadows, int TreeRange);
+        float PartRange, float BuildingRange, bool SmallShadows, bool Shadows, int TreeRange, int Smoothing, int ShadowMap);
 
     static readonly Preset[] Presets =
     {
-        new(30f, 32, 60f, 220f, 60f, 700f, false, false, 0),
-        new(40f, 48, 90f, 320f, 90f, 1200f, false, true, 1),
-        new(45f, 64, 120f, 400f, 130f, 0f, true, true, 2),
-        new(60f, 96, 170f, 400f, 220f, 0f, true, true, 3),
+        new(30f, 32, 60f, 220f, 60f, 700f, false, false, 0, 0, 2048),
+        new(40f, 48, 90f, 320f, 90f, 1200f, false, true, 1, 1, 4096),
+        new(45f, 64, 120f, 400f, 130f, 0f, true, true, 2, 2, 8192),
+        new(60f, 96, 170f, 400f, 220f, 0f, true, true, 3, 2, 8192),
     };
 
     /// <summary>
@@ -39,7 +41,7 @@ public static class GraphicsQuality
     /// 180 m, none farther, no ranges on buildings. Set before the world is created.
     /// </summary>
     public static bool Legacy;
-    static readonly Preset Old = new(45f, 64, 180f, 180f, 0f, 0f, true, true, 2);
+    static readonly Preset Old = new(45f, 64, 180f, 180f, 0f, 0f, true, true, 2, 2, 8192);
 
     public static int Level { get; private set; } = Default;
     public static Preset Current => Legacy ? Old : Presets[Level];

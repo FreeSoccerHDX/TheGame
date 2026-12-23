@@ -165,7 +165,7 @@ public sealed partial class GameAuthority
             var info = new SpotInfo(clears);
             string problem = !SiteInReach(netId, p, f) ? BuildRules.TextTooFar
                 : PlacementProblem(def, cx, cz, rotation, ground, Nodes, Changes, Buildings, positions, 0, info)
-                    ?? (ReplacesForeign(def, f, team) ? DefenseRules.TextForeign : null) ?? ClearingProblem(team, info.Nodes);
+                    ?? (ReplacesForeign(def, f, team) ? DefenseRules.TextForeign : null) ?? LandProblem(netId, f.CenterX, f.CenterZ) ?? ClearingProblem(team, info.Nodes);
             if (problem != null)
             {
                 blocked.Add(problem);

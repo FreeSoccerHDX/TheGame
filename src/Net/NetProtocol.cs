@@ -33,6 +33,10 @@ namespace Gnomeworks.Net;
 [JsonDerivedType(typeof(ByeMsg), "bye")]
 [JsonDerivedType(typeof(PasswordAskMsg), "pwask")] // 0.42: JoinPassword.cs
 [JsonDerivedType(typeof(LookMsg), "look")] // 0.49
+[JsonDerivedType(typeof(StatusAskMsg), "ask")] // 0.49: ServerStatus49.cs
+[JsonDerivedType(typeof(StatusMsg), "status")]
+[JsonDerivedType(typeof(SlotsMsg), "slots")]
+[JsonDerivedType(typeof(JoinWaitMsg), "wait")]
 public abstract record NetMessage;
 
 /// <summary>
@@ -50,14 +54,17 @@ public sealed record NetPlayerState(double X, double Z, float Facing, List<SlotD
 /// <param name="Key">0.43: the player's secret key for this server (ClientSecrets; the server keeps only a hash, PlayerIdentities).</param>
 /// <param name="Password">0.19: join password of the server (null = none given).</param>
 /// <param name="Skin">Look of the figure (<see cref="HeroSkin"/> code; null = the usual gnome).</param>
-public sealed record HelloMsg(int ProtocolVersion, string GameVersion, string PlayerId, string Key, string Name, string Password = null, string Skin = null) : NetMessage;
+/// <param name="Proof">0.49: instead of the key, on a server the player knows (<see cref="ServerProof"/>).</param>
+/// <param name="Data">0.49: checksum of the base data, with <paramref name="Generator"/> compared by the server (<see cref="JoinFit"/>).</param>
+public sealed record HelloMsg(int ProtocolVersion, string GameVersion, string PlayerId, string Key, string Name, string Password = null, string Skin = null,
+    string Proof = null, string Data = null, int Generator = 0) : NetMessage;
 
 /// <summary>
 /// Server → client: accepted. <paramref name="Players"/> includes the joining player (ordered by join
 /// time); <paramref name="ServerTime"/> is the world's game time (WorldChanges.Now).
 /// </summary>
 public sealed record WelcomeMsg(int NetId, string GameVersion, WorldInfo World, WorldSnapshot Snapshot, NetPlayerState Player,
-    List<PlayerInfo> Players, double ServerTime) : NetMessage;
+    List<PlayerInfo> Players, double ServerTime, ServerSession Server = null) : NetMessage; // 0.49: Server
 
 /// <summary>Why a join was refused.</summary>
 public enum RejectReason : byte
@@ -73,10 +80,15 @@ public enum RejectReason : byte
     Banned = 8,
     /// <summary>0.19: wrong or missing server password.</summary>
     Password = 9,
+    /// <summary>0.49: other base data or world generator (JoinFit).</summary>
+    Data = 10,
+    /// <summary>0.49: the host did not let the player in (ServerAccess).</summary>
+    Access = 11,
 }
 
 /// <summary>Server → client: join refused; <paramref name="Text"/> is shown to the player (German).</summary>
-public sealed record RejectMsg(RejectReason Reason, string Text) : NetMessage;
+/// <remarks>0.49: with a refusal because of the version <paramref name="Fit"/> says who has to update (the client offers it).</remarks>
+public sealed record RejectMsg(RejectReason Reason, string Text, FitKind Fit = FitKind.Ok) : NetMessage;
 
 /// <summary>Server → clients: somebody joined.</summary>
 public sealed record PlayerJoinedMsg(PlayerInfo Player) : NetMessage;
@@ -115,8 +127,8 @@ public sealed record NetPing(int NetId, int Ms);
 /// <summary>Server → client: answer to a Ping with the round trip times of all players.</summary>
 public sealed record PongMsg(long Stamp, List<NetPing> Pings) : NetMessage;
 
-/// <summary>Either side: the connection is closed on purpose (<paramref name="Reason"/> is shown, German).</summary>
-public sealed record ByeMsg(string Reason) : NetMessage;
+/// <summary>Either side: the connection is closed on purpose (<paramref name="Reason"/> is shown, German; 0.49: <paramref name="Kind"/> = <see cref="ByeKinds"/>).</summary>
+public sealed record ByeMsg(string Reason, string Kind = null) : NetMessage;
 
 /// <summary>Reasons in <see cref="PlayerLeftMsg"/>.</summary>
 public static class LeaveReasons
@@ -305,14 +317,13 @@ public static class NetRules
     /// Handshake check of a Hello. <paramref name="connected"/> = players already in the world (including
     /// the host's own player). Null = accepted.
     /// </summary>
-    public static RejectMsg CheckHello(HelloMsg hello, IReadOnlyCollection<PlayerInfo> connected, int maxPlayers, string serverGameVersion)
+    public static RejectMsg CheckHello(HelloMsg hello, IReadOnlyCollection<PlayerInfo> connected, int maxPlayers, string serverGameVersion, bool proven = false, string data = null, int generator = 0)
     {
         if (hello == null) return new RejectMsg(RejectReason.Protocol, "Ungültige Anmeldung.");
-        if (hello.ProtocolVersion != NetConst.ProtocolVersion)
-            return new RejectMsg(RejectReason.Version,
-                $"Andere Spielversion: Der Server hat {serverGameVersion} (Protokoll {NetConst.ProtocolVersion}), du hast {hello.GameVersion} (Protokoll {hello.ProtocolVersion}).");
+        var fit = JoinFit.Check(hello.GameVersion, hello.ProtocolVersion, hello.Generator, hello.Data, serverGameVersion, NetConst.ProtocolVersion, generator, data); // 0.49: base data and generator too
+        if (!fit.Ok) return new RejectMsg(hello.ProtocolVersion != NetConst.ProtocolVersion ? RejectReason.Version : RejectReason.Data, fit.Text, fit.Kind);
         if (!IsValidPlayerId(hello.PlayerId)) return new RejectMsg(RejectReason.BadPlayerId, "Ungültige Spieler-Id.");
-        if (!PlayerIdentities.IsValidKey(hello.Key)) return new RejectMsg(RejectReason.BadPlayerId, "Ungültiger Spieler-Schlüssel."); // 0.43
+        if (!proven && !PlayerIdentities.IsValidKey(hello.Key)) return new RejectMsg(RejectReason.BadPlayerId, "Ungültiger Spieler-Schlüssel."); // 0.43
         string name = CleanName(hello.Name);
         if (name.Length == 0) return new RejectMsg(RejectReason.NoName, "Bitte einen Spielernamen eingeben.");
         if (connected.Count >= maxPlayers) return new RejectMsg(RejectReason.Full, $"Der Server ist voll ({connected.Count} von {maxPlayers} Spielern).");

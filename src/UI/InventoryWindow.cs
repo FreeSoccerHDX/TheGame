@@ -19,7 +19,7 @@ namespace Gnomeworks.UI;
 /// centred), the item tooltip and a full-screen drop zone that is only visible while a slot
 /// of this window is being dragged.
 /// </remarks>
-public partial class InventoryWindow : Control
+public partial class InventoryWindow : Control, INeedsMouse
 {
     public bool IsOpen => Visible;
     /// <summary>The player dragged this slot out of the window: put it on the ground.</summary>

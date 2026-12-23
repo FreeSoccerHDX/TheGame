@@ -182,7 +182,7 @@ public partial class UpgradeSection : PanelContainer
 /// (mine, well): opened by the second click while the hero works there (MainHeroWork.cs). Closes with ×, when the
 /// building is gone or the hero walks away. Child "Upgrade" of the HUD, created lazily by <see cref="OpenFor"/>.
 /// </summary>
-public partial class UpgradeWindow : Control
+public partial class UpgradeWindow : Control, INeedsMouse
 {
     readonly PanelContainer _panel;
     readonly Label _title;

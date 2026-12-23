@@ -378,10 +378,7 @@ public partial class Main
         _authority.PvpEnabled = on;
         if (_save == null) return;
         _save.Config.Pvp = on;
-        string path = Path.Combine(_save.FolderPath, "world_config.json");
-        string tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(_save.Config, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }), new UTF8Encoding(false));
-        File.Move(tmp, path, overwrite: true);
+        WriteWorldConfig(); // MainHost49.cs
     }
 
     object WebPerms()

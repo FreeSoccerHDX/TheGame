@@ -60,7 +60,8 @@ public partial class Main
         };
         _chat.AdminsChanged += () => _hud.Players.MarkDirty();
         _hud.Players.IsAdmin = id => _chat.IsAdmin(id);
-        _hud.Players.LocalIsAdmin = () => _chat.LocalIsAdmin;
+        _hud.Players.CanUse = _chat.CanUse; // 0.49: moderators see their buttons too
+        _hud.Players.Slots = () => _net == NetMode.Client ? _client?.MaxPlayers ?? NetConst.MaxPlayers : _server?.MaxPlayers ?? NetConst.MaxPlayers;
         _hud.Players.SendCommand = text => _chat.Send(text);
         _chat.PlayerNames = () => (_net == NetMode.Client ? (IPlayerDirectory)_client : _server)?.Players.Select(p => p.Name)
                                   ?? new[] { _authority?.HostName ?? GameSettings.CleanPlayerName(GameSettings.Current.PlayerName) }; // 0.31 completion
@@ -273,6 +274,7 @@ public partial class Main
             var reader = new Thread(ReadConsole) { IsBackground = true, Name = "ServerConsole" };
             reader.Start();
         }
+        OnOpened49(_server.Port, _server.BindAddress, dedicated: true); // 0.49: home clan, local network (MainHost49.cs)
         StartWebAdmin(); // 0.42: web administration (MainWebAdmin.cs)
         GD.Print($"[server] admin: {admin.Config.Admins.Count} admins, {admin.Bans.Entries.Count} bans ({admin.BansPath}); console: type /hilfe");
     }
@@ -398,7 +400,7 @@ public partial class Main
         Console.CancelKeyPress -= OnCancelKey;
         StopWebAdmin(); // 0.42: the port is free for the next process
         SaveServer("before restore");
-        _server?.Shutdown("Der Server startet neu: Eine Sicherung wird wiederhergestellt.");
+        _server?.Shutdown("Der Server startet neu: Eine Sicherung wird wiederhergestellt.", ByeKinds.Restart);
         SaveSystem.WaitForWrites("restore"); // 0.20: the save is on disk before the backup is copied back
         _state = State.Menu;
         try
@@ -459,6 +461,10 @@ public partial class Main
         }
 
         public bool Kick(int netId, string text) => _main._server?.Kick(netId, text) == true;
+        public bool Rejoin(int netId, string text) => _main._server?.Kick(netId, text, ByeKinds.Rejoin) == true; // 0.49
+        public IReadOnlyList<PlayerInfo> Waiting => _main._server?.Waiting ?? Array.Empty<PlayerInfo>();
+        public bool AnswerJoin(int netId, bool allow) => _main._server?.AnswerJoin(netId, allow) == true;
+        public string AddressOf(int netId) => _main._server?.AddressOf(netId);
 
         /// <summary>Blocking form (waits for the background write).</summary>
         public string Save()

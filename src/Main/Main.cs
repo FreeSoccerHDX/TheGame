@@ -118,6 +118,8 @@ public partial class Main : Node
         SaveSystem.Init(_args.Get("saves"));
         GetTree().AutoAcceptQuit = false; // 0.20: closing the window waits for a background save (MainSave.cs)
         GameSettings.Load(_args.Get("settings"));
+        WindowKeeper.Scripted = !_args.PlayerStart; // 0.49: scripts keep their window
+        if (WindowKeeper.Scripted) GameSettings.Current.Fullscreen = false;
         if (_args.Get("player-id") is { Length: > 0 } pid) GameSettings.Current.PlayerId = pid;
         InputSetup.Register();
         GameData.LoadAll();
@@ -126,6 +128,7 @@ public partial class Main : Node
         BuildingSettingsSection.Register(); // 0.36: priority and switched-off products (BuildingSettingsSection.cs)
         AddChild(new AudioManager { Name = "Audio" });
         BuildEnvironment();
+        AddWindowKeeper(); // 0.49, before the UI: the key capture of the options comes first (MainControls49.cs)
         BuildUi();
         AddChild(new TextFocus { Name = "TextFocus" }); // 0.42: typing in a text field does not move the hero (TextFocus.cs)
         GameSettings.Changed += ApplySettings;
@@ -234,6 +237,7 @@ public partial class Main : Node
         };
         _pause.HelpRequested += HelpFromPause;
         _menu.AttachBrowsers(_loadWorld, _mp); // 0.13: world list and server list are part of the menu pages
+        SetupHost49(root); // 0.49: host dialog, checksum of the base data (MainHost49.cs)
         SetupAdminUi(root); // 0.19: chat, admin buttons, "Sicherungen" (MainAdmin.cs)
         SetupSaveIndicator(); // 0.20: "Speichern …" while the background writer works (MainSave.cs)
         SetupCrashLog(root); // 0.39: session marker, dialog about an earlier crash (MainCrash.cs)
@@ -306,7 +310,6 @@ public partial class Main : Node
         _pause.MainMenuRequested += () => LeaveWorld(LeaveTarget.Menu); // 0.49: save, backup, menu; asks when the save failed (MainLeave49.cs)
         _pause.DisconnectRequested += () => EnterMenu();
         _pause.QuitRequested += () => LeaveWorld(LeaveTarget.Quit);
-        _pause.OpenToNetworkRequested += () => OpenToNetwork(GameSettings.Current.HostPort, null);
     }
 
     /// <summary>Parts of the options that live in Main: sun shadows and the autosave interval.</summary>
@@ -506,7 +509,7 @@ public partial class Main : Node
         _client.PlayerJoined += OnPlayerJoined;
         _client.PlayerLeft += OnPlayerLeft;
         _client.Connect(request.Address, request.Port, request.PlayerName, GameSettings.Current.PlayerId,
-            GameSettings.Current.KeyFor(request.Address, request.Port), PrepareJoin42(request)); // 0.42: saved password, dialog (MainJoin42.cs); 0.43: key
+            null, PrepareJoin42(request)); // 0.42: saved password, dialog (MainJoin42.cs); 0.49: the key follows the server (NetClient.Join49.cs)
     }
 
     void CancelJoin()
@@ -516,6 +519,7 @@ public partial class Main : Node
             _client.Cancel();
             DropClient();
         }
+        StopRetry(); // 0.49
         _overlay.Close();
         _mp.SetBusy(false);
     }
@@ -524,9 +528,11 @@ public partial class Main : Node
     {
         if (OfferModFix(text)) return; // 0.42: "Mods passend machen und verbinden" (MainJoin42.cs)
         _lastJoinError = text;
+        if (RetryAfterFail(text)) return; // 0.49 (MainReconnect49.cs)
+        var (fit, refused) = (_client?.FailFit ?? FitKind.Ok, _client?.FailReason);
         DropClient();
         _mp.ShowError(text);
-        _overlay.ShowError("Beitreten fehlgeschlagen", text);
+        ShowJoinError(text, fit, refused);
     }
 
     void OnWelcomed(ClientGame game)
@@ -537,14 +543,7 @@ public partial class Main : Node
         GameSettings.Current.SessionPlayerId = game.Self?.PlayerId; // 0.43: the id this server gave us (PlayerIdentities)
         _mp.RememberJoin(game.World?.Name, game.ServerVersion, _client?.Players.Count ?? 0); // 0.13: server details
         StartClientGame(game);
-    }
-
-    /// <summary>The server is gone while playing: back to the menu with a message.</summary>
-    void OnConnectionLost(string reason)
-    {
-        DropClient();
-        EnterMenu();
-        _overlay.ShowError("Verbindung verloren", reason);
+        OnJoined49(); // 0.49 (MainReconnect49.cs, also OnConnectionLost)
     }
 
     void OnOverlayAcknowledged()
@@ -585,7 +584,7 @@ public partial class Main : Node
         _pause.SetMode(PauseMode.Client, ClientInfo());
     }
 
-    string ClientInfo() => _client == null ? "" : $"Verbunden mit {_client.Address} · {_client.Players.Count} Spieler";
+    string ClientInfo() => _client == null ? "" : $"Verbunden mit {_client.Address} · {_client.Players.Count} von {_client.MaxPlayers} Spielern";
 
     /// <summary>Crafting window and food/water display show the new session; the crafting window starts closed.</summary>
     void BindGameWindows()
@@ -692,14 +691,14 @@ public partial class Main : Node
     void OnPlayerLeft(PlayerInfo info, string reason)
     {
         if (_net == NetMode.Host) _world?.Remotes?.Remove(info.NetId);
-        _hud.Feed.Message($"{info.Name} hat die Welt verlassen");
+        _hud.Feed.Message(LeaveText.Of(info.Name, reason), reason == LeaveReasons.Lost); // 0.49: why
         UpdatePauseInfo();
     }
 
     void UpdatePauseInfo()
     {
         if (_net == NetMode.Client) _pause.SetMode(PauseMode.Client, ClientInfo());
-        else if (_net == NetMode.Host && _server != null) _pause.SetMode(PauseMode.Host, $"Offen auf Port {_server.Port} · {_server.Players.Count} Spieler");
+        else if (_net == NetMode.Host && _server != null) _pause.SetMode(PauseMode.Host, $"{_server.Players.Count} von {_server.MaxPlayers} Spielern · Adresse im selben Netz: {string.Join(" oder ", LocalAddresses(_server.BindAddress).DefaultIfEmpty("–").Take(2).Select(a => JoinAddress.Format(a, _server.Port)))}"); // 0.49
     }
 
     void DropClient()
@@ -736,13 +735,14 @@ public partial class Main : Node
             RemoveChild(server);
             server.QueueFree();
             if (_state == State.Playing) _world.InputEnabled = false;
-            _overlay.ShowError("Öffnen fehlgeschlagen", $"Port {port} lässt sich nicht öffnen ({err}). Läuft dort schon ein Server? Den Port kannst du in den Optionen ändern.");
+            _overlay.ShowError("Öffnen fehlgeschlagen", $"Port {port} lässt sich nicht öffnen ({err}). Läuft dort schon ein Server? Den Port kannst du im Fenster „Für Mitspieler öffnen“ ändern.");
             return false;
         }
         _server = server;
         _authority.Sink = server;
         _net = NetMode.Host;
         OnOpenedAdmin(); // 0.19: server.json roles and bans (MainAdmin.cs)
+        OnOpened49(port, bind, dedicated: false); // 0.49: slots, home clan, local network (MainHost49.cs)
         _world.Player.SetColorIndex(host.ColorIndex);
         server.PlayerJoined += OnPlayerJoined;
         server.LookChanged += OnGuestLook;
@@ -787,7 +787,9 @@ public partial class Main : Node
             _server.PlayerLeft -= OnPlayerLeft;
             _server.RemoteMoved -= OnRemoteMoved;
             _server.Shutdown("Der Host hat die Welt geschlossen.");
+            StopLan(); // 0.49
             if (_authority != null && _session?.Actions is LocalActions local) _authority.Sink = new LocalSink(local);
+            if (_state != State.Server) _authority?.CloseHome(); // 0.49: alone again, nobody is a guest
             _server.QueueFree();
             _server = null;
         }
@@ -1052,6 +1054,7 @@ public partial class Main : Node
         _loading.FadeOut();
         _hud.Visible = true;
         _world.InputEnabled = !_overlay.IsOpen;
+        ReopenLoaded49(); // 0.49 "Beim Laden wieder öffnen" (MainHost49.cs)
         ShowNewGroundNotice(); // once after the world got new ground (MainNewGround.cs)
         GD.Print($"[game] '{_worldName}' ready after {_loadingTime:0.00} s, {_world.Terrain.NodeCount} tiles{(_net == NetMode.Client ? $" (client of {_client?.Address})" : "")}");
     }
@@ -1132,6 +1135,7 @@ public partial class Main : Node
         TickPortalVeil(delta); // 0.40 arrival after a portal trip (MainPortalGate.cs)
         TickSaves(); // 0.20: completions of background saves, a quit waiting for them (MainSave.cs)
         TickSignals(); // 0.42 (MainSignals.cs)
+        if (_state != State.Server) TickConnection49(delta); // 0.49: retries, silence (MainReconnect49.cs)
         if (_state == State.Menu) TickMenuWarmUp(delta); // 0.49 (MainWarmUp49.cs)
         switch (_state)
         {
@@ -1166,7 +1170,7 @@ public partial class Main : Node
                 int ticks = SimSteps(delta * speed, simRuns, speed);
                 TickBiomes(delta); // MainBiomes.cs
                 // As a client the world clock follows the server (NetClient) and nothing is saved.
-                if (_save != null)
+                if (_save != null && !AwayPaused49) // 0.49: in the background neither play time nor saves go on
                 {
                     if (!simRuns) _unsavedPlay += delta; // paused: the play time counts on as before (the ticks add theirs below)
                     if (_session != null) _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
@@ -1604,6 +1608,7 @@ public partial class Main : Node
             if (role is "ho5a" or "ho5b" && InGame) await MpHousing45(role, dir); // 0.45 housing (TourHousing45.cs)
             if (role is "w49a" or "w49b" && InGame) await MpWindows49(role, dir); // 0.49 (TourWindows49.cs)
             if (role is "ho6a" or "ho6b" && InGame) await MpHousing46(role, dir); // 0.46 housing (TourHousing46.cs)
+            if (role is "r9a" or "r9b" or "r9c" && InGame) await MpRights49(role); // 0.49 guests and members, door, new address, reconnecting (TourNet49.cs)
             if (role is "u9a" or "u9b" && InGame) await MpUnits49(role, dir); // 0.49 order queue and stop of a guest (TourUnits49.cs)
             if (role is "m6a" or "m6b" && InGame) await MpMilitary46(role, dir); // 0.46 Teslaturm, Kanonenturm, Kampfdrohne (TourMilitary46.cs)
             if (role is "c5a" or "c5b" && InGame) await MpCastle45(role, dir); // 0.45 Katapult, Burg: the second player sees stone and damage (TourCastle45.cs)
@@ -1648,6 +1653,7 @@ public partial class Main : Node
                 if (role is "ho5a" or "ho5b" && _housing45Done) break; // 0.45 (TourHousing45.cs)
                 if (role is "w49a" or "w49b" && _windows49Done) break; // 0.49 (TourWindows49.cs)
                 if (role is "ho6a" or "ho6b" && _housing46Done) break; // 0.46 (TourHousing46.cs)
+                if (_rights49Done) break; // 0.49 (TourNet49.cs)
                 if (role is "u9a" or "u9b" && _units49Done) break; // 0.49 (TourUnits49.cs)
                 if (role is "m6a" or "m6b" && _military46Done) break; // 0.46 (TourMilitary46.cs)
                 if (role is "c5a" or "c5b" && _castle45Done) break; // 0.45 (TourCastle45.cs)
@@ -1868,6 +1874,7 @@ public partial class Main : Node
         ("terrain", TourTerrain), // 0.13: terraced mountains, flat lowland
         ("terrain35", TourTerrain35), // 0.35: levels and cliffs, mine snapping into a cliff, new ground for a world of another generator version (TourTerrain35.cs)
         ("buildhint", TourBuildHint), // 0.13: placement hint at the mouse, "Mehr ▾" resource list (TourBuildHint.cs)
+        ("net49", TourNet49), // 0.49 host dialog, server list, players, clan window, chat, connection messages (TourNet49.cs)
         ("menus", TourMenus), // 0.13: world list and server list in the main menu (TourMenus.cs)
         ("animals", TourAnimals), // 0.14 animal husbandry (TourAnimals.cs)
         ("ramp", TourRamp), // 0.14: digging a ramp up a cliff band (TourRamp.cs)
@@ -1942,6 +1949,7 @@ public partial class Main : Node
         ("ages45", TourAges45), // 0.45 seven ages in the research window and the build menu, worlds of older versions (TourAges45.cs)
         ("popcap45", TourPopCap45), // 0.45 population limit per age (TourPopCap45.cs)
         ("housing45", TourHousing45), // 0.45 house levels, Langhaus, Steinhaus, needs, house bonus (TourHousing45.cs)
+        ("controls49", TourControls49), // 0.49 camera jump, own ability keys, help in a cave, UI size, window, background, graphics, map colours, defaults (TourControls49.cs)
         ("windows49", TourWindows49), // 0.49 inventory only where needed, order and folding, chest buttons, provisions, questions (TourWindows49.cs)
         ("map49", TourMap49), // 0.49 names without overlaps, grouped layers, ore legend and share (TourWindows49.cs)
         ("housing46", TourHousing46), // 0.46 Mietshaus, Wohnblock, electricity as a need, reach of the way to bed (TourHousing46.cs)

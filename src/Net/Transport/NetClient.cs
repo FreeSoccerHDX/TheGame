@@ -56,6 +56,7 @@ public partial class NetClient : Node, IPlayerDirectory
     string _key;
     string _password;
     int _resolveId = -1;
+    string _ip; // 0.49
     double _elapsed;
     WorldView _view;
     PlayerInfo _self;
@@ -91,6 +92,11 @@ public partial class NetClient : Node, IPlayerDirectory
     public event Action<ClientGame> Welcomed;
     /// <summary>Joining failed before the Welcome (German text for the player).</summary>
     public event Action<string> Failed;
+    /// <summary>0.49: with <see cref="Failed"/>: who has to update (Ok = that was not the reason), and the refusal itself (null = none).</summary>
+    public FitKind FailFit { get; private set; }
+    public RejectReason? FailReason { get; private set; }
+    /// <summary>0.49: with <see cref="Disconnected"/>: how the server ended it (ByeKinds; null = the connection broke).</summary>
+    public string EndKind { get; private set; }
     /// <summary>0.42: the server asks for its password (wrong = the last one was wrong, seconds left, wrong tries left); answer with <see cref="SubmitPassword"/>.</summary>
     public event Action<bool, int, int> PasswordRequested;
     /// <summary>0.42: waiting for the player to type the password (the connect timeout stands still).</summary>
@@ -142,6 +148,7 @@ public partial class NetClient : Node, IPlayerDirectory
         ModFix = null;
         ServerMods = null;
         _elapsed = 0;
+        StartJoin49(); // NetClient.Join49.cs
         Game = null;
         _self = null;
         _players = new List<PlayerInfo>();
@@ -172,7 +179,7 @@ public partial class NetClient : Node, IPlayerDirectory
         AwaitingPassword = false;
         _password = password ?? "";
         _elapsed = 0;
-        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _key, _name, _password, GameSettings.Current.Skin));
+        SendHello();
         GD.Print($"[net] password sent to {Address}");
     }
 
@@ -243,12 +250,14 @@ public partial class NetClient : Node, IPlayerDirectory
             case Phase.Closed:
                 return;
         }
-        if ((State is Phase.Resolving or Phase.Connecting or Phase.Handshake) && !AwaitingPassword) // 0.42: the server's own limit counts while the player types
+        if ((State is Phase.Resolving or Phase.Connecting or Phase.Handshake) && !AwaitingPassword && !AwaitingHost) // 0.42: the server's own limit counts while the player types
         {
             _elapsed += delta;
-            if (_elapsed > ConnectTimeout)
+            if (State == Phase.Handshake) PollJoin49();
+            if (_elapsed > StepTimeout)
             {
-                Fail(State == Phase.Resolving
+                Fail(State == Phase.Handshake ? $"{Address} hat sich gemeldet, die Welt kam aber nicht an. Versuch es gleich noch einmal."
+                    : State == Phase.Resolving
                     ? $"Die Adresse „{_host}“ antwortet nicht."
                     : $"Keine Antwort von {Address}. Läuft dort ein Server, und ist der Port freigegeben?");
                 return;
@@ -320,6 +329,7 @@ public partial class NetClient : Node, IPlayerDirectory
             return;
         }
         _peer = peer;
+        _elapsed = 0; // 0.49: every step has its own limit
         // Polled by this node (not registered in the scene tree); raw packets still need a root path.
         _mp = new SceneMultiplayer { ServerRelay = false, AllowObjectDecoding = false, RootPath = IsInsideTree() ? GetPath() : "/root" };
         _mp.MultiplayerPeer = _peer;
@@ -335,15 +345,16 @@ public partial class NetClient : Node, IPlayerDirectory
     {
         State = Phase.Handshake;
         _peer.GetPeer(NetConst.HostNetId)?.SetTimeout(NetTimeouts.Limit, NetTimeouts.MinMs, NetTimeouts.MaxMs);
-        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _key, _name, _password, GameSettings.Current.Skin));
-        GD.Print($"[net] connected to {Address}, hello sent");
+        _elapsed = 0;
+        GD.Print($"[net] connected to {Address}");
+        AskStatus(); // 0.49: first who is there, then the hello (NetClient.Join49.cs)
     }
 
     void OnConnectionFailed() => Fail($"Keine Verbindung zu {Address} möglich. Läuft dort ein Server?");
 
     void OnServerDisconnected()
     {
-        if (State == Phase.Playing) Lose("Die Verbindung zum Server ist abgebrochen.");
+        if (State == Phase.Playing) Lose("Die Verbindung zum Server ist abgebrochen.", null);
         else Fail("Der Server hat die Verbindung beendet.");
     }
 
@@ -360,6 +371,13 @@ public partial class NetClient : Node, IPlayerDirectory
         {
             switch (msg)
             {
+                case StatusMsg status: // 0.49
+                    HandleStatus(status);
+                    break;
+                case JoinWaitMsg: // 0.49
+                    AwaitingHost = true;
+                    GD.Print($"[net] {Address}: waiting to be let in");
+                    break;
                 case WelcomeMsg w:
                     HandleWelcome(w);
                     break;
@@ -370,9 +388,9 @@ public partial class NetClient : Node, IPlayerDirectory
                     PasswordRequested?.Invoke(ask.Wrong, ask.Seconds, ask.TriesLeft);
                     break;
                 case RejectMsg r:
-                    AwaitingPassword = false;
+                    AwaitingPassword = AwaitingHost = false;
                     GD.Print($"[net] rejected ({r.Reason}): {r.Text}");
-                    Fail(r.Text);
+                    FailRejected(r); // 0.49
                     break;
                 case ByeMsg b:
                     Fail(b.Reason);
@@ -423,6 +441,10 @@ public partial class NetClient : Node, IPlayerDirectory
                 GD.Print(FormattableString.Invariant($"[net] position corrected by the server to ({c.X:0.0}, {c.Z:0.0})"));
                 Corrected?.Invoke(c.X, c.Z);
                 break;
+            case SlotsMsg slots: // 0.49
+                MaxPlayers = slots.MaxPlayers;
+                Changed?.Invoke();
+                break;
             case PongMsg p:
                 _rtt = (int)Math.Max(0, (long)Time.GetTicksMsec() - p.Stamp);
                 Profiler.ClientRttMs = _rtt; // 0.15 tick overlay of a client
@@ -433,7 +455,7 @@ public partial class NetClient : Node, IPlayerDirectory
                 Changed?.Invoke();
                 break;
             case ByeMsg b:
-                Lose(string.IsNullOrWhiteSpace(b.Reason) ? "Der Server hat die Verbindung beendet." : b.Reason);
+                Lose(string.IsNullOrWhiteSpace(b.Reason) ? "Der Server hat die Verbindung beendet." : b.Reason, b.Kind ?? ByeKinds.Closed);
                 break;
         }
     }
@@ -458,8 +480,7 @@ public partial class NetClient : Node, IPlayerDirectory
             Fail(assetProblem); // 0.18: same asset packs (version and content hash) as the server, or no join
             return;
         }
-        if (info.GeneratorVersion != WorldGenerator.Version)
-            GD.PushWarning($"[net] server world generator version {info.GeneratorVersion} differs from {WorldGenerator.Version}; terrain may differ.");
+        AwaitingHost = false;
 
         var balancing = Balancing.Current;
         double serverNow = w.Snapshot?.Now ?? w.ServerTime;
@@ -529,6 +550,7 @@ public partial class NetClient : Node, IPlayerDirectory
             Address = Address,
             ServerVersion = w.GameVersion,
         };
+        RememberServer(w); // 0.49
         State = Phase.Playing;
         GD.Print(FormattableString.Invariant($"[net] welcome: #{w.NetId} '{_self.Name}' colour {_self.ColorIndex} in '{info.Name}' (seed {info.Seed}, {info.Width}x{info.Height}, map {MapTypes.Key(MapTypes.Parse(info.MapType))}, server {w.GameVersion}) at ({w.Player.X:0.0}, {w.Player.Z:0.0})"));
         GD.Print(FormattableString.Invariant($"[net]   {_players.Count} players, {w.Snapshot?.Nodes.Count ?? 0} changed nodes, {w.Snapshot?.Piles.Count ?? 0} piles, server time {w.ServerTime:0.0} s"));
@@ -581,8 +603,9 @@ public partial class NetClient : Node, IPlayerDirectory
         Failed?.Invoke(text);
     }
 
-    void Lose(string text)
+    void Lose(string text, string kind)
     {
+        EndKind = kind;
         GD.Print($"[net] connection lost: {text}");
         Close();
         Disconnected?.Invoke(text);

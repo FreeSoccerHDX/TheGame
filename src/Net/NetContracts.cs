@@ -457,7 +457,8 @@ public sealed record TransportCommand(string Op, long Target = 0, List<long> Uni
 /// <summary>0.18 tests: "load" the scripts of Mod (GameAuthority.ScriptCatalogue, also switched-off mods), "unload" them, or queue "hook" Hook now (needs debug commands).</summary>
 public sealed record DebugScriptCommand(string Op, string Mod = null, string Hook = null) : GameCommand;
 /// <summary>0.19: a chat line; text starting with '/' is an admin command (checked by the authority, GameAuthority.Admin.cs).</summary>
-public sealed record ChatCommand(string Text) : GameCommand;
+/// <remarks>0.49: <paramref name="Clan"/> = a plain line only for the own clan.</remarks>
+public sealed record ChatCommand(string Text, bool Clan = false) : GameCommand;
 /// <summary>0.31: click on a rich chat part with ChatClick.RunAsServer; the token was issued by the server for this player.</summary>
 public sealed record ChatClickCommand(string Token) : GameCommand;
 /// <summary>
@@ -538,6 +539,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(StockHistoryEvent), "stock-history")] // 0.36 store history (GameAuthority.StockHistory.cs)
 [JsonDerivedType(typeof(ChatEvent), "chat")] // 0.19 chat and admin replies
 [JsonDerivedType(typeof(AdminStateEvent), "admins")]
+[JsonDerivedType(typeof(JoinRequestsEvent), "join-requests")] // 0.49 (ServerStatus49.cs)
+[JsonDerivedType(typeof(ClanCountEvent), "clan-count")] // 0.49
 [JsonDerivedType(typeof(CommandListEvent), "commands")] // 0.31 command registry and permissions (GameAuthority.Commands.cs)
 [JsonDerivedType(typeof(TeamsEvent), "teams")] // 0.19 player factions and diplomacy
 [JsonDerivedType(typeof(InterestEvent), "interest")] // 0.20 interest management (NetInterest.cs)
@@ -739,7 +742,8 @@ public sealed record WorkerRulesEvent(int Team, WorkerRulesData Rules) : GameEve
 public sealed record StockHistoryEvent(int Team, string Item, int Minutes, int Interval, List<int> Values) : GameEvent;
 
 /// <summary>0.19 kinds of chat lines: a player's message, a reply to the sender, a refusal, a server message (/say, console), the message of the day.</summary>
-public enum ChatKind : byte { Player = 0, System = 1, Error = 2, Server = 3, Motd = 4 }
+/// <remarks>0.49: Clan = only to the own clan, Whisper = to one player (the sender sees it with the name of the receiver).</remarks>
+public enum ChatKind : byte { Player = 0, System = 1, Error = 2, Server = 3, Motd = 4, Clan = 5, Whisper = 6 }
 
 /// <summary>0.19: a chat line (FromNetId 0 = the server); replies to commands go only to the sender.</summary>
 /// <remarks>0.31: <paramref name="Parts"/> = rich line (colours, hover, click actions; ChatComponents.cs); Text is its plain text.</remarks>
@@ -747,6 +751,13 @@ public sealed record ChatEvent(int FromNetId, string Name, string Text, ChatKind
 
 /// <summary>0.19: net ids of the connected players with admin rights (sent on every join, /op and /deop; the Tab list shows kick/ban to admins).</summary>
 public sealed record AdminStateEvent(List<int> Admins) : GameEvent;
+
+/// <summary>0.49, to everybody who may let players in (/allow): who waits at the door now (net id of the connection, name).</summary>
+public sealed record JoinRequestsEvent(List<JoinRequestInfo> Waiting) : GameEvent;
+public sealed record JoinRequestInfo(int NetId, string Name);
+
+/// <summary>0.49, answer to DiplomacyCommand "count": what the asking player's clan owns.</summary>
+public sealed record ClanCountEvent(int Buildings, int Workers, int Soldiers, int Goods) : GameEvent;
 
 /// <summary>
 /// 0.31, to one player (join, rights or commands changed): the commands it may use, its own permission patterns

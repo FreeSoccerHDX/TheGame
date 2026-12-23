@@ -72,7 +72,7 @@ public sealed class AbilityDef
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string Description { get; set; } = "";
-    /// <summary>Hotkey 1 or 2 ("ability_1", "ability_2").</summary>
+    /// <summary>Number of its action: 1 or 2 ("ability_1", "ability_2").</summary>
     public int Key { get; set; } = 1;
     public string Icon { get; set; } = "";
     public double Cooldown { get; set; } = 30;

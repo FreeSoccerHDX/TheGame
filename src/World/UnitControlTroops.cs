@@ -164,7 +164,7 @@ public partial class UnitView
     /// <summary>0.34: Enter finishes the patrol points (from _Input, before the chat takes Enter).</summary>
     bool HandlePatrolEnter(InputEvent e)
     {
-        if (!_patrolMode || e is not InputEventKey { Pressed: true, Echo: false } k) return false;
+        if (!_patrolMode || e is not InputEventKey { Pressed: true, Echo: false, AltPressed: false } k) return false; // 0.49: Alt+Enter is the full screen
         if (k.Keycode is not (Key.Enter or Key.KpEnter)) return false;
         if (GetViewport()?.GuiGetFocusOwner() is LineEdit or TextEdit) return false;
         FinishPatrol();

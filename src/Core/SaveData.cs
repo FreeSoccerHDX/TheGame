@@ -49,6 +49,8 @@ public sealed class WorldConfig
     public bool LandBridges { get; set; } = true;
     /// <summary>0.19 server setting: damage between player factions at war (null/false = off; --pvp=on overrides).</summary>
     public bool? Pvp { get; set; }
+    /// <summary>0.49 "Diese Welt beim Laden wieder für Mitspieler öffnen" (host dialog).</summary>
+    public bool OpenForPlayers { get; set; }
     /// <summary>0.44 world option "Spieltempo": pause, 1×–3× for a single player or a host alone (Game.GameSpeedRules); default on.</summary>
     public bool GameSpeed { get; set; } = true;
     /// <summary>0.44 world option "Feierabend": the workers sleep at night, except at wells and the guards (Game.NightRestRules); default on.</summary>

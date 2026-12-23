@@ -10,7 +10,8 @@ namespace Gnomeworks.World;
 // demolish tool would take (Strg).
 public partial class BuildingView
 {
-    static readonly Color ObstacleRed = new(1f, 0.2f, 0.14f), ClearOrange = new(1f, 0.62f, 0.15f);
+    static Color ObstacleRed => UI.MapPaint.Bad;
+    static Color ClearOrange => UI.MapPaint.Careful;
 
     MeshInstance3D _obstacleFrames;
     MultiMeshInstance3D _blockRings, _clearRings, _removeBoxes;
@@ -46,9 +47,17 @@ public partial class BuildingView
         _ringed.Clear();
         _ringed.AddRange(red);
         _ringed.AddRange(orange);
+        if (_frameRed != null) _frameRed.AlbedoColor = ObstacleRed; // the colour help may have changed
         DrawFrames();
         DrawRings(ref _blockRings, "BlockRings", red, ObstacleRed);
         DrawRings(ref _clearRings, "ClearRings", orange, ClearOrange);
+        Tint(_blockRings, ObstacleRed);
+        Tint(_clearRings, ClearOrange);
+    }
+
+    static void Tint(MultiMeshInstance3D node, Color color)
+    {
+        if (node?.Multimesh.Mesh is PrimitiveMesh { Material: StandardMaterial3D m }) m.AlbedoColor = color;
     }
 
     public void HideObstacle()

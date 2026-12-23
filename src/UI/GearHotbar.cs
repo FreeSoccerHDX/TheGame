@@ -134,22 +134,6 @@ public partial class GearHotbar : Control
         _hand.Pose(_world.Player.WorkPhase, _world.Player.IsWorking, _world.Player.GroundSpeed, dt);
     }
 
-    /// <summary>
-    /// 0.40: the key is bound to a hero ability the hero has learned ("ability_1", "ability_2"): it belongs to the
-    /// ability, not to a slot (0.49: only if the player bound it there himself). The slots are chosen by what the hero does anyway, and by the mouse wheel.
-    /// </summary>
-    internal bool AbilityHasKey(Key key)
-    {
-        foreach (var a in SkillDatabase.Abilities)
-        {
-            string action = "ability_" + a.Key;
-            if (!SkillRules.Unlocked(_session?.Progress?.Skills, a.Id) || !InputMap.HasAction(action)) continue;
-            foreach (var e in InputMap.ActionGetEvents(action))
-                if (e is InputEventKey k && (k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode) == key) return true;
-        }
-        return false;
-    }
-
     void DropHand()
     {
         if (_hand != null && IsInstanceValid(_hand)) _hand.QueueFree();
@@ -164,7 +148,6 @@ public partial class GearHotbar : Control
         if (e is InputEventKey { Pressed: true, Echo: false } k && !k.CtrlPressed && !k.AltPressed && !k.ShiftPressed)
         {
             var key = k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode;
-            if (AbilityHasKey(key)) return; // 0.40: HeroBar uses the ability (before, the hotbar swallowed keys 1 and 2 in caves)
             if (key >= Key.Key1 && key <= Key.Key4 && DigitKeyHint.Mode == DigitKeyMode.Weapons) // 0.44: one rule for 1–9 (DigitKeyRules)
             {
                 Select((int)(key - Key.Key1));
@@ -200,8 +183,7 @@ public partial class GearHotbar : Control
                 DurabilityBar.Draw(this, new Vector2(Slot, Slot), s.Item, s.Wear);
                 DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
             }
-            if (!AbilityHasKey(Key.Key1 + i)) // 0.40: the key belongs to a learned ability
-                Outlined(font, origin + new Vector2(6f, 17f), (i + 1).ToString(), HorizontalAlignment.Left, -1, keySize, UiTheme.TextDim);
+            Outlined(font, origin + new Vector2(6f, 17f), (i + 1).ToString(), HorizontalAlignment.Left, -1, keySize, UiTheme.TextDim);
             if (i == GearRules.Weapon && GearRules.IsRanged(ItemDatabase.Get(s.Item)))
                 Outlined(font, origin + new Vector2(0f, Slot - 7f), inv.Count(GearRules.Arrows).ToString(), HorizontalAlignment.Right, Slot - 6f, countSize, inv.Count(GearRules.Arrows) == 0 ? UiTheme.Danger.Lightened(0.25f) : UiTheme.Text); // 0.40: red 0 = none left
         }

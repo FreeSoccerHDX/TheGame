@@ -102,7 +102,7 @@ public sealed class SpamLimiter
 
     /// <summary>Lane of a game command: "/..." chat lines and chat clicks are commands, other chat lines chat.</summary>
     public static SpamKind KindOf(GameCommand command) =>
-        command is ChatCommand c && !(c.Text ?? "").TrimStart().StartsWith('/') ? SpamKind.Chat : SpamKind.Command;
+        command is ChatCommand c && (!(c.Text ?? "").TrimStart().StartsWith('/') || AdminCommands.NameOf(c.Text) == "w") ? SpamKind.Chat : SpamKind.Command; // 0.49: whispers count as chat
 }
 
 /// <summary>
