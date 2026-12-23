@@ -175,6 +175,9 @@ Verweise auf unbekannte Ids sind Warnungen mit Datei und Zeile. Ids mit `village
 `village.food`) sind immer bekannt. Eine Mod mit Warnungen bleibt aktiv, der Mod-Manager zeigt „aktiv · 2 Warnungen“. Ein Gebäude,
 dessen Kosten einen unbekannten Gegenstand nennen, wird ausgelassen.
 
+**Mehrzahl.** Gegenstände haben neben `name` („Steinaxt“) ein Feld `plural` („Steinäxte“); ist der Name selbst schon eine Mehrzahl
+(„Bretter“), nennt `one` das einzelne Stück („Brett“). Ohne diese Felder steht bei jeder Anzahl der Name.
+
 ### Der Mod-Manager
 
 Hauptmenü → **Mods** (oder „Neue Welt“ → **Mods wählen …**) zeigt alle installierten Mods mit Version, Herkunft und Zustand (**aktiv**,

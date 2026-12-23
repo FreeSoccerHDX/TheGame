@@ -23,6 +23,7 @@
     {
       "id": "item.stone_axe",
       "name": "Steinaxt",
+      "plural": "Steinäxte",
       "description": "Eine einfache Axt aus Stein und Holz, mit der sich Bäume fällen lassen.",
       "category": "tool",
       "stackSize": 1,
@@ -40,6 +41,7 @@
     {
       "id": "item.stone_pickaxe",
       "name": "Steinspitzhacke",
+      "plural": "Steinspitzhacken",
       "description": "Eine einfache Spitzhacke aus Stein und Holz, mit der sich Felsen abbauen lassen.",
       "category": "tool",
       "stackSize": 1,
@@ -58,6 +60,7 @@
     {
       "id": "item.stone_hammer",
       "name": "Steinhammer",
+      "plural": "Steinhämmer",
       "description": "Werkzeug für Betriebe wie Sägewerk und Schmelze. Die Arbeiter dort holen ihn sich aus dem Dorflager und arbeiten damit schneller.",
       "category": "tool",
       "stackSize": 1,
@@ -75,6 +78,7 @@
     {
       "id": "item.iron_hammer",
       "name": "Eisenhammer",
+      "plural": "Eisenhämmer",
       "description": "Besseres Werkzeug für Betriebe: noch schnellere Arbeit, und er hält viel länger als ein Steinhammer.",
       "category": "tool",
       "stackSize": 1,
@@ -93,6 +97,7 @@
     {
       "id": "item.iron_axe",
       "name": "Eisenaxt",
+      "plural": "Eisenäxte",
       "description": "Eine geschmiedete Axt. Fällt Bäume doppelt so schnell wie eine Steinaxt und hält viel länger.",
       "category": "tool",
       "stackSize": 1,
@@ -110,6 +115,7 @@
     {
       "id": "item.iron_pickaxe",
       "name": "Eisenspitzhacke",
+      "plural": "Eisenspitzhacken",
       "description": "Eine Spitzhacke mit eisernem Kopf. Baut Stein und Erz doppelt so schnell ab wie eine aus Stein.",
       "category": "tool",
       "stackSize": 1,
@@ -127,6 +133,7 @@
     {
       "id": "item.iron_rake",
       "name": "Eisenharke",
+      "plural": "Eisenharken",
       "description": "Eine Harke mit eisernen Zinken: Säen, Pflegen und Ernten gehen deutlich schneller.",
       "category": "tool",
       "stackSize": 1,
@@ -144,6 +151,7 @@
     {
       "id": "item.steel_axe",
       "name": "Stahlaxt",
+      "plural": "Stahläxte",
       "description": "Eine Axt aus gehärtetem Stahl. Schärfer und haltbarer als jede andere.",
       "category": "tool",
       "stackSize": 1,
@@ -161,6 +169,7 @@
     {
       "id": "item.steel_pickaxe",
       "name": "Stahlspitzhacke",
+      "plural": "Stahlspitzhacken",
       "description": "Eine Spitzhacke aus gehärtetem Stahl, der kein Fels lange widersteht.",
       "category": "tool",
       "stackSize": 1,
@@ -178,6 +187,7 @@
     {
       "id": "item.steel_rake",
       "name": "Stahlharke",
+      "plural": "Stahlharken",
       "description": "Eine leichte Harke mit Zinken aus Stahl, das beste Werkzeug für die Felder.",
       "category": "tool",
       "stackSize": 1,
@@ -196,6 +206,7 @@
     {
       "id": "item.handcart",
       "name": "Handkarren",
+      "plural": "Handkarren",
       "description": "Träger holen ihn sich selbst aus dem Dorflager und tragen damit dreimal so viel. Auf Wegen rollt er am besten.",
       "category": "tool",
       "stackSize": 5,
@@ -210,7 +221,8 @@
     {
       "id": "item.wood",
       "name": "Holz",
-      "description": "Gefälltes Holz, das später für Gebäude und Werkzeuge gebraucht wird.",
+      "plural": "Holz",
+      "description": "Aus gefällten Bäumen. Für Gebäude, Bretter, Werkzeug und Feuer.",
       "category": "resource",
       "stackSize": 50,
       "icon": "wood.png"
@@ -218,7 +230,9 @@
     {
       "id": "item.sticks",
       "name": "Äste",
-      "description": "Dünne Äste aus der Baumkrone, später nützlich für Werkzeugstiele und einfache Bauten.",
+      "plural": "Äste",
+      "one": "Ast",
+      "description": "Fallen beim Fällen ab oder entstehen aus Holz. Für Werkzeugstiele, Pfeile und einfache Bauten.",
       "category": "resource",
       "stackSize": 50,
       "icon": "sticks.png"
@@ -226,7 +240,8 @@
     {
       "id": "item.resin",
       "name": "Harz",
-      "description": "Klebriges Baumharz von Nadelbäumen, später ein Bindemittel für bessere Werkzeuge.",
+      "plural": "Harz",
+      "description": "Klebt an gefällten Nadelbäumen. Hält Werkzeug und Waffen aus Feuerstein zusammen.",
       "category": "resource",
       "stackSize": 30,
       "icon": "resin.png"
@@ -234,7 +249,8 @@
     {
       "id": "item.stone",
       "name": "Stein",
-      "description": "Abgebauter Stein, der später als Baumaterial für Fundamente und Mauern dient.",
+      "plural": "Stein",
+      "description": "Aus Felsen und Minen. Für Gebäude, Mauern und Werkzeug.",
       "category": "resource",
       "stackSize": 50,
       "icon": "stone.png"
@@ -242,7 +258,8 @@
     {
       "id": "item.flint",
       "name": "Feuerstein",
-      "description": "Harter, scharfkantiger Stein, aus dem sich später Klingen und Werkzeuge fertigen lassen.",
+      "plural": "Feuersteine",
+      "description": "Liegt manchmal in Felsen. Aus ihm machst du scharfe Klingen für Äxte, Spitzhacken und Speere.",
       "category": "resource",
       "stackSize": 30,
       "icon": "flint.png"
@@ -250,7 +267,8 @@
     {
       "id": "item.sapling_broadleaf",
       "name": "Laubbaum-Setzling",
-      "description": "Ein junger Laubbaum zum Anpflanzen. Gefällte Bäume wachsen nur langsam und lückenhaft von selbst nach – mit Setzlingen und einem Förster geht es schneller.",
+      "plural": "Laubbaum-Setzlinge",
+      "description": "Ein junger Laubbaum zum Anpflanzen. Neue Bäume wachsen nur aus Setzlingen – ein Förster pflanzt sie.",
       "category": "seed",
       "stackSize": 20,
       "icon": "sapling_broadleaf.png"
@@ -258,7 +276,8 @@
     {
       "id": "item.sapling_conifer",
       "name": "Nadelbaum-Setzling",
-      "description": "Ein junger Nadelbaum zum Anpflanzen. Gefällte Bäume wachsen nur langsam und lückenhaft von selbst nach – mit Setzlingen und einem Förster geht es schneller.",
+      "plural": "Nadelbaum-Setzlinge",
+      "description": "Ein junger Nadelbaum zum Anpflanzen. Neue Bäume wachsen nur aus Setzlingen – ein Förster pflanzt sie.",
       "category": "seed",
       "stackSize": 20,
       "icon": "sapling_conifer.png"
@@ -266,6 +285,7 @@
     {
       "id": "item.apple",
       "name": "Apfel",
+      "plural": "Äpfel",
       "description": "Ein saftiger Wildapfel von einem Laubbaum, der ein wenig satt macht und den Durst lindert.",
       "category": "food",
       "stackSize": 20,
@@ -276,6 +296,7 @@
     {
       "id": "item.pine_nuts",
       "name": "Kiefernsamen",
+      "plural": "Kiefernsamen",
       "description": "Nahrhafte kleine Samen aus den Zapfen eines Nadelbaums, die man roh essen kann.",
       "category": "food",
       "stackSize": 30,
@@ -285,6 +306,7 @@
     {
       "id": "item.dried_meat",
       "name": "Trockenfleisch",
+      "plural": "Trockenfleisch",
       "description": "Haltbarer Reiseproviant aus getrocknetem Fleisch, der lange satt macht.",
       "category": "food",
       "stackSize": 10,
@@ -294,6 +316,7 @@
     {
       "id": "item.flint_axe",
       "name": "Feuersteinaxt",
+      "plural": "Feuersteinäxte",
       "description": "Eine Axt mit scharfer Feuersteinklinge, die Bäume deutlich schneller fällt als eine Steinaxt.",
       "category": "tool",
       "stackSize": 1,
@@ -305,6 +328,7 @@
     {
       "id": "item.flint_pickaxe",
       "name": "Feuersteinspitzhacke",
+      "plural": "Feuersteinspitzhacken",
       "description": "Eine Spitzhacke mit harter Feuersteinspitze, die Felsen deutlich schneller abbaut als eine aus Stein.",
       "category": "tool",
       "stackSize": 1,
@@ -316,7 +340,9 @@
     {
       "id": "item.planks",
       "name": "Bretter",
-      "description": "Grob zugehauene Bretter aus Holz, die später zum Bauen gebraucht werden.",
+      "plural": "Bretter",
+      "one": "Brett",
+      "description": "Aus Holz, von Hand oder im Sägewerk. Für fast alle Gebäude ab dem Zeitalter Dorf.",
       "category": "resource",
       "stackSize": 50,
       "icon": "planks.png"
@@ -324,6 +350,7 @@
     {
       "id": "item.roasted_apple",
       "name": "Bratapfel",
+      "plural": "Bratäpfel",
       "description": "Ein über dem Lagerfeuer gebratener Apfel, weich, süß und deutlich sättigender als ein roher.",
       "category": "food",
       "stackSize": 20,
@@ -334,6 +361,8 @@
     {
       "id": "item.roasted_pine_nuts",
       "name": "Geröstete Kiefernsamen",
+      "plural": "Geröstete Kiefernsamen",
+      "one": "Gerösteter Kiefernsamen",
       "description": "Am Lagerfeuer geröstete Kiefernsamen mit nussigem Duft, die lange satt machen.",
       "category": "food",
       "stackSize": 30,
@@ -343,6 +372,7 @@
       {
       "id": "item.charcoal",
       "name": "Holzkohle",
+      "plural": "Holzkohle",
       "description": "Im Ofen verkohltes Holz. Brennt lange und heiß, ein guter Brennstoff für Öfen.",
       "category": "resource",
       "stackSize": 50,
@@ -351,6 +381,7 @@
     {
       "id": "item.stone_brick",
       "name": "Steinziegel",
+      "plural": "Steinziegel",
       "description": "Aus Stein gebrannter Ziegel, ein festes Baumaterial. Die Ziegelei brennt ihn für das Dorflager, der Ofen für dich.",
       "category": "resource",
       "stackSize": 50,
@@ -359,6 +390,7 @@
     {
       "id": "item.stone_slab",
       "name": "Steinplatte",
+      "plural": "Steinplatten",
       "description": "Eine flach geschlagene Steinplatte. Dein Held stellt sie von Hand aus zwei Steinen her, zum Beispiel für eine Steinbank.",
       "category": "resource",
       "stackSize": 20,
@@ -368,6 +400,7 @@
     {
       "id": "item.grain",
       "name": "Getreide",
+      "plural": "Getreide",
       "description": "Reife Ähren vom Feld. In der Mühle wird daraus Mehl und schließlich Brot.",
       "category": "resource",
       "stackSize": 50,
@@ -376,6 +409,7 @@
     {
       "id": "item.bread",
       "name": "Brot",
+      "plural": "Brote",
       "description": "Frisch gebackenes Brot aus der Mühle, ein nahrhaftes Grundnahrungsmittel des Dorfes.",
       "category": "food",
       "stackSize": 30,
@@ -385,6 +419,7 @@
     {
       "id": "item.fish",
       "name": "Fisch",
+      "plural": "Fische",
       "description": "Ein frisch gefangener Fisch aus dem See oder Fluss.",
       "category": "food",
       "stackSize": 30,
@@ -395,6 +430,7 @@
     {
       "id": "item.venison",
       "name": "Jagdfleisch",
+      "plural": "Jagdfleisch",
       "description": "Fleisch von erlegtem Wild aus der Jagdhütte, sehr nahrhaft.",
       "category": "food",
       "stackSize": 20,
@@ -405,6 +441,8 @@
     {
       "id": "item.egg",
       "name": "Eier",
+      "plural": "Eier",
+      "one": "Ei",
       "description": "Frische Eier aus dem Hühnerstall.",
       "category": "food",
       "stackSize": 30,
@@ -415,6 +453,7 @@
     {
       "id": "item.meat",
       "name": "Fleisch",
+      "plural": "Fleisch",
       "description": "Fleisch von überzähligen Tieren der Weide oder des Hühnerstalls.",
       "category": "food",
       "stackSize": 20,
@@ -425,6 +464,7 @@
     {
       "id": "item.wool",
       "name": "Wolle",
+      "plural": "Wolle",
       "description": "Geschorene Schafwolle. Die Weberei macht Tuch daraus.",
       "category": "resource",
       "stackSize": 50,
@@ -434,6 +474,7 @@
     {
       "id": "item.cloth",
       "name": "Tuch",
+      "plural": "Tuch",
       "description": "Fester Wollstoff aus der Weberei. An der Werkbank wird daraus ein Tuchwams.",
       "category": "resource",
       "stackSize": 50,
@@ -444,6 +485,7 @@
     {
       "id": "item.wood_club",
       "name": "Holzkeule",
+      "plural": "Holzkeulen",
       "description": "Ein schwerer Knüppel aus Hartholz, mit dem man sich Wölfe vom Leib hält.",
       "category": "tool",
       "stackSize": 1,
@@ -457,6 +499,7 @@
     {
       "id": "item.stone_spear",
       "name": "Steinspeer",
+      "plural": "Steinspeere",
       "description": "Ein langer Speer mit Feuersteinspitze: trifft aus größerem Abstand.",
       "category": "tool",
       "stackSize": 1,
@@ -470,6 +513,7 @@
     {
       "id": "item.spear",
       "name": "Speer",
+      "plural": "Speere",
       "description": "Ein ausgewogener Jagdspeer aus der Werkbank, mit Fell umwickeltem Griff.",
       "category": "tool",
       "stackSize": 1,
@@ -483,6 +527,7 @@
     {
       "id": "item.hide",
       "name": "Fell",
+      "plural": "Felle",
       "description": "Das Fell eines Wolfes, gut für Griffe, Riemen und warme Kleidung.",
       "category": "resource",
       "stackSize": 20,
@@ -493,6 +538,7 @@
     {
       "id": "item.wood_axe",
       "name": "Holzaxt",
+      "plural": "Holzäxte",
       "description": "Eine grob geschnitzte Axt ganz aus Holz. Besser als bloße Hände, aber langsam und schnell abgenutzt.",
       "category": "tool",
       "stackSize": 1,
@@ -508,6 +554,7 @@
     {
       "id": "item.wood_pickaxe",
       "name": "Holzspitzhacke",
+      "plural": "Holzspitzhacken",
       "description": "Eine Spitzhacke mit gehärteter Holzspitze. Bricht schnell, ist aber besser als bloße Hände.",
       "category": "tool",
       "stackSize": 1,
@@ -523,6 +570,7 @@
     {
       "id": "item.wood_rake",
       "name": "Holzharke",
+      "plural": "Holzharken",
       "description": "Eine Harke mit Holzzinken. Damit bestellen Feldarbeiter ihre Felder schneller als mit bloßen Händen.",
       "category": "tool",
       "stackSize": 1,
@@ -538,6 +586,7 @@
     {
       "id": "item.stone_rake",
       "name": "Steinharke",
+      "plural": "Steinharken",
       "description": "Eine Harke mit Zinken aus geschärftem Stein. Feldarbeiter säen, pflegen und ernten damit zügig.",
       "category": "tool",
       "stackSize": 1,
@@ -556,6 +605,7 @@
     {
       "id": "item.iron_ore",
       "name": "Eisenerz",
+      "plural": "Eisenerz",
       "description": "Rostrotes Gestein mit Eisenadern. Minen an eisenhaltigen Orten fördern es neben Stein (Karte: Ebene „Erze“), auch Höhlen und Händler haben es. Im Ofen werden 2 Eisenerz zu 1 Eisenbarren.",
       "category": "resource",
       "stackSize": 30,
@@ -565,6 +615,7 @@
     {
       "id": "item.coal",
       "name": "Kohle",
+      "plural": "Kohle",
       "description": "Schwarze Steinkohle aus Minen an kohlehaltigen Orten (Karte: Ebene „Erze“). Brennt im Ofen länger als Holzkohle.",
       "category": "resource",
       "stackSize": 30,
@@ -574,6 +625,7 @@
     {
       "id": "item.iron_bar",
       "name": "Eisenbarren",
+      "plural": "Eisenbarren",
       "description": "Geschmolzenes Eisen in Barrenform, im Ofen aus 2 Eisenerz gebrannt (mit Holz, Holzkohle oder Kohle). Gebraucht für Schwerter, alle Forschungen ab der Eisenzeit, den Aufstieg ab der Ritterzeit und den Ausbau von Gebäuden auf Stufe 3.",
       "category": "resource",
       "stackSize": 30,
@@ -582,7 +634,8 @@
     {
       "id": "item.gear", // 0.46 (src/Game/Industry46.cs)
       "name": "Zahnrad",
-      "description": "Ein Rad aus Eisen und Holz mit Zähnen aus Messing. Die Mechanikwerkstatt macht es, später die Fabrik in Serie. Gebraucht für Maschinen, Gebäude und Forschungen ab der Mechanik.",
+      "plural": "Zahnräder",
+      "description": "Ein Rad aus Eisen und Holz mit Zähnen aus Messing. Die Mechanikwerkstatt macht es, ab der Dampfzeit auch die Fabrik in Serie. Gebraucht für Maschinen, Gebäude und Forschungen ab der Mechanik.",
       "category": "resource",
       "stackSize": 50,
       "icon": "gear.png",
@@ -590,6 +643,7 @@
     {
       "id": "item.steel", // 0.46 (src/Game/Industry46.cs)
       "name": "Stahl",
+      "plural": "Stahl",
       "description": "Zäher, harter Stahl. Der Hochofen kocht ihn aus Eisenbarren und Kohle, die Fabrik in Serie. Gebraucht für Gebäude und Forschungen ab der Dampfzeit.",
       "category": "resource",
       "stackSize": 30,
@@ -598,6 +652,7 @@
     {
       "id": "item.coil", // 0.46 (src/Game/Industry46.cs)
       "name": "Leuchtspule",
+      "plural": "Leuchtspulen",
       "description": "Eine Spule, die leuchtet, sobald Strom fließt. Die Fabrik wickelt sie ab der Elektrozeit aus Eisenbarren und Steinziegeln. Gebraucht für die Technik der letzten Zeitalter.",
       "category": "resource",
       "stackSize": 30,
@@ -606,6 +661,7 @@
     {
       "id": "item.gold_nugget",
       "name": "Goldnugget",
+      "plural": "Goldnuggets",
       "description": "Glänzendes Gold aus den Schätzen der Höhlen und vom Handel. Daraus entstehen Ausrüstung für den Helden und geschliffene Runen, manche Forschungen und Händler verlangen es auch.",
       "category": "resource",
       "stackSize": 50,
@@ -614,6 +670,7 @@
     {
       "id": "item.cave_crystal",
       "name": "Höhlenkristall",
+      "plural": "Höhlenkristalle",
       "description": "Ein seltener, leuchtender Kristall, den nur Höhlenwächter hüten. Man braucht ihn für die beste Ausrüstung des Helden, für mächtige Runen und für die Forschung an Portalen.",
       "category": "resource",
       "stackSize": 10,
@@ -622,6 +679,7 @@
     {
       "id": "item.rune_strength",
       "name": "Rune der Stärke",
+      "plural": "Runen der Stärke",
       "description": "Ein Stein mit eingeritztem Hammerzeichen. In einen Runenplatz des Helden gesetzt, schlägt er härter zu.",
       "category": "rune",
       "stackSize": 10,
@@ -630,6 +688,7 @@
     {
       "id": "item.rune_haste",
       "name": "Rune der Eile",
+      "plural": "Runen der Eile",
       "description": "Ein glatter Flussstein mit Flügelzeichen. Der Held läuft, rennt und schwimmt schneller.",
       "category": "rune",
       "stackSize": 10,
@@ -638,6 +697,7 @@
     {
       "id": "item.rune_diligence",
       "name": "Rune des Fleißes",
+      "plural": "Runen des Fleißes",
       "description": "Ein Stein mit Spitzhackenzeichen. Der Held fällt Bäume und baut Steine schneller ab.",
       "category": "rune",
       "stackSize": 10,
@@ -646,6 +706,7 @@
     {
       "id": "item.rune_stone",
       "name": "Rune des Steins",
+      "plural": "Runen des Steins",
       "description": "Ein schwerer grauer Runenstein. Er gibt dem Helden Rüstung: jeder Treffer schmerzt weniger.",
       "category": "rune",
       "stackSize": 10,
@@ -654,6 +715,7 @@
     {
       "id": "item.rune_life",
       "name": "Rune des Lebens",
+      "plural": "Runen des Lebens",
       "description": "Ein warm leuchtender Runenstein. Der Held hält mehr Treffer aus.",
       "category": "rune",
       "stackSize": 10,
@@ -662,6 +724,7 @@
     {
       "id": "item.rune_fury",
       "name": "Rune der Wut",
+      "plural": "Runen der Wut",
       "description": "Ein roter Splitter mit Blitzzeichen. Der Held schlägt im Kampf schneller zu.",
       "category": "rune",
       "stackSize": 10,
@@ -670,6 +733,7 @@
     {
       "id": "item.rune_berserker",
       "name": "Rune des Berserkers",
+      "plural": "Runen des Berserkers",
       "description": "Eine seltene, dunkelrote Rune. Schneller und härter zuschlagen – wirkt nicht zusammen mit der Rune der Wut.",
       "category": "rune",
       "stackSize": 10,
@@ -678,6 +742,7 @@
     {
       "id": "item.rune_wild",
       "name": "Rune der Wildnis",
+      "plural": "Runen der Wildnis",
       "description": "Eine grüne, uralte Rune aus tiefen Höhlen. Schneller laufen und schneller abbauen.",
       "category": "rune",
       "stackSize": 10,
@@ -688,6 +753,7 @@
     {
       "id": "item.hide_cap",
       "name": "Fellkappe",
+      "plural": "Fellkappen",
       "description": "Eine dicke Kappe aus Wolfsfell. Fängt den einen oder anderen Biss ab.",
       "category": "equipment",
       "stackSize": 1,
@@ -696,6 +762,7 @@
     {
       "id": "item.hide_vest",
       "name": "Fellwams",
+      "plural": "Fellwämser",
       "description": "Ein mit Riemen verschnürtes Wams aus mehreren Fellen.",
       "category": "equipment",
       "stackSize": 1,
@@ -704,6 +771,7 @@
     {
       "id": "item.cloth_vest",
       "name": "Tuchwams",
+      "plural": "Tuchwämser",
       "description": "Ein dick gefüttertes, gestepptes Wams aus Wolltuch. Schützt besser als Fell.",
       "category": "equipment",
       "stackSize": 1,
@@ -712,6 +780,7 @@
     {
       "id": "item.wolf_tooth_amulet",
       "name": "Wolfszahn-Amulett",
+      "plural": "Wolfszahn-Amulette",
       "description": "Eine Kette aus Wolfszähnen. Selten bei Wölfen und Banditen zu finden.",
       "category": "equipment",
       "stackSize": 1,
@@ -720,6 +789,7 @@
     {
       "id": "item.lucky_charm",
       "name": "Glücksbringer",
+      "plural": "Glücksbringer",
       "description": "Ein geschnitzter Anhänger mit Feuerstein. Die Arbeit geht leichter von der Hand.",
       "category": "equipment",
       "stackSize": 1,
@@ -732,6 +802,7 @@
     {
       "id": "item.steel_sword",
       "name": "Stahlschwert",
+      "plural": "Stahlschwerter",
       "description": "Eine lange Klinge aus gehärtetem Stahl mit vergoldeter Parierstange. Schlägt deutlich härter zu als ein Eisenschwert.",
       "category": "tool",
       "stackSize": 1,
@@ -745,6 +816,7 @@
     {
       "id": "item.crystal_blade",
       "name": "Kristallklinge",
+      "plural": "Kristallklingen",
       "description": "Höhlenkristalle in Stahl gefasst: die stärkste Waffe, die ein Held führen kann. Sie leuchtet in der Dunkelheit.",
       "category": "tool",
       "stackSize": 1,
@@ -758,6 +830,7 @@
     {
       "id": "item.iron_helmet",
       "name": "Eisenhelm",
+      "plural": "Eisenhelme",
       "description": "Ein Helm aus geschmiedetem Eisen mit Nasenschutz.",
       "category": "equipment",
       "stackSize": 1,
@@ -766,6 +839,7 @@
     {
       "id": "item.iron_cuirass",
       "name": "Eisenharnisch",
+      "plural": "Eisenharnische",
       "description": "Ein Brustpanzer aus Eisen, mit Gold vernietet. Fängt viele Schläge ab.",
       "category": "equipment",
       "stackSize": 1,
@@ -774,6 +848,7 @@
     {
       "id": "item.steel_helmet",
       "name": "Stahlhelm",
+      "plural": "Stahlhelme",
       "description": "Ein polierter Helm mit rotem Kamm und einem Kristall im Futter, der Hiebe dämpft.",
       "category": "equipment",
       "stackSize": 1,
@@ -782,6 +857,7 @@
     {
       "id": "item.steel_cuirass",
       "name": "Stahlharnisch",
+      "plural": "Stahlharnische",
       "description": "Eine vollständige Rüstung für den Oberkörper aus Stahl, Gold und Kristall. Besser geschützt ist kein Held.",
       "category": "equipment",
       "stackSize": 1,
@@ -790,6 +866,7 @@
     {
       "id": "item.crystal_amulet",
       "name": "Kristallamulett",
+      "plural": "Kristallamulette",
       "description": "Ein Höhlenkristall in Gold gefasst. Der Held schlägt härter zu und hält mehr aus.",
       "category": "equipment",
       "stackSize": 1,
@@ -798,6 +875,7 @@
     {
       "id": "item.sword",
       "name": "Schwert",
+      "plural": "Schwerter",
       "description": "Eine geschmiedete Klinge aus Eisen mit Parierstange. Trifft hart und schnell.",
       "category": "tool",
       "stackSize": 1,
@@ -811,6 +889,7 @@
     {
       "id": "item.bow",
       "name": "Bogen",
+      "plural": "Bögen",
       "description": "Ein Langbogen aus Holz. Schießt Pfeile auf Gegner in bis zu 14 m Entfernung – jeder Schuss braucht einen Pfeil.",
       "category": "tool",
       "stackSize": 1,
@@ -825,6 +904,7 @@
     {
       "id": "item.crossbow",
       "name": "Armbrust",
+      "plural": "Armbrüste",
       "description": "Ein kurzer Stahlbogen auf einem Holzschaft. Damit bildet der Schießstand Armbrustschützen aus.",
       "category": "tool",
       "stackSize": 5,
@@ -833,6 +913,7 @@
     {
       "id": "item.plate_armour",
       "name": "Plattenrüstung",
+      "plural": "Plattenrüstungen",
       "description": "Geschmiedete Platten für Brust, Arme und Beine. Die Burg rüstet damit Ritter aus.",
       "category": "tool",
       "stackSize": 5,
@@ -841,6 +922,8 @@
     {
       "id": "item.arrows",
       "name": "Pfeile",
+      "plural": "Pfeile",
+      "one": "Pfeil",
       "description": "Gefiederte Pfeile mit Steinspitze für den Bogen. Jeder Schuss verbraucht einen.",
       "category": "tool",
       "stackSize": 50,

@@ -24,7 +24,12 @@ public sealed class ItemDef
     public const string CategoryEquipment = "equipment";
 
     public string Id { get; set; } = "";
+    /// <summary>Name in lists and headings ("Holz", "Steinaxt", "Bretter").</summary>
     public string Name { get; set; } = "";
+    /// <summary>0.49: name with an amount other than one ("3 Steinäxte"); every item of the game has one, a mod may leave it out.</summary>
+    public string Plural { get; set; }
+    /// <summary>0.49: name with the amount one, only for names that are a plural already ("1 Brett").</summary>
+    public string One { get; set; }
     public string Description { get; set; } = "";
     /// <summary>"tool", "food", "resource" or "seed".</summary>
     public string Category { get; set; } = "resource";
@@ -115,6 +120,18 @@ public static class ItemDatabase
         id != null && _data.ById.TryGetValue(id, out var def) ? def : null;
 
     public static string NameOf(string id) => Get(id)?.Name ?? id;
+
+    /// <summary>0.49: the name that fits <paramref name="n"/> pieces ("Steinaxt", "Steinäxte").</summary>
+    public static string NameFor(string id, long n)
+    {
+        var def = Get(id);
+        if (def == null) return id;
+        string special = n is 1 or -1 ? def.One : def.Plural;
+        return string.IsNullOrWhiteSpace(special) ? def.Name : special;
+    }
+
+    /// <summary>0.49: "1 Steinaxt", "3 Steinäxte", "1.250 Holz".</summary>
+    public static string Amount(string id, long n) => $"{Gnomeworks.Game.Plural.Number(n)} {NameFor(id, n)}";
 
     public static int StackSizeOf(string id) => Get(id)?.StackSize ?? 1;
 
