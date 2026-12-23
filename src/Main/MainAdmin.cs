@@ -51,8 +51,9 @@ public partial class Main
     /// <summary>Chat in the HUD, admin buttons of the player list, the "Sicherungen" window (called by BuildUi).</summary>
     void SetupAdminUi(Control root)
     {
-        _chat = new ChatBox { Name = "Chat" };
+        _chat = new ChatBox { Name = "Chat" }; // below the windows while nobody types (HudOrder below)
         _hud.AddChild(_chat);
+        HudOrder.BelowWindows(_hud, _chat);
         _chat.InputToggled += open =>
         {
             if (_world != null && _state == State.Playing) _world.InputEnabled = !open && !_overlay.IsOpen;

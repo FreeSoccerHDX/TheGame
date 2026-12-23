@@ -272,7 +272,7 @@ public partial class FactionView : Node3D
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 52, PixelSize = 0.012f, OutlineSize = 12,
             Position = new Vector3(0f, hy + 8.5f, 0f), HorizontalAlignment = HorizontalAlignment.Center,
         };
-        root.AddChild(label);
+        root.AddChild(WorldLabel.Limit(label));
         shown.Label = label;
         UpdateLabel(shown, site, state);
         Sync(shown, site, state);

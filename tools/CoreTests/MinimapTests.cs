@@ -268,14 +268,6 @@ public static class MinimapTests
         Assert.Equal(MinimapBuildingKind.Ally, MinimapContentRules.BuildingKind(3, 2, DiplomacyStance.Alliance), "allied clan");
         Assert.Equal(MinimapBuildingKind.Enemy, MinimapContentRules.BuildingKind(3, 2, DiplomacyStance.War), "clan at war");
         Assert.Equal(MinimapBuildingKind.Own, MinimapContentRules.BuildingKind(2, 2, DiplomacyStance.War), "own team even with a broken stance");
-        // The right HUD column: the event card stops above the feed's newest row; the feed only below the column.
-        Assert.Equal(900f - 349f - MinimapContentRules.ColumnBottomReserve, MinimapContentRules.EventsMaxHeight(900f, 349f, 170f), "1600x900: card down to the reserve");
-        Assert.Equal(170f, MinimapContentRules.EventsMaxHeight(576f, 300f, 170f), "tiny HUD: at least the smallest card (it scrolls)");
-        Assert.Equal(900f - MinimapContentRules.FeedBottom - 734f - 10f, MinimapContentRules.FeedRoom(900f, 734f), "feed below the card");
-        Assert.Equal(0f, MinimapContentRules.FeedRoom(720f, 700f), "no room: no rows (they come back)");
-        Assert.True(float.IsPositiveInfinity(MinimapContentRules.FeedRoom(900f, 0f)), "empty column: no limit");
-        float card = 900f - 349f - MinimapContentRules.ColumnBottomReserve;
-        Assert.True(MinimapContentRules.FeedRoom(900f, 349f + card) >= 38f, "a full-height card leaves one feed row");
         Assert.True(MinimapRules.Size(576f) < 140f && MinimapRules.Size(576f) >= MinimapRules.MinSize, "1280x720 at 125 %: a smaller minimap");
     }
 }

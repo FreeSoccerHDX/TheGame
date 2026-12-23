@@ -86,6 +86,16 @@ public partial class Main
         _hud.Resources.Bind(_session?.Village);
         var buildings = _session?.Buildings;
         _hud.Resources.CapacityOf = buildings == null ? null : key => TechRules.StorageCapacity(buildings.All, _session?.Tech, VillageRules.LocalTeam, key); // 0.12; 0.15: with the research bonus
+        _hud.Resources.Eaters = () =>
+        {
+            int team = VillageRules.LocalTeam, workers = 0, upkeep = 0;
+            if (_session?.Units != null)
+                foreach (var u in _session.Units.All)
+                    if (u.Team != team) continue;
+                    else if (u.Kind == UnitRules.Worker) workers++;
+                    else upkeep += MilitaryRules.Get(u.Kind)?.Upkeep ?? 0;
+            return (workers, upkeep, SeasonRules.Hunger(_session?.Clock?.Season ?? SeasonRules.Spring));
+        };
         VillageWindow.Find(_hud)?.Close();
         BindTech(); // 0.12 (MainTech.cs)
         StopHeroBuild();

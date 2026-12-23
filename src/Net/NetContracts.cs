@@ -578,7 +578,8 @@ public sealed record InventorySyncEvent(List<SlotData> Slots, List<SlotData> Gea
 /// <summary>To the owner: items went into the inventory. <paramref name="From"/> = gathered node, null = picked up from a pile.</summary>
 public sealed record ItemsGainedEvent(string Item, int Count, ResourceId? From) : GameEvent;
 /// <summary>To the owner: a short message ("Inventar voll – liegt am Boden"); Warning = shown as warning.</summary>
-public sealed record NoticeEvent(string Text, bool Warning) : GameEvent;
+/// <remarks>0.49: Topic = the kind of warning (WarningRules.Kind…) this belongs to: it goes to the warning column with its place instead of the feed (HudLayout49.cs).</remarks>
+public sealed record NoticeEvent(string Text, bool Warning, string Topic = null, double? X = null, double? Z = null) : GameEvent;
 /// <summary>To the owner: he put on, took off or broke a piece of gear (its sound; not sent on joining or loading).</summary>
 public sealed record HeroGearEvent(GearChange Change, string Item) : GameEvent;
 /// <summary>To the player who placed something: what it cost and how much of it came from the stockpile and from his backpack.</summary>

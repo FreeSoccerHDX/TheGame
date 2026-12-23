@@ -96,7 +96,6 @@ public partial class Main
         _world.AddChild(_caveView);
         _caveFirstPerson = CaveFirstPerson.For(_world, _caveView); // 0.31: caves in first person
         _caveFirstPerson.UiBlocking = CaveUiBlocking;
-        _caveFirstPerson.Notice = (text, warn) => _hud.Feed.Message(text, warn);
         _caveFirstPerson.Scripted = _args.Has("shots") || _args.Has("mp-test"); // 0.34: scripts aim themselves, no mouse capture
         _world.AddChild(_caveFirstPerson);
         var caveMap = CaveMinimap.Ensure(_hud, _world, _caveView); // 0.34: the cave minimap (explored cells, exit)
@@ -136,8 +135,8 @@ public partial class Main
             c.Canvas.DrawCircle(p, r, col);
             c.Canvas.DrawCircle(p + new Vector2(0f, r * 0.25f), r * 0.5f, new Color(0.05f, 0.04f, 0.04f));
             if (c.Compact || font == null) continue;
-            c.Canvas.DrawStringOutline(font, p + new Vector2(r + 4f, 5f), CaveRules.Label(s, c.Session?.Caves?.Get(s.Id)), HorizontalAlignment.Left, -1, 13, 4, new Color(0.08f, 0.05f, 0.03f, 0.9f));
-            c.Canvas.DrawString(font, p + new Vector2(r + 4f, 5f), CaveRules.Label(s, c.Session?.Caves?.Get(s.Id)), HorizontalAlignment.Left, -1, 13, col.Lightened(0.3f));
+            c.Canvas.DrawStringOutline(font, p + new Vector2(r + 4f, 5f), CaveRules.Label(s, c.Session?.Caves?.Get(s.Id)), HorizontalAlignment.Left, -1, 14, 4, new Color(0.08f, 0.05f, 0.03f, 0.9f));
+            c.Canvas.DrawString(font, p + new Vector2(r + 4f, 5f), CaveRules.Label(s, c.Session?.Caves?.Get(s.Id)), HorizontalAlignment.Left, -1, 14, col.Lightened(0.3f));
         }
     }
 }

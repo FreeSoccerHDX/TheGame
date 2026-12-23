@@ -74,7 +74,7 @@ public partial class Main
             var column = Warnings;
             column?.Log.Clear();
             for (int i = 0; i < 3; i++) column?.Log.Add("test", $"Testwarnung {i}", TestClock);
-            await Frames(4);
+            await Frames(6);
             bool Clear() => column != null && column.Visible && column.PanelRect.Position.Y >= ui.TaskRect.End.Y && !column.PanelRect.Intersects(ui.TaskRect);
             bool belowOpen = Clear();
             float topOpen = column?.PanelRect.Position.Y ?? 0;

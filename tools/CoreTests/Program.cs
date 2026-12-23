@@ -54,6 +54,7 @@ public static class Program
         Onboard44Tests.Register(Add); // 0.44 (agent C): task list, first-time tips, key bar
         Onboard49Tests.Register(Add); // 0.49: chapters of the task list without dead ends, difficulty, wiki ages
         Warn44Tests.Register(Add); // 0.44 (agent D): warning column, number key rule
+        Hud49Tests.Register(Add); // 0.49: HUD layout, stock colours, warnings that leave by themselves
         SeasonTests.Register(Add); // 0.19: seasons and weather level 2
         LevelTests.Register(Add);
         MachineTests.Register(Add);

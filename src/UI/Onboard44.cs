@@ -68,6 +68,7 @@ public partial class Onboard44 : Control
     public bool KeyBarShown => _keyBar.Visible;
     public string KeyBarText { get; private set; } = "";
     public Rect2 TaskRect => _taskPanel.GetGlobalRect();
+    public Rect2 TipRect => _tipPanel.GetGlobalRect();
     public Rect2 KeyBarRect => _keyBar.GetGlobalRect();
     /// <summary>Screen y below the shown task list and tip (0 = neither shown); the warning column starts under it.</summary>
     public float ColumnBottom => !Visible ? 0 : Mathf.Max(_taskPanel.Visible ? _taskPanel.GetGlobalRect().End.Y : 0, _tipPanel.Visible ? _tipPanel.GetGlobalRect().End.Y : 0);
@@ -116,7 +117,7 @@ public partial class Onboard44 : Control
         _tipTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(_tipTitle);
         _tipOk = new Button { Text = "OK", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Tipp schließen (Tipps abschalten: Optionen)" };
-        _tipOk.AddThemeFontSizeOverride("font_size", 13);
+        _tipOk.AddThemeFontSizeOverride("font_size", 14);
         _tipOk.Pressed += ConfirmTip;
         head.AddChild(_tipOk);
         _tipText = UiTheme.Label("", 14, UiTheme.Text);
@@ -147,6 +148,23 @@ public partial class Onboard44 : Control
     /// <summary>A row of the task list: id, text, hint, ticked.</summary>
     public readonly record struct TaskRow(string Id, string Text, string Hint, bool Done);
 
+    bool _collapsed, _squeezed;
+
+    /// <summary>0.49: the strip ends at <paramref name="floor"/>: with too little room the list shows only its title.</summary>
+    public void FitInto(float floor)
+    {
+        if (!_taskPanel.Visible || _collapsed) return;
+        float rows = _rows.GetCombinedMinimumSize().Y + 4f;
+        float full = ColumnBottom + (_rows.Visible ? 0f : rows);
+        bool squeeze = full > floor - (_squeezed ? 24f : 0f); // some slack: no folding back and forth
+        if (squeeze == _squeezed) return;
+        _squeezed = squeeze;
+        _rowsKey = ""; // the next ShowTasks rebuilds title and rows
+        _rows.Visible = !squeeze;
+        _taskPanel.ResetSize();
+        _column.ResetSize();
+    }
+
     /// <summary>Shows the list (rebuilt only when something changed); the title names the age and counts its whole chapter.</summary>
     public void ShowTasks(IReadOnlyList<TaskRow> rows, string age, int done, int total, bool collapsed)
     {
@@ -154,6 +172,8 @@ public partial class Onboard44 : Control
         _taskPanel.Visible = true;
         if (key == _rowsKey) return;
         _rowsKey = key;
+        _collapsed = collapsed;
+        collapsed |= _squeezed;
         _header.Text = $"{(collapsed ? "▸" : "▾")} Aufgaben {done}/{total} · {age}";
         _rows.Visible = !collapsed;
         foreach (var c in _rows.GetChildren()) c.QueueFree();
@@ -201,13 +221,13 @@ public partial class Onboard44 : Control
         var col = UiTheme.VBox(4);
         col.MouseFilter = MouseFilterEnum.Ignore;
         indent.AddChild(col);
-        var hint = UiTheme.Label(r.Hint, 13, UiTheme.TextDim);
+        var hint = UiTheme.Label(r.Hint, 14, UiTheme.TextDim);
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         hint.CustomMinimumSize = new Vector2(Width - 46, 0);
         hint.MouseFilter = MouseFilterEnum.Ignore;
         col.AddChild(hint);
         _showMe = new Button { Text = "Zeig mir", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsHorizontal = SizeFlags.ShrinkBegin, TooltipText = "Öffnet das passende Fenster oder zeigt den Ort" };
-        _showMe.AddThemeFontSizeOverride("font_size", 12);
+        _showMe.AddThemeFontSizeOverride("font_size", 14);
         _showMe.Pressed += () => TaskChosen?.Invoke(r.Id);
         col.AddChild(_showMe);
         _rows.AddChild(indent);

@@ -5,7 +5,8 @@ using Gnomeworks.Game;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// Small clock left of the compass (roadmap stage 29): weather icon and "Tag 2 · 14:30 · Regen".
+/// Small clock in the upper right corner (roadmap stage 29): weather icon and "Tag 2 · 14:30 · Regen · Frühling", below it
+/// the forecast. 0.49: <see cref="HudLayout"/> places it in one row with the game speed and shortens it on narrow screens.
 /// Also adds the time and weather lines of the debug window (F2).
 /// </summary>
 public partial class ClockDisplay : PanelContainer
@@ -27,9 +28,8 @@ public partial class ClockDisplay : PanelContainer
         AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.72f), 8, null, 0, 10, 4));
         SetAnchorsPreset(LayoutPreset.TopRight);
         GrowHorizontal = GrowDirection.Begin;
-        OffsetRight = -114;
-        OffsetLeft = -114;
-        OffsetTop = 46;
+        OffsetRight = OffsetLeft = -Gnomeworks.Game.HudLayoutRules.RightEdge;
+        OffsetTop = Gnomeworks.Game.HudLayoutRules.TopEdge;
         var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         rows.AddThemeConstantOverride("separation", 0);
         AddChild(rows);
@@ -38,14 +38,15 @@ public partial class ClockDisplay : PanelContainer
         rows.AddChild(row);
         _icon = new WeatherIcon { CustomMinimumSize = new Vector2(18, 18), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         row.AddChild(_icon);
-        _label = UiTheme.Label("", 14, UiTheme.Text);
+        _icon.MouseFilter = MouseFilterEnum.Stop; // the same tooltip as the text (the short clock has only the symbol)
+        _label = HudText.Fit(UiTheme.Label("", 14, UiTheme.Text), 14);
         _label.MouseFilter = MouseFilterEnum.Stop; // 0.33: tooltip of the coming weather
         row.AddChild(_label);
-        _season = UiTheme.Label("", 14, new Color(0.62f, 0.86f, 0.55f));
+        _season = HudText.Fit(UiTheme.Label("", 14, new Color(0.62f, 0.86f, 0.55f)), 14);
         _season.Name = "Season";
         _season.MouseFilter = MouseFilterEnum.Stop; // tooltip
         row.AddChild(_season);
-        _forecast = UiTheme.Label("", 12, UiTheme.TextDim);
+        _forecast = HudText.Fit(UiTheme.Label("", 14, UiTheme.TextDim), 14);
         _forecast.Name = "Forecast";
         _forecast.MouseFilter = MouseFilterEnum.Stop;
         _forecast.HorizontalAlignment = HorizontalAlignment.Right;
@@ -59,12 +60,53 @@ public partial class ClockDisplay : PanelContainer
     /// <summary>0.19: forecast line (tests).</summary>
     public string ForecastText => _forecast.Text;
     /// <summary>0.34: the forecast line is shown ("Wetterkunde"; tests).</summary>
-    public bool ForecastShown => _forecast.Visible;
+    public bool ForecastShown => _knows;
     /// <summary>0.34: tooltip of the current weather (tests).</summary>
     public string WeatherTooltip => _label.TooltipText;
 
-    /// <summary>Text currently shown (tests).</summary>
-    public string Text => _label.Text;
+    /// <summary>Day, time and weather in words (tests; the short clock shows the weather only as a symbol).</summary>
+    public string Text => _full;
+
+    string _full = "", _brief = "";
+    bool _knows, _short;
+    float _wide, _narrow;
+    int _measuredFont;
+
+    /// <summary>0.49: only day and time, the weather as a symbol, no forecast line (all of it stays in the tooltips).</summary>
+    public bool Short
+    {
+        get => _short;
+        set
+        {
+            if (_short == value) return;
+            _short = value;
+            ApplyLength();
+        }
+    }
+
+    void ApplyLength()
+    {
+        string text = _short ? _brief : _full;
+        if (_label.Text != text) _label.Text = text;
+        bool line = _knows && !_short;
+        if (_forecast.Visible != line) _forecast.Visible = line;
+    }
+
+    /// <summary>0.49: how wide the clock is in words or shortened (measured from the texts, so the layout can choose before it changes).</summary>
+    public float WidthFor(bool shortened)
+    {
+        int size = _label.GetThemeFontSize("font_size");
+        if (_measuredFont != size) // the texts reset it too
+        {
+            _measuredFont = size;
+            var font = _label.GetThemeFont("font");
+            float Of(string text) => text.Length == 0 ? 0 : font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+            float rest = 20f + 18f + 6f + 6f + Of(_season.Text); // margins, symbol, gaps, season
+            _narrow = Mathf.Ceil(rest + Of(_brief));
+            _wide = Mathf.Ceil(Mathf.Max(rest + Of(_full), 20f + (_knows ? Of(_forecast.Text) : 0f)));
+        }
+        return shortened ? _narrow : _wide;
+    }
 
     /// <summary>Called by the HUD each frame with the session's clock (null hides the display).</summary>
     public void UpdateFrom(WorldClock clock, double delta)
@@ -82,8 +124,9 @@ public partial class ClockDisplay : PanelContainer
         // "Bewölkt – Gewitter zieht auf", then "Gewitter" once the storm is there.
         var sample = clock.WeatherIn(zone);
         var weather = sample.Shown;
-        string text = $"Tag {clock.Day} · {clock.ClockText} · {WeatherSchedule.Describe(sample)}";
-        if (_label.Text != text) _label.Text = text;
+        _brief = $"Tag {clock.Day} · {clock.ClockText}";
+        _full = $"{_brief} · {WeatherSchedule.Describe(sample)}";
+        _measuredFont = 0;
         string tipNow = sample.Coming is { } coming
             ? $"Gerade: {WeatherSchedule.Name(weather)}. Das Wetter wechselt zu {WeatherSchedule.Name(coming)}.\n"
               + "Schlechtes Wetter kommt nach und nach: erst Wolken, dann Regen oder Schnee, ein Gewitter (mit Blitzen) zuletzt.\n"
@@ -91,7 +134,8 @@ public partial class ClockDisplay : PanelContainer
             : $"Gerade: {WeatherSchedule.Name(weather)}.";
         bool knows = ForecastKnown?.Invoke() != false; // 0.34: the forecast needs the research "Wetterkunde" (ResearchPerks)
         if (!knows) tipNow += "\n" + ResearchPerks.TextNoForecast;
-        if (_label.TooltipText != tipNow) _label.TooltipText = tipNow;
+        else tipNow += "\n" + Forecasts.Text(clock.ForecastIn(zone)) + ".";
+        if (_label.TooltipText != tipNow) _label.TooltipText = _icon.TooltipText = tipNow;
         _icon.Set(weather, clock.Night > 0.5);
         int season = clock.Season;
         string seasonText = "· " + SeasonRules.Name(season);
@@ -103,7 +147,8 @@ public partial class ClockDisplay : PanelContainer
         string tip = SeasonRules.Tooltip(season, clock.Day, clock.SeasonDays)
                      + FormattableString.Invariant($"\nTageslicht {clock.DaylightHours:0.#} h · Klima hier: {SeasonRules.ZoneName(zone)}");
         if (_season.TooltipText != tip) _season.TooltipText = tip;
-        if (_forecast.Visible != knows) _forecast.Visible = knows;
+        _knows = knows;
+        ApplyLength();
         if (!knows)
         {
             if (_forecast.Text != "") _forecast.Text = "";

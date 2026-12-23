@@ -294,7 +294,7 @@ public sealed partial class GameAuthority
         {
             if (u.CarryCount > 0 && u.Carry != null) drops.Add(new ItemStack(u.Carry, u.CarryCount));
             JobsOnReset(u);
-            ClanNotice(ClanOfUnit(u), MilitaryRules.IsSoldier(u) ? $"{MilitaryRules.Get(u.Kind).Name} ist gefallen" : CombatRules.TextWorkerKilled); // 0.30; 0.43: only the clan
+            ClanNotice(ClanOfUnit(u), MilitaryRules.IsSoldier(u) ? $"{MilitaryRules.Get(u.Kind).Name} ist gefallen" : CombatRules.TextWorkerKilled, topic: WarningRules.KindFallen, x: u.X, z: u.Z); // 0.30; 0.43: only the clan
         }
         TroopKill(u, byUnit); // 0.30: experience for the soldier that slew it (GameAuthority.Military.cs)
         if (drops.Count > 0)
@@ -859,7 +859,7 @@ public sealed partial class GameAuthority
         string key = $"{kind.Id}:{team}";
         if (_attackNotice.TryGetValue(key, out double last) && _combatClock - last < 60) return;
         _attackNotice[key] = _combatClock;
-        ClanNotice(team, ThreatRules.AttackText(kind, PackAround49(u))); // 0.49: "Ein Höhlentroll greift an!"
+        ClanNotice(team, ThreatRules.AttackText(kind, PackAround49(u)), topic: WarningRules.KindAttack, x: u.X, z: u.Z); // 0.49: "Ein Höhlentroll greift an!"
     }
 
     bool NearestThreat(Unit u, double radius, out double x, out double z)

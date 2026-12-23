@@ -43,12 +43,12 @@ public sealed partial class GameAuthority
         return AnnounceRaid(team, new RaidPlan { Bandits = 2 }, "camp", -1, x, z, warn);
     }
 
-    /// <summary>A notice to every online player of the clan.</summary>
-    void ClanNotice(int team, string text, bool warning = true)
+    /// <summary>A notice to every online player of the clan; with <paramref name="topic"/> (WarningRules.Kind…) for the warning column, at its place.</summary>
+    void ClanNotice(int team, string text, bool warning = true, string topic = null, double? x = null, double? z = null)
     {
         if (Sink == null) return;
         foreach (int id in _players.Keys)
-            if (TeamOf(id) == team) Sink.Send(id, new NoticeEvent(text, warning));
+            if (TeamOf(id) == team) Sink.Send(id, new NoticeEvent(text, warning, topic, x, z));
     }
 
     static int ClanOfUnit(Unit u) => u.Team > 0 ? u.Team : VillageRules.DefaultTeam;

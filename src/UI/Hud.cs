@@ -37,7 +37,7 @@ public partial class Hud : Control
     public BuildMenu Build { get; } = new() { Name = "Build", Visible = false };
     /// <summary>Storage window of a chest (stage 22). Places and styles itself.</summary>
     public StorageWindow Storage { get; } = new() { Name = "Storage", Visible = false };
-    /// <summary>Clock and weather left of the compass (stage 29). Places and styles itself.</summary>
+    /// <summary>Clock and weather in the upper right corner (stage 29).</summary>
     public ClockDisplay Clock { get; } = new() { Name = "Clock" };
     /// <summary>Village resource bar at the top centre (0.11). Bound by Main to the session's stockpile.</summary>
     public ResourceBar Resources { get; } = new() { Name = "Resources" };
@@ -54,8 +54,8 @@ public partial class Hud : Control
     Tween _toastTween;
 
     /// <summary>Distance of the pickup feed from the right and bottom screen edge (bottom clears the hint bar).</summary>
-    const float FeedRight = 20;
-    const float FeedBottom = 64;
+    const float FeedRight = Gnomeworks.Game.HudLayoutRules.RightEdge;
+    const float FeedBottom = Gnomeworks.Game.HudLayoutRules.FeedBottom;
 
     public Hud()
     {
@@ -69,23 +69,16 @@ public partial class Hud : Control
         AddChild(Profiling);
         Debug.AddLine("Leistung", "profiler", Profiling.HintText);
 
-        _compass = new Compass { CustomMinimumSize = new Vector2(84, 84), MouseFilter = MouseFilterEnum.Stop }; // 0.15: clickable (turns the camera)
-        _compass.SetAnchorsPreset(LayoutPreset.TopRight);
-        _compass.OffsetLeft = -104;
-        _compass.OffsetTop = 18;
-        _compass.OffsetRight = -20;
-        _compass.OffsetBottom = 102;
+        const float side = Gnomeworks.Game.HudLayoutRules.CompassSize; // 0.49: placed by HudLayout, left of the minimap
+        _compass = new Compass { CustomMinimumSize = new Vector2(side, side), Size = new Vector2(side, side), MouseFilter = MouseFilterEnum.Stop }; // 0.15: clickable (turns the camera)
         AddChild(_compass);
         AddChild(Clock);
         Clock.AddDebugLines(Debug);
 
         // Optional small frame rate counter below the compass ("FPS anzeigen"; hidden while the debug window is open).
-        _fps = UiTheme.Label("", 13, UiTheme.TextDim);
-        _fps.SetAnchorsPreset(LayoutPreset.TopRight);
-        _fps.OffsetLeft = -124;
-        _fps.OffsetRight = -20;
-        _fps.OffsetTop = 106;
-        _fps.HorizontalAlignment = HorizontalAlignment.Right;
+        _fps = HudText.Fit(UiTheme.Outlined(UiTheme.Label("", 14, UiTheme.TextDim), 4), 14);
+        _fps.CustomMinimumSize = new Vector2(side + 10f, 0);
+        _fps.HorizontalAlignment = HorizontalAlignment.Center;
         _fps.MouseFilter = MouseFilterEnum.Ignore;
         _fps.Visible = false;
         AddChild(_fps);
@@ -210,6 +203,7 @@ public partial class Hud : Control
     public override void _Process(double delta)
     {
         using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
+        HudLayout.Update(this, _world); // 0.49: first of all, every part asks it for its borders
         // While a window is open the feed only uses the space below it; the world hover tooltip
         // is hidden while the pointer is over a window or dragging a slot.
         float lowest = 0;
@@ -217,7 +211,11 @@ public partial class Hud : Control
         if (Crafting.IsOpen) lowest = Mathf.Max(lowest, Crafting.PanelRect.End.Y);
         if (Storage.IsOpen) lowest = Mathf.Max(lowest, Storage.PanelRect.End.Y);
         lowest = Mathf.Max(lowest, HudColumn.ColumnBottom); // 0.33 (N2): never over the right column (minimap, event card, profiler)
-        Feed.MaxHeight = lowest > 0 ? Mathf.Max(0, Size.Y - FeedBottom - lowest - 10) : float.PositiveInfinity;
+        // 0.49: above the panel of the selection or the build menu where they reach under it.
+        float floor = HudLayout.Floor(Size.X - FeedRight - PickupFeed.MaxWidth, Size.X - FeedRight, FeedBottom);
+        if (GetNodeOrNull<CaveHud>("CaveHud")?.PromptRect is { } ask && ask.Size.X > 0 && ask.End.X > Size.X - FeedRight - PickupFeed.MaxWidth) floor = Mathf.Min(floor, ask.Position.Y - Gnomeworks.Game.HudLayoutRules.Gap);
+        Feed.OffsetTop = Feed.OffsetBottom = floor - Size.Y;
+        Feed.MaxHeight = Gnomeworks.Game.HudLayoutRules.FeedRoom(floor, lowest);
         var mouse = GetViewport().GetMousePosition();
         bool overMachine = GetNodeOrNull<MachineWindow>("Machine") is { IsOpen: true } mw && mw.PanelRect.HasPoint(mouse);
         bool overStation = GetNodeOrNull<StationWindow>("Station") is { IsOpen: true } sw && sw.PanelRect.HasPoint(mouse);
@@ -230,6 +228,13 @@ public partial class Hud : Control
         // The crafting window sits on the left: the debug window moves beside it while both are open.
         float debugX = Crafting.IsOpen && Crafting.PanelRect.Size.X > 0 ? Crafting.PanelRect.End.X + 12 : 18;
         if (Debug.Position.X != debugX) Debug.Position = new Vector2(debugX, 18);
+    }
+
+    /// <summary>0.49: the compass and the FPS line under it (HudLayout).</summary>
+    internal void PlaceCompass(Vector2 at)
+    {
+        if (_compass.Position != at) _compass.Position = at;
+        _fps.Position = at + new Vector2(-5f, _compass.Size.Y);
     }
 
     /// <summary>Held "show_players" with a bound directory, but not while typing in a text field.</summary>

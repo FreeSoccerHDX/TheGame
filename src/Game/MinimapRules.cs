@@ -84,7 +84,7 @@ public static class MinimapRules
 
     /// <summary>German tooltip of the minimap.</summary>
     public static string Tooltip(string toggleKey, string mapKey) =>
-        $"Minikarte\nKlick: große Karte ({mapKey}) an dieser Stelle öffnen\nMausrad oder + / −: zoomen\nN-Knopf: nach Norden ausrichten oder mit der Kamera drehen\n{toggleKey}: Minikarte ein- und ausblenden\n"
+        $"Minikarte\nKlick: große Karte ({mapKey}) an dieser Stelle öffnen\nMausrad oder + / −: zoomen\nKnopf mit dem Drehpfeil: Karte mit der Kamera drehen oder nach Norden ausrichten\n{toggleKey}: Minikarte ein- und ausblenden\n"
         + "Dunkelgrüne Punkte: Bäume · graue Punkte: Felsen\nGebäude in Teamfarbe: eigene weiß umrandet, Verbündete grün, Feinde rot\nNPC-Siedlungen in der Farbe ihres Volkes"; // 0.33 (N2): legend
 }
 
@@ -222,18 +222,6 @@ public static class MinimapContentRules
     /// <summary>Room kept free under the right HUD column (HUD pixels): the key help line, the pickup feed's anchor and
     /// one row of it, so a tall event card never covers the newest pickup or notice.</summary>
     public const float ColumnBottomReserve = 120f;
-    /// <summary>The pickup feed (bottom right) is anchored this far above the bottom edge (Hud.FeedBottom).</summary>
-    public const float FeedBottom = 64f;
-
-    /// <summary>
-    /// Highest the event card may be: from its top down to the reserve at the bottom, at least <paramref name="minHeight"/>.
-    /// </summary>
-    public static float EventsMaxHeight(float screenHeight, float eventsTop, float minHeight) =>
-        Math.Max(minHeight, screenHeight - eventsTop - ColumnBottomReserve);
-
-    /// <summary>Height the pickup feed may use above its anchor without reaching into the column (+ 10 px gap); ∞ = no limit.</summary>
-    public static float FeedRoom(float screenHeight, float columnBottom) =>
-        columnBottom > 0 ? Math.Max(0f, screenHeight - FeedBottom - columnBottom - 10f) : float.PositiveInfinity;
 }
 
 /// <summary>One row of the waypoint list: the waypoint, its distance and direction from the hero, and what the player may do.</summary>

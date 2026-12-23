@@ -5,7 +5,10 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.UI;
 
-/// <summary>Bottom-right list of recent pickups ("+3 Holz" with icon) and short warnings ("Inventar voll").</summary>
+/// <summary>
+/// Bottom-right list of recent pickups ("+3 Holz" with icon) and short answers to what the player just did ("Inventar
+/// voll"). What belongs here and what not: the rule for messages in HudLayout49.cs.
+/// </summary>
 /// <remarks>
 /// The control itself is a zero-size anchor point (the Hud places it); rows stack upwards from
 /// its position, newest at the bottom, right-aligned. Ignores the mouse entirely.
@@ -15,7 +18,11 @@ public partial class PickupFeed : Control
     const int MaxRows = 6;
     /// <summary>Widest message line (UI units).</summary>
     const float MaxMessageWidth = 440;
+    /// <summary>0.49: widest row with its margins (the layout keeps this strip free).</summary>
+    public const float MaxWidth = MaxMessageWidth + 24;
     const double MergeWindow = 1.5;
+    /// <summary>0.49: the same text again within these seconds counts up in its row ("Zu weit weg  ×3").</summary>
+    public const double SameTextWindow = 5.0;
     const double Lifetime = 3.0;
     const double FadeOut = 0.6;
     const double FadeIn = 0.15;
@@ -29,6 +36,8 @@ public partial class PickupFeed : Control
         public PanelContainer Panel;
         public Label Amount;
         public string Item;
+        /// <summary>0.49: text of a message row, null for items.</summary>
+        public string Text;
         /// <summary>Where a paid item came from ("aus dem Lager"), null for pickups.</summary>
         public string Source;
         public int Count;
@@ -149,12 +158,32 @@ public partial class PickupFeed : Control
     /// <summary>0.40: the text of the newest message (tests).</summary>
     public string LastMessage { get; private set; } = "";
 
-    /// <summary>Adds a text row without icon; warnings ("Inventar voll") are amber.</summary>
+    /// <summary>0.49: the text rows as shown, oldest first ("Zu weit weg  ×3"; tests).</summary>
+    public IEnumerable<string> MessageRows
+    {
+        get
+        {
+            foreach (var r in _rows)
+                if (r.Text != null) yield return r.Amount.Text;
+        }
+    }
+
+    /// <summary>Adds a text row without icon; warnings ("Inventar voll") are amber. The same text again refreshes its row.</summary>
     public void Message(string text, bool warning = false)
     {
         if (string.IsNullOrEmpty(text)) return;
         LastMessage = text;
-        var row = new Row { Born = _now, Last = _now, Life = BannerText.Seconds(Lifetime, text) };
+        for (int i = _rows.Count - 1; i >= 0; i--)
+        {
+            var r = _rows[i];
+            if (r.Text != text || _now - r.Last > SameTextWindow) continue;
+            r.Count++;
+            r.Last = _now;
+            r.Amount.Text = $"{text}  ×{r.Count}";
+            r.Amount.CustomMinimumSize = new Vector2(Mathf.Min(MaxMessageWidth, BannerText.Natural(r.Amount, r.Amount.Text)), 30);
+            return;
+        }
+        var row = new Row { Text = text, Count = 1, Born = _now, Last = _now, Life = BannerText.Seconds(Lifetime, text) };
         row.Panel = NewPanel(warning ? WarningStyle : RowStyle);
         var label = UiTheme.Label(text, 16, warning ? UiTheme.Warning : UiTheme.Text, bold: warning);
         label.MouseFilter = MouseFilterEnum.Ignore;

@@ -101,9 +101,7 @@ public partial class Main
             _shownAge = age.Id;
             if (up)
             {
-                var unlocked = TechRules.BuildingsOfAge(age).Select(b => b.Name).ToList();
-                AgeAnnouncement.Show(_hud, $"Neues Zeitalter: {age.Name}",
-                    unlocked.Count > 0 ? "Neue Gebäude: " + string.Join(", ", unlocked) : age.Description);
+                AgeAnnouncement.ShowAge(_hud, age);
                 AudioManager.Play(Sfx.CraftDone);
                 GD.Print($"[tech] new age {age.Id}: {TechText(_session.Tech)}");
             }

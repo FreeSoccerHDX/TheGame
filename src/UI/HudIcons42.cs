@@ -6,7 +6,7 @@ namespace Gnomeworks.UI;
 
 // 0.42 (agent C, playtest "durch Symbole ersetzen"): small icons for counters that used to be words: workers, idle
 // workers, soldiers, living places. Drawn once in code (no asset files), cached; the counters keep their words in the
-// tooltip. Also a helper for "Zahl + Symbol" rows.
+// tooltip. Also a helper for "Symbol + Zahl" rows.
 public static class HudIcons
 {
     static Texture2D _worker, _idle, _places;
@@ -28,17 +28,17 @@ public static class HudIcons
 
     static bool Alive(Texture2D t) => t != null && GodotObject.IsInstanceValid(t);
 
-    /// <summary>"Zahl + Symbol": an HBox with the count label and the icon; returns the box, the label is its first child.</summary>
-    public static HBoxContainer Counter(Texture2D icon, string text, float iconSize, int font, string tooltip)
+    /// <summary>"Symbol + Zahl" (0.49: like the resources, the symbol always left): an HBox with the icon and the count label.</summary>
+    public static (HBoxContainer Box, Label Count) Counter(Texture2D icon, string text, float iconSize, int font, string tooltip)
     {
         var box = CraftingStyle.Quiet(UiTheme.HBox(3));
         box.MouseFilter = Control.MouseFilterEnum.Pass;
         box.TooltipText = tooltip ?? "";
         var label = CraftingStyle.Text(text ?? "", font, UiTheme.Text, bold: true);
         label.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        box.AddChild(label);
         box.AddChild(Icon(icon, iconSize));
-        return box;
+        box.AddChild(label);
+        return (box, label);
     }
 
     /// <summary>A texture rect of the icon, <paramref name="size"/> pixels square, ignoring the mouse.</summary>

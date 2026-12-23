@@ -22,7 +22,10 @@ public sealed class WarningEntry
     public string Clock { get; set; } = "";
     /// <summary>How often it happened while merged (1 = once).</summary>
     public int Count { get; set; } = 1;
+    /// <summary>Clicked, or old enough to stand only in the history.</summary>
     public bool Read { get; set; }
+    /// <summary>0.49: simulated seconds a lasting state was last seen (<see cref="WarningLog.Keep"/>).</summary>
+    public double Seen { get; set; }
     public bool HasPlace => double.IsFinite(X) && double.IsFinite(Z);
     /// <summary>"Lager voll (3×)".</summary>
     public string Label => Count > 1 ? $"{Text} ({Count}×)" : Text;
@@ -31,8 +34,10 @@ public sealed class WarningEntry
 /// <summary>
 /// 0.44: the history of the warning column, newest first and at most <see cref="MaxEntries"/> lines. The same warning
 /// (kind and text) again within its merge time moves its line to the top and counts up instead of adding a line, so a
-/// long attack or a store that stays full does not flood the column. Read state: a line is unread until it is clicked
-/// or the whole list is opened (<see cref="MarkAllRead"/>). Client only, no shared state.
+/// long attack or a store that stays full does not flood the column. Read state: a line is unread until it is clicked,
+/// the whole list is opened (<see cref="MarkAllRead"/>) or, 0.49, nothing repeated it for a minute (<see cref="Expire"/>).
+/// A lasting state (<see cref="WarningRules.IsState"/>) stays as long as it lasts and leaves when it is solved
+/// (<see cref="Keep"/>). Client only, no shared state.
 /// </summary>
 public sealed class WarningLog
 {
@@ -66,7 +71,7 @@ public sealed class WarningLog
             entry.Read = false;
         }
         else entry = new WarningEntry { Id = _nextId++, Kind = kind, Text = text };
-        entry.Time = now;
+        entry.Time = entry.Seen = now;
         entry.Clock = clock ?? "";
         if (double.IsFinite(x) && double.IsFinite(z)) { entry.X = x; entry.Z = z; }
         if (unit != 0) entry.Unit = unit;
@@ -98,6 +103,28 @@ public sealed class WarningLog
         return entry;
     }
 
+    /// <summary>0.49: events nobody repeated for <see cref="WarningRules.ShownSeconds"/> go to the history (read).</summary>
+    public void Expire(double now)
+    {
+        foreach (var e in _entries)
+            if (!e.Read && !WarningRules.IsState(e.Kind) && now - e.Time >= WarningRules.ShownSeconds) { e.Read = true; Version++; }
+    }
+
+    /// <summary>
+    /// 0.49: lines of states that are over disappear. <paramref name="lasting"/>: the states of now (kind and text; an empty
+    /// text = the kind's one line, whatever it says). A state counts as over after <see cref="WarningRules.SolvedAfter"/>
+    /// seconds without it (workers try again in between).
+    /// </summary>
+    public void Keep(ISet<(string Kind, string Text)> lasting, double now)
+    {
+        foreach (var e in _entries)
+            if (WarningRules.IsState(e.Kind) && (lasting.Contains((e.Kind, e.Text)) || lasting.Contains((e.Kind, "")))) e.Seen = now;
+        if (_entries.RemoveAll(e => WarningRules.IsState(e.Kind) && now - e.Seen >= WarningRules.SolvedAfter) > 0) Version++;
+    }
+
+    /// <summary>0.49: the same kind was told within the last <paramref name="seconds"/> (a notice about it says nothing new).</summary>
+    public bool Told(string kind, double now, double seconds) => _entries.Any(e => e.Kind == kind && now - e.Time <= seconds);
+
     public WarningEntry Get(long id) => _entries.FirstOrDefault(e => e.Id == id);
 
     public void MarkRead(long id)
@@ -124,21 +151,33 @@ public sealed class WarningLog
 public static class WarningRules
 {
     public const string KindRaid = "raid", KindAttack = "attack", KindDestroyed = "destroyed", KindFallen = "fallen",
-        KindNoWay = "noway", KindStoreFull = "storefull", KindHunger = "hunger", KindPower = "power"; // 0.46: power
+        KindNoWay = "noway", KindStoreFull = "storefull", KindHunger = "hunger", KindPower = "power", // 0.46: power
+        KindTownCentre = "towncentre"; // 0.49
 
     public const string Title = "Warnungen";
     /// <summary>Seconds the worker states merge (they come and go often; one line per few minutes is enough).</summary>
     public const double WorkerMergeSeconds = 180;
 
+    /// <summary>0.49: seconds an event line stays without a repeat, then it stands only in the history.</summary>
+    public const double ShownSeconds = 60;
+    /// <summary>0.49: seconds without a state until its line goes.</summary>
+    public const double SolvedAfter = 5;
+
+    /// <summary>0.49: a state that lasts until it is solved (its line leaves by itself then); the rest are events.</summary>
+    public static bool IsState(string kind) => kind is KindNoWay or KindStoreFull or KindHunger or KindPower or KindTownCentre;
+
+    /// <summary>Seconds within which a notice of the server repeats what the client already told from the hit itself.</summary>
+    public static double ToldSeconds(string kind) => kind == KindAttack ? WarningLog.MergeSeconds : kind is KindDestroyed or KindFallen ? 5 : 0;
+
     public static string TextRaid(string wind, string size) =>
-        $"Überfall aus {(string.IsNullOrWhiteSpace(wind) ? "unbekannter Richtung" : wind)} angekündigt" + (string.IsNullOrWhiteSpace(size) ? "" : $" – {size}");
+        $"Überfall aus {(string.IsNullOrWhiteSpace(wind) ? "unbekannter Richtung" : wind)}" + (string.IsNullOrWhiteSpace(size) ? "" : $" – {size}");
     public static string TextAttacked(string building) => $"{building} wird angegriffen";
     public static string TextDestroyed(string building) => $"{building} zerstört";
     public static string TextFallen(string unit) => $"{unit} gefallen";
-    public const string TextNoWay = "Arbeiter kommen nicht hin – kein Weg";
+    public const string TextNoWay = "Arbeiter finden keinen Weg";
     public const string TextNoStore = "Arbeiter erreichen kein Lager";
-    public const string TextStoreFull = "Lager voll – Arbeiter warten";
-    public const string TextHunger = "Arbeiter hungern – kein Essen im Lager";
+    public const string TextStoreFull = "Lager voll, Arbeiter warten";
+    public const string TextHunger = "Arbeiter hungern, kein Essen da";
 
     /// <summary>0.46: "Kein Strom: Fabrik steht still" / "Zu wenig Strom: 5 Gebäude stehen still".</summary>
     public static string TextPower(bool shortage, int count, string name) =>
@@ -155,5 +194,5 @@ public static class WarningRules
     };
 
     /// <summary>Danger lines (red) against the rest (yellow).</summary>
-    public static bool IsDanger(string kind) => kind is KindRaid or KindAttack or KindDestroyed or KindFallen;
+    public static bool IsDanger(string kind) => kind is KindRaid or KindAttack or KindDestroyed or KindFallen or KindTownCentre;
 }

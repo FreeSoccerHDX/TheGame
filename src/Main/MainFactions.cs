@@ -152,7 +152,7 @@ public partial class Main
             c.Canvas.DrawColoredPolygon(new[] { p + new Vector2(-k, 0.2f * k), p + new Vector2(0, -k), p + new Vector2(k, 0.2f * k) }, new Color(0.15f, 0.1f, 0.06f));
             c.Canvas.DrawRect(new Rect2(p + new Vector2(-k * 0.6f, 0.2f * k), new Vector2(k * 1.2f, k * 0.7f)), new Color(0.95f, 0.9f, 0.8f));
             if (!c.Compact && font != null)
-                c.Canvas.DrawString(font, p + new Vector2(r + 5f, 5f), $"{s.Name} ({FactionRules.StanceText(stance)})", HorizontalAlignment.Left, -1, 13, ring);
+                c.Canvas.DrawString(font, p + new Vector2(r + 5f, 5f), $"{s.Name} ({FactionRules.StanceText(stance)})", HorizontalAlignment.Left, -1, 14, ring);
         }
     }
 }

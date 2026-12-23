@@ -34,7 +34,7 @@ public partial class Main
             _session.Tech.Team(team).Age = id;
             _session.Tech.Raise(team);
             await Frames(3);
-            if (_hud.GetNodeOrNull<Control>("AgeAnnouncement") is { } banner) banner.Visible = false; // the "Neues Zeitalter" banner (screenshots)
+            if (_hud.GetNodeOrNull<AgeAnnouncement>("AgeAnnouncement") is { } banner) banner.Dismiss(); // the "Neues Zeitalter" banner (screenshots)
         }
         SaveInfo old = null;
         var layout0 = (Size: GetWindow().Size, Scale: GameSettings.Current.UiScale, Name: "before");

@@ -176,9 +176,8 @@ public partial class TownBanners : Node3D
             PixelSize = 0.012f,
             OutlineModulate = new Color(0.06f, 0.05f, 0.04f, 0.9f),
             Position = new Vector3(0f, 7.4f, 0f),
-            VisibilityRangeEnd = 160f,
         };
-        root.AddChild(label);
+        root.AddChild(WorldLabel.Limit(label));
         AddChild(root);
         return new Banner { Root = root, Cloth = cloth, Label = label };
     }

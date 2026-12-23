@@ -617,6 +617,8 @@ public partial class PlayerCharacter
             case ItemsGainedEvent g:
                 OnItemsGained(g);
                 break;
+            case NoticeEvent { Topic: not null }: // 0.49: told by the warning column (Main.OnWarningEvent)
+                break;
             case NoticeEvent n:
                 if (n.Warning) Warn(n.Text, force: n.Text is CombatRules.TextDefeated or CombatRules.TextDefeatedKept); // 0.14: the defeat is never swallowed by an earlier warning
                 else if (!string.IsNullOrEmpty(n.Text)) Notice?.Invoke(n.Text, false);

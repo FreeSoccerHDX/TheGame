@@ -128,7 +128,7 @@ public partial class AreaOverlay : Node3D
         margin.AddChild(box);
         _title = new Label { Text = "Arbeitsbereich", HorizontalAlignment = HorizontalAlignment.Center };
         _info = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        _info.AddThemeFontSizeOverride("font_size", 13);
+        _info.AddThemeFontSizeOverride("font_size", 14);
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         row.AddThemeConstantOverride("separation", 6);
         _move = new Button { Text = ForestryRules.TextMoveArea, TooltipText = "Danach auf den Boden klicken: dort liegt die Mitte des Bereichs (Rechtsklick oder Esc bricht ab)." };

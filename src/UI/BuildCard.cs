@@ -197,7 +197,7 @@ public partial class BuildCard : Button
     }
 
     /// <summary>The building's icon from res://assets/icons/ (raw PNG first, like item icons), else the item placeholder.</summary>
-    static Texture2D IconOf(BuildingDef def)
+    internal static Texture2D IconOf(BuildingDef def)
     {
         string file = def.Icon ?? "";
         Texture2D tex = Gnomeworks.Core.ModAssets.Icon(def.Id, file); // stage 45: asset packs first

@@ -26,7 +26,6 @@ public partial class DigitKeyHint : Control
     public Func<bool> Shown { get; set; }
     public Func<IDigitCategoryMenu> Menu { get; set; }
     /// <summary>Main: screen rect of the build menu panel (the line stands above it).</summary>
-    public Func<Rect2> MenuRect { get; set; }
     public Func<Control> Hotbar { get; set; }
     public Func<IReadOnlyList<(int Number, int Count)>> Groups { get; set; }
     public Func<bool> SoldiersSelected { get; set; }
@@ -48,6 +47,7 @@ public partial class DigitKeyHint : Control
     public string TilesText => Visible && _tiles.Visible ? _tilesKey : "";
     /// <summary>0.49: screen rectangle of line and tiles (tests).</summary>
     public Rect2 Rect => Visible && (_box.Visible || _tiles.Visible) ? _column.GetGlobalRect() : new Rect2();
+    public Rect2 PanelRect => Rect;
     /// <summary>Tabs picked by a number key (tests).</summary>
     public int CategoryKeys { get; private set; }
 
@@ -78,7 +78,7 @@ public partial class DigitKeyHint : Control
         _box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         _box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.7f), 6, null, 0, 8, 2));
         _column.AddChild(_box);
-        _label = UiTheme.Label("", 12, UiTheme.TextDim);
+        _label = UiTheme.Label("", 14, UiTheme.TextDim);
         _label.MouseFilter = MouseFilterEnum.Ignore;
         _box.AddChild(_label);
     }
@@ -105,14 +105,15 @@ public partial class DigitKeyHint : Control
         if (mode == DigitKeyMode.Weapons && hotbar is { Visible: true } bar)
         {
             var r = bar.GetGlobalRect();
-            pos = new Vector2(r.Position.X - size.X - 8f, r.Position.Y + 22f); // left of the slots (the cave prompt is above them)
+            // Left of the slots; on a narrow screen the hero's bars stand there: right of them.
+            float left = r.Position.X - size.X - 8f;
+            pos = new Vector2(left >= HudLayout.BarsRight + 6f ? left : r.End.X + 8f, r.End.Y - size.Y + 4f);
         }
-        else if (mode == DigitKeyMode.BuildCategories && MenuRect?.Invoke() is { } m && m.Size.X > 0)
-            pos = new Vector2(m.Position.X + 4f, m.Position.Y - size.Y - 3f);
         else
         {
-            float bottom = KeyBar?.Invoke() is { } k && k.Size.Y > 0 ? k.Position.Y : view.Y;
-            pos = new Vector2((view.X - size.X) * 0.5f, bottom - size.Y - 6f);
+            // In the middle at the lower edge, above the key bar (the panels of the selection and the build menu end above it).
+            float below = Onboard44.Find(GetParent() as Control) is { KeyBarShown: true } b ? b.KeyBarRect.Position.Y - 1f : view.Y - 6f;
+            pos = new Vector2((view.X - size.X) * 0.5f, below - size.Y);
         }
         _column.Position = pos;
     }
@@ -152,7 +153,7 @@ public partial class DigitKeyHint : Control
                 MouseDefaultCursorShape = CursorShape.PointingHand,
                 TooltipText = count == 1 ? $"Gruppe {number}: 1 Einheit. Klick oder Taste {number} wählt sie aus." : $"Gruppe {number}: {count} Einheiten. Klick oder Taste {number} wählt sie aus.",
             };
-            tile.AddThemeFontSizeOverride("font_size", 13);
+            tile.AddThemeFontSizeOverride("font_size", 14);
             foreach (var state in new[] { "normal", "hover", "pressed" })
                 tile.AddThemeStyleboxOverride(state, UiTheme.Box(new Color(0.05f, 0.1f, 0.14f, state == "normal" ? 0.8f : 0.95f), 5, state == "normal" ? UiTheme.TextDim with { A = 0.4f } : UiTheme.AccentHover, 1, 8, 2));
             int n = number;

@@ -171,7 +171,7 @@ public partial class WaypointLabels : Node3D
                     OutlineRenderPriority = 4,
                     Visible = false,
                 };
-                AddChild(label);
+                AddChild(WorldLabel.Limit(label, 0)); // hidden by its distance to the focus (Range)
                 _labels[w.Id] = label;
             }
             label.Text = w.Name;

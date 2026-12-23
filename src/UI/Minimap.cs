@@ -9,13 +9,13 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.33 corner minimap ("Minikarte", rules: src/Game/MinimapRules.cs): a square map in the right HUD column below the
-/// compass (and the FPS line); "Untätige Arbeiter", events and profiler stack below it (<see cref="HudColumn"/>).
+/// clock, the compass at its left (0.49: the only north marker, HudLayout49.cs); "Untätige Arbeiter", events and profiler stack below it (<see cref="HudColumn"/>).
 /// Draws the terrain chunks of the big map (shared <see cref="MapTerrain"/> cache: nothing is rendered twice), the forest
 /// and rocks (0.33 N2: <see cref="MinimapNodes"/>, baked per chunk), the buildings of every team like the big map (own ones
 /// with a white outline, other clans by their team colour, NPC settlement houses in their faction colour), enemies, other players, the waypoints of the player's view and the hero arrow in the middle – only what
 /// this game knows (a client: its interest areas; waypoints: what the server shares with it). Redrawn
-/// <see cref="MinimapRules.RedrawHz"/> times a second, not every frame. North up or turned with the camera (option, "N"
-/// button). Mouse wheel / + − zoom; a click opens the big map there, a right click sends the selection or the hero there (0.42). Hidden underground, while the big map is open and
+/// <see cref="MinimapRules.RedrawHz"/> times a second, not every frame. North up or turned with the camera (option, button
+/// in its corner). Mouse wheel / + − zoom; a click opens the big map there, a right click sends the selection or the hero there (0.42). Hidden underground, while the big map is open and
 /// by the option "Minikarte anzeigen" (key N). Below the map: the line of the compass target ("Ziel: …").
 /// Created by Main.BindMinimap as child "Minimap" of the HUD (just above the compass in the draw order).
 /// </summary>
@@ -114,13 +114,14 @@ public partial class Minimap : Control
         _zoomIn = SmallButton("+", "Näher heran (Mausrad)");
         _zoomIn.Name = "ZoomIn";
         _zoomIn.Pressed += () => ZoomStep(true);
-        _north = SmallButton("N", "Nach Norden ausgerichtet (an)\noder mit der Kamera drehen (aus).\nAuch in den Optionen: „Minikarte nach Norden ausrichten“.");
+        _north = SmallButton("", "Karte mit der Kamera drehen (an)\noder fest nach Norden ausrichten (aus).\nAuch in den Optionen: „Minikarte nach Norden ausrichten“.");
         _north.Name = "North";
         _north.ToggleMode = true;
-        _north.Toggled += on => SetNorthUp(on);
+        _north.Toggled += on => SetNorthUp(!on);
+        _north.Draw += DrawTurnSymbol;
         _target = new Label { Name = "Target", MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Right };
         _target.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.78f), 5, null, 0, 6, 1));
-        _target.AddThemeFontSizeOverride("font_size", 13);
+        HudText.Fit(_target, 14);
         _target.AddThemeColorOverride("font_color", UiTheme.Warning);
         _target.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.9f));
         _target.AddThemeConstantOverride("outline_size", 4);
@@ -148,7 +149,7 @@ public partial class Minimap : Control
         _ctx.World = world;
         _ctx.Session = session;
         _ctx.MetresPerPixel = MinimapRules.Clean(GameSettings.Current.MinimapMetresPerPixel);
-        _north.SetPressedNoSignal(GameSettings.Current.MinimapNorthUp);
+        _north.SetPressedNoSignal(!GameSettings.Current.MinimapNorthUp);
         _redraw = 0;
     }
 
@@ -174,7 +175,7 @@ public partial class Minimap : Control
     /// <summary>North up (true) or turned with the camera; kept in the settings.</summary>
     public void SetNorthUp(bool on)
     {
-        _north.SetPressedNoSignal(on);
+        _north.SetPressedNoSignal(!on);
         if (GameSettings.Current.MinimapNorthUp == on) return;
         GameSettings.Current.MinimapNorthUp = on;
         GameSettings.Current.Save();
@@ -185,7 +186,7 @@ public partial class Minimap : Control
     /// <summary>Settings changed (options menu): zoom and north switch follow.</summary>
     public void SyncSettings()
     {
-        _north.SetPressedNoSignal(GameSettings.Current.MinimapNorthUp);
+        _north.SetPressedNoSignal(!GameSettings.Current.MinimapNorthUp);
         _ctx.MetresPerPixel = MinimapRules.Clean(GameSettings.Current.MinimapMetresPerPixel);
         _redraw = 0;
     }
@@ -226,13 +227,24 @@ public partial class Minimap : Control
         _view.QueueRedraw();
     }
 
+    /// <summary>0.49: a turning arrow on the button "turn with the camera" (a letter N would be a second north marker).</summary>
+    void DrawTurnSymbol()
+    {
+        var c = _north.Size * 0.5f;
+        var color = _north.ButtonPressed ? UiTheme.Text : UiTheme.TextDim;
+        const float r = 5.5f;
+        _north.DrawArc(c, r, -0.35f * Mathf.Pi, 1.2f * Mathf.Pi, 20, color, 1.8f, true);
+        var tip = c + Vector2.FromAngle(-0.35f * Mathf.Pi) * r;
+        _north.DrawColoredPolygon(new[] { tip + new Vector2(-5f, -2.5f), tip + new Vector2(2f, -3.5f), tip + new Vector2(1f, 3.5f) }, color);
+    }
+
     void Layout(bool mapShown, bool lineShown)
     {
         var hud = GetParent() as Control;
         float hudHeight = hud?.Size.Y ?? GetViewportRect().Size.Y;
         _size = MinimapRules.Size(hudHeight);
-        float top = GameSettings.Current.ShowFps ? HudColumn.Top : HudColumn.CompassBottom + HudColumn.Gap;
-        float lineH = lineShown ? 22f : 0f;
+        float top = mapShown ? HudColumn.Top : HudColumn.CompassBottom + HudColumn.Gap; // the line alone: under the compass
+        float lineH = lineShown ? 24f : 0f;
         float h = (mapShown ? _size : 0f) + (mapShown && lineShown ? 3f : 0f) + lineH;
         OffsetRight = -20;
         OffsetLeft = -20 - _size;
@@ -257,7 +269,7 @@ public partial class Minimap : Control
             _target.Size = new Vector2(tw, lineH);
             if (!mapShown) UpdateTargetLine(Target?.Invoke() ?? 0);
         }
-        HudColumn.ReportMinimap(top + h);
+        HudColumn.ReportMinimap(top + h, mapShown ? _size : 0f);
     }
 
     void UpdateTargetLine(long id)
@@ -320,15 +332,6 @@ public partial class Minimap : Control
         DrawPlayers(v, centre, size.X);
         // The hero in the middle.
         DrawArrow(v, centre, MinimapRules.ArrowFacing(hero.Facing, _turn), UiTheme.Warning, 8.5f, new Color(0f, 0f, 0f, 0.9f));
-        // North mark on the rim and the frame.
-        var (nx, ny) = MinimapRules.OnRim(MathF.Sin(_turn) * 1000f, -MathF.Cos(_turn) * 1000f, size.X, 9f);
-        var font = ThemeDB.FallbackFont;
-        if (_turn != 0f && font != null)
-        {
-            var at = centre + new Vector2(nx - 4.5f, ny + 5f);
-            v.DrawStringOutline(font, at, "N", HorizontalAlignment.Left, -1, 13, 4, Colors.Black);
-            v.DrawString(font, at, "N", HorizontalAlignment.Left, -1, 13, new Color(0.95f, 0.45f, 0.4f));
-        }
         v.DrawRect(new Rect2(Vector2.Zero, size), new Color(1, 1, 1, 0.22f), false, 1.5f);
         _lastDrawMs = ((long)Time.GetTicksUsec() - t0) / 1000.0;
     }

@@ -9,14 +9,17 @@ namespace Gnomeworks.UI;
 /// <summary>
 /// 0.44 (agent D): the warning column at the left screen edge (the right one holds the minimap, the event card and the
 /// feed). A header "Warnungen · 2 neu" and below it the newest unread warnings (at most <see cref="CollapsedRows"/>);
-/// a click on the header opens the whole history (WarningLog, newest first, at most 30, scrolls) and marks it read.
+/// 0.49: with nothing new only a small warning sign. A click on it opens the whole history (WarningLog, newest first, at
+/// most 30, scrolls) and marks it read. The column ends above the chat, long lines wrap.
 /// A click on a line jumps the camera there (Main.JumpToWarning) and marks it read. Hidden while the history is empty.
 /// Fed by Main (MainWarnings44.cs) from the events and worker states the game has anyway; no popups of its own.
 /// Child "Warnings" of the HUD.
 /// </summary>
 public partial class WarningColumn : Control
 {
-    public const float Left = 12, Top = 170, Width = 300;
+    public const float Left = 12, Top = 62, Width = 300;
+    /// <summary>0.49: height with the header and one line.</summary>
+    public const float LeastHeight = 72;
     public const int CollapsedRows = 3;
 
     readonly PanelContainer _panel;
@@ -60,7 +63,7 @@ public partial class WarningColumn : Control
         _panel.AddChild(col);
         _header = Row("", true);
         _header.Pressed += Toggle;
-        _header.TooltipText = "Klicken: alle Warnungen zeigen oder einklappen";
+        _header.Draw += DrawSign;
         col.AddChild(_header);
         _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(Width, 0) };
         col.AddChild(_scroll);
@@ -77,12 +80,12 @@ public partial class WarningColumn : Control
             Text = text,
             Alignment = HorizontalAlignment.Left,
             FocusMode = FocusModeEnum.None,
-            ClipText = true,
-            CustomMinimumSize = new Vector2(Width, header ? 26 : 24),
+            CustomMinimumSize = new Vector2(Width, 26),
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
-        b.AddThemeFontSizeOverride("font_size", header ? 13 : 12);
+        HudText.Fit(b, 14);
         if (header) b.AddThemeFontOverride("font", UiTheme.Bold);
+        else b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         b.AddThemeStyleboxOverride("normal", UiTheme.Box(header ? new Color(0, 0, 0, 0) : UiTheme.RowBg, 5, null, 0, 8, 3));
         b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.RowBgHover, 5, null, 0, 8, 3));
         b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.RowBgHover, 5, null, 0, 8, 3));
@@ -94,7 +97,7 @@ public partial class WarningColumn : Control
     public string HeaderText => Visible ? _header.Text : "";
     /// <summary>Texts of the lines shown now (newest first).</summary>
     public IReadOnlyList<string> RowTexts => Visible ? _shown.Select(s => s.Button.Text).ToList() : new List<string>();
-    public Rect2 PanelRect => Visible ? _panel.GetGlobalRect() : new Rect2();
+    public Rect2 PanelRect => Visible && _panel.Visible ? _panel.GetGlobalRect() : new Rect2();
     /// <summary>Screen rect of the shown line <paramref name="index"/> (empty if none).</summary>
     public Rect2 RowRect(int index) => Visible && index >= 0 && index < _shown.Count ? _shown[index].Button.GetGlobalRect() : new Rect2();
 
@@ -130,6 +133,10 @@ public partial class WarningColumn : Control
         if (!on) return;
         if (_builtVersion != Log.Version || _builtExpanded != Expanded) Rebuild();
         PlaceBelowTasks();
+        // Under a long tip on a small screen there may be no room for even one line: they come back when the tip closes.
+        bool room = SignOnly || HudLayout.LeftFloor <= 0 || _panel.Position.Y + LeastHeight <= HudLayout.LeftFloor + 1f;
+        if (_panel.Visible != room) _panel.Visible = room;
+        SizeScroll(); // the room follows the task list, the chat and the panels below; a wrapped line grows a frame later
     }
 
     /// <summary>The top of the panel: <see cref="Top"/>, or below the task list and tip (Onboard44, top left) while they reach further down.</summary>
@@ -142,16 +149,31 @@ public partial class WarningColumn : Control
         if (bottom > 0) top = Mathf.Max(Top, (GetGlobalTransform().AffineInverse() * new Vector2(0, bottom)).Y + 8);
         if (Mathf.IsEqualApprox(_panel.Position.Y, top)) return;
         _panel.Position = new Vector2(Left, top);
-        SizeScroll();
     }
 
-    /// <summary>The history scrolls within 45 % of the screen, and not past its lower edge.</summary>
+    /// <summary>The lines scroll within 45 % of the screen and end above the chat (HudLayout.WarningsFloor); one line always fits.</summary>
     void SizeScroll()
     {
         float h = GetViewportRect().Size.Y;
-        float max = Mathf.Max(80f, Mathf.Min(h * 0.45f, h - _panel.Position.Y - 70f));
-        _scroll.CustomMinimumSize = new Vector2(Width, Mathf.Min(_shown.Count * 26f, max));
-        _panel.Size = Vector2.Zero; // shrink to the content
+        float head = 12f + _header.GetCombinedMinimumSize().Y + 4f; // margins, header, gap
+        float max = Mathf.Max(28f, Mathf.Min(h * 0.45f, HudLayout.WarningsFloor - _panel.Position.Y - head));
+        var want = new Vector2(Width, Mathf.Ceil(Mathf.Min(_rows.GetCombinedMinimumSize().Y, max)));
+        if (_scroll.CustomMinimumSize != want) _scroll.CustomMinimumSize = want;
+        var size = _panel.GetCombinedMinimumSize();
+        if (_panel.Size != size) _panel.Size = size;
+    }
+
+    /// <summary>0.49: nothing new and folded: the header is only the sign.</summary>
+    public bool SignOnly { get; private set; }
+
+    void DrawSign()
+    {
+        if (!SignOnly) return;
+        var c = _header.Size * 0.5f;
+        var color = _header.IsHovered() ? UiTheme.Text : UiTheme.TextDim;
+        _header.DrawPolyline(new[] { c + new Vector2(0, -9), c + new Vector2(10, 8), c + new Vector2(-10, 8), c + new Vector2(0, -9), c + new Vector2(10, 8) }, color, 2f, true);
+        _header.DrawLine(c + new Vector2(0, -3), c + new Vector2(0, 2.5f), color, 2f, true);
+        _header.DrawCircle(c + new Vector2(0, 5.2f), 1.3f, color);
     }
 
     void Rebuild()
@@ -161,7 +183,11 @@ public partial class WarningColumn : Control
         foreach (var (b, _) in _shown) b.QueueFree();
         _shown.Clear();
         int unread = Log.Unread;
-        _header.Text = $"{WarningRules.Title}" + (unread > 0 ? $" · {unread} neu" : "") + (Expanded ? "  ▴" : $"  ▾ ({Log.Entries.Count})");
+        SignOnly = !Expanded && unread == 0;
+        _header.Text = SignOnly ? "" : WarningRules.Title + (unread > 0 ? $" · {unread} neu" : "") + (Expanded ? "  ▴" : "  ▾");
+        _header.CustomMinimumSize = SignOnly ? new Vector2(34, 28) : new Vector2(Width, 26);
+        _header.TooltipText = SignOnly ? "Nichts Neues. Klicken: frühere Warnungen zeigen" : Expanded ? "Klicken: einklappen" : "Klicken: alle Warnungen zeigen";
+        _header.QueueRedraw();
         _header.AddThemeColorOverride("font_color", unread > 0 ? UiTheme.Warning : UiTheme.TextDim);
         var list = Expanded ? Log.Entries : Log.Entries.Where(e => !e.Read).Take(CollapsedRows);
         foreach (var e in list)
@@ -179,6 +205,7 @@ public partial class WarningColumn : Control
             _shown.Add((b, e));
         }
         _scroll.Visible = _shown.Count > 0;
+        _scroll.ScrollVertical = 0;
         SizeScroll();
     }
 }
