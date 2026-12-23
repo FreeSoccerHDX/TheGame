@@ -144,7 +144,7 @@ public partial class Main
             string status = _hud.Storage.Workplace?.StatusText ?? "", staff = _hud.Storage.Workplace?.WorkersText ?? "";
             await Shot(dir, "fisher40_fenster");
             window.Size = new Vector2I(1280, 720);
-            GameSettings.Current.UiScale = 125;
+            GameSettings.Current.UiScale = 3; // 125 %
             UiScale.Refresh();
             await Wait(0.6);
             await Shot(dir, "fisher40_fenster_720");

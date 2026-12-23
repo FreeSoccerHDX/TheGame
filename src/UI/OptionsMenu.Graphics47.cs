@@ -16,7 +16,7 @@ public partial class OptionsMenu
     void AddPreset47(VBoxContainer box)
     {
         _preset = AddChoice(box, "Grafikstufe",
-            "Detail von Gnomen und Gebäuden in der Ferne (Gnome bis 400 m), dazu Schatten und Sichtweite der Bäume. Niedriger = schneller.",
+            "Detail von Gnomen und Gebäuden in der Ferne (Gnome bis 400 m), dazu Schatten, Kantenglättung und Sichtweite der Bäume. Niedriger = schneller.",
             GraphicsQuality.Names, level =>
             {
                 GameSettings.Current.ChoosePreset(level);

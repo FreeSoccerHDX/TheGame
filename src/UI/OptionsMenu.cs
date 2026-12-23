@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Gnomeworks.Core;
+using Gnomeworks.Game;
 using Gnomeworks.World;
 
 namespace Gnomeworks.UI;
@@ -18,6 +19,7 @@ namespace Gnomeworks.UI;
 /// becomes the binding, Esc cancels. A binding used by another action is moved here (with a
 /// note). Right click on a binding removes it. The panel stops mouse input (wheel included)
 /// only where it is drawn; the dim background lets input through.
+/// 0.49: digits are fixed keys and cannot be captured; every page has its own button back to the defaults (OptionsMenu.Controls49.cs).
 /// </remarks>
 public partial class OptionsMenu : Control
 {
@@ -82,7 +84,6 @@ public partial class OptionsMenu : Control
     readonly List<BindingGroup> _bindingGroups = new();
     LineEdit _keySearch;
     Label _keySearchInfo;
-    readonly Button _resetAll;
 
     int _section;
     (string Action, int Slot)? _capture;
@@ -141,7 +142,7 @@ public partial class OptionsMenu : Control
         _pages[SectionAudio] = BuildAudio();
         _pages[SectionGraphics] = BuildGraphics();
         _pages[SectionGame] = BuildGame();
-        _pages[SectionKeys] = BuildKeys(out _resetAll);
+        _pages[SectionKeys] = BuildKeys();
         foreach (var page in _pages) _content.AddChild(page);
 
         var footer = UiTheme.HBox(16);
@@ -151,6 +152,10 @@ public partial class OptionsMenu : Control
         _note.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _note.VerticalAlignment = VerticalAlignment.Center;
         footer.AddChild(_note);
+        _defaults = UiTheme.Button("Seite zurücksetzen", 190, 44, 16); // 0.49
+        _defaults.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _defaults.Pressed += AskDefaults49;
+        footer.AddChild(_defaults);
         _back = UiTheme.Button("Zurück", 150);
         _back.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _back.Pressed += Close;
@@ -175,7 +180,8 @@ public partial class OptionsMenu : Control
     public bool HandleCancel()
     {
         if (!Visible) return false;
-        if (_capture != null) CancelCapture();
+        if (Question is { IsOpen: true } q) q.Cancel(); // 0.49
+        else if (_capture != null) CancelCapture();
         else Close();
         return true;
     }
@@ -259,7 +265,9 @@ public partial class OptionsMenu : Control
     Control BuildGraphics()
     {
         var page = Page(out var box);
-        AddToggle(box, "fullscreen", "Vollbild", "Randloses Vollbild auf dem aktuellen Bildschirm.", (s, on) => s.Fullscreen = on);
+        box.AddChild(Caption("Fenster")); // 0.49: groups
+        AddToggle(box, "fullscreen", "Vollbild", KeyText.Resolve("Randloses Vollbild. Auch mit {key:toggle_fullscreen} oder Alt+Eingabe."), (s, on) => s.Fullscreen = on);
+        AddWindow49(box); // OptionsMenu.Controls49.cs
         _vsync = AddChoice(box, "VSync",
             "Aus: höchste Bildrate, eventuell Bildreißen · An: an den Monitor gekoppelt · Adaptiv: gekoppelt, zu späte Bilder kommen sofort · Mailbox: wenig Verzögerung ohne Reißen (wenn die Grafikkarte es kann).",
             GameSettings.VSyncNames, mode =>
@@ -268,14 +276,11 @@ public partial class OptionsMenu : Control
                 Commit();
             });
         AddFpsLimit(box);
-        _uiScale = AddChoice(box, "UI-Größe", "Größe von Menüs, Fenstern und Anzeigen. Auto passt sie an die Fenstergröße an; in kleinen Fenstern wird immer verkleinert.",
-            UiScale.ChoiceNames, choice =>
-            {
-                GameSettings.Current.UiScale = choice;
-                Commit();
-            });
+        box.AddChild(Caption("Bild"));
+        AddUiScale49(box);
         AddDisplayDriver(box); // 0.42, Linux only (OptionsMenu.Display42.cs)
         AddPreset47(box); // 0.47 graphics preset (OptionsMenu.Graphics47.cs)
+        AddPicture49(box);
         AddToggle(box, "shadows", "Schatten", "Schattenwurf der Sonne. Aus spart Leistung.", (s, on) => s.Shadows = on);
         _detail = AddChoice(box, "Sichtweite Bäume & Felsen", "Höher = mehr Bäume in der Ferne, kostet Leistung.",
             TerrainStreamer.DetailRangeNames, level =>
@@ -287,6 +292,7 @@ public partial class OptionsMenu : Control
         AddToggle(box, "fps", "FPS anzeigen", "Kleine Bildraten-Anzeige oben rechts.", (s, on) => s.ShowFps = on);
         AddToggle(box, "weather", "Wettereffekte", "Wolken, Nebel, Regen und Regengeräusch. Aus = immer klarer Himmel (nur Optik).", (s, on) => s.WeatherEffects = on);
         AddToggle(box, "reducedeffects", "Weniger Effekte", "Treffer färben den Bildschirmrand nur schwach, der Held zuckt nicht zusammen.", (s, on) => s.ReducedEffects = on); // 0.49
+        AddToggle(box, "colorhelp", "Farben für Rot-Grün-Schwäche", "Karte und Baulinien in Blau und Orange statt in Grün und Rot.", (s, on) => s.ColorHelp = on);
         return page;
     }
 
@@ -384,17 +390,13 @@ public partial class OptionsMenu : Control
         if (_playerName.Text != stored) _playerName.Text = stored;
     }
 
-    Control BuildKeys(out Button resetAll)
+    Control BuildKeys()
     {
         var page = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         page.AddThemeConstantOverride("separation", 10);
 
         var top = UiTheme.HBox(16);
-        top.AddChild(Hint("Klicke auf eine Belegung und drücke die neue Taste oder Maustaste. Esc bricht ab, Rechtsklick entfernt eine Belegung. Esc und Mausrad sind fest."));
-        resetAll = UiTheme.Button("Alle zurücksetzen", 190, 38, 16);
-        resetAll.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        resetAll.Pressed += ResetAll;
-        top.AddChild(resetAll);
+        top.AddChild(Hint("Klicke auf eine Belegung und drücke die neue Taste oder Maustaste. Esc bricht ab, Rechtsklick entfernt eine Belegung. Gespielt wird mit Maus und Tastatur; feste Tasten stehen am Ende der Liste."));
         page.AddChild(top);
         page.AddChild(BuildMouseRow()); // 0.34
 
@@ -461,6 +463,7 @@ public partial class OptionsMenu : Control
             list.AddChild(BuildBindingRow(a));
             group.Rows.Add(_bindings[a.Name]);
         }
+        AddFixedKeys49(list); // 0.49
         return page;
     }
 
@@ -796,7 +799,7 @@ public partial class OptionsMenu : Control
         _toggles["mapwaypoints"].SetPressedNoSignal(s.ShowMapWaypoints);
         Select(_detail, s.DetailRange);
         SyncPreset47(s); // 0.47
-        Select(_uiScale, s.UiScale);
+        Sync49(s); // 0.49
         SyncDisplayDriver(); // 0.42
         Select(_autosave, Array.IndexOf(GameSettings.AutosaveChoices, s.AutosaveMinutes));
         Select(_backups, Array.IndexOf(GameSettings.BackupChoices, s.BackupMinutes)); // 0.19
@@ -863,17 +866,19 @@ public partial class OptionsMenu : Control
             g.Caption.Visible = any;
             if (g.Spacer != null) g.Spacer.Visible = any;
         }
+        shown += SearchFixed49(q, code); // 0.49
 
         if (q.Length == 0) _keySearchInfo.Text = "";
         else if (code != null)
         {
             string key = InputSetup.Describe(code);
-            _keySearchInfo.Text = onKey.Count == 0
+            if (FixedKeys.UseOf(code) != null) _keySearchInfo.Text = $"Taste {key} ist fest vergeben.";
+            else _keySearchInfo.Text = onKey.Count == 0
                 ? $"Taste {key} ist frei." + (shown > 0 ? " Passende Aktionen:" : "")
                 : $"Taste {key}: " + string.Join(", ", onKey.Select(r => InputSetup.LabelOf(r.Action)));
         }
         else _keySearchInfo.Text = shown == 0 ? "Nichts gefunden." : $"{shown} Treffer";
-        _keySearchInfo.AddThemeColorOverride("font_color", code != null && onKey.Count == 0 ? UiTheme.Positive : UiTheme.TextDim);
+        _keySearchInfo.AddThemeColorOverride("font_color", code != null && onKey.Count == 0 && FixedKeys.UseOf(code) == null ? UiTheme.Positive : UiTheme.TextDim);
     }
 
     /// <summary>Test hook: types into the key search; returns the info text and the labels of the visible rows.</summary>
@@ -903,6 +908,7 @@ public partial class OptionsMenu : Control
                 bool capturing = _capture is { } c && c.Action == row.Action && c.Slot == slot;
                 foreach (var state in new[] { "normal", "hover", "pressed", "focus" }) b.RemoveThemeStyleboxOverride(state);
                 b.RemoveThemeColorOverride("font_color");
+                b.TooltipText = "";
                 if (capturing)
                 {
                     b.Text = CaptureText;
@@ -912,6 +918,11 @@ public partial class OptionsMenu : Control
                 else if (slot < codes.Count)
                 {
                     b.Text = InputSetup.Describe(codes[slot]);
+                    if (AlsoOn49(s, codes[slot], row.Action) is { Length: > 0 } also) // 0.49
+                    {
+                        b.AddThemeColorOverride("font_color", UiTheme.Warning);
+                        b.TooltipText = $"Doppelt belegt: auch für {also}.";
+                    }
                 }
                 else
                 {
@@ -925,7 +936,6 @@ public partial class OptionsMenu : Control
             row.Reset.FocusMode = changed ? FocusModeEnum.All : FocusModeEnum.None;
             row.Reset.MouseFilter = changed ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
         }
-        _resetAll.Disabled = s.KeyBindings.Count == 0;
         ApplyKeySearch();
     }
 
@@ -1005,6 +1015,7 @@ public partial class OptionsMenu : Control
     /// <summary>Puts the captured code into the capture slot; takes it away from any other action.</summary>
     void Assign(string code)
     {
+        if (RefuseFixed49(code)) return; // 0.49
         var (action, slot) = _capture!.Value;
         _capture = null;
         var s = GameSettings.Current;
@@ -1077,15 +1088,6 @@ public partial class OptionsMenu : Control
         else ShowNote($"„{InputSetup.LabelOf(action)}“ ist wieder auf Standard.", UiTheme.TextDim, 3);
     }
 
-    void ResetAll()
-    {
-        CancelCapture(quiet: true);
-        GameSettings.Current.ResetBindings();
-        GameSettings.Current.Apply();
-        RefreshBindings();
-        ShowNote("Alle Tasten sind wieder auf Standard.", UiTheme.TextDim, 4);
-    }
-
     // ---------------------------------------------------------------- note, hover, size
 
     void ShowNote(string text, Color color, double seconds)
@@ -1098,6 +1100,7 @@ public partial class OptionsMenu : Control
     public override void _Process(double delta)
     {
         if (!Visible) return;
+        _toggles["fullscreen"].SetPressedNoSignal(GameSettings.Current.Fullscreen); // 0.49: may change by its key meanwhile
         if (_noteTime > 0)
         {
             _noteTime -= delta;

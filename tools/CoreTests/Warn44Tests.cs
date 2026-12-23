@@ -81,8 +81,6 @@ public static class Warn44Tests
         Assert.True(DigitKeyRules.Label(DigitKeyMode.BuildCategories, 6).Contains("Baumenü"), "build line");
         Assert.True(DigitKeyRules.Label(DigitKeyMode.TroopGroups, 9).StartsWith("1–9: Truppengruppe"), "troop line");
         // 0.49: digits a learned ability uses are left out of the weapon line.
-        Assert.Equal("3–4: Waffe und Werkzeug", DigitKeyRules.Label(DigitKeyMode.Weapons, 4, d => d <= 2), "abilities on 1 and 2");
-        Assert.Equal("", DigitKeyRules.Label(DigitKeyMode.Weapons, 4, _ => true), "no digit left, no line");
         Assert.Equal("1, 3–4, 7", DigitKeyRules.Ranges(new[] { 4, 7, 3, 1 }), "ranges");
     }
 }

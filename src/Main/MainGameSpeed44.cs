@@ -48,6 +48,7 @@ public partial class Main
             _hud?.Feed.Message(GameSpeedRules.TextForced, false);
         }
         _speedNow = GameSpeedRules.Effective(_speedWanted, SpeedOption, SpeedRunsWorld, others);
+        if (AwayPaused49) _speedNow = 0; // 0.49: another program has the focus
         UnitView.SimRate = ViewRate49; // 0.49: also still in the pause menu
         if (_world?.Player != null) _world.Player.SimRate = (float)ViewRate49; // 0.45: the hero follows the game speed
         if (_hud != null)

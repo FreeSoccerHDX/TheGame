@@ -16,7 +16,7 @@ namespace Gnomeworks.UI;
 /// the map (M) or "/wegpunkt" in the chat. Rules: <see cref="WaypointListRules"/>. Created by Main.BindMinimap as child
 /// "WaypointList" of the HUD.
 /// </summary>
-public partial class WaypointListWindow : Control
+public partial class WaypointListWindow : Control, INeedsMouse
 {
     /// <summary>The small symbol badge of a row.</summary>
     sealed partial class Badge : Control

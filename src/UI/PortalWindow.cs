@@ -18,7 +18,7 @@ namespace Gnomeworks.UI;
 /// 0.42: a name field ("Umbenennen", PortalCommand "name"; the server's name shows in every list and on the map) and the
 /// "Ausbau" part (UpgradeSection): each level adds PortalRules.RangePerLevel metres of range.
 /// </summary>
-public partial class PortalWindow : Control
+public partial class PortalWindow : Control, INeedsMouse
 {
     const int ListHeight = 190;
 

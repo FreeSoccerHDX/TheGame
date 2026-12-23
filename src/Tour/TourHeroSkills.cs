@@ -121,9 +121,9 @@ public partial class Main
             w.Close();
             GD.Print($"[auto] heroskills: Fellkappe by button {cap}, Fellwams by right click {vest}, armour server {armor:0}, row '{armorRow}', explanation names the cap {explain.Contains("Fellkappe (Kopf)")} ok={equipOk}");
 
-            // 4) Key 1: Kampfschrei (aura 10 % + 30 % around the hero, cooldown in the HUD).
+            // 4) F3: Kampfschrei (aura 10 % + 30 % around the hero, cooldown in the HUD).
             await Frames(2);
-            PressKey(Key.Key1);
+            PressKey(Key.F3);
             bool cry = await WaitFor(() => _authority.WarCryActive(me) && bar.CooldownLeft(AbilityDef.WarCry) > 80, 3);
             await Wait(0.7);
             double aura = _authority.WorkAuraAt(team, p.WorldX + 3, p.WorldZ), far = _authority.WorkAuraAt(team, p.WorldX + 40, p.WorldZ);
@@ -131,9 +131,9 @@ public partial class Main
             hud = bar.Describe();
             await Shot(dir, "heroskills_warcry");
             bool cryOk = cry && Math.Abs(aura - 1.45) < 1e-9 && Math.Abs(far - 1) < 1e-9 && hud.Contains("Kampfschrei 9") && bar.ActiveLeft(AbilityDef.WarCry) > 25;
-            GD.Print(Inv($"[auto] heroskills: key 1 Kampfschrei active {_authority.WarCryActive(me)}, aura x{aura:0.##} at 3 m, x{far:0.##} at 40 m, HUD '{hud}' ok={cryOk}"));
+            GD.Print(Inv($"[auto] heroskills: F3 Kampfschrei active {_authority.WarCryActive(me)}, aura x{aura:0.##} at 3 m, x{far:0.##} at 40 m, HUD '{hud}' ok={cryOk}"));
 
-            // 5) Key 2: Wirbelschlag hits both wolves next to the hero.
+            // 5) F4: Wirbelschlag hits both wolves next to the hero.
             long w1 = _authority.SpawnEnemy(CombatRules.Wolf, p.WorldX + 1.4, p.WorldZ, p.WorldX + 1.4, p.WorldZ);
             long w2 = _authority.SpawnEnemy(CombatRules.Wolf, p.WorldX - 1.2, p.WorldZ + 0.8, p.WorldX - 1.2, p.WorldZ + 0.8);
             var hits = new List<CombatHitEvent>();
@@ -143,13 +143,13 @@ public partial class Main
             }
             _session.Actions.EventReceived += OnEvent;
             _authority.UpdatePosition(me, p.WorldX, p.WorldZ, false);
-            PressKey(Key.Key2);
+            PressKey(Key.F4);
             bool whirl = await WaitFor(() => hits.Select(h => h.Target).Distinct().Count() >= 2, 3);
             _session.Actions.EventReceived -= OnEvent;
             float expectedHit = (float)(_authority.HeroDamage(me, CombatRules.HeroWeapon(inv).Damage) * 1.5);
             bool whirlOk = whirl && hits.All(h => Math.Abs(h.Amount - expectedHit) < 1e-3) && _authority.AbilityCooldown(me, AbilityDef.Whirl) > 10;
             _authority.ClearEnemies(p.WorldX, p.WorldZ, 30, CombatRules.Wolf);
-            GD.Print(Inv($"[auto] heroskills: key 2 Wirbelschlag hit {hits.Select(h => h.Target).Distinct().Count()} wolves for {(hits.Count > 0 ? hits[0].Amount : 0):0.##} (expected {expectedHit:0.##}), cooldown {_authority.AbilityCooldown(me, AbilityDef.Whirl):0.#} s ok={whirlOk}"));
+            GD.Print(Inv($"[auto] heroskills: F4 Wirbelschlag hit {hits.Select(h => h.Target).Distinct().Count()} wolves for {(hits.Count > 0 ? hits[0].Amount : 0):0.##} (expected {expectedHit:0.##}), cooldown {_authority.AbilityCooldown(me, AbilityDef.Whirl):0.#} s ok={whirlOk}"));
 
             // 6) "Zurücksetzen" costs 40 Nahrung and frees all points.
             if (_authority.VillageCount(team, VillageRules.Food) < 40) _authority.Village.Add(team, VillageRules.Food, 60);

@@ -9,8 +9,8 @@ namespace Gnomeworks.World;
 /// With <see cref="FollowTarget"/> set (in game) the focus follows the player character;
 /// without it (free camera) WASD/arrows move the focus. Q/E rotate, R/F tilt, the mouse
 /// wheel zooms, dragging with the middle mouse button rotates and tilts.
-/// <see cref="LookAway"/> (0.12) pans to another point for a moment (an idle worker): any movement
-/// of the hero, a jump or "cam_to_hero" (H) brings the camera back to the hero.
+/// <see cref="LookAway"/> (0.12) pans to another point for a moment (an idle worker): a movement key, a jump or
+/// "cam_to_hero" (H) brings the camera back to the hero; an order he is walking for does not (0.49).
 /// <see cref="FreeMode"/> (0.13, "cam_free", Z): the camera leaves the hero, WASD pans it within
 /// <see cref="FreeRadius"/> of the hero (the area that is loaded and synced; the mouse at the window edge pans too)
 /// and the hero stands still;
@@ -41,24 +41,24 @@ public partial class CameraRig : Node3D
 
     float _targetYaw, _targetPitch = 55f, _targetDistance = 85f;
     Func<Vector3?> _lookTarget;
-    Vector3 _lookHeroStart;
+    bool _lookKeysHeld;
 
-    /// <summary>Hero movement (metres) that ends a <see cref="LookAway"/>.</summary>
-    public const float LookAwayMoveLimit = 0.5f;
     /// <summary>True while the camera shows another point than the hero (<see cref="LookAway"/>).</summary>
     public bool LookingAway => _lookTarget != null;
 
     /// <summary>
     /// Pans smoothly to <paramref name="target"/> (local position, followed while it moves; null =
-    /// gone) and stays there until the hero moves, jumps, "cam_to_hero" is pressed or
-    /// <see cref="ReturnToHero"/> is called. Only with a follow target (in game).
+    /// gone) and stays there until a movement key or a jump, "cam_to_hero" or <see cref="ReturnToHero"/>. Only with a follow
+    /// target (in game). Movement keys held right now (the player runs and clicks a warning) count only once pressed again.
     /// </summary>
     public void LookAway(Func<Vector3?> target)
     {
         if (FollowTarget == null || target?.Invoke() == null) return;
         _lookTarget = target;
-        _lookHeroStart = FollowTarget();
+        _lookKeysHeld = MoveKeys != Vector2.Zero;
     }
+
+    static Vector2 MoveKeys => UI.TextFocus.Vector("move_left", "move_right", "move_forward", "move_back");
 
     /// <summary>Ends <see cref="LookAway"/>: the camera glides back to the hero.</summary>
     public void ReturnToHero() => _lookTarget = null;
@@ -137,7 +137,6 @@ public partial class CameraRig : Node3D
     public void ShiftOrigin(Vector3 delta)
     {
         Focus += delta;
-        _lookHeroStart += delta;
         Camera.Position += delta;
     }
 
@@ -185,8 +184,9 @@ public partial class CameraRig : Node3D
             if (_lookTarget != null)
             {
                 var look = _lookTarget();
-                bool moved = new Vector2(hero.X - _lookHeroStart.X, hero.Z - _lookHeroStart.Z).Length() > LookAwayMoveLimit;
-                if (look == null || moved) _lookTarget = null;
+                bool keys = InputEnabled && MoveKeys != Vector2.Zero;
+                if (!keys) _lookKeysHeld = false;
+                if (look == null || (keys && !_lookKeysHeld)) _lookTarget = null;
                 else Focus = Focus.Lerp(look.Value, 1f - Mathf.Exp(-dt * 4f)); // a smooth pan to the other point
             }
             // Follow closely, so the figure stays centred even when running.

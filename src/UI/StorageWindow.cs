@@ -25,7 +25,7 @@ namespace Gnomeworks.UI;
 /// slot columns; when the crafting window is open as well and they do not fit between it
 /// and the inventory (1280×720), it uses fewer.
 /// </remarks>
-public partial class StorageWindow : Control
+public partial class StorageWindow : Control, INeedsMouse
 {
     public const int Columns = 4; // 0.49: three left half of the window empty; with more the build menu no longer fits beside it
     const int SlotGap = 6;
