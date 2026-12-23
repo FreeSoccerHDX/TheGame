@@ -8,11 +8,11 @@
     several pictures of the fight (kampf1..4) and the cave (hoehle1..6): -Fight and -Cave choose one. About four minutes.
 
 .EXAMPLE
-    tools\build_readme_pictures.ps1 -Fight 2 -Cave 1
+    tools\build_readme_pictures.ps1 -Fight 1 -Cave 5
 #>
 param(
-    [int]$Fight = 2,
-    [int]$Cave = 1,
+    [int]$Fight = 1,
+    [int]$Cave = 5,
     [string]$RunDir = '',
     [string]$Godot = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
 )

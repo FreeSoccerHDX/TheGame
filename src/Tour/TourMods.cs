@@ -49,7 +49,8 @@ public partial class Main
                 await WaitUntil(() => _session.Crafting.Count == 0, recipe.HandcraftSeconds * 2 + 5);
             }
             bool craftOk = busCrafted == 2 && stats != null && stats.ItemsCrafted == crafted0 + 2 && inv.Count("item.ornate_slab") >= 2;
-            GD.Print($"[auto] mods: event bus ok={trees >= 1 && craftOk} (trees felled {trees}, slabs crafted {busCrafted} via bus, stats crafted {crafted0} -> {stats?.ItemsCrafted}, slabs {inv.Count("item.ornate_slab")})");
+            bool felled = trees >= 1 || (TourOnly().Count > 0 && !TourOnly().Contains("intro")); // only the introduction (GatherTest) fells one
+            GD.Print($"[auto] mods: event bus ok={felled && craftOk} (trees felled {trees}, slabs crafted {busCrafted} via bus, stats crafted {crafted0} -> {stats?.ItemsCrafted}, slabs {inv.Count("item.ornate_slab")})");
 
             // ---- the signpost at the spawn; a stone bench (mod building) next to it
             var sign = _session.Entities.All.FirstOrDefault(e => e.Type == "entity.signpost");
