@@ -118,6 +118,8 @@ public partial class Main : Node
         SaveSystem.Init(_args.Get("saves"));
         GetTree().AutoAcceptQuit = false; // 0.20: closing the window waits for a background save (MainSave.cs)
         GameSettings.Load(_args.Get("settings"));
+        WindowKeeper.Scripted = !_args.PlayerStart; // 0.49: scripts keep their window
+        if (WindowKeeper.Scripted) GameSettings.Current.Fullscreen = false;
         if (_args.Get("player-id") is { Length: > 0 } pid) GameSettings.Current.PlayerId = pid;
         InputSetup.Register();
         GameData.LoadAll();
@@ -126,6 +128,7 @@ public partial class Main : Node
         BuildingSettingsSection.Register(); // 0.36: priority and switched-off products (BuildingSettingsSection.cs)
         AddChild(new AudioManager { Name = "Audio" });
         BuildEnvironment();
+        AddWindowKeeper(); // 0.49, before the UI: the key capture of the options comes first (MainControls49.cs)
         BuildUi();
         AddChild(new TextFocus { Name = "TextFocus" }); // 0.42: typing in a text field does not move the hero (TextFocus.cs)
         GameSettings.Changed += ApplySettings;
@@ -1167,7 +1170,7 @@ public partial class Main : Node
                 int ticks = SimSteps(delta * speed, simRuns, speed);
                 TickBiomes(delta); // MainBiomes.cs
                 // As a client the world clock follows the server (NetClient) and nothing is saved.
-                if (_save != null)
+                if (_save != null && !AwayPaused49) // 0.49: in the background neither play time nor saves go on
                 {
                     if (!simRuns) _unsavedPlay += delta; // paused: the play time counts on as before (the ticks add theirs below)
                     if (_session != null) _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
@@ -1943,6 +1946,7 @@ public partial class Main : Node
         ("ages45", TourAges45), // 0.45 seven ages in the research window and the build menu, worlds of older versions (TourAges45.cs)
         ("popcap45", TourPopCap45), // 0.45 population limit per age (TourPopCap45.cs)
         ("housing45", TourHousing45), // 0.45 house levels, Langhaus, Steinhaus, needs, house bonus (TourHousing45.cs)
+        ("controls49", TourControls49), // 0.49 camera jump, own ability keys, help in a cave, UI size, window, background, graphics, map colours, defaults (TourControls49.cs)
         ("windows49", TourWindows49), // 0.49 inventory only where needed, order and folding, chest buttons, provisions, questions (TourWindows49.cs)
         ("map49", TourMap49), // 0.49 names without overlaps, grouped layers, ore legend and share (TourWindows49.cs)
         ("housing46", TourHousing46), // 0.46 Mietshaus, Wohnblock, electricity as a need, reach of the way to bed (TourHousing46.cs)

@@ -25,7 +25,7 @@ namespace Gnomeworks.UI;
 /// rules, all work planning in one place, VillageWindowWork.cs) and "Lager" (the stockpile and its history).
 /// 0.34: the "Dorfbrunnen" part (drinking at the town centre) is gone; the hero drinks at a well or at water.
 /// </summary>
-public partial class VillageWindow : Control
+public partial class VillageWindow : Control, INeedsMouse
 {
     const float ColumnWidth = 300;
 

@@ -14,7 +14,7 @@ namespace Gnomeworks.UI;
 /// ("Y möchte eurem Clan beitreten": Aufnehmen / Ablehnen). "Später" hides it until something new comes in; the
 /// clan window (P) still lists everything. Created by Main.BindDiplomacy as child "ClanPrompt" of the HUD.
 /// </summary>
-public partial class ClanPrompt : Control
+public partial class ClanPrompt : Control, INeedsMouse
 {
     readonly PanelContainer _panel;
     readonly VBoxContainer _body;
@@ -29,7 +29,7 @@ public partial class ClanPrompt : Control
     public string LocalPlayerId { get; set; }
     /// <summary>Main: may the box show now (playing, no menu)?</summary>
     public Func<bool> CanShow { get; set; }
-    /// <summary>0.42: the box waits for an answer: first person frees the mouse (Main.PopupNeedsMouse).</summary>
+    /// <summary>0.42: the box waits for an answer: first person frees the mouse (INeedsMouse).</summary>
     public bool NeedsMouse => Visible && _panel.Visible;
     /// <summary>0.49: players who wait to be let into the world (only for those who may; ChatBox keeps the list).</summary>
     public Func<IReadOnlyList<JoinRequestInfo>> AtTheDoor { get; set; }
