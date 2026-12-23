@@ -128,7 +128,7 @@ public partial class UnitView : Node3D
     /// <summary>0.47: the far figures per look (simplified mesh, no shadows).</summary>
     readonly Dictionary<SoldierLook.Style, Crowd> _farCrowds = new();
     readonly List<Shown> _rest = new();
-    readonly Dictionary<SoldierLook.Style, (ArrayMesh, ArrayMesh)> _simple = new();
+    // 0.49: the simplified meshes are kept for all worlds (SoldierLook.Simple).
     int _full, _instanced, _far;
 
     /// <summary>Team of the local player (co-op: everybody is team 1).</summary>
@@ -250,7 +250,7 @@ public partial class UnitView : Node3D
         if (crowds.TryGetValue(style, out var c)) return c;
         var (body, cap) = SoldierLook.Crowd(style, tool);
         // 0.47 (FarMeshes47.cs): the far figures use a simplified mesh; the animated crowd casts its shadow with it too.
-        if (!_simple.TryGetValue(style, out var simple)) _simple[style] = simple = (FarMeshes.Simplified(body), FarMeshes.Simplified(cap));
+        var simple = SoldierLook.Simple(style, tool);
         if (farFigures) (body, cap) = simple;
         var mat = WorkerModel.VertexColorMaterial();
         string name = (style == SoldierLook.Style.Worker ? "Crowd" : "Crowd" + style) + (farFigures ? "Far" : "");

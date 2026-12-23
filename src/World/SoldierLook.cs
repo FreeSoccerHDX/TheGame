@@ -105,6 +105,16 @@ public static class SoldierLook
         return g;
     }
 
+    static readonly Dictionary<Style, (ArrayMesh Body, ArrayMesh Team)> SimpleCache = new();
+
+    /// <summary>0.49: the simplified crowd meshes of a look (far figures, shadows; FarMeshes47.cs), kept for all worlds.</summary>
+    public static (ArrayMesh Body, ArrayMesh Team) Simple(Style style, string tool)
+    {
+        if (SimpleCache.TryGetValue(style, out var c)) return c;
+        var (body, team) = Crowd(style, tool);
+        return SimpleCache[style] = (FarMeshes.Simplified(body), FarMeshes.Simplified(team));
+    }
+
     /// <summary>Crowd meshes of a look (rest pose, low poly, Rekrut): body with vertex colours and the team parts in white.</summary>
     public static (ArrayMesh Body, ArrayMesh Team) Crowd(Style style, string tool)
     {

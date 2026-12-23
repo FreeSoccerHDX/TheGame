@@ -307,7 +307,7 @@ public partial class Minimap : Control
             _ctx.Canvas = v;
             _ctx.Size = new Vector2(side, side);
             v.DrawSetTransformMatrix(new Transform2D(_turn, centre) * new Transform2D(0f, -_ctx.Size * 0.5f));
-            _ctx.Terrain.Draw(_ctx, MapTerrain.Kind.Biome);
+            _ctx.Terrain.Draw(_ctx, MapTerrain.Kind.Biome, fade: false);
             _nodes?.Draw(_ctx); // 0.33 (N2): forest and rocks over the ground
             v.DrawSetTransformMatrix(Transform2D.Identity);
         }

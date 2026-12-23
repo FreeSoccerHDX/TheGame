@@ -587,6 +587,17 @@ public partial class Main : Node
             if (_world?.Player != null) _world.Player.BuildingUsed += OnBuildingUsed;
         }),
         ("village", BindVillage), // 0.11 (MainVillage.cs)
+        ("tech", BindTech), // 0.12 (MainTech.cs)
+        ("stopherobuild", StopHeroBuild),
+        ("construction", BindConstruction), // 0.13 (MainConstruction.cs)
+        ("terrain", BindTerrain), // 0.14 ramps (MainTerrain.cs)
+        ("caves", BindCaves), // 0.16 caves (MainCaves.cs)
+        ("gear", BindGear), // 0.34 first-person hotbar of the gear slots (MainWeapons.cs)
+        ("factions", BindFactions), // 0.17 NPC settlements (MainFactions.cs)
+        ("diplomacy", BindDiplomacy), // 0.19 player factions, local team (MainDiplomacy.cs)
+        ("worldevents", BindWorldEvents), // 0.17 events (MainWorldEvents.cs)
+        ("biomes", BindBiomes), // MainBiomes.cs
+        ("seasons", BindSeasons), // 0.19 seasons and weather level 2 (MainSeasons.cs)
         ("map", BindMap), // 0.13 (MainMap.cs)
         ("runes", BindRunes), // 0.16 character window and rune slots (MainRunes.cs)
         ("heroskills", BindHeroSkills), // 0.16 level bar and abilities in the HUD (MainHeroSkills.cs)
@@ -1095,6 +1106,7 @@ public partial class Main : Node
         TickPortalVeil(delta); // 0.40 arrival after a portal trip (MainPortalGate.cs)
         TickSaves(); // 0.20: completions of background saves, a quit waiting for them (MainSave.cs)
         TickSignals(); // 0.42 (MainSignals.cs)
+        if (_state == State.Menu) TickMenuWarmUp(delta); // 0.49 (MainWarmUp49.cs)
         switch (_state)
         {
             case State.Server:

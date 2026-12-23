@@ -737,6 +737,7 @@ public partial class BuildMenu : Control
         _farSpot = _problem == BuildRules.TextTooFar && PlacementDeferred != null && _farOther == null; // 0.13
         if (_farSpot) _problem = null;
         view.WarmSite(_selected); // 0.40
+        if (_problem == null && _level == 0) view.WarmMine(_selected, x, z, _rotation); // 0.49
         view.ShowGhost(_selected, x, z, DoorSide(x, z), _problem == null, _level, _farSpot); // 0.15: orange while the hero must walk there
         if (LevelRules.IsConnector(_selected) || StairsPreview != null) UpdateStairsInfo(x, z); // 0.37: heights of stairs (BuildMenuWays.cs)
         if (_selected.Id == FoodRules.Fisher) _world.Fishers?.ShowPreview(_selected, x, z, _rotation, _problem == null); // 0.40: its jetty
@@ -908,27 +909,6 @@ public partial class BuildMenu : Control
         // Lay the cards out right away (tests read card rectangles in the same frame).
         _cardScroll.ScrollVertical = 0;
         _cards.Notification((int)Container.NotificationSortChildren);
-    }
-
-    void BuildCards()
-    {
-        ClearGroupParts(); // 0.44
-        foreach (var c in _cardList) c.QueueFree();
-        _cardList.Clear();
-        foreach (var def in BuildMenuOrder.Sort(BuildingDatabase.All)) // 0.40: explicit order per tab; 0.15: others player buildings first, then village buildings (stable)
-        {
-            var card = new BuildCard(def);
-            card.Pressed += () =>
-            {
-                if (Current == Mode.Place && _selected == card.Def) SetMode(Mode.None);
-                else Select(card.Def.Id);
-            };
-            _cards.AddChild(card);
-            _cardList.Add(card);
-            AddGroupParts(card); // 0.44: arrow and drop-down copy of a group's variant
-        }
-        BuildTabs();
-        RefreshCosts();
     }
 
     void RefreshCosts()
