@@ -113,7 +113,7 @@ public partial class Main
             await Frames(3);
             bool research = heard.Count(h => h == Sfx.ResearchDone) == 1 && !heard.Contains(Sfx.CraftDone) && a.FlatBus(Sfx.ResearchDone) == AudioManager.BusUi;
             heard.Clear();
-            string ageNow = tech.Team(team).Age, ageNext = TechDatabase.Ages.FirstOrDefault(x => x.Index == TechDatabase.AgeIndex(ageNow) + 1)?.Id ?? ageNow;
+            string ageNow = TechRules.CurrentAge(tech.Team(team))?.Id, ageNext = TechDatabase.Ages.FirstOrDefault(x => x.Index == TechDatabase.AgeIndex(ageNow) + 1)?.Id ?? ageNow;
             tech.Team(team).Age = ageNext;
             tech.Team(team).Researched.Add(ageNext);
             tech.Raise(team);
