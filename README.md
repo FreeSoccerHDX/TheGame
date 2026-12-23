@@ -12,8 +12,13 @@ zehn Zeitalter, von der ersten Holzhütte bis zur Gnomen-Hochtechnik. Allein ode
 | **Windows** 10/11 | `Gnomeworks-…-windows-setup.exe` |
 | **Linux** | `Gnomeworks-…-linux-install.sh`, im Terminal starten mit `sh Gnomeworks-…-linux-install.sh` |
 
-Alles andere auf der Seite brauchst du nicht. Kostenlos, ohne Konto, **Sprache: Deutsch**. Windows warnt einmal vor einer unbekannten
+Alles andere auf der Seite brauchst du nicht. Kostenlos, ohne Konto, **auf Deutsch und Englisch**. Windows warnt einmal vor einer unbekannten
 App, weil der Installer nicht signiert ist: „Weitere Informationen“ und dann „Trotzdem ausführen“ anklicken.
+
+> **English:** Gnomeworks is a colony builder with a hero: explore a huge world as a gnome, build a village and lead your gnomes
+> through ten ages, alone or with friends. Free, no account, fully in English. Download the `windows-setup.exe` or the
+> `linux-install.sh` from the [latest release](https://github.com/FreeSoccerHDX/TheGame/releases/latest). Windows warns once
+> because the installer is not signed: click “More info”, then “Run anyway”.
 
 | | |
 |---|---|

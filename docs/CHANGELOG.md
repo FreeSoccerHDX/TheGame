@@ -7,6 +7,7 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 ## 0.49.0
 
+- **Deutsch und Englisch:** Das ganze Spiel gibt es jetzt auf Englisch, auch Hilfe, Befehle, Installer und Web-Verwaltung. Beim ersten Start gilt die Sprache deines Computers, in den Optionen schaltest du sofort um. Auf einem Server liest jeder in seiner Sprache, und Mods können Übersetzungen mitbringen.
 - **Dorf:** Neue Dörfer sind schneller bei den ersten Bauten, bezahlte Baustellen starten sofort. Bauen lässt sich rückgängig machen, K übernimmt das Gebäude unter der Maus. Die Aufgabenliste führt durch alle zehn Zeitalter. Die Nacht ist kürzer (etwa 22 bis 5 Uhr), und ein Dorf erholt sich wieder von einer Hungersnot.
 - **Wirtschaft:** Forschen und Aufsteigen laufen gleichzeitig, das Dorf ist schneller erreicht. Felder lohnen sich, Jagdhütten in derselben Gegend teilen sich das Wild. Neu: das Gewächshaus mit Äpfeln auch im Winter. Speere und Bögen gibt es schon im Dorf, Bohrturm und Holzgenerator lohnen sich sofort, Tuch steckt in großen Häusern und Schiffen.
 - **Weltenuhr:** Ihr Bau lockt Überfälle an. Fertig bringt sie starke Boni, ein Kostüm und ein Startlager für neue Welten.
@@ -23,6 +24,8 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 - **Steinplatte und Steinbank** gehören jetzt fest zum Spiel. Die Beispiel-Mods liegen nur noch im Quellpaket.
 - **Über das Spiel:** Nutzungsbedingungen und die Lizenzen aller Bestandteile stehen im Hauptmenü.
 - **Aufgeräumt:** Alte Downloads und Sicherungen des Updaters verschwinden von selbst, der Deinstaller fragt nach deinen Welten, das Debug-Fenster (F2) ist aus, bis du es in den Optionen einschaltest.
+
+- **Klarere Texte:** Mengen stimmen („1 Ast“, „3 Äste“), überall heißt dasselbe gleich, und die Hilfe zeigt deine eigenen Tasten. Fehlt eine Werkstatt, steht dabei, was du dafür brauchst.
 
 ## 0.48
 
