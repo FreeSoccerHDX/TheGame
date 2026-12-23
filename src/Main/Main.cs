@@ -1458,10 +1458,17 @@ public partial class Main : Node
                     await WaitFor(() => !InGame || SeenRemotes(dir).Any(r => role is "a" or "host" ? r.Moved > 1.0 : r.State.Seq > 0 || r.Info.NetId == NetConst.HostNetId),
                         Math.Min(60, Math.Max(1, Left() - 5)));
                 await Wait(1.5);
+                // 0.49: all servers of a test run share one identities.json, so "Dora" of the diplomacy test makes this Dora a known name:
+                // the window about it is right and takes the keys until OK. A player presses it, so does the test.
+                if (_client?.NameKnown == true && _overlay.IsOpen)
+                {
+                    GD.Print($"[mp] pressed OK: {_overlay.ShownTitle}");
+                    OnOverlayAcknowledged();
+                }
                 double sign = role is "b" or "walk" ? -1 : 1;
                 await WalkBy(10 * sign, 4, 7);
                 await WalkBy(-3 * sign, -9 * sign, 7);
-                if (InGame) GD.Print(Inv($"[mp] walked to x={p.WorldX:0.00} z={p.WorldZ:0.00}"));
+                if (InGame) GD.Print(Inv($"[mp] walked to x={p.WorldX:0.00} z={p.WorldZ:0.00} input={_world.InputEnabled} menu={_overlay.IsOpen} loading={_loading?.Visible} down={p.Downed} rate={p.SimRate:0.##}"));
                 if (role == "b" && InGame) await TeleportTest();
                 if (role == "a" && InGame && MpRuns("look49")) await MpLook49(); // 0.49 a new look in the running game (MainLook49.cs)
                 if (role == "b" && InGame && MpRuns("jump")) await MpJump(); // 0.10 (TourJump.cs)
