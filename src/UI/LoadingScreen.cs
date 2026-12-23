@@ -29,6 +29,7 @@ public partial class LoadingScreen : Control
         "Tipp: Am Anfang tun Arbeiter nur, was du befiehlst. Die Forschung „Arbeiter: Wiederholen“ im Dorfzentrum macht sie selbstständiger.",
         "Tipp: Ist der Ausgang eines Betriebs voll, steht er still. Öffne ihn und drücke „Träger schicken“ – ab Arbeiter-Stufe 2 holen Träger die Ware selbst.",
         "Tipp: Schickst du einen Arbeiter in ein Gebäude wie Mühle oder Mine, bleibt er dort und arbeitet, solange es etwas zu tun gibt.",
+        "Tipp: Umschalt+Rechtsklick hängt ein Ziel an: deine Auswahl geht erst dorthin, wenn sie mit dem laufenden Befehl fertig ist.", // 0.49
         "Tipp: {key:toggle_inventory} öffnet das Inventar. Ziehe einen Stapel aus dem Fenster, um ihn abzulegen; Rechtsklick teilt einen Stapel.",
         "Tipp: Mit {key:ping} setzt du ein Signal für deinen Clan an der Maus; hältst du die Taste, wählst du die Art im Auswahlrad.",
         "Tipp: {key:toggle_help} öffnet die Hilfe mit allen Tasten, Gebäuden und Abläufen.",

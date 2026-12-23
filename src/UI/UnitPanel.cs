@@ -18,7 +18,8 @@ public partial class UnitPanel : Control
     /// <summary>0.17: worker intelligence level of the team and the squad of a single worker.</summary>
     readonly Label _intel;
     readonly Label _hint;
-    readonly Button _idle;
+    readonly Button _idle, _waiting, _stop;
+    readonly HBoxContainer _body;
     // 0.13: inventory of a single selected worker (fixed tool and carry slots).
     readonly HBoxContainer _inventory;
     readonly UnitSlotView[] _toolSlots = new UnitSlotView[UnitRules.ToolSlots];
@@ -39,8 +40,17 @@ public partial class UnitPanel : Control
     /// <summary>"Untätige Arbeiter" was clicked.</summary>
     public event Action IdleClicked;
 
+    /// <summary>0.49: the symbol of the workers waiting at a full store was clicked.</summary>
+    public event Action WaitingClicked;
+    /// <summary>0.49: "Stopp" was pressed.</summary>
+    public event Action StopPressed;
+
     /// <summary>The idle button (tests).</summary>
     public Button IdleButton => _idle;
+    /// <summary>0.49: the button of the workers waiting at a full store (hidden without one).</summary>
+    public Button WaitingButton => _waiting;
+    /// <summary>0.49: "Stopp" (tests).</summary>
+    public Button StopButton => _stop;
     /// <summary>The selection panel (tests, screenshots).</summary>
     public PanelContainer SelectionPanel => _panel;
     /// <summary>Text of the selection panel (tests).</summary>
@@ -57,16 +67,41 @@ public partial class UnitPanel : Control
     public Rect2 WorkerDropRect => InventoryVisible && IsVisibleInTree() ? _panel.GetGlobalTransformWithCanvas() * new Rect2(Vector2.Zero, _panel.Size) : new Rect2();
 
     /// <summary>0.15: the controls of a selection, also in the hero mode (right click orders the selection, Alt+right click lets the hero walk).</summary>
-    public const string HintText = "Rechtsklick: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Alt+Rechtsklick: Held läuft · Doppelklick: alle dieser Art · Esc oder Klick ins Leere: abwählen";
+    public const string HintText = "Rechtsklick: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Umschalt+Rechtsklick: danach · Alt+Rechtsklick: Held läuft · Doppelklick: alle dieser Art · Esc oder Klick ins Leere: abwählen";
 
     /// <summary>Its place over the hint bar or above the open build menu.</summary>
     public BottomSlide Slide { get; } = new();
     float _hintWidth;
     string _hintMeasured;
 
+    /// <summary>0.49: the general hint line shows for this many selections of a player; afterwards it is the tooltip of the title.</summary>
+    public const int HintSelections = 5;
+    /// <summary>0.49: most width of the text at the left while the slots of a worker stand beside it, and without them.</summary>
+    const float TextBesideSlots = 230f, TextAlone = 620f;
+    string _hintText = HintText;
+    bool _hintAlways;
+    int _hintShown;
+
+    /// <summary>Width of a label: its text up to <paramref name="most"/>, wrapped beyond.</summary>
+    static void Fit(Label l, float most)
+    {
+        if (!l.Visible) return;
+        float w = Mathf.Ceil(l.GetThemeFont("font").GetStringSize(l.Text, HorizontalAlignment.Left, -1, l.GetThemeFontSize("font_size")).X) + 2f;
+        bool wrap = w > most;
+        var mode = wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
+        if (l.AutowrapMode != mode) l.AutowrapMode = mode;
+        var min = new Vector2(Mathf.Min(w, most), 0);
+        if (l.CustomMinimumSize != min) l.CustomMinimumSize = min;
+    }
+
     public override void _Process(double delta)
     {
-        if (_panel.Visible && Slide.Room > 0)
+        if (_panel.Visible)
+        {
+            float most = _inventory.Visible ? TextBesideSlots : TextAlone;
+            foreach (var l in new[] { _title, _jobs, _intel, _rested }) Fit(l, most);
+        }
+        if (_panel.Visible && _hint.Visible && Slide.Room > 0)
         {
             // The hint wraps when the room beside the inventory is narrower than the line.
             if (_hintMeasured != _hint.Text)
@@ -80,8 +115,10 @@ public partial class UnitPanel : Control
         Slide.Step(_panel, delta);
     }
 
-    /// <summary>0.15: the hint line of the selection panel (tests).</summary>
-    public string Hint => _panel.Visible && _hint.Visible ? _hint.Text : "";
+    /// <summary>0.15: the hint of the selection panel: its last line, or the tooltip of the title once the player knows it (tests).</summary>
+    public string Hint => _panel.Visible ? _hintText : "";
+    /// <summary>0.49: the hint stands as a line in the panel (tests).</summary>
+    public bool HintLineShown => _panel.Visible && _hint.Visible;
 
     public UnitPanel()
     {
@@ -101,50 +138,80 @@ public partial class UnitPanel : Control
         _panel.GrowHorizontal = GrowDirection.Both;
         _panel.GrowVertical = GrowDirection.Begin;
         _panel.OffsetTop = _panel.OffsetBottom = BottomSlide.Rest;
-        var v = UiTheme.VBox(2);
+        var v = UiTheme.VBox(4);
         _panel.AddChild(v);
+        // 0.49: what he is and does at the left, his slots beside it, the choices below: one row less than before.
+        _body = UiTheme.HBox(16);
+        _body.MouseFilter = MouseFilterEnum.Ignore;
+        _body.Alignment = BoxContainer.AlignmentMode.Center;
+        v.AddChild(_body);
+        var text = UiTheme.VBox(1);
+        text.MouseFilter = MouseFilterEnum.Ignore;
+        text.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _body.AddChild(text);
         _title = UiTheme.Label("", 16, UiTheme.Text, bold: true);
         _jobs = UiTheme.Label("", 14, UiTheme.TextDim);
         _hint = UiTheme.Label(HintText, 12, UiTheme.TextDim);
         _intel = UiTheme.Label("", 13, new Color(0.56f, 0.71f, 0.94f)); // 0.17: colour of the skill tree "Führung"
         _intel.Visible = false;
-        _rested.HorizontalAlignment = HorizontalAlignment.Center;
         _rested.Visible = false;
-        foreach (var l in new[] { _title, _jobs, _intel })
-        {
-            l.HorizontalAlignment = HorizontalAlignment.Center;
-            v.AddChild(l);
-        }
-        v.AddChild(_rested); // 0.45
-        v.AddChild(Mind); // 0.30
-        v.AddChild(Stance); // 0.34
+        foreach (var l in new[] { _title, _jobs, _intel, _rested }) text.AddChild(l);
+        UnitLinks.Attach(_jobs, () => _jobsLink); // 0.49
         _inventory = UiTheme.HBox(6);
         _inventory.Alignment = BoxContainer.AlignmentMode.Center;
         _inventory.MouseFilter = MouseFilterEnum.Ignore;
         _inventory.Visible = false;
         _inventory.AddChild(Group("Werkzeug", _toolSlots));
-        var gap = new Control { CustomMinimumSize = new Vector2(14, 0), MouseFilter = MouseFilterEnum.Ignore };
+        var gap = new Control { CustomMinimumSize = new Vector2(6, 0), MouseFilter = MouseFilterEnum.Ignore };
         _inventory.AddChild(gap);
         _inventory.AddChild(Group("Trägt", _carrySlots, out _carryLabel));
-        _inventory.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0), MouseFilter = MouseFilterEnum.Ignore }); // 0.15
+        _inventory.AddChild(new Control { CustomMinimumSize = new Vector2(6, 0), MouseFilter = MouseFilterEnum.Ignore }); // 0.15
         _inventory.AddChild(Food);
-        v.AddChild(_inventory);
+        _body.AddChild(_inventory);
+        var choices = UiTheme.HBox(14);
+        choices.MouseFilter = MouseFilterEnum.Ignore;
+        choices.Alignment = BoxContainer.AlignmentMode.Center;
+        var groups = UiTheme.VBox(2);
+        groups.MouseFilter = MouseFilterEnum.Ignore;
+        groups.AddChild(Mind); // 0.30
+        groups.AddChild(Stance); // 0.34
+        choices.AddChild(groups);
+        _stop = UiTheme.Button("Stopp", 0, 22, 12);
+        _stop.Name = "Stop";
+        _stop.FocusMode = FocusModeEnum.None;
+        _stop.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _stop.MouseEntered += () => _stop.TooltipText = KeyText.Resolve("Die Auswahl hört sofort auf und bleibt stehen (Taste {key:unit_stop}).\nAuch die danach geplanten Ziele fallen weg.\nKoordiniert das Dorf die Arbeiter, gibt es ihnen nach einer Weile wieder Arbeit.");
+        _stop.Pressed += () => StopPressed?.Invoke();
+        choices.AddChild(_stop);
+        v.AddChild(choices);
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         v.AddChild(_hint);
         AddChild(_panel);
 
         // 0.42: a symbol with the count; Main puts it into the top bar beside the workers (ResourceBar.AttachIdle).
-        _idle = UiTheme.Button("", 0, 30, 14);
-        _idle.Name = "IdleWorkers";
-        _idle.Icon = HudIcons.Idle;
-        _idle.ExpandIcon = true;
-        _idle.CustomMinimumSize = new Vector2(58, 30);
-        _idle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _idle.Visible = false;
-        _idle.FocusMode = FocusModeEnum.None;
+        _idle = Counter("IdleWorkers", HudIcons.Idle);
         _idle.Pressed += () => IdleClicked?.Invoke();
         AddChild(_idle);
+        // 0.49: who waits at a full store stands apart: he has work, but nowhere to put it.
+        _waiting = Counter("WaitingWorkers", HudIcons.WaitingAtStore);
+        _waiting.Pressed += () => WaitingClicked?.Invoke();
+        AddChild(_waiting);
+    }
+
+    /// <summary>A symbol with a number: the icon keeps its size, the button grows with the digits (0.49: it shrank the icon before).</summary>
+    static Button Counter(string name, Texture2D icon)
+    {
+        var b = UiTheme.Button("", 0, 30, 14);
+        b.Name = name;
+        b.Icon = icon;
+        b.AddThemeConstantOverride("icon_max_width", 20);
+        b.AddThemeConstantOverride("h_separation", 4);
+        b.CustomMinimumSize = new Vector2(58, 30);
+        b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        b.Visible = false;
+        b.FocusMode = FocusModeEnum.None;
+        return b;
     }
 
     /// <summary>Shows the selection rectangle between two screen points; null hides it.</summary>
@@ -163,23 +230,58 @@ public partial class UnitPanel : Control
     /// <summary>Selection panel: title ("3 Arbeiter ausgewählt") and the job line; empty title hides it.</summary>
     public void SetSelection(string title, string jobs)
     {
+        bool was = _panel.Visible;
         _panel.Visible = !string.IsNullOrEmpty(title);
+        if (_panel.Visible && !was) CountHint();
         _title.Text = title ?? "";
         _jobs.Text = jobs ?? "";
     }
 
-    /// <summary>0.36: tooltip of the job line (why the selected workers wait; empty = none).</summary>
-    public void SetJobsTooltip(string text)
+    long _jobsLink;
+
+    /// <summary>0.36: tooltip of the job line (why the selected workers wait; empty = none); 0.49: a click shows the unit the reason names.</summary>
+    public void SetJobsTooltip(string text, Unit named = null)
     {
-        _jobs.TooltipText = text ?? "";
-        _jobs.MouseFilter = string.IsNullOrEmpty(text) ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
+        _jobsLink = named?.Id ?? 0;
+        UnitLinks.Mark(_jobs, named, text);
     }
+
+    /// <summary>0.49: the unit a click on the job line shows (0 = none; tests).</summary>
+    public long JobsLink => _panel.Visible ? _jobsLink : 0;
 
     /// <summary>0.36: the job line as shown (tests).</summary>
     public string JobsText => _jobs.Text;
 
     /// <summary>0.30 military: the hint line (null = the workers' <see cref="HintText"/>).</summary>
-    public void SetHint(string text) => _hint.Text = string.IsNullOrEmpty(text) ? HintText : text;
+    public void SetHint(string text, bool always = false)
+    {
+        _hintText = string.IsNullOrEmpty(text) ? HintText : text;
+        _hintAlways = always;
+        if (_hint.Text != _hintText) _hint.Text = _hintText;
+        ShowHint();
+    }
+
+    /// <summary>A selection was made: the line shows only for the first ones.</summary>
+    void CountHint()
+    {
+        var s = Core.GameSettings.Current;
+        _hintShown = s.UnitHintsSeen;
+        if (s.UnitHintsSeen < HintSelections)
+        {
+            s.UnitHintsSeen++;
+            s.Save();
+        }
+        ShowHint();
+    }
+
+    void ShowHint()
+    {
+        bool line = _hintAlways || _hintShown < HintSelections;
+        if (_hint.Visible != line) _hint.Visible = line;
+        string tip = line ? "" : _hintText.Replace(" · ", "\n");
+        if (_title.TooltipText != tip) _title.TooltipText = tip;
+        _title.MouseFilter = line ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
+    }
 
     /// <summary>0.17: the intelligence line under the jobs (null or empty hides it).</summary>
     public void SetIntelligence(string text)
@@ -260,17 +362,23 @@ public partial class UnitPanel : Control
         _inventoryText += $" | Essen: {(unit.FoodCount > 0 ? $"{unit.FoodCount} {ItemDatabase.NameOf(unit.FoodItem)}" : "leer")}, {WorkerFoodRules.HungerText(unit)}";
     }
 
-    /// <summary>Number of idle workers of the own team (0 hides the button); 0.13: <paramref name="waiting"/> of them rest at a full store.</summary>
+    /// <summary>Number of free workers of the own team and, apart from them (0.49), of those <paramref name="waiting"/> at a full store.</summary>
     public void SetIdleCount(int count, int waiting = 0)
     {
         // 0.36: always shown ("Untätige Arbeiter: 0" dimmed) so the right column does not jump.
         _idle.Visible = true;
-        _idle.Text = waiting > 0 ? $"{count} ({waiting})" : count.ToString(); // 0.42: symbol and number, the words in the tooltip
-        _idle.TooltipText = DisplayTexts.IdleText(count, waiting) + "\nKlick oder Taste .: den nächsten auswählen";
+        _idle.Text = count.ToString(); // 0.42: symbol and number, the words in the tooltip
+        _idle.TooltipText = DisplayTexts.IdleText(count) + "\n" + KeyText.Resolve("Klick oder Taste {key:select_idle_workers}: den nächsten auswählen");
         _idle.Modulate = count > 0 ? Colors.White : new Color(1, 1, 1, 0.6f);
         IdleCount = count;
+        _waiting.Visible = waiting > 0;
+        _waiting.Text = waiting.ToString();
+        _waiting.TooltipText = DisplayTexts.WaitingText(waiting) + "\nEin Lagerhaus oder verbrauchte Vorräte bringen sie wieder an die Arbeit.\nKlick: den nächsten auswählen";
+        WaitingCount = waiting;
     }
 
     /// <summary>The count on the idle button (tests).</summary>
     public int IdleCount { get; private set; }
+    /// <summary>0.49: the count on the button of the ones waiting at a full store (tests).</summary>
+    public int WaitingCount { get; private set; }
 }

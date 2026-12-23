@@ -26,6 +26,9 @@ public static class HudIcons
     /// <summary>Living places: the house icon.</summary>
     public static Texture2D Places => Alive(_places) ? _places : _places = GameData.IconFile("house.png");
 
+    /// <summary>0.49: workers waiting because the store is full: the storehouse icon.</summary>
+    public static Texture2D WaitingAtStore => GameData.IconFile("storehouse.png");
+
     static bool Alive(Texture2D t) => t != null && GodotObject.IsInstanceValid(t);
 
     /// <summary>"Zahl + Symbol": an HBox with the count label and the icon; returns the box, the label is its first child.</summary>

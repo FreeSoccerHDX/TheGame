@@ -99,7 +99,7 @@
       "title": "Maus: auswählen und befehlen",
       "category": "steuerung",
       "aliases": ["Rechtsklick", "Linksklick"],
-      "text": "**Links wählt aus, rechts befiehlt.**\n\n- Linksklick: Arbeiter oder Soldaten wählen (Rahmen ziehen, Umschalt fügt hinzu), Gebäude öffnen, Infos ansehen.\n- Rechtsklick: Befehl an die Auswahl, ohne Auswahl an den Helden – laufen, fällen, abbauen, bauen, angreifen, betreten.\n- Alt + Rechtsklick: nur der Held läuft.\n\nDer Hinweis an der Maus sagt, was ein Klick tut.",
+      "text": "**Links wählt aus, rechts befiehlt.**\n\n- Linksklick: Arbeiter oder Soldaten wählen (Rahmen ziehen, Umschalt fügt hinzu), Gebäude öffnen, Infos ansehen.\n- Rechtsklick: Befehl an die Auswahl, ohne Auswahl an den Helden – laufen, fällen, abbauen, bauen, angreifen, betreten.\n- Umschalt + Rechtsklick: danach – bis zu 8 weitere Ziele, eine Linie mit Fahnen zeigt sie.\n- Alt + Rechtsklick: nur der Held läuft.\n- {key:unit_stop}: Stopp, die Auswahl hört sofort auf.\n\nLiegen Soldaten und Arbeiter im Rahmen, wählt er nur die Soldaten; mit gedrücktem Strg alle (abschaltbar in den Optionen). Der Hinweis an der Maus sagt, was ein Klick tut.",
       "see": ["wiki.keys", "wiki.camera"],
     },
     {
@@ -213,7 +213,7 @@
       "title": "Arbeiter",
       "category": "arbeiter",
       "aliases": ["Arbeitern", "Gnome"],
-      "text": "Arbeiter bildest du im Dorfzentrum aus (Nahrung, Wohnraum). Sie fällen, bauen ab, bauen, tragen und arbeiten in Betrieben.\n\nAusgewählte Arbeiter schickst du per Rechtsklick. Was sie ohne Befehl tun, hängt von der Arbeiter-Stufe ab. Untätige tragen ein „Zz“ und nennen den Grund.",
+      "text": "Arbeiter bildest du im Dorfzentrum aus (Nahrung, Wohnraum). Sie fällen, bauen ab, bauen, tragen und arbeiten in Betrieben.\n\nAusgewählte Arbeiter schickst du per Rechtsklick. Was sie ohne Befehl tun, hängt von der Arbeiter-Stufe ab. Untätige tragen ein „Zz“ und nennen den Grund.\n\nJeder Gnom hat einen Namen. Steht in einer Meldung, wer einen Platz belegt, zeigt ein Klick auf die Meldung diesen Gnom.",
       "see": ["wiki.worker_levels", "wiki.jobs", "wiki.idle"],
     },
     {
@@ -236,7 +236,7 @@
       "id": "wiki.idle",
       "title": "Untätige Arbeiter",
       "category": "arbeiter",
-      "text": "Taste {key:select_idle_workers} oder der Knopf „Untätige Arbeiter“ wählt den nächsten und schwenkt die Kamera hin. Häufige Gründe: Lager voll, kein Werkzeug, kein Weg, Stufe 0 ohne Befehl.",
+      "text": "Taste {key:select_idle_workers} oder der Knopf „Untätige Arbeiter“ wählt den nächsten und schwenkt die Kamera hin. Gezählt wird nur, wer wirklich frei ist – nicht, wer schläft oder als Träger bereitsteht. Wer wartet, weil das Lager voll ist, steht daneben unter dem Lagerhaus-Symbol.\n\nDer Grund steht im Feld der Auswahl, zum Beispiel: kein Werkzeug, kein Weg dorthin, zu weit weg, Gegner in der Nähe, Stufe 0 ohne Befehl.",
     },
     {
       "id": "wiki.housing",
@@ -251,7 +251,7 @@
       "title": "Feierabend",
       "category": "arbeiter",
       "aliases": ["Nacht", "Schlafen"],
-      "text": "Nachts schlafen die Arbeiter: im nächsten Haus mit freiem Platz, höchstens etwa 140 m weit (bei kurzen Tagen weniger), sonst an Ort und Stelle („Feierabend – schläft hier“). Morgens arbeiten sie weiter. Brunnen und Wachen arbeiten auch nachts. Baue für entfernte Arbeitsplätze also eigene Häuser.\n\nFeierabend ist eine Welt-Einstellung (beim Anlegen, Standard an). Kieswege lassen Arbeiter und Held schneller gehen; sie nehmen dafür gern einen kleinen Umweg.",
+      "text": "Von 22 bis 5 Uhr schlafen die Arbeiter: im nächsten Haus mit freiem Platz, höchstens etwa 140 m weit (bei kurzen Tagen weniger), sonst an Ort und Stelle („Feierabend – schläft hier“). Baue für entfernte Arbeitsplätze also eigene Häuser.\n\n**Weiter geht es** auch nachts an Baustellen, Brunnen und auf Wachen. Ebenso arbeitet jeder weiter, den du selbst eingesetzt hast (auswählen, Rechtsklick auf den Arbeitsplatz).\n\nFeierabend ist eine Welt-Einstellung (beim Anlegen, Standard an). Kieswege lassen Arbeiter und Held schneller gehen; sie nehmen dafür gern einen kleinen Umweg.",
       "see": ["wiki.workers", "wiki.speed", "wiki.housing"],
     },
     {
@@ -300,7 +300,7 @@
       "title": "Soldaten",
       "category": "kampf",
       "aliases": ["Truppen", "Militär"],
-      "text": "Kaserne, Schießstand, Stall und Burg bilden aus; jede Ausbildung kostet Waffen aus dem Dorflager und Nahrung als Unterhalt. Geforscht wird in der Kriegsakademie.\n\n- {key:command}: bewegen oder angreifen\n- {key:troop_patrol} Patrouille, {key:troop_hold} Stellung halten, {key:troop_stance} Haltung\n- Strg+1–9 Gruppe speichern, 1–9 wählen",
+      "text": "Kaserne, Schießstand, Stall und Burg bilden aus; jede Ausbildung kostet Waffen aus dem Dorflager und Nahrung als Unterhalt. Geforscht wird in der Kriegsakademie.\n\n- {key:command}: bewegen oder angreifen\n- {key:troop_patrol} Patrouille, {key:troop_hold} Stellung halten, {key:troop_stance} Haltung\n- Strg+1–9 Gruppe speichern, 1–9 wählen, zweimal drücken zeigt sie\n- {key:unit_stop} Stopp, Umschalt + {key:command}: danach",
       "see": ["wiki.leader", "wiki.siege", "building.barracks", "building.war_academy"],
     },
     {

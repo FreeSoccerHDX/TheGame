@@ -17,7 +17,7 @@ public partial class UnitView
     public MapOrderResult LastMapOrder { get; private set; }
 
     /// <summary>A right click on the map at the world position (x, z): the selection moves there, else the hero.</summary>
-    public MapOrderResult OrderFromMap(double x, double z)
+    public MapOrderResult OrderFromMap(double x, double z, bool queue = false)
     {
         var p = _view.Player;
         var gen = _view.Generator;
@@ -26,14 +26,7 @@ public partial class UnitView
         if (_selected.Count > 0 && actions != null)
         {
             var ids = _selected.OrderBy(id => id).ToList();
-            var cmd = new UnitOrderCommand(ids, UnitOrder.Move, x, z);
-            actions.Send(cmd);
-            LastOrder = cmd;
-            float ground = Mathf.Max(TileBuilder.SurfaceHeight(gen, x, z), 0f);
-            _orderMarker.Position = new Vector3((float)(x - _view.OriginX), ground + 0.1f, (float)(z - _view.OriginZ));
-            _orderMarker.Visible = true;
-            _orderMarkerTime = 0.5;
-            Core.AudioManager.Play(Core.Sfx.UiClick);
+            SendOrder(new UnitOrderCommand(ids, UnitOrder.Move, x, z, Queue: queue), x, z); // 0.49: marker and sound as in the world; Shift = after the current order
             return LastMapOrder = MapOrderResult.Units;
         }
         if (!p.WalkFromMap(x, z)) return LastMapOrder = MapOrderResult.None;

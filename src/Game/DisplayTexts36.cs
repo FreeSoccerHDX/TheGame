@@ -124,7 +124,9 @@ public static class DisplayTexts
 
     // ---------------------------------------------------------------- idle workers
 
-    /// <summary>"Untätige Arbeiter: 0" (always shown so the right column stays still); "Untätige Arbeiter: 3 (2 warten)".</summary>
-    public static string IdleText(int count, int waiting) =>
-        waiting > 0 ? $"Untätige Arbeiter: {count} ({waiting} warten)" : $"Untätige Arbeiter: {count}";
+    /// <summary>"Untätige Arbeiter: 0" (always shown so the right column stays still).</summary>
+    public static string IdleText(int count) => $"Untätige Arbeiter: {count}";
+
+    /// <summary>0.49: the workers that have work, but the store is full.</summary>
+    public static string WaitingText(int count) => count == 1 ? "1 Arbeiter wartet, weil das Lager voll ist." : $"{count} Arbeiter warten, weil das Lager voll ist.";
 }

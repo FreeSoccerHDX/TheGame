@@ -308,6 +308,7 @@ public static class OnboardRules
                 break;
             case OnboardKeyContext.Units:
                 Add("command", "Befehl");
+                Add("unit_stop", "Stopp"); // 0.49
                 Add("troop_stance", "Haltung");
                 Add("troop_hold", "Stellung halten");
                 Add("troop_patrol", "Patrouille");

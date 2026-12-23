@@ -41,6 +41,7 @@ public partial class UnitView
         if (ids.Count == 0 || PickWarHero(screen) is not (> 0 and var hero)) return false;
         SendTroops(new TroopCommand(ids, HeroAttackRules.Op, Value: hero));
         if (_view.Remotes.TryGetPosition(hero, out double x, out double z)) ShowOrderMarker(x, z);
+        OrderSound(UnitOrder.Attack); // 0.49
         return true;
     }
 }

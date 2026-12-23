@@ -9,5 +9,7 @@ public partial class Main
     void BindHud42()
     {
         if (_world?.Units?.Panel?.IdleButton is { } idle) _hud.Resources.AttachIdle(idle);
+        if (_world?.Units?.Panel?.WaitingButton is { } waiting) _hud.Resources.AttachIdle(waiting); // 0.49: at a full store
+        BindUnits49();
     }
 }

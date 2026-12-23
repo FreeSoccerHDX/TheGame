@@ -558,7 +558,7 @@ public partial class Minimap : Control
     public MapOrderResult RightClickAt(Vector2 local)
     {
         var (x, z) = WorldAt(local);
-        var r = _world?.Units?.OrderFromMap(x, z) ?? MapOrderResult.None;
+        var r = _world?.Units?.OrderFromMap(x, z, Input.IsKeyPressed(Key.Shift)) ?? MapOrderResult.None;
         if (r != MapOrderResult.None) _redraw = 0;
         return r;
     }

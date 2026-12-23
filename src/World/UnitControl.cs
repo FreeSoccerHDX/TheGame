@@ -33,9 +33,8 @@ public partial class UnitView
     readonly HashSet<long> _selected = new();
     CanvasLayer _layer;
     UnitPanel _panel;
-    bool _pressed, _dragging, _dragShift;
+    bool _pressed, _dragging, _dragShift, _dragAll;
     Vector2 _dragStart, _dragEnd;
-    int _idleCursor;
     double _panelRefresh;
     MeshInstance3D _orderMarker;
     double _orderMarkerTime;
@@ -58,6 +57,8 @@ public partial class UnitView
         _layer = new CanvasLayer { Name = "UnitUi", Layer = 9 };
         _panel = new UnitPanel { Name = "UnitPanel" };
         _panel.IdleClicked += SelectNextIdle;
+        _panel.WaitingClicked += SelectNextWaiting; // 0.49 (UnitControlOrders49.cs)
+        _panel.StopPressed += () => StopSelected();
         _panel.Food.Requested += (id, dir) => SendWorkerFood(id, dir); // 0.15 (UnitFoodGroup)
         _panel.Mind.Requested += cap => SendWorkerMind(cap); // 0.30 (UnitMindGroup)
         _panel.Mind.PorterRequested += on => SendPorterRole(on);
@@ -117,6 +118,11 @@ public partial class UnitView
             SelectNextIdle();
             return true;
         }
+        if (_selected.Count > 0 && e.IsActionPressed("unit_stop")) // 0.49 "Stopp" (UnitControlOrders49.cs)
+        {
+            StopSelected();
+            return true;
+        }
         if (e.IsActionPressed("select_next_villager")) // 0.36: all own villagers, also inside buildings (UnitControlVillagers.cs)
         {
             SelectNextVillager();
@@ -135,12 +141,19 @@ public partial class UnitView
         if (!select && !e.IsActionPressed("command")) return false;
         var at = p.ScreenOf(e);
         var keys = e as InputEventWithModifiers;
+        if (select && NamedNoteAt(at) is not 0 and var named) // 0.49: "Platz belegt durch …" shows him
+        {
+            SelectOnly(named);
+            SelectSound();
+            return true;
+        }
+        _dragAll = keys?.CtrlPressed == true; // 0.49: a box with Ctrl takes everybody
         if (select) return PressSelect(p, at, keys?.ShiftPressed == true, e is InputEventMouseButton { DoubleClick: true });
         bool heroOnly = keys?.AltPressed == true;
         if (OrderShips(at, heroOnly)) return true; // go aboard, selected ships sail (UnitControlShips.cs)
         LastRoute = ControlRules.RouteRightClick(_selected.Count, heroOnly);
         if (LastRoute != RightClickRoute.Units) return false;
-        Order(at);
+        Order(at, queue: keys?.ShiftPressed == true); // 0.49: Shift = after the current order
         return true;
     }
 
@@ -165,6 +178,7 @@ public partial class UnitView
             if (shift && _selected.Contains(unit.Id)) _selected.Remove(unit.Id);
             else _selected.Add(unit.Id);
             RefreshPanel();
+            SelectSound(); // 0.49
             return true;
         }
         if (p.InCave && (p.PickPile(at) != null || p.PickNode(at) != null)) return false; // pick up, strike (PlayerCharacter.Interact)
@@ -231,7 +245,10 @@ public partial class UnitView
         _dragging = false;
         _panel?.ShowRect(null);
         if (!apply) return;
-        if (dragging) BoxSelect(new Rect2(_dragStart, _dragEnd - _dragStart).Abs(), _dragShift);
+        if (dragging)
+        {
+            if (BoxSelect(new Rect2(_dragStart, _dragEnd - _dragStart).Abs(), _dragShift, _dragAll) > 0) SelectSound(); // 0.49
+        }
         else LeftClick(_dragStart, _dragShift);
         RefreshPanel();
     }
@@ -288,21 +305,27 @@ public partial class UnitView
         return best;
     }
 
-    /// <summary>Own units whose body lies inside a screen rectangle; <paramref name="add"/> keeps the selection.</summary>
-    public int BoxSelect(Rect2 rect, bool add)
+    /// <summary>
+    /// Own units whose body lies inside a screen rectangle; <paramref name="add"/> keeps the selection. 0.49: soldiers and
+    /// workers inside: only the soldiers (the workers go on with their work) unless <paramref name="all"/> (Ctrl) or the
+    /// option is off (GameSettings.BoxPrefersSoldiers).
+    /// </summary>
+    public int BoxSelect(Rect2 rect, bool add, bool all = false)
     {
         var cam = _view.Rig?.Camera;
         if (cam == null) return 0;
         if (!add) _selected.Clear();
-        int n = 0;
+        var inside = new List<Unit>();
         foreach (var s in _shown.Values)
         {
             if (s.Unit.Team != LocalTeam || !s.Visible) continue;
             var c = s.Pos + new Vector3(0f, 0.55f, 0f);
             if (cam.IsPositionBehind(c) || !rect.Grow(6f).HasPoint(cam.UnprojectPosition(c))) continue;
-            _selected.Add(s.Unit.Id);
-            n++;
+            inside.Add(s.Unit);
         }
+        if (!all && Core.GameSettings.Current.BoxPrefersSoldiers && inside.Exists(MilitaryRules.IsSoldier)) inside.RemoveAll(u => !MilitaryRules.IsSoldier(u));
+        foreach (var u in inside) _selected.Add(u.Id);
+        int n = inside.Count;
         if (n > 0 && !add) _ships.Clear();
         if (n == 0) SelectShips(ShipsIn(rect), add); // 0.40: ships when no unit is in the box
         RefreshPanel();
@@ -318,18 +341,6 @@ public partial class UnitView
         RefreshPanel();
     }
 
-    /// <summary>Selects the next idle worker of the own team (cycles).</summary>
-    public void SelectNextIdle()
-    {
-        var idle = _store.All.Where(u => u.Team == LocalTeam && UnitRules.CountsAsIdle(u)).OrderBy(u => u.Id).ToList(); // 0.13: resting ones too
-        if (idle.Count == 0) return;
-        _idleCursor = (_idleCursor + 1) % idle.Count;
-        _selected.Clear(); _ships.Clear(); // 0.40
-        long id = idle[_idleCursor].Id;
-        _selected.Add(id);
-        RefreshPanel();
-        LookAt(id);
-    }
 
     /// <summary>Pans the camera to a unit for a moment (0.12, <see cref="CameraRig.LookAway"/>).</summary>
     public void LookAt(long id) =>
@@ -338,8 +349,8 @@ public partial class UnitView
 
     // ---------------------------------------------------------------- orders
 
-    /// <summary>Order for the selected units at a screen position (see the file header); returns the command or null.</summary>
-    public UnitOrderCommand Order(Vector2 screen)
+    /// <summary>Order for the selected units at a screen position (see the file header); 0.49 <paramref name="queue"/>: after the current one. Returns the command or null.</summary>
+    public UnitOrderCommand Order(Vector2 screen, bool queue = false)
     {
         var p = _view.Player;
         var actions = _view.Session?.Actions;
@@ -381,12 +392,8 @@ public partial class UnitView
             (mx, mz) = (x, z);
         }
         else return null;
-        actions.Send(cmd);
-        LastOrder = cmd;
-        float ground = Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, mx, mz), 0f);
-        _orderMarker.Position = new Vector3((float)(mx - _view.OriginX), ground + 0.1f, (float)(mz - _view.OriginZ));
-        _orderMarker.Visible = true;
-        _orderMarkerTime = 0.5;
+        if (queue) cmd = cmd with { Queue = true };
+        SendOrder(cmd, mx, mz); // 0.49 (UnitControlOrders49.cs)
         return cmd;
     }
 
@@ -438,7 +445,7 @@ public partial class UnitView
     void RefreshPanel()
     {
         if (_panel == null) return;
-        _panel.SetIdleCount(_store.All.Count(u => u.Team == LocalTeam && UnitRules.CountsAsIdle(u)), _store.All.Count(u => u.Team == LocalTeam && u.Resting)); // 0.13: waiting (store full) counts as idle
+        _panel.SetIdleCount(_store.All.Count(u => u.Team == LocalTeam && UnitRules.IsFree(u)), _store.All.Count(u => u.Team == LocalTeam && UnitRules.WaitsAtFullStore(u))); // 0.49: apart
         var units = _selected.Select(_store.Get).Where(u => u != null).ToList();
         if (units.Count == 0)
         {
@@ -450,15 +457,16 @@ public partial class UnitView
         _panel.Today = _view.Session?.Clock?.Day ?? 0; // 0.45 house bonus
         _panel.SetUnit(units.Count == 1 && !MilitaryRules.IsSoldier(units[0]) ? units[0] : null, CartRules.Capacity(
             UnitRules.CarryCapacityWith(_view.Session?.Tech?.Modifier(LocalTeam, TechRules.KeyCarry) ?? 0), units[0].Cart, _view.Session?.Tech?.Modifier(LocalTeam, CartRules.KeyLoad) ?? 0));
-        string title = TroopSelectionTitle(units) ?? (units.Count == 1 ? "1 Arbeiter ausgewählt" : $"{units.Count} Arbeiter ausgewählt"); // 0.30 military
-        var jobs = units.GroupBy(UnitRules.StatusText).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()}× {g.Key}"); // 0.36: with the wait reason
+        string title = TroopSelectionTitle(units) ?? (units.Count == 1 ? GnomeNames.Full(units[0]) : $"{units.Count} Arbeiter ausgewählt"); // 0.30 military; 0.49: his name
+        var jobs = units.GroupBy(UnitRules.StatusText).OrderByDescending(g => g.Count()).Select(g => units.Count == 1 ? g.Key : $"{g.Count()}× {g.Key}"); // 0.36: with the wait reason
         var reasons = units.Select(u => u.WaitReason).Where(r => !string.IsNullOrEmpty(r)).Distinct().Take(3)
             .Select(r => WaitReasons.Hint(r) is { } h ? $"{r}:\n{h}" : r);
-        _panel.SetJobsTooltip(string.Join("\n\n", reasons));
+        _panel.SetJobsTooltip(string.Join("\n\n", reasons), units.Select(u => NamedIn(u.WaitReason)).FirstOrDefault(n => n != null && !_selected.Contains(n.Id))); // 0.49: a click shows the gnome the reason names
         var loads = units.Where(u => u.CarryCount > 0).GroupBy(u => u.Carry).Select(g => $"{g.Sum(u => u.CarryCount)} {ItemDatabase.NameOf(g.Key)}");
         string line = string.Join(" · ", jobs);
         string carry = string.Join(", ", loads);
-        if (carry.Length > 0) line += $" · trägt {carry}";
+        if (carry.Length > 0 && units.Count > 1) line += $" · trägt {carry}"; // 0.49: a single one shows it in his slots
+        if (QueueRules.Text(units.MaxBy(QueueRules.Count)) is { } follows) line += $" · {follows}"; // 0.49
         if (units.Count == 1 && InsideText(units[0]) is { } inside) title += " · " + inside; // 0.36 (UnitControlVillagers.cs)
         _panel.SetSelection(title, line);
         // 0.17: the team's worker intelligence (skill tree "Führung") and the squads of the selection.
@@ -476,6 +484,6 @@ public partial class UnitView
         var squads = units.Select(u => IntelligenceRules.SquadText(rules, u.Squad)).Where(t => t != null).Distinct().ToList();
         if (squads.Count > 0) intel += " · " + string.Join(", ", squads);
         _panel.SetIntelligence(workers.Count > 0 ? intel : null); // 0.34: the worker intelligence means nothing to soldiers
-        _panel.SetHint(TroopHint(units)); // 0.30 military
+        _panel.SetHint(TroopHint(units), always: _patrolMode || TroopWindow.PendingRally != 0); // 0.30 military
     }
 }

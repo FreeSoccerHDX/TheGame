@@ -221,6 +221,7 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
                 var text = CraftingStyle.Text("", 14, UiTheme.Text);
                 text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 text.CustomMinimumSize = new Vector2(150, 0);
+                UnitLinks.Attach(text, () => u.Id); // 0.49
                 row.AddChild(text);
                 var kick = CraftingStyle.SmallButton(OccupantRules.TextButton, 104, 28, 13);
                 kick.Name = $"Kick{u.Id}";
@@ -242,9 +243,10 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
         for (int i = 0; i < _shown.Count && i < inside.Count; i++)
         {
             var u = inside[i];
-            string kind = MilitaryRules.IsSoldier(u) ? MilitaryRules.Get(u.Kind)?.Name ?? "Soldat" : "Arbeiter";
-            string t = $"{kind} {u.Id} · {OccupantRules.StateText(u, b)}";
-            if (_shown[i].Text.Text != t) _shown[i].Text.Text = t;
+            string t = $"{GnomeNames.Full(u)} · {OccupantRules.StateText(u, b)}"; // 0.49: his name
+            if (_shown[i].Text.Text == t) continue;
+            _shown[i].Text.Text = t;
+            UnitLinks.Mark(_shown[i].Text, u);
         }
     }
 }

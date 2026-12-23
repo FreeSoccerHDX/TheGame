@@ -9,7 +9,7 @@ namespace Gnomeworks.UI;
 /// </summary>
 public partial class UnitSlotView : VBoxContainer
 {
-    public const float SlotSize = 46f;
+    public const float SlotSize = 38f;
     static readonly StyleBoxFlat EmptyStyle = UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 6, new Color(1, 1, 1, 0.07f), 1, 0, 0);
     static readonly StyleBoxFlat FilledStyle = UiTheme.Box(new Color(0.10f, 0.175f, 0.225f), 6, new Color(1, 1, 1, 0.12f), 1, 0, 0);
 
@@ -48,7 +48,7 @@ public partial class UnitSlotView : VBoxContainer
         _box.AddChild(_count);
         _caption = UiTheme.Label("", 11, UiTheme.TextDim);
         _caption.HorizontalAlignment = HorizontalAlignment.Center;
-        _caption.CustomMinimumSize = new Vector2(78, 0);
+        _caption.CustomMinimumSize = new Vector2(66, 0);
         AddChild(_caption);
     }
 
