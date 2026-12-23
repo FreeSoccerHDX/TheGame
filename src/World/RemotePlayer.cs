@@ -47,6 +47,8 @@ public partial class RemotePlayer : Node3D
     /// <summary>Last drawn pose (position, swing phase, tool …).</summary>
     public RemoteMotion.Pose Pose => _pose;
     public bool HasState => Motion.HasState;
+    /// <summary>0.49: for the ripples in the water (WaterRings49.cs).</summary>
+    public (double X, double Z, float Y, bool Swims, float Speed) WaterState => (_pose.X, _pose.Z, _pose.Elevation, _pose.Swimming, _pose.Speed);
     /// <summary>Opacity of the name tag (0 = hidden by distance), for tests.</summary>
     public float TagAlpha { get; private set; }
 

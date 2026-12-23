@@ -158,8 +158,8 @@ static partial class Look48
         return root;
     }
 
-    /// <summary>1×1: a street lantern on a stone foot, wrought-iron arm and a hanging flower basket; <paramref name="glow"/> = the lit glass.</summary>
-    public static Node3D StreetLantern(Material glow)
+    /// <summary>1×1: a street lantern on a stone foot, wrought-iron arm and a hanging flower basket. It lights up at night.</summary>
+    public static Node3D StreetLantern()
     {
         var root = new Node3D();
         var rng = Start(562);
@@ -180,7 +180,7 @@ static partial class Look48
         Ring(lamp, 0.018f, 0.035f, Iron, new Vector3(0, 0.29f, 0), new Vector3(90, 0, 0), 8);
         Frustum(lamp, 0.02f, 0.05f, 0.05f, Brass, new Vector3(0, 0.235f, 0), 6);
         Frustum(lamp, 0.045f, 0.15f, 0.1f, Iron, new Vector3(0, 0.17f, 0), 6);
-        Frustum(lamp, 0.1f, 0.075f, 0.23f, glow, new Vector3(0, 0.01f, 0), 6);
+        Frustum(lamp, 0.1f, 0.075f, 0.23f, LampGlass, new Vector3(0, 0.01f, 0), 6);
         for (int i = 0; i < 6; i++)
         {
             float a = Mathf.Tau * (i + 0.5f) / 6;

@@ -103,7 +103,7 @@
     {
       "id": "ice",
       "caves": [ "Frostgrotte", "Nebelgrotte", "Sturmhöhle", "Splitterkluft" ],
-      "tint": [ 1.12, 1.38, 1.75 ], "lantern": [ 0.78, 0.9, 1 ],
+      "tint": [ 1.12, 1.38, 1.75 ], "lantern": [ 0.78, 0.9, 1 ], "torch": [ 0.42, 0.74, 1 ],
       "decor": { "stalactite": 2.2, "vine": 0, "mushroom": 0, "moss": 0, "web": 0.2, "puddle": 5, "crystal": 0.6 },
       "enemies": [ { "kind": "bat", "weight": 2 }, { "kind": "skeleton", "weight": 3, "minDepth": 0.2 } ],
       "boss": "cave_troll_ice",

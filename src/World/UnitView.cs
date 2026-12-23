@@ -49,6 +49,8 @@ public partial class UnitView : Node3D
         public bool Up;
         /// <summary>0.37: tracked position (X, Z without the blend offset) and the offset still to blend away.</summary>
         public double BX = double.NaN, BZ, OffX, OffZ;
+        /// <summary>0.49: shift of the picture that keeps fighters out of each other (UnitViewApart49.cs).</summary>
+        public double ApartX, ApartZ;
         public float Facing;
         public double LastX = double.NaN, LastZ = double.NaN;
         public double Age;
@@ -355,6 +357,7 @@ public partial class UnitView : Node3D
         _rest.Clear();
         var collect = Profiler.Scope("unitview.collect");
         var ways = _view.Ways; // 0.37
+        KeepApart(delta); // 0.49 (UnitViewApart49.cs)
         foreach (var s in _shown.Values)
         {
             var u = s.Unit;
@@ -557,8 +560,8 @@ public partial class UnitView : Node3D
             s.OffZ *= keep / off;
         }
         else s.OffX = s.OffZ = 0;
-        s.X = s.BX + s.OffX;
-        s.Z = s.BZ + s.OffZ;
+        s.X = s.BX + s.OffX + s.ApartX;
+        s.Z = s.BZ + s.OffZ + s.ApartZ;
         if (!wasFresh && delta > 0) TrackShownStep(s, ox, oz, delta); // 0.37 tour check
         float moved = delta > 0 ? (float)(Math.Sqrt((s.X - ox) * (s.X - ox) + (s.Z - oz) * (s.Z - oz)) / delta) : 0f;
         s.Speed = Mathf.Lerp(s.Speed, moved, 1f - Mathf.Exp(-dt * 10f));

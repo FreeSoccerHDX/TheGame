@@ -244,6 +244,9 @@ public partial class Main
         p.AimOverride = new Vector2(4, 4);
         bool hud = _hud.Visible;
         _hud.Visible = false;
+        // 0.49: grass sways in the wind; only surfaces that fight each other are looked for here.
+        _world.Meadow.SetProcess(false);
+        _world.Meadow.Visible = false;
         var worst = new List<string>();
         int bad = 0, shots = 0;
         try
@@ -317,6 +320,7 @@ public partial class Main
             p.Visible = true;
             p.AimOverride = null;
             _hud.Visible = hud;
+            _world.Meadow.SetProcess(true);
         }
         GD.Print($"[auto] zfight: flicker, strongly changed pixels at a hair's move: {string.Join(", ", worst)} (near plane {rig.Camera.Near:0.00} m) ok={bad == 0 && shots >= 8}");
     }
