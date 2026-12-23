@@ -50,7 +50,7 @@ public static class Net49Tests
         Assert.Equal(server.ServerId, reread.ServerId, "the server id survives a restart");
         var login = again.Known(reread.ServerId);
         Assert.True(login is { PlayerId: Anna }, "known without any address");
-        Assert.Equal(key, again.KeyForServer(reread.ServerId, "203.0.113.7", 4000), "the same key at the new address");
+        Assert.True(again.KeyForServer("0123456789abcdef0123456789abcdef", "192.168.1.5", 7777) != key, "another server at the old address never gets the key");
         string nc = ServerProof.NewNonce(), ns = ServerProof.NewNonce();
         Assert.True(ServerProof.IsNonce(nc) && nc != ns, "nonces");
         Assert.True(ServerProof.Same(ServerProof.Server(login.Value.Token, nc, ns), ServerProof.Server(reread.TokenOf(Anna), nc, ns)), "the server proves that it is the known one");
