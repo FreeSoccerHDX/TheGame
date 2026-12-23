@@ -65,6 +65,7 @@ public sealed class LangBook
     readonly Dictionary<string, List<Format>> _byWord = new(StringComparer.Ordinal);
     readonly List<Format> _wordless = new();
     readonly Dictionary<string, Shown> _cache = new(StringComparer.Ordinal);
+    readonly List<(string German, string English)> _added = new();
     readonly object _lock = new();
     bool _built;
 
@@ -84,6 +85,7 @@ public sealed class LangBook
         german = Key(german);
         if (german.Length == 0 || string.IsNullOrWhiteSpace(english)) return;
         _built = false;
+        _added.Add((german, english));
         var holes = Placeholder.Matches(german);
         if (holes.Count == 0)
         {
@@ -107,8 +109,38 @@ public sealed class LangBook
     /// <summary>The form of a text used as key: one kind of line break, no spaces around it.</summary>
     public static string Key(string german) => (german ?? "").Replace("\r\n", "\n").Trim();
 
+    /// <summary>
+    /// Lines and " · " items of a longer entry count as entries too: the game also shows them one by one or in another order.
+    /// Only where both languages have the same number of them, and never instead of an entry of its own.
+    /// </summary>
+    void AddParts()
+    {
+        var whole = _added.ToArray();
+        foreach (var (german, english) in whole) Parts(german, english);
+        _added.Clear();
+        void Parts(string german, string english)
+        {
+            foreach (string sep in new[] { "\n", " · " })
+            {
+                if (!german.Contains(sep, StringComparison.Ordinal)) continue;
+                string[] g = german.Split(sep), e = english.Split(sep);
+                if (g.Length != e.Length) return;
+                for (int i = 0; i < g.Length; i++)
+                {
+                    if (Placeholder.Replace(g[i], "").Count(char.IsLetter) < 2) continue;
+                    var names = Placeholder.Matches(g[i]).Select(m => m.Groups[1].Value).ToHashSet();
+                    if (Placeholder.Matches(e[i]).Any(m => !names.Contains(m.Groups[1].Value))) continue;
+                    Add(g[i], e[i].Trim());
+                    Parts(g[i], e[i]);
+                }
+                return;
+            }
+        }
+    }
+
     void Build()
     {
+        AddParts();
         _built = true;
         _cache.Clear();
         _upper.Clear();
@@ -200,7 +232,13 @@ public sealed class LangBook
         if (depth >= MaxDepth) return new(s, s);
         var best = ByFormat(s, depth);
         if (best is { Missing: null }) return best.Value;
+        int end = s.Length;
+        while (end > 0 && ".:!?…,;".Contains(s[end - 1])) end--;
+        if (end < s.Length && end > 0 && ByFormat(s[..end], depth) is { Missing: null } bare) return new(bare.Text + s[end..], null);
+        var known = AroundKnown(s, depth);
+        if (known is { Missing: null }) return known.Value;
         var split = Split(s, depth) ?? Leaf(s);
+        if (known is { } k && k.Missing.Length < (split.Missing?.Length ?? 0)) split = k;
         return best is { } b && b.Missing.Length <= (split.Missing?.Length ?? 0) ? b : split;
     }
 
@@ -218,6 +256,8 @@ public sealed class LangBook
         if (bare == bare.ToUpperInvariant()) return _upper.TryGetValue(bare, out e) ? e.ToUpperInvariant() + tail : null;
         if (char.IsLower(bare[0]) && _texts.TryGetValue(char.ToUpperInvariant(bare[0]) + bare[1..], out e))
             return char.ToLowerInvariant(e[0]) + e[1..] + tail;
+        if (char.IsUpper(bare[0]) && _texts.TryGetValue(char.ToLowerInvariant(bare[0]) + bare[1..], out e))
+            return char.ToUpperInvariant(e[0]) + e[1..] + tail;
         return null;
     }
 
@@ -318,7 +358,6 @@ public sealed class LangBook
 
     Shown? Split(string s, int depth)
     {
-        if (AroundKnown(s, depth) is { } known) return known;
         if (s.Contains('\n')) return Join(s.Split('\n'), "\n", "\n", depth);
         if ((s.Contains('[') || s.Contains("**", StringComparison.Ordinal)) && Tag.Matches(s) is { Count: > 0 } tags)
         {
@@ -336,13 +375,18 @@ public sealed class LangBook
         }
         if (Sentence.IsMatch(s)) return Join(Sentence.Split(s), " ", " ", depth);
         foreach (string sep in Separators)
-            if (s.Contains(sep, StringComparison.Ordinal)) return Join(s.Split(sep), sep, sep, depth);
+            if (Outside(s, sep) is { } parts) return Join(parts, sep, sep, depth);
         if (s[0] == '(' && s[^1] == ')') return Around(s, "(", ")", depth);
         if (s[0] == '„' && s[^1] == '“') return Around(s, "“", "”", depth);
         int open = s.IndexOf(" (", StringComparison.Ordinal);
-        if (open > 0) return Join(new[] { s[..open], s[(open + 1)..] }, " ", " ", depth);
-        if (s.Contains(" und ", StringComparison.Ordinal)) return Join(s.Split(" und "), " und ", " and ", depth);
-        if (s.Contains(" oder ", StringComparison.Ordinal)) return Join(s.Split(" oder "), " oder ", " or ", depth);
+        if (open > 0)
+        {
+            int close = s.IndexOf(')', open);
+            if (close < 0 || close == s.Length - 1) return Join(new[] { s[..open], s[(open + 1)..] }, " ", " ", depth);
+            return Join(new[] { s[..(close + 1)], s[(close + 1)..] }, "", "", depth);
+        }
+        if (s.Contains(" und ", StringComparison.Ordinal)) return Join(s.Split(" und "), " und ", " and ", depth) is { Missing: null } both ? both : null;
+        if (s.Contains(" oder ", StringComparison.Ordinal)) return Join(s.Split(" oder "), " oder ", " or ", depth) is { Missing: null } both ? both : null;
         if (s.Contains('/')) return Join(s.Split('/'), "/", "/", depth);
         return null;
     }
@@ -365,8 +409,8 @@ public sealed class LangBook
             if (tail > length && Exact(s[(at + width)..]) is { } end) (length, from, english) = (tail, at + width, end);
         }
         for (int i = s.IndexOf('\n'); i >= 0; i = s.IndexOf('\n', i + 1)) Cut(i, 1);
-        foreach (Match m in Sentence.Matches(s)) Cut(m.Index, 1);
-        foreach (string sep in Separators)
+        if (s.IndexOf('\n') < 0) foreach (Match m in Sentence.Matches(s)) Cut(m.Index, 1);
+        if (s.IndexOf('\n') < 0) foreach (string sep in Separators) // lines first: a cut inside a line would tear it apart
             for (int i = s.IndexOf(sep, StringComparison.Ordinal); i >= 0; i = s.IndexOf(sep, i + 1, StringComparison.Ordinal)) Cut(i, sep.Length);
         if (english == null) return null;
         var rest = Piece(from == 0 ? s[length..] : s[..from], depth);
@@ -377,6 +421,25 @@ public sealed class LangBook
     {
         var inner = Piece(s[1..^1], depth);
         return new(open + inner.Text + close, inner.Missing);
+    }
+
+    /// <summary>The pieces between a separator, not counting those in brackets ("4 Bretter (6 im Lager, 0 im Inventar), 2 Holz"); null = none.</summary>
+    static string[] Outside(string s, string sep)
+    {
+        List<string> parts = null;
+        int from = 0, deep = 0;
+        for (int i = 0; i < s.Length; i++)
+        {
+            if (s[i] == '(') deep++;
+            else if (s[i] == ')' && deep > 0) deep--;
+            if (deep > 0 || string.CompareOrdinal(s, i, sep, 0, sep.Length) != 0) continue;
+            (parts ??= new()).Add(s[from..i]);
+            from = i + sep.Length;
+            i = from - 1;
+        }
+        if (parts == null) return s.Contains(sep, StringComparison.Ordinal) && !s.Contains(" (") && !(s[0] == '(' && s[^1] == ')') ? s.Split(sep) : null;
+        parts.Add(s[from..]);
+        return parts.ToArray();
     }
 
     Shown Join(string[] parts, string german, string english, int depth)

@@ -40,6 +40,7 @@ public static class Lang49Tests
         A("Das geht nicht.", "That does not work.");
         A("Klicke „{0}“ an", "Click “{0}”");
         A("Nur Befehle: ein Ziel, dann warten sie; sonst nichts.", "Orders only: one target, then they wait.");
+        A("{0} s warten · Klick: {1} bauen", "wait {0} s · Click: build {1}"); A("fällen", "chop");
         A("{0}lager", "{0} storage");
         return b;
     }
@@ -73,6 +74,15 @@ public static class Lang49Tests
         Shows("+5 Wood · Tower", "+5 Holz · Turm", "signs");
         Shows("Tower and Storage", "Turm und Lager", "and");
         Shows("Tower: Orders only: one target, then they wait.\nStorage", "Turm: Nur Befehle: ein Ziel, dann warten sie; sonst nichts.\nLager", "a known text with commas inside a longer one");
+        Shows("Storage – Tower: Orders only: one target, then they wait.\nTower – Storage: Orders only: one target, then they wait.",
+            "Lager – Turm: Nur Befehle: ein Ziel, dann warten sie; sonst nichts.\nTurm – Lager: Nur Befehle: ein Ziel, dann warten sie; sonst nichts.", "line by line");
+        Shows("Click: build Tower\nwait 5 s", "Klick: Turm bauen\n5 s warten", "parts of an entry on their own");
+        Shows("Chop (3 workers)", "Fällen (3 Arbeiter)", "a verb with a capital letter");
+        Shows("4 Wood (6 Stone, 0 Tower), 2 Stone", "4 Holz (6 Stein, 0 Turm), 2 Stein", "lists in brackets");
+        Shows("Storage (1 worker): 5 Wood", "Lager (1 Arbeiter): 5 Holz", "after a bracket");
+        Shows("Storage (1 worker) Wood", "Lager (1 Arbeiter) Holz", "a word after a bracket");
+        Shows("Tower is missing:", "Turm fehlt:", "a format with other punctuation");
+        Shows("Träger und Lager", "Träger und Lager", "no half sentences");
         Shows("  Wood ", "  Holz ", "spaces stay");
     }
 

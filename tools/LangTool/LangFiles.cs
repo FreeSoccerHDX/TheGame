@@ -159,11 +159,11 @@ public sealed class LangFiles
     static string Tags(string s) => string.Join(" ", Regex.Matches(s, @"\[/?[a-z_]+(?:=[^\]]*)?\]").Select(m => m.Value).OrderBy(x => x, StringComparer.Ordinal));
     public static string Short(string s) => (s.Length > 70 ? s[..70] + "…" : s).Replace("\n", "\\n");
 
-    /// <summary>The dictionary the game would use.</summary>
-    public LangBook Book()
+    /// <summary>The dictionary the game would use; <paramref name="fillOpen"/>: open entries count as translated.</summary>
+    public LangBook Book(bool fillOpen = false)
     {
         var book = new LangBook("en");
-        foreach (var e in Entries) book.Add(e.Key, e.English);
+        foreach (var e in Entries) book.Add(e.Key, fillOpen && e.English == "" ? e.Key : e.English);
         return book;
     }
 }

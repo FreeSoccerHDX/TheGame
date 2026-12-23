@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -11,6 +12,8 @@ using Gnomeworks.LangTool;
 //   where <text>    source line and the C# expressions behind {0}, {1} … of every key that contains the text
 //   list <area>     open keys of an area with place and values (work list for a translator)
 //   show <German>   what the game shows in English for a finished German text
+//   report <file>   from a tour with --lang=en --lang-report=<file>: shown texts that would keep German words even with every
+//                   entry filled (the scan missed a piece, or the player name lacks .Raw()), and English texts that are cut off
 //   unsure          single words the scan takes for internal names (put shown ones into areas.json "words")
 
 Console.OutputEncoding = new UTF8Encoding(false);
@@ -24,6 +27,18 @@ if (command == "show")
     var book = files.Book();
     Console.WriteLine(book.Show(rest));
     if (book.Gaps(rest) is { Length: > 0 } gaps) Console.WriteLine("offen: " + gaps);
+    return 0;
+}
+if (command == "report")
+{
+    var filled = files.Book(fillOpen: true);
+    var seen = new HashSet<string>();
+    foreach (string line in File.ReadLines(rest))
+    {
+        if (line.Split('\t') is not { Length: >= 4 } p || !p[0].StartsWith("BILD ", StringComparison.Ordinal)) continue;
+        string gap = p[2].StartsWith("ABGESCHNITTEN", StringComparison.Ordinal) ? p[2] : filled.Gaps(p[3].Replace("\\n", "\n"));
+        if (gap.Length > 0 && seen.Add(gap)) Console.WriteLine($"{p[0][5..]}\t{p[1]}\t{gap.Replace("\n", "\\n")}\t<- {p[3]}");
+    }
     return 0;
 }
 var config = LangConfig.Load(root);
