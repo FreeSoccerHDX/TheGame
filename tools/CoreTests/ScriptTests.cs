@@ -379,9 +379,12 @@ end");
 
     static string ModsFolder => Path.Combine(Path.GetDirectoryName(Program.DataFolder.TrimEnd('/', '\\')), "mods");
 
-    static ScriptSource Example(string mod, string file) => new()
+    /// <summary>0.49: the error example lives with the test mods, players do not get it.</summary>
+    static string TestScriptsFolder => Path.Combine(Path.GetDirectoryName(Program.DataFolder.TrimEnd('/', '\\')), "tools", "testmods_scripts");
+
+    static ScriptSource Example(string mod, string file, string folder = null) => new()
     {
-        ModId = mod, ModName = mod, File = file, Code = File.ReadAllText(Path.Combine(ModsFolder, mod, "scripts", file)),
+        ModId = mod, ModName = mod, File = file, Code = File.ReadAllText(Path.Combine(folder ?? ModsFolder, mod, "scripts", file)),
     };
 
     static void ExampleMods()
@@ -390,7 +393,7 @@ end");
         w.A.Village.Take(Team, "item.bread", 1000);
         int apples0 = w.A.VillageCount(Team, "item.apple");
         var good = w.A.LoadScripts(new[] { Example("script_example", "dawn.lua") }).Single();
-        var bad = w.A.LoadScripts(new[] { Example("script_runaway", "runaway.lua") }).Single();
+        var bad = w.A.LoadScripts(new[] { Example("script_runaway", "runaway.lua", TestScriptsFolder) }).Single();
         Assert.True(!good.Disabled && !bad.Disabled, "both load");
         var watch = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; i < 5; i++) w.A.Tick(1.0); // dawn

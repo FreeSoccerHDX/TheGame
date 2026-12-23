@@ -4,8 +4,8 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.World;
 
-// 0.34 decoration (build menu "Deko"): low-poly models of the ten deco objects of data/buildings.json and a nicer stone
-// bench for the example mod's "building.stone_bench" (it was a plain box). Flat colours and few segments like the other
+// 0.34 decoration (build menu "Deko"): low-poly models of the ten deco objects of data/buildings.json and the
+// stone bench "building.stone_bench". Flat colours and few segments like the other
 // models; same conventions as BuildingModels: origin at the footprint centre on the ground, front towards −Z, +X along
 // the long side of 2×1 footprints. No gameplay effect. Hooked into BuildingModels.Create.
 // 0.48: the ten objects are drawn by Look48 (Look48Deco.cs).
@@ -52,7 +52,7 @@ public static class DecoModels
         "building.deco_signpost" => Look48.SignPost(),
         "building.deco_scarecrow" => Look48.Scarecrow(),
         "building.deco_flagpole" => Look48.FlagPole(),
-        "building.stone_bench" or "stone_bench" => StoneBench(), // the example mod's bench (was a plain box)
+        "building.stone_bench" or "stone_bench" => StoneBench(), // 0.49: in the base game; mods use it with "model": "stone_bench"
         _ => null,
     };
 

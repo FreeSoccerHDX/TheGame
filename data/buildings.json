@@ -1339,6 +1339,20 @@
       "buildSeconds": 4,
     },
     {
+      "id": "building.stone_bench",
+      "name": "Steinbank",
+      "description": "Eine schlichte Bank aus zwei Steinplatten, die dein Held von Hand herstellt. Ein ruhiger Platz mit Aussicht.",
+      "category": "Deko",
+      "sizeX": 2,
+      "sizeZ": 1,
+      "height": 0.5,
+      "cost": [
+        { "item": "item.stone_slab", "amount": 2 },
+      ],
+      "icon": "stone_bench.png",
+      "buildSeconds": 4,
+    },
+    {
       "id": "building.deco_lantern",
       "name": "Laterne",
       "description": "Ein Holzpfahl mit warm leuchtender Laterne. Reine Zierde, braucht keinen Strom.",

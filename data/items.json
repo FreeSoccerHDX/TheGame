@@ -253,6 +253,14 @@
       "stackSize": 50,
       "icon": "stone_brick.png"
     },
+    {
+      "id": "item.stone_slab",
+      "name": "Steinplatte",
+      "description": "Eine flach geschlagene Steinplatte. Dein Held stellt sie von Hand aus zwei Steinen her, zum Beispiel für eine Steinbank.",
+      "category": "resource",
+      "stackSize": 20,
+      "icon": "stone_slab.png"
+    },
     // 0.12 food chain (stage 32): grain is milled to bread; food items become Nahrung in the stockpile.
     {
       "id": "item.grain",

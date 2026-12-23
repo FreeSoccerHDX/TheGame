@@ -29,33 +29,33 @@ public partial class Main
         try
         {
             // ---- data from the example mod
-            var slab = ItemDatabase.Get("item.stone_slab");
-            var recipe = RecipeDatabase.Get("recipe.stone_slab");
-            var bench = BuildingDatabase.Get("building.stone_bench");
+            var slab = ItemDatabase.Get("item.ornate_slab");
+            var recipe = RecipeDatabase.Get("recipe.ornate_slab");
+            var bench = BuildingDatabase.Get("building.ornate_bench");
             bool icons = slab != null && bench != null && System.IO.Path.IsPathRooted(slab.Icon) && File.Exists(slab.Icon) && File.Exists(bench.Icon);
             bool loaded = ModLoader.Mods.Any(m => m.Id == "example") && slab != null && recipe != null && bench != null && icons;
             GD.Print($"[auto] mods: loaded ok={loaded} ({ModLoader.Summary}; {ModRules.ListText(ModRegistry.Active)}; item {slab?.Name}, recipe {recipe?.Id}, building {bench?.Name}, icons {icons}, warnings {ModLoader.Warnings.Count})");
-            GD.Print($"[auto] mods: menu label ok={ModsUi.MenuLabel?.Text == ModLoader.Summary} '{ModsUi.MenuLabel?.Text}'");
+            GD.Print($"[auto] mods: menu line only with own mods ok={ModsUi.MenuLabel is { Visible: false, Text: "" }} '{ModsUi.MenuLabel?.Text}'");
 
             // ---- event bus: the tree felled by GatherTest, a craft and a building now
             long trees = stats?.TreesFelled ?? 0;
             long crafted0 = stats?.ItemsCrafted ?? 0, built0 = stats?.BuildingsBuilt ?? 0;
             int busCrafted = 0;
-            using var sub = GameEvents.Bus.Subscribe<ItemsCrafted>(e => { if (e.RecipeId == "recipe.stone_slab") busCrafted++; });
+            using var sub = GameEvents.Bus.Subscribe<ItemsCrafted>(e => { if (e.RecipeId == "recipe.ornate_slab") busCrafted++; });
             inv.Add("item.stone", 4);
             if (recipe != null)
             {
                 _session.Actions.Send(new CraftCommand(recipe.Id, 2));
                 await WaitUntil(() => _session.Crafting.Count == 0, recipe.HandcraftSeconds * 2 + 5);
             }
-            bool craftOk = busCrafted == 2 && stats != null && stats.ItemsCrafted == crafted0 + 2 && inv.Count("item.stone_slab") >= 2;
-            GD.Print($"[auto] mods: event bus ok={trees >= 1 && craftOk} (trees felled {trees}, slabs crafted {busCrafted} via bus, stats crafted {crafted0} -> {stats?.ItemsCrafted}, slabs {inv.Count("item.stone_slab")})");
+            bool craftOk = busCrafted == 2 && stats != null && stats.ItemsCrafted == crafted0 + 2 && inv.Count("item.ornate_slab") >= 2;
+            GD.Print($"[auto] mods: event bus ok={trees >= 1 && craftOk} (trees felled {trees}, slabs crafted {busCrafted} via bus, stats crafted {crafted0} -> {stats?.ItemsCrafted}, slabs {inv.Count("item.ornate_slab")})");
 
             // ---- the signpost at the spawn; a stone bench (mod building) next to it
             var sign = _session.Entities.All.FirstOrDefault(e => e.Type == "entity.signpost");
             var view = _world.GetNodeOrNull<EntityView>("Entities");
             bool signOk = sign != null && view != null && view.Count == _session.Entities.All.Count && EntityDatabase.Get(sign.Type)?.Name == "Wegweiser";
-            int benches0 = _session.Buildings.All.Count(b => b.Def == "building.stone_bench");
+            int benches0 = _session.Buildings.All.Count(b => b.Def == "building.ornate_bench");
             string placedAt = "nowhere";
             if (sign != null)
             {
@@ -64,7 +64,7 @@ public partial class Main
                 int sx = (int)Math.Floor(sign.X), sz = (int)Math.Floor(sign.Z);
                 foreach (var (dx, dz) in new[] { (1, 0), (1, 2), (-3, 0), (-3, 2), (1, -2), (-1, 3) })
                 {
-                    if (bench == null || inv.Count("item.stone_slab") < 2) break;
+                    if (bench == null || inv.Count("item.ornate_slab") < 2) break;
                     _session.Actions.Send(new PlaceBuildingCommand(bench.Id, sx + dx, sz + dz, 0));
                     await Frames(2);
                     if (_session.Buildings.All.Count(b => b.Def == bench.Id) > benches0)

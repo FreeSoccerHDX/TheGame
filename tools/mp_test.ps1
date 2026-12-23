@@ -61,6 +61,7 @@ $Inv = [Globalization.CultureInfo]::InvariantCulture
 # ---------------------------------------------------------------- helpers
 
 $script:NextPort = $PortBase
+$env:GW_TEST_MODS = '1' # 0.49: servers and clients load the example mod (switched off by default), group "mods"
 if ($NetTimeoutMs -gt 0) { $env:GW_NET_TIMEOUT_MS = "$NetTimeoutMs" } # inherited by every Godot process started below
 function Get-FreeUdpPort {
     while ($script:NextPort -gt 0 -and $script:NextPort -lt 65000) {
