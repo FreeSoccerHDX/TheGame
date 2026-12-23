@@ -1,0 +1,1243 @@
+{
+  "src/Game/AiRelations47.cs": {
+    "{0}x{1}>{2}x{3}": "",
+    "freundschaftlich": "",
+    "misstrauisch": "",
+    "feindselig": "",
+    "Beziehung +{0} ({1})": "",
+    "Beziehung {0} ({1})": "",
+    "Das Dorf traut euch nicht – erst die Beziehung verbessern": "",
+    "Zum Handeln musst du beim Dorf stehen": "",
+    "Dieses Angebot gibt es nicht mehr": "",
+    "Das Dorf hat das nicht mehr": "",
+    "„{0}“ sammelt {1} Krieger – Angriff in etwa {2} Min.": "",
+    "ein einzelner Krieger": "",
+    "{0} Krieger": "",
+    "Der Angriff von „{0}“ fällt aus": "",
+    "Der Angriff von „{0}“ ist abgewehrt": "",
+    "Die Krieger von „{0}“ ziehen ab": "",
+    "„{0}“ greift mit {1} Kriegern an!": "",
+    "„{0}“ schickt {1} Krieger zur Hilfe": "",
+    "„{0}“ lehnt ab – Beziehung {1}, nötig {2}": "",
+    "„{0}“ wird feindselig ({1})": "",
+    "Geschenk an „{0}“ – Beziehung +{1}": ""
+  },
+  "src/Game/AiVillage47.cs": {
+    "Leicht": "",
+    "{0} ist verlassen – die KI führt den Clan als Dorf weiter": "",
+    "KI-Dorf ({0})": "",
+    "{0} · Zeitalter {1} · Stärke {2}": "",
+    "{0} Arbeiter, {1} Soldaten, {2} Türme – Alarm!": "",
+    "{0} Arbeiter, {1} Soldaten, {2} Türme": "",
+    "{0} Arbeiter, {1} Soldaten, {2} Türme – {3} – Alarm!": "",
+    "{0} Arbeiter, {1} Soldaten, {2} Türme – {3}": ""
+  },
+  "src/Game/BossAttacks.cs": {
+    "Keulenschwung": "",
+    "Bodenstampfer": "",
+    "weich zur Seite oder hinter ihn aus!": "",
+    "lauf aus dem Kreis!": ""
+  },
+  "src/Game/CaveFinds49.cs": {
+    "Unbekannte Höhle": "",
+    "? – hier soll eine Höhle sein": "",
+    "Höhle entdeckt: {0} · {1}": ""
+  },
+  "src/Game/Caves.cs": {
+    "Höhle betreten": "",
+    "Höhle verlassen": "",
+    "Truhe öffnen": "",
+    "geräumt": "",
+    "Arbeiter betreten keine Höhlen": "",
+    "Der Höhlenwächter ist besiegt – die Truhe ist offen!": "",
+    "Die Truhe ist leer": "",
+    "Die Truhe ist verschlossen, solange der Wächter lebt": "",
+    "Hier liegt der Zugang zu einer Höhle – der Weg muss frei bleiben": "",
+    "Schatz": "",
+    "Unter Tage gibt es keine Karte": "",
+    "Höhle {0}": "",
+    "Stufe {0}": "",
+    "Du betrittst eine Höhle": "",
+    "leichte Gegner": "",
+    "Gegner +{0} % Leben, +{1} % Schaden, bessere Beute": "",
+    "Du betrittst: {0} · {1} – {2}": ""
+  },
+  "src/Game/ClanCount49.cs": {
+    "1 Gebäude": "",
+    "{0} Gebäude": "",
+    "1 Soldat": "",
+    "{0} Soldaten": "",
+    "1 Ware im Lager": "",
+    "{0} Waren im Lager": "",
+    "{0} geht an „{1}“.": "",
+    "{0} gehen an „{1}“.": "",
+    "Der Clan besitzt noch nichts.": "",
+    "{0} bleibt beim Clan, ebenso die Forschung.": "",
+    "{0} bleiben beim Clan, ebenso die Forschung.": "",
+    "Die Forschung bleibt beim Clan.": ""
+  },
+  "src/Game/Clans43.cs": {
+    "Dieser Clan ist verlassen – nur frühere Mitglieder können zurück": "",
+    "Dieser Clan ruht zu lange – er nimmt niemanden mehr auf": "",
+    "Kein Startlager: das gibt es nur für deinen ersten Clan": "",
+    "Einen neuen Clan kannst du erst in etwa {0} Min. gründen": ""
+  },
+  "src/Game/ClearMarks.cs": {
+    "Mehr als 600 Markierungen gehen nicht – lass die Arbeiter erst einige räumen": "",
+    "Hier steht nichts mehr zum Markieren": "",
+    "Markiert – Arbeiter brauchen dafür Stufe 2 (Forschung)": "",
+    "Markiert – aber alle Aufgaben stehen auf „Aus“": "",
+    "1 Baum": "",
+    "{0} Bäume": "",
+    "1 Felsen": "",
+    "{0} Felsen": ""
+  },
+  "src/Game/ClickCommands.cs": {
+    "1 Schiff": "",
+    "{0} Schiffe": "",
+    "Abbauen": "",
+    "Aufheben": "",
+    "Ins Lager bringen": "",
+    "Mitbauen": "",
+    "Beim Abriss helfen": "",
+    "Hier arbeiten": "",
+    "Lager öffnen": "",
+    "Trinken": "",
+    "Betreten": "",
+    "An Bord gehen": "",
+    "Turm besetzen": "",
+    "Belagern": "",
+    "Hierher segeln": "",
+    "Hingehen": ""
+  },
+  "src/Game/Combat.cs": {
+    "Friedlich": "",
+    "Stark": "",
+    "Du wurdest besiegt – deine Sachen liegen am Kampfort": "",
+    "Du wurdest besiegt": "",
+    "Ein Arbeiter wurde getötet": "",
+    "Alarm! Alle Arbeiter zum Dorfzentrum": "",
+    "Entwarnung – die Arbeiter gehen wieder an die Arbeit": ""
+  },
+  "src/Game/Combat36.cs": {
+    "Eine Mauer ist im Weg – von hier aus triffst du nicht": "",
+    "Du stehst wieder auf – 5 Sekunden lang kann dich nichts verletzen": "",
+    "Du stehst wieder auf – überall sind Gegner in der Nähe! 5 Sekunden lang kann dich nichts verletzen": "",
+    "Angriffsreichweite {0} m (Fernkampf)": ""
+  },
+  "src/Game/Combat43.cs": {
+    "gering": "",
+    "hoch": "",
+    "sehr hoch": "",
+    "{0}, Verteidigung": "",
+    "Bedrohung: {0} ({1})": ""
+  },
+  "src/Game/Conquest.cs": {
+    "Großes Banditenlager": "",
+    "Banditennest": "",
+    "Banditenfestung": "",
+    "Dieses Banditenlager ist bereits zerstört": "",
+    "Banditenlager zerstört! Die übrigen Banditen fliehen – die Beute liegt am Lagerfeuer.": "",
+    "Nur Rammbock und Katapult können die Häuser einer Siedlung beschädigen": "",
+    "Hier steht kein Gebäude der Siedlung mehr": "",
+    "Krieg erklären": "",
+    "Erklärt dieser Siedlung den Krieg (Beziehung feindlich).\nDanach können eure Rammböcke und Katapulte ihre Häuser belagern;\nfällt die Halle und steht keine Wache mehr, ergibt sich die Siedlung.\nDann zahlt sie Tribut, oder ihr übernehmt sie ganz.\nAchtung: feindliche Fraktionen handeln nicht und können euer Dorf überfallen.": "",
+    "Ihr seid nicht im Krieg mit {0} – erkläre im Siedlungsfenster den Krieg": "",
+    "Ihr seid bereits im Krieg mit {0}": "",
+    "{0} ist euch bereits unterworfen": "",
+    "Ihr habt {0} den Krieg erklärt – eure Rammböcke können die Siedlung jetzt belagern": "",
+    "Ein Gebäude von {0} ist zerstört": "",
+    "{0} ergibt sich! Die Siedlung ist euch jetzt unterworfen und zahlt Tribut: {1}": "",
+    "{0} hat sich {1} unterworfen": "",
+    "Tribut von {0}: {1}": ""
+  },
+  "src/Game/ControlRules.cs": {
+    "noch ca. {0} min": "",
+    "noch {0}": ""
+  },
+  "src/Game/DigitKeys44.cs": {
+    "{0}: Waffe und Werkzeug": "",
+    "{0}: Gebäude wählen · 0: anderer Reiter": "",
+    "{0}: Baumenü-Reiter": "",
+    "{0}: Truppengruppe wählen · Strg+Ziffer: Auswahl als Gruppe speichern": ""
+  },
+  "src/Game/Diplomacy.cs": {
+    "Siedlergemeinschaft": "",
+    "Das gehört einem anderen Clan": "",
+    "PvP ist auf diesem Server ausgeschaltet": "",
+    "Ihr seid nicht im Krieg mit dieser Fraktion": "",
+    "Erst Frieden schließen, dann ein Bündnis": "",
+    "Mit Kriegsgegnern wird nicht gehandelt": "",
+    "Bitte einen Namen für den Clan eingeben": "",
+    "Diesen Namen trägt schon ein Clan": "",
+    "Du bist schon in einem Clan – verlasse ihn zuerst": "",
+    "Du bist in keinem Clan": "",
+    "Keine Einladung dieses Clans": "",
+    "Kein Vorschlag dieses Clans offen": "",
+    "Das ist dein eigener Clan": "",
+    "Dieses Angebot gilt nicht mehr": "",
+    "Das Angebot ist leer": "",
+    "Im Lager fehlt": "",
+    "Kein Platz im Lager für": "",
+    "Handel abgeschlossen": "",
+    "Zu viele offene Angebote": "",
+    "verbündet": "",
+    "Krieg": "",
+    "Nur der Anführer darf das (Clan-Einstellung „Mitglieder dürfen alles“ ist aus)": "",
+    "Nur der Anführer darf das": "",
+    "Keine Beitrittsanfrage dieses Spielers": "",
+    "Dieser Spieler ist nicht in deinem Clan": "",
+    "Den Anführer kann man nicht hinauswerfen": "",
+    "Dein Clan hat kein Dorfzentrum": "",
+    "Anführer": "",
+    "Mitglied": ""
+  },
+  "src/Game/Dodge49.cs": {
+    "Ausgewichen": ""
+  },
+  "src/Game/DoorRules.cs": {
+    "Kein Platz für die Tür des Turms: alle Seiten sind zugebaut": ""
+  },
+  "src/Game/Equipment.cs": {
+    "Angelegt": "",
+    "Abgelegt": "",
+    "Das kann der Held nicht anlegen": "",
+    "Inventar voll – der Gegenstand bleibt angelegt": "",
+    "Der Held kämpft mit der Waffe in seinem Waffenplatz.": ""
+  },
+  "src/Game/GameSpeed44.cs": {
+    "Spieltempo 1×: ein anderer Spieler ist verbunden": "",
+    "Das Spieltempo ist in dieser Welt aus (Welt-Einstellung).": "",
+    "Das Spieltempo ändert nur, wer allein spielt.": "",
+    "Feierabend – schläft hier": "",
+    "Von 22 bis 5 Uhr ruhen die Arbeiter. Baustellen, Brunnen und Wachen gehen weiter,\nebenso jeder, den du selbst eingesetzt hast (Rechtsklick auf den Arbeitsplatz).\nOhne freien Platz in einem Haus schläft er an Ort und Stelle.": "",
+    "Feierabend – geht nach Hause": ""
+  },
+  "src/Game/GnomeNames49.cs": {
+    "Moosbart": "",
+    "Kieselstein": "",
+    "Wurzelbein": "",
+    "Pilzhut": "",
+    "Funkenfels": "",
+    "Tannengrün": "",
+    "Bachlauf": "",
+    "Eichelfass": "",
+    "Hammerschlag": "",
+    "Laubfrosch": "",
+    "Mohnkorn": "",
+    "Nussknacker": "",
+    "Rübenzahl": "",
+    "Silberzopf": "",
+    "Torfstecher": "",
+    "Unterholz": "",
+    "Vogelbeer": "",
+    "Walderdbeer": "",
+    "Zapfenpflücker": "",
+    "Ackerfurche": "",
+    "Birkenrinde": "",
+    "Distelfink": "",
+    "Erdreich": "",
+    "Farnwedel": "",
+    "Glimmerstaub": "",
+    "Haselstrauch": "",
+    "Immergrün": "",
+    "Käferflügel": "",
+    "Lehmgrube": "",
+    "Mühlrad": "",
+    "Nebelwald": "",
+    "Ofenrohr": "",
+    "Pfefferminz": "",
+    "Quellwasser": "",
+    "Rauchfang": "",
+    "Schaufelstiel": "",
+    "Talglicht": "",
+    "Uferschilf": "",
+    "Veilchenblau": "",
+    "Wetterstein": "",
+    "Zinnkrug": "",
+    "Apfelkern": "",
+    "Blaubeer": "",
+    "Dachsbau": "",
+    "Eisenkraut": "",
+    "Fingerhut": "",
+    "Goldader": "",
+    "Honigtopf": "",
+    "Igelstachel": "",
+    "Knopfauge": "",
+    "Löwenzahn": "",
+    "Maulwurf": "",
+    "Nachtfalter": "",
+    "Pechfackel": "",
+    "Rosenkohl": "",
+    "Schneckenhaus": "",
+    "Steinpilz": "",
+    "Trollblume": "",
+    "Wacholder": "",
+    "Wiesengrund": "",
+    "Wollsocke": "",
+    "Ziegelrot": "",
+    "Zwiebelturm": "",
+    "Kohlenglut": ""
+  },
+  "src/Game/Greenhouse49.cs": {
+    "Pflegt und pflückt unter Glas": "",
+    "Hier wächst es im Winter so schnell wie im Sommer. Getreide liefert ein Feld.": ""
+  },
+  "src/Game/HeroAttack44.cs": {
+    "Nur Helden eines Clans im Krieg mit dir können angegriffen werden": "",
+    "PvP ist aus – Helden können nicht angegriffen werden": "",
+    "Das ist kein fremder Held": "",
+    "Dieser Held kann gerade nicht angegriffen werden": "",
+    "Belagerungsgeräte greifen keine Helden an": ""
+  },
+  "src/Game/HeroGear.cs": {
+    "Waffe": "",
+    "Schwert, Speer, Bogen oder Keule: damit kämpft der Held.": "",
+    "Fällt Bäume – wird beim Holzhacken von selbst benutzt.": "",
+    "Baut Stein und Erz ab – wird beim Abbauen von selbst benutzt.": "",
+    "Harke, Hammer, Sichel … – für die passende Arbeit.": "",
+    "Das ist weder Waffe noch Werkzeug": "",
+    "Inventar voll – der Gegenstand bleibt im Platz": "",
+    "Der Platz ist leer": "",
+    "Keine Pfeile mehr – der Held kämpft mit seinem Werkzeug": "",
+    "Waffe und Werkzeuge brauchen keinen Platz im Inventar. Werkzeuge werden bei der passenden Arbeit von selbst benutzt.": ""
+  },
+  "src/Game/HeroKeep49.cs": {
+    "Proviant und Ausrüstung behalten": "",
+    "Beim Einlagern bleiben bei dir: von jeder Speise und jedem Getränk ein Stapel,\neine Waffe jeder Art, ein Stapel Pfeile, deine Runen und das beste Werkzeug.": ""
+  },
+  "src/Game/HeroLeader45.cs": {
+    "Keine Soldaten in deiner Nähe": "",
+    "Das geht nicht in einer Höhle": "",
+    "{0} % Schaden": "",
+    "{0} Rüstung": ""
+  },
+  "src/Game/HeroWork.cs": {
+    "Mitarbeit beendet": "",
+    "Hier kannst du nicht mitarbeiten": "",
+    "Hier arbeiten nur Arbeiter – du kannst Waren hineinlegen und herausnehmen": "",
+    "Mahlen": "",
+    "Fischen": "",
+    "Jagen": "",
+    "Äpfel sammeln": "",
+    "Wasser schöpfen": "",
+    "Setzlinge pflanzen": "",
+    "Schafe versorgen": "",
+    "Hühner versorgen": "",
+    "Bohren": "",
+    "Stein hauen": ""
+  },
+  "src/Game/HomeClan49.cs": {
+    "Du bist hier Gast: Das dürfen nur Mitglieder des Dorfes. Im Clanfenster kannst du um Aufnahme bitten.": "",
+    "Du führst dieses Dorf – solange die Welt offen ist, kannst du es nicht verlassen.": "",
+    "Dieses Dorf führt immer der Host": "",
+    "Zu nah am Dorfzentrum eines anderen Clans – nur Verbündete dürfen hier bauen": "",
+    "Gast": ""
+  },
+  "src/Game/HudLayoutRules49.cs": {
+    "Reicht keine Minute mehr.": "",
+    "Reicht noch etwa 1 Minute.": "",
+    "Reicht noch über 2 Stunden.": "",
+    "Reicht noch etwa {0} Minuten.": ""
+  },
+  "src/Game/Hunting49.cs": {
+    "Wild in der Umgebung: {0}": "",
+    "{0}\nAndere Jagdhütten jagen im selben Gebiet und bekommen einen Teil des Wilds. Weiter weg gibt es mehr.": ""
+  },
+  "src/Game/Intelligence.cs": {
+    "Regeln brauchen Arbeiter-Stufe 4 „Programmierbar“ (Forschung im Dorfzentrum)": "",
+    "Pausiert (Arbeiterregel)": "",
+    "Regeln übernommen": "",
+    "Befehle": "Orders",
+    "Wiederholen": "Repeat",
+    "Dorf koordiniert": "Village coordinates",
+    "Selbstständig": "Independent",
+    "Programmierbar": "Programmable",
+    "Vernetzt": "Networked",
+    "Arbeiter tun nur, was du befiehlst: ein Ziel einmal, dann warten sie; im Betrieb bleiben sie und arbeiten.": "Workers only do what you order: one target once, then they wait; at a workplace they stay and work.",
+    "Arbeiter wiederholen deinen Befehl in der Umgebung: nächster Baum, nächste Baustelle, dasselbe Feld.": "Workers repeat your order nearby: the next tree, the next construction site, the same field.",
+    "Untätige Arbeiter holen sich selbst Arbeit nach deinem Vorrang; Träger laufen, wenn ein Ausgang voll oder Material verbraucht ist.": "Idle workers find work on their own by your priorities; carriers run when an output is full or material has run out.",
+    "Arbeiter denken voraus: Träger laufen schon bei 75 % vollem Ausgang und 25 % Material, Werkzeug wird rechtzeitig getauscht.": "",
+    "Das Dorf denkt gemeinsam: Jeden Auftrag übernimmt der freie Arbeiter mit dem kürzesten Weg, auch vom anderen Ende des Dorfes.": "",
+    "Arbeiter befolgen deine Wenn-dann-Regeln: Vorrang, Mindest- und Höchstzahl, Trupps, Pausen und Alarm.": "",
+    "Befehle werden in der Umgebung wiederholt": "",
+    "Arbeitsverteilung nach Vorrang und Träger für volle Betriebe": "",
+    "Träger laufen früher, Werkzeug wird rechtzeitig getauscht": "",
+    "Der Arbeiter mit dem kürzesten Weg bekommt den Auftrag, Aufträge reichen doppelt so weit": "",
+    "Wenn-dann-Regeln, Trupps, Pausen und automatischer Alarm": "",
+    "Stufe {0} – {1}": "Level {0} – {1}",
+    "Wie das Dorf": "",
+    "Der Arbeiter nutzt die volle Arbeiter-Intelligenz des Dorfes.": "",
+    "Stufe 0: {0}\nGut als Reserve, die das Dorf nie verplant.": "",
+    "Stufe 1: {0}": "",
+    "Stufe 2: {0}": "",
+    "Nächste Stufe: {0} – {1}. Forschung im Dorfzentrum: „{2}“": "",
+    "Nächste Stufe: {0} – {1}. Forschung im Dorfzentrum": "",
+    "Deine Arbeiter: {0}. {1} {2}": "",
+    "Einzelne Arbeiter kannst du in ihrer Leiste bei „Selbstständigkeit“ niedriger halten.": "",
+    "(gehalten: {0})": "",
+    "Feinde im Dorf": "",
+    "Arbeiter bei": "",
+    "Ausgang voll": "",
+    "Jahreszeit": "",
+    "{0} pausieren": "",
+    "{0} weiter betreiben": "",
+    "Trupp von {0} Arbeiter: {1}": "",
+    "Trupp von {0} Arbeitern: {1}": "",
+    "mindestens {0}: {1}": "",
+    "höchstens {0}: {1}": "",
+    "Vorrang {0}: {1}": "",
+    "es Tag ist": "",
+    "es Nacht ist": "",
+    "die Jahreszeit nicht {0} ist": "",
+    "die Jahreszeit {0} ist": "",
+    "Arbeiter bei {0} {1}": "",
+    "{0} mit vollem Ausgang {1}": "",
+    "Betriebe": "",
+    "Wenn {0}, dann {1}": "",
+    "Trupp {0} (Regel {1})": "",
+    "keine Regeln": "",
+    "{0} Regel, {1} aktiv": "",
+    "{0} Regeln, {1} aktiv": "",
+    "Alarm durch Regel": ""
+  },
+  "src/Game/Levels.cs": {
+    "Diese Ebene gibt es hier nicht": "",
+    "Nicht auf dieser Ebene": "",
+    "Braucht eine Plattform darunter": "",
+    "Treppe braucht oben eine Plattform": ""
+  },
+  "src/Game/MealBuff.cs": {
+    "Heilung": "",
+    "{0} Leben/s, {1} s lang": ""
+  },
+  "src/Game/MinimapRules.cs": {
+    "Minikarte\nKlick: große Karte ({0}) an dieser Stelle öffnen\nMausrad oder + / −: zoomen\nKnopf mit dem Drehpfeil: Karte mit der Kamera drehen oder nach Norden ausrichten\n{1}: Minikarte ein- und ausblenden\nDunkelgrüne Punkte: Bäume · graue Punkte: Felsen\nGebäude in Teamfarbe: eigene weiß umrandet, Verbündete grün, Feinde rot\nNPC-Siedlungen in der Farbe ihres Volkes": "",
+    "Du kennst noch keine Wegpunkte.\nBaue einen „Wegpunkt“ (Baumenü „Wege“) oder setze einen mit Umschalt + Klick auf der Karte (M).": "",
+    "Ziel: {0} · {1} m {2}": ""
+  },
+  "src/Game/Navigation.cs": {
+    "Kein Weg gefunden": ""
+  },
+  "src/Game/Pings.cs": {
+    "Nicht so viele Signale – kurz warten": "",
+    "Dort kann kein Signal stehen": "",
+    "tippen: Signal an der Maus · halten: Auswahlrad": "",
+    "Hier hin": "",
+    "Achtung, Gefahr!": "",
+    "Verteidigen!": "",
+    "Rohstoffe hier": "",
+    "Hilfe!": "",
+    "Signal": "",
+    "NO": "",
+    "SO": "",
+    "SW": "",
+    "NW": "",
+    "{0} km": "",
+    "Stehen bleiben: Höhle betreten …": "",
+    "Stehen bleiben: Höhle verlassen …": ""
+  },
+  "src/Game/PlayerVitals.cs": {
+    "Du bist satt": "",
+    "Du hast keinen Durst": "",
+    "Dort ist kein Wasser": "",
+    "Du hast Hunger": "",
+    "Du hast Durst": "",
+    "Du verhungerst – iss etwas!": "",
+    "Du verdurstest – trink etwas!": "",
+    "Du bist geschwächt – iss und trink etwas": ""
+  },
+  "src/Game/TerrainEdits.cs": {
+    "Zu kurz": "",
+    "Zu lang (höchstens 60 m)": "",
+    "Zu steil (höchstens 50 % Steigung) – länger ziehen": "",
+    "Hier ist schon eine Rampe geplant": "",
+    "Zu weit weg": "",
+    "Rampen werden mit zwei Klicks gezogen": "",
+    "Zu steil (höchstens 70 % Steigung) – länger ziehen": ""
+  },
+  "src/Game/Towns.cs": {
+    "Die Siedlung wird Teil eures Dorfes: Gebäude, Vorräte und Bewohner gehören euch.\nZerstörte Häuser übernehmt ihr als Ruinen. Es gibt dann keinen Tribut und keinen Handel mehr.": "",
+    "Übernehmen könnt ihr nur eine Siedlung, die euch unterworfen ist": "",
+    "{0} gehört jetzt euch: {1} Gebäude": "",
+    "{0} gehört jetzt euch: {1} Gebäude, 1 neuer Arbeiter": "",
+    "{0} gehört jetzt euch: {1} Gebäude, {2} neue Arbeiter": "",
+    "{0} hat {1} übernommen": "",
+    "Die Wache von {0} rückt aus": "",
+    "Lager von {0} aufgebrochen: {1}": ""
+  },
+  "src/Game/WaterRules.cs": {
+    "Muss am Ufer stehen: höchstens {0} m bis zum Wasser": "",
+    "Die Wasserseite zeigt zum Land – mit R drehen": "",
+    "Das Wasser davor ist zu flach für Boote – such eine steilere Küste": "",
+    "Dieses Gewässer ist zu klein": ""
+  },
+  "src/Game/Waypoints.cs": {
+    "Du hast schon 100 Wegpunkte – lösche zuerst einen alten": "",
+    "Diesen Wegpunkt darf nur sein Besitzer ändern (geteilte auch sein Clan)": "",
+    "Diesen Wegpunkt gibt es nicht mehr": "",
+    "Ein gebauter Wegpunkt verschwindet, wenn du den Wegpunkt-Pfosten abreißt": "",
+    "Dort kann kein Wegpunkt stehen": "",
+    "Fahne": "",
+    "Gefahr": "",
+    "Stern": "",
+    "Baum": "",
+    "Rot": "",
+    "Blau": "",
+    "Grün": "",
+    "Violett": "",
+    "Weiß": "",
+    "Orange": "",
+    "Türkis": "",
+    "Verbündete": "",
+    "Nur ich": "",
+    "Teilen mit: Clan\nAlle Mitglieder deines Clans sehen den Wegpunkt auf Karte und Kompass –\nauch wer später beitritt. Ohne Clan: die ganze Siedlergemeinschaft.\nClanmitglieder dürfen ihn auch ändern.": "",
+    "Teilen mit: Verbündete\nDein Clan und alle verbündeten Clans sehen den Wegpunkt.\nEndet ein Bündnis, verschwindet er bei ihnen wieder.": "",
+    "Teilen mit: Alle\nJeder Spieler auf dem Server sieht den Wegpunkt,\nauch wer erst später dazukommt.": "",
+    "Teilen mit: Nur ich\nNur du siehst den Wegpunkt. Er wird an niemanden sonst gesendet.": ""
+  },
+  "src/Game/WideCamera47.cs": {
+    "Die freie Kamera fliegt über das ganze Clan-Gebiet (150 m um jedes eigene Gebäude), nicht nur 190 m um den Helden": "",
+    "Vogelschau: über dem ganzen Clan-Gebiet": ""
+  },
+  "src/Game/Wonder49.cs": {
+    "angelockt von der Weltenuhr": "",
+    "Gibt es in eurer Welt Überfälle, lockt der Bau bei halber Arbeit einen großen Trupp an. Er wird 3 Minuten vorher angekündigt.": "",
+    "Neu für dich: das Kostüm „Weltenuhr“ unter „Held gestalten“ und ein großes Startlager für neue Welten.": ""
+  },
+  "src/Main/MainCaves.cs": {
+    "world input off": "",
+    "Höhlen, die dein Clan entdeckt hat, mit Stufe: gelb leicht, rot schwer, grau geräumt.\nHeld, Arbeiter und Soldaten entdecken eine Höhle, wenn sie in ihre Nähe kommen.\nEin „?“ zeigt, wo die nächste Höhle sein soll.": "",
+    "Zurück an der Oberfläche": ""
+  },
+  "src/Main/MainCombat49.cs": {
+    "Was dein Held bei einer Niederlage verloren hat": ""
+  },
+  "src/Main/MainHeroSkills.cs": {
+    "level={0} xp={1} points={2} skills={3} equip={4}": ""
+  },
+  "src/Main/MainIntelligence.cs": {
+    "team={0} level={1} rules={2} active={3} alarm={4} porters={5}": ""
+  },
+  "src/Main/MainMinimap.cs": {
+    "Minikarte an": "",
+    "Minikarte aus – Taste {key:toggle_minimap} blendet sie wieder ein": "",
+    "Ziel: {0} – Kompass und Minikarte zeigen dorthin": "",
+    "Ziel aufgehoben": "",
+    "Das Ziel gibt es nicht mehr": "",
+    "Ziel erreicht: {0}": ""
+  },
+  "src/Main/MainPings.cs": {
+    "Signale": "",
+    "Signale des Clans (Taste {0}: {1})": "",
+    "{0} · in einer Höhle": "",
+    "{0} · an der Oberfläche": ""
+  },
+  "src/Main/MainWaypoints.cs": {
+    "Wegpunkte (eigene und geteilte) mit Symbol und Namen\nUmschalt + Klick auf die Karte setzt einen neuen,\nKlick auf einen Wegpunkt öffnet ihn.\nAus: auch auf dem Kompass und in der Welt ausgeblendet.": "",
+    "Dieser Wegpunkt ist privat – nur sein Besitzer sieht ihn": ""
+  },
+  "src/Main/MainWindows36.cs": {
+    "Dem Arbeiter geben": ""
+  },
+  "src/Net/GameAuthority.AiRelations47.cs": {
+    "{0} {1} in {2}s": "",
+    "{0} called off": "",
+    "war declared": "",
+    "Handel mit „{0}“: {1}× {2} gegen {3}× {4}": "",
+    "{0} {1}x{2}>{3}x{4} rel {5}": "",
+    "debug-ai-attack {0}: none (alarm {1}, squad {2}, free soldiers {3}, war with {4})": ""
+  },
+  "src/Net/GameAuthority.AiVillage47.cs": {
+    "AI villages: difficulty {0}": "",
+    "Ohne Dorfzentrum": "",
+    "Steigt auf": "",
+    "Wächst mit": "",
+    "Steigt auf: {0}": "",
+    "Forscht: {0}": "",
+    "Baut {0}": "",
+    "Forschung {0}": "",
+    "Bildet Arbeiter aus": "",
+    "Bildet Soldaten aus": "",
+    "Bildet {0} aus": "",
+    "Kein Platz für {0}": "",
+    "{0}: wartet auf {1}": "",
+    "debug: abandoned clan {0} '{1}'": "",
+    "debug: AI village {0} removed": ""
+  },
+  "src/Net/GameAuthority.CameraFocus.cs": {
+    "Kamerapunkt": ""
+  },
+  "src/Net/GameAuthority.ClearMarks.cs": {
+    "team {0}: all marked nodes are cleared": ""
+  },
+  "src/Net/GameAuthority.Combat.cs": {
+    "{0} ist gefallen": ""
+  },
+  "src/Net/GameAuthority.Conquest.cs": {
+    "camp #{0} at ({1}, {2})": "",
+    "camp #{0} refilled with {1} bandits": "",
+    "camp #{0} hit by #{1} of team {2} for {3}, left {4}": "",
+    "camp #{0} destroyed by team {1}: {2} bandits fled, loot {3}": "",
+    "settlement #{0} {1} {2} hit by #{3} of team {4} for {5}, left {6}": "",
+    "settlement #{0} surrendered to team {1}, tribute {2}": "",
+    "settlement #{0} tribute to team {1}: {2}x{3}": "",
+    "team {0} declared war on settlement #{1}": "",
+    "siege on camp #{0}": "",
+    "siege on settlement #{0} building {1}": "",
+    "debug camp #{0} with {1} bandits": "",
+    "debug camps cleared": "",
+    "debug settlement #{0} weakened, building {1} left": "",
+    "debug settlement #{0} reset for team {1}": ""
+  },
+  "src/Net/GameAuthority.Defense.cs": {
+    "ram #{0} was inside #{1} {2}: out to ({3}, {4})": ""
+  },
+  "src/Net/GameAuthority.Diplomacy.cs": {
+    "{0} on #{1} of team {2}": "",
+    "euer Clanhaus steht {0}; das alte Dorfzentrum gehört weiter der {1}": "",
+    "Clan „{0}“ gegründet – du bist Anführer{1}": "",
+    "Diese Farbe trägt schon „{0}“": "",
+    "Clanfarbe: {0}": "",
+    "Einladung in den Clan „{0}“ – annehmen oder ablehnen (Taste P)": "",
+    "{0} hat die Einladung abgelehnt": "",
+    "Beitrittsanfrage an „{0}“ gesendet": "",
+    "{0} möchte eurem Clan beitreten (Taste P)": "",
+    "„{0}“ hat deine Beitrittsanfrage abgelehnt": "",
+    "{0} ist jetzt Gast im Dorf": "",
+    "„{0}“ ruht jetzt – nur frühere Mitglieder können zurück": "",
+    "{0} hat den Clan verlassen – Anführer ist jetzt {1}": "",
+    "{0} hat den Clan verlassen": "",
+    "Du bist in diesem Dorf jetzt Gast": "",
+    "Du wurdest aus dem Clan „{0}“ entfernt": "",
+    "{0} wurde aus dem Clan entfernt": "",
+    "{0} ist jetzt Anführer von „{1}“": "",
+    "Clan-Einstellung: Mitglieder dürfen alles": "",
+    "Clan-Einstellung: nur der Anführer verwaltet den Clan": "",
+    "„{0}“ schlägt ein Bündnis vor": "",
+    "„{0}“ hat das Bündnis beendet": "",
+    "„{0}“ bietet Frieden an": "",
+    "„{0}“ hat euch den Krieg erklärt": "",
+    "„{0}“ hat angenommen: {1}": "",
+    "Ein Mitglied": "",
+    "Du bist jetzt im Clan „{0}“ – alles im Clan steuerst du wie der Anführer": "",
+    "{0} ist dem Clan beigetreten": "",
+    "merged team {0} into {1}: buildings={2} workers={3} goods={4}": "",
+    "nördlich": "",
+    "nordöstlich": "",
+    "östlich": "",
+    "südöstlich": "",
+    "südlich": "",
+    "südwestlich": "",
+    "westlich": "",
+    "nordwestlich": "",
+    "{0} m {1} von dir": "",
+    "team {0} town centre #{1} at ({2}, {3})": "",
+    "hit on unit #{0} of team {1}": "",
+    "hit on building #{0} of team {1}": "",
+    "trade offer": "",
+    "Handelsangebot von „{0}“: {1} gegen {2}": "",
+    "trade accept": "",
+    "{0} ({1} fehlt bei {2})": "",
+    "{0} (beim Anbieter)": "",
+    "{0}: {1} gegen {2}": "",
+    "Handelsangebot abgelehnt": ""
+  },
+  "src/Net/GameAuthority.Gear.cs": {
+    "{0}: {1} ({2}) – {3} liegt im Inventar": "",
+    "{0}. Neue Pfeile: {1}": ""
+  },
+  "src/Net/GameAuthority.HeroAttack44.cs": {
+    "attack_hero for {0} soldiers of team {1}": "",
+    "attack_hero #{0} with rams only": "",
+    "attack_hero #{0} of team {1}": ""
+  },
+  "src/Net/GameAuthority.HeroLeader45.cs": {
+    "{0} {1} Soldat": "",
+    "{0} {1} Soldaten": ""
+  },
+  "src/Net/GameAuthority.HeroSkills.cs": {
+    "Stufe {0} erreicht – {1} Skillpunkt frei (Taste E)": "",
+    "Stufe {0} erreicht – {1} Skillpunkte frei (Taste E)": "",
+    "{0}: {1} Gegner getroffen": "",
+    "{0}: {1} s lang {2} % mehr Schaden": "",
+    "{0}: {1} s lang arbeiten Arbeiter in deiner Nähe schneller (gerade ist keiner da)": "",
+    "{0}: {1} Arbeiter in der Nähe arbeiten {2} s lang schneller": ""
+  },
+  "src/Net/GameAuthority.HomeClan49.cs": {
+    "home clan open: leader=#{0} members={1} new=members": "",
+    "home clan open: leader=#{0} members={1} new=guests": "",
+    "home clan open: leader=- members={0} new=members": "",
+    "home clan open: leader=- members={0} new=guests": "",
+    "home clan closed": "",
+    "new players are members": "",
+    "new players are guests": "",
+    "{0} hat dich als Mitglied aufgenommen – du darfst jetzt alles im Dorf": "",
+    "{0} hat {1} Abrisse abgebrochen.": "",
+    "{0} reißt {1} Bauten ab.": "",
+    "{0} hat den Abriss abgebrochen: {1}": "",
+    "{0} reißt ab: {1}": ""
+  },
+  "src/Net/GameAuthority.Intelligence.cs": {
+    "Alle Regeln entfernt": "",
+    "Arbeiter-Intelligenz {0}: {1}": "",
+    "Regel: Feinde im Dorf – Alarm!": ""
+  },
+  "src/Net/GameAuthority.Occupants.cs": {
+    "Dem Arbeiter gegeben: {0} {1} ({2})": ""
+  },
+  "src/Net/GameAuthority.SiteClear49.cs": {
+    "site {0} cancelled: {1} marks gone": ""
+  },
+  "src/Net/GameAuthority.TownCentre.cs": {
+    "Entnommen: {0} {1} (mehr passt nicht ins Inventar)": "",
+    "Entnommen: {0} {1}": ""
+  },
+  "src/Net/GameAuthority.Towns.cs": {
+    "settlement #{0} sends {1} guards out against team {2}": "",
+    "settlement #{0}: {1} guards back in": "",
+    "settlement #{0} store {1} spilled {2}": "",
+    "camp #{0} grew to level {1}": ""
+  },
+  "src/Net/GameAuthority.Units.cs": {
+    "Diese Einheit gehört dir nicht": ""
+  },
+  "src/Net/GameAuthority.Warbands.cs": {
+    "siege on #{0}": "",
+    "ram #{0} hit #{1} {2} for {3} destroyed={4}": ""
+  },
+  "src/Net/GameAuthority.Waypoints.cs": {
+    "place marker": "",
+    "Wegpunkt „{0}“ gesetzt": "",
+    "edit #{0}": "",
+    "remove #{0}": "",
+    "Wegpunkt „{0}“ gelöscht": "",
+    "marker #{0} of '{1}' got waypoint #{2} '{3}'": "",
+    "marker #{0} gone: waypoint #{1} '{2}' removed": "",
+    "Eigene und geteilte Wegpunkte auflisten oder hier einen setzen": "",
+    "Nur für Spieler in der Welt.": "",
+    "Die Wegpunkte-Liste öffnet sich im Spiel: Taste L, „/wegpunkt“ allein oder „Wegpunkte-Liste“ in der Karte (M).": "",
+    "Benutzung: /wegpunkt liste, /wegpunkt fenster oder /wegpunkt hier [Name]": "",
+    "Du kennst noch keine Wegpunkte. Baue einen „Wegpunkt“ (Baumenü „Wege“) oder Umschalt + Klick auf der Karte (M).": "",
+    "Wegpunkte ({0}):\n{1}\n… und {2} weitere (Karte M)": "",
+    "Wegpunkte ({0}):\n{1}": ""
+  },
+  "src/Net/GameAuthority.cs": {
+    "Inventar voll – liegt am Boden": "",
+    "Inventar voll": "",
+    "Zu weit entfernt": "",
+    "Im Wasser nicht möglich": "",
+    "Benötigt eine {0}": ""
+  },
+  "src/Net/TeamLook.cs": {
+    "Ocker": "",
+    "Lila": "",
+    "Rosa": "",
+    "Schiefer": ""
+  },
+  "src/UI/BugReportDialog49.cs": {
+    "Der Knopf unten kopiert diesen Bericht und öffnet im Browser das Formular auf GitHub. Beschreibe dort kurz, was passiert ist, und füge den Bericht mit Strg+V ein. Du brauchst dafür ein GitHub-Konto. Das Formular ist öffentlich; das Spiel selbst verschickt nichts.": "",
+    "Kopieren und Formular öffnen": ""
+  },
+  "src/UI/CaveHud.cs": {
+    "hineinlaufen und kurz stehen bleiben": "",
+    "Wächter": "",
+    "Ausgang · {0}": "",
+    "Schatztruhe": "",
+    "Leere Truhe": "",
+    "Truhe des Wächters": ""
+  },
+  "src/UI/CaveMinimap.cs": {
+    "Höhlenkarte": ""
+  },
+  "src/UI/CharacterWindow.Dock.cs": {
+    "Taste {0} (mit dem Inventar)": ""
+  },
+  "src/UI/CharacterWindow.Hero.cs": {
+    "Werte und Runen": "",
+    "Skillbäume": "",
+    "Ausrüstung im Inventar": "",
+    "Anlegen hier oder per Rechtsklick im Inventar. Fellkappe, Fellwams und Glücksbringer entstehen an der Werkbank; das Wolfszahn-Amulett findest du selten bei Wölfen und Banditen. Schwert, Speer, Bogen und Pfeile macht die Waffenwerkbank.": "",
+    "Werte mit allem, was der Held trägt und gelernt hat": "",
+    "höchste Stufe": "",
+    "{0} / {1} EP": "",
+    "Stufe {0} · {1} · {2} Skillpunkt": "",
+    "Stufe {0} · {1} · {2} Skillpunkte": "",
+    "Waffe und Werkzeuge": "",
+    "Kampf: mit den Fäusten · Schaden {0} · {1} · {2} Pfeile": "",
+    "Kampf: mit den Fäusten · Schaden {0} · {1}": "",
+    "Kampf: {0} · Schaden {1} · {2} · {3} Pfeile": "",
+    "Kampf: {0} · Schaden {1} · {2}": "",
+    "Kampf ohne Waffe: {0} (schwächer) · Schaden {1} · {2} · {3} Pfeile": "",
+    "Kampf ohne Waffe: {0} (schwächer) · Schaden {1} · {2}": "",
+    "Kleidung und Schmuck": "",
+    "Ablegen": "",
+    "Keine Ausrüstung, Waffen oder Werkzeuge im Inventar.": "",
+    "Schaden {0} · {1} · braucht Pfeile": "",
+    "Schaden {0} · {1}": "",
+    "Arbeitstempo ×{0}": "",
+    "Zurück ins Inventar. Der Platz bleibt leer, bis du wieder etwas anlegst.": "",
+    "Anlegen": "",
+    "In den Platz {0} legen": "",
+    "Statt {0} nehmen": "",
+    "Keine Waffe": "",
+    "In den Platz {0} anlegen": "",
+    "Statt {0} anlegen": "",
+    "{0} frei": "",
+    "0 Punkte frei": "",
+    "Je Stufe {0} Punkt · Erfahrung durch Kämpfe, Bauen, Mitarbeit und Forschung": "",
+    "Zurücksetzen ({0})": "",
+    "Alle Skills vergessen und die Punkte neu verteilen. Kosten aus dem Dorflager.": "",
+    "Fähigkeiten": "",
+    "Taste {0}: {1} – {2}": "",
+    "Taste {0}: {1} – {2} (gesperrt: Skill {3})": "",
+    "1 Punkt": "",
+    "{0} Punkte": "",
+    "gelernt": "",
+    "Lernen": "",
+    "{0} lernen ({1})": "",
+    "{0} [{1} grün] {2}": "",
+    "{0} [{1} rot] {2}": "",
+    "Klicke auf einen Skill, um seine Wirkung, Voraussetzungen und Kosten hier zu sehen.": "",
+    "Wirkung: {0}": "",
+    "Ab Stufe {0}": "",
+    "Preis: {0} (du hast {1})": "",
+    "Status: gelernt": "",
+    "Status: lernbar": "",
+    "Status: {0}": ""
+  },
+  "src/UI/CharacterWindow.cs": {
+    "Runenplätze": "",
+    "Runen im Inventar": "",
+    "Einsetzen hier oder per Rechtsklick im Inventar. Runen findest du selten bei Wölfen und Banditen.": "",
+    "Werte des Helden": "",
+    "Grundwert": "",
+    "Wert": "",
+    "Erklärung": "",
+    "Dorf (aus der Forschung)": "",
+    "Keine Runen im Inventar.": "",
+    "Platz {0}": "",
+    "Eingesetzt": "",
+    "Freier Runenplatz: setze eine Rune aus dem Inventar ein.": "",
+    "Herausnehmen": "",
+    "Stapelung: {0}": "",
+    "Einsetzen": "",
+    "In den ersten freien Runenplatz setzen": "",
+    "{0} – erst eine herausnehmen": "",
+    "Erklärung: {0}": ""
+  },
+  "src/UI/ClanMoveAsk49.cs": {
+    "Mit „{0}“ zu „{1}“ wechseln?": "",
+    "Du bist das letzte Mitglied von „{0}“: {1}\nDie Forschung von „{2}“ geht dabei verloren, und den Clan gibt es danach nicht mehr.": "",
+    "Clan aufgeben": "",
+    "Wieder Gast sein?": "",
+    "Als Gast hilfst du weiter mit, darfst im Dorf aber nichts mehr abreißen, erforschen oder ausgeben.": "",
+    "Gast werden": "",
+    "Den Clan „{0}“ verlassen?": "",
+    "{0} Du nimmst nur mit, was dein Held bei sich trägt.\nDu bist das letzte Mitglied: Der Clan ruht danach, und nur frühere Mitglieder können zurück.": "",
+    "{0} Du nimmst nur mit, was dein Held bei sich trägt.": "",
+    "Clan verlassen": ""
+  },
+  "src/UI/ClanPrompt.cs": {
+    "Ein Spieler": "",
+    "{0} möchte in deine Welt": "",
+    "Hereinlassen": "",
+    "Einladung in den Clan „{0}“": "",
+    "Annehmen": "",
+    "Annehmen, hier bleiben": "",
+    "Ablehnen": "",
+    "{0} möchte Mitglied im Dorf werden": "",
+    "{0} möchte eurem Clan beitreten": "",
+    "Später": ""
+  },
+  "src/UI/Compass.cs": {
+    "Kompass – Klick: Kamera um 90° drehen\nUmschalt + Klick: um 45° drehen\nRechtsklick: nach Norden ausrichten": ""
+  },
+  "src/UI/DigitKeyHint44.cs": {
+    "Gruppe {0}: 1 Einheit. Klick oder Taste {1} wählt sie aus.": "",
+    "Gruppe {0}: {1} Einheiten. Klick oder Taste {2} wählt sie aus.": ""
+  },
+  "src/UI/DiplomacyWindow.AiVillage47.cs": {
+    "{0} – Bündnis ab {1}, Krieg ab {2}": "",
+    "Angriff angekündigt: {0} Krieger": "",
+    "{0} Krieger des Dorfs helfen euch": "",
+    "{0} Krieger des Dorfs greifen an": "",
+    "Handel": "",
+    "das Dorf hat nichts übrig": "",
+    "{0} (bis {1} m)": "",
+    "Geschenk": ""
+  },
+  "src/UI/DiplomacyWindow.Colors.cs": {
+    "{0} – trägt schon „{1}“": ""
+  },
+  "src/UI/DiplomacyWindow.Home49.cs": {
+    "noch niemand": "",
+    "Du bist hier Gast: Du hilfst mit, aber abreißen, forschen und Vorräte ausgeben dürfen nur Mitglieder.": "",
+    "Anfrage gesendet": "",
+    "Um Aufnahme bitten": "",
+    "Mitglieder dürfen im Dorf alles, Gäste helfen nur mit.": "",
+    "Nur der Host verwaltet das Dorf; Mitglieder und Gäste bauen und spielen mit.": "",
+    "Zum Gast machen": "",
+    "{0} – Gast, möchte Mitglied werden": "",
+    "{0} – Gast": "",
+    "Als Mitglied aufnehmen": "",
+    "Wieder Gast sein": "",
+    "Neue Spieler sind: Mitglieder": "",
+    "Neue Spieler sind: Gäste": "",
+    "Mitglieder dürfen alles: an": "",
+    "Mitglieder dürfen alles: aus": ""
+  },
+  "src/UI/DiplomacyWindow.cs": {
+    "Ab sofort greifen sich die Truppen beider Clans gegenseitig an, und der Handel untereinander endet.\nFrieden gibt es erst wieder, wenn die andere Seite zustimmt.": "",
+    "{0} (nicht verbunden)": "",
+    "(nicht verbunden)": "",
+    "Dein Clan": "",
+    "alle ohne eigenen Clan": "",
+    "{0} – Mitglieder: {1}": "",
+    "PvP auf diesem Server: an (nur im Krieg)": "",
+    "PvP auf diesem Server: aus – kein Schaden zwischen Clans": "",
+    "Eigene Clans gibt es im Mehrspieler.": "",
+    "Annehmen und hinreisen": "",
+    "Name des Clans": "",
+    "Clan gründen": "",
+    "Farbe": "",
+    "Alle Mitglieder steuern alles im Clan wie der Anführer (Gebäude, Dorf, Berufe, Forschung, Lager, Handel).": "",
+    "Nur der Anführer verwaltet den Clan (Abriss, Forschung, Berufe, Lager, Handel); Mitglieder bauen und spielen mit.": "",
+    "Zum Anführer machen": "",
+    "{0} zum Anführer machen?": "",
+    "Du gibst die Leitung des Clans ab. Zurück bekommst du sie nur, wenn der neue Anführer sie dir gibt.": "",
+    "Leitung abgeben": "",
+    "Aus dem Clan entfernen": "",
+    "{0} aus dem Clan entfernen?": "",
+    "Wer entfernt wird, verliert den Zugriff auf Dorf, Lager und Forschung des Clans und kommt nur mit einer neuen Einladung zurück.": "",
+    "{0} möchte beitreten": "",
+    "Zum Clan reisen": "",
+    "Clanfarbe": "",
+    "{0} eingeladen": "",
+    "{0} einladen": "",
+    "Andere Clans": "",
+    "verlassen": "",
+    "Zurückkehren": "",
+    "Verlassen – kein Beitritt": "",
+    "Beitritt anfragen": "",
+    "Bündnis annehmen": "",
+    "Bündnis vorgeschlagen": "",
+    "Bündnis vorschlagen": "",
+    "Lager: {0}": "",
+    "Bündnis beenden": "",
+    "Das Bündnis mit {0} beenden?": "",
+    "Ihr seid danach neutral: keine gemeinsame Verteidigung und kein Blick mehr in das Lager des anderen.\nEin neues Bündnis braucht wieder die Zustimmung beider Seiten.": "",
+    "Frieden annehmen": "",
+    "Frieden angeboten": "",
+    "Frieden anbieten": "",
+    "Dabei: {0}": "",
+    "{0} bietet {1} für {2} – dir fehlt dabei: {3}": "",
+    "{0} bietet {1} für {2}": "",
+    "an {0}: {1} für {2} (wartet)": "",
+    "{0} an {1}: {2} für {3} (wartet)": "",
+    "Zurückziehen": "",
+    "{0} ({1} dabei)": "",
+    "(du trägst nichts zum Handeln)": "",
+    "und verlange": "",
+    "nichts (Geschenk)": "",
+    "Angebot senden": ""
+  },
+  "src/UI/FreeCameraBadge.cs": {
+    "{0}: Befehl an die Auswahl · Klick auf den Helden oder Esc: wieder der Held": "",
+    "{0}: Befehl an deinen Helden": "",
+    "Freie Kamera ({0}){1} · {2} bewegt die Kamera · {3}: zurück zum Helden\n{4}": ""
+  },
+  "src/UI/GameSpeedBar44.cs": {
+    "Spiel anhalten ({key:speed_pause})": "",
+    "Spieltempo {0} ({key:speed_down} langsamer, {key:speed_up} schneller)": ""
+  },
+  "src/UI/GearHotbar.cs": {
+    "{0}: leer": ""
+  },
+  "src/UI/HeroBar.cs": {
+    "{0} (Taste {1})\n{2}\nAbklingzeit {3} s": "",
+    "{key:{0}}": "",
+    "Stufe 1": "",
+    "{0}\nImmer: Soldaten nah am Helden haben {1}.": "",
+    "{0} bereit": "",
+    "Höchste Stufe": "",
+    "{0} Skillpunkt ({1})": "",
+    "{0} Skillpunkte ({1})": ""
+  },
+  "src/UI/Hud.cs": {
+    "Leistung": "",
+    "Netz": "",
+    "X {0} · Z {1} · Höhe {2} m": "",
+    "schwimmt": "",
+    "rennt": "",
+    "läuft": "",
+    "Biom: {0}{1}": "",
+    "{0} · Seed {1} · {2} × {3} m": "",
+    "Spielzeit {0}:{1}:{2}": "",
+    "Veränderte Rohstoffe {0} · Beutel {1}": "",
+    "{0} FPS · Logik {1} ms/Bild": "",
+    "Draw Calls {0} · Objekte {1}": "",
+    "Kacheln {0}/{1} · Zoom {2} m": "",
+    "Speicher {0} MB · .NET {1} MB · Nodes {2}": "",
+    "{0} FPS": "",
+    "rennen an/aus": "",
+    "Befehl: laufen, abbauen, bauen, angreifen": "",
+    "auswählen und öffnen": "",
+    "Inventar und Held": "",
+    "abreißen/Bäume markieren": ""
+  },
+  "src/UI/InventoryBeside49.cs": {
+    "Dein Inventar neben diesem Fenster öffnen oder schließen": ""
+  },
+  "src/UI/InventoryWindow.cs": {
+    "Held ▸": "",
+    "Ziehen: verschieben · Rechtsklick: essen bzw. teilen\nUmschalt+Rechtsklick: teilen · Aus dem Fenster ziehen: ablegen": "",
+    "Umschalt+Klick: hineinlegen": "",
+    "Held ◂": "",
+    "Heldenteil zuklappen: nur die Gegenstände sehen (zum Laufen und Verteilen)": "",
+    "Heldenteil aufklappen: Werte, Ausrüstung, Runen und Skillbäume": "",
+    "Umschalt+Klick oder Ziehen: hineinlegen": "",
+    "{0} / {1} Plätze": "",
+    "Hineinlegen": ""
+  },
+  "src/UI/ItemTooltip.cs": {
+    "Stapel {0} / {1}": "",
+    "Werkzeug: {0} · Tempo ×{1}\n{2}\n{3}\n{4}": "",
+    "Werkzeug: {0} · Tempo ×{1}\n{2}\n{3}": "",
+    "Werkzeug: {0} · Tempo ×{1}\n{2}": "",
+    "Werkzeug: {0} · Tempo ×{1}": "",
+    "Kampf: Schaden {0} · {1} s je Schlag · {2} – ohne Waffe im Waffenplatz ×{3}": "",
+    "Kampf: Schaden {0} · {1} s je Schlag · {2}": "",
+    "Rechtsklick: neben dir pflanzen": "",
+    "Rechtsklick: essen": "",
+    "Rechtsklick: trinken": "",
+    "{0} · Runenplatz des Helden\nStapelung: {1}": "",
+    "Rechtsklick: in einen freien Runenplatz setzen (Held: Taste {key:toggle_inventory})": "",
+    "Ausrüstung · {0}": "",
+    "Rechtsklick: anlegen (Held: Taste {key:toggle_inventory}, Ausrüstung)": "",
+    "Rechtsklick: in den Platz „{0}“ legen (braucht dort keinen Inventarplatz)\nSchießt nur mit Pfeilen im Inventar": "",
+    "Rechtsklick: in den Platz „{0}“ legen (braucht dort keinen Inventarplatz)": "",
+    "Munition für den Bogen im Waffenplatz – jeder Schuss braucht einen Pfeil": "",
+    "Setzling": "",
+    "Rune": "",
+    "Schaufel": "",
+    "Sichel": "",
+    "Sättigung +{0}": "",
+    "Durst −{0}": ""
+  },
+  "src/UI/MapBiomeLegend.cs": {
+    "Eis": "",
+    "Gefrorenes Wasser im Schneeland: zu Fuß begehbar, nichts für Boote": ""
+  },
+  "src/UI/MapLayers.cs": {
+    "Gelände": "",
+    "Orte": "",
+    "Markierungen": "",
+    "Gelände, Biome, Wasser und Höhen": "",
+    "Ressourcen": "",
+    "Wälder (grün) und Felsen (grau)": "",
+    "Erze im Boden: rostrot = Eisenerz, fast schwarz = Kohle (von Anfang an sichtbar).\nGefärbt ist, wo sich eine Mine lohnt: mindestens 20 % der Ladungen sind Erz, höchstens 35 %.\nDen genauen Wert zeigt die Zeile unter der Karte, wenn du mit der Maus darauf zeigst.\nGoldene Rauten = Goldvorkommen; sie erscheinen erst, wenn dein Held oder deine Arbeiter die Gegend erkundet haben.\nBeim Platzieren einer Mine steht der Wert am Mauszeiger (z. B. „Eisen: 18 %“, „Kohle: 24 %“).": "",
+    "Gebäude und Baustellen: eigene blau, verbündete, neutrale und feindliche in eigenen Farben": "",
+    "Arbeiter: eigene blau und hell umrandet": "",
+    "Schiffe: eigene blau und mit ihrem Ziel": "",
+    "Held und Mitspieler": "",
+    "Wölfe und Banditen in der Nähe": ""
+  },
+  "src/UI/MapOreLegend49.cs": {
+    "Erze ab {0} %": "",
+    "Eisenerz: So viel von dem, was eine Mine hier fördert, ist Erz": "",
+    "Kohle: So viel von dem, was eine Mine hier fördert, ist Kohle": "",
+    "◆ Gold (erst nach dem Erkunden der Gegend)": ""
+  },
+  "src/UI/MapTileCache.cs": {
+    "g{0}_s{1}_{2}x{3}_{4}_{5}_r{6}_v{7}": "",
+    "{0}_{1}_{2}.bin": ""
+  },
+  "src/UI/MapWindow.cs": {
+    "Außerhalb der Welt": "",
+    "{0} · {1} m hoch": "",
+    "{0} m vom Helden": "",
+    "kein Erz": "",
+    "Wegpunkte-Liste ({key:toggle_waypoint_list})\nAlle Wegpunkte, die du sehen darfst, nach Entfernung sortiert:\nals Ziel für den Kompass setzen, bearbeiten, eigene löschen.": "",
+    "Zum Helden": "",
+    "Mausrad zoomen · Ziehen verschieben · Klick zentriert · Rechtsklick: hinlaufen (Auswahl, sonst Held) · Strg+Rechtsklick: Kamera · Umschalt+Klick: Wegpunkt": ""
+  },
+  "src/UI/Minimap.cs": {
+    "Weiter weg (Mausrad)": "",
+    "Näher heran (Mausrad)": "",
+    "Karte mit der Kamera drehen (an)\noder fest nach Norden ausrichten (aus).\nAuch in den Optionen: „Minikarte nach Norden ausrichten“.": ""
+  },
+  "src/UI/VitalsDisplay.cs": {
+    "Gute Mahlzeit: {0} Leben · {1} s": "",
+    "Leben {0} · Sättigung {1} · Wasser {2}": "",
+    "Leben {0:0.0} · Sättigung {1:0.0} · Wasser {2:0.0}": "",
+    "pro Minute: Sättigung −{0:0.00} · Wasser −{1:0.00} · Leben {2:+0.00;−0.00;0}": "",
+    "Rennen {0} · Tempo ×{1:0.0}": "",
+    "möglich": ""
+  },
+  "src/UI/WaypointListWindow.cs": {
+    "Schließen (Esc oder L)": "",
+    "Ziel: Kompass und Minikarte zeigen dorthin, bis du ankommst (nochmal klicken = aus).\nUmschalt + Klick auf der Karte ({key:toggle_map}) setzt neue Wegpunkte.": "",
+    "von einem Mitspieler": "",
+    "{0} · {1} · {2} · Pfosten": "",
+    "Ziel aufheben": "",
+    "Als Ziel setzen\nKompass und Minikarte zeigen auf „{0}“,\nbis du dort ankommst.": "",
+    "Wegpunkte ({0})": "",
+    "Ziel": "",
+    "Öffnet den Wegpunkt: Name, Symbol, Farbe, Teilen mit.\nOhne Recht zum Ändern nur zum Ansehen.": "",
+    "Löschen\nEntfernt diesen Wegpunkt für alle, die ihn sehen.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten (Abrissmodus).": ""
+  },
+  "src/UI/WaypointWindow.cs": {
+    "Name des Wegpunkts\nHöchstens {0} Zeichen; erscheint auf Karte, Kompass und über dem Pfosten.\nEnter speichert.": "",
+    "Symbol": "",
+    "Symbol: {0}\nSo erscheint der Wegpunkt auf Karte und Kompass.": "",
+    "Teilen mit": "",
+    "Speichern\nName, Symbol, Farbe und „Teilen mit“ übernehmen.\nDer Server sendet den Wegpunkt dann an alle, die ihn sehen dürfen.": "",
+    "Löschen\nEntfernt diesen Wegpunkt für alle.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten (Abrissmodus).": "",
+    "Wegpunkt (Pfosten)": "",
+    "Neuer Wegpunkt": "",
+    "Bei {0} / {1}{2}": "",
+    "Nur der Besitzer kann diesen Wegpunkt ändern – geteilte Wegpunkte auch sein Clan.": "",
+    "Dieser Wegpunkt gehört zum Pfosten: Reißt du ihn ab, verschwindet der Wegpunkt.": "",
+    "Tipp: Umschalt + Klick auf der Karte ({key:toggle_map}) setzt weitere Wegpunkte, ein Klick auf einen Wegpunkt öffnet ihn.": "",
+    "einem Mitspieler": "",
+    "Gesetzt von {0} · bei {1} / {2}{3}": "",
+    "Name: {0}": "",
+    "Symbol: {0}": "",
+    "Teilen mit: {0}": "",
+    "(nur ansehen)": "",
+    "Wegpunkt „{0}“ löschen?": "",
+    "Er verschwindet von Karte, Kompass und Minikarte. Das lässt sich nicht rückgängig machen.": "",
+    "Er verschwindet auch für alle Mitspieler, mit denen er geteilt ist. Das lässt sich nicht rückgängig machen.": ""
+  },
+  "src/World/AreaOverlay.cs": {
+    "Danach auf den Boden klicken: dort liegt die Mitte des Bereichs (Rechtsklick oder Esc bricht ab).": "",
+    "Arbeitsbereich festlegen · {0}": "",
+    "Klicke auf den Boden: dort liegt die Mitte · WASD oder Mausrand: Kamera schieben · Rechtsklick oder Esc: abbrechen": "",
+    "Radius {0} m (höchstens {1} m) · verschoben": "",
+    "Radius {0} m (höchstens {1} m) · um das Gebäude": "",
+    "{0} Setzlinge wachsen · {1} auf Lager": ""
+  },
+  "src/World/CaveView.cs": {
+    "Ausgang": ""
+  },
+  "src/World/CharacterModel.cs": {
+    "Torso": ""
+  },
+  "src/World/ConquestView.cs": {
+    "Zerstörtes Banditenlager": "",
+    "Greift das Banditenlager an": "",
+    "Belagert {0}": ""
+  },
+  "src/World/CoplanarCollect.cs": {
+    "Boden": "",
+    "{0} {1} / {2} {3} at ({4}, {5}, {6}) n=({7}, {8}, {9}) gap {10} mm, {11} cm2 in {12}": "",
+    "... {0} more": ""
+  },
+  "src/World/FactionView.cs": {
+    "Widerstand {0} %": ""
+  },
+  "src/World/HeroPileMarker49.cs": {
+    "Deine Sachen": ""
+  },
+  "src/World/MeshShapes49.cs": {
+    "{0}: no shape": "",
+    "{0}: {1} triangles instead of {2}": ""
+  },
+  "src/World/MineExterior.cs": {
+    "Rock": "",
+    "Tunnel": ""
+  },
+  "src/World/PlayerAboard.cs": {
+    "{0} – {1} von {2} Plätzen besetzt": "",
+    "{0}: auswählen": "",
+    "an Bord gehen": ""
+  },
+  "src/World/PlayerCharacter.cs": {
+    "In Höhlen läufst du nur mit den Bewegungstasten": "",
+    "Geh näher heran": ""
+  },
+  "src/World/PlayerCombat.cs": {
+    "{0} angreifen": ""
+  },
+  "src/World/PlayerCommand.cs": {
+    "{0} oder {1}": "",
+    "Figur auswählen": "",
+    "Infos": "",
+    "Umschalt + {0}: Reparieren": "",
+    "{0}/{1} Schläge · ergibt {2}": "",
+    "{0}/{1} Schläge": "",
+    "{0} / {1} Leben": "",
+    "{0} / {1} Leben · fremder Clan": "",
+    "{0} Wasser": "",
+    "Hinschwimmen": "",
+    "Gegenstände": "",
+    "Fenster öffnen": "",
+    "(Held läuft hin)": "",
+    "Arbeiter helfen, wenn „Bauen“ an ist": "",
+    "Du reißt hier mit ab": "",
+    "Baustelle: {0} – {1} %": "",
+    "Du baust hier mit": "",
+    "Du reparierst": "",
+    "unter 20 % arbeitet es nicht": "",
+    "Schützen oben: {0}": "",
+    "Du trinkst hier": "",
+    "Du arbeitest hier mit ({0})": "",
+    "Arbeiter schöpfen Wasser ins Lager": "",
+    "beschädigt: {0} %": ""
+  },
+  "src/World/PlayerDeath.cs": {
+    "{0}\nGleich stehst du am Dorfzentrum wieder auf.": "",
+    "Besiegt von: {0}": "",
+    "Deine Sachen liegen am Kampfort und sind auf der Karte markiert.": "",
+    "Du hast nichts verloren.": ""
+  },
+  "src/World/PlayerGathering.cs": {
+    "{0} – wird abgerissen ({1} %)": "",
+    "{0}: Abriss abbrechen (nichts geht verloren)": "",
+    "{0} – abreißen": "",
+    "{0} zum Abreißen · dauert {1} s Arbeit · zurück bei 100 %: {2}": "",
+    "{0} zum Abreißen · dauert {1} s Arbeit · zurück: {2}": "",
+    "{0} zum Abreißen · dauert {1} s Arbeit": "",
+    "{0} zum Abreißen · zurück bei 100 %: {1}": "",
+    "{0} zum Abreißen · zurück: {1}": "",
+    "{0} zum Abreißen": "",
+    "{0} Sättigung": "",
+    "{0} – markiert": "",
+    "{0} – markieren": "",
+    "Wird von den Arbeitern geräumt · {0}: Markierung aufheben": "",
+    "{0}: von den Arbeitern räumen lassen · ziehen: viele auf einmal": "",
+    "Inventar voll – Rest bleibt liegen": ""
+  },
+  "src/World/PlayerSaplingPull.cs": {
+    "{0} (wild)": "",
+    "wächst: {0} % (Boden: {1} % Tempo)": "",
+    "wächst: {0} %": ""
+  },
+  "src/World/PlayerWellDrink.cs": {
+    "Trinkt am Brunnen": ""
+  },
+  "src/World/SpawnShield.cs": {
+    "Geschützt {0} s": ""
+  },
+  "src/World/TownBanners.cs": {
+    "{0} – dein Dorf": "",
+    "{0} (ohne Clan)": "",
+    "Dein Clan „{0}“": ""
+  },
+  "src/World/WorldGenerator.cs": {
+    "Tiefer Ozean": "",
+    "Küstengewässer": "",
+    "Strand": "",
+    "Gebirge": ""
+  },
+  "src/World/WorldView.cs": {
+    "terrain view": "",
+    "piles view": "",
+    "buildings view": "",
+    "power view": "",
+    "units view": "",
+    "boats and fishers view": "",
+    "hero view": ""
+  }
+}

@@ -165,7 +165,7 @@ public partial class UnitView
             if (alpha <= 0.02f || depth <= 0.1f || cam.IsPositionBehind(a)) continue;
             // FixedSize: label pixels × PixelSize × depth metres → on screen PixelSize × vh / (2 tan(fov/2)) pixels per label pixel.
             float k = l.PixelSize * vh / (2f * tanHalf);
-            var size = (font.GetStringSize(l.Text, HorizontalAlignment.Left, -1, l.FontSize) + new Vector2(l.OutlineSize, l.OutlineSize)) * k;
+            var size = (font.GetStringSize(L.T(l.Text), HorizontalAlignment.Left, -1, l.FontSize) + new Vector2(l.OutlineSize, l.OutlineSize)) * k;
             items.Add((i, cam.UnprojectPosition(a), size, depth));
         }
         items.Sort((x, y) => y.Screen.Y.CompareTo(x.Screen.Y)); // lowest on screen keeps its place, the others move up

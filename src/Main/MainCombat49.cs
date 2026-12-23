@@ -126,6 +126,6 @@ public partial class Main
         c.Canvas.DrawCircle(q, k + 2.5f, new Color(0f, 0f, 0f, 0.8f));
         c.Canvas.DrawColoredPolygon(new[] { q + new Vector2(0, -k), q + new Vector2(k, 0), q + new Vector2(0, k), q + new Vector2(-k, 0) }, gold);
         if (!c.Compact && ThemeDB.FallbackFont is { } font)
-            c.Canvas.DrawString(font, q + new Vector2(k + 5f, 5f), HeroPileMarker.Title, HorizontalAlignment.Left, -1, 13, gold);
+            c.Canvas.DrawString(font, q + new Vector2(k + 5f, 5f), L.T(HeroPileMarker.Title), HorizontalAlignment.Left, -1, 13, gold);
     }
 }

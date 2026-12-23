@@ -187,7 +187,7 @@ public partial class GearHotbar : Control
             if (i == GearRules.Weapon && GearRules.IsRanged(ItemDatabase.Get(s.Item)))
                 Outlined(font, origin + new Vector2(0f, Slot - 7f), inv.Count(GearRules.Arrows).ToString(), HorizontalAlignment.Right, Slot - 6f, countSize, inv.Count(GearRules.Arrows) == 0 ? UiTheme.Danger.Lightened(0.25f) : UiTheme.Text); // 0.40: red 0 = none left
         }
-        Outlined(font, new Vector2(-NameRoom, NameHeight - 9f), SelectedName, HorizontalAlignment.Center, Size.X + 2f * NameRoom, countSize, UiTheme.Text);
+        Outlined(font, new Vector2(-NameRoom, NameHeight - 9f), L.T(SelectedName), HorizontalAlignment.Center, Size.X + 2f * NameRoom, countSize, UiTheme.Text);
     }
 
     const float NameRoom = 120f;

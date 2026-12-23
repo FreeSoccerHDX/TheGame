@@ -351,7 +351,7 @@ public partial class PingOverlay : Control
                     PingIcons.DrawBadge(this, p, 14f, a.Kind, alpha);
                     if (font != null)
                     {
-                        string text = $"{a.Name}: {PingRules.Label(a.Kind)}";
+                        string text = $"{a.Name}: {L.T(PingRules.Label(a.Kind))}";
                         var tp = p + new Vector2(20f, -2f);
                         DrawStringOutline(font, tp, text, HorizontalAlignment.Left, -1, 15, 5, new Color(0, 0, 0, 0.85f * alpha));
                         DrawString(font, tp, text, HorizontalAlignment.Left, -1, 15, col.Lightened(0.35f) with { A = alpha });
@@ -421,7 +421,7 @@ public partial class PingOverlay : Control
             PingIcons.DrawBadge(this, at, sel ? 19f : 16f, kind);
             if (font != null)
             {
-                string label = PingRules.Label(kind);
+                string label = L.T(PingRules.Label(kind));
                 var sz = font.GetStringSize(label, HorizontalAlignment.Left, -1, 14);
                 var lp = at + new Vector2(-sz.X * 0.5f, 36f);
                 DrawStringOutline(font, lp, label, HorizontalAlignment.Left, -1, 14, 4, Colors.Black);

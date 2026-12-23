@@ -100,7 +100,7 @@ public partial class ClockDisplay : PanelContainer
         {
             _measuredFont = size;
             var font = _label.GetThemeFont("font");
-            float Of(string text) => text.Length == 0 ? 0 : font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+            float Of(string text) => text.Length == 0 ? 0 : font.GetStringSize(L.T(text), HorizontalAlignment.Left, -1, size).X;
             float rest = 20f + 18f + 6f + 6f + Of(_season.Text); // margins, symbol, gaps, season
             _narrow = Mathf.Ceil(rest + Of(_brief));
             _wide = Mathf.Ceil(Mathf.Max(rest + Of(_full), 20f + (_knows ? Of(_forecast.Text) : 0f)));

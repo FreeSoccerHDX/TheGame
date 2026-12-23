@@ -13,6 +13,7 @@ namespace Gnomeworks.UI;
 // that sets it back to the defaults after a question.
 public partial class OptionsMenu
 {
+    Button[] _language;
     Button[] _monitor, _mouseHold, _renderScale, _smoothing;
     Control _monitorRow;
     VBoxContainer _monitorHome;
@@ -20,6 +21,7 @@ public partial class OptionsMenu
     readonly List<(Control Row, string Text)> _fixedRows = new();
     Control _fixedCaption, _fixedSpacer;
 
+    internal Button[] LanguageButtons => _language;
     internal Button[] MouseHoldButtons => _mouseHold;
     internal Button[] RenderScaleButtons => _renderScale;
     internal Button[] SmoothingButtons => _smoothing;
@@ -38,6 +40,16 @@ public partial class OptionsMenu
     static Label DetailOf(Button b) => (Label)b.GetParent().GetParent().GetChild(0).GetChild(1);
 
     // ---------------------------------------------------------------- rows
+
+    /// <summary>"Sprache / Language": works at once, everywhere.</summary>
+    void AddLanguage49(VBoxContainer box) =>
+        _language = AddChoice(box, "Sprache / Language", "Gilt sofort für das ganze Spiel. Auf Servern sieht jeder seine eigene Sprache.",
+            LangService.Languages.Select(l => l.Name).ToArray(), index =>
+            {
+                GameSettings.Current.Language = LangService.Languages[index].Code;
+                LangService.Switch(GameSettings.Current.Language);
+                Commit();
+            });
 
     void AddWindow49(VBoxContainer box)
     {
@@ -95,6 +107,7 @@ public partial class OptionsMenu
 
     void Sync49(GameSettings s)
     {
+        Select(_language, Array.FindIndex(LangService.Languages, l => l.Code == L.Code));
         SyncMonitors49(s);
         Select(_mouseHold, s.MouseHold);
         _toggles["backgroundpause"].SetPressedNoSignal(s.BackgroundPause);

@@ -125,6 +125,7 @@ public partial class Main : Node
         if (_args.Get("player-id") is { Length: > 0 } pid) GameSettings.Current.PlayerId = pid;
         InputSetup.Register();
         GameData.LoadAll();
+        LangService.Start(_args); // 0.49: before the UI, after the mods
         PowerSection.Register(); // 0.16: network part of the building window (PowerSection.cs)
         RegisterWindows36(); // 0.36: work area and occupants parts of the building window (MainWindows36.cs)
         BuildingSettingsSection.Register(); // 0.36: priority and switched-off products (BuildingSettingsSection.cs)
@@ -1978,6 +1979,7 @@ public partial class Main : Node
         ("windows36", TourWindows36), // 0.36 inventory+hero window on E, items to workers, "," villagers, "Rausholen", work area in the window (TourWindows36.cs)
         ("combat36", TourCombat36), // 0.36 arrows hurt on arrival, walls block archers, safe respawn, spear thrust and reach, rams out of walls (TourCombat36.cs)
         ("display36", TourDisplay36), // 0.36 display feedback: tables in colour, real research totals, progress bars, missing material, Nahrung pro Stück, idle counter, key bar with F2, health rate, sapling pull bar (TourDisplay36.cs)
+        ("lang49", TourLang49), // 0.49 switching the language, the menus in English at two window sizes (TourLang49.cs)
         ("balance49", TourBalance49), // 0.49 advance beside research, greenhouse, raid and reward of the wonder (TourBalance49.cs)
         ("start49", TourStart49), // 0.49 task list and "Zeig mir", job board lock, key lines, pause help and look, menu village, new world form, loading screen (TourStart49.cs)
         ("onboard44", TourOnboard44), // 0.44 task list ticks and folds, build menu tip once, key bar by situation and off after 30 sim minutes (TourOnboard44.cs)
@@ -2626,6 +2628,7 @@ public partial class Main : Node
         await Frames(2);
         var img = GetViewport().GetTexture().GetImage();
         img.SavePng(Path.Combine(dir, name + ".png"));
+        ReportGerman49(name); // 0.49: with --lang=en --lang-report=FILE (TourLang49.cs)
         ulong draws = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame);
         GD.Print($"[auto] {name}: {Engine.GetFramesPerSecond():0} FPS, {draws} draw calls, {_world.Terrain.ReadyCount}/{_world.Terrain.DesiredCount} tiles");
     }

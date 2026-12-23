@@ -99,8 +99,9 @@ public partial class PortalLinkOverlay : Control
         if (_lines.Count == 0) return;
         var font = GetThemeDefaultFont();
         var rect = GetViewportRect().Grow(-24f);
-        foreach (var (from, to, state, text) in _lines)
+        foreach (var (from, to, state, german) in _lines)
         {
+            string text = L.T(german);
             var color = ColorOf(state);
             var end = Clip(from, to, rect);
             if (state == PortalRules.LinkState.TooFar) DrawDashedLine(from, end, color with { A = 0.85f }, 2.5f, 10f);

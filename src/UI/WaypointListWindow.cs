@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Gnomeworks.Core;
 using Gnomeworks.Game;
 using Gnomeworks.Net;
 using Gnomeworks.World;
@@ -182,7 +183,7 @@ public partial class WaypointListWindow : Control, INeedsMouse
             row.Badge.Color = WaypointIcons.ColorOf(w.Color);
             row.Badge.Own = e.Own;
             row.Badge.QueueRedraw();
-            row.Name.Text = row.Name.TooltipText = w.Name;
+            row.Name.Raw().Text = row.Name.TooltipText = w.Name;
             string owner = e.Own ? "von dir" : string.IsNullOrEmpty(w.OwnerName) ? "von einem Mitspieler" : $"von {w.OwnerName}";
             row.Info.Text = row.Info.TooltipText = $"{WaypointRules.IconName(w.Icon)} · {WaypointRules.ShareText(w.Share)} · {owner}{(w.Building != 0 ? " · Pfosten" : "")}";
             row.Distance.Text = $"{UiTheme.Number(e.Distance)} m {e.Direction}";

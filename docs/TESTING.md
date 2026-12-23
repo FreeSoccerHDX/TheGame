@@ -53,6 +53,17 @@ das sind Schätzungen (ein Schlüssel läuft im gemeinsamen Szenario mit anderen
   (nur die gemessenen Schlüssel werden ersetzt, alle anderen bleiben). Bis dahin zählt er mit `tourDefault` (20 s).
 - Mehrspieler-Schlüssel ohne Eintrag zählen mit `mpDefault`; neue Schlüssel bekommen eine Schätzung in `mp`.
 
+## Englische Fassung (0.49)
+
+Im Code und in `data/` stehen die Texte auf Deutsch; `data/lang/en/*.json` enthält die Übersetzung, die das Spiel beim Anzeigen einsetzt
+(`src/Game/Lang49.cs`). Touren und Mehrspieler-Tests laufen immer auf Deutsch, außer mit `--lang=en`.
+
+- Neuer oder geänderter Text: `dotnet run --project tools/LangTool -- update`, dann den leeren Eintrag füllen (`list` zeigt die offenen,
+  `show "<Text>"` das Ergebnis). `update --prune` entfernt Einträge, deren Text es nicht mehr gibt.
+- Der Core-Test „language 0.49“ prüft Platzhalter, verwaiste Einträge und die Zahl der offenen Texte (`openAllowed` in `tools/LangTool/areas.json`).
+- `--lang=en --lang-report=<datei>` schreibt bei jedem Bild einer Tour auf, wo noch Deutsch steht oder ein englischer Text abgeschnitten ist.
+- Selbst gezeichneter oder gemessener Text braucht `L.T(…)`, ein Control mit einem Spielernamen `.Raw()`.
+
 ## Regeln für neue Schritte
 
 - Ein Tour-Schritt muss mit `--tour-only=workers,village,<key>` allein laufen **und** nach allen anderen Schritten.

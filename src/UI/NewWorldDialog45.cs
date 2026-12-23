@@ -1,3 +1,4 @@
+using Gnomeworks.Core;
 using Godot;
 using Gnomeworks.Game;
 
@@ -19,10 +20,9 @@ public partial class NewWorldDialog
             Step = 10,
             Rounded = true,
             Value = PopulationRules.DefaultWorldLimit,
-            Suffix = "Bewohner",
             CustomMinimumSize = new Vector2(210, 0),
             TooltipText = "Höchstens so viele Bewohner je Siedlung. Jedes Zeitalter erlaubt mehr, erst das letzte erreicht diese Grenze.",
-        };
+        }.Unit("Bewohner");
         row.AddChild(_population45);
         return row;
     }
