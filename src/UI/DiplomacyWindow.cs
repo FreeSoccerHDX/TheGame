@@ -413,7 +413,7 @@ public partial class DiplomacyWindow : Control, INeedsMouse
             if (_giveItem == null || _giveItem != "" && !stock.Contains(_giveItem)) _giveItem = stock.FirstOrDefault() ?? "";
             if (_wantItem == null || _wantItem != "" && !wants.Contains(_wantItem)) _wantItem = wants.Contains("item.stone") ? "item.stone" : wants.FirstOrDefault();
             var row = Row();
-            row.AddChild(Text("An", 15, UiTheme.Text));
+            row.AddChild(Text("Handel mit", 15, UiTheme.Text));
             row.AddChild(Choice(partners.Select(p => (p.PlayerId, p.Name)).ToList(), _tradeTo, v => _tradeTo = v));
             row.AddChild(Text("gib", 15, UiTheme.Text));
             // 0.49: the same amount selector as everywhere; at most what is there. "nichts" makes it a request or a gift.
