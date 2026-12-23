@@ -118,7 +118,6 @@ public partial class Main
     static void DrawWaypoints(MapDrawContext c, WaypointStore store)
     {
         if (store == null || store.Count == 0) return;
-        var font = ThemeDB.FallbackFont;
         string me = GameSettings.Current.MyId;
         float r = c.Compact ? 6f : 9f;
         foreach (var w in store.All.OrderBy(w => w.Id))
@@ -127,10 +126,7 @@ public partial class Main
             if (!c.OnCanvas(p, 40f)) continue;
             var color = WaypointIcons.ColorOf(w.Color);
             WaypointIcons.DrawBadge(c.Canvas, p, r, w.Icon, color, w.Owner == me);
-            if (c.Compact || font == null) continue;
-            var at = p + new Vector2(r + 5f, 5f);
-            c.Canvas.DrawStringOutline(font, at, w.Name, HorizontalAlignment.Left, -1, 14, 4, Colors.Black);
-            c.Canvas.DrawString(font, at, w.Name, HorizontalAlignment.Left, -1, 14, color.Lightened(0.35f));
+            c.Label(w.Name, p, r, color.Lightened(0.35f), 6);
         }
     }
 

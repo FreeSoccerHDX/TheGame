@@ -94,6 +94,12 @@ public sealed partial class GameAuthority
         if (full) Sink?.Send(netId, new NoticeEvent(puts ? TextStorageFull : TextInventoryFull, true));
     }
 
+    /// <summary>Sends a player his inventory after it was changed directly (tests).</summary>
+    internal void SendInventory(int netId)
+    {
+        if (_players.TryGetValue(netId, out var p)) SyncInventory(netId, p);
+    }
+
     /// <summary>"Gleiches einlagern": every unused stack of an item that lies in the storage already.</summary>
     static List<(int Slot, int Count)> SamePlan(Inventory inv, ItemStack[] storage, BuildingDef def)
     {

@@ -68,11 +68,26 @@ internal static class CraftingStyle
         return l;
     }
 
-    /// <summary>0.49: a text of one line that ends in "…" where the room ends (the full text belongs into a tooltip).</summary>
+    /// <summary>
+    /// 0.49: a text of one line that ends in "…" where the room ends; while it is cut, the full text is its tooltip (unless
+    /// the text or something around it, a card or a button, has a tooltip already).
+    /// </summary>
     public static Label Ellipsis(Label l)
     {
         l.ClipText = true;
         l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        if (l.MouseFilter == Control.MouseFilterEnum.Ignore) l.MouseFilter = Control.MouseFilterEnum.Pass;
+        string own = "";
+        l.Draw += () =>
+        {
+            if (l.TooltipText != own) return; // set by the window itself
+            bool cut = l.GetThemeFont("font").GetStringSize(l.Text, HorizontalAlignment.Left, -1, l.GetThemeFontSize("font_size")).X > l.Size.X + 0.5f;
+            if (cut)
+                for (var (n, up) = (l.GetParent() as Control, 0); n != null && up < 5; n = n.GetParent() as Control, up++)
+                    if (n.TooltipText.Length > 0) cut = false;
+            own = cut ? l.Text : "";
+            if (l.TooltipText != own) l.TooltipText = own;
+        };
         return l;
     }
 

@@ -259,7 +259,7 @@ public partial class Main
             bool moved = await WaitFor(() => forester.Food?.AreaSet == true, 3);
             await Wait(0.8);
             bool restored = overlay != null && !overlay.Choosing && !rig.FreeMode && Math.Abs(rig.TargetPitch - pitch0) < 0.5f && Math.Abs(rig.TargetDistance - dist0) < 0.5f
-                            && _hud.Inventory.IsOpen && _hud.Storage.IsOpen && _hud.Storage.BuildingId == forester.Id;
+                            && _hud.Storage.IsOpen && _hud.Storage.BuildingId == forester.Id;
             GD.Print($"[auto] windows36: work area: button in the forester window {inWindow}, top-down with windows closed {topDown} (pitch {rig.Pitch:0}), area moved {moved}, camera and windows back {restored} ok={inWindow && topDown && moved && restored}");
             _session.Actions.Send(new SetWorkAreaCommand(forester.Id, 0, 0, true));
             CloseAll();

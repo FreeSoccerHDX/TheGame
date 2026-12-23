@@ -132,7 +132,7 @@ public partial class Main
                 steady.Add($"{size.Y}p{(running ? " runs" : " waits")}: {moving} of {scales} scales move{worst}");
                 await Shot(dir, $"workorders_window_{size.Y}_{(running ? "run" : "wait")}");
                 _hud.Storage.Close();
-                if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+                CloseWindows49();
             }
             await SetLayout38((size0, scale0, ""));
             GD.Print($"[auto] workorders: building window steady {allSteady} ({string.Join(", ", steady)}), effects named once {once} ok={allSteady && once}");
@@ -153,7 +153,7 @@ public partial class Main
             string crew = _hud.Storage.Workplace.WorkersText, state = _hud.Storage.Workplace.StatusText;
             await Shot(dir, "workorders_hut_window");
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             bool hutOk = employed && works && crew.Contains("1 / 2");
             GD.Print($"[auto] workorders: hut employs #{cutter.Id} {employed}, fells or says why not {works} ('{cutter.WaitReason}'), window '{crew}' '{state.Replace('\n', '|')}' ok={hutOk}");
 
@@ -205,7 +205,7 @@ public partial class Main
         finally
         {
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             _world.Units?.Select(null);
             UiScale.TestFactor = null;
             await SetLayout38((size0, scale0, ""));

@@ -171,7 +171,7 @@ public partial class Main
             await Wait(0.4);
             string running = section.DetailText;
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             bool scaffold = UpgradeDecor.ScaffoldShown(node);
             _authority.SetJobPriorities(team, new Dictionary<string, int>
             {

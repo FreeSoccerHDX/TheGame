@@ -278,8 +278,12 @@ public static class VeinRules
         return Math.Floor((load + 1) * share + 1e-9) > Math.Floor(load * share + 1e-9);
     }
 
-    /// <summary>Map colour strength 0..1 of a share (the layer "Erz"; 0.36: patches fade out towards their rims).</summary>
-    public static float MapStrength(double share) => (float)Math.Clamp(share / MaxShare, 0, 1);
+    /// <summary>0.49: smallest share the map layer "Erze" colours: a place worth a mine (poorer ground covered the whole map).</summary>
+    public const double MapMinShare = 0.20;
+
+    /// <summary>Map colour strength of a share (the layer "Erze"): 0 below <see cref="MapMinShare"/>, there just above 0, 1 for the richest.</summary>
+    public static float MapStrength(double share) =>
+        share < MapMinShare - 1e-9 ? 0f : (float)Math.Clamp(0.02 + 0.98 * (share - MapMinShare) / (MaxShare - MapMinShare), 0, 1);
 
     // ---------------------------------------------------------------- hashing
 

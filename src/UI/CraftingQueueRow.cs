@@ -39,7 +39,7 @@ public partial class CraftingQueueRow : PanelContainer
         v.AddChild(top);
         _name = CraftingStyle.Text("", 15, UiTheme.Text, bold: true);
         _name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _name.ClipText = true;
+        CraftingStyle.Ellipsis(_name);
         top.AddChild(_name);
         _time = CraftingStyle.Text("", 13, UiTheme.TextDim);
         _time.HorizontalAlignment = HorizontalAlignment.Right;

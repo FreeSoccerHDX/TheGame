@@ -69,7 +69,7 @@ public partial class Main
             _authority.ClearEnemies();
             clock.Frozen = true;
             clock.TotalHours = Math.Floor(clock.TotalHours / 24) * 24 + 36; // noon
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             var clear = new List<(int, int)>();
             for (int z = gz - 14; z <= gz + 16; z++)
             for (int x = gx - 12; x <= gx + 24; x++)
@@ -140,7 +140,7 @@ public partial class Main
             bool needsOk = needs0.Contains("✓ 3 Sorten") && needs0.Contains("✗ Brunnen") && bonus0.Contains("es fehlt: Brunnen") && !needs1.Contains('✗') && bonus1.StartsWith("Hausbonus");
             GD.Print($"[auto] housing45: needs '{needs0.Replace('\n', '|')}' / '{bonus0}' -> '{needs1.Replace('\n', '|')}' / '{bonus1}' ok={needsOk}");
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // 4) A night in the Steinhaus: the worker goes in, comes out rested, the window shows it.
             clock.Frozen = false;

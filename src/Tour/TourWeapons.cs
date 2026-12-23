@@ -198,7 +198,7 @@ public partial class Main
                 if (State()?.Output?.Find(d => d.Item == item && d.Count > 0) is { } d)
                     _session.Actions.Send(new StationTakeCommand(bench.Id, d.Slot, -1, 0));
             bool equipped = await WaitFor(() => inv.Gear(GearRules.Weapon).Item == GearRules.Sword && inv.Count(GearRules.Bow) >= 1, 3);
-            _hud.Inventory.Close();
+            CloseWindows49();
             GD.Print(Inv($"[auto] weapons: bench made sword/bow/arrows {made}, sword in the weapon slot {equipped}, bow in the bag {inv.Count(GearRules.Bow)}, arrows {arrows0} -> {inv.Count(GearRules.Arrows)}, gear {GearRules.LogText(inv)} ok={made && equipped && inv.Count(GearRules.Arrows) >= arrows0 + 10}"));
 
             // 3) Character window: weapon and tool slots; the bow by the window's button, the sword back into the bag.
@@ -387,7 +387,7 @@ public partial class Main
             GD.Print($"[auto] weapons: hotbar setup (bar {bar != null}, cave {site != null}) ok=False");
             return;
         }
-        _hud.Inventory.Close();
+        CloseWindows49();
         bool shownOutside = bar.Shown;
         int id = site.Id;
         bool scriptedBefore = _caveFirstPerson.Scripted;

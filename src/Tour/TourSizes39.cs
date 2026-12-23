@@ -70,7 +70,7 @@ public partial class Main
                     await Shot(dir, name + suffix);
                 }
             }
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             await Look(af, "sizes39_academy", 14f);
             await Look(hf, "sizes39_hut", 10f);
             var scales = new[] { academy, hut }.Select(id => _world.Buildings.NodeOf(id)?.GetNodeOrNull<Node3D>("Model")?.Scale.X ?? -1f).ToList();

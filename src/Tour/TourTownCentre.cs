@@ -157,7 +157,7 @@ public partial class Main
             await Shot(dir, "towncentre_nowater");
             GD.Print($"[auto] towncentre: empty water stock: no button {buttonOff}, authority refused {emptyRefused} ok={buttonOff && emptyRefused}");
             w.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // 5c) A well with a worker from the job board fills the water stock. 0.13: with "Nahrung" off (only
             // "Bauen" on) the well is still staffed (JobRules.WellMinPriority).
@@ -217,7 +217,7 @@ public partial class Main
 
             // 7) Small window: the town centre window and the inventory fit side by side on the screen.
             w.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             window.Size = new Vector2I(1024, 600);
             await Wait(0.5);
             UseBuildingNow(tc);
@@ -239,7 +239,7 @@ public partial class Main
                 await Wait(0.3);
             }
             VillageWindow.Find(_hud)?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
         }
     }
 
@@ -341,7 +341,7 @@ public partial class Main
             GD.Print(Inv($"[mp] towncentre drink: thirsty {thirsty}, started {started}, water 40 -> {v.Water:0.0} in {secs:0.0} s, {steps} steps in between ({string.Join(" ", seen.Select(x => x.ToString("0")))}), stock village.water={stockBefore} -> village.water={stockAfter} ok={drank}"));
             }
             w.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // A well with a worker from the job board ("Nahrung" on) fills the water stock.
             bool wellOk = await MpWell();

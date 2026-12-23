@@ -114,7 +114,7 @@ public partial class DiplomacyWindow : Control
     }
 
     void MarkDirty() => _dirty = true;
-    void OnVillage(int _) => _dirty = true;
+    void OnVillage(int _) => _carriedTimer = 0; // 0.49: rebuilt only if something shown here changed (ContentKey)
 
     public override void _ExitTree() => Unsubscribe();
 
@@ -167,7 +167,7 @@ public partial class DiplomacyWindow : Control
         if (_carriedTimer <= 0) // 0.31: what the hero has with him changes when he picks up items or workers walk by
         {
             _carriedTimer = 0.5;
-            string key = string.Join(",", Carried().Select(kv => $"{kv.Key}={kv.Value.Hero}+{kv.Value.Workers}"))
+            string key = StockKey49() + string.Join(",", Carried().Select(kv => $"{kv.Key}={kv.Value.Hero}+{kv.Value.Workers}"))
                          + string.Concat(_teams?.Teams.Where(x => x.Ai != null).Select(x => NearVillage47(x.Id) ? "n" : "f") ?? Enumerable.Empty<string>()); // 0.47: trading reach
             if (key != _carriedKey)
             {
@@ -176,11 +176,39 @@ public partial class DiplomacyWindow : Control
             }
         }
         // 0.42: not while a field of the window is typed into (the rebuild took the keyboard away and the keys moved the hero).
-        if (_dirty && !(GetViewport().GuiGetFocusOwner() is LineEdit typing && typing.Editable && IsAncestorOf(typing))) Refresh();
+        if (_dirty && !(GetViewport().GuiGetFocusOwner() is LineEdit typing && typing.Editable && IsAncestorOf(typing)) && !Busy49) Refresh();
         var size = GetViewportRect().Size;
         _panel.Size = _panel.GetCombinedMinimumSize();
         _panel.Position = new Vector2(Mathf.Round((size.X - _panel.Size.X) * 0.5f), Mathf.Max(60f, Mathf.Round((size.Y - _panel.Size.Y) * 0.4f)));
     }
+
+    readonly List<OptionButton> _choices = new();
+
+    /// <summary>0.49: a list is open or a button is held down: a rebuild would take it away under the mouse.</summary>
+    bool Busy49 => _choices.Any(o => IsInstanceValid(o) && o.GetPopup().Visible)
+                   || Input.IsMouseButtonPressed(MouseButton.Left) && _panel.GetGlobalRect().HasPoint(GetGlobalMousePosition());
+
+    /// <summary>0.49: what the window shows of the stockpiles: the allies' ones and whether an AI village's offers and gifts can be paid.</summary>
+    string StockKey49()
+    {
+        if (_teams == null) return "";
+        int mine = VillageRules.LocalTeam;
+        var stock = _session?.Village?.Of(mine);
+        int Have(string item) => stock == null ? 0 : VillageRules.CountIn(stock, item);
+        var parts = new List<string>();
+        foreach (int t in _teams.AllTeams().Where(t => t != mine))
+        {
+            if (_teams.Stance(mine, t) == DiplomacyStance.Alliance) parts.Add(StockText(t));
+            if (_teams.Get(t)?.Ai == null) continue;
+            foreach (var o in GameAuthority.AiOffersFor47(_teams, t, mine)) parts.Add($"{o.Give}{o.GiveCount}>{o.Get}{o.GetCount}{Have(o.Give) >= o.GiveCount}");
+            foreach (string item in AiRelationRules.Currency) parts.Add($"{Have(item) >= GiftCount47}");
+        }
+        return string.Join("|", parts) + "#";
+    }
+
+    void AskWar(int t) => ConfirmPanel.Ask(this, $"{_teams.NameOf(t)} den Krieg erklären?",
+        "Ab sofort greifen sich die Truppen beider Clans gegenseitig an, und der Handel untereinander endet.\nFrieden gibt es erst wieder, wenn die andere Seite zustimmt.",
+        "Krieg erklären", () => Send(new DiplomacyCommand("war", t)));
 
     // ---------------------------------------------------------------- content
 
@@ -220,6 +248,7 @@ public partial class DiplomacyWindow : Control
     {
         _dirty = false;
         _shown.Clear();
+        _choices.Clear();
         foreach (var c in _body.GetChildren())
         {
             _body.RemoveChild(c); // 0.42: at once, so the new name field is the only one
@@ -266,8 +295,10 @@ public partial class DiplomacyWindow : Control
             {
                 var r = Row();
                 r.AddChild(Text($"{NameOfPlayer(m)} – {TeamRules.RankOf(own, m)}", 15, UiTheme.Text));
-                if (leader) Btn(r, "Zum Anführer machen", () => Send(new DiplomacyCommand("leader", Target: m)));
-                if (manage && !TeamRules.IsLeader(own, m)) Btn(r, "Aus dem Clan entfernen", () => Send(new DiplomacyCommand("kick", Target: m)));
+                if (leader) Btn(r, "Zum Anführer machen", () => ConfirmPanel.Ask(this, $"{NameOfPlayer(m)} zum Anführer machen?",
+                    "Du gibst die Leitung des Clans ab. Zurück bekommst du sie nur, wenn der neue Anführer sie dir gibt.", "Leitung abgeben", () => Send(new DiplomacyCommand("leader", Target: m)))); // 0.49
+                if (manage && !TeamRules.IsLeader(own, m)) Btn(r, "Aus dem Clan entfernen", () => ConfirmPanel.Ask(this, $"{NameOfPlayer(m)} aus dem Clan entfernen?",
+                    "Wer entfernt wird, verliert den Zugriff auf Dorf, Lager und Forschung des Clans und kommt nur mit einer neuen Einladung zurück.", "Entfernen", () => Send(new DiplomacyCommand("kick", Target: m)))); // 0.49
             }
             foreach (string q in own.Requests)
             {
@@ -278,7 +309,8 @@ public partial class DiplomacyWindow : Control
             }
             var row = Row();
             Btn(row, "Zum Clan reisen", () => Send(new DiplomacyCommand("travel")));
-            Btn(row, "Clan verlassen", () => Send(new DiplomacyCommand("leave")));
+            Btn(row, "Clan verlassen", () => ConfirmPanel.Ask(this, $"Den Clan „{_teams.NameOf(mine)}“ verlassen?",
+                "Dorf, Lager, Truppen und Forschung bleiben beim Clan. Du nimmst nur mit, was dein Held bei sich trägt.", "Clan verlassen", () => Send(new DiplomacyCommand("leave")))); // 0.49
             if (leader)
                 Btn(row, own.MembersMayAll ? "Mitglieder dürfen alles: an" : "Mitglieder dürfen alles: aus",
                     () => Send(new DiplomacyCommand("setting", Name: own.MembersMayAll ? "all-off" : "all-on")));
@@ -324,12 +356,16 @@ public partial class DiplomacyWindow : Control
             {
                 if (theyPropose) { Btn(acts, "Bündnis annehmen", () => Send(new DiplomacyCommand("accept", t))); Btn(acts, "Ablehnen", () => Send(new DiplomacyCommand("decline", t))); }
                 else Btn(acts, iPropose ? "Bündnis vorgeschlagen" : "Bündnis vorschlagen", () => Send(new DiplomacyCommand("alliance", t)), !iPropose);
-                Btn(acts, "Krieg erklären", () => Send(new DiplomacyCommand("war", t)));
+                acts.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill })); // 0.49: apart from the friendly ones, and it asks
+                ConfirmPanel.Danger(Btn(acts, "Krieg erklären", () => AskWar(t)));
             }
             else if (stance == DiplomacyStance.Alliance)
             {
-                Btn(acts, "Bündnis beenden", () => Send(new DiplomacyCommand("peace", t)));
                 acts.AddChild(Text("Lager: " + StockText(t), 14, UiTheme.TextDim));
+                acts.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }));
+                Btn(acts, "Bündnis beenden", () => ConfirmPanel.Ask(this, $"Das Bündnis mit {_teams.NameOf(t)} beenden?",
+                    "Ihr seid danach neutral: keine gemeinsame Verteidigung und kein Blick mehr in das Lager des anderen.\nEin neues Bündnis braucht wieder die Zustimmung beider Seiten.",
+                    "Bündnis beenden", () => Send(new DiplomacyCommand("peace", t))));
             }
             else
             {
@@ -373,25 +409,39 @@ public partial class DiplomacyWindow : Control
             if (_tradeTo == null || partners.All(p => p.PlayerId != _tradeTo)) _tradeTo = partners[0].PlayerId;
             var stock = carried.Where(kv => kv.Value.Hero + kv.Value.Workers > 0 && TradeGoods.Tradeable(kv.Key)).Select(kv => kv.Key).ToList(); // 0.31: carried goods only
             var wants = ItemDatabase.All.Where(d => VillageRules.CanDeposit(d.Id)).Select(d => d.Id).OrderBy(k => k).ToList();
-            if (_giveItem == null || !stock.Contains(_giveItem)) _giveItem = stock.FirstOrDefault();
-            if (_wantItem == null || !wants.Contains(_wantItem)) _wantItem = wants.Contains("item.stone") ? "item.stone" : wants.FirstOrDefault();
+            if (_giveItem == null || _giveItem != "" && !stock.Contains(_giveItem)) _giveItem = stock.FirstOrDefault() ?? "";
+            if (_wantItem == null || _wantItem != "" && !wants.Contains(_wantItem)) _wantItem = wants.Contains("item.stone") ? "item.stone" : wants.FirstOrDefault();
             var row = Row();
             row.AddChild(Text("An", 15, UiTheme.Text));
             row.AddChild(Choice(partners.Select(p => (p.PlayerId, p.Name)).ToList(), _tradeTo, v => _tradeTo = v));
             row.AddChild(Text("gib", 15, UiTheme.Text));
-            row.AddChild(Amount(_giveCount, v => _giveCount = v));
-            row.AddChild(Choice(stock.Select(k => (k, $"{DiplomacyRules.ItemName(k)} ({carried[k].Hero + carried[k].Workers} dabei)")).ToList(), _giveItem, v => _giveItem = v));
+            // 0.49: the same amount selector as everywhere; at most what is there. "nichts" makes it a request or a gift.
+            int Carries(string k) => k != null && carried.TryGetValue(k, out var c) ? c.Hero + c.Workers : 0;
+            var giveAmount = Amount(_giveCount, Carries(_giveItem), v => _giveCount = v);
+            row.AddChild(giveAmount);
+            row.AddChild(Choice(stock.Select(k => (k, $"{DiplomacyRules.ItemName(k)} ({Carries(k)} dabei)")).Append(("", "nichts")).ToList(), _giveItem, v =>
+            {
+                _giveItem = v;
+                giveAmount.SetMax(Carries(v));
+                _giveCount = giveAmount.Value;
+            }));
             if (stock.Count == 0) row.AddChild(Text("(du trägst nichts zum Handeln)", 14, UiTheme.Warning));
             var row2 = Row();
             row2.AddChild(Text("und verlange", 15, UiTheme.Text));
-            row2.AddChild(Amount(_wantCount, v => _wantCount = v));
-            row2.AddChild(Choice(wants.Select(k => (k, DiplomacyRules.ItemName(k))).ToList(), _wantItem, v => _wantItem = v));
+            var wantAmount = Amount(_wantCount, _wantItem == "" ? 0 : MaxWant, v => _wantCount = v);
+            row2.AddChild(wantAmount);
+            row2.AddChild(Choice(wants.Select(k => (k, DiplomacyRules.ItemName(k))).Append(("", "nichts (Geschenk)")).ToList(), _wantItem, v =>
+            {
+                _wantItem = v;
+                wantAmount.SetMax(v == "" ? 0 : MaxWant);
+                _wantCount = wantAmount.Value;
+            }));
             Btn(row2, "Angebot senden", () =>
             {
                 var to = partners.FirstOrDefault(p => p.PlayerId == _tradeTo);
                 if (to == null) return;
-                var give = _giveItem != null && _giveCount > 0 ? new List<ItemStack> { new(_giveItem, _giveCount) } : new List<ItemStack>();
-                var want = _wantItem != null && _wantCount > 0 ? new List<ItemStack> { new(_wantItem, _wantCount) } : new List<ItemStack>();
+                var give = !string.IsNullOrEmpty(_giveItem) && _giveCount > 0 ? new List<ItemStack> { new(_giveItem, _giveCount) } : new List<ItemStack>();
+                var want = !string.IsNullOrEmpty(_wantItem) && _wantCount > 0 ? new List<ItemStack> { new(_wantItem, _wantCount) } : new List<ItemStack>();
                 Send(new TradeCommand("offer", To: to.NetId, Give: give, Want: want));
             });
         }
@@ -436,16 +486,17 @@ public partial class DiplomacyWindow : Control
         return r;
     }
 
-    void Btn(HBoxContainer row, string text, Action act, bool enabled = true)
+    Button Btn(HBoxContainer row, string text, Action act, bool enabled = true)
     {
         _shown.Add($"[{text}]");
         var b = CraftingStyle.SmallButton(text, 0, 32, 15);
         b.Disabled = !enabled;
         b.Pressed += () => act();
         row.AddChild(b);
+        return b;
     }
 
-    static OptionButton Choice(List<(string Key, string Name)> options, string selected, Action<string> changed)
+    OptionButton Choice(List<(string Key, string Name)> options, string selected, Action<string> changed)
     {
         var o = new OptionButton { CustomMinimumSize = new Vector2(150, 32) };
         for (int i = 0; i < options.Count; i++)
@@ -454,13 +505,19 @@ public partial class DiplomacyWindow : Control
             if (options[i].Key == selected) o.Select(i);
         }
         o.ItemSelected += i => changed(options[(int)i].Key);
+        _choices.Add(o);
         return o;
     }
 
-    static SpinBox Amount(int value, Action<int> changed)
+    /// <summary>0.49: most that can be asked for at once.</summary>
+    const int MaxWant = 500;
+
+    static AmountSelector Amount(int value, int max, Action<int> changed)
     {
-        var s = new SpinBox { MinValue = 0, MaxValue = DiplomacyRules.MaxTradeCount, Step = 1, Value = value, CustomMinimumSize = new Vector2(90, 32) };
-        s.ValueChanged += v => changed((int)v);
+        var s = new AmountSelector();
+        s.SetMax(max);
+        s.SetValue(value);
+        s.Changed += changed;
         return s;
     }
 }

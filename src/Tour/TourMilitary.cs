@@ -220,7 +220,7 @@ public partial class Main
             var living = soldiers.Where(u => _session.Units.Get(u.Id) != null).Select(u => u.Id).ToList();
             units.Select(living);
             await Frames(2);
-            _hud.Inventory.Close(); // an earlier step may have left it open over the spot
+            CloseWindows49(); // an earlier step may have left it open over the spot
             PressKey(Key.T);
             await Frames(3);
             bool patrolMode = units.PatrolMode;

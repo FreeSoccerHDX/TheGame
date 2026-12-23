@@ -129,7 +129,7 @@ public partial class Main
         {
             _session.Actions.EventReceived -= OnEvent;
             win.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             GD.Print($"[auto] craft window closed: {!win.IsOpen}");
         }
     }

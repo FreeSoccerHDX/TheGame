@@ -194,7 +194,7 @@ public partial class Main
             StationWindow.Find(_hud)?.Close();
             VillageWindow.Find(_hud)?.Close();
             _hud.GetNodeOrNull<MachineWindow>("Machine")?.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             if (menu.IsOpen) menu.Close();
         }
         bool allOk = true;

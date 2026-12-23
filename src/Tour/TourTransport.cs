@@ -41,7 +41,7 @@ public partial class Main
         try
         {
             if (_hud.Storage.IsOpen) _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             _authority.ClearEnemies();
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
             _session.Actions.Send(new TransportCommand(TransportCommand.Count, Value: -1));
@@ -92,7 +92,7 @@ public partial class Main
             bool ok2 = going && during.Contains("1 Träger unterwegs") && emptied && store.Count(team, FoodRules.Bread) > stock0 && sec.StateText.StartsWith("Transport in Ordnung");
             GD.Print($"[auto] transport: Träger schicken by click {going} ('{during}'), emptied {emptied}, bread {stock0}->{store.Count(team, FoodRules.Bread)}, then '{sec?.StateText}' ok={ok2}");
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
 
             // 3) The number of carriers in the village window.
             var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Value);
@@ -132,7 +132,7 @@ public partial class Main
             _session.Actions.EventReceived -= OnNotice;
             window?.Close();
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             _session.Actions.Send(new TransportCommand(TransportCommand.Count, Value: -1));
             foreach (long i in ids) _authority.RemoveUnit(i);
             foreach (var b in placed)

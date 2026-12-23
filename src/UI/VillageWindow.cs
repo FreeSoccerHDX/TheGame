@@ -291,7 +291,7 @@ public partial class VillageWindow : Control
         header.AddChild(_title);
         _status = CraftingStyle.Text("", 14, UiTheme.TextDim);
         _status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _status.ClipText = true;
+        CraftingStyle.Ellipsis(_status);
         header.AddChild(_status);
         // 0.12: opens the research window (ResearchWindow.cs); 0.13: the only way in (no key any more).
         _research = AccentButton("Forschung und Zeitalter", 230);
@@ -905,8 +905,7 @@ public partial class VillageWindow : Control
         var name = CraftingStyle.Text(VillageRules.NameOf(key), 14, UiTheme.Text);
         name.Name = "Name";
         name.CustomMinimumSize = new Vector2(40, 0);
-        name.ClipText = true; // 0.32: the row has a fixed width
-        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        CraftingStyle.Ellipsis(name); // 0.32: the row has a fixed width
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         line.AddChild(name);

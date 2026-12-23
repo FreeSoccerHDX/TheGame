@@ -54,7 +54,7 @@ public partial class Main
             hud.Close();
             // Nothing may cover the camp: windows of earlier steps and an open event card.
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             await CloseEventCard();
             units.Select(Array.Empty<long>());
             _authority.ClearTroops(team);
@@ -195,6 +195,7 @@ public partial class Main
             var warNode = hud.FindChild("DeclareWar", true, false) as Button;
             if (warNode != null) Click(warNode.GetGlobalRect().GetCenter());
             else hud.DeclareWar();
+            await Confirm49(); // 0.49: the button asks first
             bool war = await WaitFor(() => FactionRules.Stance(_session.Factions.Get(site.Id), team) == FactionStance.Hostile, 3);
             await Frames(3);
             await Shot(dir, "conquest_window_war");

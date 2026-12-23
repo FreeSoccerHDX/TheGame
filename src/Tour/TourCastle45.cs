@@ -73,7 +73,7 @@ public partial class Main
             _authority.ClearEnemies();
             _authority.ClearTroops(team);
             units.Select(Array.Empty<long>());
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close(); // an earlier step may leave it open over the world
+            CloseWindows49(); // an earlier step may leave it open over the world
             tech.Team(team).Age = "age.castle";
             foreach (string t in new[] { MilitaryRules.TechCrossbow, MilitaryRules.TechKnight, MilitaryRules.TechRam, MilitaryRules.TechCatapult }) tech.Team(team).Researched.Add(t);
             tech.Raise(team);
@@ -180,7 +180,7 @@ public partial class Main
             _session.Actions.EventReceived += OnStone;
             tower = Put(DefenseRules.StoneTower, gx + 27, gz + 10, foe);
             await Look(gx + 15, gz + 14, 26f);
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close(); // opened meanwhile (Burg/Kaserne steps), it would take the right click
+            CloseWindows49(); // opened meanwhile (Burg/Kaserne steps), it would take the right click
             units.Select(new[] { cat.Id });
             await Frames(2);
             var f = tower.GetFootprint();

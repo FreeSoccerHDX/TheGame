@@ -101,7 +101,7 @@ public partial class Main
                 await Wait(0.3);
                 GD.Print($"[auto] vitals eat when full refused: {inv.Count(item) == count1}");
             }
-            _hud.Inventory.Close();
+            CloseWindows49();
         }
         else GD.PushWarning("[auto] vitals: no food in the inventory");
 

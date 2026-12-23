@@ -22,6 +22,7 @@ public static class StationTests
         add("station: storage transfer into the chest (stacking, ToSlot, Count) and back", StorageBothWays);
         add("station: storage partial fit, full chest, full inventory", StoragePartial);
         add("station: storage refused out of range, not a storage building, unknown building, empty slot", StorageRefusals);
+        add("station: 0.49 take all, put the same, put all (keeps provisions), sort; full and out of range", StorageBulkButtons);
         add("station: storage changes go to everybody; snapshot and net round trip carry the content", StorageEventsAndSnapshot);
     }
 
@@ -325,6 +326,49 @@ public static class StationTests
     }
 
     // ---------------------------------------------------------------- storage
+
+    static void StorageBulkButtons()
+    {
+        var w = Setup();
+        var chest = Place(w, "building.chest", 11, 20);
+        w.Inv.Add(Wood, 30);
+        w.Inv.Add(Stone, 5);
+        w.Inv.Add(Apple, 10);
+        void Do(StorageBulk a, bool keep = true) => w.Authority.Handle(Me, new StorageBulkCommand(chest.Id, a, keep));
+        Do(StorageBulk.PutSame);
+        Assert.Equal(30, w.Inv.Count(Wood), "nothing of it in the chest yet");
+        Assert.True(w.Sink.Of<NoticeEvent>(Me).Any(n => n.Warning), "and the player is told");
+        Do(StorageBulk.PutAll);
+        Assert.Equal(0, w.Inv.Count(Wood) + w.Inv.Count(Stone), "materials put in");
+        Assert.Equal(10, w.Inv.Count(Apple), "provisions stay");
+        w.Inv.Add(Wood, 7);
+        w.Inv.Add(Planks, 3);
+        Do(StorageBulk.PutSame);
+        Assert.Equal(37, StorageCount(w, chest.Id, Wood), "wood joins the wood");
+        Assert.Equal(3, w.Inv.Count(Planks), "planks were not there: they stay");
+        Do(StorageBulk.PutAll, false);
+        Assert.Equal(10, StorageCount(w, chest.Id, Apple), "without the setting the provisions go too");
+        w.Authority.Handle(Me, new StorageTransferCommand(chest.Id, false, 0, -1, 0)); // a hole in the first slot
+        Do(StorageBulk.Sort);
+        var slots = Storage(w, chest.Id).Select(s => s.Slot).OrderBy(i => i).ToList();
+        Assert.True(slots.Select((s, i) => s == i).All(x => x), "sorted without holes");
+        int before = Storage(w, chest.Id).Sum(s => s.Count) + Enumerable.Range(0, w.Inv.SlotCount).Sum(i => w.Inv[i].Count);
+        Do(StorageBulk.TakeAll);
+        Assert.Equal(0, Storage(w, chest.Id).Sum(s => s.Count), "all taken");
+        Assert.Equal(before, Enumerable.Range(0, w.Inv.SlotCount).Sum(i => w.Inv[i].Count), "nothing lost");
+        // Full inventory: the rest stays inside, with a notice.
+        chest.Storage = new List<SlotData> { new() { Slot = 0, Item = Stone, Count = 50 }, new() { Slot = 1, Item = Stone, Count = 50 } };
+        w.Inv.LoadData(new List<SlotData>());
+        w.Inv.Add(Wood, 23 * 50);
+        w.Sink.Clear();
+        Do(StorageBulk.TakeAll);
+        Assert.Equal(100, StorageCount(w, chest.Id, Stone) + w.Inv.Count(Stone), "nothing lost");
+        Assert.True(StorageCount(w, chest.Id, Stone) > 0 && w.Sink.Of<NoticeEvent>(Me).Any(n => n.Text == GameAuthority.TextInventoryFull), "full inventory said");
+        w.Authority.UpdatePosition(Me, 80, 20, false);
+        int inside = StorageCount(w, chest.Id, Stone);
+        Do(StorageBulk.TakeAll);
+        Assert.Equal(inside, StorageCount(w, chest.Id, Stone), "out of range refused");
+    }
 
     static void StorageBothWays()
     {

@@ -83,7 +83,7 @@ public partial class Main
             bool open = window != null && window.IsOpen && window.BuildingId == furnace.Id;
             GD.Print(Inv($"[auto] farsim: near it works on every tick units {before}->{furnace.Machine?.Produced} window={open} ok={open && (furnace.Machine?.Produced > before || before >= 10)}"));
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
         }
         catch (Exception e)
         {

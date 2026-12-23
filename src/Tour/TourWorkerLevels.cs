@@ -141,7 +141,7 @@ public partial class Main
             string line0 = window?.IntelligenceText ?? "";
             await Shot(dir, "workerlevels_level0");
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             // 0.36: the research cards in the town centre: level 2 needs level 1 first (fixed order).
             await WaitFor(() => TechRules.WorkerLevelOf(_session.Tech.Of(team)) == 0, 3);
             string choiceBefore = string.Join(" ", await WorkerTechCard(TechWorkersChoice));
@@ -156,7 +156,7 @@ public partial class Main
         finally
         {
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             cw.Close();
             units.Select(null);
             _authority.WorkerStart = start0;

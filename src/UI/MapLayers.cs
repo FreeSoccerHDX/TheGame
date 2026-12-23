@@ -26,6 +26,18 @@ public sealed class MapDrawContext
     /// <summary>True for the small corner map (fewer labels).</summary>
     public bool Compact;
 
+    /// <summary>0.49: the names of this picture (null: a map without names).</summary>
+    public MapLabels Labels;
+
+    /// <summary>
+    /// 0.49: a name beside a marker with <paramref name="radius"/> pixels. The map draws all of them last, without overlaps:
+    /// the higher <paramref name="priority"/> stays, the others show when the mouse is on their marker. None on the corner map.
+    /// </summary>
+    public void Label(string text, Vector2 at, float radius, Color color, int priority = 1)
+    {
+        if (!Compact) Labels?.Add(Canvas.GetThemeDefaultFont(), text, at, radius, color, priority);
+    }
+
     public float PixelsPerMetre => 1f / MetresPerPixel;
 
     public Vector2 ToScreen(double x, double z) =>
@@ -61,6 +73,18 @@ public static class MapLayers
 
     static readonly List<MapLayer> _layers = new();
 
+    /// <summary>0.49: the groups of the layer buttons, in the order of the window.</summary>
+    public static readonly string[] Groups = { "Gelände", "Orte", "Einheiten", "Markierungen" };
+
+    /// <summary>0.49: the group of a layer (a layer nobody sorted in counts as a place).</summary>
+    public static string GroupOf(string id) => id switch
+    {
+        Biome or Resources or Ore => Groups[0],
+        Workers or Players or Enemies or "ships" => Groups[2],
+        "events" or "waypoints" or "pings" => Groups[3],
+        _ => Groups[1],
+    };
+
     /// <summary>All layers in draw order (lowest first).</summary>
     public static IReadOnlyList<MapLayer> All
     {
@@ -92,7 +116,7 @@ public static class MapLayers
                 c.Terrain?.Draw(c, MapTerrain.Kind.Ore);
                 OreMapWatch45.Draw(c); // 0.45: explored rare deposits (gold) from the server
             },
-            "Erze im Boden: rostrot = Eisenerz, fast schwarz = Kohle (von Anfang an sichtbar).\nJe kräftiger die Farbe, desto mehr Erz fördert eine Mine dort (bis 35 % der Ladungen).\nGoldene Rauten = Goldvorkommen; sie erscheinen erst, wenn dein Held oder deine Arbeiter die Gegend erkundet haben.\nBeim Platzieren einer Mine steht der Wert am Mauszeiger (z. B. „Eisen: 18 %“, „Kohle: 24 %“).")); // 0.34, 0.45 "Erze"
+            "Erze im Boden: rostrot = Eisenerz, fast schwarz = Kohle (von Anfang an sichtbar).\nGefärbt ist, wo sich eine Mine lohnt: mindestens 20 % der Ladungen sind Erz, höchstens 35 %.\nDen genauen Wert zeigt die Zeile unter der Karte, wenn du mit der Maus darauf zeigst.\nGoldene Rauten = Goldvorkommen; sie erscheinen erst, wenn dein Held oder deine Arbeiter die Gegend erkundet haben.\nBeim Platzieren einer Mine steht der Wert am Mauszeiger (z. B. „Eisen: 18 %“, „Kohle: 24 %“).")); // 0.34, 0.45 "Erze"
         _layers.Add(new MapLayer(Buildings, "Gebäude", true, 20, DrawBuildings, "Gebäude und Baustellen in Teamfarbe"));
         _layers.Add(new MapLayer(Workers, "Arbeiter", true, 30, DrawWorkers, "Arbeiter in Teamfarbe (eigene hell umrandet)"));
         _layers.Add(new MapLayer("ships", "Schiffe", true, 32, DrawShips, "Schiffe in Teamfarbe, eigene mit ihrem Ziel")); // 0.40
@@ -200,7 +224,6 @@ public static class MapLayers
 
     static void DrawPlayers(MapDrawContext c)
     {
-        var font = c.Canvas.GetThemeDefaultFont();
         var remotes = c.World?.Remotes;
         if (remotes != null)
         {
@@ -216,25 +239,18 @@ public static class MapLayers
                 int team = rp.Info == null ? VillageRules.DefaultTeam : c.Session?.Teams?.TeamOfNet(rp.Info.NetId, rp.Info.PlayerId) ?? VillageRules.DefaultTeam;
                 string label = (rp.Info?.Name ?? "") + (team != VillageRules.DefaultTeam ? $" [{c.Session.Teams.NameOf(team)}]" : "");
                 var labelColor = team != VillageRules.DefaultTeam ? MapDrawContext.TeamColor(team).Lightened(0.45f) : color.Lightened(0.5f);
-                if (!c.Compact && font != null)
-                    c.Canvas.DrawStringOutline(font, p + new Vector2(9f, 4f), label, HorizontalAlignment.Left, -1, 13, 4, Colors.Black);
-                if (!c.Compact && font != null)
-                    c.Canvas.DrawString(font, p + new Vector2(9f, 4f), label, HorizontalAlignment.Left, -1, 13, labelColor);
+                c.Label(label, p, 7f, labelColor, 8);
             }
         }
         // 0.30 clans: the clan's name at each of its town centres.
         var teams = c.Session?.Teams;
-        if (!c.Compact && font != null && teams != null && teams.Teams.Count > 0 && c.Session.Buildings != null)
+        if (!c.Compact && teams != null && teams.Teams.Count > 0 && c.Session.Buildings != null)
             foreach (var b in c.Session.Buildings.All)
             {
                 if (b.Def != VillageRules.TownCenter || VillageRules.TeamOf(b) == VillageRules.DefaultTeam || teams.Get(b.Team) == null) continue;
-                var p = c.ToScreen(b.X, b.Z) + new Vector2(0f, 18f);
+                var p = c.ToScreen(b.X, b.Z);
                 if (!c.OnCanvas(p, 60f)) continue;
-                string name = teams.NameOf(b.Team);
-                var size = font.GetStringSize(name, HorizontalAlignment.Left, -1, 14);
-                var at = p - new Vector2(size.X * 0.5f, 0f);
-                c.Canvas.DrawStringOutline(font, at, name, HorizontalAlignment.Left, -1, 14, 4, Colors.Black);
-                c.Canvas.DrawString(font, at, name, HorizontalAlignment.Left, -1, 14, MapDrawContext.TeamColor(b.Team).Lightened(0.45f));
+                c.Label(teams.NameOf(b.Team), p, 8f, MapDrawContext.TeamColor(b.Team).Lightened(0.45f), 7);
             }
         var hero = c.World?.Player;
         if (hero != null)

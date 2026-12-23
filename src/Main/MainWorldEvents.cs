@@ -93,8 +93,7 @@ public partial class Main
             c.Canvas.DrawCircle(p, r + 2f, new Color(0f, 0f, 0f, 0.85f));
             c.Canvas.DrawCircle(p, r, col);
             if (font != null) c.Canvas.DrawString(font, p + new Vector2(-3f, 5f), "!", HorizontalAlignment.Left, -1, c.Compact ? 11 : 14, new Color(0.1f, 0.06f, 0.02f));
-            if (!c.Compact && font != null)
-                c.Canvas.DrawString(font, p + new Vector2(r + 4f, 5f), e.Title ?? "", HorizontalAlignment.Left, -1, 13, col.Lightened(0.3f));
+            c.Label(e.Title, p, r + 2f, col.Lightened(0.3f), fresh ? 5 : 1);
         }
     }
 }

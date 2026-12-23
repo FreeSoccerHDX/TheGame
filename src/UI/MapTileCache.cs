@@ -18,7 +18,7 @@ namespace Gnomeworks.UI;
 public sealed class MapTileCache
 {
     /// <summary>Bump when MapTerrain.Render draws differently: older files are not read any more.</summary>
-    public const int RenderVersion = 1;
+    public const int RenderVersion = 2; // 0.49: ore colours from VeinRules.MapMinShare only
     public const int KeepWorlds = 12;
     const uint Magic = 0x434D5747; // "GWMC"
 

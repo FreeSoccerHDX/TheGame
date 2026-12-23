@@ -133,7 +133,7 @@ public partial class ResearchWindow : Control
         _info = CraftingStyle.Text("", 13, UiTheme.TextDim);
         _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _info.CustomMinimumSize = new Vector2(700, 46); // 0.31: two lines reserved, so the page never moves
-        _info.ClipText = true;
+        CraftingStyle.Ellipsis(_info);
         col.AddChild(_info);
 
         _body = CraftingStyle.Quiet(UiTheme.HBox(10));

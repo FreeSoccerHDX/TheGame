@@ -110,7 +110,7 @@ public partial class Main
             rig.SetFreeMode(false);
             units.Select(Array.Empty<long>());
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             foreach (var tool in new[] { "item.stone_axe", "item.stone_pickaxe" })
                 if (_session.Inventory.Count(tool) == 0) _session.Inventory.Add(tool, 1);
 
@@ -150,7 +150,7 @@ public partial class Main
             Click(BodyScreen(chest));
             bool farStays = await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == chest.Id, 15); // 0.42: walks there and opens it
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             await Stand(ox + 9, oz + 2, 24f);
             double cx = p.WorldX, cz = p.WorldZ;
             Click(BodyScreen(chest), MouseButton.Right);
@@ -163,7 +163,7 @@ public partial class Main
             await Frames(4);
             bool opens = _hud.Storage.IsOpen && _hud.Storage.BuildingId == chest.Id;
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             GD.Print($"[auto] clicks: chest: hover '{farHint}', left from afar walks there and opens it {farStays}, right walks there without a window {walks}, left then opens it {opens} ok={farStays && walks && opens && farHint.Contains("Linksklick: ")}");
 
             var site = _authority.Buildings.Add(new Building { Def = chestDef.Id, X = (int)ox + 4, Z = (int)oz + 3, Team = team, Construction = 0f });

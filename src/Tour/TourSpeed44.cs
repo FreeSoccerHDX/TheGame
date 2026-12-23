@@ -107,7 +107,7 @@ public partial class Main
             // A click on "1×". 0.44 fix (T4): windows cover the bar (HudOrder.BelowWindows); an earlier step may have left the
             // town centre window with the inventory beside it open over the bar, so close them like a player would.
             VillageWindow.Find(_hud)?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             await Frames(2);
             var one = bar.FindChild("Speed1", true, false) as Button;
             if (one != null) Click(one.GetGlobalRect().GetCenter());

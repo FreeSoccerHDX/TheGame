@@ -141,7 +141,7 @@ public partial class Main
                 && jobsText.Contains("Bauen Sehr hoch") && capText.Contains(cap0.ToString());
             GD.Print($"[auto] jobs: window '{jobsText}' | '{capText}', not on Dorf and no header button {hiddenFirst}, shown on the tab Arbeit {popupOpen} with {options} choices, Niedrig {lowSet}, {clicks} clicks ok={prioOk}");
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // 4) A storehouse site: the idle workers build it by themselves (the hero does not help).
             for (int i = 0; i < 2; i++) ids.Add(_authority.SpawnWorker(team, tf.CenterX - 1 + i * 2, tf.Z0 + tf.D + 3.0));
@@ -196,7 +196,7 @@ public partial class Main
             if (ids.Count > 0) _authority.OrderUnits(NetConst.HostNetId, new UnitOrderCommand(ids, UnitOrder.Idle, 0, 0));
             _hud.Build.Close();
             VillageWindow.Find(_hud)?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
         }
     }
 

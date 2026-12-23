@@ -108,7 +108,7 @@ public partial class Main
                     await Shot(dir, $"panels_{l.Name}_building");
                     _hud.Storage.Close();
                 }
-                _hud.Inventory.Close();
+                CloseWindows49();
                 await Wait(0.4);
                 var wide = menu.PanelRect;
                 var up = units.Panel.SelectionPanel.GetGlobalRect();

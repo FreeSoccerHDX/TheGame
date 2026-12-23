@@ -110,7 +110,6 @@ public partial class Main
         }
         var camps = c.Session?.Factions?.Camps;
         if (camps == null) return;
-        var font = ThemeDB.FallbackFont;
         foreach (var camp in camps)
         {
             var p = c.ToScreen(camp.X, camp.Z);
@@ -124,8 +123,7 @@ public partial class Main
                 c.Canvas.DrawLine(p + new Vector2(-k, k), p + new Vector2(k, -k), grey, 2f);
             }
             else c.Canvas.DrawColoredPolygon(new[] { p + new Vector2(-k, k * 0.7f), p + new Vector2(0, -k), p + new Vector2(k, k * 0.7f) }, new Color(0.85f, 0.25f, 0.2f));
-            if (!c.Compact && font != null)
-                c.Canvas.DrawString(font, p + new Vector2(k + 5f, 5f), camp.Destroyed ? "zerstörtes Lager" : "Banditenlager", HorizontalAlignment.Left, -1, 12, camp.Destroyed ? new Color(0.7f, 0.68f, 0.65f) : new Color(1f, 0.55f, 0.45f));
+            c.Label(camp.Destroyed ? "zerstörtes Lager" : "Banditenlager", p, k + 2f, camp.Destroyed ? new Color(0.7f, 0.68f, 0.65f) : new Color(1f, 0.55f, 0.45f), camp.Destroyed ? 0 : 2);
         }
     }
 
@@ -133,7 +131,6 @@ public partial class Main
     {
         var sites = c.World?.Generator?.Factions;
         if (sites == null) return;
-        var font = ThemeDB.FallbackFont;
         foreach (var s in sites.Sites)
         {
             var st = c.Session?.Factions?.Get(s.Id);
@@ -151,8 +148,7 @@ public partial class Main
             float k = Mathf.Min(r, 9f) * 0.7f;
             c.Canvas.DrawColoredPolygon(new[] { p + new Vector2(-k, 0.2f * k), p + new Vector2(0, -k), p + new Vector2(k, 0.2f * k) }, new Color(0.15f, 0.1f, 0.06f));
             c.Canvas.DrawRect(new Rect2(p + new Vector2(-k * 0.6f, 0.2f * k), new Vector2(k * 1.2f, k * 0.7f)), new Color(0.95f, 0.9f, 0.8f));
-            if (!c.Compact && font != null)
-                c.Canvas.DrawString(font, p + new Vector2(r + 5f, 5f), $"{s.Name} ({FactionRules.StanceText(stance)})", HorizontalAlignment.Left, -1, 13, ring);
+            c.Label($"{s.Name} ({FactionRules.StanceText(stance)})", p, r + 3f, ring, 4);
         }
     }
 }

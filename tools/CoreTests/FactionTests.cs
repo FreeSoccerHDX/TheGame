@@ -325,6 +325,18 @@ public static class FactionTests
         Assert.Equal(stock - 1, s.Stock[0], "stock used");
         Assert.Near(r1 + o.Relation, FactionRules.Relation(s, Team), 1e-6, "trade raises the relation");
         Assert.True(w.Sink.Of<VillageEvent>().Any(), "stockpile synced");
+        // 0.49: several at once, at most what offer and stockpile allow.
+        w.Village.Add(Team, o.Give, o.GiveCount * 2);
+        s.Stock[0] = 6; // the offer itself is not the limit here
+        int stock2 = s.Stock[0], give2 = w.Village.Count(Team, o.Give), trades2 = s.Trades;
+        w.A.Handle(Me, new FactionCommand(w.Site.Id, FactionAction.Trade, 0, 2));
+        Assert.Equal(trades2 + 2, s.Trades, "two trades with one command");
+        Assert.Equal(give2 - 2 * o.GiveCount, w.Village.Count(Team, o.Give), "paid twice");
+        w.Village.Take(Team, o.Give, w.Village.Count(Team, o.Give));
+        w.Village.Add(Team, o.Give, o.GiveCount * 2 - 1);
+        w.A.Handle(Me, new FactionCommand(w.Site.Id, FactionAction.Trade, 0, 99));
+        Assert.Equal(stock2 - 3, s.Stock[0], "stops where the stockpile ends");
+        w.Village.Add(Team, o.Give, 100 + o.GiveCount * s.Stock[0]);
         // Sold out.
         while (s.Stock[0] > 0) w.A.Handle(Me, new FactionCommand(w.Site.Id, FactionAction.Trade, 0));
         int t = s.Trades;

@@ -28,7 +28,17 @@ public partial class FactionHud : Control
     VBoxContainer _rows;
     int _at = -1, _open = -1;
     double _refresh;
-    readonly List<(Button Button, Label Stock, Label Have)> _offerRows = new();
+    readonly List<OfferRow> _offerRows = new();
+
+    sealed class OfferRow
+    {
+        public Label Give, Get, Info;
+        public AmountSelector Count;
+        public Button Button;
+    }
+
+    /// <summary>0.49: the amount selector of an offer (tests).</summary>
+    public AmountSelector CountOf(int offer) => _offerRows[offer].Count;
 
     /// <summary>Settlement whose window is open (-1 = none) (tests).</summary>
     public int OpenFaction => _window.Visible ? _open : -1;
@@ -89,7 +99,7 @@ public partial class FactionHud : Control
         var margin = CraftingStyle.Quiet(UiTheme.Margin(20, 14, 18, 18));
         _window.AddChild(margin);
         var col = CraftingStyle.Quiet(UiTheme.VBox(8));
-        col.CustomMinimumSize = new Vector2(600, 0);
+        col.CustomMinimumSize = new Vector2(690, 0);
         margin.AddChild(col);
         var header = CraftingStyle.Quiet(UiTheme.HBox(10));
         col.AddChild(header);
@@ -128,7 +138,8 @@ public partial class FactionHud : Control
         warRow.AddChild(_siege);
         _war = CraftingStyle.SmallButton(ConquestRules.TextWarButton, 140, 30, 14);
         _war.Name = "DeclareWar";
-        _war.Pressed += DeclareWar;
+        ConfirmPanel.Danger(_war);
+        _war.Pressed += AskWar; // 0.49
         warRow.AddChild(_war);
         _annex = CraftingStyle.SmallButton(TownRules.TextAnnexButton, 140, 30, 14);
         _annex.Name = "Annex";
@@ -182,11 +193,20 @@ public partial class FactionHud : Control
         AudioManager.Play(Sfx.InventoryClose);
     }
 
-    /// <summary>The "Tauschen" button of an offer (tests press it through here).</summary>
+    /// <summary>0.49: the button asks first and names what follows.</summary>
+    void AskWar()
+    {
+        if (_world?.Generator?.Factions?.Get(_open) is not { } site) return;
+        ConfirmPanel.Ask(this, $"{site.Name} den Krieg erklären?",
+            "Die Siedlung wird feindlich: Sie tauscht nicht mehr mit euch, nimmt nur noch Tribut und kann euer Dorf überfallen.\nDafür können eure Rammböcke und Katapulte sie belagern. Nur mit Tribut verbessert sich die Beziehung wieder.",
+            ConquestRules.TextWarButton, DeclareWar);
+    }
+
+    /// <summary>The "Tauschen" button of an offer with the chosen amount (tests press it through here).</summary>
     public void Trade(int offer)
     {
         if (_open < 0) return;
-        _session?.Actions?.Send(new FactionCommand(_open, FactionAction.Trade, offer));
+        _session?.Actions?.Send(new FactionCommand(_open, FactionAction.Trade, offer, offer >= 0 && offer < _offerRows.Count ? _offerRows[offer].Count.Value : 1));
         CommandsSent++;
     }
 
@@ -240,33 +260,37 @@ public partial class FactionHud : Control
             var r = CraftingStyle.Quiet(UiTheme.HBox(8));
             panel.AddChild(UiTheme.Margin(8, 4, 8, 4));
             panel.GetChild<MarginContainer>(0).AddChild(r);
-            r.AddChild(CraftingStyle.Icon(o.Give, 30));
-            var give = CraftingStyle.Text(FactionRules.Amount(o.Give, o.GiveCount), 15, UiTheme.Text);
-            give.CustomMinimumSize = new Vector2(120, 0);
-            give.VerticalAlignment = VerticalAlignment.Center;
-            r.AddChild(give);
+            // 0.49: what is swapped (for the chosen amount) and below it what limits it; then the amount and the button
+            var texts = CraftingStyle.Quiet(UiTheme.VBox(1));
+            texts.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            r.AddChild(texts);
+            var swap = CraftingStyle.Quiet(UiTheme.HBox(8));
+            texts.AddChild(swap);
+            Label Part(string item, string name)
+            {
+                swap.AddChild(CraftingStyle.Icon(item, 28));
+                var l = CraftingStyle.Text("", 15, UiTheme.Text);
+                l.Name = name;
+                l.VerticalAlignment = VerticalAlignment.Center;
+                swap.AddChild(l);
+                return l;
+            }
+            var give = Part(o.Give, "Give");
             var arrow = CraftingStyle.Text("→", 18, UiTheme.TextDim);
             arrow.VerticalAlignment = VerticalAlignment.Center;
-            r.AddChild(arrow);
-            r.AddChild(CraftingStyle.Icon(o.Get, 30));
-            var get = CraftingStyle.Text(FactionRules.Amount(o.Get, o.GetCount), 15, UiTheme.Text);
-            get.Name = "Get";
-            get.CustomMinimumSize = new Vector2(130, 0);
-            get.VerticalAlignment = VerticalAlignment.Center;
-            r.AddChild(get);
-            var have = CraftingStyle.Text("", 12, UiTheme.TextDim);
-            have.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            have.VerticalAlignment = VerticalAlignment.Center;
-            r.AddChild(have);
-            var stock = CraftingStyle.Text("", 12, UiTheme.TextDim);
-            stock.VerticalAlignment = VerticalAlignment.Center;
-            stock.CustomMinimumSize = new Vector2(60, 0);
-            r.AddChild(stock);
-            var b = CraftingStyle.SmallButton(o.Hostile ? "Tribut" : "Tauschen", 96, 30, 14);
+            swap.AddChild(arrow);
+            var get = Part(o.Get, "Get");
+            var info = CraftingStyle.Text("", 12, UiTheme.TextDim);
+            texts.AddChild(info);
+            var count = new AmountSelector(compact: true) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            count.Changed += _ => Refresh();
+            r.AddChild(count);
+            var b = CraftingStyle.SmallButton(o.Hostile ? "Tribut zahlen" : "Tauschen", 110, 30, 14);
             b.Name = $"Offer{i}";
+            b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             b.Pressed += () => Trade(index);
             r.AddChild(b);
-            _offerRows.Add((b, stock, have));
+            _offerRows.Add(new OfferRow { Give = give, Get = get, Info = info, Count = count, Button = b });
         }
     }
 
@@ -306,17 +330,22 @@ public partial class FactionHud : Control
         for (int i = 0; i < _offerRows.Count && i < a.Offers.Count; i++)
         {
             var o = a.Offers[i];
-            var (button, stockLabel, haveLabel) = _offerRows[i];
+            var row = _offerRows[i];
+            var button = row.Button;
             int stock = s.Stock != null && i < s.Stock.Count ? s.Stock[i] : 0;
             int have = _session.Village?.Count(team, o.Give) ?? 0;
             int get = FactionRules.GetCount(o, stance);
-            if (button.GetParent().GetNodeOrNull<Label>("Get") is { } gl) gl.Text = FactionRules.Amount(o.Get, get) + (get > o.GetCount ? " ★" : "");
-            stockLabel.Text = $"noch {stock}×";
-            haveLabel.Text = $"im Lager: {have}";
-            haveLabel.AddThemeColorOverride("font_color", have >= o.GiveCount ? UiTheme.TextDim : CraftingStyle.Missing);
             string why = FactionRules.TradeRefusal(s, i, team) ?? (have < o.GiveCount ? $"Zu wenig im Lager ({have}/{o.GiveCount})" : null);
+            row.Count.SetMax(why != null ? 0 : Math.Min(stock, have / Math.Max(1, o.GiveCount)));
+            row.Count.SetEnabled(why == null && _session.Actions != null);
+            int n = row.Count.Value;
+            row.Give.Text = FactionRules.Amount(o.Give, o.GiveCount * n);
+            row.Get.Text = FactionRules.Amount(o.Get, get * n) + (get > o.GetCount ? " ★" : "");
+            row.Info.Text = $"{have} im Lager · {(stock == 1 ? "noch 1 Tausch" : $"noch {stock} Tausche")} möglich";
+            row.Info.AddThemeColorOverride("font_color", have >= o.GiveCount ? UiTheme.TextDim : CraftingStyle.Missing);
             button.Disabled = why != null || _session.Actions == null;
-            button.TooltipText = why ?? $"{FactionRules.Amount(o.Give, o.GiveCount)} gegen {FactionRules.Amount(o.Get, get)}; Beziehung +{o.Relation:0}";
+            button.TooltipText = why ?? $"{row.Give.Text} gegen {FactionRules.Amount(o.Get, get * n)}\nBeziehung +{o.Relation * n:0}"
+                + (get > o.GetCount ? "\n★ Freunde bekommen mehr" : "");
         }
     }
 

@@ -202,7 +202,7 @@ public partial class Main
                 win720.Size = size0;
                 await Wait(0.3);
                 st.Close();
-                _hud.Inventory.Close();
+                CloseWindows49();
             }
 
             // ---- chest: opened like a click on it, real clicks both ways
@@ -268,7 +268,7 @@ public partial class Main
             await Wait(0.5);
             bool autoClosed = !storage.IsOpen;
             GD.Print($"[auto] stations: storage closes when walking away ok={autoClosed}");
-            _hud.Inventory.Close();
+            CloseWindows49();
             _world.TeleportPlayer(fx, fz + 1);
 
             // ---- night: the campfire lights its surroundings
@@ -303,7 +303,7 @@ public partial class Main
             _hud.Storage.Close();
             _hud.Crafting.Close();
             StationWindow.Find(_hud)?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             preview?.QueueFree();
             _world.Rig.ZoomTo(16f, 50f);
         }
@@ -455,7 +455,7 @@ public partial class Main
             else _session.Actions.Send(new StationTakeCommand(benchId, slot, -1, expectTake));
             bool took = await WaitFor(() => !InGame || inv.Count("item.planks") >= planks0 + expectTake, 5);
             st?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             if (!InGame) return;
             int left = StationCraftRules.OutputCount(State(), "item.planks");
             bool ok = windowOk && moved && output && took && inv.Count("item.planks") == planks0 + expectTake && left == outNow - expectTake && left > 0;
@@ -595,7 +595,7 @@ public partial class Main
             took = took && Stored() == stored0 + n - m;
         }
         _hud.Storage.Close();
-        _hud.Inventory.Close();
+        CloseWindows49();
         bool ok = put && took && Stored() >= 1;
         GD.Print($"[mp] storage: put {n} {item} take {m} ok={ok} (chest #{chestId}, stored {stored0}->{Stored()}, inventory {invBefore}->{inv.Count(item)})");
     }

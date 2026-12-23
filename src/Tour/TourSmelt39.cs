@@ -58,18 +58,18 @@ public partial class Main
             async Task<Building> Build(string id, double dx, double dz)
             {
                 var d = BuildingDatabase.Get(id);
-                if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+                CloseWindows49();
                 var o = OpenGround(d, p.WorldX + dx, p.WorldZ + dz, 7, 240, noUnits: true) ?? OpenGround(d, p.WorldX + dx, p.WorldZ + dz, 5, 260);
                 return o is { } at ? await Place38(id, (int)Math.Floor(at.X) - 2, (int)Math.Floor(at.Z) - 2, placed) : null;
             }
             var smelter = await Build(SmeltRules.Smelter, -24, 18);
             if (smelter != null) await LookAtFront38(smelter, 18f, 28f);
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             await Wait(0.8); // the placement overlay fades
             if (smelter != null) await Shot(dir, "smelt39_smelter");
             var kiln = await Build(SmeltRules.Kiln, 4, 16);
             if (kiln != null) await LookAtFront38(kiln, 10f, 24f);
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             await Wait(0.8); // the placement overlay fades
             if (kiln != null) await Shot(dir, "smelt39_kiln");
             bool both = smelter != null && kiln != null;
@@ -120,7 +120,7 @@ public partial class Main
             UiScale.Refresh();
             await Wait(0.4);
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             GD.Print($"[auto] smelt39: click opens the window {click.Opened} '{click.Title}', fuel order, switch and reserve by clicks:{layouts} ok={uiOk}");
 
             // 3) The smelter at work with a carrier: sticks first as the player wants, bars into the store.
@@ -195,7 +195,7 @@ public partial class Main
             bool kilnUi = FuelSection.Last is { FuelsShown: false, Visible: true } sk && sk.BuildingId == kid;
             await Shot(dir, "smelt39_kiln_window");
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             GD.Print($"[auto] smelt39: kiln: burning {burning}, {coal} charcoal, wood {wood} never below {lowest} (reserve {floor}); reserve {SmeltRules.ReserveOf(K())}: stops with '{reason}', window with the reserve only {kilnUi} ok={burning && made && stopped && lowest >= floor && kilnUi}");
 
             // 5) Save and load.

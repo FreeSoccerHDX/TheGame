@@ -86,7 +86,7 @@ public partial class Main
             // 0.38: the inventory now stands at its fixed place at the right edge (InventoryAnchor) and covers the
             // right column down to the feed (the feed then shows no rows by design); a window left open by an earlier step
             // is closed before the column check.
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             await Frames(2);
             // HUD column: the idle button and the events start below the minimap.
             float column = HudColumn.ColumnTop;
@@ -154,7 +154,7 @@ public partial class Main
             GD.Print($"[auto] minimap: turned with the camera {turned} (turn {mm.Turn:0.00}), N button back to north {s.MinimapNorthUp} ok={turned && s.MinimapNorthUp && mm.Turn == 0f}");
 
             // Zoom: the + button (a real click) and saved.
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory); // 0.33: a window left open by an earlier step covers the buttons
+            CloseWindows49(); // 0.33: a window left open by an earlier step covers the buttons
             await Frames(2);
             float before = mm.MetresPerPixel;
             Click(mm.ZoomInRect.GetCenter());
@@ -344,6 +344,7 @@ public partial class Main
             window.Close();
             // Delete an own one from the list.
             Click(list.ButtonRect(fern?.Id ?? 0, "Löschen").GetCenter());
+            await Confirm49(); // 0.49: it asks first
             await Frames(4);
             bool deleted = W("Liste Fern") == null && !list.ShownText.Contains("Liste Fern");
             list.Close();

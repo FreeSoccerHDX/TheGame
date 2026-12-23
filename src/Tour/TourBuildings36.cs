@@ -191,7 +191,7 @@ public partial class Main
             p.WalkToAndOpen(_session.Buildings.Get(chest.Id));
             bool opened = await WaitFor(() => _hud.Storage.IsOpen, 6);
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             await Frames(2);
             bool shiftRepair = p.StartRepair(_session.Buildings.Get(chest.Id)) && await WaitFor(() => p.IsBuilding && p.BuildSiteId == chest.Id, 8);
             bool notOpened = !_hud.Storage.IsOpen;

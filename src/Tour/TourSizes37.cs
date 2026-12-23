@@ -29,7 +29,7 @@ public partial class Main
         }
         if (_hud.Storage.IsOpen) _hud.Storage.Close();
         if (_hud.Build.IsOpen) _hud.Build.Close();
-        if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+        CloseWindows49();
         var placed = new List<long>();
         double hx = p.WorldX, hz = p.WorldZ;
         float yaw0 = _world.Rig.TargetYaw, pitch0 = _world.Rig.TargetPitch;

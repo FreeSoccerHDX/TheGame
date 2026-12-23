@@ -106,7 +106,7 @@ public partial class Main
                           && took && half && afterHalf > 0 && after.Contains($"{FoodRules.Bread}={afterHalf} / ");
             GD.Print($"[auto] buildingwindows: mill window {millOpen}, slot grid hidden {gridHidden}, entries '{string.Join(" ", lines)}', click took a stack {took} ({afterClick} left), right click half {half} ({afterHalf} left), now '{after}' ok={millOk}");
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             inv.Remove(FoodRules.Bread, inv.Count(FoodRules.Bread) - bread0);
 
             // 2) The sawmill: batch bar like a recipe; carriers fetch the wood from the stockpile (shown in the window).
@@ -161,7 +161,7 @@ public partial class Main
             }
             GD.Print($"[auto] buildingwindows: sawmill window {sawOpen}, carriers shown {carrierSeen} ('{carrierStatus}' / '{carrierWorkers}'), batch bar up to {barMax:0.00}, planks {planks}, entries '{string.Join(" ", wp.FlowLines())}', status '{wp.StatusText}' ok={sawOk}");
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
 
             // 3) The watchtower window: crew, "Hinauswerfen", hit points and repair, upgrade.
@@ -213,7 +213,7 @@ public partial class Main
             bool more = await WaitFor(() => _session.Buildings.Get(tower.Id)?.Crew == null, 3);
             GD.Print($"[auto] buildingwindows: tower crew limit less {less} more {more} ok={less && more}");
             _hud.Storage.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // 4) Stockpile categories (town centre window).
             _authority.VillageDeposit(team, FoodRules.Bread, 5);
@@ -239,7 +239,7 @@ public partial class Main
             bool barSum = _hud.Resources.Text.Contains("Nahrung");
             GD.Print($"[auto] buildingwindows: stock categories '{cats}', wood and planks under Baustoffe {woodBau}, Nahrung folded {foodFolded} unfolds {foodOpen}, top bar keeps the Nahrung sum {barSum} ok={cats.StartsWith(StockCategories.Food) && cats.Contains(StockCategories.Building) && woodBau && foodFolded && foodOpen && barSum}");
             vw?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // 5) Build menu: the tabs stay inside the panel (wrap); a card's tooltip wraps at ~360 px.
             menu.Open();
@@ -305,7 +305,7 @@ public partial class Main
         finally
         {
             if (_hud.Storage.IsOpen) _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             _session.Actions.Send(new DebugTroopsCommand("clear"));
             _authority.SetJobPriorities(team, prios0);
             foreach (long id in spawned)

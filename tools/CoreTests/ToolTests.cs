@@ -349,6 +349,16 @@ public static class ToolTests
         Assert.Equal(Pick, w.Inv.Gear(GearRules.Pickaxe).Item, "the hero keeps his (used) pickaxe (pickaxe slot)");
         Assert.Equal(4, w.A.Village.Count(1, "item.wood"), "wood stored as before");
         Assert.True(w.Sink.Events.OfType<VillageEvent>().Any(e => e.Items != null && e.Items.ContainsKey(Axe)), "stockpile change sent");
+        // 0.49: with KeepOwn one stack of provisions and one weapon of a kind stay with the hero.
+        const string bread = "item.apple";
+        int stack = ItemDatabase.StackSizeOf(bread);
+        w.Inv.Add(bread, stack + 5);
+        int stored = VillageRules.CountIn(w.A.Village.Of(1), VillageRules.Food);
+        w.A.Handle(Me, new VillageDepositCommand(tc.Id, KeepOwn: true));
+        Assert.Equal(stack, w.Inv.Count(bread), "one stack of apples stays");
+        Assert.True(VillageRules.CountIn(w.A.Village.Of(1), VillageRules.Food) > stored, "the rest is stored");
+        w.A.Handle(Me, new VillageDepositCommand(tc.Id));
+        Assert.Equal(0, w.Inv.Count(bread), "without the setting everything goes");
         // A deposit of exactly one tool item stores it (unused only); 0.34: gear slots are never stored.
         w.Inv.Add(FlintAxe, 1);
         w.A.Handle(Me, new VillageDepositCommand(tc.Id, FlintAxe));

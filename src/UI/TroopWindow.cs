@@ -28,8 +28,9 @@ public partial class TroopWindow : Control
     readonly ProgressBar _bar;
     readonly Button _cancel, _rallyButton, _research;
     readonly Dictionary<string, Button> _train = new();
+    readonly Dictionary<string, AmountSelector> _counts = new(); // 0.49
     readonly Dictionary<string, Label> _locks = new(); // 0.33: "Benötigt: Forschung …" per card
-    readonly Dictionary<string, GridContainer> _costs = new(); // 0.36: cost table per card (missing in red, "Bogen 0/1")
+    readonly Dictionary<string, HFlowContainer> _costs = new(); // 0.49: costs per card in one line with symbols (missing in red)
 
     WorldSession _session;
     long _building;
@@ -91,7 +92,7 @@ public partial class TroopWindow : Control
         var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
         _panel.AddChild(margin);
         var col = CraftingStyle.Quiet(UiTheme.VBox(8));
-        col.CustomMinimumSize = new Vector2(560, 0);
+        col.CustomMinimumSize = new Vector2(640, 0);
         margin.AddChild(col);
 
         var header = CraftingStyle.Quiet(UiTheme.HBox(12));
@@ -275,16 +276,19 @@ public partial class TroopWindow : Control
                 lockLabel.Text = locked ?? "";
             }
             var costRows = TableRules.CostRows(k.Cost, purse.Have); // 0.36: what the village has / needs
-            if (_costs.TryGetValue(k.Id, out var grid) && IsInstanceValid(grid)) UiTables.Fill(grid, costRows);
+            _counts.TryGetValue(k.Id, out var count);
+            if (count != null)
+            {
+                count.SetMax(problem != null ? 0 : MilitaryRules.TrainMax(k, queued, workers, allQueued, cap, purse));
+                count.SetEnabled(problem == null);
+            }
+            int n = count?.Value ?? 1;
+            if (_costs.TryGetValue(k.Id, out var line) && IsInstanceValid(line)) CostLine(line, k.Cost, n, purse);
+            btn.Text = n > 1 ? $"{n} ausbilden" : "Ausbilden";
             btn.Disabled = problem != null;
             string table = UiTables.Rich(costRows);
             btn.TooltipText = problem == null ? $"{k.Name} ausbilden ({k.TrainSeconds:0} s):\n{table}\nBezahlt wird {PayRules.TextSources}."
                 : TableRules.AllThere(costRows) ? problem : $"{problem}\n{table}";
-            if (_train.TryGetValue(k.Id + "#5", out var five) && IsInstanceValid(five))
-            {
-                five.Disabled = problem != null;
-                five.TooltipText = problem ?? "Bis zu fünf auf einmal einreihen (so viele Lager und Wohnraum erlauben)";
-            }
         }
 
         if (queued == 0)
@@ -315,6 +319,7 @@ public partial class TroopWindow : Control
         _train.Clear();
         _locks.Clear();
         _costs.Clear();
+        _counts.Clear();
         foreach (var k in kinds)
         {
             var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, Name = k.Id };
@@ -331,9 +336,9 @@ public partial class TroopWindow : Control
             text.AddChild(desc);
             text.AddChild(CraftingStyle.Text(MilitaryRules.StatsText(k), 13, UiTheme.Text));
             if (k.Id == MilitaryRules.Archer) text.AddChild(CraftingStyle.Text(CraftSources.TextArchersNoArrows, 12, UiTheme.TextDim)); // 0.40
-            text.AddChild(CraftingStyle.Text($"Dauer {k.TrainSeconds:0} s · Unterhalt {k.Upkeep} Nahrung/min · Kosten:", 13, UiTheme.AccentHover));
-            var costs = UiTables.CostRows(k.Cost, null, 13);
-            costs.Name = "Costs";
+            text.AddChild(CraftingStyle.Text($"Dauer {k.TrainSeconds:0} s · Unterhalt {k.Upkeep} Nahrung/min · Kosten", 13, UiTheme.AccentHover));
+            var costs = new HFlowContainer { Name = "Costs", MouseFilter = MouseFilterEnum.Ignore };
+            costs.AddThemeConstantOverride("h_separation", 12);
             text.AddChild(costs);
             _costs[k.Id] = costs;
             if (string.Join(" und ", k.Cost.Where(c => GearRules.IsVillageWeapon(c.Item)).Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}")) is { Length: > 0 } weapons) // 0.34: troops need a weapon from the stockpile
@@ -348,24 +353,44 @@ public partial class TroopWindow : Control
             lockText.Visible = false;
             text.AddChild(lockText);
             _locks[k.Id] = lockText;
-            var buttons = CraftingStyle.Quiet(UiTheme.VBox(4));
+            var buttons = CraftingStyle.Quiet(UiTheme.VBox(6));
             buttons.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(buttons);
+            var count = new AmountSelector(compact: true);
+            count.Changed += _ => Refresh();
+            buttons.AddChild(count);
+            _counts[k.Id] = count;
             var one = CraftingStyle.SmallButton("Ausbilden", 110, 30, 14);
             one.Name = "Train";
             one.FocusMode = FocusModeEnum.None;
             one.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover with { A = 0.6f }, 1, 12, 3));
             one.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1, 12, 3));
             string id = k.Id;
-            one.Pressed += () => Send(new TrainTroopsCommand(_building, id, 1));
+            one.Pressed += () => Send(new TrainTroopsCommand(_building, id, count.Value));
             buttons.AddChild(one);
-            var five = CraftingStyle.SmallButton("×5", 110, 26, 13);
-            five.Name = "Train5";
-            five.FocusMode = FocusModeEnum.None;
-            five.Pressed += () => Send(new TrainTroopsCommand(_building, id, 5));
-            buttons.AddChild(five);
             _train[k.Id] = one;
-            _train[k.Id + "#5"] = five;
+        }
+    }
+
+    /// <summary>0.49: symbol and "have / need" of every material side by side, for the chosen number.</summary>
+    static void CostLine(HFlowContainer line, IEnumerable<BuildCost> cost, int n, PaySource purse)
+    {
+        var list = cost.ToList();
+        if (line.GetChildCount() != list.Count)
+            foreach (var c in list)
+            {
+                var part = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass, TooltipText = ItemDatabase.NameOf(c.Item) };
+                part.AddThemeConstantOverride("separation", 4);
+                part.AddChild(CraftingStyle.Icon(c.Item, 22));
+                part.AddChild(CraftingStyle.Text("", 13, UiTheme.Text));
+                line.AddChild(part);
+            }
+        for (int i = 0; i < list.Count; i++)
+        {
+            int have = purse.Have(list[i].Item), need = list[i].Amount * n;
+            var label = line.GetChild(i).GetChild<Label>(1);
+            label.Text = $"{ItemDatabase.NameOf(list[i].Item)} {have}/{need}";
+            label.AddThemeColorOverride("font_color", have >= need ? UiTheme.Text : CraftingStyle.Missing);
         }
     }
 
@@ -389,6 +414,8 @@ public partial class TroopWindow : Control
     public Rect2 TrainRect(string kind) => IsOpen && _train.TryGetValue(kind, out var b) && IsInstanceValid(b) && b.IsVisibleInTree() ? b.GetGlobalRect() : new Rect2();
     public Rect2 ResearchRect => IsOpen && _research.IsVisibleInTree() ? _research.GetGlobalRect() : new Rect2();
     public Rect2 RallyRect => IsOpen ? _rallyButton.GetGlobalRect() : new Rect2();
+    /// <summary>0.49: the amount selector of a troop kind (tests).</summary>
+    public AmountSelector CountOf(string kind) => _counts.TryGetValue(kind, out var c) && IsInstanceValid(c) ? c : null;
     public string QueueText => _queueText.Text;
     public string PopulationText => _population.Text;
     /// <summary>0.33 (tests): the card's "Benötigt: Forschung …" line ("" when the kind is unlocked) and the train button state.</summary>

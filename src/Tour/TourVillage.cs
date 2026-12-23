@@ -134,7 +134,7 @@ public partial class Main
                 && store.Count(team, Food) == food0 - trainCost;
             GD.Print($"[auto] village: train queued {queued}, finished {trained}, SpawnWorker -> {spawned}, Nahrung {food0} -> {store.Count(team, Food)} (cost {trainCost}) ok={queued && trained}");
             window?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // 4) A storehouse as construction site, paid from the stockpile.
             var menu = _hud.Build;
@@ -205,7 +205,7 @@ public partial class Main
             _session.Actions.EventReceived -= OnEvent;
             _hud.Build.Close();
             VillageWindow.Find(_hud)?.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
             p.AimOverride = null;
         }
     }
@@ -292,7 +292,7 @@ public partial class Main
             if (!InGame) return;
             GD.Print($"[mp] village deposit: {kinds} kinds, pressed {pressed}, ok={deposited && kinds > 0} -> {VillageText(store)}");
             window.Close();
-            _hud.Inventory.Close();
+            CloseWindows49();
 
             // Storehouse site, paid from the stockpile.
             var menu = _hud.Build;

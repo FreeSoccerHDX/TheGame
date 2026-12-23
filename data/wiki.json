@@ -44,7 +44,7 @@
       "title": "Dorflager",
       "category": "grundlagen",
       "aliases": ["Lagerplatz"],
-      "text": "Das gemeinsame Lager deines Dorfes, oben in der Rohstoffleiste. Gebäude, Ausbildung und Forschung bezahlst du daraus.\n\nDas Dorfzentrum fasst 200 je Rohstoff, jedes Lager mehr. Ist ein Rohstoff voll, hören die Arbeiter auf, ihn zu sammeln. Ware kommt nur durch Träger hinein.",
+      "text": "Das gemeinsame Lager deines Dorfes, oben in der Rohstoffleiste. Gebäude, Ausbildung und Forschung bezahlst du daraus.\n\nDas Dorfzentrum fasst 200 je Rohstoff, jedes Lager mehr. Ist ein Rohstoff voll, hören die Arbeiter auf, ihn zu sammeln. Ware kommt nur durch Träger hinein.\n\n**Ein- und auslagern:** Im Reiter „Lager“ legt „Alles einlagern“ deine Rohstoffe ab. Mit „Proviant und Ausrüstung behalten“ bleiben Essen, Waffen und Werkzeug bei dir. Umschalt+Klick auf einen Rohstoff nimmt einen Stapel heraus. Kisten haben eigene Knöpfe: alles nehmen, Gleiches oder alles einlagern, sortieren.",
       "see": ["wiki.carriers", "building.storehouse"],
     },
     {

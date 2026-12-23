@@ -536,7 +536,7 @@ public partial class OptionsMenu : Control
         var label = UiTheme.Label(a.Label, 17, UiTheme.Text);
         label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         label.VerticalAlignment = VerticalAlignment.Center;
-        label.ClipText = true;
+        CraftingStyle.Ellipsis(label);
         h.AddChild(label);
 
         var entry = new BindingRow { Action = a.Name, Slots = new Button[InputSetup.SlotsPerAction], Row = row };

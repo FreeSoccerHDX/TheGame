@@ -50,7 +50,7 @@ public partial class Main
         try
         {
             if (_hud.Storage.IsOpen) _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+            CloseWindows49();
             _authority.ClearEnemies();
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
             if (!had) tech.Researched.Add(CartRules.Tech);

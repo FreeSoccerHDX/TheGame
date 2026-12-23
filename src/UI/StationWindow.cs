@@ -108,7 +108,7 @@ public partial class StationWindow : Control
         header.AddChild(_title);
         _status = CraftingStyle.Text("", 14, UiTheme.TextDim);
         _status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _status.ClipText = true;
+        CraftingStyle.Ellipsis(_status);
         header.AddChild(_status);
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
@@ -148,10 +148,10 @@ public partial class StationWindow : Control
         dtext.Alignment = BoxContainer.AlignmentMode.Center;
         head.AddChild(dtext);
         _detailName = CraftingStyle.Text("", 18, UiTheme.Text, bold: true);
-        _detailName.ClipText = true;
+        CraftingStyle.Ellipsis(_detailName);
         dtext.AddChild(_detailName);
         _detailInfo = CraftingStyle.Text("", 13, UiTheme.TextDim);
-        _detailInfo.ClipText = true;
+        CraftingStyle.Ellipsis(_detailInfo);
         dtext.AddChild(_detailInfo);
         dcol.AddChild(CraftingStyle.Text("Zutaten (im Inventar / benötigt)", 13, UiTheme.AccentHover));
         _ingredients = CraftingStyle.Quiet(UiTheme.VBox(4));

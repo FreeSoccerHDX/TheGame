@@ -102,7 +102,7 @@ public partial class Main
             bool tw = ts.Visible && ts.StatsText.Contains("Blitz") && ts.CrewText.StartsWith("Ohne Besatzung");
             await Shot(dir, "military46_tesla_window");
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             GD.Print($"[auto] military46: crew {manned}, window of the cannon {cw} ('{cannonText}'), of the Teslaturm {tw} ('{ts.StatsText}', '{ts.CrewText}') ok={manned && cw && tw}");
 
             // 2) Panzerbanditen.

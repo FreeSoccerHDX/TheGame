@@ -171,7 +171,7 @@ public partial class Main
         {
             window.Size = oldSize;
             _hud.Storage.Close();
-            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            CloseWindows49();
             foreach (var b in placed) _authority.Buildings.Remove(b.Id); // leave the ground as it was
         }
     }

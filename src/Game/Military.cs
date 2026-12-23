@@ -439,6 +439,16 @@ public static class MilitaryRules
         return from == null ? null : PayRules.Missing(def.Cost, from);
     }
 
+    /// <summary>0.49: how many of a kind can be queued at once: free places in the queue, free homes and the material (0 = none).</summary>
+    public static int TrainMax(TroopDef def, int queued, int population, int allQueued, int capacity, PaySource from)
+    {
+        if (TrainProblem(def, queued, population, allQueued, capacity, from) != null) return 0;
+        int n = Math.Min(MaxQueue - queued, capacity - population - allQueued);
+        if (from != null)
+            foreach (var c in def.Cost.Where(c => c.Amount > 0)) n = Math.Min(n, from.Have(c.Item) / c.Amount);
+        return Math.Max(0, n);
+    }
+
     // ---------------------------------------------------------------- texts
 
     /// <summary>0.34: the stance name ("Angreifen"); the old stance 2 of a save reads "Angreifen" (it holds, see <see cref="Holds"/>).</summary>
