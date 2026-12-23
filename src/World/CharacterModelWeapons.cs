@@ -1,4 +1,5 @@
 using Godot;
+using Gnomeworks.Game;
 
 namespace Gnomeworks.World;
 
@@ -84,6 +85,32 @@ public partial class CharacterModel
             Part(root, new BoxMesh { Size = new Vector3(0.015f, 0.08f, 0.015f) }, WoodDark, -0.12f + 0.06f * k, -1.0f, 0.02f);
         return root;
     }
+
+    /// <summary>0.49: the model of an item for the first-person hand, its stone or steel in the item's own metal (HeroGear "look").</summary>
+    public Node3D BuildHeldModel(ItemDef item)
+    {
+        var model = BuildHeldModel(item?.ToolClass);
+        if (model == null || HeadColor(item.Id) is not { } head) return model;
+        var bright = new StandardMaterial3D { AlbedoColor = head, Roughness = 0.35f, Metallic = 0.45f };
+        var dark = new StandardMaterial3D { AlbedoColor = head.Darkened(0.2f), Roughness = 0.4f, Metallic = 0.45f };
+        if (item.Id == GearRules.CrystalBlade)
+        {
+            bright.EmissionEnabled = true;
+            (bright.Emission, bright.EmissionEnergyMultiplier) = (head, 0.55f);
+        }
+        foreach (var n in model.FindChildren("*", "MeshInstance3D", true, false))
+            if (n is MeshInstance3D { Mesh: { } mesh } part && mesh.GetSurfaceCount() > 0 && mesh.SurfaceGetMaterial(0) is StandardMaterial3D m)
+                if (m.AlbedoColor == Stone || m.AlbedoColor == Steel || m.AlbedoColor == Flint) part.SetSurfaceOverrideMaterial(0, bright);
+                else if (m.AlbedoColor == StoneDark) part.SetSurfaceOverrideMaterial(0, dark);
+        return model;
+    }
+
+    /// <summary>Colour of the head or blade of an iron, steel or crystal item (null = as its class looks).</summary>
+    static Color? HeadColor(string item) => item == null ? null
+        : item == GearRules.CrystalBlade ? new Color(0.62f, 0.42f, 1f)
+        : item.Contains(".steel_") ? new Color(0.76f, 0.8f, 0.86f)
+        : item.Contains(".iron_") ? new Color(0.36f, 0.39f, 0.46f)
+        : item.Contains(".flint_") ? Flint : null;
 
     /// <summary>0.34: a separate model of a held item for the first-person hand (null for an unknown class).</summary>
     public Node3D BuildHeldModel(string toolClass) => toolClass switch

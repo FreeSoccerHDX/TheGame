@@ -76,8 +76,9 @@ public static class InputSetup
         // 0.36: unbound by default – the hero is the right half of the inventory window (E, HeroInventoryDock); can still be bound.
         new("toggle_character", "Held (Inventar mit Heldenteil)", GroupInterface, Array.Empty<string>()),
         // 0.16: the hero's active abilities (unlocked in the skill trees; HeroBar).
-        new("ability_1", "Fähigkeit 1 (Kampfschrei)", GroupActions, new[] { "key:1" }),
-        new("ability_2", "Fähigkeit 2 (Wirbelschlag)", GroupActions, new[] { "key:2" }),
+        // 0.49: keys of their own; the digits 1–4 are always the hero's weapon and tools in caves and first person.
+        new("ability_1", "Fähigkeit 1 (Kampfschrei)", GroupActions, new[] { "key:F3" }),
+        new("ability_2", "Fähigkeit 2 (Wirbelschlag)", GroupActions, new[] { "key:F4" }),
         // 0.19: chat and admin commands (ChatBox): Enter opens the input line.
         new("chat", "Chat / Befehle", GroupMultiplayer, new[] { "key:Enter" }),
         // 0.19: player factions and diplomacy (DiplomacyWindow).
