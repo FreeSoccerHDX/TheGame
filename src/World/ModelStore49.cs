@@ -54,6 +54,7 @@ public static class ModelStore
     {
         Collect();
         if (_work is { IsCompleted: false } || !StaticBatch.Enabled || ModAssets.Count > 0) return;
+        if (DisplayServer.GetName() == "headless") return; // a server shows nothing, and the stand-in renderer takes meshes from one thread only
         var missing = BuildingDatabase.All.Where(d => Suits(d) && !Originals.ContainsKey(d)).ToList();
         if (missing.Count == 0) return;
         int round = _round;
