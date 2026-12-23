@@ -1190,7 +1190,8 @@
         { "item": "item.wood", "amount": 4 },
         { "item": "item.stone", "amount": 6 },
         { "item": "item.planks", "amount": 10 }, // 0.45: only while a handcart is wanted (GameAuthority.ShopTools45.cs)
-        { "item": "item.iron_bar", "amount": 2 }, // 0.45: only while an iron hammer is wanted
+        { "item": "item.iron_bar", "amount": 2 }, // 0.45: only while an iron tool is wanted
+        { "item": "item.steel", "amount": 2 }, // 0.49: only while a steel tool is wanted
       ],
     },
     // 0.15 sawmill (src/Game/Sawmill.cs): carriers bring logs from the stockpile, the workers saw them into planks
@@ -1780,7 +1781,7 @@
     {
       "id": "building.harbour",
       "name": "Hafen",
-      "description": "Steht am Ufer, die Vorderseite zum Wasser, und baut Schiffe aus dem Dorflager: ein Segelboot für 4 oder ein Handelsschiff für 12 Leute. Mit Linksklick öffnen und bestellen – Arbeiter („Bauen“) zimmern sie und reparieren beschädigte Schiffe, die in der Nähe liegen.",
+      "description": "Steht am Ufer, die Vorderseite zum Wasser, und baut Schiffe aus dem Dorflager: ein Segelboot für 4 oder ein großes Segelschiff für 12 Leute. Mit Linksklick öffnen und bestellen – Arbeiter („Bauen“) zimmern sie und reparieren beschädigte Schiffe, die in der Nähe liegen.",
       "category": "Wasser",
       "age": "age.village",
       "sizeX": 6,

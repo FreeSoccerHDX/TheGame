@@ -552,6 +552,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(ThreatEvent), "threat")] // 0.44 threat line of the town centre window (GameAuthority.Threat44.cs)
 [JsonDerivedType(typeof(DronesEvent), "drones")] // 0.46 drones that started a new flight or task (GameAuthority.Drones46.cs)
 [JsonDerivedType(typeof(OreSeenEvent), "ore-seen")] // 0.46 the clan's explored area, only what is new (GameAuthority.Drill46.cs)
+[JsonDerivedType(typeof(CaveFindsEvent), "cave-finds")] // 0.49 the caves the clan has found (GameAuthority.CaveFinds49.cs)
 [JsonDerivedType(typeof(OreMapEvent), "ore-map")] // 0.45 rare ore deposits the clan has explored (GameAuthority.OreMap45.cs)
 [JsonDerivedType(typeof(RuinEvent), "ruin")]
 [JsonDerivedType(typeof(CampsEvent), "camps")] // 0.34 bandit camps (GameAuthority.Conquest.cs)
@@ -770,6 +771,11 @@ public sealed record HeroPileEvent(bool Lies, double X, double Z) : GameEvent;
 
 /// <summary>0.44: to every player of a clan when it changes: the clan's "Bedrohung: mittel (Bewohner)" line (GameAuthority.Threat44.cs).</summary>
 public sealed record ThreatEvent(string Text) : GameEvent;
+/// <summary>
+/// 0.49: to a player: all caves his clan has found and the one its map hints at with a "?" (-1 = none). Reset = the first list
+/// after joining or changing clan; otherwise the caves that are new in it were found just now (GameAuthority.CaveFinds49.cs).
+/// </summary>
+public sealed record CaveFindsEvent(bool Reset, List<int> Found, int Hint) : GameEvent;
 /// <summary>0.45: to a player when his clan's explored area grew (or he joined / changed clan): all rare ore deposits the clan may see (GameAuthority.OreMap45.cs).</summary>
 public sealed record OreMapEvent(List<OreSpot> Spots) : GameEvent;
 /// <summary>0.46: to a player: chunks his clan has explored since the last one (runs, OreExplored.Pack); Reset = forget the ones before (GameAuthority.Drill46.cs).</summary>

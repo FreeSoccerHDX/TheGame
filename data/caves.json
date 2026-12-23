@@ -24,8 +24,13 @@
 // loot           the chest in the boss room once the boss fell (item, min..max, chance); runeChance: chance of a
 //                rune (hook CaveRules.RuneLoot, connected to the runes after the 0.16 merge)
 // respawnSeconds world seconds after clearing until monsters move in again (0 = never)
+// find           0.49: a clan finds a cave when a hero is within heroRadius metres of its mouth, or a worker or soldier within crewRadius
 // useReach       metres to the entrance, exit or chest to use it; sleepSeconds: an empty cave stops after this
 // names          German cave names in order
+// themes         0.49: caves whose name is in "caves" look and live differently: tint = factors on the colours of rock and stone,
+//                lantern = light at the hero, decor = factors on how much of a decoration kind there is (CaveDecoKind; "stalactite"
+//                also counts for vines and roots, "mushroom" for glowing ones, "bone" for skulls), enemies = pool instead of "enemies"
+//                (one kind must have no minDepth), boss and guards instead of those of "boss" (as many guards), bonus = more loot
 {
   "count": 8,
   "countBySize": [
@@ -82,15 +87,53 @@
   "loot": [
     { "item": "item.iron_ore", "min": 4, "max": 8 },
     { "item": "item.gold_nugget", "min": 2, "max": 5 },
-    { "item": "item.cave_crystal", "min": 1, "max": 1, "chance": 0.35 },
+    { "item": "item.cave_crystal", "min": 1, "max": 2, "chance": 0.35 },
     { "item": "item.stone", "min": 3, "max": 6 },
   ],
   "runeChance": 0.5,
   "respawnSeconds": 14400,
+  "find": { "heroRadius": 110, "crewRadius": 60 },
   "useReach": 3.5,
   "sleepSeconds": 8,
-  "names": [ "Fledermausgrotte", "Spinnenhöhle", "Knochenkluft", "Tiefe Grotte", "Kristallhöhle", "Trollloch", "Schattenschlund", "Echohöhle",
+  "names": [ "Fledermausgrotte", "Spinnenhöhle", "Knochenkluft", "Tiefe Grotte", "Kristallhöhle", "Trollloch", "Schattenschlund", "Frostgrotte",
     "Nebelgrotte", "Moderhöhle", "Wurzelgrund", "Tropfsteinhöhle", "Rabenloch", "Grabkluft", "Dunkelstollen", "Steinrachen",
-    "Frostgrotte", "Wolfsschlund", "Blutkluft", "Irrgang", "Totenhalle", "Sturmhöhle", "Eisenschlund", "Alte Binge",
+    "Echohöhle", "Wolfsschlund", "Blutkluft", "Irrgang", "Totenhalle", "Sturmhöhle", "Eisenschlund", "Alte Binge",
     "Riesengrab", "Düstergrotte", "Krähenkluft", "Schlangenloch", "Aschehöhle", "Splitterkluft", "Nachtgrund", "Höllenschlund" ],
+  "themes": [
+    {
+      "id": "ice",
+      "caves": [ "Frostgrotte", "Nebelgrotte", "Sturmhöhle", "Splitterkluft" ],
+      "tint": [ 1.12, 1.38, 1.75 ], "lantern": [ 0.78, 0.9, 1 ],
+      "decor": { "stalactite": 2.2, "vine": 0, "mushroom": 0, "moss": 0, "web": 0.2, "puddle": 5, "crystal": 0.6 },
+      "enemies": [ { "kind": "bat", "weight": 2 }, { "kind": "skeleton", "weight": 3, "minDepth": 0.2 } ],
+      "boss": "cave_troll_ice",
+      "bonus": [ { "item": "item.iron_ore", "min": 3, "max": 6 } ],
+    },
+    {
+      "id": "spider",
+      "caves": [ "Spinnenhöhle", "Moderhöhle", "Wurzelgrund", "Krähenkluft" ],
+      "tint": [ 0.86, 0.95, 0.72 ], "lantern": [ 0.95, 0.95, 0.68 ],
+      "decor": { "web": 1.8, "vine": 1.5, "moss": 1.6, "bone": 1.6, "crystal": 0.3 },
+      "enemies": [ { "kind": "spider", "weight": 5 }, { "kind": "bat", "weight": 1 } ],
+      "boss": "spider_queen", "guards": [ "spider" ],
+      "bonus": [ { "item": "item.resin", "min": 4, "max": 8 } ],
+    },
+    {
+      "id": "crystal",
+      "caves": [ "Kristallhöhle", "Tropfsteinhöhle", "Eisenschlund", "Nachtgrund" ],
+      "tint": [ 1.0, 0.86, 1.32 ], "lantern": [ 0.92, 0.82, 1 ],
+      "decor": { "crystal": 3.2, "mushroom": 0.5, "vine": 0.4, "web": 0.4, "moss": 0.4 },
+      "boss": "cave_troll_crystal",
+      "bonus": [ { "item": "item.cave_crystal", "min": 1, "max": 1 } ],
+    },
+    {
+      "id": "crypt",
+      "caves": [ "Knochenkluft", "Grabkluft", "Totenhalle", "Riesengrab", "Düstergrotte" ],
+      "tint": [ 0.82, 0.84, 0.86 ], "lantern": [ 0.85, 1, 0.82 ],
+      "decor": { "bone": 9, "web": 1.4, "mushroom": 0.4, "moss": 0.3, "vine": 0.5, "crystal": 0.3 },
+      "enemies": [ { "kind": "bat", "weight": 1 }, { "kind": "skeleton", "weight": 4 } ],
+      "boss": "crypt_king",
+      "bonus": [ { "item": "item.gold_nugget", "min": 2, "max": 4 } ],
+    },
+  ],
 }

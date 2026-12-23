@@ -293,7 +293,7 @@ public sealed partial class GameAuthority
                 }
                 case "revealCave":
                 {
-                    var site = Caves?.Open.OrderBy(s => (CaveStates?.Get(s.Id)?.Visited == true ? 1e9 : 0) + Dist(s.EntranceX, s.EntranceZ, cx, cz)).FirstOrDefault();
+                    var site = RevealCave49(team, cx, cz); // 0.49: the clan really learns of it, and its chest is better
                     if (site == null)
                     {
                         vars["cave"] = "Höhle in den Bergen";
@@ -305,7 +305,7 @@ public sealed partial class GameAuthority
                     double d = Dist(site.EntranceX, site.EntranceZ, cx, cz);
                     vars["cave"] = site.Name;
                     vars["where"] = $"{Math.Round(d / 10) * 10:0} m {EventRules.Direction(site.EntranceX - cx, site.EntranceZ - cz)}";
-                    e.Effects.Add($"Karte: {site.Name} ({vars["where"]})");
+                    e.Effects.Add($"Karte: {site.Name} ({vars["where"]}), ein Schatz in der Truhe");
                     break;
                 }
             }

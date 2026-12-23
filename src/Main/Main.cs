@@ -1157,7 +1157,7 @@ public partial class Main : Node
             ui.HideWork();
             return;
         }
-        if (p.IsWorking && !p.IsBuilding && !p.IsHeroWorking) ui.ShowWork(p.WorkLabel, p.WorkProgress); // 0.13: building and hero work show their bar above the building (BuildingViewSiteBars.cs, BuildingViewHeroBars.cs); hand gathering keeps the HUD bar
+        if (p.IsWorking && !p.IsBuilding && !p.IsHeroWorking && !(p.IsAttacking && _caveFirstPerson?.Active == true)) ui.ShowWork(p.WorkLabel, p.WorkProgress); // 0.13: building and hero work show their bar above the building (BuildingViewSiteBars.cs, BuildingViewHeroBars.cs); hand gathering keeps the HUD bar
         else ui.HideWork();
         var hover = p.HoverNode;
         var pile = p.HoverPile;
@@ -1540,6 +1540,7 @@ public partial class Main : Node
             if (role is "wpa" or "wpb" && InGame) await MpWaypoints(role, dir); // 0.32 map waypoints (TourWaypoints.cs)
             if (role is "mka" or "mkb" && InGame) await MpMarks39(role, dir); // 0.39 demolish tool: marks of the clan, walk to a far building (TourDemolish39.cs)
             if (role is "pga" or "pgb" or "cga" or "cgb" && InGame) await MpPings42(role, dir); // 0.42 signals of the clan, through a cave gate by standing (MpPings42.cs)
+            if (role is "j9a" or "j9b" && InGame) await MpCaves49(role, dir); // 0.49 each clan finds its own caves (MpCaves49.cs)
             if (role is "k9a" or "k9b" && InGame) await MpCombat49(role, dir); // 0.49 dodge roll, raid banner, fair defeat (MpCombat49.cs)
             if (role is "c4a" or "c4b" && InGame) await MpCombat43(role, dir); // 0.43 combat: clan notices, towers at war, no raid offline (MpCombat43.cs)
             if (role is "h4a" or "h4b" && InGame) await MpHeroAttack44(role, dir); // 0.44 soldiers ordered against a foreign hero (MpHeroAttack44.cs)
@@ -1583,6 +1584,7 @@ public partial class Main : Node
                 if (role is "wpa" or "wpb" && _wpDone) break; // 0.32 waypoints
                 if (role is "mka" or "mkb" && _marksDone && (role == "mkb" || dir.Players.Count < 2 || up > 400)) break; // 0.39: the host waits for its guest
                 if (role is "pga" or "pgb" or "cga" or "cgb" && _pings42Done && (role is "pgb" or "cgb" || dir.Players.Count < 2 || up > 300)) break; // 0.42: the host waits for its guest
+                if (role is "j9a" or "j9b" && _caves49Done) break; // 0.49
                 if (role is "k9a" or "k9b" && _combat49Done) break; // 0.49
                 if (role is "c4a" or "c4b" && _combat43Done) break; // 0.43 (MpCombat43.cs)
                 if (role is "h4a" or "h4b" && _heroAttack44Done) break; // 0.44 (MpHeroAttack44.cs)
@@ -1814,6 +1816,7 @@ public partial class Main : Node
         ("animals", TourAnimals), // 0.14 animal husbandry (TourAnimals.cs)
         ("ramp", TourRamp), // 0.14: digging a ramp up a cliff band (TourRamp.cs)
         ("combat49", TourCombat49), // 0.49 fighting back, dodge roll, raid banner, fair defeat (TourCombat49.cs)
+        ("caves49", TourCaves49), // 0.49 finding caves, themes, the hand in first person, ability keys (TourCaves49.cs)
         ("combat", TourCombat), // 0.14 enemies and combat (TourCombat.cs)
         ("strike", TourStrike), // 0.32 combat timing: enemy blows land when the swing hits (TourStrike.cs)
         ("defense", TourDefense), // 0.14 walls, gates, towers (TourDefense.cs)

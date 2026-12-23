@@ -267,7 +267,7 @@
       "title": "Werkzeug",
       "category": "arbeiter",
       "aliases": ["Werkzeuge"],
-      "text": "Werkzeug nutzt sich ab. Arbeiter holen Ersatz aus dem Lager und arbeiten ohne Werkzeug langsam. Der Werkzeugmacher fertigt Steinwerkzeug nach Bedarf; ohne ihn schnitzen sich die Arbeiter Holzwerkzeug.\n\nNach der Forschung Werkstattwerkzeug holen sich Arbeiter in Betrieben (Mühle, Sägewerk, Schmelze, Köhlerei, Ziegelei, Weberei, Waffenschmiede) einen **Hammer** aus dem Lager: mit Steinhammer 20 %, mit Eisenhammer 40 % schneller. Ist keiner da, arbeiten sie normal weiter.",
+      "text": "Werkzeug nutzt sich ab. Arbeiter holen Ersatz aus dem Lager und arbeiten ohne Werkzeug langsam. Der Werkzeugmacher fertigt Steinwerkzeug nach Bedarf, nach der Forschung auch Werkzeug aus Eisen und Stahl; ohne ihn schnitzen sich die Arbeiter Holzwerkzeug.\n\nNach der Forschung Werkstattwerkzeug holen sich Arbeiter in Betrieben (Mühle, Sägewerk, Schmelze, Köhlerei, Ziegelei, Weberei, Waffenschmiede) einen **Hammer** aus dem Lager: mit Steinhammer 20 %, mit Eisenhammer 40 % schneller. Ist keiner da, arbeiten sie normal weiter.",
       "see": ["building.toolmaker", "item.stone_hammer", "item.iron_hammer"],
     },
     // ---------------------------------------------------------------- Kampf
@@ -324,7 +324,7 @@
       "title": "Runen und Ausrüstung",
       "category": "kampf",
       "aliases": ["Runen", "Rune"],
-      "text": "Der Held hat drei Runenplätze und drei Ausrüstungsplätze (Kopf, Körper, Amulett). Runen fallen bei Wölfen, Banditen und Höhlenbossen ab. Mehrere gleiche Runen wirken nur begrenzt zusammen.",
+      "text": "Der Held hat drei Runenplätze und drei Ausrüstungsplätze (Kopf, Körper, Amulett). Runen fallen bei Wölfen, Banditen und Höhlenbossen ab. Mehrere gleiche Runen wirken nur begrenzt zusammen.\n\nBessere Ausrüstung schmiedet er selbst: Eisenhelm und Eisenharnisch nach der Forschung Kettenhemden, Stahlschwert und Stahlrüstung nach der Heldenschmiede, zuletzt die Kristallklinge. Mit dem Kristallschliff macht die Werkbank aus einfachen Runen seltene und epische. Das kostet Gold und Höhlenkristalle.",
       "see": ["wiki.hero"],
     },
     // ---------------------------------------------------------------- Höhlen und Reisen
@@ -335,7 +335,7 @@
       "aliases": ["Höhle", "Höhleneingang", "Höhlentroll"],
       "image": "cave.png",
       "caption": "In einer Höhle (Ich-Perspektive)",
-      "text": "Jede Welt hat mehrere Höhleneingänge (Karte: Ebene „Höhlen“), große Welten mehr. Je weiter vom Start, desto höher die Stufe: stärkere und mehr Gegner, bessere Beute. Die Höhle am Start ist immer Stufe 1. {key:command} auf den Eingang führt hinein, drinnen siehst du in der Ich-Perspektive: {key:move} läuft, {key:select} schlägt und benutzt.\n\nAm Ende wartet der Höhlentroll. Seine Angriffe kündigen sich am Boden an – rechtzeitig ausweichen! Die Truhe danach enthält Erz, Gold, Kristalle und manchmal eine Rune.",
+      "text": "Höhlen muss dein Clan erst finden: Kommt der Held, ein Arbeiter oder ein Soldat in die Nähe, zeigt die Karte sie. Das **?** verrät, wo die nächste liegt. Je weiter vom Start, desto höher die Stufe: stärkere Gegner, bessere Beute. {key:command} auf den Eingang führt hinein, drinnen siehst du in der Ich-Perspektive: {key:move} läuft, {key:select} schlägt und benutzt.\n\nAm Ende wartet ein Wächter; in Eis-, Spinnen- und Kristallhöhlen und in Grüften ein besonderer. Seine Angriffe kündigen sich am Boden an – rechtzeitig ausweichen! Die Truhe danach enthält Erz, Gold, Kristalle und manchmal eine Rune. Aus Gold und Kristallen entstehen Ausrüstung und Runen.",
       "see": ["wiki.runes"],
     },
     {
@@ -352,8 +352,8 @@
       "id": "wiki.ships",
       "title": "Schiffe",
       "category": "hoehlen",
-      "aliases": ["Schiff", "Segelboot", "Handelsschiff"],
-      "text": "Der Hafen baut Segelboote (4 Leute) und Handelsschiffe (12 Leute). Rechtsklick auf ein Schiff schickt Held oder Auswahl an Bord, Rechtsklick aufs Wasser fährt. Stege zieht man wie Wege ins Wasser.",
+      "aliases": ["Schiff", "Segelboot", "Großes Segelschiff", "Handelsschiff"],
+      "text": "Der Hafen baut Segelboote (4 Leute) und große Segelschiffe (12 Leute). Rechtsklick auf ein Schiff schickt Held oder Auswahl an Bord, Rechtsklick aufs Wasser fährt. Stege zieht man wie Wege ins Wasser.",
       "see": ["building.harbour", "building.pier"],
     },
     // ---------------------------------------------------------------- Mehrspieler

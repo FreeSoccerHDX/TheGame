@@ -105,11 +105,17 @@ public partial class Main
         CaveHud.Ensure(_hud).Bind(_world, _session, _caveView);
         _caveActions = _session.Actions;
         if (_caveActions != null) _caveActions.EventReceived += OnCaveEvent;
-        MapLayers.Register(new MapLayer("caves", "Höhlen", true, 25, DrawCaves, "Höhleneingänge mit Stufe: gelb leicht, rot schwer, grau geräumt"));
+        MapLayers.Register(new MapLayer("caves", "Höhlen", true, 25, DrawCaves, "Höhlen, die dein Clan entdeckt hat, mit Stufe: gelb leicht, rot schwer, grau geräumt.\nHeld, Arbeiter und Soldaten entdecken eine Höhle, wenn sie in ihre Nähe kommen.\nEin „?“ zeigt, wo die nächste Höhle sein soll."));
     }
 
     void OnCaveEvent(GameEvent e)
     {
+        if (e is CaveFindsEvent f && _session != null) // 0.49
+        {
+            foreach (int id in _session.CavesKnown.Take(f.Reset, f.Found, f.Hint))
+                if (_world?.Generator?.Caves?.Get(id) is { } site) _hud.Feed.Message(CaveFindRules.FoundText(site));
+            return;
+        }
         if (e is not CaveTravelEvent t || _world?.Player == null) return;
         _world.Player.StopAttack();
         _world.TeleportPlayer(t.X, t.Z);
@@ -121,10 +127,18 @@ public partial class Main
     {
         var caves = c.World?.Generator?.Caves;
         if (caves == null) return;
+        var known = c.Session?.CavesKnown;
         foreach (var s in caves.Open)
         {
+            bool hint = known?.Hint == s.Id;
+            if (known?.Has(s.Id) != true && !hint) continue; // 0.49: only what the clan has found
             var p = c.ToScreen(s.EntranceX, s.EntranceZ);
             if (!c.OnCanvas(p, 30f)) continue;
+            if (hint)
+            {
+                DrawCaveHint(c, p);
+                continue;
+            }
             bool cleared = c.Session?.Caves?.Get(s.Id)?.Cleared == true;
             // 0.45: yellow (level 1) to red (the hardest).
             float hard = Math.Clamp((s.Level - 1) / (float)Math.Max(1, CaveDatabase.Data.Levels.Count - 1), 0f, 1f);
@@ -135,5 +149,19 @@ public partial class Main
             c.Canvas.DrawCircle(p + new Vector2(0f, r * 0.25f), r * 0.5f, new Color(0.05f, 0.04f, 0.04f));
             c.Label(CaveRules.Label(s, c.Session?.Caves?.Get(s.Id)), p, r + 2f, col.Lightened(0.3f), cleared ? 0 : 2);
         }
+    }
+
+    /// <summary>0.49: the "?" where the next cave is said to be.</summary>
+    static void DrawCaveHint(MapDrawContext c, Vector2 p)
+    {
+        float r = c.Compact ? 7f : 10f;
+        var col = new Color(0.98f, 0.86f, 0.5f);
+        c.Canvas.DrawCircle(p, r + 2f, new Color(0f, 0f, 0f, 0.8f));
+        c.Canvas.DrawArc(p, r, 0f, Mathf.Tau, 24, col, 1.5f, true);
+        var font = c.Canvas.GetThemeDefaultFont();
+        int size = c.Compact ? 13 : 18;
+        var w = font.GetStringSize("?", HorizontalAlignment.Left, -1, size);
+        c.Canvas.DrawString(font, p + new Vector2(-w.X * 0.5f, (font.GetAscent(size) - font.GetDescent(size)) * 0.5f), "?", HorizontalAlignment.Left, -1, size, col);
+        c.Label(CaveFindRules.TextHint, p, r + 2f, col, 1);
     }
 }

@@ -95,7 +95,7 @@ public partial class CaveView
     (string Id, string Title, string Detail)? HoverMouth(Vector2 screen)
     {
         if (_view.Player is not { } p || PickMouth(screen) is not { } s || MouthCovered(screen)) return null;
-        return ($"cave:{s.Id}", CaveRules.Label(s, _session?.Caves?.Get(s.Id)), p.CommandLine("Höhle betreten"));
+        return ($"cave:{s.Id}", CaveFindRules.Label(s, _session?.Caves?.Get(s.Id), _session?.CavesKnown), p.CommandLine("Höhle betreten"));
     }
 
     /// <summary>The right click on a mouth: the hero drops what he does, walks there and goes in.</summary>

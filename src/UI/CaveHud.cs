@@ -287,8 +287,8 @@ public partial class CaveHud : Control
 
         // Boss bar: the living boss of this cave.
         Unit boss = null;
-        string bossKind = CaveDatabase.Data.Boss?.Kind;
-        if (site != null && bossKind != null)
+        string bossKind = CaveThemes.BossKind(null, site?.Theme);
+        if (site != null)
             foreach (var u in _session?.Units.All ?? Array.Empty<Unit>())
                 if (u.Kind == bossKind && site.Contains(u.X, u.Z))
                 {
@@ -319,7 +319,7 @@ public partial class CaveHud : Control
             var st = _session?.Caves?.Get(us.Cave);
             (string text, string button) = us.Action switch
             {
-                CaveAction.Enter => ($"{CaveRules.Label(gen.Caves.Get(us.Cave), st)} · {TextWalkIn}", CaveRules.TextEnter), // 0.42: or walk in and stand
+                CaveAction.Enter => ($"{CaveFindRules.Label(gen.Caves.Get(us.Cave), st, _session?.CavesKnown)} · {TextWalkIn}", CaveRules.TextEnter), // 0.42: or walk in and stand
                 CaveAction.Leave => ($"Ausgang · {TextWalkIn}", CaveRules.TextLeave),
                 _ => (st?.Cleared == true ? (st.Chest.Count > 0 ? "Schatztruhe" : "Leere Truhe") : "Truhe des Wächters", CaveRules.TextChest),
             };

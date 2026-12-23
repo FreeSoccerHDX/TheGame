@@ -82,7 +82,7 @@ public partial class Main
             await WaitFor(() => _authority.CaveBoss(far.Id) != null, 3);
             var lv = CaveRules.LevelDef(null, far.Level);
             var boss = _authority.CaveBoss(far.Id);
-            float full = boss != null ? CombatRules.MaxHealth(boss) : 0f, plain = EnemyDatabase.Get(CaveDatabase.Data.Boss.Kind).Health;
+            float full = boss != null ? CombatRules.MaxHealth(boss) : 0f, plain = EnemyDatabase.Get(CaveThemes.BossKind(null, far.Theme)).Health;
             int awake = _authority.CaveUnits(far.Id).Count();
             bool strong = full > plain * lv.Health * 0.98f && awake == far.Layout.Spawns.Count + lv.Extra;
             await Wait(0.5);
