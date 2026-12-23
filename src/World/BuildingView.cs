@@ -8,8 +8,8 @@ namespace Gnomeworks.World;
 /// Shows the placed buildings of a world (roadmap stage 20): the model of
 /// <see cref="BuildingModels.Create"/> (owner: stations agent) or a plain box of the footprint,
 /// turned by the building's rotation and set onto the ground at the footprint centre. Also draws
-/// the build preview ("ghost", green = allowed, red = blocked), a highlight box around a hovered
-/// building and answers hit tests (screen position → building). Follows floating-origin shifts by
+/// the build preview ("ghost", green = allowed, red = blocked), an outline around a hovered
+/// building (BuildingViewHighlight49.cs) and answers hit tests (screen position → building). Follows floating-origin shifts by
 /// itself. Child of the <see cref="WorldView"/>.
 /// </summary>
 public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
@@ -20,8 +20,6 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     static Color GhostClears => UI.MapPaint.Careful;
     /// <summary>0.49: the ghost is the real model in its own colours: how much shows through it, how strong the tint and the ground plate are.</summary>
     const float GhostThrough = 0.3f, GhostTint = 0.2f, GhostPlate = 0.62f;
-    static readonly Color HighlightUse = new(1f, 0.95f, 0.75f, 0.16f);
-    static readonly Color HighlightRemove = new(1f, 0.25f, 0.2f, 0.38f);
 
     WorldView _view;
     BuildingStore _store;
@@ -33,8 +31,6 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     string _ghostDef;
     (BuildingDef, int, int, int, int, bool, bool, long, long, int, long) _ghostState; // 0.40
     StandardMaterial3D _ghostMaterial, _ghostTint, _ghostEdge;
-    MeshInstance3D _highlight;
-    StandardMaterial3D _highlightMaterial;
     Building _highlighted;
     bool _highlightRemove;
 
@@ -55,6 +51,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     {
         _view = view;
         _store = store;
+        Residents = view?.Session?.Units; // 0.49: lit windows of inhabited houses
     }
 
     public override void _Ready()
@@ -97,6 +94,8 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         using (Profiler.Scope("buildings.defense")) UpdateDefense(delta); // 0.14: health bars, arrows, gates, archers (BuildingViewDefense.cs)
         using (Profiler.Scope("buildings.joints")) UpdateWallJoints(); // 0.31: wall segments join their neighbours (BuildingViewWalls.cs)
         using (Profiler.Scope("buildings.paths")) UpdatePathLayer(); // 0.38: path chunks with soft edges (BuildingViewPaths.cs)
+        UpdateHighlight(delta); // 0.49 (BuildingViewHighlight49.cs)
+        using (Profiler.Scope("buildings.lights")) UpdateNightLights(delta); // 0.49 (BuildingViewLights49.cs)
         using (Profiler.Scope("buildings.add")) ShowLater(); // 0.40: more buildings of a placed line (BuildingViewSpread40.cs)
         if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ && !_replaceAll)) return;
         bool moved = _view.OriginX != _originX || _view.OriginZ != _originZ || TerrainEditStore.AnyRevision != _placedGround; // also when the ground changed since
@@ -109,7 +108,6 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         using var place = Profiler.Scope("buildings.place");
         foreach (var (b, node) in _nodes.Values)
             if (moved || HeightDependsOnOthers(b)) PlaceBuilding(node, b);
-        if (_highlighted != null) SetHighlight(_highlighted, _highlightRemove);
     }
 
     // ---------------------------------------------------------------- placed buildings
@@ -177,6 +175,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         PathsTouched(entry.Building); // 0.38
         _replaceAll = true;
         _levelState.Remove(b.Id);
+        _litShown.Remove(b.Id); // 0.49
         if (_highlighted != null && _highlighted.Id == b.Id) SetHighlight(null, false);
     }
 
@@ -189,6 +188,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         }
         _nodes[b.Id] = (b, entry.Node); // the mirror replaces the object on every upsert
         UpdateSiteModel(b, entry.Node); // 0.11: site progress, finished site → real model
+        _litShown.Remove(b.Id); // 0.49: a new model starts with lit windows
         FoodModels.Refresh(entry.Node, b); // 0.12: crop stage, mill sails
         UpgradeDecor.Refresh(entry.Node, b); // 0.15
         ApplyLod(entry.Node, b); // 0.47
@@ -338,73 +338,6 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     }
 
     // ---------------------------------------------------------------- highlight and picking
-
-    /// <summary>Outlines a building (hover or the use target); <paramref name="remove"/> = red (tear-down mode). Null hides it.</summary>
-    public void SetHighlight(Building building, bool remove)
-    {
-        _highlighted = building;
-        _highlightRemove = remove;
-        bool glow = building != null && !remove && BuildingDatabase.Get(building.Def)?.Id == PortalRules.Portal;
-        GlowModel(glow ? building : null);
-        if (building == null || glow)
-        {
-            if (_highlight != null) _highlight.Visible = false;
-            return;
-        }
-        if (_highlight == null)
-        {
-            _highlightMaterial = new StandardMaterial3D
-            {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            };
-            _highlight = new MeshInstance3D
-            {
-                Name = "Highlight",
-                Mesh = new BoxMesh { Size = Vector3.One },
-                MaterialOverride = _highlightMaterial,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            };
-            AddChild(_highlight);
-        }
-        var def = BuildingDatabase.Get(building.Def);
-        _highlightMaterial.AlbedoColor = remove ? HighlightRemove : HighlightUse;
-        PickBox(building, def, PickBase(building, def) + 0.15f, out var lo, out var hi); // 0.38: the whole drawn body (BuildingViewPick38.cs)
-        lo.Y -= 0.15f - 0.2f; // the box starts at the ground (PickBox reaches 0.2 below it)
-        hi.Y -= 0.15f;
-        _highlight.Scale = new Vector3(hi.X - lo.X + 0.12f, hi.Y - lo.Y, hi.Z - lo.Z + 0.12f);
-        _highlight.Position = (lo + hi) * 0.5f;
-        _highlight.Visible = true;
-    }
-
-    readonly List<MeshInstance3D> _glowing = new();
-    static StandardMaterial3D _glowMaterial;
-
-    /// <summary>0.40: lights up the stones of a portal: a box around it hid the gate and the hero walking through it. Null = off.</summary>
-    void GlowModel(Building building)
-    {
-        foreach (var g in _glowing)
-            if (IsInstanceValid(g) && g.MaterialOverlay == _glowMaterial) g.MaterialOverlay = null;
-        _glowing.Clear();
-        if (building == null || NodeOf(building.Id)?.GetNodeOrNull<Node3D>("Model") is not { } model) return;
-        _glowMaterial ??= new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            AlbedoColor = new Color(1f, 0.86f, 0.45f, 0.2f),
-        };
-        void Light(Node n)
-        {
-            if (n is MeshInstance3D { MaterialOverlay: null } g && (g.GetActiveMaterial(0) as BaseMaterial3D)?.Transparency == BaseMaterial3D.TransparencyEnum.Disabled)
-            {
-                g.MaterialOverlay = _glowMaterial;
-                _glowing.Add(g);
-            }
-            foreach (var c in n.GetChildren()) Light(c);
-        }
-        Light(model);
-    }
 
     /// <summary>Building under a screen position: the camera ray against the footprint boxes (nearest hit), or null.</summary>
     public Building Pick(Vector2 screen)

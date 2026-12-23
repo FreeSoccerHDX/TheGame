@@ -73,6 +73,15 @@ public abstract partial class TroopModelBase : EnemyModel
         return mi;
     }
 
+    public override void _Ready()
+    {
+        base._Ready();
+        if (_team == int.MinValue) SetTeam(0); // the bandits' red until a clan's colour comes
+    }
+
+    /// <summary>0.49: a rounded part in the team colour (FigureShape, drawn white).</summary>
+    protected void TeamShape(Node3D parent, string key, System.Action<FigureShape> make) => _teamParts.Add(Shape(parent, key, make));
+
     public void SetTeam(int team)
     {
         int key = team > 0 ? TeamLook.PaletteIndex(team) : -1; // 0.42: the clan's chosen colour
@@ -84,7 +93,7 @@ public abstract partial class TroopModelBase : EnemyModel
             var (r, g, b) = PlayerPalette.Rgb(key);
             c = new Color(r, g, b);
         }
-        if (!TeamMats.TryGetValue(c, out var mat)) TeamMats[c] = mat = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.85f };
+        if (!TeamMats.TryGetValue(c, out var mat)) TeamMats[c] = mat = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.85f, VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true };
         foreach (var p in _teamParts) p.MaterialOverride = mat;
     }
 
@@ -132,10 +141,6 @@ public abstract partial class TroopModelBase : EnemyModel
 public partial class RiderModel : TroopModelBase
 {
     public override float ImpactPhase => 0.5f;
-    static readonly Color Coat = new(0.42f, 0.27f, 0.16f), CoatDark = new(0.25f, 0.16f, 0.1f), Mane = new(0.12f, 0.09f, 0.07f),
-        Hoof = new(0.15f, 0.13f, 0.12f), Skin = new(0.86f, 0.66f, 0.52f), Leather = new(0.45f, 0.3f, 0.18f), Iron = new(0.62f, 0.64f, 0.68f),
-        Beard = new(0.88f, 0.86f, 0.82f);
-
     Node3D _horse, _neck, _tail, _rider, _armR;
     float _tailPhase;
     readonly Node3D[] _legs = new Node3D[4];
@@ -149,53 +154,27 @@ public partial class RiderModel : TroopModelBase
     {
         Body = Pivot(this, 0f, 0f, 0f);
         _horse = Pivot(Body, 0f, 1.0f, 0f);
-        Part(_horse, new CapsuleMesh { Radius = 0.3f, Height = 1.45f, RadialSegments = 12, Rings = 3 }, Coat, 0f, 0f, 0f, rotation: new Vector3(Mathf.Pi / 2f, 0f, 0f));
-        // Saddle cloth (team colour) and saddle.
-        TeamPart(_horse, new BoxMesh { Size = new Vector3(0.66f, 0.38f, 0.62f) }, 0f, 0.12f, 0.02f);
-        Part(_horse, new BoxMesh { Size = new Vector3(0.42f, 0.12f, 0.42f) }, Leather, 0f, 0.33f, 0.02f);
+        Shape(_horse, "horse.body", RiderParts49.Body);
+        TeamShape(_horse, "horse.cloth", RiderParts49.Cloth);
+        Shape(_horse, "horse.edge", RiderParts49.ClothEdge);
         // Neck and head towards -Z.
         _neck = Pivot(_horse, 0f, 0.15f, -0.55f);
-        Part(_neck, new CapsuleMesh { Radius = 0.15f, Height = 0.75f, RadialSegments = 10, Rings = 2 }, Coat, 0f, 0.28f, -0.12f, rotation: new Vector3(-0.55f, 0f, 0f));
-        Part(_neck, new BoxMesh { Size = new Vector3(0.07f, 0.5f, 0.12f) }, Mane, 0f, 0.36f, 0.0f, rotation: new Vector3(-0.55f, 0f, 0f));
-        Part(_neck, new CapsuleMesh { Radius = 0.11f, Height = 0.55f, RadialSegments = 10, Rings = 2 }, Coat, 0f, 0.58f, -0.38f, rotation: new Vector3(-1.25f, 0f, 0f));
-        Part(_neck, new SphereMesh { Radius = 0.09f, Height = 0.16f, RadialSegments = 8, Rings = 4 }, CoatDark, 0f, 0.48f, -0.62f);
-        for (int i = 0; i < 2; i++)
-        {
-            float side = i == 0 ? -1f : 1f;
-            Part(_neck, new CylinderMesh { TopRadius = 0f, BottomRadius = 0.04f, Height = 0.14f, RadialSegments = 5, Rings = 1 }, CoatDark, side * 0.06f, 0.78f, -0.26f);
-            Part(_neck, new SphereMesh { Radius = 0.022f, Height = 0.044f, RadialSegments = 6, Rings = 3 }, Mane, side * 0.09f, 0.66f, -0.38f);
-        }
-        _tail = Pivot(_horse, 0f, 0.12f, 0.72f);
-        Part(_tail, new CapsuleMesh { Radius = 0.06f, Height = 0.6f, RadialSegments = 8, Rings = 2 }, Mane, 0f, -0.26f, 0.08f, rotation: new Vector3(0.3f, 0f, 0f));
+        Shape(_neck, "horse.neck", RiderParts49.Neck);
+        _tail = Pivot(_horse, 0f, 0.16f, 0.76f);
+        Shape(_tail, "horse.tail", RiderParts49.Tail);
         for (int i = 0; i < 4; i++)
         {
             float side = i % 2 == 0 ? -1f : 1f;
-            float z = i < 2 ? -0.48f : 0.48f;
-            _legs[i] = Pivot(_horse, side * 0.17f, -0.15f, z);
-            Part(_legs[i], new CapsuleMesh { Radius = 0.07f, Height = 0.86f, RadialSegments = 8, Rings = 2 }, Coat, 0f, -0.4f, 0f);
-            Part(_legs[i], new CylinderMesh { TopRadius = 0.06f, BottomRadius = 0.075f, Height = 0.1f, RadialSegments = 8, Rings = 1 }, Hoof, 0f, -0.82f, 0f);
+            bool sock = i is 0 or 3;
+            _legs[i] = Pivot(_horse, side * 0.17f, -0.15f, i < 2 ? -0.48f : 0.50f);
+            Shape(_legs[i], sock ? "horse.sock" : "horse.leg", s => RiderParts49.HorseLeg(s, sock));
         }
-        // Rider: a gnome with a helmet, legs on both sides, sword in the right hand.
+        // Rider: a gnome with a helmet, legs on both sides, reins in the left hand, sword in the right one.
         _rider = Pivot(_horse, 0f, 0.42f, 0.04f);
-        Part(_rider, new CapsuleMesh { Radius = 0.17f, Height = 0.55f, RadialSegments = 10, Rings = 2 }, Leather, 0f, 0.27f, 0f);
-        TeamPart(_rider, new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.19f, Height = 0.22f, RadialSegments = 10, Rings = 1 }, 0f, 0.2f, 0f); // tabard
-        Part(_rider, new SphereMesh { Radius = 0.15f, Height = 0.3f, RadialSegments = 10, Rings = 5 }, Skin, 0f, 0.66f, 0f);
-        Part(_rider, new SphereMesh { Radius = 0.12f, Height = 0.2f, RadialSegments = 8, Rings = 4 }, Beard, 0f, 0.58f, -0.08f, scale: new Vector3(1f, 1.1f, 0.7f));
-        Part(_rider, new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.17f, Height = 0.3f, RadialSegments = 10, Rings = 1 }, Iron, 0f, 0.86f, 0f);
-        for (int i = 0; i < 2; i++)
-        {
-            float side = i == 0 ? -1f : 1f;
-            var leg = Pivot(_rider, side * 0.2f, 0.05f, -0.02f);
-            leg.Rotation = new Vector3(-0.35f, 0f, side * 0.35f);
-            Limb(leg, 0.06f, 0.42f, Leather);
-        }
-        var armL = Pivot(_rider, -0.19f, 0.45f, 0f);
-        armL.Rotation = new Vector3(-0.7f, 0f, 0.15f);
-        Limb(armL, 0.05f, 0.38f, Leather);
-        _armR = Pivot(_rider, 0.19f, 0.45f, 0f);
-        Limb(_armR, 0.05f, 0.38f, Leather);
-        Part(_armR, new BoxMesh { Size = new Vector3(0.05f, 0.04f, 0.72f) }, Iron, 0f, -0.36f, -0.36f);
-        Part(_armR, new BoxMesh { Size = new Vector3(0.16f, 0.04f, 0.04f) }, Leather, 0f, -0.36f, -0.02f);
+        Shape(_rider, "rider.body", RiderParts49.Rider);
+        TeamShape(_rider, "rider.team", RiderParts49.RiderTeam);
+        _armR = Pivot(_rider, 0.21f, 0.43f, 0f);
+        Shape(_armR, "rider.arm", RiderParts49.RiderArm);
     }
 
     protected override void Pose(float dt)
@@ -231,7 +210,7 @@ public partial class RamModel : TroopModelBase
     /// <summary>The log hits when it is furthest forward.</summary>
     public override float ImpactPhase => 0.6f;
     static readonly Color Wood = new(0.5f, 0.34f, 0.2f), WoodDark = new(0.3f, 0.2f, 0.11f), Leather = new(0.55f, 0.45f, 0.32f),
-        Iron = new(0.4f, 0.41f, 0.44f), Skin = new(0.84f, 0.64f, 0.5f), Cloth = new(0.36f, 0.3f, 0.24f);
+        Iron = new(0.4f, 0.41f, 0.44f), Cloth = new(0.36f, 0.3f, 0.24f);
 
     Node3D _log, _crew;
     readonly Node3D[] _wheels = new Node3D[4];
@@ -281,10 +260,17 @@ public partial class RamModel : TroopModelBase
         {
             float side = i == 0 ? -1f : 1f;
             _pushers[i] = Pivot(_crew, side * 0.3f, 0f, 0f);
-            Part(_pushers[i], new CapsuleMesh { Radius = 0.15f, Height = 0.6f, RadialSegments = 8, Rings = 2 }, Cloth, 0f, 0.5f, 0f);
-            Part(_pushers[i], new SphereMesh { Radius = 0.12f, Height = 0.24f, RadialSegments = 8, Rings = 4 }, Skin, 0f, 0.88f, -0.05f);
-            TeamPart(_pushers[i], new CylinderMesh { TopRadius = 0.01f, BottomRadius = 0.13f, Height = 0.24f, RadialSegments = 8, Rings = 1 }, 0f, 1.04f, -0.03f);
-            Part(_pushers[i], new BoxMesh { Size = new Vector3(0.08f, 0.08f, 0.45f) }, Cloth, 0f, 0.62f, -0.28f);
+            // 0.49: gnomes like the workers, arms stretched forward to the frame.
+            foreach (float x in new[] { -0.1f, 0.1f })
+            {
+                Shape(Pivot(_pushers[i], x, 0.36f, 0f), "gnome.leg", GnomeParts49.Leg);
+                var arm = Pivot(_pushers[i], x * 2.2f, 0.76f, -0.02f);
+                arm.Rotation = new Vector3(1.45f, 0f, 0f);
+                Shape(arm, "gnome.arm", GnomeParts49.Arm);
+            }
+            Shape(Pivot(_pushers[i], 0f, 0.41f, 0f), "gnome.torso", GnomeParts49.Torso);
+            Shape(Pivot(_pushers[i], 0f, 0.89f, 0f), "gnome.head", s => GnomeParts49.Head(s, true));
+            TeamShape(Pivot(_pushers[i], 0f, 1.09f, 0.01f), "gnome.cap", GnomeParts49.Cap);
         }
     }
 
@@ -312,9 +298,7 @@ public partial class RamModel : TroopModelBase
 public partial class WarbandFighterModel : TroopModelBase
 {
     readonly bool _archer, _crossbow;
-    static readonly Color Pants = new(0.28f, 0.25f, 0.2f), Boots = new(0.18f, 0.12f, 0.08f), Skin = new(0.78f, 0.58f, 0.45f),
-        Leather = new(0.4f, 0.27f, 0.15f), Iron = new(0.55f, 0.57f, 0.6f), Wood = new(0.5f, 0.34f, 0.2f), Hood = new(0.2f, 0.24f, 0.17f),
-        Str = new(0.92f, 0.9f, 0.84f);
+    static readonly Color Leather = new(0.47f, 0.31f, 0.18f), LeatherDark = new(0.34f, 0.22f, 0.13f), Hood = new(0.33f, 0.40f, 0.24f), HoodDark = new(0.24f, 0.30f, 0.17f), Hair = new(0.25f, 0.15f, 0.09f);
 
     Node3D _torso, _armR, _armL;
     readonly Node3D[] _legs = new Node3D[2];
@@ -333,49 +317,41 @@ public partial class WarbandFighterModel : TroopModelBase
         {
             float side = i == 0 ? -1f : 1f;
             _legs[i] = Pivot(Body, side * 0.11f, 0f, 0f);
-            Part(_legs[i], new CapsuleMesh { Radius = 0.075f, Height = 0.8f, RadialSegments = 8, Rings = 2 }, Pants, 0f, -0.4f, 0f);
-            Part(_legs[i], new BoxMesh { Size = new Vector3(0.12f, 0.1f, 0.24f) }, Boots, 0f, -0.8f, -0.04f);
+            Shape(_legs[i], "human.leg", HumanParts49.Leg);
         }
         _torso = Pivot(Body, 0f, 0.05f, 0f);
-        Part(_torso, new CapsuleMesh { Radius = 0.2f, Height = 0.66f, RadialSegments = 10, Rings = 2 }, Leather, 0f, 0.28f, 0f, scale: new Vector3(1.05f, 1f, 0.8f));
-        TeamPart(_torso, new BoxMesh { Size = new Vector3(0.34f, 0.5f, 0.32f) }, 0f, 0.2f, 0f); // tabard
-        Part(_torso, new SphereMesh { Radius = 0.13f, Height = 0.26f, RadialSegments = 10, Rings = 5 }, Skin, 0f, 0.74f, 0f);
-        if (_archer)
+        TeamShape(_torso, "warband.tabard", s => HumanParts49.Coat(s, Colors.White, new Color(0.78f, 0.78f, 0.78f)));
+        Shape(_torso, _archer ? "warband.archer" : "warband.warrior", s =>
         {
-            Part(_torso, new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.18f, Height = 0.34f, RadialSegments = 10, Rings = 1 }, Hood, 0f, 0.86f, 0.05f, rotation: new Vector3(0.3f, 0f, 0f));
-            Part(_torso, new CylinderMesh { TopRadius = 0.07f, BottomRadius = 0.06f, Height = 0.5f, RadialSegments = 8, Rings = 1 }, Leather, 0.1f, 0.42f, 0.2f, rotation: new Vector3(0.3f, 0f, -0.3f)); // quiver
-            for (int i = 0; i < 3; i++)
-                Part(_torso, new BoxMesh { Size = new Vector3(0.02f, 0.14f, 0.02f) }, Str, 0.15f + i * 0.025f, 0.72f, 0.28f, rotation: new Vector3(0.3f, 0f, -0.3f));
-        }
-        else
+            HumanParts49.Belt(s);
+            HumanParts49.Head(s, null, Hair);
+            if (_archer)
+            {
+                HumanParts49.Hood(s, Hood, HoodDark);
+                HumanParts49.Quiver(s);
+            }
+            else
+            {
+                HumanParts49.Shoulders(s);
+                HumanParts49.Helmet(s);
+            }
+        });
+        _armL = Pivot(_torso, -0.27f, 0.52f, 0f);
+        _armR = Pivot(_torso, 0.27f, 0.52f, 0f);
+        Shape(_armL, _crossbow ? "warband.crossbow" : _archer ? "warband.bow" : "warband.arm", s =>
         {
-            Part(_torso, new SphereMesh { Radius = 0.15f, Height = 0.18f, RadialSegments = 10, Rings = 4 }, Iron, 0f, 0.82f, 0f, scale: new Vector3(1f, 1f, 1.05f)); // iron cap
-            Part(_torso, new BoxMesh { Size = new Vector3(0.03f, 0.12f, 0.03f) }, Iron, 0f, 0.74f, -0.13f); // nose guard
-        }
-        _armL = Pivot(_torso, -0.24f, 0.55f, 0f);
-        Part(_armL, new CapsuleMesh { Radius = 0.06f, Height = 0.6f, RadialSegments = 8, Rings = 2 }, Leather, 0f, -0.28f, 0f);
-        _armR = Pivot(_torso, 0.24f, 0.55f, 0f);
-        Part(_armR, new CapsuleMesh { Radius = 0.06f, Height = 0.6f, RadialSegments = 8, Rings = 2 }, Leather, 0f, -0.28f, 0f);
-        if (_crossbow)
+            HumanParts49.Arm(s, Leather, LeatherDark);
+            if (_crossbow) HumanParts49.Crossbow(s);
+            else if (_archer) HumanParts49.Bow(s);
+        });
+        Shape(_armR, _archer ? "warband.arm" : "warband.sword", s =>
         {
-            // 0.45: the stock along the forearm, the steel bow across its end.
-            Part(_armL, new BoxMesh { Size = new Vector3(0.05f, 0.6f, 0.06f) }, Wood, 0f, -0.62f, -0.06f);
-            Part(_armL, new BoxMesh { Size = new Vector3(0.62f, 0.035f, 0.05f) }, Iron, 0f, -0.86f, -0.08f);
-            Part(_armL, new BoxMesh { Size = new Vector3(0.56f, 0.01f, 0.01f) }, Str, 0f, -0.74f, -0.09f);
-        }
-        else if (_archer)
-        {
-            // Bow in the left hand (string towards the body).
-            Part(_armL, new CylinderMesh { TopRadius = 0.018f, BottomRadius = 0.018f, Height = 1.0f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.58f, -0.12f, rotation: new Vector3(0f, 0f, 0f));
-            Part(_armL, new BoxMesh { Size = new Vector3(0.008f, 0.92f, 0.008f) }, Str, 0f, -0.58f, -0.04f);
-        }
-        else
-        {
-            Part(_armR, new BoxMesh { Size = new Vector3(0.05f, 0.05f, 0.62f) }, Iron, 0f, -0.6f, -0.3f);
-            Part(_armR, new BoxMesh { Size = new Vector3(0.16f, 0.04f, 0.04f) }, Leather, 0f, -0.6f, 0.0f);
-            TeamPart(_armL, new CylinderMesh { TopRadius = 0.26f, BottomRadius = 0.26f, Height = 0.05f, RadialSegments = 14, Rings = 1 }, -0.06f, -0.36f, -0.06f, rotation: new Vector3(0f, 0f, Mathf.Pi / 2f));
-            Part(_armL, new CylinderMesh { TopRadius = 0.07f, BottomRadius = 0.07f, Height = 0.07f, RadialSegments = 10, Rings = 1 }, Iron, -0.1f, -0.36f, -0.06f, rotation: new Vector3(0f, 0f, Mathf.Pi / 2f));
-        }
+            HumanParts49.Arm(s, Leather, LeatherDark);
+            if (!_archer) HumanParts49.Sword(s);
+        });
+        if (_archer) return;
+        TeamShape(_armL, "warband.shield", HumanParts49.ShieldFace);
+        Shape(_armL, "warband.boss", HumanParts49.ShieldIron);
     }
 
     protected override void Pose(float dt)

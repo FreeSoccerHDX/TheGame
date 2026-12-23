@@ -22,6 +22,9 @@ static partial class Look48
         return Matt.GetOrAdd(c, static c => new StandardMaterial3D { AlbedoColor = c, Roughness = 0.9f });
     }
 
+    /// <summary>0.49: glass that glows at night (NightGlass49.cs).</summary>
+    static StandardMaterial3D Pane(string mark) => new() { AlbedoColor = new Color(0.98f, 0.82f, 0.46f), Roughness = 0.9f, ResourceName = mark };
+
     static StandardMaterial3D Metal(float r, float g, float b)
     {
         var c = new Color(r, g, b);
@@ -30,7 +33,7 @@ static partial class Look48
 
     static readonly StandardMaterial3D Wood = C(0.55f, 0.37f, 0.21f), WoodDark = C(0.31f, 0.20f, 0.12f), WoodLight = C(0.74f, 0.57f, 0.36f), Cut = C(0.82f, 0.67f, 0.45f),
         Stone = C(0.57f, 0.56f, 0.53f), StoneDark = C(0.41f, 0.40f, 0.38f), StoneLight = C(0.69f, 0.67f, 0.62f), Plaster = C(0.88f, 0.83f, 0.72f),
-        Dark = C(0.09f, 0.08f, 0.08f), Glass = C(0.98f, 0.82f, 0.46f), Rope = C(0.78f, 0.68f, 0.48f), Red = C(0.74f, 0.19f, 0.14f), Leaf = C(0.27f, 0.52f, 0.22f),
+        Dark = C(0.09f, 0.08f, 0.08f), Glass = Pane(NightGlass.WindowMark), LampGlass = Pane(NightGlass.LampMark), Rope = C(0.78f, 0.68f, 0.48f), Red = C(0.74f, 0.19f, 0.14f), Leaf = C(0.27f, 0.52f, 0.22f),
         LeafLight = C(0.44f, 0.66f, 0.28f), Cream = C(0.93f, 0.89f, 0.79f), Soil = C(0.36f, 0.26f, 0.17f), Water = C(0.26f, 0.50f, 0.68f), Coal = C(0.13f, 0.13f, 0.14f),
         Gold = C(0.90f, 0.70f, 0.24f), Joint = C(0.49f, 0.48f, 0.45f);
     static readonly StandardMaterial3D Iron = Metal(0.25f, 0.26f, 0.29f), Steel = Metal(0.72f, 0.74f, 0.78f), Brass = Metal(0.86f, 0.64f, 0.26f), Copper = Metal(0.80f, 0.45f, 0.26f);
@@ -412,7 +415,7 @@ static partial class Look48
 
     static void Lantern(Node3D parent, Vector3 pos, float s = 1f)
     {
-        Box(parent, 0.1f * s, 0.14f * s, 0.1f * s, Glass, pos);
+        Box(parent, 0.1f * s, 0.14f * s, 0.1f * s, LampGlass, pos);
         Box(parent, 0.14f * s, 0.025f * s, 0.14f * s, Iron, pos + new Vector3(0, -0.08f * s, 0));
         Frustum(parent, 0.02f * s, 0.12f * s, 0.07f * s, Iron, pos + new Vector3(0, 0.105f * s, 0), 4);
     }

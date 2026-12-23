@@ -283,6 +283,25 @@ public sealed class BiomeMap
         return a.Biome[cell + (near / 3 - 1) * Side + near % 3 - 1];
     }
 
+    /// <summary>0.49: about how far (m) a point lies outside the regions of a biome: 0 inside, infinite far away.</summary>
+    public double Outside(Biome b, double x, double z)
+    {
+        var a = _table.Value;
+        byte u = a.Uniform[Cell(x, z)];
+        if (u != 255) return u == (byte)b ? 0 : double.PositiveInfinity;
+        (x, z) = Warp(x, z);
+        int cell = Cell(x, z);
+        double near = double.MaxValue, own = double.PositiveInfinity;
+        for (int k = 0; k < 9; k++)
+        {
+            int c = cell + (k / 3 - 1) * Side + k % 3 - 1;
+            double dx = a.X[c] - x, dz = a.Z[c] - z, d = dx * dx + dz * dz;
+            if (d < near) near = d;
+            if (a.Biome[c] == b && d < own) own = d;
+        }
+        return (own - near) / (2 * Region);
+    }
+
     /// <summary>Bit set of the biomes that can occur near a point (a table look-up).</summary>
     public int MaskNear(double x, double z) => _table.Value.Mask[Cell(x, z)];
     public bool MayBe(Biome b, double x, double z) => (MaskNear(x, z) & 1 << (int)b) != 0;

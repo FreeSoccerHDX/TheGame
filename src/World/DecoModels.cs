@@ -11,7 +11,7 @@ namespace Gnomeworks.World;
 // 0.48: the ten objects are drawn by Look48 (Look48Deco.cs).
 public static class DecoModels
 {
-    static StandardMaterial3D _stone, _stoneDark, _stoneLight, _leaf, _leafDark, _water, _glow;
+    static StandardMaterial3D _stone, _stoneDark, _stoneLight, _leaf, _leafDark, _water;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c) => slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = 0.9f };
 
@@ -27,11 +27,6 @@ public static class DecoModels
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
     };
 
-    static StandardMaterial3D Glow => _glow ??= new StandardMaterial3D
-    {
-        AlbedoColor = new Color(1f, 0.82f, 0.45f), EmissionEnabled = true, Emission = new Color(1f, 0.70f, 0.30f), EmissionEnergyMultiplier = 1.6f,
-    };
-
     /// <summary>Ids of the deco buildings this class draws (tests).</summary>
     public static readonly string[] Ids =
     {
@@ -44,7 +39,7 @@ public static class DecoModels
     {
         "building.deco_flowerbed" => Look48.FlowerBed(),
         "building.deco_bench" => Look48.GardenBench(),
-        "building.deco_lantern" => Look48.StreetLantern(Glow),
+        "building.deco_lantern" => Look48.StreetLantern(),
         "building.deco_statue" => Look48.GuardianStatue(),
         "building.deco_fountain" => Look48.Fountain(Water),
         "building.deco_haybales" => Look48.HayBales(),

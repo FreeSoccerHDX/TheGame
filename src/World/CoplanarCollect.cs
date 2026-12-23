@@ -59,7 +59,8 @@ public sealed class CoplanarCollect
                 string code = sm.Shader?.Code ?? "";
                 if (!soft && (code.Contains("blend_add") || code.Contains("ALPHA"))) continue; // flames, smoke, glass
                 vertex = code.Contains("COLOR");
-                tint = vertex ? new Color(0.9f, 1f, 1.1f) : new Color(0.1f, 0.2f, 0.6f);
+                // 0.49: window glass shows the plain vertex colour, like the plain parts beside it.
+                tint = NightGlass.Is(sm) ? Colors.White : vertex ? new Color(0.9f, 1f, 1.1f) : new Color(0.1f, 0.2f, 0.6f);
             }
             var arrays = mi.Mesh.SurfaceGetArrays(s);
             var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();

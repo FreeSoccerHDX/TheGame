@@ -175,8 +175,10 @@ public static class Caves49Tests
         var open = Gen().Caves.Open.ToList();
         var states = new CaveStore();
         states.Of(open[1].Id).Visited = true;
+        states.Maps.LoadData(new[] { new CaveMapData { Player = "a", Cave = open[3].Id, Cells = "AQ==" } });
         var finds = states.Finds;
         CaveFindRules.TakeOver(finds, open, states, null, new[] { 1, 2 });
+        Assert.True(finds.Has(1, open[3].Id), "a cave somebody has a map of is known, also after its guardian came back");
         Assert.True(finds.Ready && finds.Has(1, open[1].Id) && finds.Has(2, open[1].Id) && !finds.Has(1, open[0].Id), "a visited cave is known to all when nobody's explored area says more");
         finds.Add(1, open[2].Id);
         CaveFindRules.TakeOver(finds, open, states, null, new[] { 1, 2, 3 });

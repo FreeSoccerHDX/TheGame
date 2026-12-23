@@ -11,17 +11,14 @@ public sealed partial class FrostTrollModel : TrollModel
 {
     static readonly Color Ice = new(0.72f, 0.9f, 1f), IceDark = new(0.5f, 0.72f, 0.9f);
 
-    protected override Color SkinC => new(0.56f, 0.67f, 0.74f);
-    protected override Color SkinDarkC => new(0.4f, 0.52f, 0.62f);
-    protected override Color HeadC => IceDark;
-    protected override Color EyesC => new(0.55f, 0.95f, 1f);
+    protected override TrollLook Look => TrollLook.Frost;
 
     protected override void Dress(Node3D torso, Node3D armR)
     {
         for (int i = 0; i < 7; i++)
         {
             float x = (i % 4 - 1.5f) * 0.26f, y = 1.05f - (i / 4) * 0.34f;
-            Part(torso, new CylinderMesh { TopRadius = 0f, BottomRadius = 0.085f, Height = 0.42f - (i / 4) * 0.08f, RadialSegments = 5, Rings = 1 }, i % 2 == 0 ? Ice : IceDark, x, y, 0.5f,
+            Part(torso, new CylinderMesh { TopRadius = 0f, BottomRadius = 0.085f, Height = 0.42f - (i / 4) * 0.08f, RadialSegments = 5, Rings = 1 }, i % 2 == 0 ? Ice : IceDark, x, y, 0.62f - 0.45f * x * x,
                 rotation: new Vector3(0.75f, 0f, -x * 0.6f));
         }
         for (int i = 0; i < 3; i++)
@@ -35,10 +32,7 @@ public sealed partial class CrystalTrollModel : TrollModel
 {
     static StandardMaterial3D _glow;
 
-    protected override Color SkinC => new(0.34f, 0.28f, 0.42f);
-    protected override Color SkinDarkC => new(0.24f, 0.19f, 0.31f);
-    protected override Color HeadC => new(0.5f, 0.38f, 0.72f);
-    protected override Color EyesC => new(0.95f, 0.6f, 1f);
+    protected override TrollLook Look => TrollLook.Crystal;
 
     protected override void Dress(Node3D torso, Node3D armR)
     {
