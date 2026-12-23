@@ -148,7 +148,7 @@ public sealed class LangFiles
             foreach (string n in german.Except(english)) list.Add(at + $"{{{n}}} fehlt");
             string rest = LangBook.Placeholder.Replace(e.English, "");
             if (rest.Contains('{') || rest.Contains('}')) list.Add(at + "Klammer { } ohne gültigen Platzhalter");
-            if (rest.IndexOfAny("äöüÄÖÜß„".ToCharArray()) >= 0) list.Add(at + "deutsche Zeichen in der Übersetzung");
+            if (e.English != e.Key && rest.IndexOfAny("äöüÄÖÜß„".ToCharArray()) >= 0) list.Add(at + "deutsche Zeichen in der Übersetzung"); // a name that stays as it is (Grünau) is fine
             if (e.English != e.English.Trim()) list.Add(at + "Leerzeichen am Rand");
             if (Tags(e.Key) != Tags(e.English)) list.Add(at + "Auszeichnungen [b], [color] … sind anders");
         }
