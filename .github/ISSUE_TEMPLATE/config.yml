@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Spiel herunterladen
+    url: https://github.com/FreeSoccerHDX/TheGame/releases
+    about: Die neueste Version für Windows und Linux
+  - name: Hilfe zu Servern und Mehrspieler
+    url: https://github.com/FreeSoccerHDX/TheGame/blob/main/docs/SERVER.md
+    about: Eigenen Server betreiben, Ports, Sicherungen

@@ -67,6 +67,17 @@ public static partial class ModLoader
         ModAssets.Init(_mods, _warnings); // stage 45: asset packs in load order
     }
 
+    /// <summary>
+    /// 0.49: the example mods come with the source package only. Player builds up to 0.48 had them in their program folder,
+    /// where an update leaves them: they are not loaded, else such a player could not join a server without them.
+    /// </summary>
+    public static readonly string[] ExampleMods = { "example", "script_example", "script_runaway" };
+
+#if !GW_PLAYER
+    /// <summary>0.49: tours and tools/mp_test.ps1 (environment GW_TEST_MODS=1, servers too) check data mods with the example mod.</summary>
+    static bool ExampleForTests => System.Environment.GetEnvironmentVariable("GW_TEST_MODS") == "1" || new CmdArgs(OS.GetCmdlineUserArgs()).Has("shots");
+#endif
+
     static void Scan(string root, string origin, List<ModSource> into)
     {
         try
@@ -76,7 +87,13 @@ public static partial class ModLoader
             {
                 string manifest = Path.Combine(dir, "mod.json");
                 if (!File.Exists(manifest)) continue;
+#if GW_PLAYER
+                if (origin == "res" && ExampleMods.Contains(Path.GetFileName(dir))) continue; // left behind by an update from before 0.49
+#endif
                 var src = new ModSource { Folder = dir, Origin = origin, ManifestJson = File.ReadAllText(manifest) };
+#if !GW_PLAYER
+                if (origin == "res" && Path.GetFileName(dir) == "example" && ExampleForTests) src.EnabledOverride = true;
+#endif
                 string data = Path.Combine(dir, "data");
                 if (Directory.Exists(data))
                 {
@@ -128,6 +145,13 @@ public static partial class ModLoader
             var m = ModRules.ParseManifest(src.ManifestJson, src.Folder, new List<string>());
             if (m != null && string.Equals(m.Id, modId, StringComparison.OrdinalIgnoreCase)) return ScriptRules.SourcesOf(m, src);
         }
+#if !GW_PLAYER
+        // 0.49: scripts only for tests (tools/testmods_scripts), e.g. the endless loop.
+        var extra = new List<ModSource>();
+        Scan(ProjectSettings.GlobalizePath("res://tools/testmods_scripts"), "test", extra);
+        foreach (var src in extra.Where(s => Path.GetFileName(s.Folder) == modId))
+            if (ModRules.ParseManifest(src.ManifestJson, src.Folder, new List<string>()) is { } m) return ScriptRules.SourcesOf(m, src);
+#endif
         return new List<ScriptSource>();
     }
 }

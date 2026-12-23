@@ -40,6 +40,8 @@ public sealed class ModSource
     /// <summary>"res" (bundled with the game) or "user" (user mods folder).</summary>
     public string Origin { get; set; } = "user";
     public string ManifestJson { get; set; }
+    /// <summary>0.49: replaces "enabled" of mod.json (tests switch the example mod on), null = as written there.</summary>
+    public bool? EnabledOverride { get; set; }
     /// <summary>Data file name ("items.json") → text.</summary>
     public Dictionary<string, string> DataFiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>File names inside icons/ (e.g. "bench.png").</summary>
@@ -145,7 +147,7 @@ public static class ModRules
         {
             var m = ParseManifest(src.ManifestJson, src.Folder, warnings);
             if (m == null) continue;
-            if (!m.Enabled)
+            if (!(src.EnabledOverride ?? m.Enabled))
             {
                 disabled?.Add(m);
                 byId.Remove(m.Id);

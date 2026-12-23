@@ -9,7 +9,7 @@ public static class ReleaseAssetTests
     public static void Register(Action<string, Action> add)
     {
         add("release: a source install wants the source zip, a build the zip of its platform", Names);
-        add("release: build_info.txt round trip (version, platform; comments and blanks ignored)", BuildInfo);
+        add("release: build_info.txt round trip (version, platform, world format; comments and blanks ignored)", BuildInfo);
         add("release: binaries and .NET folder per platform", Binaries);
     }
 
@@ -23,7 +23,9 @@ public static class ReleaseAssetTests
 
     static void BuildInfo()
     {
-        var (v, p) = ReleaseAssets.ParseBuildInfo(ReleaseAssets.BuildInfoText("0.35.0", "linux"));
+        var (v, p) = ReleaseAssets.ParseBuildInfo(ReleaseAssets.BuildInfoText("0.35.0", "linux", 3));
+        Assert.Equal(3, ReleaseAssets.ParseWorldFormat(ReleaseAssets.BuildInfoText("0.35.0", "linux", 3)) ?? 0, "world format");
+        Assert.True(ReleaseAssets.ParseWorldFormat("name=Gnomeworks\nversion=0.48.0\n") == null, "a build from before 0.49 names no format");
         Assert.Equal("0.35.0", v, "version");
         Assert.Equal("linux", p, "platform");
         var (v2, p2) = ReleaseAssets.ParseBuildInfo("# x\r\n\r\n version = 1.2.3 \r\nPLATFORM=Windows\r\nbogus\r\n");

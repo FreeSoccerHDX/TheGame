@@ -5,21 +5,30 @@
 .DESCRIPTION
     Output (OutDir), <version> from project.godot:
       Gnomeworks-<version>-windows.zip   Gnomeworks.exe (+ .console.exe for the server script), Gnomeworks.pck,
-                                             data_Gnomeworks_windows_x86_64\ (.NET runtime + game code), mods\,
-                                             "Server starten.cmd", build_info.txt, release_manifest.txt
+                                             data_Gnomeworks_windows_x86_64\ (.NET runtime + game code),
+                                             "Server starten.cmd", LICENSE.txt, THIRD_PARTY.txt, licenses\,
+                                             build_info.txt (version, world format), release_manifest.txt
       Gnomeworks-<version>-linux.zip     Gnomeworks.x86_64, Gnomeworks.pck, data_Gnomeworks_linuxbsd_x86_64/,
-                                             mods/, start.sh, start-server.sh, gnomeworks.service, build_info.txt,
+                                             start.sh, start-server.sh, gnomeworks.service, build_info.txt,
                                              share/ (0.42: menu entry, icons 16..512 px, AppStream metainfo; the
                                              installer puts them in place), ... (Unix permissions: binaries and scripts 0755)
       Gnomeworks-<version>.zip           source package for modders (tools\make_release.ps1, unchanged)
       start-server.sh                        the Linux server script as a separate asset (wget it onto a bare server)
       Server-starten.cmd                     0.42: the Windows server script as a separate asset (downloads the game next to it)
       SHA256SUMS                             0.42: "<sha256>  <asset>" of every asset above (sha256sum -c), unsigned
+      release_notes.md                       0.49: text of the GitHub release: the fixed head tools\dist\release_notes.md
+                                             (what to download, SmartScreen, language, "Weltformat: <n>") and the section
+                                             "## <version>" of docs\CHANGELOG.md. The in-game updater reads the world format
+                                             from it to warn before the download: always publish with this file
+    0.49: player builds are compiled with GW_PLAYER (environment GW_PLAYER_BUILD=1 for Gnomeworks.csproj): no guided tour, no
+    test switches, no example mods. -TestBuild keeps them (to run the tour in an exported build); never upload such a build.
+    Afterwards check the result: tools\check_release.ps1 -OutDir <OutDir>.
     0.42: the .NET runtime of both builds leaves out what a player never needs (debugger and dump support, the
     standalone garbage collectors, LTTng tracing, Visual Basic): $TrimmedRuntimeFiles; their deps.json entries go too.
     Every zip has one top-level folder "Gnomeworks/". Nothing is uploaded. Upload (by the lead):
       gh release create v<version> <OutDir>\Gnomeworks-<version>-windows.zip <OutDir>\Gnomeworks-<version>-linux.zip
-         <OutDir>\Gnomeworks-<version>.zip <OutDir>\start-server.sh --repo FreeSoccerHDX/TheGame --title "Gnomeworks <version>" --notes-file notes.md
+         <OutDir>\Gnomeworks-<version>.zip <OutDir>\start-server.sh ... --repo FreeSoccerHDX/TheGame --title "Gnomeworks <version>" --notes-file <OutDir>\release_notes.md
+      (the script prints the whole command)
 
     Export: Godot (console exe) --headless --export-release "<preset>" (export_presets.cfg: "Windows Desktop", "Linux").
     The .NET part is published self-contained, so it needs the runtime pack Microsoft.NETCore.App.Runtime.<rid>
@@ -33,6 +42,7 @@
 .PARAMETER Godot       Godot 4.7.2 .NET console executable (export templates 4.7.2.stable.mono installed).
 .PARAMETER AllowNuGetDownload  Allow the export to download missing .NET runtime packs from nuget.org.
 .PARAMETER SkipSource  Do not build the source zip.
+.PARAMETER TestBuild   With the guided tour, the test switches and the example mods; no release notes, not for upload.
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1
@@ -44,7 +54,8 @@ param(
     [string[]]$Platforms = @('windows', 'linux'),
     [string]$Godot = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe",
     [switch]$AllowNuGetDownload,
-    [switch]$SkipSource
+    [switch]$SkipSource,
+    [switch]$TestBuild
 )
 
 $ErrorActionPreference = 'Stop'
@@ -70,6 +81,9 @@ foreach ($line in [System.IO.File]::ReadAllLines((Join-Path $ProjectDir 'project
 }
 if (-not $version -or $version -notmatch '^\d+(\.\d+)*([-+][0-9A-Za-z.-]+)?$') { throw "No valid application/config/version in project.godot" }
 Write-Host "Gnomeworks $version -> $OutDir"
+$formatLine = Select-String -LiteralPath (Join-Path $ProjectDir 'src\Game\WorldFormat45.cs') -Pattern 'const int Current = (\d+);' | Select-Object -First 1
+if (-not $formatLine) { throw 'WorldFormat.Current not found in src\Game\WorldFormat45.cs' }
+$worldFormat = $formatLine.Matches[0].Groups[1].Value
 
 # ---------------------------------------------------------------- .NET runtime packs (offline export)
 $rids = @{ windows = 'win-x64'; linux = 'linux-x64' }
@@ -102,6 +116,7 @@ else { Remove-Item Env:GW_EXPORT_RUNTIME_VERSION -ErrorAction SilentlyContinue; 
 $env:MSBUILDDISABLENODEREUSE = '1'
 $env:DOTNET_CLI_USE_MSBUILD_SERVER = '0'
 $env:UseSharedCompilation = 'false'
+if ($TestBuild) { Remove-Item Env:GW_PLAYER_BUILD -ErrorAction SilentlyContinue } else { $env:GW_PLAYER_BUILD = '1' } # Gnomeworks.csproj
 if ($AllowNuGetDownload) { $env:RestoreAdditionalProjectSources = 'https://api.nuget.org/v3/index.json' }
 
 # ---------------------------------------------------------------- import once
@@ -221,6 +236,18 @@ function Add-LinuxShare([string]$Root) {
         Copy-Item -LiteralPath $png.FullName -Destination (Join-Path $dir "$AppId.png")
     }
 }
+# 0.49: terms and notices next to the program: LICENSE.txt, THIRD_PARTY.txt and those of the shipped .NET runtime.
+function Add-Licenses([string]$Root, [string]$Platform) {
+    foreach ($n in @('LICENSE.txt', 'THIRD_PARTY.txt')) { Copy-Text (Join-Path $ProjectDir $n) (Join-Path $Root $n) -Crlf:($Platform -eq 'windows') }
+    $packs = Join-Path $nugetRoot ('microsoft.netcore.app.runtime.' + $rids[$Platform])
+    $runtime = if ($pin) { $pin } elseif ($wanted) { $wanted.ToString() } else { '' }
+    $pack = Join-Path $packs $runtime
+    if (-not $runtime -or -not (Test-Path -LiteralPath $pack)) { $pack = (Get-ChildItem -LiteralPath $packs -Directory | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1).FullName }
+    $dir = Join-Path $Root 'licenses\dotnet'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    foreach ($n in @('LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT')) { Copy-Item -LiteralPath (Join-Path $pack $n) -Destination (Join-Path $dir $n) }
+}
+
 $results = @()
 foreach ($p in $Platforms) {
     $stage = Join-Path $OutDir "stage_$p"
@@ -260,8 +287,9 @@ foreach ($p in $Platforms) {
     $trimmed = Remove-RuntimeExtras (Join-Path $root $dotnetDir)
     Write-Host "  left out $trimmed runtime files (debugger, dumps, extra GCs, tracing, Visual Basic)"
 
-    # Bundled mods are read with System.IO from the folder next to the binary (ModLoader: res://mods = program folder).
-    Copy-Item -LiteralPath (Join-Path $ProjectDir 'mods') -Destination (Join-Path $root 'mods') -Recurse
+    # The example mods belong to the source package; a test build reads them from the folder next to the binary.
+    if ($TestBuild) { Copy-Item -LiteralPath (Join-Path $ProjectDir 'mods') -Destination (Join-Path $root 'mods') -Recurse }
+    Add-Licenses $root $p
     $exec = @($binaries[$p])
     if ($p -eq 'windows') {
         Copy-Text (Join-Path $dist 'Server starten.cmd') (Join-Path $root 'Server starten.cmd') -Crlf
@@ -270,7 +298,7 @@ foreach ($p in $Platforms) {
         Copy-Text (Join-Path $dist 'gnomeworks.service') (Join-Path $root 'gnomeworks.service')
         Add-LinuxShare $root
     }
-    [System.IO.File]::WriteAllText((Join-Path $root 'build_info.txt'), "# Gnomeworks player build (read by the in-game updater)`nname=Gnomeworks`nversion=$version`nplatform=$p`n", $utf8)
+    [System.IO.File]::WriteAllText((Join-Path $root 'build_info.txt'), "# Gnomeworks player build (read by the in-game updater)`nname=Gnomeworks`nversion=$version`nplatform=$p`nworldformat=$worldFormat`n", $utf8)
     $manifest = New-Object System.Text.StringBuilder
     [void]$manifest.Append("# Gnomeworks $version ($p) - files of this build`n")
     foreach ($f in (Get-RelFiles $root)) { [void]$manifest.Append($f.Rel + "`n") }
@@ -319,5 +347,23 @@ $results += [pscustomobject]@{ Asset = 'SHA256SUMS'; Files = 1; MB = 0; Path = $
 Write-Host ''
 $results | Format-Table Asset, MB, Files -AutoSize | Out-String | Write-Host
 $assets = ($results | ForEach-Object { '"' + $_.Path + '"' }) -join ' '
-Write-Host "Upload: gh release create v$version $assets --repo FreeSoccerHDX/TheGame --title `"Gnomeworks $version`" --notes-file notes.md"
+if ($TestBuild) {
+    Write-Host 'TEST BUILD (tour, test switches, example mods): do not upload.'
+} else {
+    # 0.49: the text of the release: fixed head + section of this version in docs\CHANGELOG.md
+    $changes = ''
+    $changelog = Join-Path $ProjectDir 'docs\CHANGELOG.md'
+    if (Test-Path -LiteralPath $changelog) {
+        $all = [System.IO.File]::ReadAllText($changelog, $utf8).Replace("`r`n", "`n")
+        $m = [regex]::Match($all, '(?ms)^## ' + [regex]::Escape($version) + '\b[^\n]*\n(.*?)(?=^## |\z)')
+        if ($m.Success) { $changes = $m.Groups[1].Value.Trim() }
+    }
+    if (-not $changes) { Write-Warning "docs\CHANGELOG.md has no section '## $version': add the news to release_notes.md before publishing." }
+    $notes = Join-Path $OutDir 'release_notes.md'
+    $head = [System.IO.File]::ReadAllText((Join-Path $dist 'release_notes.md'), $utf8).Replace("`r`n", "`n")
+    [System.IO.File]::WriteAllText($notes, $head.Replace('@VERSION@', $version).Replace('@FORMAT@', $worldFormat).Replace('@TEXT@', $changes).TrimEnd() + "`n", $utf8)
+    Write-Host "Check:  powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_release.ps1 -OutDir `"$OutDir`""
+    Write-Host "Upload: gh release create v$version $assets --repo FreeSoccerHDX/TheGame --title `"Gnomeworks $version`" --notes-file `"$notes`""
+}
+Remove-Item Env:GW_PLAYER_BUILD -ErrorAction SilentlyContinue
 $results | ForEach-Object { $_.Path }

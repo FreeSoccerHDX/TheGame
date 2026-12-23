@@ -255,7 +255,7 @@ public static class ModManagerTests
         var baseData = ModRules.DataFiles.Where(f => File.Exists(Path.Combine(Program.DataFolder, f)))
             .ToDictionary(f => f, f => File.ReadAllText(Path.Combine(Program.DataFolder, f)));
         string exampleDir = Path.Combine(Path.GetDirectoryName(Program.DataFolder), "mods", "example");
-        var example = new ModSource { Folder = exampleDir, Origin = "res", ManifestJson = File.ReadAllText(Path.Combine(exampleDir, "mod.json")) };
+        var example = new ModSource { Folder = exampleDir, Origin = "res", EnabledOverride = true, ManifestJson = File.ReadAllText(Path.Combine(exampleDir, "mod.json")) }; // 0.49: off by default
         foreach (var f in Directory.GetFiles(Path.Combine(exampleDir, "data"), "*.json")) example.DataFiles[Path.GetFileName(f)] = File.ReadAllText(f);
         var sources = TestMods().Append(example).ToList();
         Assert.Equal(5, sources.Count - 1, "five test mods");

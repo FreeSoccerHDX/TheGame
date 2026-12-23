@@ -18,7 +18,7 @@ public static class StockCategories
 
     static readonly HashSet<string> BuildingItems = new(StringComparer.Ordinal)
     {
-        "item.wood", "item.planks", "item.stone", "item.stone_brick", "item.sticks", "item.flint", "item.resin", "item.clay", "item.brick",
+        "item.wood", "item.planks", "item.stone", "item.stone_brick", "item.stone_slab", "item.sticks", "item.flint", "item.resin", "item.clay", "item.brick",
     };
 
     /// <summary>Category of a stockpile key (VillageRules.Food and every food item → Nahrung).</summary>

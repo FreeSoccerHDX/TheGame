@@ -19,6 +19,8 @@ public partial class Main
     int _retryNo = -1;
     double _retryIn;
     string _stepShown;
+    /// <summary>Tour: seconds of silence the banner shows (there is no real server that falls silent).</summary>
+    double? _silenceTest;
 
     /// <summary>A broken connection is being tried again.</summary>
     bool Retrying => _retryNo >= 0;

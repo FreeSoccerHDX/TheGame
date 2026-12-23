@@ -94,6 +94,7 @@ public partial class Main : Node
         _args = new CmdArgs(OS.GetCmdlineUserArgs());
         StartHangWatch(); // 0.44: a hang in a scripted run is never silent (MainHangWatch44.cs)
         UI.TooltipStyler.Install(GetTree()); // 0.31: every tooltip wraps at ~360 px (TooltipStyler.cs)
+#if !GW_PLAYER // 0.49: benchmarks and tests only in the developer build (MainPlayer49.cs)
         if (_args.Has("bench-units") && !_args.Has("bench-render"))
         {
             RunBenchHeadless(); // 0.12: unit benchmark (Tour/Bench.cs)
@@ -109,6 +110,7 @@ public partial class Main : Node
             RunBenchLoad(); // 0.19: load test (Tour/BenchLoad.cs, src/Net/LoadBench.cs)
             return;
         }
+#endif
         SetupSignals(); // 0.42: Ctrl+C, SIGTERM, SIGHUP save and quit (MainSignals.cs)
         if (_args.Has("server"))
         {
@@ -137,14 +139,18 @@ public partial class Main : Node
         GameSettings.Current.Apply();
         AudioManager.Instance?.StartMusic();
         EnterMenu();
+#if !GW_PLAYER
         if (_args.Has("shots")) _ = RunAutomation(_args.Get("shots"));
         else if (_args.Has("load-probe")) _ = RunLoadProbe(_args.Get("load-probe")); // 0.39 (Tour/TourLoading39.cs)
-        else if (_args.Has("join")) _ = AutoJoin(_args.Get("join"));
-        else if (_args.Has("host")) _ = AutoHost();
         else if (_args.Has("bench-units")) _ = RunBenchRender(); // 0.12 (Tour/Bench.cs)
         else if (_args.Has("bench-perf40")) _ = RunBenchPerf40(); // 0.40 (Tour/BenchPerf40.cs)
         else if (_args.Has("bench-firstuse")) _ = RunBenchFirstUse49(); // 0.49 (Tour/BenchFirstUse49.cs)
         else if (_args.Has("bench-city")) _ = RunBenchCity47(); // 0.47 dense town (Tour/BenchCity47.cs)
+        else
+#endif
+        if (_args.Has("self-check")) _ = RunSelfCheck49(_args.Get("self-check")); // 0.49: the release check of the shipped build (MainSelfCheck49.cs)
+        else if (_args.Has("join")) _ = AutoJoin(_args.Get("join")); // MainPlayer49.cs
+        else if (_args.Has("host")) _ = AutoHost();
     }
 
     // ---------------------------------------------------------------- setup
@@ -241,6 +247,7 @@ public partial class Main : Node
         SetupAdminUi(root); // 0.19: chat, admin buttons, "Sicherungen" (MainAdmin.cs)
         SetupSaveIndicator(); // 0.20: "Speichern …" while the background writer works (MainSave.cs)
         SetupCrashLog(root); // 0.39: session marker, dialog about an earlier crash (MainCrash.cs)
+        SetupDelivery49(root); // 0.49: credits, "Fehler melden", quiet update check (MainDelivery49.cs)
         SetupLeave(root); // 0.49: the question after a failed save (MainLeave49.cs)
 
         _menu.UpdateRequested += () =>
@@ -478,7 +485,7 @@ public partial class Main : Node
         authority.Buildings = session.Buildings;
         authority.Units = session.Units; // 0.11
         authority.HostSharesUnits = true; // 0.12: the host's view reads the authority's units directly
-        authority.AllowDebugCommands = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--mp-test") || a.StartsWith("--shots") || a == "--debug-commands");
+        authority.AllowDebugCommands = new CmdArgs(OS.GetCmdlineUserArgs()) is var args && (args.Has("mp-test") || args.Has("shots") || args.Has("debug-commands"));
         authority.WorkerHungerScale = authority.AllowDebugCommands ? 0 : 1; // 0.15: scripted test runs keep the workers fed (steps set hunger by debug command)
         authority.TimedDemolish = !authority.AllowDebugCommands; // 0.34: tear-down takes time; scripted runs keep the instant cleanups (tests opt in)
         authority.AddPlayer(NetConst.HostNetId, session.Inventory, player.PlayerX ?? player.FocusX, player.PlayerZ ?? player.FocusZ,
@@ -897,7 +904,9 @@ public partial class Main : Node
             if (double.TryParse(_args.Get("quit-after"), NumberStyles.Float, CultureInfo.InvariantCulture, out double after)) _quitAfter = after;
             _state = State.Server;
             _net = NetMode.Host;
+#if !GW_PLAYER
             if (_args.Has("log-map")) GD.Print($"[server] map ground: {MapGroundText(gen)}"); // 0.40: mp_test group "maptypes"
+#endif
             Console.CancelKeyPress += OnCancelKey;
             GD.Print($"[server] ready: world '{save.Meta.Name}', seed {save.Config.Seed}, {save.Config.Width} x {save.Config.Height}, map {MapTypes.Key(gen.Map)}, port {port}, "
                 + $"autosave {(minutes > 0 ? $"every {minutes} min" : "off")}; stop with Ctrl+C{(_stopFile != null ? $" or by creating {_stopFile}" : "")}");
@@ -1128,7 +1137,9 @@ public partial class Main : Node
     public override void _Process(double delta)
     {
         using var prof = Gnomeworks.Game.Profiler.Scope("main"); // 0.15 profiler
+#if !GW_PLAYER
         _stall.Frame(); // 0.39: measurement (Tour/TourLoading39.cs)
+#endif
         if (LoadTrace.Running) LoadTrace.Frame(_loading.StatusText);
         HangBeat(); // 0.44 (MainHangWatch44.cs)
         TickCrashLog(delta); // 0.39 (MainCrash.cs)
@@ -1230,7 +1241,7 @@ public partial class Main : Node
     public override void _UnhandledInput(InputEvent e)
     {
         if (_state == State.Server) return;
-        if ((_state is State.Playing or State.Paused) && e.IsActionPressed("toggle_debug") && _world != null)
+        if ((_state is State.Playing or State.Paused) && e.IsActionPressed("toggle_debug") && _world != null && DebugAccess49.Allowed)
         {
             _hud.ToggleDebug();
             GetViewport().SetInputAsHandled();
@@ -1295,7 +1306,7 @@ public partial class Main : Node
                 if (!_options.HandleCancel()) Resume();
                 break;
             case State.Menu:
-                if (_crashDialog.HandleCancel() || _options.HandleCancel() || _update.HandleCancel()) break; // 0.39: crash dialog
+                if (_crashDialog.HandleCancel() || _credits.HandleCancel() || _bugReport.HandleCancel() || _options.HandleCancel() || _update.HandleCancel()) break; // 0.39: crash dialog
                 if (_newWorld.Visible) ShowMenuPanel();
                 else _menu.HandleCancel(); // 0.13: also the server list and the world list (delete question first)
                 break;
@@ -1330,44 +1341,11 @@ public partial class Main : Node
         Gnomeworks.World.RampView.Release(); // 0.37: ramp materials (leak warnings at exit)
     }
 
+#if !GW_PLAYER // 0.49: everything below only in the developer build (MainPlayer49.cs)
     // ---------------------------------------------------------------- multiplayer test hooks (tools/mp_test.ps1)
 
     bool _mpDone;
     readonly Dictionary<int, (MoveState State, int Updates, double FirstX, double FirstZ, double Moved)> _hostSeen = new();
-
-    /// <summary>--join=HOST[:PORT] [--name=NAME]: joins through the multiplayer dialog, like a player.</summary>
-    async Task AutoJoin(string target)
-    {
-        await Frames(3);
-        string name = _args.Get("name") ?? GameSettings.Current.PlayerName;
-        GD.Print($"[mp] auto-join {target} as '{name}' (player id {GameSettings.Current.PlayerId})");
-        _menu.ShowMultiplayer(); // 0.13: the server list is a page of the menu
-        _mp.Fill(name, target);
-        _mp.Submit();
-        if (_client == null) _lastJoinError = "the dialog refused the input";
-        if (_args.Has("mp-test")) await MpTest(_args.Get("mp-test"));
-    }
-
-    /// <summary>--host=PORT [--bind=ADDR] [--world=NAME] [--seed=TEXT]: loads or creates a world and opens it.</summary>
-    async Task AutoHost()
-    {
-        await Frames(3);
-        if (!int.TryParse(_args.Get("host"), out int port)) port = GameSettings.Current.HostPort;
-        string name = _args.Get("world") ?? "Mehrspieler-Test";
-        var save = SaveSystem.FindWorld(name);
-        if (save != null) LoadWorld(save);
-        else CreateWorld(new NewWorldRequest(name, _args.Get("seed") ?? "4242", 10000, 10000, Needs: true)); // hunger/thirst on like a dedicated server (0.11)
-        await WaitFor(() => _state == State.Playing, 90);
-        bool ok = _state == State.Playing && OpenToNetwork(port, _args.Get("bind"));
-        GD.Print($"[mp] host open on port {port}: {ok}");
-        if (!ok)
-        {
-            GetTree().Quit(1);
-            return;
-        }
-        _server.RemoteMoved += TrackHostSeen;
-        if (_args.Has("mp-test")) await MpTest(_args.Get("mp-test"));
-    }
 
     void TrackHostSeen(int netId, MoveState s)
     {
@@ -1689,8 +1667,6 @@ public partial class Main : Node
         GetTree().Quit(exitCode);
     }
 
-    bool InGame => (_state is State.Playing or State.Paused) && _world?.Player != null;
-
     async Task SampleLoop(IPlayerDirectory dir)
     {
         while (!_mpDone && InGame)
@@ -1847,8 +1823,6 @@ public partial class Main : Node
         GD.Print($"[mp] pickup done: started={started} gone={gone && _session.Piles.Get(pile.Id) == null} inv={InventoryText(_session.Inventory.ToData())}");
     }
 
-    static string Inv(FormattableString text) => FormattableString.Invariant(text);
-
     // ---------------------------------------------------------------- automated test tour
 
     /// <summary>
@@ -1949,6 +1923,7 @@ public partial class Main : Node
         ("ages45", TourAges45), // 0.45 seven ages in the research window and the build menu, worlds of older versions (TourAges45.cs)
         ("popcap45", TourPopCap45), // 0.45 population limit per age (TourPopCap45.cs)
         ("housing45", TourHousing45), // 0.45 house levels, Langhaus, Steinhaus, needs, house bonus (TourHousing45.cs)
+        ("delivery49", TourDelivery49), // 0.49 F2 option, bug report, credits, quiet update check, warning before an update, offline (TourDelivery49.cs)
         ("controls49", TourControls49), // 0.49 camera jump, own ability keys, help in a cave, UI size, window, background, graphics, map colours, defaults (TourControls49.cs)
         ("windows49", TourWindows49), // 0.49 inventory only where needed, order and folding, chest buttons, provisions, questions (TourWindows49.cs)
         ("map49", TourMap49), // 0.49 names without overlaps, grouped layers, ore legend and share (TourWindows49.cs)
@@ -2635,11 +2610,14 @@ public partial class Main : Node
 
     static double Dist(double ax, double az, double bx, double bz) => Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
 
+#endif
+
     async Task Frames(int count)
     {
         for (int i = 0; i < count; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
+#if !GW_PLAYER
     async Task Shot(string dir, string name)
     {
         await Frames(2);
@@ -2648,4 +2626,5 @@ public partial class Main : Node
         ulong draws = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame);
         GD.Print($"[auto] {name}: {Engine.GetFramesPerSecond():0} FPS, {draws} draw calls, {_world.Terrain.ReadyCount}/{_world.Terrain.DesiredCount} tiles");
     }
+#endif
 }

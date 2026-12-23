@@ -2,6 +2,6 @@
   "id": "example",
   "name": "Beispiel-Mod",
   "version": "1.0",
-  "description": "Zeigt, wie Daten-Mods funktionieren: eine Steinplatte (Rezept von Hand) und eine Steinbank zum Bauen.",
-  "enabled": true
+  "description": "Zeigt, wie Daten-Mods funktionieren: eine Zierplatte (Rezept von Hand) und eine Zierbank zum Bauen.",
+  "enabled": false
 }

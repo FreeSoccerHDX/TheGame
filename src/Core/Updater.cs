@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Gnomeworks.Game;
 
 namespace Gnomeworks.Core;
 
@@ -44,6 +45,8 @@ public sealed class ReleaseInfo
     public string SumsUrl { get; init; }
     public string SumsApiUrl { get; init; }
     public ReleaseSource Source { get; init; }
+    /// <summary>0.49: format of the worlds this release loads (UpdateRules.FormatInNotes), null = it does not say.</summary>
+    public int? WorldFormat { get; init; }
     /// <summary>Path of the zip when the source is a local test package.</summary>
     public string LocalZip { get; init; }
 
@@ -51,9 +54,6 @@ public sealed class ReleaseInfo
 }
 
 public enum CheckStatus { UpToDate, UpdateAvailable, NoReleases, Unreachable, Failed }
-
-/// <summary>What the player can do about a failed check (the dialog shows a button for it).</summary>
-public enum CheckHelp { None, GitHubLogin, InstallGitHubCli }
 
 public sealed class CheckResult
 {
@@ -64,9 +64,6 @@ public sealed class CheckResult
     public string Message { get; }
     /// <summary>German explanation shown below the state line, or null.</summary>
     public string Detail { get; }
-    /// <summary>For Unreachable: sign in with the GitHub CLI, or install it first (private repository).</summary>
-    public CheckHelp Help { get; set; }
-
     public CheckResult(CheckStatus status, ReleaseInfo release = null, string message = null, string detail = null)
     {
         Status = status;
@@ -85,6 +82,8 @@ public sealed class PreparedUpdate
     public string BackupZip { get; init; }
     public string HelperScript { get; init; }
     public IReadOnlyList<string> StaleFiles { get; init; }
+    /// <summary>0.49: world format of the unpacked version, null if the package does not say.</summary>
+    public int? WorldFormat { get; init; }
 }
 
 /// <summary>An expected failure with a German message that can be shown as is.</summary>
@@ -95,7 +94,7 @@ public sealed class UpdaterException : Exception
 
 /// <summary>
 /// In-game updater (UI-free): finds the latest release of the game's GitHub repository
-/// (GitHub CLI first, because the repository may be private; then the anonymous REST API),
+/// (anonymous REST API; 0.49: only a copy run from its source folder asks the GitHub CLI when that fails),
 /// downloads the release asset "Gnomeworks-&lt;version&gt;.zip" into the update folder,
 /// extracts it safely into a staging folder, backs up the installed files and writes a
 /// PowerShell helper that – after the game has quit – copies the new version over the
@@ -157,8 +156,10 @@ public sealed class Updater
     public string TestUrl { get; init; }
     /// <summary>0.35 test hook --update-test-mbps=N: the local test package is copied at about N MB/s (visible progress).</summary>
     public double TestMbps { get; init; }
-    /// <summary>Test hook --update-no-gh: skip the GitHub CLI and ask the REST API directly.</summary>
+    /// <summary>Test hook --update-no-gh: never ask the GitHub CLI.</summary>
     public bool SkipGitHubCli { get; set; }
+    /// <summary>Address of the question for the newest release (tests answer it themselves).</summary>
+    public string ApiUrl { get; init; } = $"https://api.github.com/repos/{Repo}/releases/latest";
 
     /// <summary>Receives every log line (e.g. GD.Print); may be called from worker threads.</summary>
     public Action<string> LogSink { get; set; }
@@ -195,7 +196,7 @@ public sealed class Updater
         // 0.35: an exported build lives next to its binary (res:// is inside the pck there).
         string install = exported ? Path.GetDirectoryName(Godot.OS.GetExecutablePath()) : Godot.ProjectSettings.GlobalizePath("res://");
         string updateDir = args?.Get("update-dir");
-        if (string.IsNullOrWhiteSpace(updateDir)) updateDir = Godot.ProjectSettings.GlobalizePath("user://update");
+        if (string.IsNullOrWhiteSpace(updateDir)) updateDir = DefaultUpdateDir();
         string testZip = args?.Get("update-test-zip");
         string processName;
         using (var self = Process.GetCurrentProcess()) processName = self.ProcessName;
@@ -210,6 +211,19 @@ public sealed class Updater
             TestMbps = double.TryParse(args?.Get("update-test-mbps"), NumberStyles.Float, CultureInfo.InvariantCulture, out var mbps) ? mbps : 0,
         };
     }
+
+    /// <summary>
+    /// Working folder. 0.49: on Windows below %LOCALAPPDATA% (downloads and program backups of some 100 MB do not belong into the
+    /// roaming profile); elsewhere user://update as before. Main thread only.
+    /// </summary>
+    public static string DefaultUpdateDir()
+    {
+        string local = OperatingSystem.IsWindows() ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) : "";
+        return string.IsNullOrEmpty(local) ? OldUpdateDir() : Path.Combine(local, "Gnomeworks", "update");
+    }
+
+    /// <summary>The updater's folder up to 0.48.</summary>
+    public static string OldUpdateDir() => Godot.ProjectSettings.GlobalizePath("user://update");
 
     // ---------------------------------------------------------------- progress (polled by the UI)
 
@@ -368,33 +382,15 @@ public sealed class Updater
             }
         }
 
-        string cliProblem;
-        var help = CheckHelp.None;
-        string gh = SkipGitHubCli ? null : FindGitHubCli();
-        if (gh != null)
-        {
-            var cli = await QueryWithCli(gh, ct);
-            if (cli.Release != null) return Evaluate(cli.Release);
-            if (cli.NoReleases)
-            {
-                Log("Das Repository hat noch kein veröffentlichtes Release.");
-                return new CheckResult(CheckStatus.NoReleases, null, "Noch keine Version veröffentlicht",
-                    $"Im Repository {Repo} gibt es noch kein veröffentlichtes Release.");
-            }
-            cliProblem = cli.Problem;
-            if (cli.NeedsLogin) help = CheckHelp.GitHubLogin;
-        }
-        else
-        {
-            if (!SkipGitHubCli) help = CheckHelp.InstallGitHubCli;
-            cliProblem = SkipGitHubCli ? "GitHub CLI übersprungen (--update-no-gh)." : "Die GitHub CLI (gh) ist auf diesem PC nicht installiert.";
-        }
-        Log("GitHub CLI: " + cliProblem);
-
-        var api = await QueryWithApi(cliProblem, ct);
+        var api = await QueryWithApi(ct);
         if (api.Release != null) return Evaluate(api.Release);
-        if (api.Result.Status == CheckStatus.Unreachable) api.Result.Help = help;
-        return api.Result;
+        // 0.49: the GitHub CLI is a tool of developers; players never see it. It helps when the anonymous limit is used up.
+        string gh = IsExportedBuild || SkipGitHubCli || api.Offline ? null : FindGitHubCli();
+        if (gh == null) return api.Result;
+        var cli = await QueryWithCli(gh, ct);
+        if (cli.Release != null) return Evaluate(cli.Release);
+        Log("GitHub CLI: " + (cli.NoReleases ? "kein veröffentlichtes Release." : cli.Problem));
+        return cli.NoReleases ? new CheckResult(CheckStatus.NoReleases) : api.Result;
     }
 
     CheckResult Evaluate(ReleaseInfo release)
@@ -424,6 +420,7 @@ public sealed class Updater
     {
         if (!File.Exists(path)) throw new UpdaterException($"Testpaket nicht gefunden: {path}");
         string version;
+        int? format = null;
         try
         {
             using var zip = ZipFile.OpenRead(path);
@@ -434,6 +431,7 @@ public sealed class Updater
             using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
             string text = reader.ReadToEnd();
             version = IsExportedBuild ? ReleaseAssets.ParseBuildInfo(text).Version : ReadProjectVersion(text);
+            if (IsExportedBuild) format = ReleaseAssets.ParseWorldFormat(text);
         }
         catch (InvalidDataException e)
         {
@@ -452,6 +450,7 @@ public sealed class Updater
             AssetSize = new FileInfo(path).Length,
             Source = string.IsNullOrEmpty(TestUrl) ? ReleaseSource.LocalZip : ReleaseSource.GitHubApi,
             AssetUrl = string.IsNullOrEmpty(TestUrl) ? null : TestUrl,
+            WorldFormat = format,
             LocalZip = path,
         };
     }
@@ -460,7 +459,6 @@ public sealed class Updater
     {
         public ReleaseInfo Release;
         public bool NoReleases;
-        public bool NeedsLogin;
         public string Problem;
     }
 
@@ -495,7 +493,7 @@ public sealed class Updater
 
         string error = FirstLine(view.StdErr + "\n" + view.StdOut);
         if (view.ExitCode == 4 || Contains(error, "gh auth login") || Contains(error, "not logged"))
-            return new CliOutcome { NeedsLogin = true, Problem = "Die GitHub CLI ist auf diesem PC nicht angemeldet." };
+            return new CliOutcome { Problem = "Die GitHub CLI ist auf diesem PC nicht angemeldet." };
         if (Contains(error, "release not found"))
         {
             // "releases/latest" answers 404 both for "no release yet" and for "no access";
@@ -521,18 +519,22 @@ public sealed class Updater
     {
         public ReleaseInfo Release;
         public CheckResult Result;
+        /// <summary>No connection at all: asking another way is pointless.</summary>
+        public bool Offline;
     }
 
-    async Task<ApiOutcome> QueryWithApi(string cliProblem, CancellationToken ct)
+    async Task<ApiOutcome> QueryWithApi(CancellationToken ct)
     {
-        string url = $"https://api.github.com/repos/{Repo}/releases/latest";
-        Log("Frage GitHub-API (anonym) …");
+        Log("Frage GitHub nach der neuesten Version …");
+        static ApiOutcome Failed(string message, string detail, bool offline = false) =>
+            new() { Result = new CheckResult(CheckStatus.Unreachable, null, message, detail), Offline = offline };
+        const string Later = "Versuche es später noch einmal oder öffne die Download-Seite im Browser.";
         try
         {
             using var http = CreateHttp();
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(ApiTimeout);
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            using var request = new HttpRequestMessage(HttpMethod.Get, ApiUrl);
             request.Headers.Accept.ParseAdd("application/vnd.github+json");
             request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
             using var response = await http.SendAsync(request, timeout.Token);
@@ -542,40 +544,26 @@ public sealed class Updater
                 string json = await response.Content.ReadAsStringAsync(timeout.Token);
                 return new ApiOutcome { Release = ParseRelease(json, ReleaseSource.GitHubApi, WantedAssetName) };
             }
-            if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                return new ApiOutcome
-                {
-                    Result = new CheckResult(CheckStatus.Unreachable, null, "Keine Verbindung zu den Releases.",
-                        $"Das Repository ist privat – auf diesem PC mit der GitHub CLI anmelden (gh auth login) oder das Repository öffentlich machen. " +
-                        $"(Ist es bereits öffentlich, wurde noch keine Version veröffentlicht.)\n{cliProblem}"),
-                };
-            }
+            if (response.StatusCode == HttpStatusCode.NotFound) return new ApiOutcome { Result = new CheckResult(CheckStatus.NoReleases) };
             if (response.StatusCode == HttpStatusCode.Forbidden || (int)response.StatusCode == 429)
-            {
-                return new ApiOutcome
-                {
-                    Result = new CheckResult(CheckStatus.Unreachable, null, "GitHub hat die Anfrage abgelehnt.",
-                        $"Vermutlich ist das Anfragelimit erreicht – später erneut prüfen.\n{cliProblem}"),
-                };
-            }
-            return new ApiOutcome
-            {
-                Result = new CheckResult(CheckStatus.Unreachable, null, $"GitHub antwortet mit HTTP {(int)response.StatusCode}.", cliProblem),
-            };
+                return Failed("GitHub nimmt gerade keine Anfrage an", "Von deinem Internetanschluss kamen in der letzten Stunde zu viele Anfragen. " + Later);
+            return Failed("GitHub ist gerade nicht erreichbar", $"Die Antwort war HTTP {(int)response.StatusCode}. {Later}");
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return new ApiOutcome { Result = new CheckResult(CheckStatus.Unreachable, null, "Keine Verbindung zu GitHub.", $"Zeitüberschreitung bei der Anfrage.\n{cliProblem}") };
+            return Failed("GitHub antwortet nicht", Later);
         }
         catch (HttpRequestException e)
         {
-            Log("GitHub-API: " + e.Message);
-            return new ApiOutcome { Result = new CheckResult(CheckStatus.Unreachable, null, "Keine Verbindung zu GitHub.", $"{e.Message}\n{cliProblem}") };
+            Log($"GitHub-API: {e.HttpRequestError}: {e.Message}");
+            return e.HttpRequestError is HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError
+                ? Failed("Keine Internetverbindung", "Das Spiel erreicht GitHub nicht. Prüfe deine Verbindung und versuche es noch einmal.", offline: true)
+                : Failed("GitHub ist gerade nicht erreichbar", Later);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException)
         {
-            return new ApiOutcome { Result = new CheckResult(CheckStatus.Failed, null, "Unerwartete Antwort von GitHub.", e.Message) };
+            Log("GitHub-API: " + e.Message);
+            return new ApiOutcome { Result = new CheckResult(CheckStatus.Failed, null, "Unerwartete Antwort von GitHub", Later) };
         }
     }
 
@@ -622,6 +610,7 @@ public sealed class Updater
             Version = version,
             Title = Str(root, "name"),
             Notes = Str(root, "body") ?? "",
+            WorldFormat = UpdateRules.FormatInNotes(Str(root, "body")),
             PublishedAt = published,
             AssetName = assetName,
             AssetUrl = assetUrl,
@@ -996,8 +985,16 @@ public sealed class Updater
             StagingDir = StagingDir,
             BackupZip = backup,
             StaleFiles = stale,
+            WorldFormat = SourceWorldFormat(StagingDir),
             HelperScript = helper,
         };
+    }
+
+    /// <summary>0.49: the world format of an unpacked source package.</summary>
+    static int? SourceWorldFormat(string dir)
+    {
+        string file = Path.Combine(dir, "src", "Game", "WorldFormat45.cs");
+        return File.Exists(file) ? UpdateRules.FormatInSource(File.ReadAllText(file, Encoding.UTF8)) : null;
     }
 
     /// <summary>
@@ -1046,6 +1043,7 @@ public sealed class Updater
             StagingDir = StagingDir,
             BackupZip = backup,
             StaleFiles = Array.Empty<string>(),
+            WorldFormat = ReleaseAssets.ParseWorldFormat(File.ReadAllText(Path.Combine(StagingDir, ReleaseAssets.BuildInfoFile), Encoding.UTF8)),
             HelperScript = helper,
         };
     }
@@ -1629,45 +1627,56 @@ public sealed class Updater
     }
 
     /// <summary>
-    /// Opens a console window that runs "gh auth login" (browser sign-in with a one-time code), so a
-    /// private repository becomes reachable. The player completes it there; the dialog checks again afterwards.
+    /// 0.49: first start after an update (off the main thread): removes the download, the helper and older backups, also in the
+    /// folder used up to 0.48, whose newest backup moves over, and brings the version in the Windows settings up to date.
     /// </summary>
-    public void OpenGitHubLogin()
+    public static void AfterUpdate(string updateDir, string oldDir, string installDir, string version, bool exported, Action<string> log)
     {
-        if (!OperatingSystem.IsWindows()) throw new UpdaterException("Die Anmeldung aus dem Spiel geht nur unter Windows – im Terminal „gh auth login“ ausführen.");
-        string gh = FindGitHubCli() ?? throw new UpdaterException("Die GitHub CLI (gh) ist auf diesem PC nicht installiert.");
-        string script = string.Join("\n",
-            "$Host.UI.RawUI.WindowTitle = 'Gnomeworks - GitHub-Anmeldung'",
-            "Write-Host 'Anmeldung bei GitHub für die Updates von Gnomeworks.'",
-            "Write-Host 'Gleich erscheint ein Code: im Browser eingeben und bestätigen.'",
-            "Write-Host ''",
-            $"& '{gh.Replace("'", "''")}' auth login --hostname github.com --git-protocol https --web",
-            "Write-Host ''",
-            "if ($LASTEXITCODE -eq 0) { Write-Host 'Angemeldet. Zurück ins Spiel und dort Erneut prüfen klicken.' -ForegroundColor Green }",
-            "else { Write-Host 'Anmeldung nicht abgeschlossen.' -ForegroundColor Red }",
-            "[void](Read-Host 'Enter zum Schließen')");
-        string powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
-        if (!File.Exists(powershell)) powershell = "powershell.exe";
-        var psi = new ProcessStartInfo(powershell)
+        bool same = string.Equals(NormalizeDir(updateDir), NormalizeDir(oldDir), StringComparison.OrdinalIgnoreCase);
+        bool fresh = UpdateRules.CleanUp(updateDir, version, log);
+        if (!same && UpdateRules.CleanUp(oldDir, version, log))
         {
-            Arguments = "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)),
-            UseShellExecute = true, // own console window
-            WindowStyle = ProcessWindowStyle.Normal,
-        };
-        Log($"Starte GitHub-Anmeldung ({gh} auth login --web)");
+            fresh = true;
+            try
+            {
+                Directory.CreateDirectory(updateDir);
+                foreach (string zip in Directory.GetFiles(oldDir, "backup_*.zip"))
+                {
+                    string to = Path.Combine(updateDir, Path.GetFileName(zip));
+                    var written = File.GetLastWriteTimeUtc(zip);
+                    File.Move(zip, to, true);
+                    File.SetLastWriteTimeUtc(to, written);
+                }
+                foreach (string f in new[] { "update.log", "update.log.old" }.Select(f => Path.Combine(oldDir, f)).Where(File.Exists)) File.Delete(f);
+                if (!Directory.EnumerateFileSystemEntries(oldDir).Any()) Directory.Delete(oldDir);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                log?.Invoke("Aufräumen: " + e.Message);
+            }
+            UpdateRules.KeepNewestBackup(new[] { updateDir }, log);
+        }
+        if (fresh && exported && OperatingSystem.IsWindows() && ShowInstalledVersion(installDir, version)) log?.Invoke($"Windows zeigt jetzt Version {version} an.");
+    }
+
+    /// <summary>Uninstall key of tools/installer/gnomeworks.iss (AppId + "_is1", current user).</summary>
+    const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F0B7C52-2C2B-4F0A-9B7E-8D1B5A0E41C7}_is1";
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    static bool ShowInstalledVersion(string installDir, string version)
+    {
         try
         {
-            using var process = Process.Start(psi) ?? throw new UpdaterException("Das Anmeldefenster ließ sich nicht öffnen.");
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(UninstallKey, writable: true);
+            return key != null && UpdateRules.ShowVersion(installDir, version, n => key.GetValue(n) as string, (n, v) => key.SetValue(n, v));
         }
-        catch (System.ComponentModel.Win32Exception e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            throw new UpdaterException("Das Anmeldefenster ließ sich nicht öffnen: " + e.Message, e);
+            return false;
         }
     }
 
-    // ---------------------------------------------------------------- utilities
-
-    /// <summary>gh.exe on PATH or in its default install folders, or null.</summary>
+    /// <summary>Path of the GitHub CLI, or null.</summary>
     public static string FindGitHubCli()
     {
         string exe = OperatingSystem.IsWindows() ? "gh.exe" : "gh";

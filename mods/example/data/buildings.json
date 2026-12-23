@@ -2,17 +2,18 @@
 {
   "buildings": [
     {
-      "id": "building.stone_bench",
-      "name": "Steinbank",
-      "description": "Eine schlichte Bank aus Steinplatten. Zum Ausruhen und Aussicht genießen (Beispiel-Mod).",
+      "id": "building.ornate_bench",
+      "name": "Zierbank",
+      "description": "Eine schlichte Bank aus Zierplatten. Zum Ausruhen und Aussicht genießen (Beispiel-Mod).",
       "category": "Deko",
       "sizeX": 2,
       "sizeZ": 1,
       "height": 0.5,
+      "model": "stone_bench",
       "cost": [
-        { "item": "item.stone_slab", "amount": 2 },
+        { "item": "item.ornate_slab", "amount": 2 },
       ],
-      "icon": "stone_bench.png",
+      "icon": "ornate_bench.png",
     },
   ],
 }
