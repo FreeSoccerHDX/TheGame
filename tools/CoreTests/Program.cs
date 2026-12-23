@@ -129,6 +129,7 @@ public static class Program
         AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)
         Audio49Tests.Register(Add); // 0.49: mix, loops by sound, volume curve, music pieces
         SaveWriterTests.Register(Add); // 0.20: asynchronous saving (capture on the main thread, background writer)
+        Save49Tests.Register(Add); // 0.49: failed and partial saves, rolling copies, damaged worlds, profiler names
         WorkerLevelTests.Register(Add); // 0.30: worker intelligence levels 0-2 (stage 31)
         TransportTests.Register(Add); // carriers
         Workers43Tests.Register(Add); // 0.43 (agent E): carry places by real load, no-way blocks, "Handwerk", store choice

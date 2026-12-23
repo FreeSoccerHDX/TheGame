@@ -324,7 +324,7 @@ public sealed partial class GameAuthority
             var def = BuildingDatabase.Get(b.Def);
             if (!TransportRules.Applies(def) || b.Construction != null || b.Off || DefenseRules.Wrecked(b)) continue;
             int team = VillageRules.TeamOf(b);
-            var need = TransportRules.StateOf(b, def, i => Village.Count(team, i), out string item);
+            var need = TransportRules.StateOf(b, def, StockOf(team), out string item);
             if (need == TransportNeed.None || need == TransportNeed.InputEmpty && _transportCrew.GetValueOrDefault(b.Id) == 0) continue;
             if (need == TransportNeed.OutputFull && FreeOf(team, item, fresh: false) <= 0 || RulePaused(team, b.Def)) continue; // the store is the problem
             if (!_transportWaits.TryGetValue(b.Id, out var w)) _transportWaits[b.Id] = w = new TransportWait { Since = JobTime, Need = need };
@@ -344,6 +344,15 @@ public sealed partial class GameAuthority
         foreach (var t in Village.Teams.ToList()) AppointPorters(t.Team, stuck);
         foreach (var (b, w) in stuck) WarnTransport(b, w);
     }
+
+    /// <summary>0.49: "how many of this item does the team have", one delegate per team instead of one per building and look.</summary>
+    Func<string, int> StockOf(int team)
+    {
+        if (!_stockOf.TryGetValue(team, out var f)) _stockOf[team] = f = i => Village.Count(team, i);
+        return f;
+    }
+
+    readonly Dictionary<int, Func<string, int>> _stockOf = new();
 
     TransportTeam TransportOf(int team)
     {

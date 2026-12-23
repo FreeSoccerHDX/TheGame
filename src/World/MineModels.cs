@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using Gnomeworks.Game;
 
@@ -56,10 +57,62 @@ public static class MineModels
     public static void Fit(Node3D node, Building b, BuildingDef def, WorldGenerator gen, float baseY)
     {
         if (node == null || b == null || def == null || gen == null) return;
+        int stage = StageOf(b, def);
+        var (key, make) = Plan(b, def, gen, baseY, stage);
+        var old = node.GetNodeOrNull<Node3D>(SetName);
+        if (old != null && old.HasMeta("key") && (string)old.GetMeta("key") == key)
+        {
+            HideModel(node);
+            return;
+        }
+        if (old != null)
+        {
+            node.RemoveChild(old);
+            old.QueueFree();
+        }
+        // 0.49: usually computed ahead (Prepare); a task that is still at it is nearer the end than a new start.
+        var shape = Ahead.Remove(key, out var task) && !task.IsFaulted ? task.GetAwaiter().GetResult() : make();
+        var set = MineExterior.Commit(shape, SetName);
+        MineExterior.Dress(set, gen.Biomes.At(b.X + 0.5, b.Z + 0.5));
+        set.SetMeta("key", key);
+        set.SetMeta("rise", shape.Rise);
+        // The node is turned (and scaled in y for stairs only): the set lives in its local frame.
+        node.AddChild(set);
+        HideModel(node);
+        if (stage < 3) Prepare(b, def, gen, baseY, stage + 1); // the next stage of the building work
+    }
+
+    static int StageOf(Building b, BuildingDef def) => b.Construction == null ? 3 : Math.Clamp((int)(VillageRules.Progress(b, def) * 3f), 0, 2);
+
+    /// <summary>0.49: exteriors computed on worker threads before they are shown, by key (main thread only; the oldest go first).</summary>
+    static readonly Dictionary<string, Task<MineExterior.Shape>> Ahead = new();
+    static readonly Queue<string> AheadOrder = new();
+    const int AheadKept = 12;
+
+    /// <summary>0.49: exteriors waiting to be shown (tests).</summary>
+    public static int Prepared => Ahead.Count;
+
+    /// <summary>
+    /// 0.49: computes the exterior of a mine that will probably be shown soon (the preview rests at this spot, the next stage of
+    /// the building work) off the main thread. Asking again for the same one costs only its key.
+    /// </summary>
+    public static void Prepare(Building b, BuildingDef def, WorldGenerator gen, float baseY, int stage)
+    {
+        if (b == null || def == null || gen == null) return;
+        var (key, make) = Plan(b.Clone(), def, gen, baseY, stage);
+        if (Ahead.ContainsKey(key)) return;
+        Ahead[key] = Task.Run(make);
+        AheadOrder.Enqueue(key);
+        while (Ahead.Count > AheadKept && AheadOrder.TryDequeue(out string oldest)) Ahead.Remove(oldest);
+        while (AheadOrder.Count > AheadKept * 4) AheadOrder.Dequeue();
+    }
+
+    /// <summary>What an exterior depends on, as a key, and the work that computes it (any thread; <paramref name="b"/> must not change meanwhile).</summary>
+    static (string Key, Func<MineExterior.Shape> Make) Plan(Building b, BuildingDef def, WorldGenerator gen, float baseY, int stage)
+    {
         var f = b.GetFootprint(def);
         Func<double, double, float> G = new SurfaceMemo(gen).Height; // 0.40: the same few metres are asked thousands of times (a mine took 170 ms)
         int tier = b.Construction == null && UpgradeRules.CanUpgrade(def) ? UpgradeRules.Tier(b) : 0;
-        int stage = b.Construction == null ? 3 : Math.Clamp((int)(VillageRules.Progress(b, def) * 3f), 0, 2);
         var ore = b.Ore ?? VeinKind.None;
         if (ore != VeinKind.None && b.OreShare <= 0) ore = VeinKind.None;
         float yaw = -Mathf.DegToRad(BuildAngle.Degrees(b.Rotation));
@@ -72,51 +125,39 @@ public static class MineModels
             sig += G(f.CenterX + o.X, f.CenterZ + o.Z) * (k + 1);
         }
         var fill = MineBodyRules.Boxes(f, b.Rotation, FillGround(gen)); // 0.44: as the server and the hitbox
-        string key = FormattableString.Invariant($"{f.X0},{f.Z0},{b.Rotation},{baseY:0.00},{tier},{ore},{stage},{sig:0.0}");
+        string key = FormattableString.Invariant($"{gen.Seed}:{f.X0},{f.Z0},{b.Rotation},{baseY:0.00},{tier},{ore},{stage},{sig:0.0}");
         foreach (var box in fill) key += FormattableString.Invariant($"|{box.X0},{box.Z0},{box.W},{box.D}"); // 0.38: a terrain edit changing the fill rebuilds
-        var old = node.GetNodeOrNull<Node3D>(SetName);
-        if (old != null && old.HasMeta("key") && (string)old.GetMeta("key") == key)
+        return (key, Make);
+
+        MineExterior.Shape Make()
         {
-            HideModel(node);
-            return;
-        }
-        if (old != null)
-        {
-            node.RemoveChild(old);
-            old.QueueFree();
-        }
-        var inv = basis.Inverse();
-        Vector3 Local(double wx, double wz) => inv * new Vector3((float)(wx - f.CenterX), 0, (float)(wz - f.CenterZ));
-        float w = def.SizeX, d = def.SizeZ;
-        var spec = new MineExterior.Spec
-        {
-            W = w,
-            D = d,
-            T = (lx, lz) =>
+            var inv = basis.Inverse();
+            Vector3 Local(double wx, double wz) => inv * new Vector3((float)(wx - f.CenterX), 0, (float)(wz - f.CenterZ));
+            float w = def.SizeX, d = def.SizeZ;
+            var spec = new MineExterior.Spec
             {
-                var o = basis * new Vector3(lx, 0, lz);
-                return G(f.CenterX + o.X, f.CenterZ + o.Z) - baseY;
-            },
-            Rise = MineRules.FaceRise(b, def, G) - (baseY - G(f.CenterX, f.CenterZ)),
-            Tier = tier,
-            Ore = ore,
-            Stage = stage,
-            Seed = (int)((uint)(b.X * 73856093) ^ (uint)(b.Z * 19349663)) & 0xFFFF,
-        };
-        spec.Body.Add((-w / 2, -d / 2, w / 2, d / 2));
-        foreach (var box in fill)
-        {
-            var a = Local(box.X0, box.Z0);
-            var c = Local(box.X1, box.Z1);
-            spec.Body.Add((Mathf.Min(a.X, c.X), Mathf.Min(a.Z, c.Z), Mathf.Max(a.X, c.X), Mathf.Max(a.Z, c.Z)));
+                W = w,
+                D = d,
+                T = (lx, lz) =>
+                {
+                    var o = basis * new Vector3(lx, 0, lz);
+                    return G(f.CenterX + o.X, f.CenterZ + o.Z) - baseY;
+                },
+                Rise = MineRules.FaceRise(b, def, G) - (baseY - G(f.CenterX, f.CenterZ)),
+                Tier = tier,
+                Ore = ore,
+                Stage = stage,
+                Seed = (int)((uint)(b.X * 73856093) ^ (uint)(b.Z * 19349663)) & 0xFFFF,
+            };
+            spec.Body.Add((-w / 2, -d / 2, w / 2, d / 2));
+            foreach (var box in fill)
+            {
+                var a = Local(box.X0, box.Z0);
+                var c = Local(box.X1, box.Z1);
+                spec.Body.Add((Mathf.Min(a.X, c.X), Mathf.Min(a.Z, c.Z), Mathf.Max(a.X, c.X), Mathf.Max(a.Z, c.Z)));
+            }
+            return MineExterior.Compute(spec);
         }
-        var set = MineExterior.Build(spec, SetName);
-        MineExterior.Dress(set, gen.Biomes.At(b.X + 0.5, b.Z + 0.5));
-        set.SetMeta("key", key);
-        set.SetMeta("rise", spec.Rise);
-        // The node is turned (and scaled in y for stairs only): the set lives in its local frame.
-        node.AddChild(set);
-        HideModel(node);
     }
 
     static void HideModel(Node3D node)
