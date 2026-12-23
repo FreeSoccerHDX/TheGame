@@ -56,7 +56,8 @@ Alle Tasten lassen sich unter Optionen → Maus & Tasten ändern. Im Spiel hilft
 | M | Karte |
 | . (Punkt) · H | Nächster untätiger Arbeiter · zurück zum Helden |
 | Z | Freie Kamera |
-| Mausrad, mittlere Maustaste | Zoomen, Kamera drehen |
+| Mausrad, mittlere Maustaste | Zoomen, Kamera drehen (auch mit Pos1 und Bild auf) |
+| F11 | Vollbild |
 | Esc | Pause: speichern, Optionen, Fehler melden |
 
 ## Gut zu wissen
