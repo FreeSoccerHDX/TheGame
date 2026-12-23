@@ -86,18 +86,19 @@
     {
       "id": "traders",
       "name": "Händlergilde",
-      "description": "Reisende Händler. Kaufen Waren für Gold und verkaufen Erz und Felle.",
+      "description": "Reisende Händler. Kaufen Waren für Gold und verkaufen Erz, Felle und ab und zu einen Höhlenkristall.",
       "settlements": [ "Goldfurt", "Kaufring", "Salzweg" ],
       "color": "#d9a531",
       "baseRelation": 0,
       "aggression": 0.1,
       "income": 10,
       "swap": { "workshop": "store" },
-      "goods": [ { "item": "item.gold_nugget", "count": 12 }, { "item": "item.iron_ore", "count": 15 }, { "item": "item.hide", "count": 12 }, { "item": "item.planks", "count": 25 } ],
+      "goods": [ { "item": "item.gold_nugget", "count": 12 }, { "item": "item.iron_ore", "count": 15 }, { "item": "item.hide", "count": 12 }, { "item": "item.planks", "count": 25 }, { "item": "item.cave_crystal", "count": 1 } ],
       "offers": [
         { "give": "item.wood", "giveCount": 15, "get": "item.gold_nugget", "getCount": 2, "relation": 2, "stock": 3 },
         { "give": "item.gold_nugget", "giveCount": 3, "get": "item.iron_ore", "getCount": 5, "relation": 2, "stock": 2 },
         { "give": "item.gold_nugget", "giveCount": 2, "get": "item.hide", "getCount": 3, "relation": 2, "stock": 2 },
+        { "give": "item.gold_nugget", "giveCount": 12, "get": "item.cave_crystal", "getCount": 1, "relation": 3, "stock": 1 }, // 0.49
       ],
     },
     {

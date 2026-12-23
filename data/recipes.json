@@ -367,5 +367,223 @@
       "duration": 4.0,
       "station": "weapon_bench",
     },
+    // 0.49 (exploring 2 and 8): iron and steel tools, the hero's late gear and cut runes; locked until the tech that lists the item in "unlocks"
+    {
+      "id": "recipe.iron_axe",
+      "inputs": [
+        { "item": "item.wood", "count": 2 },
+        { "item": "item.iron_bar", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.iron_axe", "count": 1 },
+      ],
+      "duration": 6.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.iron_pickaxe",
+      "inputs": [
+        { "item": "item.wood", "count": 2 },
+        { "item": "item.iron_bar", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.iron_pickaxe", "count": 1 },
+      ],
+      "duration": 6.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.iron_rake",
+      "inputs": [
+        { "item": "item.wood", "count": 2 },
+        { "item": "item.iron_bar", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.iron_rake", "count": 1 },
+      ],
+      "duration": 6.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.steel_axe",
+      "inputs": [
+        { "item": "item.wood", "count": 2 },
+        { "item": "item.steel", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.steel_axe", "count": 1 },
+      ],
+      "duration": 6.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.steel_pickaxe",
+      "inputs": [
+        { "item": "item.wood", "count": 2 },
+        { "item": "item.steel", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.steel_pickaxe", "count": 1 },
+      ],
+      "duration": 6.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.steel_rake",
+      "inputs": [
+        { "item": "item.wood", "count": 2 },
+        { "item": "item.steel", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.steel_rake", "count": 1 },
+      ],
+      "duration": 6.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.iron_helmet",
+      "inputs": [
+        { "item": "item.iron_bar", "count": 4 },
+        { "item": "item.hide", "count": 1 },
+        { "item": "item.gold_nugget", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.iron_helmet", "count": 1 },
+      ],
+      "duration": 10.0,
+      "station": "weapon_bench",
+    },
+    {
+      "id": "recipe.iron_cuirass",
+      "inputs": [
+        { "item": "item.iron_bar", "count": 8 },
+        { "item": "item.hide", "count": 2 },
+        { "item": "item.gold_nugget", "count": 4 },
+      ],
+      "outputs": [
+        { "item": "item.iron_cuirass", "count": 1 },
+      ],
+      "duration": 14.0,
+      "station": "weapon_bench",
+    },
+    {
+      "id": "recipe.steel_sword",
+      "inputs": [
+        { "item": "item.steel", "count": 4 },
+        { "item": "item.wood", "count": 1 },
+        { "item": "item.gold_nugget", "count": 6 },
+      ],
+      "outputs": [
+        { "item": "item.steel_sword", "count": 1 },
+      ],
+      "duration": 14.0,
+      "station": "weapon_bench",
+    },
+    {
+      "id": "recipe.steel_helmet",
+      "inputs": [
+        { "item": "item.steel", "count": 5 },
+        { "item": "item.cloth", "count": 1 },
+        { "item": "item.gold_nugget", "count": 5 },
+        { "item": "item.cave_crystal", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.steel_helmet", "count": 1 },
+      ],
+      "duration": 14.0,
+      "station": "weapon_bench",
+    },
+    {
+      "id": "recipe.steel_cuirass",
+      "inputs": [
+        { "item": "item.steel", "count": 10 },
+        { "item": "item.cloth", "count": 3 },
+        { "item": "item.gold_nugget", "count": 8 },
+        { "item": "item.cave_crystal", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.steel_cuirass", "count": 1 },
+      ],
+      "duration": 18.0,
+      "station": "weapon_bench",
+    },
+    {
+      "id": "recipe.crystal_blade",
+      "inputs": [
+        { "item": "item.steel_sword", "count": 1 },
+        { "item": "item.cave_crystal", "count": 5 },
+        { "item": "item.gold_nugget", "count": 10 },
+      ],
+      "outputs": [
+        { "item": "item.crystal_blade", "count": 1 },
+      ],
+      "duration": 20.0,
+      "station": "weapon_bench",
+    },
+    {
+      "id": "recipe.crystal_amulet",
+      "inputs": [
+        { "item": "item.gold_nugget", "count": 8 },
+        { "item": "item.cave_crystal", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.crystal_amulet", "count": 1 },
+      ],
+      "duration": 12.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.cut_rune_life",
+      "inputs": [
+        { "item": "item.rune_stone", "count": 1 },
+        { "item": "item.cave_crystal", "count": 1 },
+        { "item": "item.gold_nugget", "count": 4 },
+      ],
+      "outputs": [
+        { "item": "item.rune_life", "count": 1 },
+      ],
+      "duration": 10.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.cut_rune_fury",
+      "inputs": [
+        { "item": "item.rune_strength", "count": 1 },
+        { "item": "item.cave_crystal", "count": 1 },
+        { "item": "item.gold_nugget", "count": 4 },
+      ],
+      "outputs": [
+        { "item": "item.rune_fury", "count": 1 },
+      ],
+      "duration": 10.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.cut_rune_berserker",
+      "inputs": [
+        { "item": "item.rune_fury", "count": 1 },
+        { "item": "item.cave_crystal", "count": 3 },
+        { "item": "item.gold_nugget", "count": 8 },
+      ],
+      "outputs": [
+        { "item": "item.rune_berserker", "count": 1 },
+      ],
+      "duration": 14.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.cut_rune_wild",
+      "inputs": [
+        { "item": "item.rune_haste", "count": 1 },
+        { "item": "item.rune_diligence", "count": 1 },
+        { "item": "item.cave_crystal", "count": 3 },
+        { "item": "item.gold_nugget", "count": 8 },
+      ],
+      "outputs": [
+        { "item": "item.rune_wild", "count": 1 },
+      ],
+      "duration": 14.0,
+      "station": "workbench",
+    },
   ],
 }
