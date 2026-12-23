@@ -61,7 +61,7 @@ public static class BoatRules
         },
         new BoatSpec
         {
-            Id = Large, Name = "Handelsschiff", TheName = "Das Handelsschiff", Icon = "build_boat_large.png", Capacity = 12,
+            Id = Large, Name = "Großes Segelschiff", TheName = "Das große Segelschiff", Icon = "build_boat_large.png", Capacity = 12,
             Description = "Großes Schiff für weite Fahrten übers Meer, schneller, braucht tieferes Wasser",
             MinDepth = 0.8f, Length = 11f, Width = 3.4f, Speed = 10f, Accel = 1.6f, TurnRate = 0.6f, Health = 400f,
             Cost = { new BuildCost { Item = "item.planks", Amount = 70 }, new BuildCost { Item = "item.wood", Amount = 50 }, new BuildCost { Item = "item.cloth", Amount = 10 } }, // 0.49: sails of Tuch (8 wool before)

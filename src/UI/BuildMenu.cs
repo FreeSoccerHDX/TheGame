@@ -22,7 +22,7 @@ namespace Gnomeworks.UI;
 /// While a mode is active the player character hands its world clicks to this menu
 /// (<see cref="PlayerCharacter.BuildInput"/>), so gathering clicks do not fire.
 /// </summary>
-public partial class BuildMenu : Control
+public partial class BuildMenu : Control, INeedsMouse
 {
     public enum Mode { None, Place, Remove }
 

@@ -11,7 +11,7 @@ namespace Gnomeworks.UI;
 /// text provider is called on every <see cref="Refresh"/> (only while the window is open).
 /// Hidden by default; the open state is not saved.
 /// </summary>
-public partial class DebugPanel : PanelContainer
+public partial class DebugPanel : PanelContainer, INeedsMouse
 {
     sealed class Line
     {

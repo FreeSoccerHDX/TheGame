@@ -56,7 +56,7 @@ public sealed partial class GameAuthority
         if (list == null || Village == null || toolClass == ShopToolRules.Class) return null; // 0.45: hammers come from the Werkzeugmacher only
         foreach (var def in list)
         {
-            if (!ToolMakingRules.Affordable(def, item => Village.Count(u.Team, item))) continue;
+            if (!ToolKnown(u.Team, def.Id) || !ToolMakingRules.Affordable(def, item => Village.Count(u.Team, item))) continue; // 0.49: iron and steel need their research
             if (def.WorkerStation == null) return def;
             station = ToolStationFor(u, def.WorkerStation);
             if (station != null) return def;

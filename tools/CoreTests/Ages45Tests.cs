@@ -59,7 +59,7 @@ public static class Ages45Tests
         Load();
         var team = new TechTeamData { Team = Team, Age = TechDatabase.Ages[0].Id };
         var built = new Dictionary<string, Building> { [VillageRules.TownCenter] = new() { Id = 1, Def = VillageRules.TownCenter, Team = Team } };
-        var items = new HashSet<string> { VillageRules.Food, "item.hide" }; // gatherer, hunter
+        var items = new HashSet<string> { VillageRules.Food, "item.hide", "item.gold_nugget", "item.cave_crystal" }; // gatherer, hunter; 0.49: caves (chests, from the first age on) and traders
         foreach (var r in ResourceDatabase.All) items.UnionWith(r.PerUnit.Concat(r.OnDepleted).Select(d => d.Item));
         bool Has(IEnumerable<BuildCost> cost) => cost.All(c => items.Contains(c.Item));
         bool Station(string s) => built.Keys.Select(BuildingDatabase.Get).Any(b => b.Station == s || b.Machine == s);

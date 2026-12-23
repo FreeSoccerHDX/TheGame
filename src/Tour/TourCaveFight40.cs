@@ -279,9 +279,9 @@ public partial class Main
         {
             float before = boss?.Damage ?? 0f;
             await Frames(2);
-            PressKey(Key.Key1);
+            PressKey(Key.F3);
             await WaitFor(() => used.Any(u => u.Ability == AbilityDef.WarCry), 1);
-            PressKey(Key.Key2);
+            PressKey(Key.F4);
             await WaitFor(() => used.Any(u => u.Ability == AbilityDef.Whirl), 1);
             bool cry = used.Any(u => u.Ability == AbilityDef.WarCry), whirl = used.Any(u => u.Ability == AbilityDef.Whirl && u.Hits == 1);
             bool hurt = boss != null && boss.Damage > before;
@@ -289,7 +289,7 @@ public partial class Main
             var notices = new List<string>();
             void OnNotice(GameEvent e) { if (e is NoticeEvent n) notices.Add(n.Text); }
             _session.Actions.EventReceived += OnNotice;
-            PressKey(Key.Key2);
+            PressKey(Key.F4);
             bool cooling = await WaitFor(() => notices.Any(t => t.Contains(SkillRules.TextAbilityCooldown)), 2);
             await Frames(2);
             await Shot(dir, "cavefight40_abilities");
@@ -299,12 +299,12 @@ public partial class Main
             heal();
             await WaitFor(() => _authority.AbilityCooldown(me, AbilityDef.Whirl) <= 0, 20);
             int used0 = used.Count;
-            PressKey(Key.Key2);
+            PressKey(Key.F4);
             bool nobody = await WaitFor(() => notices.Any(t => t.Contains(SkillRules.TextAbilityNoEnemy)), 2);
             bool free = used.Count == used0 && _authority.AbilityCooldown(me, AbilityDef.Whirl) <= 0;
             _session.Actions.EventReceived -= OnNotice;
             GD.Print($"[auto] cavefight40: ability messages: cooldown {cooling}, no enemy {nobody}, nothing used up {free} ok={cooling && nobody && free}");
-            GD.Print(Inv($"[auto] cavefight40: abilities: learned {learned}, at the boss {there}, first person {_caveFirstPerson.Active}, key 1 Kampfschrei {cry}, key 2 Wirbelschlag {whirl}, troll hurt {hurt} ok={learned && there && cry && whirl && hurt}"));
+            GD.Print(Inv($"[auto] cavefight40: abilities: learned {learned}, at the boss {there}, first person {_caveFirstPerson.Active}, F3 Kampfschrei {cry}, F4 Wirbelschlag {whirl}, troll hurt {hurt} ok={learned && there && cry && whirl && hurt}"));
         }
         finally
         {
@@ -373,9 +373,9 @@ public partial class Main
             float shake = 0f;
             bool walked = await WaitFor(() =>
             {
-                heal();
+                heal(); // he stops farther away since 0.49 (reach 1.7)
                 shake = Mathf.Max(shake, rig.ShakeNow);
-                if (_authority.CaveBoss(site.Id) is { } b && Dist(b.X, b.Z, p.WorldX, p.WorldZ) < 2.6 && CaveStand40(site, b.X, b.Z, 6) is { } away) _world.TeleportPlayer(away.X, away.Z);
+                if (_authority.CaveBoss(site.Id) is { } b && Dist(b.X, b.Z, p.WorldX, p.WorldZ) < 3.4 && CaveStand40(site, b.X, b.Z, 6) is { } away) _world.TeleportPlayer(away.X, away.Z);
                 return _world.Units.BossStepsHeard >= boss0 + 4;
             }, 25);
             int troll = sounds.Count(s => s.Id == Core.Sfx.TrollStep && s.Positional);
@@ -587,7 +587,7 @@ public partial class Main
         }
         int id = site.Id, me = _session.Actions.LocalNetId;
         double homeX = p.WorldX, homeZ = p.WorldZ; // the later steps play in the village: he goes back there
-        string bossKind = CaveDatabase.Data.Boss?.Kind;
+        string bossKind = CaveThemes.BossKind(null, site.Theme);
         Unit Boss() => _session.Units.All.FirstOrDefault(u => u.Kind == bossKind && site.Contains(u.X, u.Z));
         // The skill first (outside), strong enough to stand in front of the troll for a while.
         _session.Actions.Send(new DebugHeroXpCommand(SkillRules.XpToReach(12)));
@@ -627,9 +627,9 @@ public partial class Main
             {
                 if (kind == BossAttack.Slam)
                 {
-                    // Between the attacks: key 2.
+                    // Between the attacks: F4.
                     float before = Boss()?.Damage ?? 0f;
-                    PressKey(Key.Key2);
+                    PressKey(Key.F4);
                     bool used = await WaitFor(() => !InGame || (whirl.Seen && (Boss()?.Damage ?? 0f) > before), 4);
                     double cd = _session.Progress.Cooldowns.GetValueOrDefault(AbilityDef.Whirl);
                     GD.Print(Inv($"[mp] cavefight40: ability first person {_caveFirstPerson.Active}, Wirbelschlag used {whirl.Seen}, hits {whirl.Hits}, boss damage {before:0.0} -> {Boss()?.Damage ?? 0f:0.0}, cooldown {cd:0} s ok={used && whirl.Hits == 1 && cd > 10 && _caveFirstPerson.Active}"));

@@ -198,8 +198,10 @@ public partial class BuildMenu
             return;
         }
         int rotation = Math.Abs(x - x0) >= Math.Abs(z - z0) ? 0 : 1;
-        _lineOk ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(0.35f, 0.95f, 0.45f, 0.45f) };
-        _lineBad ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(1f, 0.3f, 0.25f, 0.45f) };
+        _lineOk ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, };
+        _lineBad ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, };
+        _lineOk.AlbedoColor = MapPaint.Good with { A = 0.45f }; // 0.49: may change in the options
+        _lineBad.AlbedoColor = MapPaint.Bad with { A = 0.45f };
         // 0.36: every cell shows a post and an arm towards each neighbour of the line or of walls, gates and towers
         // standing there (WallJoin.Mask, as the built segments): diagonal lines and corners join without gaps.
         _lineMesh ??= new BoxMesh { Size = new Vector3(0.36f, 2.0f, 0.36f) };

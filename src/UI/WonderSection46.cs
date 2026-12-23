@@ -148,7 +148,7 @@ public partial class WonderSection : PanelContainer, IBuildingWindowSection
 /// 0.46 the closing window of a finished wonder: what the clan's village was on that day. Opens by itself after the
 /// celebration begins and from the wonder's window; the game goes on behind it (only the panel itself takes the mouse).
 /// </summary>
-public partial class WonderWindow : Control
+public partial class WonderWindow : Control, INeedsMouse
 {
     readonly PanelContainer _panel;
     readonly Label _title, _text;

@@ -72,7 +72,7 @@ public sealed class AbilityDef
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string Description { get; set; } = "";
-    /// <summary>Hotkey 1 or 2 ("ability_1", "ability_2").</summary>
+    /// <summary>Number of its action: 1 or 2 ("ability_1", "ability_2").</summary>
     public int Key { get; set; } = 1;
     public string Icon { get; set; } = "";
     public double Cooldown { get; set; } = 30;
@@ -280,6 +280,10 @@ public static class SkillRules
         return kind != null && xp.Kill.TryGetValue(kind, out int v) ? Math.Max(0, v) : Math.Max(0, xp.KillDefault);
     }
 
+    /// <summary>0.49: experience in a cave: a guardian's times the level, a quarter more per level for the others.</summary>
+    public static int CaveXp(string kind, int level, bool boss) =>
+        boss ? KillXp(kind) * Math.Max(1, level) : (int)Math.Round(KillXp(kind) * (1 + 0.25 * (Math.Max(1, level) - 1)));
+
     /// <summary>0.42: experience for finishing a line piece (one metre of fence, palisade, wall, path or pier) instead of BuildFinished.</summary>
     public const int LinePieceXp = 1;
 
@@ -305,7 +309,7 @@ public static class SkillRules
     public static List<string> EffectLines(SkillNode n)
     {
         var lines = ModifierLines(n?.Modifiers);
-        if (n?.Ability != null && SkillDatabase.Ability(n.Ability) is { } a) lines.Add($"Fähigkeit {a.Name} (Taste {a.Key})");
+        if (n?.Ability != null && SkillDatabase.Ability(n.Ability) is { } a) lines.Add($"Fähigkeit {a.Name} (Taste {KeyText.Resolve($"{{key:ability_{a.Key}}}")})");
         return lines;
     }
 

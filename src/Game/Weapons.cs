@@ -100,5 +100,5 @@ public static class WeaponRules
 
     /// <summary>"Schwert: 1 Eisenbarren, 1 Holz · 30 s" lines for the building window.</summary>
     public static IEnumerable<string> RecipeLines(string defId = Smith) =>
-        ProductsOf(defId).Select(p => $"{ItemDatabase.NameOf(p.Item)}: {VillageRules.CostText(p.Inputs)} · {p.Seconds:0} s{(CartRules.IsCart(p.Item) ? $" (Forschung {TechRules.NameOf(CartRules.Tech)})" : p.Tech != null ? $" (Forschung {TechRules.NameOf(p.Tech)})" : p.Age != null ? $" (ab Zeitalter {TechRules.AgeName(p.Age)})" : "")}");
+        ProductsOf(defId).Select(p => $"{ItemDatabase.NameOf(p.Item)}: {VillageRules.CostText(p.Inputs)} · {p.Seconds:0} s{((CartRules.IsCart(p.Item) ? CartRules.Tech : p.Tech ?? TechDatabase.UnlockedBy(p.Item).FirstOrDefault()) is { } tech ? $" (Forschung {TechRules.NameOf(tech)})" : p.Age != null ? $" (ab Zeitalter {TechRules.AgeName(p.Age)})" : "")}"); // 0.49: also of the iron and steel tools
 }

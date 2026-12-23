@@ -24,7 +24,7 @@ namespace Gnomeworks.UI;
 /// session.Village, session.Buildings and the local inventory; sends ResearchCommand / CancelResearchCommand.
 /// Created by Main.BindTech as child "Research" of the HUD.
 /// </summary>
-public partial class ResearchWindow : Control
+public partial class ResearchWindow : Control, INeedsMouse
 {
     const float AgeWidth = 230, AgeLabelWidth = 132, CardWidth = 226, CardHeight = 190, AcademyNodeWidth = 190;
     /// <summary>0.31: the one size of every research window and tab (smaller screens: the viewport minus a margin).</summary>

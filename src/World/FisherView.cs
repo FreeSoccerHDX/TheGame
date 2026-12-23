@@ -117,7 +117,7 @@ public partial class FisherView : Node3D
         if (site == null) return;
         _ghost = Build(site, Mathf.Max(DeckTop, _view.Generator.Height(site.FootX, site.FootZ) + 0.06f), new StandardMaterial3D
         {
-            AlbedoColor = ok ? new Color(0.55f, 0.95f, 0.6f, 0.55f) : new Color(1f, 0.45f, 0.4f, 0.5f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = (ok ? UI.MapPaint.Good : UI.MapPaint.Bad).Lightened(0.25f) with { A = 0.52f }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Back,
         });
         AddChild(_ghost);

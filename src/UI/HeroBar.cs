@@ -11,7 +11,7 @@ namespace Gnomeworks.UI;
 /// <summary>
 /// 0.16 hero progression in the HUD (roadmap stages 38-39): a small panel just above the health display in the bottom
 /// left corner with the hero's level, a slim experience bar, free skill points, and one button per unlocked ability
-/// (Kampfschrei on key 1, Wirbelschlag on key 2) with its cooldown counting down. Keys and clicks send
+/// (Kampfschrei on F3, Wirbelschlag on F4 since 0.49) with its cooldown counting down. Keys and clicks send
 /// UseAbilityCommand; the server checks the cooldown. Reads session.Progress (the mirror's on a client). Created by
 /// Main.BindHeroSkills as child "HeroBar" of the HUD.
 /// </summary>

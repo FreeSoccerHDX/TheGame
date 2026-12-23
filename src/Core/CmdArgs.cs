@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Gnomeworks.Core;
 
@@ -17,6 +18,9 @@ public sealed class CmdArgs
             else _values[raw[2..eq]] = raw[(eq + 1)..].Trim('"');
         }
     }
+
+    /// <summary>0.49: a player's start: nothing but folders, files and names given. Everything else is a script (tours, tests, benchmarks).</summary>
+    public bool PlayerStart => _values.Keys.All(k => k is "saves" or "settings" or "name" or "player-id" or "window-test");
 
     public bool Has(string key) => _values.ContainsKey(key);
 

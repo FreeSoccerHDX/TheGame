@@ -16,7 +16,7 @@ namespace Gnomeworks.UI;
 /// Sends MachineTransferCommand / MachineRecipeCommand through session.Actions. Created lazily by
 /// <see cref="OpenFor"/> as child "Machine" of the HUD (no HUD change needed).
 /// </summary>
-public partial class MachineWindow : Control
+public partial class MachineWindow : Control, INeedsMouse
 {
     const float SlotSize = 64;
 

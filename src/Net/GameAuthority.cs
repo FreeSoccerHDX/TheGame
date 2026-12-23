@@ -309,6 +309,7 @@ public sealed partial class GameAuthority
         TickFishing(dt); prof.Lap("fishing"); // 0.40: the fishers' boats (GameAuthority.Fishing.cs)
         TickDrones46(dt); prof.Lap("drones"); // 0.46: drones of the Drohnenhäfen (GameAuthority.Drones46.cs)
         TickDrill46(dt); // 0.46: running drills, refresh of the deposits (GameAuthority.Drill46.cs)
+        TickCaveFinds49(dt); prof.Lap("cavefinds"); // 0.49: caves the clans found (GameAuthority.CaveFinds49.cs)
         TickOreMap45(dt); prof.Lap("oremap"); // 0.45: explored ore deposits per clan (GameAuthority.OreMap45.cs)
         TickInterest(dt); prof.Lap("interest"); // 0.20: interest areas of the guests follow their heroes (GameAuthority.Interest.cs)
         prof.End();

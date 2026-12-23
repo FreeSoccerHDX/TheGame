@@ -8,7 +8,7 @@ namespace Gnomeworks.UI;
 /// 0.49: the question before something that cannot be taken back (declare war, delete a waypoint, leave a clan): what will
 /// happen, a red button that names the deed and "Abbrechen". Covers the screen; Esc cancels. One at a time.
 /// </summary>
-public partial class ConfirmPanel : Control
+public partial class ConfirmPanel : Control, INeedsMouse
 {
     readonly Label _title, _text;
     readonly Button _yes, _no;
@@ -30,7 +30,12 @@ public partial class ConfirmPanel : Control
     {
         Node hud = inHud;
         while (hud != null && hud is not Hud) hud = hud.GetParent();
-        if (hud == null) return null;
+        return hud == null ? null : AskIn(hud, title, consequences, yes, action);
+    }
+
+    /// <summary>The question over a screen that is not part of the HUD (options menu).</summary>
+    public static ConfirmPanel AskIn(Node hud, string title, string consequences, string yes, Action action)
+    {
         var p = Find(hud);
         if (p == null)
         {

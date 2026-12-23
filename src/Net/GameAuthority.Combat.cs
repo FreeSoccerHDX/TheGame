@@ -288,7 +288,7 @@ public sealed partial class GameAuthority
         {
             drops.AddRange(CombatRules.RollLoot(EnemyDatabase.Get(u.Kind), unchecked((int)(u.Id * 7919) ^ Changes.Seed)));
             if (RuneDrop(u) is { } rune) drops.Add(new ItemStack(rune, 1)); // 0.16: rare rune (GameAuthority.Runes.cs)
-            if (byNet > 0) GainXp(byNet, SkillRules.KillXp(u.Kind)); // 0.16: experience for the hero who slew it (GameAuthority.HeroSkills.cs)
+            if (byNet > 0) GainXp(byNet, KillXp49(u)); // 0.16: experience for the hero who slew it (GameAuthority.HeroSkills.cs)
         }
         else
         {
@@ -859,6 +859,11 @@ public sealed partial class GameAuthority
         string key = $"{kind.Id}:{team}";
         if (_attackNotice.TryGetValue(key, out double last) && _combatClock - last < 60) return;
         _attackNotice[key] = _combatClock;
+        if (_caveOfUnit.ContainsKey(u.Id))
+        {
+            NoticeCave49(u, kind); // only to the heroes in the cave: nobody attacks the clan
+            return;
+        }
         ClanNotice(team, ThreatRules.AttackText(kind, PackAround49(u)), topic: WarningRules.KindAttack, x: u.X, z: u.Z); // 0.49: "Ein Höhlentroll greift an!"
     }
 

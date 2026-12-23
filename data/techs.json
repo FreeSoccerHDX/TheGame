@@ -522,7 +522,7 @@
     {
       "id": "tech.iron_tools",
       "name": "Eisenwerkzeug",
-      "description": "Der Werkzeugmacher schmiedet Eisenhämmer, solange Eisenbarren im Lager liegen: Betriebe arbeiten damit 40 % schneller, und sie halten viel länger als Steinhämmer.",
+      "description": "Der Werkzeugmacher schmiedet Äxte, Spitzhacken, Harken und Hämmer aus Eisen, solange Eisenbarren im Lager liegen: Sie arbeiten schneller und halten viel länger als Werkzeug aus Stein. Der Held macht sich Eisenwerkzeug an der Werkbank.",
       "area": "automation",
       "age": "age.iron",
       "building": "building.school",
@@ -535,7 +535,7 @@
         { "item": "item.iron_bar", "amount": 8 },
       ],
       "seconds": 80,
-      "unlocks": [ "item.iron_hammer" ],
+      "unlocks": [ "item.iron_hammer", "item.iron_axe", "item.iron_pickaxe", "item.iron_rake" ],
     },
     // ---- Labor
     {
@@ -653,7 +653,7 @@
     {
       "id": "tech.chain_mail",
       "name": "Kettenhemden",
-      "description": "Geflochtene Ringe unter dem Waffenrock: die Truppen halten mehr aus.",
+      "description": "Geflochtene Ringe unter dem Waffenrock: die Truppen halten mehr aus. Der Held schmiedet sich an der Waffenwerkbank Eisenhelm und Eisenharnisch.",
       "area": "combat",
       "age": "age.iron",
       "building": "building.war_academy",
@@ -670,6 +670,7 @@
         { "modifier": "troop.armour", "value": 2 },
         { "modifier": "troop.health", "value": 15 },
       ],
+      "unlocks": [ "item.iron_helmet", "item.iron_cuirass" ],
     },
     // ================================================================ Gildenzeit and Industrie (age VI and VII; Ballistik: Ritterzeit)
     // 0.34 (agent E): 0.45: every research from the Eisenzeit on costs iron bars (item.iron_bar), none before.
@@ -936,11 +937,11 @@
     {
       "id": "tech.steel_tools",
       "name": "Stahlwerkzeug",
-      "description": "Gehärtete Klingen: Werkzeuge halten länger und Arbeiter sammeln schneller.",
+      "description": "Gehärtete Klingen: Werkzeuge halten länger und Arbeiter sammeln schneller. Der Werkzeugmacher und der Held an der Werkbank machen Äxte, Spitzhacken und Harken aus Stahl.",
       "area": "automation",
       "age": "age.steam",
       "building": "building.laboratory",
-      "icon": "item.stone_pickaxe",
+      "icon": "item.steel_pickaxe",
       "requires": [ "tech.tool_care", "tech.steelmaking" ],
       "cost": [
         { "item": "item.wood", "amount": 100 },
@@ -954,6 +955,7 @@
         { "modifier": "tool.durability", "value": 50 },
         { "modifier": "worker.gatherSpeed", "value": 15 },
       ],
+      "unlocks": [ "item.steel_axe", "item.steel_pickaxe", "item.steel_rake" ],
     },
     // ---- Kriegsakademie (0.37; was Kaserne)
     {
@@ -1227,8 +1229,68 @@
         { "item": "item.planks", "amount": 160 },
         { "item": "item.iron_bar", "amount": 15 },
         { "item": "item.gear", "amount": 20 },
+        { "item": "item.cave_crystal", "amount": 3 },
       ],
       "seconds": 180,
+    },
+    // ---- 0.49 (exploring 2 and 8): what gold and crystals from the caves are for (recipes lock by their product: TechRules.RecipeLock)
+    {
+      "id": "tech.crystal_cutting",
+      "name": "Kristallschliff",
+      "description": "Höhlenkristalle lassen sich schleifen und in Gold fassen: An der Werkbank entstehen ein Amulett und aus einfachen Runen seltene und epische.",
+      "area": "magic",
+      "age": "age.castle",
+      "building": "building.school",
+      "icon": "item.cave_crystal",
+      "requires": [ "tech.metallurgy" ],
+      "cost": [
+        { "item": "item.stone", "amount": 200 },
+        { "item": "item.planks", "amount": 60 },
+        { "item": "item.iron_bar", "amount": 8 },
+        { "item": "item.gold_nugget", "amount": 6 },
+      ],
+      "seconds": 70,
+      "unlocks": [ "item.crystal_amulet", "recipe.cut_rune_life", "recipe.cut_rune_fury", "recipe.cut_rune_berserker", "recipe.cut_rune_wild" ],
+    },
+    {
+      "id": "tech.hero_smithing",
+      "name": "Heldenschmiede",
+      "description": "Die besten Schmiede arbeiten für den Helden: Stahlschwert, Stahlhelm und Stahlharnisch entstehen an der Waffenwerkbank.",
+      "area": "combat",
+      "age": "age.steam",
+      "building": "building.war_academy",
+      "icon": "item.steel_sword",
+      "requires": [ "tech.chain_mail", "tech.steelmaking" ],
+      "cost": [
+        { "item": "item.stone", "amount": 260 },
+        { "item": "item.planks", "amount": 80 },
+        { "item": "item.iron_bar", "amount": 12 },
+        { "item": "item.steel", "amount": 12 },
+        { "item": "item.gold_nugget", "amount": 10 },
+      ],
+      "seconds": 90,
+      "unlocks": [ "item.steel_sword", "item.steel_helmet", "item.steel_cuirass" ],
+    },
+    {
+      "id": "tech.crystal_blade",
+      "name": "Kristallklinge",
+      "description": "Kristall und Stahl, unter Strom verschmolzen: Aus einem Stahlschwert wird die Kristallklinge, die stärkste Waffe des Helden.",
+      "area": "combat",
+      "age": "age.electric",
+      "building": "building.war_academy",
+      "icon": "item.crystal_blade",
+      "requires": [ "tech.hero_smithing", "tech.crystal_cutting" ],
+      "cost": [
+        { "item": "item.stone", "amount": 300 },
+        { "item": "item.planks", "amount": 100 },
+        { "item": "item.iron_bar", "amount": 10 },
+        { "item": "item.steel", "amount": 20 },
+        { "item": "item.coil", "amount": 6 },
+        { "item": "item.gold_nugget", "amount": 15 },
+        { "item": "item.cave_crystal", "amount": 3 },
+      ],
+      "seconds": 110,
+      "unlocks": [ "item.crystal_blade" ],
     },
     // ---- 0.37 portals (src/Game/Portals.cs): cheaper and farther trips
     {
@@ -1261,6 +1323,8 @@
         { "item": "item.stone", "amount": 260 },
         { "item": "item.planks", "amount": 80 },
         { "item": "item.iron_bar", "amount": 10 },
+        { "item": "item.gold_nugget", "amount": 6 },
+        { "item": "item.cave_crystal", "amount": 2 },
       ],
       "seconds": 80,
       "effects": [ { "modifier": "portal.range", "value": 50 } ],
@@ -1281,6 +1345,8 @@
         { "item": "item.planks", "amount": 80 },
         { "item": "item.iron_bar", "amount": 10 },
         { "item": "item.coil", "amount": 8 },
+        { "item": "item.gold_nugget", "amount": 10 },
+        { "item": "item.cave_crystal", "amount": 4 },
       ],
       "seconds": 90,
       "effects": [ { "modifier": "portal.fee", "value": -25 }, { "modifier": "portal.range", "value": 50 } ],

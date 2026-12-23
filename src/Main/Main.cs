@@ -118,6 +118,8 @@ public partial class Main : Node
         SaveSystem.Init(_args.Get("saves"));
         GetTree().AutoAcceptQuit = false; // 0.20: closing the window waits for a background save (MainSave.cs)
         GameSettings.Load(_args.Get("settings"));
+        WindowKeeper.Scripted = !_args.PlayerStart; // 0.49: scripts keep their window
+        if (WindowKeeper.Scripted) GameSettings.Current.Fullscreen = false;
         if (_args.Get("player-id") is { Length: > 0 } pid) GameSettings.Current.PlayerId = pid;
         InputSetup.Register();
         GameData.LoadAll();
@@ -126,6 +128,7 @@ public partial class Main : Node
         BuildingSettingsSection.Register(); // 0.36: priority and switched-off products (BuildingSettingsSection.cs)
         AddChild(new AudioManager { Name = "Audio" });
         BuildEnvironment();
+        AddWindowKeeper(); // 0.49, before the UI: the key capture of the options comes first (MainControls49.cs)
         BuildUi();
         AddChild(new TextFocus { Name = "TextFocus" }); // 0.42: typing in a text field does not move the hero (TextFocus.cs)
         GameSettings.Changed += ApplySettings;
@@ -1167,7 +1170,7 @@ public partial class Main : Node
                 int ticks = SimSteps(delta * speed, simRuns, speed);
                 TickBiomes(delta); // MainBiomes.cs
                 // As a client the world clock follows the server (NetClient) and nothing is saved.
-                if (_save != null)
+                if (_save != null && !AwayPaused49) // 0.49: in the background neither play time nor saves go on
                 {
                     if (!simRuns) _unsavedPlay += delta; // paused: the play time counts on as before (the ticks add theirs below)
                     if (_session != null) _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
@@ -1215,7 +1218,7 @@ public partial class Main : Node
             ui.HideWork();
             return;
         }
-        if (p.IsWorking && !p.IsBuilding && !p.IsHeroWorking) ui.ShowWork(p.WorkLabel, p.WorkProgress); // 0.13: building and hero work show their bar above the building (BuildingViewSiteBars.cs, BuildingViewHeroBars.cs); hand gathering keeps the HUD bar
+        if (p.IsWorking && !p.IsBuilding && !p.IsHeroWorking && !(p.IsAttacking && _caveFirstPerson?.Active == true)) ui.ShowWork(p.WorkLabel, p.WorkProgress); // 0.13: building and hero work show their bar above the building (BuildingViewSiteBars.cs, BuildingViewHeroBars.cs); hand gathering keeps the HUD bar
         else ui.HideWork();
         var hover = p.HoverNode;
         var pile = p.HoverPile;
@@ -1598,6 +1601,7 @@ public partial class Main : Node
             if (role is "mka" or "mkb" && InGame) await MpMarks39(role, dir); // 0.39 demolish tool: marks of the clan, walk to a far building (TourDemolish39.cs)
             if (role is "pga" or "pgb" or "cga" or "cgb" && InGame) await MpPings42(role, dir); // 0.42 signals of the clan, through a cave gate by standing (MpPings42.cs)
             if (role is "k49a" or "k49b" && InGame) await MpBalance49(role, dir); // 0.49 advance beside research, raid and reward of the wonder (MpBalance49.cs)
+            if (role is "j9a" or "j9b" && InGame) await MpCaves49(role, dir); // 0.49 each clan finds its own caves (MpCaves49.cs)
             if (role is "k9a" or "k9b" && InGame) await MpCombat49(role, dir); // 0.49 dodge roll, raid banner, fair defeat (MpCombat49.cs)
             if (role is "c4a" or "c4b" && InGame) await MpCombat43(role, dir); // 0.43 combat: clan notices, towers at war, no raid offline (MpCombat43.cs)
             if (role is "h4a" or "h4b" && InGame) await MpHeroAttack44(role, dir); // 0.44 soldiers ordered against a foreign hero (MpHeroAttack44.cs)
@@ -1642,6 +1646,7 @@ public partial class Main : Node
                 if (role is "wpa" or "wpb" && _wpDone) break; // 0.32 waypoints
                 if (role is "mka" or "mkb" && _marksDone && (role == "mkb" || dir.Players.Count < 2 || up > 400)) break; // 0.39: the host waits for its guest
                 if (role is "pga" or "pgb" or "cga" or "cgb" && _pings42Done && (role is "pgb" or "cgb" || dir.Players.Count < 2 || up > 300)) break; // 0.42: the host waits for its guest
+                if (role is "j9a" or "j9b" && _caves49Done) break; // 0.49
                 if (role is "k9a" or "k9b" && _combat49Done) break; // 0.49
                 if (role is "k49a" or "k49b" && _balance49Done) break; // 0.49
                 if (role is "c4a" or "c4b" && _combat43Done) break; // 0.43 (MpCombat43.cs)
@@ -1876,6 +1881,7 @@ public partial class Main : Node
         ("animals", TourAnimals), // 0.14 animal husbandry (TourAnimals.cs)
         ("ramp", TourRamp), // 0.14: digging a ramp up a cliff band (TourRamp.cs)
         ("combat49", TourCombat49), // 0.49 fighting back, dodge roll, raid banner, fair defeat (TourCombat49.cs)
+        ("caves49", TourCaves49), // 0.49 finding caves, themes, the hand in first person, ability keys (TourCaves49.cs)
         ("combat", TourCombat), // 0.14 enemies and combat (TourCombat.cs)
         ("strike", TourStrike), // 0.32 combat timing: enemy blows land when the swing hits (TourStrike.cs)
         ("defense", TourDefense), // 0.14 walls, gates, towers (TourDefense.cs)
@@ -1945,6 +1951,7 @@ public partial class Main : Node
         ("ages45", TourAges45), // 0.45 seven ages in the research window and the build menu, worlds of older versions (TourAges45.cs)
         ("popcap45", TourPopCap45), // 0.45 population limit per age (TourPopCap45.cs)
         ("housing45", TourHousing45), // 0.45 house levels, Langhaus, Steinhaus, needs, house bonus (TourHousing45.cs)
+        ("controls49", TourControls49), // 0.49 camera jump, own ability keys, help in a cave, UI size, window, background, graphics, map colours, defaults (TourControls49.cs)
         ("windows49", TourWindows49), // 0.49 inventory only where needed, order and folding, chest buttons, provisions, questions (TourWindows49.cs)
         ("map49", TourMap49), // 0.49 names without overlaps, grouped layers, ore legend and share (TourWindows49.cs)
         ("housing46", TourHousing46), // 0.46 Mietshaus, Wohnblock, electricity as a need, reach of the way to bed (TourHousing46.cs)

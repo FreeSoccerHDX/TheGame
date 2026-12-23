@@ -26,16 +26,17 @@ public partial class GearHotbar : Control
 
     WorldView _world;
     WorldSession _session;
-    Node3D _hand;
+    FirstPersonHand49 _hand;
     string _handItem;
     string _autoKey = "";
-    float _swing;
     int _selected;
 
     /// <summary>The selected gear slot (0..3).</summary>
     public int Selected => _selected;
     /// <summary>The item held in the first-person hand ("" = nothing) (tests).</summary>
     public string HandItem => _hand != null && IsInstanceValid(_hand) && _hand.Visible ? _handItem ?? "" : "";
+    /// <summary>0.49: the hand in front of the camera (null = empty slot or not in first person; tests).</summary>
+    public FirstPersonHand49 Hand => _hand != null && IsInstanceValid(_hand) ? _hand : null;
     /// <summary>True while the hotbar is shown (first person) (tests).</summary>
     public bool Shown => Visible;
 
@@ -126,41 +127,11 @@ public partial class GearHotbar : Control
         {
             DropHand();
             _handItem = item;
-            var def = ItemDatabase.Get(item);
-            if (def != null && _world.Player.GetNodeOrNull<CharacterModel>("Model") is { } model && model.BuildHeldModel(def.ToolClass) is { } held)
-            {
-                _hand = new Node3D { Name = "FirstPersonHand" };
-                held.RotationDegrees = new Vector3(-100f, 8f, 0f); // handle down to the hand, the striking end up and ahead
-                _hand.AddChild(held);
-                foreach (var m in held.FindChildren("*", "MeshInstance3D", true, false))
-                    if (m is MeshInstance3D mi) mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                cam.AddChild(_hand);
-            }
+            _hand = FirstPersonHand49.For(_world.Player.GetNodeOrNull<CharacterModel>("Model"), ItemDatabase.Get(item)); // 0.49 (FirstPersonHand49.cs)
+            if (_hand != null) cam.AddChild(_hand);
         }
         if (_hand == null) return;
-        bool working = _world.Player.IsWorking || _world.Player.IsAttacking;
-        _swing = working ? _swing + dt : 0f;
-        float phase = working ? _world.Player.WorkPhase : 0f;
-        float chop = working ? Mathf.Sin(Mathf.Clamp(phase, 0f, 1f) * Mathf.Pi) : 0f;
-        float bob = Mathf.Sin(_swing * 2f) * 0.01f;
-        _hand.Position = new Vector3(0.34f, -0.36f + bob, -0.62f);
-        _hand.RotationDegrees = new Vector3(-chop * 55f, 0f, -chop * 10f);
-    }
-
-    /// <summary>
-    /// 0.40: the key is bound to a hero ability the hero has learned ("ability_1", "ability_2"): it belongs to the
-    /// ability, not to a slot. The slots are chosen by what the hero does anyway, and by the mouse wheel.
-    /// </summary>
-    internal bool AbilityHasKey(Key key)
-    {
-        foreach (var a in SkillDatabase.Abilities)
-        {
-            string action = "ability_" + a.Key;
-            if (!SkillRules.Unlocked(_session?.Progress?.Skills, a.Id) || !InputMap.HasAction(action)) continue;
-            foreach (var e in InputMap.ActionGetEvents(action))
-                if (e is InputEventKey k && (k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode) == key) return true;
-        }
-        return false;
+        _hand.Pose(_world.Player.WorkPhase, _world.Player.IsWorking, _world.Player.GroundSpeed, dt);
     }
 
     void DropHand()
@@ -177,7 +148,6 @@ public partial class GearHotbar : Control
         if (e is InputEventKey { Pressed: true, Echo: false } k && !k.CtrlPressed && !k.AltPressed && !k.ShiftPressed)
         {
             var key = k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode;
-            if (AbilityHasKey(key)) return; // 0.40: HeroBar uses the ability (before, the hotbar swallowed keys 1 and 2 in caves)
             if (key >= Key.Key1 && key <= Key.Key4 && DigitKeyHint.Mode == DigitKeyMode.Weapons) // 0.44: one rule for 1–9 (DigitKeyRules)
             {
                 Select((int)(key - Key.Key1));
@@ -213,8 +183,7 @@ public partial class GearHotbar : Control
                 DurabilityBar.Draw(this, new Vector2(Slot, Slot), s.Item, s.Wear);
                 DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
             }
-            if (!AbilityHasKey(Key.Key1 + i)) // 0.40: the key belongs to a learned ability
-                Outlined(font, origin + new Vector2(6f, 17f), (i + 1).ToString(), HorizontalAlignment.Left, -1, keySize, UiTheme.TextDim);
+            Outlined(font, origin + new Vector2(6f, 17f), (i + 1).ToString(), HorizontalAlignment.Left, -1, keySize, UiTheme.TextDim);
             if (i == GearRules.Weapon && GearRules.IsRanged(ItemDatabase.Get(s.Item)))
                 Outlined(font, origin + new Vector2(0f, Slot - 7f), inv.Count(GearRules.Arrows).ToString(), HorizontalAlignment.Right, Slot - 6f, countSize, inv.Count(GearRules.Arrows) == 0 ? UiTheme.Danger.Lightened(0.25f) : UiTheme.Text); // 0.40: red 0 = none left
         }

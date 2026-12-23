@@ -528,7 +528,8 @@ public static class TechRules
     }
 
     /// <summary>"Benötigt: Forschung …" when a recipe is still locked by a tech, else null.</summary>
-    public static string RecipeLock(string recipeId, TechTeamData t) => TechLock(recipeId, t);
+    public static string RecipeLock(string recipeId, TechTeamData t) =>
+        TechLock(recipeId, t) ?? (RecipeDatabase.Get(recipeId)?.MainOutput is { } made ? TechLock(made, t) : null); // 0.49: a tech that unlocks the item unlocks its recipe
 
     static string TechLock(string id, TechTeamData t)
     {

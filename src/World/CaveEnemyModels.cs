@@ -12,6 +12,10 @@ public static class CaveEnemyModels
         "spider" => new SpiderModel(),
         "skeleton" => new SkeletonModel(),
         "cave_troll" => new TrollModel(),
+        "cave_troll_ice" => new FrostTrollModel(), // 0.49 (CaveBossModels49.cs)
+        "cave_troll_crystal" => new CrystalTrollModel(),
+        "spider_queen" => new SpiderQueenModel(),
+        "crypt_king" => new CryptKingModel(),
         _ => null,
     };
 }
@@ -55,7 +59,10 @@ public partial class BatModel : EnemyModel
 /// <summary>A cave spider (about a metre across): round abdomen, eight bent legs, red eyes; lunges to bite.</summary>
 public partial class SpiderModel : EnemyModel
 {
-    static readonly Color Shell = new(0.16f, 0.14f, 0.13f), Band = new(0.5f, 0.32f, 0.12f), EyeC = new(0.9f, 0.1f, 0.1f);
+    static readonly Color EyeC = new(0.9f, 0.1f, 0.1f);
+    protected virtual Color ShellC => new(0.16f, 0.14f, 0.13f);
+    protected virtual bool HasBand => true;
+    protected virtual Color BandC => new(0.5f, 0.32f, 0.12f);
     readonly Node3D[] _legs = new Node3D[8];
 
     public override float Height => 0.9f;
@@ -64,9 +71,10 @@ public partial class SpiderModel : EnemyModel
 
     protected override void Build()
     {
+        var (Shell, Band) = (ShellC, BandC);
         Body = Pivot(this, 0f, 0.42f, 0f);
         Part(Body, new SphereMesh { Radius = 0.3f, Height = 0.56f, RadialSegments = 12, Rings = 6 }, Shell, 0f, 0.05f, 0.25f, scale: new Vector3(1f, 0.85f, 1.15f));
-        Part(Body, new BoxMesh { Size = new Vector3(0.36f, 0.05f, 0.1f) }, Band, 0f, 0.3f, 0.25f);
+        if (HasBand) Part(Body, new BoxMesh { Size = new Vector3(0.36f, 0.05f, 0.1f) }, Band, 0f, 0.3f, 0.25f);
         Part(Body, new SphereMesh { Radius = 0.17f, Height = 0.34f, RadialSegments = 10, Rings = 5 }, Shell, 0f, 0f, -0.15f);
         for (int i = 0; i < 4; i++)
             Part(Body, new SphereMesh { Radius = 0.025f, Height = 0.05f, RadialSegments = 6, Rings = 3 }, EyeC, (i % 2 == 0 ? -1 : 1) * (0.04f + (i / 2) * 0.05f), 0.08f, -0.3f);
@@ -102,6 +110,9 @@ public partial class SkeletonModel : EnemyModel
     public override float ImpactPhase => 0.52f;
     static readonly Color Bone = new(0.86f, 0.83f, 0.74f), BoneDark = new(0.6f, 0.57f, 0.5f), Rust = new(0.5f, 0.3f, 0.2f), Socket = new(0.08f, 0.06f, 0.06f);
     Node3D _torso, _armR, _armL;
+    protected Node3D Torso => _torso;
+    protected Node3D ArmR => _armR;
+    protected Node3D ArmL => _armL;
     readonly Node3D[] _legs = new Node3D[2];
 
     public override float Height => 1.75f;
@@ -157,8 +168,14 @@ public partial class TrollModel : EnemyModel
 {
     /// <summary>0.32: the club hits the ground.</summary>
     public override float ImpactPhase => 0.57f;
-    static readonly Color Skin = new(0.38f, 0.44f, 0.34f), SkinDark = new(0.27f, 0.32f, 0.24f), Loin = new(0.36f, 0.25f, 0.15f),
-        StoneC = new(0.45f, 0.44f, 0.42f), EyeC = new(1f, 0.8f, 0.2f), WoodC = new(0.42f, 0.3f, 0.18f);
+    static readonly Color Loin = new(0.36f, 0.25f, 0.15f), StoneC = new(0.45f, 0.44f, 0.42f), WoodC = new(0.42f, 0.3f, 0.18f);
+    // 0.49: the trolls of the themed caves (CaveBossModels49.cs) have other colours and something on top.
+    protected virtual Color SkinC => new(0.38f, 0.44f, 0.34f);
+    protected virtual Color SkinDarkC => new(0.27f, 0.32f, 0.24f);
+    /// <summary>The club's head.</summary>
+    protected virtual Color HeadC => StoneC;
+    protected virtual Color EyesC => new(1f, 0.8f, 0.2f);
+    protected virtual void Dress(Node3D torso, Node3D armR) { }
     Node3D _torso, _armR, _armL;
     readonly Node3D[] _legs = new Node3D[2];
 
@@ -168,6 +185,7 @@ public partial class TrollModel : EnemyModel
 
     protected override void Build()
     {
+        var (Skin, SkinDark, EyeC) = (SkinC, SkinDarkC, EyesC);
         Body = Pivot(this, 0f, 1.15f, 0f);
         for (int i = 0; i < 2; i++)
         {
@@ -193,7 +211,8 @@ public partial class TrollModel : EnemyModel
         Part(_armR, new CapsuleMesh { Radius = 0.17f, Height = 1.3f, RadialSegments = 10, Rings = 2 }, Skin, 0f, -0.6f, 0f);
         Part(_armR, new CylinderMesh { TopRadius = 0.06f, BottomRadius = 0.07f, Height = 1.0f, RadialSegments = 8, Rings = 1 }, WoodC, 0f, -1.2f, -0.4f,
             rotation: new Vector3(Mathf.Pi / 2f, 0f, 0f));
-        Part(_armR, new SphereMesh { Radius = 0.3f, Height = 0.55f, RadialSegments = 8, Rings = 4 }, StoneC, 0f, -1.2f, -0.95f, scale: new Vector3(1f, 0.85f, 1.2f));
+        Part(_armR, new SphereMesh { Radius = 0.3f, Height = 0.55f, RadialSegments = 8, Rings = 4 }, HeadC, 0f, -1.2f, -0.95f, scale: new Vector3(1f, 0.85f, 1.2f));
+        Dress(_torso, _armR);
     }
 
     protected override void Pose(float dt)

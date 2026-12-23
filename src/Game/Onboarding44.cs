@@ -387,6 +387,9 @@ public static class OnboardRules
                 Add("toggle_inventory", "Inventar");
                 Add("toggle_map", "Karte");
                 Add("cam_to_hero", "Kamera zum Helden");
+                items.Add(("Mitteltaste", "Kamera drehen")); // 0.49: fixed (FixedKeys)
+                items.Add(("Mausrad", "zoomen"));
+                Add("cam_free", "freie Kamera");
                 break;
         }
         return items;

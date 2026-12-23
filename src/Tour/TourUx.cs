@@ -112,9 +112,14 @@ public partial class Main
             bool awayAgain = rig.LookingAway;
             await LevelWalk(p.WorldX + 2.0, p.WorldZ, 3);
             await Wait(0.8);
+            bool stays = rig.LookingAway; // 0.49: an order the hero walks for does not bring the camera back
+            Input.ActionPress("move_forward");
+            await Frames(3);
+            Input.ActionRelease("move_forward");
+            await Wait(1.0);
             double focusAfterWalk = Dist(_world.FocusWorldX, _world.FocusWorldZ, p.WorldX, p.WorldZ);
-            bool backByWalk = awayAgain && !rig.LookingAway && focusAfterWalk < 1.0;
-            GD.Print(Inv($"[auto] ux: H returns to the hero {backByKey} ({focusToHero:0.00} m), a hero step returns {backByWalk} ({focusAfterWalk:0.00} m) ok={backByKey && backByWalk}"));
+            bool backByWalk = awayAgain && stays && !rig.LookingAway && focusAfterWalk < 1.0;
+            GD.Print(Inv($"[auto] ux: H returns to the hero {backByKey} ({focusToHero:0.00} m), a hero under way does not {stays}, a movement key returns {backByWalk} ({focusAfterWalk:0.00} m) ok={backByKey && backByWalk}"));
             units.Select(null);
         }
         catch (Exception e)

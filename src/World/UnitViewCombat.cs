@@ -87,7 +87,7 @@ public partial class UnitView
         if (m is CombatDroneModel drone) drone.Roof = RoofBelow(u.X, u.Z); // 0.46
         TroopModels.Update(m, u, _selected.Contains(u.Id), dt, (float)_simTime); // 0.33: team colour, selection, own troops' swings
         m.Animate(dt, s.Speed, u.Activity == UnitActivity.Work, EnemyDatabase.Get(u.Kind)?.AttackSeconds ?? MilitaryRules.Get(u.Kind)?.AttackSeconds ?? 1.3f);
-        if (u.Kind == CaveDatabase.Data.Boss?.Kind) BossSteps(m); // 0.40 (UnitViewSteps40.cs)
+        if (CaveThemes.IsBoss(u.Kind)) BossSteps(m); // 0.40 (UnitViewSteps40.cs)
         _enemiesThisFrame++;
     }
 
@@ -308,6 +308,7 @@ public partial class UnitView
         HitsSeen++;
         Vector3 at;
         float top;
+        bool firstPerson = _view.Rig?.FirstPerson == true; // 0.49
         bool hostileTarget = false;
         EnemyKindDef kind = null;
         if (h.Target != 0)
@@ -318,7 +319,7 @@ public partial class UnitView
             if (_shown.TryGetValue(h.Target, out var s) && s.Visible) at = s.Pos;
             else at = Ground(h.X, h.Z);
             top = hostileTarget && _enemyModels.TryGetValue(h.Target, out var m) ? m.Height : WorkerModel.Height;
-            if (hostileTarget && _enemyModels.TryGetValue(h.Target, out var em)) em.Flash();
+            if (hostileTarget && _enemyModels.TryGetValue(h.Target, out var em)) em.Flash(firstPerson);
             if (h.Killed) _killed.Add(h.Target);
         }
         else
@@ -330,7 +331,16 @@ public partial class UnitView
         }
         // Floating damage: white on enemies, red on own workers and heroes.
         var color = hostileTarget ? new Color(1f, 0.95f, 0.85f) : new Color(1f, 0.35f, 0.3f);
-        _view.Effects?.FloatingText(at.X + _view.OriginX, at.Z + _view.OriginZ, at.Y + top + 0.2f, $"-{Mathf.RoundToInt(h.Amount)}", color);
+        var number = at + new Vector3(0f, top + 0.2f, 0f);
+        if (firstPerson && hostileTarget && _view.Rig.Camera is { } eye)
+        {
+            // 0.49: from so close the top of a troll is above the screen: number and sparks come from where the blow lands.
+            var back = (eye.Position - at) with { Y = 0f };
+            back = back.LengthSquared() > 0.01f ? back.Normalized() : Vector3.Back;
+            number = at + back * CombatRules.RadiusOf(_store.Get(h.Target)) + new Vector3(0f, Mathf.Min(top * 0.62f, eye.Position.Y - at.Y - 0.1f), 0f);
+            _view.Effects?.HitSparks(number, back, kind?.HitSound is "hit_stone" or "hit_bone" ? new Color(1f, 0.82f, 0.45f) : new Color(0.62f, 0.1f, 0.07f));
+        }
+        _view.Effects?.FloatingText(number.X + _view.OriginX, number.Z + _view.OriginZ, number.Y, $"-{Mathf.RoundToInt(h.Amount)}", color);
         AudioManager.PlayAt(Sfx.Known(kind?.HitSound, Sfx.CombatHit), at + new Vector3(0f, 0.6f, 0f));
         var by = h.By != 0 ? _store.Get(h.By) : null;
         if (by?.Kind == CombatRules.Wolf && GD.Randf() < 0.5f) AudioManager.PlayAt(Sfx.WolfGrowl, at);

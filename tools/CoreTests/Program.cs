@@ -146,6 +146,7 @@ public static class Program
         Combat43Tests.Register(Add); // 0.43 combat fixes
         Balance49Tests.Register(Add); // 0.49 economy and balance
         Combat49Tests.Register(Add); // 0.49 raids, targets, dodge roll, fair defeat
+        Caves49Tests.Register(Add); // 0.49 finding caves, themes, uses for gold and crystals, late gear
         Troops44Tests.Register(Add); // 0.44 (agent B): troops from data/troops.json, attack order on foreign heroes
         Ages44Tests.Register(Add); // 0.44 (agent A): values per age from ages.json, threat line of the town centre
         Population45Tests.Register(Add); // 0.45 (agent P): population limit per age and world option
@@ -218,6 +219,7 @@ public static class Program
         Site49Tests.Register(Add); // 0.49: sites at once, clearing, refunds, undo, lines
         Housing46Tests.Register(Add); // 0.46: Mietshaus, Wohnblock, electricity as a need, reach of the way to bed
         Windows49Tests.Register(Add); // 0.49: windows and map
+        Controls49Tests.Register(Add); // 0.49: keys, UI size, window, background, map colours
         Workers49Tests.Register(Add); // 0.49: famine recovery, night hours, idle reasons, Stopp, order queue, formations, names
 
         // Quiet by default: "ALLES OK" or only the failed tests. Everything the tests print goes to the log file

@@ -107,14 +107,14 @@
       "title": "Tasten",
       "category": "steuerung",
       "aliases": ["Tastenbelegung"],
-      "text": "Änderbar unter Optionen → Tastenbelegung; hier stehen immer deine aktuellen Tasten.\n\n- {key:move} laufen, {key:move_sprint} rennen, {key:jump} springen\n- {key:select} auswählen und öffnen, {key:command} Befehl geben\n- {key:toggle_inventory} Inventar, {key:toggle_crafting} Herstellen, {key:toggle_build} Bauen, {key:build_rotate} Gebäude drehen, {key:toggle_demolish} Abreißen\n- {key:toggle_map} Karte, {key:toggle_minimap} Minikarte, {key:toggle_waypoint_list} Wegpunkte\n- {key:cam_to_hero} Kamera zum Helden, {key:cam_free} freie Kamera\n- {key:select_idle_workers} nächster untätiger Arbeiter, {key:select_next_villager} nächster Bewohner\n- {key:attack_nearest} nächsten Gegner angreifen, {key:ability_1}/{key:ability_2} Fähigkeiten des Helden\n- {key:troop_patrol}/{key:troop_hold}/{key:troop_stance} Soldaten: Patrouille, Stellung, Haltung; Strg+Ziffer speichert eine Gruppe\n- Ziffern: in Höhlen Waffen, im Baumenü Reiter, sonst Truppengruppen\n- {key:ping} Signal an den Clan (halten: Auswahlrad)\n- {key:toggle_diplomacy} Clans, {key:chat} Chat, {key:show_players} Spielerliste\n- {key:toggle_help} diese Hilfe, {key:toggle_debug} Debug, Esc Menü",
+      "text": "Maus und Tastatur; ändern: Optionen → Maus & Tasten.\n\n- {key:move} laufen, {key:move_sprint} rennen, {key:jump} springen\n- {key:select} auswählen und öffnen, {key:command} Befehl geben\n- {key:toggle_inventory} Inventar, {key:toggle_crafting} Herstellen, {key:toggle_build} Bauen, {key:build_rotate} Gebäude drehen, {key:toggle_demolish} Abreißen\n- {key:toggle_map} Karte, {key:toggle_minimap} Minikarte, {key:toggle_waypoint_list} Wegpunkte\n- {key:cam_to_hero} Kamera zum Helden, {key:cam_free} freie Kamera\n- {key:select_idle_workers} nächster untätiger Arbeiter, {key:select_next_villager} nächster Bewohner\n- {key:attack_nearest} nächsten Gegner angreifen, {key:ability_1}/{key:ability_2} Fähigkeiten des Helden\n- {key:troop_patrol}/{key:troop_hold}/{key:troop_stance} Soldaten: Patrouille, Stellung, Haltung; Strg+Ziffer speichert eine Gruppe\n- Ziffern (fest): in Höhlen Waffen, im Baumenü Reiter und Gebäude, sonst Truppengruppen\n- {key:ping} Signal an den Clan (halten: Auswahlrad)\n- {key:toggle_diplomacy} Clans, {key:chat} Chat, {key:show_players} Spielerliste\n- {key:toggle_fullscreen} Vollbild, {key:toggle_help} diese Hilfe, {key:toggle_debug} Debug, Esc Menü",
     },
     {
       "id": "wiki.camera",
       "title": "Kamera",
       "category": "steuerung",
       "aliases": ["freie Kamera", "Freie Kamera"],
-      "text": "Mausrad zoomt, mittlere Maustaste gedrückt dreht und neigt. Ein Klick auf den Kompass dreht um 90°.\n\n**Freie Kamera ({key:cam_free}):** {key:move} bewegt die Kamera statt des Helden. {key:cam_free} oder {key:cam_to_hero} bringt sie zurück.",
+      "text": "Mausrad zoomt, mittlere Maustaste gedrückt dreht und neigt. Ohne mittlere Taste: {key:cam_rot_left} und {key:cam_rot_right} drehen, {key:cam_tilt_up} und {key:cam_tilt_down} neigen. Ein Klick auf den Kompass dreht um 90°.\n\nSpringt die Kamera zu einem Angriff oder Arbeiter, bringt sie {key:cam_to_hero} oder eine Lauftaste zum Helden zurück.\n\n**Freie Kamera ({key:cam_free}):** {key:move} bewegt die Kamera statt des Helden. {key:cam_free} oder {key:cam_to_hero} bringt sie zurück.",
       "see": ["wiki.aerial_view"],
     },
     { // 0.47 (package A): src/Game/WideCamera47.cs
@@ -267,7 +267,7 @@
       "title": "Werkzeug",
       "category": "arbeiter",
       "aliases": ["Werkzeuge"],
-      "text": "Werkzeug nutzt sich ab. Arbeiter holen Ersatz aus dem Lager und arbeiten ohne Werkzeug langsam. Der Werkzeugmacher fertigt Steinwerkzeug nach Bedarf; ohne ihn schnitzen sich die Arbeiter Holzwerkzeug.\n\nNach der Forschung Werkstattwerkzeug holen sich Arbeiter in Betrieben (Mühle, Sägewerk, Schmelze, Köhlerei, Ziegelei, Weberei, Waffenschmiede) einen **Hammer** aus dem Lager: mit Steinhammer 20 %, mit Eisenhammer 40 % schneller. Ist keiner da, arbeiten sie normal weiter.",
+      "text": "Werkzeug nutzt sich ab. Arbeiter holen Ersatz aus dem Lager und arbeiten ohne Werkzeug langsam. Der Werkzeugmacher fertigt Steinwerkzeug nach Bedarf, nach der Forschung auch Werkzeug aus Eisen und Stahl; ohne ihn schnitzen sich die Arbeiter Holzwerkzeug.\n\nNach der Forschung Werkstattwerkzeug holen sich Arbeiter in Betrieben (Mühle, Sägewerk, Schmelze, Köhlerei, Ziegelei, Weberei, Waffenschmiede) einen **Hammer** aus dem Lager: mit Steinhammer 20 %, mit Eisenhammer 40 % schneller. Ist keiner da, arbeiten sie normal weiter.",
       "see": ["building.toolmaker", "item.stone_hammer", "item.iron_hammer"],
     },
     // ---------------------------------------------------------------- Kampf
@@ -324,7 +324,7 @@
       "title": "Runen und Ausrüstung",
       "category": "kampf",
       "aliases": ["Runen", "Rune"],
-      "text": "Der Held hat drei Runenplätze und drei Ausrüstungsplätze (Kopf, Körper, Amulett). Runen fallen bei Wölfen, Banditen und Höhlenbossen ab. Mehrere gleiche Runen wirken nur begrenzt zusammen.",
+      "text": "Der Held hat drei Runenplätze und drei Ausrüstungsplätze (Kopf, Körper, Amulett). Runen fallen bei Wölfen, Banditen und Höhlenbossen ab. Mehrere gleiche Runen wirken nur begrenzt zusammen.\n\nBessere Ausrüstung schmiedet er selbst: Eisenhelm und Eisenharnisch nach der Forschung Kettenhemden, Stahlschwert und Stahlrüstung nach der Heldenschmiede, zuletzt die Kristallklinge. Mit dem Kristallschliff macht die Werkbank aus einfachen Runen seltene und epische. Das kostet Gold und Höhlenkristalle.",
       "see": ["wiki.hero"],
     },
     // ---------------------------------------------------------------- Höhlen und Reisen
@@ -335,7 +335,7 @@
       "aliases": ["Höhle", "Höhleneingang", "Höhlentroll"],
       "image": "cave.png",
       "caption": "In einer Höhle (Ich-Perspektive)",
-      "text": "Jede Welt hat mehrere Höhleneingänge (Karte: Ebene „Höhlen“), große Welten mehr. Je weiter vom Start, desto höher die Stufe: stärkere und mehr Gegner, bessere Beute. Die Höhle am Start ist immer Stufe 1. {key:command} auf den Eingang führt hinein, drinnen siehst du in der Ich-Perspektive: {key:move} läuft, {key:select} schlägt und benutzt.\n\nAm Ende wartet der Höhlentroll. Seine Angriffe kündigen sich am Boden an – rechtzeitig ausweichen! Die Truhe danach enthält Erz, Gold, Kristalle und manchmal eine Rune.",
+      "text": "Höhlen muss dein Clan erst finden: Kommt der Held, ein Arbeiter oder ein Soldat in die Nähe, zeigt die Karte sie. Das **?** verrät, wo die nächste liegt. Je weiter vom Start, desto höher die Stufe: stärkere Gegner, bessere Beute. {key:command} auf den Eingang führt hinein, drinnen siehst du in der Ich-Perspektive: {key:move} läuft, {key:select} schlägt und benutzt.\n\nAm Ende wartet ein Wächter; in Eis-, Spinnen- und Kristallhöhlen und in Grüften ein besonderer. Seine Angriffe kündigen sich am Boden an – rechtzeitig ausweichen! Die Truhe danach enthält Erz, Gold, Kristalle und manchmal eine Rune. Aus Gold und Kristallen entstehen Ausrüstung und Runen.",
       "see": ["wiki.runes"],
     },
     {
@@ -352,8 +352,8 @@
       "id": "wiki.ships",
       "title": "Schiffe",
       "category": "hoehlen",
-      "aliases": ["Schiff", "Segelboot", "Handelsschiff"],
-      "text": "Der Hafen baut Segelboote (4 Leute) und Handelsschiffe (12 Leute, Segel aus Tuch). Rechtsklick auf ein Schiff schickt Held oder Auswahl an Bord, Rechtsklick aufs Wasser fährt. Stege zieht man wie Wege ins Wasser.",
+      "aliases": ["Schiff", "Segelboot", "Großes Segelschiff", "Handelsschiff"],
+      "text": "Der Hafen baut Segelboote (4 Leute) und große Segelschiffe (12 Leute, Segel aus Tuch). Rechtsklick auf ein Schiff schickt Held oder Auswahl an Bord, Rechtsklick aufs Wasser fährt. Stege zieht man wie Wege ins Wasser.",
       "see": ["building.harbour", "building.pier"],
     },
     // ---------------------------------------------------------------- Mehrspieler
