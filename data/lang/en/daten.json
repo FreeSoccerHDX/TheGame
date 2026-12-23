@@ -10,7 +10,11 @@
     "{0} Ritter": "{0} {0|Knight|Knights}",
     "{0} Banditenkrieger": "{0} {0|Bandit Warrior|Bandit Warriors}",
     "{0} Banditenspäher": "{0} {0|Bandit Scout|Bandit Scouts}",
-    "{0} Stadtwächter": "{0} {0|Town Guard|Town Guards}"
+    "{0} Stadtwächter": "{0} {0|Town Guard|Town Guards}",
+    "{0}: 1 Feld blockiert: {1}": "{0}: 1 tile blocked: {1}",
+    "{0}: {1} Felder blockiert: {2}": "{0}: {1} tiles blocked: {2}",
+    "aus Lager: {0}": "in storage: {0}",
+    "Skill": "skill"
   },
   "data/ages.json": {
     "Handwerk": "Craftsmanship",
