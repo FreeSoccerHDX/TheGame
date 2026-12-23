@@ -28,6 +28,7 @@ const vec3 LAYER_TINT[8] = vec3[8](
 varying vec3 v_world;
 varying vec4 v_w0;
 varying vec4 v_w1;
+varying float v_specular;
 
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -119,4 +120,24 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = mix(0.93, 0.22, ice);
 	SPECULAR = mix(0.25, 0.6, ice);
+	v_specular = SPECULAR;
+}
+
+// 0.49: the built-in light (Burley, GGX), but under water the sun's shadows fade out with the depth: there they lie on the
+// surface (water.gdshader). A swimmer had a second one on the ground, metres away.
+void light() {
+	float shade = LIGHT_IS_DIRECTIONAL ? mix(ATTENUATION, 1.0, 1.0 - smoothstep(-1.1, -0.25, v_world.y)) : ATTENUATION;
+	float ndotl = max(dot(NORMAL, LIGHT), 0.0), ndotv = max(dot(NORMAL, VIEW), 1e-4);
+	vec3 h = normalize(LIGHT + VIEW);
+	float ndoth = clamp(dot(NORMAL, h), 0.0, 1.0), ldoth = clamp(dot(LIGHT, h), 0.0, 1.0);
+	float f90 = 2.0 * ldoth * ldoth * ROUGHNESS - 0.5;
+	float burley = (1.0 + f90 * pow(1.0 - ndotv, 5.0)) * (1.0 + f90 * pow(1.0 - ndotl, 5.0)) / PI;
+	DIFFUSE_LIGHT += LIGHT_COLOR * shade * burley * ndotl;
+	float a = ROUGHNESS * ROUGHNESS, a2 = a * a;
+	float k = ndoth * ndoth * (a2 - 1.0) + 1.0;
+	float dist = a2 / (PI * k * k);
+	float vis = 0.5 / max(mix(2.0 * ndotl * ndotv, ndotl + ndotv, a), 1e-4);
+	float f0 = 0.16 * v_specular * v_specular;
+	float fresnel = f0 + (clamp(50.0 * f0, 0.0, 1.0) - f0) * pow(1.0 - ldoth, 5.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * shade * SPECULAR_AMOUNT * dist * vis * fresnel * ndotl;
 }
