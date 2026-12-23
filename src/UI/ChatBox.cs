@@ -609,6 +609,7 @@ public partial class ChatBox : Control
             Rebuild(shown);
         }
         LayOut();
+        FollowEnd(); // 0.49
         if (_popupDirty) RefreshPopup();
         if (!open)
         {

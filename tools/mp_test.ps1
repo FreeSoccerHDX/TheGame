@@ -3409,7 +3409,8 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'rights49') {
     $setR9A = Write-Settings 'r9a' 'Hanna' 'a0000000000000000000000000000149'
     $setR9B = Write-Settings 'r9b' 'Gustl' 'b0000000000000000000000000000149'
     $setR9C = Write-Settings 'r9c' 'Gustl' 'c0000000000000000000000000000149'
-    Start-Game 'r9a' @("--host=$r9port", '--bind=127.0.0.1', '--world=Rechte49', '--seed=4747', '--mp-test=r9a', '--mp-time=600',
+    New-Item -ItemType Directory -Force "$RunDir\r9a_config" | Out-Null # his own server.json: guests must ask here only
+    Start-Game 'r9a' @("--host=$r9port", "--config=$RunDir\r9a_config\server.json", '--bind=127.0.0.1', '--world=Rechte49', '--seed=4747', '--mp-test=r9a', '--mp-time=600',
         '--new-players=guests', '--access=ask', "--saves=$RunDir\r9a_saves", "--settings=$setR9A") | Out-Null
     $r9Open = Wait-Line 'r9a' '^\[mp\] host open' 120
     Add-Result 'rights49' 'Hanna opens her world' ([bool]("$r9Open" -match ': True')) "$r9Open"

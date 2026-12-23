@@ -17,7 +17,7 @@ public partial class ChatBox
 
     Button _channel;
     bool _follow = true;
-    double _maxScroll;
+    double _maxScroll = -1, _endScroll;
 
     /// <summary>Plain lines go only to the own clan.</summary>
     public bool ClanChannel { get; private set; }
@@ -35,19 +35,22 @@ public partial class ChatBox
             Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        // At the end the view follows new lines; whoever scrolled up stays there.
-        s.GetVScrollBar().Changed += () =>
-        {
-            double max = s.GetVScrollBar().MaxValue;
-            if (_follow && max != _maxScroll) s.ScrollVertical = (int)max;
-            _maxScroll = max;
-        };
-        s.GetVScrollBar().ValueChanged += v =>
-        {
-            var bar = s.GetVScrollBar();
-            if (_input.Visible && bar.MaxValue == _maxScroll) _follow = v >= bar.MaxValue - bar.Page - 4;
-        };
         return s;
+    }
+
+    /// <summary>Every frame while the line is open: at the end the view follows new lines; whoever scrolled up stays there.</summary>
+    void FollowEnd()
+    {
+        if (!_input.Visible)
+        {
+            _maxScroll = -1;
+            return;
+        }
+        var bar = _scroll.GetVScrollBar();
+        double end = Math.Max(0, bar.MaxValue - bar.Page);
+        if (bar.MaxValue == _maxScroll && end == _endScroll) _follow = bar.Value >= end - 4;
+        else if (_follow) bar.Value = end;
+        (_maxScroll, _endScroll) = (bar.MaxValue, end);
     }
 
     Control MakeInputRow()

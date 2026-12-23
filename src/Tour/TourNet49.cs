@@ -93,7 +93,8 @@ public partial class Main
             AddChild(lan);
             bool answering = lan.Start(port, "127.0.0.1", lanPort);
             _mp.LanPort = lanPort;
-            _mp.Open();
+            _menu.Visible = true;
+            _menu.ShowMultiplayer();
             bool online = await WaitFor(() => _mp.RowNote(0).StartsWith("online", StringComparison.Ordinal), 15);
             bool dead = await WaitFor(() => _mp.RowNote(1) == "nicht erreichbar", 15);
             Say($"server list '{_mp.RowNote(0)}', details '{_mp.StateText}', other '{_mp.RowNote(1)}'", online && dead && _mp.RowNote(0).Contains("1 von 6"));
@@ -105,6 +106,8 @@ public partial class Main
             Say($"found in the network: {_mp.LanText}", answering && found);
             await Both("liste_netz");
             _mp.Visible = false;
+            _menu.ShowTop();
+            _menu.Visible = false;
             lan.QueueFree();
 
             // ---- 3) player list, clan window and door with made-up players
@@ -117,19 +120,20 @@ public partial class Main
             teamHome.Members.Add(mia);
             teamHome.Requests.Add(gust);
             _hud.Players.Bind(fake);
-            _hud.Players.Visible = true;
+            Input.ActionPress("show_players");
+            await Frames(3);
             _hud.Players.Refresh();
             await Frames(3);
             bool list = _hud.Players.CountText == "3 / 6" && _hud.Players.ButtonsOf(12)?.Contains("Sperren") == true && _hud.Players.ButtonsOf(1)?.Contains("Sperren") != true;
             Say($"player list {_hud.Players.CountText}, buttons [{_hud.Players.ButtonsOf(12)}]", list);
             await Both("spieler");
+            Input.ActionRelease("show_players");
             _hud.Players.PressBan(12);
             await Frames(3);
             var ask = _hud.FindChildren("Confirm", "Control", true, false).OfType<ConfirmPanel>().FirstOrDefault(x => x.IsOpen);
             Say("the ban says what it can do", ask?.Text.Contains("--ip") == true);
             await Both("sperren");
             ask?.Cancel();
-            _hud.Players.Visible = false;
             var clan = DiplomacyWindow.Ensure(_hud, _session);
             var players0 = clan.Players;
             clan.Players = () => fake.List;
@@ -210,6 +214,8 @@ public partial class Main
         finally
         {
             _silenceTest = null;
+            Input.ActionRelease("show_players");
+            _menu.Visible = false;
             _overlay.Close();
             _mp.Visible = false;
             _hostDialog.Close();
@@ -324,6 +330,7 @@ public partial class Main
     {
         void Line(string text, bool clan = false) => _session.Actions.Send(new ChatCommand(text, clan));
         string me = GameSettings.Current.MyId;
+        await Wait(1);
         await WaitFor(() => _session.Buildings.All.Any(b => b.Def == VillageRules.Storehouse && b.Owner == "test"), 60);
         var house = _session.Buildings.All.First(b => b.Def == VillageRules.Storehouse && b.Owner == "test");
         string notice = "";

@@ -752,8 +752,8 @@ public partial class Main : Node
             _server.RemoteMoved -= OnRemoteMoved;
             _server.Shutdown("Der Host hat die Welt geschlossen.");
             StopLan(); // 0.49
-            if (_state != State.Server) _authority?.CloseHome(); // 0.49: alone again, nobody is a guest
             if (_authority != null && _session?.Actions is LocalActions local) _authority.Sink = new LocalSink(local);
+            if (_state != State.Server) _authority?.CloseHome(); // 0.49: alone again, nobody is a guest
             _server.QueueFree();
             _server = null;
         }

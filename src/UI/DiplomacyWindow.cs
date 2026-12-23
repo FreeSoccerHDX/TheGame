@@ -267,10 +267,10 @@ public partial class DiplomacyWindow : Control
         if (home != null && multi) HomeRows49(home); // 0.49 (DiplomacyWindow.Home49.cs)
         Line($"PvP auf diesem Server: {(_teams.Pvp ? "an (nur im Krieg)" : "aus – kein Schaden zwischen Clans")}", UiTheme.TextDim, 14);
         if (!multi) Line("Eigene Clans gibt es im Mehrspieler.", UiTheme.TextDim, 14);
-        foreach (var t in _teams.Teams.Where(t => t.Id != mine && t.Invites.Contains(LocalPlayerId)))
+        foreach (var t in _teams.AllClans().Where(t => t.Id != mine && t.Invites.Contains(LocalPlayerId)))
         {
             var r = Row();
-            r.AddChild(Text($"Einladung in den Clan „{t.Name}“", 15, UiTheme.AccentHover));
+            r.AddChild(Text($"Einladung in den Clan „{_teams.NameOf(t.Id)}“", 15, UiTheme.AccentHover));
             Btn(r, "Annehmen und hinreisen", () => ClanMoveAsk.Join(this, _session, LocalPlayerId, t, new DiplomacyCommand("join", t.Id, Travel: true))); // 0.49: asks when a village moves over
             Btn(r, "Annehmen, hier bleiben", () => ClanMoveAsk.Join(this, _session, LocalPlayerId, t, new DiplomacyCommand("join", t.Id)));
             Btn(r, "Ablehnen", () => Send(new DiplomacyCommand("decline-invite", t.Id)));

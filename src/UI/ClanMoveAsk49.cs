@@ -44,8 +44,8 @@ public static class ClanMoveAsk
             actions.Send(join);
             return;
         }
-        Count(actions, c => ConfirmPanel.Ask(from, $"Mit „{own.Name}“ zu „{target.Name}“ wechseln?",
-            $"Du bist das letzte Mitglied von „{own.Name}“: {ClanCount.Moves(c, target.Name)}\nDie Forschung von „{own.Name}“ geht dabei verloren, und den Clan gibt es danach nicht mehr.",
+        Count(actions, c => ConfirmPanel.Ask(from, $"Mit „{own.Name}“ zu „{teams.NameOf(target.Id)}“ wechseln?",
+            $"Du bist das letzte Mitglied von „{own.Name}“: {ClanCount.Moves(c, teams.NameOf(target.Id))}\nDie Forschung von „{own.Name}“ geht dabei verloren, und den Clan gibt es danach nicht mehr.",
             "Clan aufgeben", () => actions.Send(join)));
     }
 

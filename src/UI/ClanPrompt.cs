@@ -91,8 +91,8 @@ public partial class ClanPrompt : Control
                 new List<(string, GameCommand)> { ("Hereinlassen", new ChatCommand($"/allow #{p.NetId}")), ("Abweisen", new ChatCommand($"/deny #{p.NetId}")) }));
         if (_teams == null || string.IsNullOrEmpty(LocalPlayerId)) return list;
         int mine = _teams.TeamOfPlayer(LocalPlayerId);
-        foreach (var t in _teams.Teams.Where(t => t.Id != mine && t.Invites.Contains(LocalPlayerId)))
-            list.Add(($"invite:{t.Id}", $"Einladung in den Clan „{t.Name}“",
+        foreach (var t in _teams.AllClans().Where(t => t.Id != mine && t.Invites.Contains(LocalPlayerId))) // 0.49: the host's village too
+            list.Add(($"invite:{t.Id}", $"Einladung in den Clan „{_teams.NameOf(t.Id)}“",
                 new List<(string, GameCommand)>
                 {
                     ("Annehmen", new DiplomacyCommand("join", t.Id, Travel: true)),
@@ -130,7 +130,7 @@ public partial class ClanPrompt : Control
     /// <summary>0.49: an invitation that would hand over the own village asks first (ClanMoveAsk49.cs).</summary>
     void Answer(GameCommand command)
     {
-        if (command is DiplomacyCommand { Op: "join" } join && _teams?.Get(join.Team) is { } target) ClanMoveAsk.Join(this, _session, LocalPlayerId, target, join);
+        if (command is DiplomacyCommand { Op: "join" } join && _teams?.ClanOf(join.Team) is { } target) ClanMoveAsk.Join(this, _session, LocalPlayerId, target, join);
         else _session?.Actions?.Send(command);
     }
 
