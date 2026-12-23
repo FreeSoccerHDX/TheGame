@@ -61,7 +61,7 @@ public partial class Main
             Click(map.LayerButtonRect(MapLayers.Resources).GetCenter());
             await Frames(2);
             bool resOn = MapWindow.IsLayerOn(MapLayers.Resources);
-            await WaitUntil(() => !map.Terrain.Busy, 10);
+            await WaitUntil(() => !map.Terrain.Busy && map.Terrain.Missing == 0, 10);
             await Shot(dir, "map_resources");
             Click(map.LayerButtonRect(MapLayers.Biome).GetCenter());
             await Frames(2);
@@ -74,10 +74,25 @@ public partial class Main
             await Shot(dir, "map_markers");
             map.SetLayer(MapLayers.Biome, true);
             map.SetLayer(MapLayers.Resources, false);
-            await WaitUntil(() => !map.Terrain.Busy, 10);
+            await WaitUntil(() => !map.Terrain.Busy && map.Terrain.Missing == 0, 10);
             await Shot(dir, "map_village");
-            map.View.ZoomTo(24f);
-            await WaitUntil(() => !map.Terrain.Busy, 20);
+            // 0.49: zooming out over ground nobody has seen yet: from the first picture on every place shows something.
+            int holes = 0, coarse = 0;
+            foreach (float mpp in new[] { 1f, 5f, 12f, 24f })
+            {
+                map.View.ZoomTo(mpp);
+                for (int i = 0; i < 6; i++)
+                {
+                    await Frames(1);
+                    if (i == 0) continue; // drawn with the old zoom
+                    holes = Math.Max(holes, map.Terrain.Holes);
+                    coarse = Math.Max(coarse, map.Terrain.Missing);
+                }
+            }
+            await Shot(dir, "map_wide_first");
+            bool sharp = await WaitUntilTrue(() => map.Terrain.Missing == 0 && !map.Terrain.Busy, 30); // Busy alone can be false before the first draw asks for anything
+            await Frames(2);
+            GD.Print($"[auto] map: zoomed out over new ground: overview ready {map.Terrain.CoverReady}, {holes} places without a picture (at most {coarse} still coarse), then all sharp {sharp} ok={map.Terrain.CoverReady && holes == 0 && sharp}");
             await Shot(dir, "map_wide");
             map.View.ZoomTo(3f);
             PressKey(Key.M);

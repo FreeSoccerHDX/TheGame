@@ -228,6 +228,7 @@ public partial class WorkerModel : Node3D
                 Part(root, new CylinderMesh { TopRadius = 0.004f, BottomRadius = 0.004f, Height = 0.62f, RadialSegments = 4, Rings = 1 }, Rope, 0f, -0.05f, -0.0f);
                 break;
             default:
+                root.Free(); // 0.49: a tool that is not held (siege engines) left a node behind
                 return null;
         }
         return root;

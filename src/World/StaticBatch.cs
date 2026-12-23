@@ -27,11 +27,13 @@ public static class StaticBatch
     public const string DetailName = "BatchedDetail";
 
     /// <summary>0.48: baked meshes by key: buildings of one type share them, so the renderer draws them as instances.</summary>
-    static readonly Dictionary<string, (int Parts, List<(string Name, ArrayMesh Mesh, GeometryInstance3D.ShadowCastingSetting Cast, uint Layers)> Meshes)> Shared = new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int Parts, List<(string Name, ArrayMesh Mesh, GeometryInstance3D.ShadowCastingSetting Cast, uint Layers)> Meshes)> Shared = new();
     public static int MeshesShared;
 
     /// <summary>Mesh nodes merged and baked meshes created since the start (tour log).</summary>
     public static int PartsMerged, MeshesBaked;
+    /// <summary>0.49: meshes read back from the graphics card (slow).</summary>
+    public static int ReadBacks;
 
     readonly struct Look : IEquatable<Look>
     {
@@ -63,7 +65,7 @@ public static class StaticBatch
         public override int GetHashCode() => HashCode.Combine(Roughness, Metallic, Specular, Cull, Diffuse, SpecularMode, Shadow, (Layers, Detail));
     }
 
-    /// <summary>Vertex-coloured material per look (shared by all baked meshes).</summary>
+    /// <summary>Vertex-coloured material per look (shared by all baked meshes). 0.49: locked, models are prepared on a worker thread too (ModelStore49.cs).</summary>
     static readonly Dictionary<(float, float, float, BaseMaterial3D.CullModeEnum, BaseMaterial3D.DiffuseModeEnum, BaseMaterial3D.SpecularModeEnum), StandardMaterial3D> Materials = new();
 
     sealed class Group
@@ -90,8 +92,7 @@ public static class StaticBatch
             foreach (var (mi, _) in parts)
             {
                 if (!PlainMesh(mi)) continue;
-                mi.GetParent()?.RemoveChild(mi);
-                mi.QueueFree();
+                Drop(mi);
                 n0++;
             }
             foreach (var (name, mesh, cast, mask) in shared.Meshes)
@@ -117,12 +118,7 @@ public static class StaticBatch
                 var mat = (StandardMaterial3D)mi.GetActiveMaterial(s);
                 var look = new Look(mat, mi, detail);
                 if (!groups.TryGetValue(look, out var g)) groups[look] = g = new Group();
-                var arrays = mesh is PrimitiveMesh primitive ? primitive.GetMeshArrays() : mesh.SurfaceGetArrays(s); // primitives without reading back from the graphics card
-                var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-                var normalsV = arrays[(int)Mesh.ArrayType.Normal];
-                var normals = normalsV.VariantType == Variant.Type.Nil ? null : normalsV.AsVector3Array();
-                var indexV = arrays[(int)Mesh.ArrayType.Index];
-                var index = indexV.VariantType == Variant.Type.Nil ? null : indexV.AsInt32Array();
+                var (verts, normals, index) = MeshShapes.Of(mesh, s) ?? ReadBack(mesh, s);
                 int start = g.Vertices.Count;
                 var colour = mat.AlbedoColor;
                 colour.A = NightGlass.Mark(mat, xf.Origin); // 0.49: windows and lamps glow at night
@@ -140,6 +136,7 @@ public static class StaticBatch
             }
             merged.Add(mi);
         }
+        foreach (var (mi, _) in parts) MeshShapes.Forget(mi.Mesh);
         if (merged.Count < 2) return 0;
 
         var looks = new List<Look>(groups.Keys);
@@ -159,11 +156,7 @@ public static class StaticBatch
             target.SurfaceSetMaterial(target.GetSurfaceCount() - 1, g.Glass ? NightGlass.For(look.Roughness, look.Metallic, look.Specular) : MaterialFor(look));
         }
 
-        foreach (var mi in merged)
-        {
-            mi.GetParent()?.RemoveChild(mi);
-            mi.QueueFree();
-        }
+        foreach (var mi in merged) Drop(mi);
         int n = 0;
         var made = new List<(string, ArrayMesh, GeometryInstance3D.ShadowCastingSetting, uint)>();
         foreach (var ((cast, mask, detail), mesh) in byNode)
@@ -179,22 +172,46 @@ public static class StaticBatch
         return merged.Count;
     }
 
+    /// <summary>Takes a merged part out of the model.</summary>
+    static void Drop(MeshInstance3D mi)
+    {
+        MeshShapes.Forget(mi.Mesh);
+        bool shown = mi.IsInsideTree();
+        mi.GetParent()?.RemoveChild(mi);
+        if (shown) mi.QueueFree();
+        else mi.Free();
+    }
+
+    /// <summary>The arrays of a mesh from the graphics card: the processor waits for it (about 1 ms), so only for shapes MeshShapes does not know.</summary>
+    public static MeshShapes.Shape ReadBack(Mesh mesh, int surface)
+    {
+        ReadBacks++;
+        var arrays = mesh.SurfaceGetArrays(surface);
+        var normals = arrays[(int)Mesh.ArrayType.Normal];
+        var index = arrays[(int)Mesh.ArrayType.Index];
+        return new MeshShapes.Shape(arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(),
+            normals.VariantType == Variant.Type.Nil ? null : normals.AsVector3Array(), index.VariantType == Variant.Type.Nil ? null : index.AsInt32Array());
+    }
+
     static StandardMaterial3D MaterialFor(in Look look)
     {
         var key = (look.Roughness, look.Metallic, look.Specular, look.Cull, look.Diffuse, look.SpecularMode);
-        if (!Materials.TryGetValue(key, out var m))
-            Materials[key] = m = new StandardMaterial3D
-            {
-                VertexColorUseAsAlbedo = true,
-                VertexColorIsSrgb = true,
-                Roughness = look.Roughness,
-                Metallic = look.Metallic,
-                MetallicSpecular = look.Specular,
-                CullMode = look.Cull,
-                DiffuseMode = look.Diffuse,
-                SpecularMode = look.SpecularMode,
-            };
-        return m;
+        lock (Materials)
+        {
+            if (!Materials.TryGetValue(key, out var m))
+                Materials[key] = m = new StandardMaterial3D
+                {
+                    VertexColorUseAsAlbedo = true,
+                    VertexColorIsSrgb = true,
+                    Roughness = look.Roughness,
+                    Metallic = look.Metallic,
+                    MetallicSpecular = look.Specular,
+                    CullMode = look.Cull,
+                    DiffuseMode = look.Diffuse,
+                    SpecularMode = look.SpecularMode,
+                };
+            return m;
+        }
     }
 
     /// <summary>Unnamed: Godot's automatic names start with '@' (nodes added without a name).</summary>

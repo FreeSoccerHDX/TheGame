@@ -5,7 +5,7 @@ Default output: assets/audio next to this tools folder:
   sfx/build_hit_1..5.wav  one hit of work on a construction site: hammer on a nail / board
                           (variants 1-3), a short saw stroke (4) and a mallet on a beam (5)
   sfx/build_done.wav      a site is finished: two firm mallet knocks and a bright wooden chime
-Mono 44.1 kHz 16-bit PCM, peak -1 dBFS. Uses the helpers of tools/generate_audio.py (same
+Mono 44.1 kHz 16-bit PCM, loudness of generate_audio.finish. Uses the helpers of tools/generate_audio.py (same
 synthesis, reverb and finishing). Fixed seeds: the output is byte-identical on every run.
 """
 import math
@@ -43,7 +43,7 @@ def saw_stroke(seed=5140):
     t = ga.axis(n, SR)
     env = ga.bump(n, SR, 0.01, 0.12, 0.28)
     teeth = 0.55 + 0.45 * np.abs(np.sin(ga.TAU * (95 + 40 * t) * t))
-    x = ga.band_noise(rng, n, SR, 1800, 7000) * env * teeth * 0.8
+    x = ga.band_noise(rng, n, SR, 1100, 3800) * env * teeth * 0.8  # 0.49: duller, it stuck out of the hammering
     x += ga.band_noise(rng, n, SR, 400, 1500) * env * 0.3
     x = ga.reverb(x, rng, SR, 0.3, 0.3, 0.2, 0.1)
     return ga.finish(x, fade_out=0.05)

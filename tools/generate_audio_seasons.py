@@ -38,7 +38,7 @@ def thunder(seed=5200):
     mid = spectral(rng.standard_normal(n), SR, bandpass(80, 600, 1)) * 0.25
     x = crack * 0.9 + (rumble + mid) * rolls
     tail = np.clip((5.2 - t) / 0.8, 0, 1)
-    return finish(x * tail, SR, peak_db=-2.0, fade_out=0.2)
+    return finish(x * tail, SR, peak_db=-2.0, fade_out=0.2, loud_db=None)  # its own player and level (DayNightCycle)
 
 
 def main():

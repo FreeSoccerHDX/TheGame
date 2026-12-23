@@ -53,6 +53,28 @@ public partial class BuildingView
         if (def != null && !RampRules.IsRamp(def) && !WayRules.IsLevelSite(def) && _prototypes.TryAdd("site:" + def.Id, null)) _prototypes["site:" + def.Id] = SitePrototype(def);
     }
 
+    (string Def, int X, int Z, int Rotation) _mineSpot;
+    int _mineRest;
+
+    /// <summary>
+    /// 0.49: a mine in the hand that rests at a spot where it may stand gets its exterior computed ahead (MineModels.Prepare):
+    /// the click showed it only after 20–100 ms of work in one frame.
+    /// </summary>
+    public void WarmMine(BuildingDef def, int x, int z, int rotation)
+    {
+        if (!MineRules.IsWallMine(def) || _view?.Generator is not { } gen) return;
+        var spot = (def.Id, x, z, rotation);
+        if (spot != _mineSpot) (_mineSpot, _mineRest) = (spot, 0);
+        if (++_mineRest != 3) return; // not for every cell the pointer passes
+        var b = new Building { Def = def.Id, X = x, Z = z, Rotation = rotation, Construction = 0f };
+        if (def.Mine?.Veins == true && _view.Session?.Changes is { } ch)
+        {
+            var (kind, share) = MineRules.Vein(def.Mine, ch.Seed, b.GetFootprint(def)); // as GameAuthority.Mine.cs at placing
+            (b.Ore, b.OreShare) = (kind, share);
+        }
+        MineModels.Prepare(b, def, gen, BaseHeight(b, def, out _), 0);
+    }
+
     static Node3D SitePrototype(BuildingDef def)
     {
         var m = VillageModels.Site(def, 0f);

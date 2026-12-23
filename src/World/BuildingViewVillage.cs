@@ -36,6 +36,7 @@ public partial class BuildingView
             house.SetMeta(HouseTierMeta, tier);
             return house;
         }
+        if (b != null && b.Construction == null && ModelStore.Copy(def) is { } copy) return copy; // 0.49 (ModelStore49.cs)
         bool drill = (DrillRules.IsDrill(def) || WonderRules.Is(def)) && b != null; // 0.46: a look per level too; not a copy: its moving parts are a script
         var model = b?.Construction != null ? VillageModels.Site(def, VillageRules.Progress(b, def)) : CreateModel(def, drill ? UpgradeRules.Tier(b) : 0);
         // 0.48: buildings of one type share the baked meshes. Mines are fitted to their cliff, a mod may swap a model: these keep their own.

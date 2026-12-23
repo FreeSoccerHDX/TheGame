@@ -36,6 +36,9 @@ public static class ModAssets
         }
     }
 
+    /// <summary>0.49: another object after the packs changed (models made before may look different now).</summary>
+    public static object Version => Table;
+
     /// <summary>Number of active asset packs.</summary>
     public static int Count => Table.Packs.Count;
 

@@ -118,7 +118,10 @@ public sealed class SaveInfo
     public string FolderName => System.IO.Path.GetFileName(FolderPath);
     public WorldMetadata Meta { get; init; } = new();
     public WorldConfig Config { get; init; } = new();
+    /// <summary>The files that describe the world are damaged; this is what the newest backup says (loading asks whether to use the backup).</summary>
     public bool Recovered { get; init; }
-    /// <summary>0.45: why this world cannot be loaded (another save format, Game.WorldFormat), null = it can.</summary>
-    public string FormatProblem => Game.WorldFormat.Problem(Meta.SchemaVersion, Meta.Name, Meta.GameVersion);
+    /// <summary>0.49: the world is damaged and no backup describes it: why (a German sentence). It stays in the list, so nobody thinks it was deleted.</summary>
+    public string Unreadable { get; init; }
+    /// <summary>0.45: why this world cannot be loaded (another save format, Game.WorldFormat; 0.49: damaged), null = it can.</summary>
+    public string FormatProblem => Unreadable ?? Game.WorldFormat.Problem(Meta.SchemaVersion, Meta.Name, Meta.GameVersion);
 }

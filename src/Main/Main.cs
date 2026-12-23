@@ -39,7 +39,7 @@ namespace Gnomeworks;
 /// </remarks>
 public partial class Main : Node
 {
-    enum State { Menu, Loading, Playing, Paused, Server }
+    enum State { Menu, Loading, Playing, Paused, Server, Leaving }
 
     /// <summary>Who owns the world of the running game.</summary>
     enum NetMode { Offline, Host, Client }
@@ -140,6 +140,7 @@ public partial class Main : Node
         else if (_args.Has("host")) _ = AutoHost();
         else if (_args.Has("bench-units")) _ = RunBenchRender(); // 0.12 (Tour/Bench.cs)
         else if (_args.Has("bench-perf40")) _ = RunBenchPerf40(); // 0.40 (Tour/BenchPerf40.cs)
+        else if (_args.Has("bench-firstuse")) _ = RunBenchFirstUse49(); // 0.49 (Tour/BenchFirstUse49.cs)
         else if (_args.Has("bench-city")) _ = RunBenchCity47(); // 0.47 dense town (Tour/BenchCity47.cs)
     }
 
@@ -236,6 +237,7 @@ public partial class Main : Node
         SetupAdminUi(root); // 0.19: chat, admin buttons, "Sicherungen" (MainAdmin.cs)
         SetupSaveIndicator(); // 0.20: "Speichern …" while the background writer works (MainSave.cs)
         SetupCrashLog(root); // 0.39: session marker, dialog about an earlier crash (MainCrash.cs)
+        SetupLeave(root); // 0.49: the question after a failed save (MainLeave49.cs)
 
         _menu.UpdateRequested += () =>
         {
@@ -301,20 +303,9 @@ public partial class Main : Node
 
         _pause.ResumeRequested += Resume;
         _pause.SaveRequested += () => SaveNow();
-        _pause.MainMenuRequested += () =>
-        {
-            SaveNow();
-            BackupOnLeave(); // 0.19 (MainAdmin.cs)
-            EnterMenu();
-        };
-        _pause.DisconnectRequested += EnterMenu;
-        _pause.QuitRequested += () =>
-        {
-            SaveNow(); // nothing to save as a client
-            BackupOnLeave(); // 0.19
-            StopNetwork();
-            QuitWhenSaved(); // 0.20: waits for the background write with "Speichern …" (MainSave.cs)
-        };
+        _pause.MainMenuRequested += () => LeaveWorld(LeaveTarget.Menu); // 0.49: save, backup, menu; asks when the save failed (MainLeave49.cs)
+        _pause.DisconnectRequested += () => EnterMenu();
+        _pause.QuitRequested += () => LeaveWorld(LeaveTarget.Quit);
         _pause.OpenToNetworkRequested += () => OpenToNetwork(GameSettings.Current.HostPort, null);
     }
 
@@ -333,7 +324,24 @@ public partial class Main : Node
     /// <summary>0.49: camera distance (m) of the menu's village.</summary>
     const float MenuDistance = 62f;
 
-    void EnterMenu()
+    void EnterMenu() => EnterMenu(null, false);
+
+    /// <summary>0.49: the menu's world is built while the screen still covers it; the screen fades once its ground is there.</summary>
+    async Task EnterMenuBehindScreen(IReadOnlyList<SaveInfo> worlds)
+    {
+        EnterMenu(worlds, keepScreen: true);
+        double wait = 4;
+        while (_state == State.Menu && wait > 0 && _world?.Terrain is { IsSettled: false } t)
+        {
+            _loading.SetProgress(0.8f + 0.2f * (t.DesiredCount == 0 ? 0f : (float)t.ReadyCount / t.DesiredCount), "Kehre ins Hauptmenü zurück …");
+            await Frames(1);
+            wait -= GetProcessDeltaTime();
+        }
+        if (_state == State.Menu) _loading.FadeOut();
+    }
+
+    /// <param name="worlds">0.49: the world list when it was read already (off the main thread).</param>
+    void EnterMenu(IReadOnlyList<SaveInfo> worlds, bool keepScreen)
     {
         CancelLoading(); // 0.39 (MainLoading.cs)
         _preparing = false;
@@ -353,17 +361,17 @@ public partial class Main : Node
         _hud.Visible = false;
         _pause.Visible = false;
         _pause.SetMode(PauseMode.Single);
-        _loading.Visible = false;
+        if (!keepScreen) _loading.Visible = false;
 
         ShowMenuWorld(MenuVillage49.Village, MenuDistance);
         _menu.ShowTop();
-        ShowMenuPanel();
+        ShowMenuPanel(worlds);
     }
 
     /// <summary>0.49: the world behind the menu with a village (MenuVillage49), seen from <paramref name="distance"/> metres.</summary>
     void ShowMenuWorld(string[] buildings, float distance)
     {
-        var gen = new WorldGenerator(DemoSeed, 10000, 10000);
+        var gen = MenuGenerator(); // made once (MainLeave49.cs)
         var (sx, sz) = gen.FindSpawn();
         var (x, z) = MenuVillage49.FindSite(gen, sx, sz);
         var demo = new WorldView { Name = "DemoWorld" };
@@ -373,11 +381,13 @@ public partial class Main : Node
         demo.Rig.Camera.HOffset = -distance * 0.3f; // the buttons are on the left: the village stands right of them
     }
 
-    void ShowMenuPanel()
+    void ShowMenuPanel() => ShowMenuPanel(null);
+
+    void ShowMenuPanel(IReadOnlyList<SaveInfo> worlds)
     {
         _newWorld.Visible = false;
         _menu.Visible = true;
-        _menu.SetContinueTarget(SaveSystem.LatestPlayable()?.Meta.Name);
+        _menu.SetContinueTarget((worlds ?? SaveSystem.ListWorlds()).FirstOrDefault(s => s.FormatProblem == null)?.Meta.Name);
         _menu.RefreshPage(); // 0.13: the world/server list of the current menu page
         _menu.FocusFirst();
     }
@@ -580,33 +590,56 @@ public partial class Main : Node
     /// <summary>Crafting window and food/water display show the new session; the crafting window starts closed.</summary>
     void BindGameWindows()
     {
-        _hud.Crafting.Close();
-        _hud.Crafting.Bind(_session);
-        _hud.Vitals.Bind(_session);
-        _hud.Build.Bind(_session, _world);
-        _hud.Storage.Close();
-        _hud.Storage.Bind(_session);
-        _hud.NetInfo = NetInfoText;
-        if (_world?.Player != null) _world.Player.BuildingUsed += OnBuildingUsed;
-        BindVillage(); // 0.11 (MainVillage.cs)
-        BindMap(); // 0.13 (MainMap.cs)
-        BindRunes(); // 0.16 character window and rune slots (MainRunes.cs)
-        BindHeroSkills(); // 0.16 level bar and abilities in the HUD (MainHeroSkills.cs)
-        BindWiki(); // 0.42 help wiki (MainWiki.cs)
-        AreaOverlay.Attach(_world, _session, _hud); // 0.13: work area circles (AreaOverlay.cs)
-        BindChat(); // 0.19 chat and admin commands (MainAdmin.cs)
-        BindClearMarks(); // 0.39 marked trees and rocks of the demolish tool (MainDemolish.cs)
-        BindWaypoints(); // 0.32 map waypoints: view, map layer, compass, labels, window (MainWaypoints.cs)
-        BindMinimap(); // 0.33 corner minimap, waypoint list, compass target, saved waypoint switch (MainMinimap.cs)
-        BindPings(); // 0.42 signals to the clan: key, wheel, markers, map, minimap, sound, chat (MainPings.cs)
-        BindWindows36(); // 0.36 items to the selected worker from the inventory (MainWindows36.cs)
-        BindHud42(); // 0.42 the idle worker button in the top bar (MainHud42.cs)
-        BindOnboard44(); // 0.44 task list, first-time tips, key bar (MainOnboard44.cs)
-        BindWonder46(); // 0.46 celebration and closing window of the wonder (MainWonder46.cs)
-        BindWarnings44(); // 0.44 warning column and the number key rule (MainWarnings44.cs)
-        BindBoats(); // 0.40 ships (MainBoats.cs)
-        BindPortals(); // 0.37 portal window, preview check, trips (MainPortals.cs)
+        foreach (var (_, bind) in WindowBinds()) bind();
     }
+
+    /// <summary>0.49: the windows and views of the HUD, each bound to the new world by one piece of work (the loading screen draws in between).</summary>
+    (string Name, Action Bind)[] WindowBinds() => new (string, Action)[]
+    {
+        ("crafting", () =>
+        {
+            _hud.Crafting.Close();
+            _hud.Crafting.Bind(_session);
+            _hud.Vitals.Bind(_session);
+        }),
+        ("build menu", () => _hud.Build.Bind(_session, _world)),
+        ("storage", () =>
+        {
+            _hud.Storage.Close();
+            _hud.Storage.Bind(_session);
+            _hud.NetInfo = NetInfoText;
+            if (_world?.Player != null) _world.Player.BuildingUsed += OnBuildingUsed;
+        }),
+        ("village", BindVillage), // 0.11 (MainVillage.cs)
+        ("tech", BindTech), // 0.12 (MainTech.cs)
+        ("stopherobuild", StopHeroBuild),
+        ("construction", BindConstruction), // 0.13 (MainConstruction.cs)
+        ("terrain", BindTerrain), // 0.14 ramps (MainTerrain.cs)
+        ("caves", BindCaves), // 0.16 caves (MainCaves.cs)
+        ("gear", BindGear), // 0.34 first-person hotbar of the gear slots (MainWeapons.cs)
+        ("factions", BindFactions), // 0.17 NPC settlements (MainFactions.cs)
+        ("diplomacy", BindDiplomacy), // 0.19 player factions, local team (MainDiplomacy.cs)
+        ("worldevents", BindWorldEvents), // 0.17 events (MainWorldEvents.cs)
+        ("biomes", BindBiomes), // MainBiomes.cs
+        ("seasons", BindSeasons), // 0.19 seasons and weather level 2 (MainSeasons.cs)
+        ("map", BindMap), // 0.13 (MainMap.cs)
+        ("runes", BindRunes), // 0.16 character window and rune slots (MainRunes.cs)
+        ("heroskills", BindHeroSkills), // 0.16 level bar and abilities in the HUD (MainHeroSkills.cs)
+        ("wiki", BindWiki), // 0.42 help wiki (MainWiki.cs)
+        ("work areas", () => AreaOverlay.Attach(_world, _session, _hud)), // 0.13: work area circles (AreaOverlay.cs)
+        ("chat", BindChat), // 0.19 chat and admin commands (MainAdmin.cs)
+        ("clearmarks", BindClearMarks), // 0.39 marked trees and rocks of the demolish tool (MainDemolish.cs)
+        ("waypoints", BindWaypoints), // 0.32 map waypoints: view, map layer, compass, labels, window (MainWaypoints.cs)
+        ("minimap", BindMinimap), // 0.33 corner minimap, waypoint list, compass target, saved waypoint switch (MainMinimap.cs)
+        ("pings", BindPings), // 0.42 signals to the clan: key, wheel, markers, map, minimap, sound, chat (MainPings.cs)
+        ("windows36", BindWindows36), // 0.36 items to the selected worker from the inventory (MainWindows36.cs)
+        ("hud42", BindHud42), // 0.42 the idle worker button in the top bar (MainHud42.cs)
+        ("onboard44", BindOnboard44), // 0.44 task list, first-time tips, key bar (MainOnboard44.cs)
+        ("wonder46", BindWonder46), // 0.46 celebration and closing window of the wonder (MainWonder46.cs)
+        ("warnings44", BindWarnings44), // 0.44 warning column and the number key rule (MainWarnings44.cs)
+        ("boats", BindBoats), // 0.40 ships (MainBoats.cs)
+        ("portals", BindPortals), // 0.37 portal window, preview check, trips (MainPortals.cs)
+    };
 
     /// <summary>The hero arrived at the building he was sent to: he does there what fits (ClickCommands.HeroAt). No window opens.</summary>
     void OnBuildingUsed(Building building)
@@ -932,8 +965,12 @@ public partial class Main : Node
             _authority?.FlushFarBuildings(); // 0.30 stage 28: far machines saved as of now (no pending second)
             SaveSystem.Save(save, null, _unsavedPlay, _session, r =>
             {
-                if (r.Ok) GD.Print($"[server] saved world '{save.Meta.Name}' ({why}): {nodes} changed nodes, {piles} piles, play time {save.Meta.PlayTimeSeconds:0} s");
-                else GD.PushError($"[server] save failed ({why}), the previous files stay: {r.Error}");
+                if (r.Complete) GD.Print($"[server] saved world '{save.Meta.Name}' ({why}): {nodes} changed nodes, {piles} piles, play time {save.Meta.PlayTimeSeconds:0} s");
+                else
+                {
+                    GD.PushError($"[server] save failed ({why}), the previous files stay: {r.Problem}");
+                    _autosave = Math.Min(_autosave, RetrySaveSeconds);
+                }
                 done?.Invoke(r);
             });
             _unsavedPlay = 0;
@@ -953,13 +990,19 @@ public partial class Main : Node
         GD.Print($"[server] stopping ({why})");
         GD.Print(ClockLine(_session?.Clock, _session?.Changes.Now ?? 0));
         Console.CancelKeyPress -= OnCancelKey;
-        SaveServer("shutdown");
+        bool saved = false; // 0.49: a shutdown save that fails is tried again, and the exit code tells the admin
+        for (int attempt = 0; attempt < 3 && !saved; attempt++)
+        {
+            if (attempt > 0) System.Threading.Thread.Sleep(1000);
+            SaveServer("shutdown", r => saved = r.Complete);
+            SaveSystem.WaitForWrites("shutdown");
+        }
         ServerShutdownBackup(); // 0.19 (MainAdmin.cs)
         _server?.Shutdown("Der Server wurde beendet.");
         StopWebAdmin(); // 0.42 (MainWebAdmin.cs)
         SaveSystem.WaitForWrites("shutdown"); // 0.20: world, backup zip and guest files are on disk before the process ends
         _state = State.Menu;
-        GetTree().Quit();
+        GetTree().Quit(saved ? 0 : 1);
     }
 
     // ---------------------------------------------------------------- game
@@ -1005,6 +1048,7 @@ public partial class Main : Node
     void FinishLoading()
     {
         _state = State.Playing;
+        LoadTrace.End(); // 0.49
         _loading.FadeOut();
         _hud.Visible = true;
         _world.InputEnabled = !_overlay.IsOpen;
@@ -1046,8 +1090,17 @@ public partial class Main : Node
             SaveSystem.Save(_save, _world.CaptureState(), _unsavedPlay, _session, r =>
             {
                 // 0.37 fix: a save that succeeded while quitting (the HUD already gone) is no failure ("[save] failed: " at exit)
-                if (!r.Ok) SaveFailed(r.Error);
-                else if (hud != null && IsInstanceValid(hud) && hud.IsInsideTree()) hud.Toast(quiet ? "Automatisch gespeichert" : "Gespeichert");
+                if (!r.Complete)
+                {
+                    SaveFailed(r.Problem);
+                    if (!double.IsInfinity(_autosaveInterval)) _autosave = Math.Min(_autosave, RetrySaveSeconds); // 0.49: not only at the next interval
+                }
+                else
+                {
+                    _lastGoodSave = DateTime.UtcNow;
+                    _saveIndicator?.ClearNotice();
+                }
+                if (r.Complete && hud != null && IsInstanceValid(hud) && hud.IsInsideTree()) hud.Toast(quiet ? "Automatisch gespeichert" : "Gespeichert");
                 done?.Invoke(r);
             });
             _unsavedPlay = 0; // already counted in the captured metadata
@@ -1058,8 +1111,10 @@ public partial class Main : Node
         catch (Exception e)
         {
             GD.PushError($"[save] failed: {e}");
-            SaveFailed(e.Message);
-            return false;
+            string why = Gnomeworks.Game.SaveProblems.Text(e);
+            SaveFailed(why);
+            done?.Invoke(new Gnomeworks.Game.SaveResult { Ok = false, Error = why });
+            return true; // there was a world to save; the callers got the answer
         }
     }
 
@@ -1071,11 +1126,13 @@ public partial class Main : Node
     {
         using var prof = Gnomeworks.Game.Profiler.Scope("main"); // 0.15 profiler
         _stall.Frame(); // 0.39: measurement (Tour/TourLoading39.cs)
+        if (LoadTrace.Running) LoadTrace.Frame(_loading.StatusText);
         HangBeat(); // 0.44 (MainHangWatch44.cs)
         TickCrashLog(delta); // 0.39 (MainCrash.cs)
         TickPortalVeil(delta); // 0.40 arrival after a portal trip (MainPortalGate.cs)
         TickSaves(); // 0.20: completions of background saves, a quit waiting for them (MainSave.cs)
         TickSignals(); // 0.42 (MainSignals.cs)
+        if (_state == State.Menu) TickMenuWarmUp(delta); // 0.49 (MainWarmUp49.cs)
         switch (_state)
         {
             case State.Server:
@@ -1250,10 +1307,7 @@ public partial class Main : Node
             StopServer("window closed");
             return;
         }
-        SaveNow(quiet: true);
-        BackupOnLeave(); // 0.19
-        StopNetwork();
-        QuitWhenSaved(); // 0.20: AutoAcceptQuit is off; quits once the background write is done (MainSave.cs)
+        LeaveWorld(LeaveTarget.Quit, ask: _signal == null); // 0.20: AutoAcceptQuit is off; 0.49: quits once the world is saved, asks when that failed (MainLeave49.cs)
     }
 
     // Static caches would otherwise hold textures past engine shutdown (leak warnings at exit).
@@ -1266,6 +1320,8 @@ public partial class Main : Node
         GameData.ClearIconCache();
         GameLogo.Clear(); // 0.40
         ModAssets.Release(); // 0.18 asset packs: model templates, textures, sounds
+        Gnomeworks.World.ModelStore.Release(); // 0.49
+        ReleaseWarmUp();
         Precipitation.Release(); // 0.33: the rain shader (leak warnings when quitting in the rain)
         Gnomeworks.World.RampView.Release(); // 0.37: ramp materials (leak warnings at exit)
     }
@@ -1866,6 +1922,7 @@ public partial class Main : Node
         ("scaling", TourScaling), // 0.19 100 000² world: far corner, floating origin, paths, map, save size, load test smoke (TourScaling.cs)
         ("backups", TourBackups), // 0.19 chat commands, backups, restore, damaged saves (TourAdmin.cs)
         ("seasons", TourSeasons), // 0.19 four seasons, snow, crop growth, forecast, lightning (TourSeasons.cs)
+        ("audio49", TourAudio49), // 0.49 pieces with silence, fanfare, bundled loops, pause, boats, drones, steps, voices (TourAudio49.cs)
         ("audio", TourAudio), // 0.19 situation audio: buses and sliders, positional sounds, loops, ambience, music states (TourAudio.cs)
         ("diplomacy", TourDiplomacy), // 0.19 player factions: window, alliance, trade, ownership, PvP off (TourDiplomacy.cs)
         ("clan", TourClan), // 0.30 clans: invitation prompt, join with travel, members control like the leader, ranks, leave (TourClan.cs)
@@ -1955,6 +2012,9 @@ public partial class Main : Node
         ("ships40", TourShips40), // 0.40 boats, harbour, piers, voyages (TourShips40.cs)
         ("mine38", TourMine38), // 0.38 mine exterior set into the wall, solid rock fill, gap check, workers still mine (TourMine38.cs)
         ("loading39", TourLoading39), // 0.39 loading screen at once, steps off the main thread, double click, Esc, cancel, new world (TourLoading39.cs)
+        ("save49", TourSave49), // 0.49 failed and partial saves ask before the world is left, another place, damaged worlds stay in the list (TourSave49.cs)
+        ("models49", TourModels49), // 0.49 building models made ahead and copied look like the plain ones (TourModels49.cs)
+        ("leaks49", TourLeaks49), // 0.49 entering and leaving a world five times: nodes, objects, memory, worlds held by event handlers (TourLeaks49.cs)
         ("routes", TourRoutes), // long ways: hero and worker over a ford to the other bank, then over a pier (TourRoutes.cs)
         ("maptypes", TourMapTypes), // map types: dialog with live preview, worlds of every type, option Landbrücken, raid over the sea (TourMapTypes.cs)
         ("perf40", TourPerf40), // 0.40 remembered preview checks, a wall line of 24 over several frames, piles drawn in chunks and merged (TourPerf40.cs)

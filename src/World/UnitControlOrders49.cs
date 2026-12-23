@@ -73,7 +73,7 @@ public partial class UnitView
 
     void SelectSound()
     {
-        if (_selected.Count > 0) PlayThrottled(Sfx.UiClick, -8f);
+        if (_selected.Count > 0) PlayThrottled(Sfx.UiClick, 0f);
     }
 
     void OrderSound(UnitOrder order, bool rock = false)
@@ -81,22 +81,22 @@ public partial class UnitView
         switch (order)
         {
             case UnitOrder.Gather:
-                PlayThrottled(rock ? Sfx.MineRock : Sfx.ChopWood, -9f);
+                PlayThrottled(rock ? Sfx.MineRock : Sfx.ChopWood, -4f);
                 break;
             case UnitOrder.Build:
-                PlayThrottled(Sfx.BuildHit, -7f);
+                PlayThrottled(Sfx.BuildHit, -4f);
                 break;
             case UnitOrder.Haul:
-                PlayThrottled(Sfx.Pickup, -5f);
+                PlayThrottled(Sfx.Pickup, -4f);
                 break;
             case UnitOrder.Attack:
-                PlayThrottled(Sfx.CombatSwing, -3f);
+                PlayThrottled(Sfx.CombatSwing, -4f);
                 break;
             case UnitOrder.Idle:
-                PlayThrottled(Sfx.Drop, -4f);
+                PlayThrottled(Sfx.Drop, 3f);
                 break;
             default:
-                PlayThrottled(Sfx.StepRock, -2f);
+                PlayThrottled(Sfx.StepRock, 5f);
                 break;
         }
     }

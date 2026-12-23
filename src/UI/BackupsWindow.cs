@@ -39,6 +39,7 @@ public partial class BackupsWindow : Control
     readonly Label _corruptText;
     readonly Button _corruptBackup;
     readonly Button _corruptCancel;
+    readonly Button _corruptAnyway;
 
     SaveInfo _save;
     List<BackupInfo> _backups = new();
@@ -140,6 +141,7 @@ public partial class BackupsWindow : Control
             LoadAnywayRequested?.Invoke(s);
         };
         krow.AddChild(anyway);
+        _corruptAnyway = anyway;
         _corruptBackup = MenuBrowser.Primary("Neueste Sicherung laden", 250);
         _corruptBackup.Pressed += () =>
         {
@@ -187,6 +189,7 @@ public partial class BackupsWindow : Control
         _confirm.Visible = false;
         var shown = problems.Take(4).Select(p => "• " + p).ToList();
         if (problems.Count > 4) shown.Add($"• … und {problems.Count - 4} weitere");
+        _corruptAnyway.Visible = !save.Recovered || newest == null; // 0.49: without the world's description only the backup is whole
         _corruptText.Text = $"Einige Dateien von „{save.Meta.Name}“ lassen sich nicht lesen:\n{string.Join("\n", shown)}\n\n"
             + (newest != null
                 ? $"Neueste lesbare Sicherung: {WhenExact(newest.CreatedUtc)} ({newest.ReasonText}). Der beschädigte Stand wird vorher selbst gesichert."
@@ -232,8 +235,11 @@ public partial class BackupsWindow : Control
         foreach (var c in _rows.GetChildren()) c.QueueFree();
         _backups = _save == null ? new List<BackupInfo>() : WorldBackups.List(_save.FolderPath);
         _empty.Visible = _backups.Count == 0;
-        _subtitle.Text = $"{_backups.Count} Sicherung{(_backups.Count == 1 ? "" : "en")} im Ordner backups der Welt. Automatische Sicherungen: "
-            + (GameSettings.Current.BackupMinutes > 0 ? $"alle {GameSettings.Current.BackupMinutes} Min., die neuesten {GameSettings.Current.BackupsKept} bleiben." : "aus (nur beim Verlassen der Welt).");
+        _subtitle.Text = (_backups.Count == 1 ? "1 Sicherung im Ordner backups der Welt. " : $"{_backups.Count} Sicherungen im Ordner backups der Welt. ")
+            + (GameSettings.Current.BackupMinutes > 0
+                ? $"Automatische Sicherungen entstehen alle {GameSettings.Current.BackupMinutes} Minuten, die neuesten {GameSettings.Current.BackupsKept} bleiben. "
+                : "Automatische Sicherungen entstehen nur beim Verlassen der Welt. ")
+            + $"Zwischenstände sind die letzten {WorldBackups.RollingKept} gespeicherten Stände.";
         for (int i = 0; i < _backups.Count; i++)
         {
             var b = _backups[i];

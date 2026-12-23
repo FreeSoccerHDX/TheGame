@@ -14,12 +14,12 @@ static partial class Look48
 {
     // ---------------------------------------------------------------- materials
 
-    static readonly Dictionary<Color, StandardMaterial3D> Matt = new(), Shiny = new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<Color, StandardMaterial3D> Matt = new(), Shiny = new();
 
     static StandardMaterial3D C(float r, float g, float b)
     {
         var c = new Color(r, g, b);
-        return Matt.TryGetValue(c, out var m) ? m : Matt[c] = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.9f };
+        return Matt.GetOrAdd(c, static c => new StandardMaterial3D { AlbedoColor = c, Roughness = 0.9f });
     }
 
     /// <summary>0.49: glass that glows at night (NightGlass49.cs).</summary>
@@ -28,7 +28,7 @@ static partial class Look48
     static StandardMaterial3D Metal(float r, float g, float b)
     {
         var c = new Color(r, g, b);
-        return Shiny.TryGetValue(c, out var m) ? m : Shiny[c] = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.45f, Metallic = 0.5f };
+        return Shiny.GetOrAdd(c, static c => new StandardMaterial3D { AlbedoColor = c, Roughness = 0.45f, Metallic = 0.5f });
     }
 
     static readonly StandardMaterial3D Wood = C(0.55f, 0.37f, 0.21f), WoodDark = C(0.31f, 0.20f, 0.12f), WoodLight = C(0.74f, 0.57f, 0.36f), Cut = C(0.82f, 0.67f, 0.45f),
@@ -53,10 +53,10 @@ static partial class Look48
     // ---------------------------------------------------------------- primitives
 
     /// <summary>Parts made now are fine detail over a body of the same colour: hidden at a distance, no shadows (StaticBatch.DetailMark).</summary>
-    static bool _detail;
+    [ThreadStatic] static bool _detail; // 0.49: per thread, models are prepared on a worker thread too (ModelStore49.cs)
 
-    static short[] _settle;
-    static int _part, _settled;
+    [ThreadStatic] static short[] _settle;
+    [ThreadStatic] static int _part, _settled;
 
     /// <summary>Dev tool (ModelSheet --sheet-settle): the parts of the model being built, in order; null in the game.</summary>
     public static List<MeshInstance3D> Trace;
@@ -127,10 +127,12 @@ static partial class Look48
         }
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = v.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = n.ToArray();
+        Vector3[] vertices = v.ToArray(), normals = n.ToArray();
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        MeshShapes.Remember(mesh, vertices, normals); // 0.49: baking needs them again
         return Add(parent, mesh, mat, pos);
     }
 

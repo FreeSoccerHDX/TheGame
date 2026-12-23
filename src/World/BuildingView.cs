@@ -57,6 +57,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     public override void _Ready()
     {
         if (_store == null) return;
+        ModelStore.Prepare(); // 0.49: what the menu did not get done
         _store.Added += Add;
         _store.Removed += Remove;
         _store.Changed += Refresh;
@@ -260,7 +261,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
                 _ghost.QueueFree();
             }
             _ghost = new Node3D { Name = "Ghost" };
-            var model = CreateModel(def);
+            var model = ModelStore.Copy(def) ?? CreateModel(def); // 0.49: a copy (ModelStore49.cs)
             ApplyGhostMaterial(model);
             _ghost.AddChild(model);
             if (!diagonal) GhostEdge(def); // 0.49
