@@ -1,0 +1,102 @@
+{
+  // 0.49: areas of the English version for tools/LangTool. A file belongs to the first area with a pattern it fits.
+  "areas": [
+    { "name": "menue", "files": [
+      "src/UI/MainMenu.cs", "src/UI/MenuBrowser.cs", "src/UI/NewWorldDialog*", "src/UI/OptionsMenu*", "src/UI/PauseMenu.cs", "src/UI/UiDialogs.cs", "src/UI/ConfirmPanel49.cs",
+      "src/UI/MapTypeBox.cs", "src/Core/GameSettings.cs", "src/Core/InputSetup.cs", "src/Core/WorldNames.cs", "src/Game/FixedKeys49.cs", "src/Game/KeyText.cs", "src/Game/UiScaleRules*",
+      "src/Game/WindowRules49.cs", "src/Game/WorldDifficulty49.cs", "src/Game/MapTypes.cs", "src/Game/EventIntensity.cs", "src/World/GraphicsQuality*", "src/World/TerrainStreamer.cs",
+      "src/Main/MainMapTypes.cs"
+    ] },
+    { "name": "daten", "files": [
+      "data/ages.json", "data/attributes.json", "data/buildings.json", "data/caves.json", "data/enemies.json", "data/entities.json", "data/equipment.json", "data/factions.json",
+      "data/items.json", "data/recipes.json", "data/resources.json", "data/runes.json", "data/skills.json", "data/troops.json", "src/UI/BuildMenu*", "src/UI/BuildCard.cs",
+      "src/UI/Demolish*", "src/Game/BuildMenu*", "src/Game/Ages44.cs", "src/Game/Attributes.cs", "src/Game/Items.cs", "src/Game/Recipes.cs", "src/Game/Resources.cs", "src/Game/Runes.cs",
+      "src/Game/HeroSkills.cs", "src/Game/Demolish*", "src/Game/Buildings.cs", "src/Game/Biomes.cs", "src/Game/SiteRules49.cs", "src/Game/StockCategories.cs", "src/Game/CraftSources.cs",
+      "src/Game/Foundations.cs", "src/Game/Entrances.cs", "src/Game/Ways.cs", "src/Main/MainConstruction.cs", "src/Main/MainDemolish*"
+    ] },
+    { "name": "wiki", "files": [
+      "data/wiki.json", "data/tasks.json", "data/events.json", "src/UI/LoadingScreen.cs", "src/UI/Onboard44.cs", "src/UI/Wiki*", "src/UI/EventPanel.cs", "src/UI/CreditsDialog49.cs",
+      "src/UI/ClockDisplay.cs", "src/UI/SkinEditor.cs", "src/Game/Wiki.cs", "src/Game/Onboarding44.cs", "src/Game/WorldEvents.cs", "src/Game/Seasons.cs", "src/Game/WorldTime.cs",
+      "src/Game/WorldStats.cs", "src/Net/HeroSkin.cs", "src/Net/GameAuthority.WorldEvents.cs", "src/Net/GameAuthority.Events.cs", "src/Net/GameAuthority.Seasons.cs", "src/Main/MainOnboard*",
+      "src/Main/MainWiki.cs", "src/Main/MainWorldEvents.cs", "src/Main/MainSeasons.cs"
+    ] },
+    { "name": "arbeit", "files": [
+      "data/techs.json", "src/UI/ResearchWindow.cs", "src/UI/Workplace*", "src/UI/Worker*", "src/UI/Unit*", "src/UI/StationWindow.cs", "src/UI/Crafting*", "src/UI/MachineWindow.cs",
+      "src/UI/FuelSection.cs", "src/UI/HerdSection.cs", "src/UI/FactorySection.cs", "src/UI/FocusSection.cs", "src/UI/Age*", "src/UI/JobsSection.cs", "src/Game/Tech.cs",
+      "src/Game/ResearchPerks.cs", "src/Game/ResearchTree.cs", "src/Game/WaitReasons.cs", "src/Game/OrderReasons.cs", "src/Game/Worker*", "src/Game/Units.cs", "src/Game/UnitOrders49.cs",
+      "src/Game/Jobs.cs", "src/Game/Crafting.cs", "src/Game/Crafts45.cs", "src/Game/StationCrafting.cs", "src/Game/Smelting.cs", "src/Game/ToolMaking.cs", "src/Game/Weapons.cs",
+      "src/Game/Machines.cs", "src/Game/Sawmill.cs", "src/Game/Food.cs", "src/Game/Forestry.cs", "src/Game/FieldCare.cs", "src/Game/Herds.cs", "src/Game/Fishing40.cs", "src/Game/Mine*",
+      "src/Game/Drill46.cs", "src/Game/Drones46.cs", "src/Game/Carts45.cs", "src/Game/Sleep.cs", "src/Game/DisplayTexts36.cs", "src/Game/BuildingUse.cs", "src/Game/BuildingRoles.cs",
+      "src/Game/IronVeins.cs", "src/Game/OreMap45.cs", "src/Game/Industry46.cs", "src/Game/Village.cs", "src/Game/WarAcademy.cs", "src/Net/GameAuthority.Worker*",
+      "src/Net/GameAuthority.IdleWhy49.cs", "src/Net/GameAuthority.Jobs.cs", "src/Net/GameAuthority.StationCrafting.cs", "src/Net/GameAuthority.Stations.cs",
+      "src/Net/GameAuthority.Crafting.cs", "src/Net/GameAuthority.Machines.cs", "src/Net/GameAuthority.Tech.cs", "src/Net/GameAuthority.Research*", "src/Net/GameAuthority.Herds.cs",
+      "src/Net/GameAuthority.F*", "src/Net/GameAuthority.Village.cs", "src/Net/GameAuthority.HeroWork.cs", "src/Main/MainTech.cs", "src/Main/MainResearchPerks.cs", "src/Main/MainVillage.cs",
+      "src/Main/MainWell.cs", "src/Main/MainHeroWork.cs", "src/World/UnitTargets.cs", "src/World/UnitControl*", "src/World/UnitView*", "src/World/FisherView.cs"
+    ] },
+    { "name": "system", "files": [
+      "src/UI/Updat*", "src/UI/Mod*", "src/UI/Crash*", "src/UI/BugReport49.cs", "src/UI/BackupsWindow.cs", "src/UI/LoadWorldDialog.cs", "src/UI/SaveFailedDialog49.cs",
+      "src/UI/SaveIndicator.cs", "src/UI/HostDialog49.cs", "src/UI/JoinAddress.cs", "src/UI/Multiplayer*", "src/UI/Connection*", "src/UI/ChatBox*", "src/UI/PlayerList.cs", "src/Game/Mod*",
+      "src/Game/Script*", "src/Game/AssetPacks.cs", "src/Game/CrashReports.cs", "src/Game/BugReport49.cs", "src/Game/Save*", "src/Game/UpdateRules49.cs", "src/Game/DisplayDriverRules.cs",
+      "src/Game/WorldFormat45.cs", "src/Game/WorldChanges.cs", "src/Game/GameData.cs", "src/Game/GameJson.cs", "src/Core/*", "src/Net/Command*", "src/Net/Chat*", "src/Net/Client*",
+      "src/Net/ConnectionGuard.cs", "src/Net/JoinPassword.cs", "src/Net/NetProtocol.cs", "src/Net/NetContracts.cs", "src/Net/NetInterest.cs", "src/Net/Permissions.cs",
+      "src/Net/PlayerIdentities.cs", "src/Net/Server*", "src/Net/Transport/*", "src/Net/GameAuthority.Admin.cs", "src/Net/GameAuthority.Commands.cs", "src/Net/GameAuthority.Chat49.cs",
+      "src/Net/GameAuthority.Script*", "src/Net/GameAuthority.Interest.cs", "src/Main/Main.cs", "src/Main/MainAdmin.cs", "src/Main/MainCrash.cs", "src/Main/MainDelivery49.cs",
+      "src/Main/MainHangWatch44.cs", "src/Main/MainHost49.cs", "src/Main/MainJoin42.cs", "src/Main/MainLeave49.cs", "src/Main/MainLoading.cs", "src/Main/MainReconnect49.cs",
+      "src/Main/MainS*", "src/Main/MainNewGround.cs", "src/Main/MainWarmUp49.cs"
+    ] },
+    { "name": "dorf", "files": [
+      "src/UI/Village*", "src/UI/Storage*", "src/UI/StoreUpgradeSection.cs", "src/UI/Stock*", "src/UI/Power*", "src/UI/PortalWindow.cs", "src/UI/PortalLinkOverlay.cs",
+      "src/UI/TowerSection.cs", "src/UI/TransportSection.cs", "src/UI/Troop*", "src/UI/Upgrade*", "src/UI/Building*", "src/UI/Collective*", "src/UI/Housing*", "src/UI/Harbour*",
+      "src/UI/Drone*", "src/UI/Wonder*", "src/UI/RuinWindow.cs", "src/UI/GroundSection.cs", "src/UI/ShipPanel.cs", "src/UI/ResourceBar.cs", "src/UI/RemoteView.cs", "src/UI/Warning*",
+      "src/UI/Threat*", "src/UI/RaidHud.cs", "src/UI/FactionHud.cs", "src/UI/SectionFold49.cs", "src/UI/AmountSelector.cs", "src/UI/UiTables.cs", "src/Game/Power*", "src/Game/Portal*",
+      "src/Game/Towers.cs", "src/Game/Transport.cs", "src/Game/Troops44.cs", "src/Game/Upgrade*", "src/Game/Collective*", "src/Game/Housing45.cs", "src/Game/Wonder46.cs",
+      "src/Game/Ruins.cs", "src/Game/Ships.cs", "src/Game/Siege45.cs", "src/Game/Military.cs", "src/Game/Threat*", "src/Game/Warnings44.cs", "src/Game/Defense.cs", "src/Game/Economy36.cs",
+      "src/Game/PayRules.cs", "src/Game/Piers.cs", "src/Game/Population45.cs", "src/Game/StockHistory.cs", "src/Game/TradeGoods.cs", "src/Game/Factions.cs", "src/Game/TableRules.cs",
+      "src/Game/BuildingStock.cs", "src/Game/Generators.cs", "src/Game/LateMilitary46.cs", "src/Game/Boats.cs", "src/Net/PowerOverview46.cs", "src/Net/GameAuthority.P*",
+      "src/Net/GameAuthority.Ship*", "src/Net/GameAuthority.Harbour.cs", "src/Net/GameAuthority.Transport.cs", "src/Net/GameAuthority.Troop*", "src/Net/GameAuthority.Up*",
+      "src/Net/GameAuthority.Raid*", "src/Net/GameAuthority.Military.cs", "src/Net/GameAuthority.LateMilitary46.cs", "src/Net/GameAuthority.Storage49.cs", "src/Net/GameAuthority.Econ*",
+      "src/Net/GameAuthority.CollectiveUpgrades.cs", "src/Net/GameAuthority.Siege45.cs", "src/Net/GameAuthority.Wonder46.cs", "src/Main/MainPort*", "src/Main/MainPower*",
+      "src/Main/MainFactions.cs", "src/Main/MainWarnings44.cs", "src/Main/MainBoats.cs", "src/Main/MainWonder46.cs", "src/Main/MainUnits49.cs", "src/Main/MainWalls.cs"
+    ] },
+    { "name": "held", "files": [
+      "src/*"
+    ] }
+  ],
+  // Test code, load test, web admin page, debug tools, names of gnomes, data tables.
+  "noTexts": [
+    "src/Tour/*", "src/Net/LoadBench.cs", "src/Net/WebAdmin*", "src/Main/MainWebAdmin.cs", "src/Main/WebLogSink.cs", "src/Main/MainServerStats.cs", "src/UI/ProfilerOverlay.cs", "src/UI/RenderStats.cs",
+    "src/UI/DebugPanel.cs", "src/Game/Profiler.cs", "src/Game/GermanFormat.cs", "src/Game/Lang49.cs", "src/Game/TestSwitches49.cs", "src/World/ZFightScan.cs",
+    "src/World/*Models*.cs", "src/World/Look48*.cs", "src/Core/ReleaseAssets.cs", "src/Core/CmdArgs.cs", "src/Core/LoadTrace49.cs", "src/Core/LangService49.cs",
+    "data/balancing.json", "data/entities.json.bak"
+  ],
+  "dataFields": ["name", "names", "description", "category", "group", "plural", "one", "awake", "label", "title", "text", "result", "verb", "hint", "caption", "settlements"],
+  "skipCalls": [
+    "Print", "PrintErr", "PrintRich", "PushError", "PushWarning", "Log", "Regex", "ArgumentException", "InvalidOperationException", "NotSupportedException", "KeyNotFoundException",
+    "GetNode", "GetNodeOrNull", "FindChild", "HasNode", "StartsWith", "EndsWith", "IndexOf", "LastIndexOf", "Contains", "Trim", "TrimStart", "TrimEnd", "GetThemeStylebox", "GetThemeColor", "GetThemeFont", "GetThemeConstant",
+    "SetShaderParameter", "HasMeta", "SetMeta", "GetMeta", "IsActionPressed", "Has", "Measure", "Track", "NodePath", "StringName", "AddUserSignal", "Connect", "GetEnvironmentVariable", "SetEnvironmentVariable"
+  ],
+  "skipFields": ["First", "Name", "ThemeTypeVariation", "Code", "FileName"],
+  "words": [
+    "abgerissen", "aktiv", "angehalten", "auswählen", "bedienen", "benutzen", "bereit", "bewacht", "bleiben", "bleibt", "deaktiviert", "einige", "erreicht", "feindlich", "feindselig", "fertig", "freundlich", "freundschaftlich",
+    "gelernt", "gemischt", "gering", "gesperrt", "hoch", "hungrig", "jetzt", "kalt", "keine", "klar", "kostenlos", "langsam", "leer", "letzte", "mager", "mitgeliefert", "mittel", "misstrauisch", "neutral", "nicht", "nichts",
+    "niemand", "normal", "nordwestlich", "oder", "patrouilliert", "reich", "rennt", "repariert", "schnell", "schwimmt", "sichern", "steht", "trocken", "unbegrenzt", "unbekannt", "und", "unterworfen", "verlassen",
+    "verschoben", "wartet", "westlich"
+  ],
+  "ignore": [ // node names, terms of programs
+    "Application", "Arg{0}", "Arm{0}", "Ash", "Batched", "Batched{0}", "Beard", "Bearer", "Build", "Builders", "Bulb", "Button", "Carriers", "Carts", "Coat", "Crowd", "Crowd{0}", "ERROR", "Entrance", "Extras", "FFFFFF", "Fallback", "Far",
+    "Far{0}", "Flame", "Flow{0}", "Forearm{0}", "Foundation", "Game", "Get", "Give", "Glow", "Gnomeworks*.old", "Gnomeworks.csproj", "Gnomeworks/{0}", "HH:MM", "Hair", "Hat", "Head", "Hold", "Idle", "Intelligence", "Label", "Lamps",
+    "Leg{0}", "Light", "Loads", "Master", "Model", "Moon", "Moustache", "Neighbour", "Nose", "Patrol", "People", "Programs", "Props", "RIFF", "Ring{0}", "Rotors", "SFX", "Scorch", "Shin{0}", "Slot", "Slot{0}", "Task", "Equip{0}",
+    "WARNING", "WAVE", "WEBP", "Wheel", "Win", "Zz", "Datei|neueste", "GNOMEWORKS-LAN-1?", "Hose{0}",
+    "levels: {0}", "optionalDependencies: {0}", "loadBefore: {0}", "loadAfter: {0}", "function: {0}", "{0} ms", "backup {0}", "state {0}", "window {0}", "open {0}", "build {0}", "workplace {0}", "slots={0} {1}", "{0} none", "{0} characters",
+    "{0} accepted {1}", "{0} declined {1}", "{0} ended {1}", "{0} proposed {1}", "{0} declared {1}", "{0} offered {1}", "{0}cleared {1}", "{0}none {1}", "team {0}", "trade {0}", "{0} factions", "{0} removed", "{0}land {1} {2}", "{0}land {1}",
+    "{0}sees {1} {2}", "{0}removed {1}", "game.register_command: {0}"
+  ],
+  "ignoreLike": [
+    "^\\[(?!/?(b|i|u|color|font|center|url|img|ul|ol|bgcolor|hint)\\b)[a-z0-9 _-]+\\]", // log lines "[save] …"
+    "\\(\\?|\\\\[sbdw\\[(]|^\\^|\\[\\]|\\.gz$|yyyy-|CurrentVersion|^[a-z]+:\\{0\\}|^key:|\\{key:\\(|\\{0\\} \\{1\\} \\{2\\}x", // regular expressions, internal keys
+    "shader_type|\\$Host|<html|function |New-Item|Write-Host",
+    "^\\[/?\\w+(=[^\\]]*)?\\]$",
+    "\\b(the|file is empty|does not read|unreadable|skipped|invalid|unknown|failed|defined|using|must|already|ignored|loaded|without|has no|is not|is no|not found|out of|expected)\\b" // English warnings for the log
+  ],
+  "openAllowed": 6000
+}

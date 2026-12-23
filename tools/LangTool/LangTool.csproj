@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 0.49: finds every player text in code and data and keeps the files of the English version (data/lang/en) in step.
+       Usage: see Program.cs. The C# parser comes with the .NET SDK, so nothing has to be downloaded. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Gnomeworks.LangTool</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <Import Project="Roslyn.props" />
+  <ItemGroup>
+    <Compile Include="..\..\src\Game\Lang49.cs" Link="Game\Lang49.cs" />
+  </ItemGroup>
+</Project>
