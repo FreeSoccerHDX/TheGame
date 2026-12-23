@@ -87,10 +87,43 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
    `TimeEvent`; Clients rechnen dazwischen selbst weiter. Das Wetter (Klar, Bewölkt, Nebel, Regen,
    Gewitter; nur Optik) folgt einem festen Plan aus Seed und Zeit, alle Seiten berechnen dasselbe.
 
+## Bekannte Server und Statusfrage (0.49)
+
+* Jeder Server hat eine öffentliche, feste Kennung (`PlayerIdentities.ServerId`, aus dem Salz in `identities.json`
+  abgeleitet): dieselbe an jeder Adresse und für jede Welt.
+* Vor dem `Hello` fragt der Client `StatusAsk(Nonce, PlayerId)`; der Server antwortet `Status(ServerId, World,
+  GameVersion, Protocol, Data, Generator, Players, MaxPlayers, Password, Access, Nonce, Proof)`. Die Serverliste stellt
+  dieselbe Frage ohne beizutreten (`ServerProbe49.cs`).
+* Kennt der Client die Kennung, beweisen beide Seiten mit einem gemeinsamen Token (HMAC über beide Nonces), dass sie die
+  sind, die sie vorgeben. Der Schlüssel geht dabei nie über die Leitung; ein fremder Server, der die Kennung nur
+  behauptet, bekommt weder Schlüssel noch Beweis. So bleibt der Held auch an einer neuen Adresse derselbe.
+* Wird die Adresse eines Listeneintrags geändert, geht der Schlüssel mit (`ClientSecrets.MoveAddress`).
+* Kommt jemand unter einem bekannten Namen mit anderer Kennung, sagt es ihm das Spiel (`ServerSession.NameKnown`). Der
+  Host gibt ihm den früheren Helden mit `/zuordnen <Name>` zurück.
+* Passt etwas nicht, entscheidet `JoinFit` (Version, Protokoll, Weltgenerator, Prüfsumme der Grunddaten ohne Wiki und
+  Aufgaben) und sagt, wer aktualisieren muss. Serverliste und Beitritt benutzen dieselbe Regel.
+* Im selben Netz: Die Serverliste ruft per UDP-Broadcast auf Port 7776 (`LanFinder49.cs`), offene Welten antworten mit
+  ihrem Spielport. Der Aufruf verlässt das eigene Netz nicht. UPnP gibt es bewusst nicht: Das Spiel ändert keinen Router.
+
+## Host-Dorf, Gäste und Mitglieder (0.49)
+
+* Mit dem Öffnen wird das gemeinsame Dorf (Team 1) zum Clan des Hosts (`HomeClan49.cs`,
+  `GameAuthority.HomeClan49.cs`). Neue Spieler sind Gäste oder Mitglieder (`newPlayers`). Gäste helfen mit; abreißen,
+  forschen, ausbauen und Vorräte ausgeben dürfen nur Mitglieder. Das prüft allein der Server.
+* Mitglieder bleiben gespeichert; wer schon einmal da war, ist beim Wiederkommen, was er war. Im Einzelspieler und nach
+  „Für Mitspieler schließen“ gilt die Regel nicht. Dedizierte Server ohne `newPlayers` verhalten sich wie bis 0.48.
+* Neben einem fremden Dorfzentrum darf niemand bauen, außer Verbündete. Der Chat des Dorfs meldet, wer was abreißt.
+
+## Verbindung verloren (0.49)
+
+* `Bye(Text, Kind)`: `kicked`, `closed`, `restart`, `replaced`, `rejoin`. Bei `restart`, `rejoin` und einem Abriss der
+  Leitung versucht es der Client von selbst wieder (Countdown, „Jetzt verbinden“, „Abbrechen“; `MainReconnect49.cs`).
+* Nach 2 s Stille zeigt ein Banner oben, wie lange das Spiel noch wartet (`ConnectionBanner49.cs`).
+
 ## Spieler-Identität (0.43)
 
 * Die PlayerId ist öffentlich (Spielerliste, `/players`) und reicht nicht zum Anmelden. Jeder Client erzeugt pro
-  Server („host:port“) einen zufälligen geheimen Schlüssel (256 Bit) und schickt ihn mit dem `Hello`.
+  Server (0.49: je Server-Kennung, nicht mehr je „host:port“) einen zufälligen geheimen Schlüssel (256 Bit) und schickt ihn mit dem ersten `Hello`.
 * Der Server speichert nur einen gesalzenen SHA-256-Hash je PlayerId in `identities.json` neben `server.json`
   (`PlayerIdentities.cs`). Neue Id = an den Schlüssel des ersten Beitritts gebunden; bekannte Id mit richtigem
   Schlüssel = derselbe Spieler (Inventar, Clan, Adminrechte, Sperren); bekannte Id (oder die des Hosts) mit
@@ -113,7 +146,9 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
 
 * Hauptmenü → **Mehrspieler**: Spielername und Serverliste (hinzufügen, bearbeiten/umbenennen,
   entfernen, „Direkt verbinden“). Adressen als `host`, `host:port` oder `[ipv6]:port`.
-* Pausemenü → **Für Mitspieler öffnen** (Port aus den Einstellungen, Standard 7777).
+* Pausemenü → **Für Mitspieler öffnen**: Fenster mit den Adressen („Im selben Netz“, „Übers Internet“, je mit
+  „Kopieren“), Hinweisen zu Port und Firewall und den Einstellungen: Passwort, Plätze, Gäste oder Mitglieder, wer
+  beitreten darf, PvP, „beim Laden wieder öffnen“. Später im Pausemenü unter **Mitspieler und Einstellungen**.
   Als Client: **Verbindung trennen** statt Speichern.
 * **Tab** (halten): Spielerliste mit Ping. Namen schweben über den anderen Figuren.
 * Meldet sich jemand mit derselben PlayerId und demselben Schlüssel erneut an (z. B. nach einem Absturz), ersetzt
@@ -128,6 +163,7 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
 | `--server` | Dedizierter Server (mit Godot `--headless`). Dazu `--world=<Name>`, `--seed=`, `--size=`, `--port=`, `--bind=<IP>`, `--max-players=`, `--stop-file=<Datei>` (beendet und speichert, sobald die Datei existiert), `--quit-after=<s>` |
 | `--join=host:port` | Tritt beim Start direkt bei; `--name=`, `--player-id=` |
 | `--host=<port>` | Startet bzw. lädt eine Welt und öffnet sie (mit `--bind=127.0.0.1` nur lokal) |
+| `--new-players=members/guests`, `--access=open/ask/list`, `--host-password=`, `--ask-seconds=`, `--lan-port=`, `--reconnect` | 0.49 für Tests: Rechte neuer Spieler, Zugang, Passwort und Wartezeit des Hosts, Port für den Aufruf im Netz, eigene neue Versuche eines Testclients |
 | `--mods=<Ordner>` | Eigener Mod-Ordner statt `%APPDATA%\Gnomeworks\mods` (Tests, mehrere Mod-Sets) |
 | `--time=HH:MM`, `--weather=<klar/bewölkt/nebel/regen/gewitter>` | Uhrzeit bzw. festes Wetter beim Laden/Erstellen einer Welt (Tests); `--log-time` schreibt `[mp] time:`-Zeilen bei jedem `TimeEvent` |
 | `--mp-test=<Rolle>` | Testablauf für `tools/mp_test.ps1` (a, b, host, walk, rejoin, reject), Dauer `--mp-time=`, nur bestimmte Schritte `--mp-only=jobs,food` |
@@ -360,7 +396,10 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 
 ## 0.49 – Protokoll 35 (Einstieg)
 - `LookMsg(NetId, Skin)` (`look`): „Held gestalten“ im laufenden Spiel. Der Client schickt sein neues Aussehen, der Server bereinigt den Code (`HeroSkin.Clean`), merkt ihn in `PlayerInfo` und schickt ihn an alle anderen.
-- Testschlüssel in `tools/mp_test.ps1`: `look49`.
+- Neue Nachrichten: `ask` (`StatusAskMsg`), `status` (`StatusMsg`), `slots` (`SlotsMsg`), `wait` (`JoinWaitMsg`: der Host entscheidet noch).
+- Neue Felder: `Hello.Proof/Data/Generator`, `Welcome.Server` (`ServerSession`), `Reject.Fit`, `Bye.Kind`, `ChatCommand.Clan`; neue Gründe `RejectReason.Data` (10) und `Access` (11); `ChatKind.Clan` (5) und `Whisper` (6).
+- Neue Ereignisse: `join-requests` (wer vor der Tür wartet, nur an Spieler mit dem Recht `game.command.kick`), `clan-count` (Antwort auf `DiplomacyCommand("count")`). Neue Diplomatie-Einstellungen `new-members`, `new-guests`.
+- Testschlüssel in `tools/mp_test.ps1`: `look49`, `rights49`; Tour-Schritt `net49`.
 
 ## 0.47 – Protokoll 34
 Keine neuen Nachrichtentypen; Welten aus 0.46 laden (fehlende Felder bekommen Standardwerte).

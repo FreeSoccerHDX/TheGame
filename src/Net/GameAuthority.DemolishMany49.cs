@@ -19,12 +19,13 @@ public sealed partial class GameAuthority
 
     void RemoveBuildings(int netId, Player p, RemoveBuildingsCommand c)
     {
-        int removed = 0, started = 0, stopped = 0, begun = 0, far = 0, denied = 0, team = TeamOf(netId);
+        int removed = 0, started = 0, finished = 0, stopped = 0, begun = 0, far = 0, denied = 0, team = TeamOf(netId);
         string me = OwnerIdOf(netId);
         _heldStock = new HashSet<string>();
         _heldTeam = team;
         _batchGains = new List<ItemStack>();
         _batchMarks = false;
+        Building told = null; // 0.49: the one building the chat line names
         try
         {
             foreach (long id in (c.Ids ?? new List<long>()).Distinct().Take(DemolishManyRules.Max))
@@ -35,7 +36,7 @@ public sealed partial class GameAuthority
                     Sink?.Send(netId, new BuildingRemovedEvent(id, 0)); // the sender's mirror is out of date
                     continue;
                 }
-                bool mine = c.Undo && b.Owner == me;
+                bool mine = b.Owner == me && (c.Undo || b.Construction is <= 0f); // an own site nobody worked on may always go
                 if (!CanControl(netId, VillageRules.TeamOf(b), mine ? ClanRight.Use : ClanRight.Manage))
                 {
                     denied++;
@@ -69,8 +70,14 @@ public sealed partial class GameAuthority
                 {
                     if (b.Demolish != null) continue;
                     StartDemolish(0, b); // no notice per piece
+                    told ??= b;
                     started++;
                     continue;
+                }
+                if (b.Construction == null)
+                {
+                    finished++;
+                    told ??= b;
                 }
                 FinishRemoval(netId, p, b, def, f);
                 removed++;
@@ -88,7 +95,8 @@ public sealed partial class GameAuthority
             }
             if (_batchMarks) MarksUpdated(team, $"#{netId} removed sites, their marks are gone");
         }
-        string text = denied > 0 && removed + started + stopped == 0 ? DemolishManyRules.TextNotYours
+        if (!c.Undo) TellTearDown(netId, team, c.Cancel ? null : started + finished == 1 ? told : null, c.Cancel ? stopped : started + finished, c.Cancel);
+        string text = denied > 0 && removed + started + stopped == 0 ? HomeClanRules.IsGuest(Teams, HeroKey(netId), team) ? HomeClanRules.TextGuest : DemolishManyRules.TextNotYours
             : c.Cancel ? DemolishManyRules.CancelText(stopped)
             : c.Undo ? DemolishManyRules.UndoText(removed, begun) : DemolishManyRules.RemoveText(removed, started, far);
         if (text != null) Sink?.Send(netId, new NoticeEvent(text, removed + started + stopped == 0));

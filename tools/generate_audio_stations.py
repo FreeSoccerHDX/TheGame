@@ -4,7 +4,7 @@ Usage:  python -I tools/generate_audio_stations.py [output_dir]
 Default output: assets/audio next to this tools folder:
   sfx/chest_open.wav    creaking hinge, then the lid knocking against its stop
   sfx/chest_close.wav   short swish, then the heavy lid closing with a wooden thud and the latch
-mono 44.1 kHz 16-bit PCM, peak -1 dBFS. Uses the helpers of tools/generate_audio.py (same
+mono 44.1 kHz 16-bit PCM, loudness of generate_audio.finish. Uses the helpers of tools/generate_audio.py (same
 synthesis, reverb and finishing), so they fit the other UI sounds. Fixed seeds: the output is
 byte-identical on every run.
 """

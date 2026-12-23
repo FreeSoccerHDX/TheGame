@@ -15,13 +15,11 @@ namespace Gnomeworks.Core;
 
 /// <summary>
 /// Saves live in user://Saves/World_###/ with the folder layout of concept chapter 17.
-/// Every file is written atomically: temp file, validate, replace. Before each save the
-/// previous files are copied into backups/ (rotation, newest three kept).
+/// Every file is written atomically: temp file, validate, replace. Before a save replaces the files, the state
+/// they hold goes into a backup of kind "Zwischenstand" (0.49: the whole world, WorldBackups.CreateRolling).
 /// </summary>
-public static class SaveSystem
+public static partial class SaveSystem
 {
-    const int BackupsKept = 3;
-
     static readonly string[] SubFolders =
     {
         "players", "chunks", "entities", "dungeon_instances", "networks",
@@ -86,13 +84,12 @@ public static class SaveSystem
             try { WorldBackups.RecoverRestore(side[..^WorldBackups.RestoreOldSuffix.Length]); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.PushWarning($"[save] interrupted restore {side}: {e.Message}"); }
         }
-        foreach (var dir in Directory.GetDirectories(Root))
+        foreach (var dir in Directory.GetDirectories(Root).Concat(WorldsElsewhere()))
         {
             if (dir.EndsWith(WorldBackups.RestoreOldSuffix, StringComparison.OrdinalIgnoreCase) || dir.EndsWith(WorldBackups.RestoreNewSuffix, StringComparison.OrdinalIgnoreCase)) continue;
             CleanTempFiles(dir);
-            var info = TryRead(dir);
+            var info = TryRead(dir) ?? Unreadable(dir); // 0.49: a damaged world stays visible
             if (info != null) list.Add(info);
-            else GD.PushWarning($"[save] skipped unreadable save: {dir}");
         }
         return list.OrderByDescending(s => s.Meta.LastPlayedUtc).ToList();
     }
@@ -130,7 +127,7 @@ public static class SaveSystem
 
     /// <summary>Finds a save by its world name (case-insensitive); the most recently played one if several match.</summary>
     public static SaveInfo FindWorld(string name) =>
-        ListWorlds().FirstOrDefault(s => string.Equals(s.Meta.Name?.Trim(), name?.Trim(), StringComparison.OrdinalIgnoreCase));
+        ListWorlds().Where(s => string.Equals(s.Meta.Name?.Trim(), name?.Trim(), StringComparison.OrdinalIgnoreCase)).OrderBy(s => s.Unreadable != null).FirstOrDefault();
 
     /// <summary>
     /// The local player's file (players/local.json), or with <paramref name="playerId"/> a guest's
@@ -160,9 +157,17 @@ public static class SaveSystem
     {
         var batch = new SaveBatch(save.FolderPath, "player");
         batch.Add(JsonFile(PlayerPath(save, playerId), player));
+        string path = batch.Files[0].Path;
+        var bytes = batch.Files[0].Bytes;
         batch.Done = r =>
         {
-            if (!r.Ok) GD.PushWarning($"[save] player file {playerId ?? "local"} not saved: {r.Error}");
+            foreach (var w in r.Warnings) GD.PushWarning($"[save] {w}");
+            if (r.Ok) UnsavedPlayers.Remove(path);
+            else
+            {
+                UnsavedPlayers[path] = bytes; // 0.49: kept for the next try and for a save at another place
+                GD.PushWarning($"[save] player file {playerId ?? "local"} not saved: {r.Error}");
+            }
         };
         Writer.Enqueue(batch);
     }
@@ -178,30 +183,21 @@ public static class SaveSystem
     /// </summary>
     public static SaveBatch Save(SaveInfo save, PlayerState player, double addPlaySeconds, World.WorldSession session = null, Action<SaveResult> done = null)
     {
-        long t0 = Stopwatch.GetTimestamp();
         string folder = save.FolderPath;
-        var batch = new SaveBatch(folder, session != null ? "world" : "metadata") { Prepare = () => RotateBackup(folder) };
-        if (session != null)
+        var batch = CaptureWorld(save, player, addPlaySeconds, session);
+        // 0.49: a folder that holds files of two points in time (a part missing, a write that stopped halfway) is no
+        // state worth keeping: the rolling copy of the last good one stays.
+        batch.Prepare = () =>
         {
-            Capture(batch, "chunks", () => batch.AddRange(session.Changes.CaptureSave(ChunksFolder(save))));
-            Capture(batch, "item_piles.json", () => batch.Add(session.Piles.CaptureSave(EntitiesFolder(save))));
-            if (session.Buildings != null) Capture(batch, "buildings.json", () => batch.Add(session.Buildings.CaptureSave(EntitiesFolder(save))));
-            if (session.Units != null) Capture(batch, "units.json", () => batch.Add(session.Units.CaptureSave(EntitiesFolder(save)))); // 0.11: worker units
-            WorldExtras.Capture(save, session, batch);
-            if (session.Clock != null) save.Meta.WorldHours = Math.Round(session.Clock.TotalHours, 5);
-            if (session.Clock != null) save.Meta.Season = Game.SeasonRules.Key(session.Clock.Season); // 0.19
-        }
-        save.Meta.LastPlayedUtc = DateTime.UtcNow;
-        save.Meta.PlayTimeSeconds += addPlaySeconds;
-        save.Meta.GameVersion = GameVersion();
-        save.Meta.ModifierContractVersion = Game.ModifierPipeline.ContractVersion; // 0.16: Regelvertrag 2.0
-        if (player != null) batch.Add(JsonFile(PlayerPath(save, null), player));
-        batch.Add(JsonFile(Path.Combine(folder, "metadata.json"), save.Meta)); // replaced last
-        batch.CaptureMs = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+            if (!MixedFolders.ContainsKey(folder)) WorldBackups.CreateRolling(folder);
+        };
         string name = save.FolderName;
         batch.Done = r =>
         {
             foreach (var w in r.Warnings) GD.PushWarning($"[save] {w}");
+            if (r.Mixed) MixedFolders[folder] = true;
+            else if (r.Complete) MixedFolders.TryRemove(folder, out _);
+            if (r.Ok && !r.Complete) GD.PushWarning($"[save] {name}: incomplete, old files stay for: {string.Join(", ", r.Missing)}");
             if (r.Ok)
                 GD.Print(FormattableString.Invariant($"[save] {name}: {r.Files} files, {r.Bytes / 1048576.0:0.00} MB written; capture {r.CaptureMs:0.0} ms (main thread), write {r.WriteMs:0} ms (background){(r.Requests > 1 ? $", {r.Requests} requests coalesced" : "")}"));
             else GD.PushWarning($"[save] {name}: not saved, the previous files stay: {r.Error}");
@@ -211,17 +207,42 @@ public static class SaveSystem
         return batch;
     }
 
-    /// <summary>One store's part of a capture; a store that cannot be serialised is reported and keeps its old file.</summary>
+    /// <summary>Everything a save of the world writes, captured now (main thread). Also counts the play time and stamps the metadata.</summary>
+    static SaveBatch CaptureWorld(SaveInfo save, PlayerState player, double addPlaySeconds, World.WorldSession session)
+    {
+        long t0 = Stopwatch.GetTimestamp();
+        var batch = new SaveBatch(save.FolderPath, session != null ? "world" : "metadata");
+        if (session != null)
+        {
+            CaptureStores(batch, save, session);
+            if (session.Clock != null) save.Meta.WorldHours = Math.Round(session.Clock.TotalHours, 5);
+            if (session.Clock != null) save.Meta.Season = Game.SeasonRules.Key(session.Clock.Season); // 0.19
+        }
+        save.Meta.LastPlayedUtc = DateTime.UtcNow;
+        save.Meta.PlayTimeSeconds += addPlaySeconds;
+        save.Meta.GameVersion = GameVersion();
+        save.Meta.ModifierContractVersion = Game.ModifierPipeline.ContractVersion; // 0.16: Regelvertrag 2.0
+        if (player != null) batch.Add(JsonFile(PlayerPath(save, null), player));
+        batch.Add(JsonFile(Path.Combine(save.FolderPath, "metadata.json"), save.Meta)); // replaced last
+        batch.CaptureMs = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+        return batch;
+    }
+
+    /// <summary>The stores of a running world. A store that cannot be serialised keeps its old file and makes the save incomplete.</summary>
+    static void CaptureStores(SaveBatch batch, SaveInfo save, World.WorldSession session)
+    {
+        Capture(batch, "chunks", () => batch.AddRange(session.Changes.CaptureSave(ChunksFolder(save))));
+        Capture(batch, "item_piles.json", () => batch.Add(session.Piles.CaptureSave(EntitiesFolder(save))));
+        if (session.Buildings != null) Capture(batch, "buildings.json", () => batch.Add(session.Buildings.CaptureSave(EntitiesFolder(save))));
+        if (session.Units != null) Capture(batch, "units.json", () => batch.Add(session.Units.CaptureSave(EntitiesFolder(save)))); // 0.11: worker units
+        WorldExtras.Capture(save, session, batch);
+    }
+
+    /// <summary>One store's part of a capture (<see cref="SaveBatch.Capture"/>).</summary>
     internal static void Capture(SaveBatch batch, string what, Action capture)
     {
-        try
-        {
-            capture();
-        }
-        catch (Exception e)
-        {
-            batch.Warnings.Add($"{what}: not saved ({e.Message})");
-        }
+        if (TestBreakPart == what) capture = () => throw new InvalidOperationException("test");
+        batch.Capture(what, capture);
     }
 
     /// <summary>A JSON file of the save (indented, camelCase) with the parse check of <see cref="WriteJsonAtomic"/>.</summary>
@@ -268,7 +289,7 @@ public static class SaveSystem
 
     public static void DeleteWorld(SaveInfo save)
     {
-        if (!WorldNames.IsInside(Root, save.FolderPath)) // 0.13: strict check (not the root, not a sibling folder)
+        if (!WorldNames.IsInside(Root, save.FolderPath) && !WorldsElsewhere().Contains(save.FolderPath, StringComparer.OrdinalIgnoreCase)) // 0.13: strict check (not the root, not a sibling folder)
             throw new InvalidOperationException("Refusing to delete a folder outside the save root.");
         WaitForWrites("delete");
         Directory.Delete(save.FolderPath, recursive: true);
@@ -320,19 +341,27 @@ public static class SaveSystem
         var config = TryJson<WorldConfig>(Path.Combine(dir, "world_config.json"));
         if (meta != null && config != null) return new SaveInfo { FolderPath = dir, Meta = meta, Config = config };
 
-        // Recovery: newest backup that holds a readable copy.
-        string backups = Path.Combine(dir, "backups");
-        if (Directory.Exists(backups))
+        // Recovery: the newest backup that holds a readable copy.
+        foreach (var b in WorldBackups.List(dir, withDetails: false))
         {
-            foreach (var b in Directory.GetDirectories(backups).OrderByDescending(d => d))
-            {
-                meta ??= TryJson<WorldMetadata>(Path.Combine(b, "metadata.json"));
-                config ??= TryJson<WorldConfig>(Path.Combine(b, "world_config.json"));
-                if (meta != null && config != null)
-                    return new SaveInfo { FolderPath = dir, Meta = meta, Config = config, Recovered = true };
-            }
+            meta ??= ParseJson<WorldMetadata>(WorldBackups.ReadEntry(b.Path, "metadata.json"));
+            config ??= ParseJson<WorldConfig>(WorldBackups.ReadEntry(b.Path, "world_config.json"));
+            if (meta != null && config != null)
+                return new SaveInfo { FolderPath = dir, Meta = meta, Config = config, Recovered = true };
         }
         return null;
+    }
+
+    static T ParseJson<T>(string json) where T : class
+    {
+        try
+        {
+            return json == null ? null : JsonSerializer.Deserialize<T>(json, Json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     static T TryJson<T>(string path) where T : class
@@ -356,41 +385,16 @@ public static class SaveSystem
         File.Move(tmp, path, overwrite: true);
     }
 
-    static void RotateBackup(string folder)
-    {
-        string backups = Path.Combine(folder, "backups");
-        Directory.CreateDirectory(backups);
-        string target = Path.Combine(backups, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss"));
-        if (Directory.Exists(target)) return;
-        Directory.CreateDirectory(target);
-        foreach (var file in new[] { "metadata.json", "world_config.json", Path.Combine("players", "local.json"), Path.Combine("entities", "item_piles.json") })
-        {
-            string src = Path.Combine(folder, file);
-            if (File.Exists(src)) File.Copy(src, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
-        }
-        // Guests of a host or dedicated server (players/<PlayerId>.json) go to backups/<time>/players/.
-        string players = Path.Combine(folder, "players");
-        if (Directory.Exists(players))
-        {
-            foreach (var src in Directory.EnumerateFiles(players, "*.json"))
-            {
-                if (string.Equals(Path.GetFileName(src), "local.json", StringComparison.OrdinalIgnoreCase)) continue;
-                Directory.CreateDirectory(Path.Combine(target, "players"));
-                File.Copy(src, Path.Combine(target, "players", Path.GetFileName(src)), overwrite: true);
-            }
-        }
-        foreach (var old in Directory.GetDirectories(backups).OrderByDescending(d => d).Skip(BackupsKept))
-        {
-            try { Directory.Delete(old, true); } catch (IOException) { }
-        }
-    }
-
     static void CleanTempFiles(string dir)
     {
-        foreach (var tmp in Directory.EnumerateFiles(dir, "*.tmp", SearchOption.AllDirectories))
+        try
         {
-            try { File.Delete(tmp); } catch (IOException) { }
+            foreach (var tmp in Directory.EnumerateFiles(dir, "*.tmp", SearchOption.AllDirectories))
+            {
+                try { File.Delete(tmp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.PushWarning($"[save] {dir}: {e.Message}"); } // one locked folder must not hide the others
     }
 
     /// <summary>Version of the running game (project setting application/config/version).</summary>

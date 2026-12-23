@@ -49,9 +49,9 @@ public static class PowerPlantModels
     {
         if (model == null) return;
         SteamModels.Animate(model, running, delta); // fire and smoke
-        if (running && model.GetNodeOrNull<Node3D>(GearName) is { } gear) gear.RotateZ((float)delta * 0.9f);
+        if (running && model.Part<Node3D>(GearName) is { } gear) gear.RotateZ((float)delta * 0.9f);
         foreach (string level in new[] { "Base", Level2Name, Level3Name })
-            if (model.GetNodeOrNull<Node3D>(level) is { } part)
+            if (model.Part<Node3D>(level) is { } part)
                 foreach (var child in part.GetChildren())
                     if (child is MeshInstance3D mi && mi.HasMeta(GlowName)) mi.MaterialOverride = running ? CoilOn : CoilOff;
     }

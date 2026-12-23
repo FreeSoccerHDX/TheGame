@@ -32,12 +32,12 @@ public static class CraftModels45
     /// <summary>Every frame (PowerView): the beater swings, the shuttle runs and the cloth grows while the weaver works.</summary>
     public static void AnimateLoom(Node3D model, bool working, double delta)
     {
-        if (!working || model?.GetNodeOrNull<Node3D>(LoomName) is not { } loom) return;
+        if (!working || model?.Part<Node3D>(LoomName) is not { } loom) return;
         double t = (loom.HasMeta("t") ? loom.GetMeta("t").AsDouble() : 0) + delta;
         loom.SetMeta("t", t);
-        if (loom.GetNodeOrNull<Node3D>(BeaterName) is { } beater) beater.RotationDegrees = new Vector3(14f * Mathf.Sin((float)t * 4f), 0, 0);
-        if (loom.GetNodeOrNull<Node3D>(ShuttleName) is { } shuttle) shuttle.Position = new Vector3(0.36f * Mathf.Sin((float)t * 2f), shuttle.Position.Y, shuttle.Position.Z);
-        if (loom.GetNodeOrNull<Node3D>(ClothName) is { } cloth) cloth.Scale = new Vector3(1, 0.35f + 0.65f * (float)(t / 15 % 1), 1);
+        if (loom.Part<Node3D>(BeaterName) is { } beater) beater.RotationDegrees = new Vector3(14f * Mathf.Sin((float)t * 4f), 0, 0);
+        if (loom.Part<Node3D>(ShuttleName) is { } shuttle) shuttle.Position = new Vector3(0.36f * Mathf.Sin((float)t * 2f), shuttle.Position.Y, shuttle.Position.Z);
+        if (loom.Part<Node3D>(ClothName) is { } cloth) cloth.Scale = new Vector3(1, 0.35f + 0.65f * (float)(t / 15 % 1), 1);
     }
 
     /// <summary>The loom has been weaving (tests).</summary>

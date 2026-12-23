@@ -49,6 +49,8 @@ public sealed class WorldConfig
     public bool LandBridges { get; set; } = true;
     /// <summary>0.19 server setting: damage between player factions at war (null/false = off; --pvp=on overrides).</summary>
     public bool? Pvp { get; set; }
+    /// <summary>0.49 "Diese Welt beim Laden wieder für Mitspieler öffnen" (host dialog).</summary>
+    public bool OpenForPlayers { get; set; }
     /// <summary>0.44 world option "Spieltempo": pause, 1×–3× for a single player or a host alone (Game.GameSpeedRules); default on.</summary>
     public bool GameSpeed { get; set; } = true;
     /// <summary>0.44 world option "Feierabend": the workers sleep at night, except at wells and the guards (Game.NightRestRules); default on.</summary>
@@ -121,7 +123,10 @@ public sealed class SaveInfo
     public string FolderName => System.IO.Path.GetFileName(FolderPath);
     public WorldMetadata Meta { get; init; } = new();
     public WorldConfig Config { get; init; } = new();
+    /// <summary>The files that describe the world are damaged; this is what the newest backup says (loading asks whether to use the backup).</summary>
     public bool Recovered { get; init; }
-    /// <summary>0.45: why this world cannot be loaded (another save format, Game.WorldFormat), null = it can.</summary>
-    public string FormatProblem => Game.WorldFormat.Problem(Meta.SchemaVersion, Meta.Name, Meta.GameVersion);
+    /// <summary>0.49: the world is damaged and no backup describes it: why (a German sentence). It stays in the list, so nobody thinks it was deleted.</summary>
+    public string Unreadable { get; init; }
+    /// <summary>0.45: why this world cannot be loaded (another save format, Game.WorldFormat; 0.49: damaged), null = it can.</summary>
+    public string FormatProblem => Unreadable ?? Game.WorldFormat.Problem(Meta.SchemaVersion, Meta.Name, Meta.GameVersion);
 }

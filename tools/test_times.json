@@ -89,6 +89,7 @@
         "backups": 18.2,
         "seasons": 21.1,
         "audio": 11.1,
+        "audio49": 25,
         "diplomacy": 1.1,
         "clan": 2,
         "farsim": 13.5,
@@ -156,6 +157,9 @@
         "ships40": 20.7,
         "mine38": 67.9,
         "loading39": 28,
+        "save49": 45,
+        "leaks49": 60,
+        "models49": 20,
         "routes": 64.3,
         "maptypes": 236,
         "perf40": 7.5,
@@ -204,7 +208,8 @@
         "military46": 80,
         "castle45": 60,
         "wonder46": 70,
-        "units49": 60
+        "units49": 60,
+        "net49": 60
     },
     "mp": {
         "academy": 50,
@@ -338,6 +343,7 @@
         "factory46": 60,
         "leader45": 60,
         "units49": 60,
+        "rights49": 200,
         "military46": 80,
         "castle45": 70,
         "wonder46": 110,

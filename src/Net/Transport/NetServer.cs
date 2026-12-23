@@ -57,6 +57,12 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         public string Ip;
         public SpamLimiter Spam;
         public int PreLoginPackets;
+        /// <summary>0.49: the challenges of the last status answer (NetServer.Join49.cs).</summary>
+        public string ClientNonce, ServerNonce;
+        /// <summary>0.49: passed every check and waits for the host's yes (ServerAccess.Ask).</summary>
+        public HelloMsg Waiting;
+        public PlayerInfo WaitInfo;
+        public ulong WaitingMsec;
     }
 
     const double PendingTimeout = 10.0;
@@ -130,7 +136,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         string bind = string.IsNullOrWhiteSpace(options.BindAddress) || options.BindAddress == "*" ? null : options.BindAddress.Trim();
         if (bind != null) peer.SetBindIP(bind);
         // A few spare connections, so that a client of a full server still gets the "voll" answer.
-        var err = peer.CreateServer(options.Port, _maxPlayers + 2);
+        var err = peer.CreateServer(options.Port, 64 + 2); // 0.49: the host may change the slots while the world is open
         if (err != Error.Ok)
         {
             GD.PushWarning($"[server] cannot listen on {bind ?? "*"}:{options.Port}: {err}");
@@ -152,11 +158,11 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
     }
 
     /// <summary>Saves every guest, says goodbye to all clients and closes the port.</summary>
-    public void Shutdown(string reason = "Der Server wurde beendet.")
+    public void Shutdown(string reason = "Der Server wurde beendet.", string kind = ByeKinds.Closed)
     {
         if (_peer == null) return;
         SaveGuests();
-        byte[] bye = NetCodec.Encode(new ByeMsg(reason));
+        byte[] bye = NetCodec.Encode(new ByeMsg(reason, kind));
         foreach (var g in _guests.Values.Where(g => !g.Gone)) _mp.SendBytes(bye, g.NetId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
         foreach (var g in _guests.Values.Where(g => g.Welcomed)) _authority.RemovePlayer(g.NetId);
         _mp.PeerConnected -= OnPeerConnected;
@@ -248,6 +254,11 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         foreach (var g in _guests.Values.ToList())
         {
             if (g.Welcomed || g.Gone) continue;
+            if (g.Waiting != null && g.RejectedMsec == 0) // 0.49: the host decides (NetServer.Join49.cs)
+            {
+                if ((now - g.WaitingMsec) / 1000.0 > AskSeconds) EndWaiting(g, new RejectMsg(RejectReason.Access, ServerAccess.TextTimeout));
+                continue;
+            }
             // 0.46 fix (r46d, "second Anna"): the hard end comes only after the ENet timeout. ENet ends a refused connection
             // itself once the client acknowledged the RejectMsg (PeerDisconnectLater). A forced end after 3 s overtook it
             // when the client's frame stalled under load: reject and disconnect then arrived in one poll, and Godot's
@@ -356,6 +367,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         {
             _guests.Remove(netId);
             GD.Print($"[server] #{netId} disconnected before joining");
+            if (g.Waiting != null) _authority.SendJoinRequests(); // 0.49
             return;
         }
         // Packets that arrived in the same poll (a Bye) are still handled; the leave is finished after the poll.
@@ -388,12 +400,14 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
     /// 0.19 /kick and /ban: the guest gets a Bye with the German <paramref name="text"/> (the client shows it),
     /// is saved and leaves with reason "kicked". False if there is no such connected guest.
     /// </summary>
-    public bool Kick(int netId, string text)
+    /// <param name="kind">0.49: <see cref="ByeKinds.Rejoin"/> = only to log in again (no removal in the eyes of the others).</param>
+    public bool Kick(int netId, string text, string kind = ByeKinds.Kicked)
     {
         if (!_guests.TryGetValue(netId, out var g) || !g.Welcomed || g.Gone) return false;
         GD.Print($"[server] '{g.Info.Name}' #{netId} kicked: {text}");
-        SendTo(netId, new ByeMsg(text));
-        g.Kicked = true;
+        SendTo(netId, new ByeMsg(text, kind));
+        if (kind == ByeKinds.Kicked) g.Kicked = true;
+        else g.Quit = true;
         g.Gone = true;
         _peer.GetPeer(netId)?.PeerDisconnectLater();
         FinishLeave(netId);
@@ -413,7 +427,10 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         }
         if (!g.Welcomed)
         {
-            if (msg is HelloMsg hello && g.RejectedMsec == 0 && !g.Gone) HandleHello(g, hello);
+            if (g.RejectedMsec > 0 || g.Gone || g.Waiting != null) return;
+            if (msg is StatusAskMsg ask) HandleStatusAsk(g, ask); // 0.49 (NetServer.Join49.cs)
+            // A hello with neither key nor proof is the question of a client that got no status yet (it is on its way).
+            else if (msg is HelloMsg hello && !(hello.Key == null && hello.Proof == null && hello.ProtocolVersion == NetConst.ProtocolVersion)) HandleHello(g, hello);
             return;
         }
         if (g.Gone && msg is not ByeMsg) return;
@@ -465,9 +482,22 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         // 0.43: the named PlayerId only counts with the key bound to it; another key (or the host's own id) gets the
         // identity of that key instead (PlayerIdentities.cs). Everything below uses the resolved id.
         IdentityResolution who = null;
-        if (hello != null && NetRules.IsValidPlayerId(hello.PlayerId) && PlayerIdentities.IsValidKey(hello.Key))
+        bool proven = false;
+        string[] reserved = _hostInfo != null ? new[] { _hostInfo.PlayerId } : null;
+        if (hello?.Proof != null) // 0.49: the player proves the token this server gave him; his key stays with him
         {
-            who = Identities.Resolve(hello.PlayerId, hello.Key, _hostInfo != null ? new[] { _hostInfo.PlayerId } : null);
+            who = Identities.ResolveProof(hello.PlayerId, g.ClientNonce, g.ServerNonce, hello.Proof, reserved);
+            if (who == null)
+            {
+                Refuse(g, new RejectMsg(RejectReason.BadPlayerId, "Die Anmeldung hat nicht geklappt. Bitte verbinde dich noch einmal."), hello.Name);
+                return;
+            }
+            proven = true;
+            hello = hello with { PlayerId = who.PlayerId };
+        }
+        else if (hello != null && NetRules.IsValidPlayerId(hello.PlayerId) && PlayerIdentities.IsValidKey(hello.Key))
+        {
+            who = Identities.Resolve(hello.PlayerId, hello.Key, reserved);
             if (who.PlayerId == null)
             {
                 Refuse(g, new RejectMsg(RejectReason.BadPlayerId, "Dieser Schlüssel passt zu keiner Spieler-Id."), hello.Name);
@@ -483,9 +513,10 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         var stale = _guests.Values.FirstOrDefault(o => o != g && o.Welcomed && !o.Gone
             && string.Equals(o.Info.PlayerId, hello?.PlayerId, StringComparison.OrdinalIgnoreCase));
         var connected = _players.Where(p => stale == null || p.NetId != stale.NetId).ToList();
-        var reject = NetRules.CheckHello(hello, connected, _maxPlayers, SaveSystem.GameVersion());
+        var reject = NetRules.CheckHello(hello, connected, _maxPlayers, SaveSystem.GameVersion(), proven, JoinFit.LocalData, WorldGenerator.Version);
         // 0.19: bans (bans.json) and the server password (server.json).
         if (reject == null && _authority.Admin?.BanText(hello.PlayerId) is { } banned) reject = new RejectMsg(RejectReason.Banned, banned);
+        if (reject == null && _authority.Admin?.AddressBanText(g.Ip, DateTime.UtcNow) is { } addressBanned) reject = new RejectMsg(RejectReason.Banned, addressBanned); // 0.49
         if (reject == null) reject = GuardPasswordLocked(g); // 0.43: too many wrong passwords of this address (NetServer.Guard.cs)
         if (reject == null && _authority.Admin is { } admin) // 0.42: a missing or wrong password is asked for (JoinPassword.cs)
         {
@@ -507,10 +538,11 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
             return;
         }
         g.PasswordAskedMsec = 0;
+        if (!MayEnter(g, hello)) return; // 0.49: who may join (NetServer.Join49.cs)
         if (stale != null)
         {
             GD.Print($"[server] '{stale.Info.Name}' #{stale.NetId} is replaced by a new connection of the same player (#{g.NetId})");
-            SendTo(stale.NetId, new ByeMsg("Du hast dich mit diesem Spieler erneut angemeldet."));
+            SendTo(stale.NetId, new ByeMsg("Du hast dich mit diesem Spieler erneut angemeldet.", ByeKinds.Replaced));
             stale.Gone = true;
             stale.Quit = true;
             _peer.GetPeer(stale.NetId)?.PeerDisconnectLater();
@@ -518,7 +550,8 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         }
 
         string name = NetRules.CleanName(hello.Name);
-        if (Identities.Bind(hello.PlayerId, hello.Key, name, DateTime.UtcNow) is { } idProblem) GD.PushWarning($"[server] identity of '{name}': {idProblem}"); // 0.43
+        bool nameKnown = who?.Known != true && Identities.NameKnown(name, hello.PlayerId); // 0.49
+        if ((proven ? Identities.Seen(hello.PlayerId, name, DateTime.UtcNow) : Identities.Bind(hello.PlayerId, hello.Key, name, DateTime.UtcNow)) is { } idProblem) GD.PushWarning($"[server] identity of '{name}': {idProblem}"); // 0.43
         var stored = SaveSystem.LoadPlayer(_save, hello.PlayerId);
         var inventory = new Inventory(Balancing.Current.InventorySlots);
         double x, z;
@@ -562,7 +595,8 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         var world = new WorldInfo(_save.Meta.Name, _save.Config.Seed, _save.Config.SeedText, _save.Config.Width, _save.Config.Height,
             WorldGenerator.Version, changes.RegenMultiplier, changes.Unlimited, Gnomeworks.Game.MapTypes.Key(_gen.Map), _gen.LandBridges);
         var welcome = new WelcomeMsg(g.NetId, SaveSystem.GameVersion(), world, _authority.JoinSnapshot(g.NetId), // 0.20: global data + the interest area
-            new NetPlayerState(x, z, facing, inventory.ToData(), vitals.Clone(), inventory.GearToData()), _players.ToList(), _authority.Changes.Now);
+            new NetPlayerState(x, z, facing, inventory.ToData(), vitals.Clone(), inventory.GearToData()), _players.ToList(), _authority.Changes.Now,
+            new ServerSession(Identities.ServerId, Identities.TokenOf(hello.PlayerId), _maxPlayers, nameKnown)); // 0.49
         LastWelcomeBytes = SendTo(g.NetId, welcome);
         GD.Print(FormattableString.Invariant($"[server] welcome '{name}' #{g.NetId}: {LastWelcomeBytes} bytes, {welcome.Snapshot.Interest?.Count ?? 0} regions, {welcome.Snapshot.Nodes.Count} nodes, {welcome.Snapshot.Piles.Count} piles, {welcome.Snapshot.Buildings.Count} buildings, {welcome.Snapshot.Units.Count} units")); // 0.20
         foreach (var other in Active)

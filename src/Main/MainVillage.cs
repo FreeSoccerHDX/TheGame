@@ -98,17 +98,6 @@ public partial class Main
             return (workers, upkeep, SeasonRules.Hunger(_session?.Clock?.Season ?? SeasonRules.Spring));
         };
         VillageWindow.Find(_hud)?.Close();
-        BindTech(); // 0.12 (MainTech.cs)
-        StopHeroBuild();
-        BindConstruction(); // 0.13 (MainConstruction.cs)
-        BindTerrain(); // 0.14 ramps (MainTerrain.cs)
-        BindCaves(); // 0.16 caves (MainCaves.cs)
-        BindGear(); // 0.34 first-person hotbar of the gear slots (MainWeapons.cs)
-        BindFactions(); // 0.17 NPC settlements (MainFactions.cs)
-        BindDiplomacy(); // 0.19 player factions, local team (MainDiplomacy.cs)
-        BindWorldEvents(); // 0.17 events (MainWorldEvents.cs)
-        BindBiomes(); // MainBiomes.cs
-        BindSeasons(); // 0.19 seasons and weather level 2 (MainSeasons.cs)
     }
 
     /// <summary>The hero reached the building of a right click: build, repair, tear down, drink, work in the field or put his goods into the stock.</summary>

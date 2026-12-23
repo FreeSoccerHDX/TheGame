@@ -16,6 +16,8 @@ public partial class PauseMenu : Control
 {
     /// <summary>Button "Für Mitspieler öffnen" (Single only).</summary>
     public event Action OpenToNetworkRequested;
+    /// <summary>0.49: button "Mitspieler und Einstellungen" (Host only; HostDialog).</summary>
+    public event Action HostSettingsRequested;
     /// <summary>Button "Verbindung trennen" (Client only; back to the main menu).</summary>
     public event Action DisconnectRequested;
 
@@ -34,6 +36,7 @@ public partial class PauseMenu : Control
     readonly Button _resume;
     readonly Button _save;
     readonly Button _openToNetwork;
+    readonly Button _hostSettings;
     readonly Button _mainMenu;
     readonly Button _disconnect;
     readonly Button _quit;
@@ -71,6 +74,7 @@ public partial class PauseMenu : Control
         Add(box, "Hilfe", () => HelpRequested?.Invoke());
         Add(box, "Held gestalten", () => SkinRequested?.Invoke());
         _openToNetwork = Add(box, "Für Mitspieler öffnen", RaiseOpenToNetwork);
+        _hostSettings = Add(box, "Mitspieler und Einstellungen", () => HostSettingsRequested?.Invoke()); // 0.49
         _mainMenu = Add(box, "Speichern und Hauptmenü", () => MainMenuRequested?.Invoke());
         _disconnect = Add(box, "Verbindung trennen", RaiseDisconnect);
         _quit = Add(box, "Speichern und beenden", () => QuitRequested?.Invoke());
@@ -98,6 +102,7 @@ public partial class PauseMenu : Control
         _save.Visible = !client;
         _mainMenu.Visible = !client;
         _openToNetwork.Visible = mode == PauseMode.Single;
+        _hostSettings.Visible = mode == PauseMode.Host;
         _disconnect.Visible = client;
         _quit.Text = client ? "Beenden" : "Speichern und beenden";
 

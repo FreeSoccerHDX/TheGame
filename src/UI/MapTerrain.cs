@@ -26,7 +26,12 @@ public sealed class MapTerrain : IDisposable
     public enum Kind { Biome, Resources, Ore } // 0.34: Ore = the ore deposits for mines (VeinRules: iron, coal)
 
     public const int ChunkPx = 128;
-    public const int MaxJobs = 3;
+    /// <summary>0.49: half of the processor's threads (the picture and the simulation keep theirs).</summary>
+    public static readonly int MaxJobs = Math.Clamp(System.Environment.ProcessorCount / 2, 2, 8);
+    /// <summary>0.49: the coarsest levels are the cover of the whole world: made while the world loads, never dropped.</summary>
+    public const int CoverLevels = 3;
+    /// <summary>0.49: seconds a new chunk takes to fade in over what stood in for it.</summary>
+    const float FadeSeconds = 0.25f;
     public const int MaxChunks = 384;
     /// <summary>0.42: worlds whose map stays in memory during a session (the last ones shown).</summary>
     public const int SessionWorlds = 2;
@@ -39,6 +44,12 @@ public sealed class MapTerrain : IDisposable
         public ImageTexture Biome, Resources, Iron;
         public bool Pending;
         public ulong LastUsed;
+        /// <summary>0.49: when the textures came (ticks in ms); 0 = shown at once.</summary>
+        public ulong Since;
+        /// <summary>0.49: the ground changed: rendered again when drawn; the old picture stays until the new one is there.</summary>
+        public bool Stale;
+        /// <summary>0.49: a job is making it right now (never two at once: the later one could finish first).</summary>
+        public bool Working;
         /// <summary>0.42: a terrain edit reached into the chunk when it was rendered.</summary>
         public bool Edited;
     }
@@ -81,7 +92,33 @@ public sealed class MapTerrain : IDisposable
         while (ChunkPx * (double)(1 << lod) < Math.Max(gen.Width, gen.Depth) && lod < 16) lod++;
         MaxLod = lod;
         if (gen.Edits != null) gen.Edits.Changed += OnTerrainEdit; // 0.14: ramps change the ground
+        WantCover();
     }
+
+    bool IsCover(Key key) => key.Lod > MaxLod - CoverLevels;
+
+    /// <summary>
+    /// 0.49: asks for the chunks that cover the whole world (at most 21), the coarsest first. With them there, no place of
+    /// the map is ever black: whatever is missing shows its cover until it fades in.
+    /// </summary>
+    void WantCover()
+    {
+        CoverReady = false;
+        for (int lod = MaxLod; lod >= Math.Max(0, MaxLod - CoverLevels + 1); lod--)
+        {
+            double size = ChunkMetres(lod);
+            for (int cz = (int)Math.Floor(_gen.MinZ / size); cz * size < _gen.MaxZ; cz++)
+                for (int cx = (int)Math.Floor(_gen.MinX / size); cx * size < _gen.MaxX; cx++)
+                    Want(new Key(lod, cx, cz), -1e9f - lod * 1e6f);
+        }
+    }
+
+    /// <summary>0.49: every chunk of the cover is there (tests).</summary>
+    public bool CoverReady { get; private set; }
+    /// <summary>0.49: chunks of the last picture drawn without anything to stand in for them (tests; 0 = no hole).</summary>
+    public int Holes { get; private set; }
+    /// <summary>0.49: chunks of the last picture that are not there in their own sharpness yet (tests).</summary>
+    public int Missing { get; private set; }
 
     /// <summary>0.42: the world look this map shows (MapTileCache.KeyOf).</summary>
     public string Key0 { get; }
@@ -131,12 +168,11 @@ public sealed class MapTerrain : IDisposable
         if (gen.Edits != null) gen.Edits.Changed += OnTerrainEdit;
         foreach (var (key, ch) in _chunks.ToList())
         {
-            if (ch.Pending) continue;
             var (x0, z0, x1, z1) = Bounds(key);
-            if (!ch.Edited && gen.Edits?.AnyIn(x0, z0, x1, z1) != true) continue;
-            _chunks.Remove(key);
-            ReadyCount--;
+            if (!ch.Pending && !ch.Edited && gen.Edits?.AnyIn(x0, z0, x1, z1) != true) continue;
+            ch.Stale = true;
         }
+        WantCover();
     }
 
     /// <summary>World rectangle a chunk's pixels depend on (its area and the border of the hill shading).</summary>
@@ -156,13 +192,15 @@ public sealed class MapTerrain : IDisposable
     /// <summary>0.14: the ground in this world rectangle changed: finished chunks over it are rendered again when drawn.</summary>
     public void Invalidate(double x0, double z0, double x1, double z1)
     {
-        foreach (var (key, _) in _chunks.Where(kv => !kv.Value.Pending).ToList())
+        bool cover = false;
+        foreach (var (key, ch) in _chunks)
         {
             double size = ChunkMetres(key.Lod);
             if (key.X * size > x1 || (key.X + 1) * size < x0 || key.Z * size > z1 || (key.Z + 1) * size < z0) continue;
-            _chunks.Remove(key);
-            ReadyCount--;
+            ch.Stale = true;
+            cover |= IsCover(key);
         }
+        if (cover) WantCover();
     }
 
     static double ChunkMetres(int lod) => ChunkPx * (double)(1 << lod);
@@ -171,7 +209,8 @@ public sealed class MapTerrain : IDisposable
     public int LodFor(float metresPerPixel) => Math.Clamp((int)Math.Floor(Math.Log2(Math.Max(metresPerPixel, 1f) + 1e-4)), 0, MaxLod);
 
     /// <summary>Draws the visible chunks of one image kind and asks for the missing ones.</summary>
-    public void Draw(MapDrawContext c, Kind kind)
+    /// <param name="fade">0.49: new chunks fade in (needs a redraw every frame: the big map; the minimap shows them at once).</param>
+    public void Draw(MapDrawContext c, Kind kind, bool fade = true)
     {
         _frame = Engine.GetProcessFrames();
         int lod = LodFor(c.MetresPerPixel);
@@ -186,6 +225,8 @@ public sealed class MapTerrain : IDisposable
         int cx0 = (int)Math.Floor(x0 / size), cx1 = (int)Math.Floor((x1 - 1e-6) / size);
         int cz0 = (int)Math.Floor(z0 / size), cz1 = (int)Math.Floor((z1 - 1e-6) / size);
         var (mx, mz) = (c.CenterX, c.CenterZ);
+        ulong now = Time.GetTicksMsec();
+        int holes = 0, missing = 0;
         for (int cz = cz0; cz <= cz1; cz++)
         {
             for (int cx = cx0; cx <= cx1; cx++)
@@ -193,26 +234,51 @@ public sealed class MapTerrain : IDisposable
                 var key = new Key(lod, cx, cz);
                 var dest = new Rect2(c.ToScreen(cx * size, cz * size), new Vector2((float)(size / c.MetresPerPixel), (float)(size / c.MetresPerPixel)));
                 float dist = (float)(Math.Abs((cx + 0.5) * size - mx) + Math.Abs((cz + 0.5) * size - mz));
-                if (TryTexture(key, kind, out var tex))
+                bool ready = TryTexture(key, kind, out var tex);
+                float alpha = !ready ? 0f : fade ? Fade(key, now) : 1f;
+                if (ready && _chunks[key].Stale) Want(key, dist);
+                if (alpha < 1f)
                 {
-                    c.Canvas.DrawTextureRect(tex, dest, false);
-                    continue;
+                    if (!_chunks.TryGetValue(key, out var own) || own.Pending) missing++;
+                    if (!ready) Want(key, dist);
+                    if (!DrawStandIn(c, kind, key, dest, dist) && !ready) holes++;
                 }
-                Want(key, dist);
-                // A coarser chunk that is ready stands in (and the one two levels up is wanted soon: cheap cover).
-                for (int l = lod + 1; l <= MaxLod; l++)
-                {
-                    int f = 1 << (l - lod);
-                    var parent = new Key(l, FloorDiv(cx, f), FloorDiv(cz, f));
-                    if (l == lod + 2 || l == MaxLod) Want(parent, dist * 0.25f - 1e7f / (l + 1));
-                    if (!TryTexture(parent, kind, out var ptex)) continue;
-                    float sub = ChunkPx / (float)f;
-                    var src = new Rect2((cx - parent.X * f) * sub, (cz - parent.Z * f) * sub, sub, sub);
-                    c.Canvas.DrawTextureRectRegion(ptex, dest, src);
-                    break;
-                }
+                if (ready) c.Canvas.DrawTextureRect(tex, dest, false, new Color(1f, 1f, 1f, alpha));
             }
         }
+        if (kind == Kind.Biome && fade) (Holes, Missing) = (holes, missing);
+    }
+
+    float Fade(Key key, ulong now) => _chunks[key].Since is var since && since == 0 ? 1f : Math.Min(1f, (now - since) / (FadeSeconds * 1000f));
+
+    /// <summary>What stands in for a chunk that is not there yet: a coarser one, and over it the finer ones that are ready. False if there is nothing.</summary>
+    bool DrawStandIn(MapDrawContext c, Kind kind, Key key, Rect2 dest, float dist)
+    {
+        bool drawn = false;
+        for (int l = key.Lod + 1; l <= MaxLod; l++)
+        {
+            int f = 1 << (l - key.Lod);
+            var parent = new Key(l, FloorDiv(key.X, f), FloorDiv(key.Z, f));
+            if (l == key.Lod + 2) Want(parent, dist * 0.25f - 1e7f / (l + 1));
+            if (!TryTexture(parent, kind, out var ptex)) continue;
+            float sub = ChunkPx / (float)f;
+            var src = new Rect2((key.X - parent.X * f) * sub, (key.Z - parent.Z * f) * sub, sub, sub);
+            c.Canvas.DrawTextureRectRegion(ptex, dest, src);
+            drawn = true;
+            break;
+        }
+        // Zoomed out: the sharper pieces seen a moment ago cover their part.
+        if (key.Lod > 0 && !IsCover(new Key(key.Lod + 1, 0, 0)))
+        {
+            var half = dest.Size * 0.5f;
+            for (int i = 0; i < 4; i++)
+            {
+                int ix = i & 1, iz = i >> 1;
+                if (!TryTexture(new Key(key.Lod - 1, key.X * 2 + ix, key.Z * 2 + iz), kind, out var ctex)) continue;
+                c.Canvas.DrawTextureRect(ctex, new Rect2(dest.Position + new Vector2(half.X * ix, half.Y * iz), half), false);
+            }
+        }
+        return drawn;
     }
 
     static int FloorDiv(int a, int b) => (int)Math.Floor(a / (double)b);
@@ -228,7 +294,7 @@ public sealed class MapTerrain : IDisposable
 
     void Want(Key key, float priority)
     {
-        if (_chunks.ContainsKey(key)) return;
+        if (_chunks.TryGetValue(key, out var ch) && !ch.Stale) return;
         if (!_wanted.TryGetValue(key, out var p) || priority < p) _wanted[key] = priority;
     }
 
@@ -239,18 +305,24 @@ public sealed class MapTerrain : IDisposable
         {
             _running--;
             if (!_chunks.TryGetValue(r.Key, out var ch)) continue;
+            ch.Working = false;
             if (r.Biome == null)
             {
-                _chunks.Remove(r.Key);
+                if (ch.Pending) _chunks.Remove(r.Key);
                 continue;
             }
+            bool first = ch.Pending;
             ch.Biome = ImageTexture.CreateFromImage(Image.CreateFromData(ChunkPx, ChunkPx, false, Image.Format.Rgb8, r.Biome));
             ch.Resources = ImageTexture.CreateFromImage(Image.CreateFromData(ChunkPx, ChunkPx, false, Image.Format.Rgba8, r.Res));
             ch.Iron = r.Iron == null ? null : ImageTexture.CreateFromImage(Image.CreateFromData(ChunkPx, ChunkPx, false, Image.Format.Rgba8, r.Iron)); // 0.34
             ch.Pending = false;
             ch.Edited = r.Edited;
             ch.LastUsed = Engine.GetProcessFrames();
-            ReadyCount++;
+            if (first)
+            {
+                ch.Since = Time.GetTicksMsec();
+                ReadyCount++;
+            }
             if (r.FromDisk)
             {
                 Loaded++;
@@ -265,19 +337,27 @@ public sealed class MapTerrain : IDisposable
 
         if (_wanted.Count > 0 && _running < MaxJobs)
         {
-            foreach (var (key, _) in _wanted.OrderBy(kv => kv.Value).Take(MaxJobs - _running).ToList())
+            foreach (var (key, _) in _wanted.Where(kv => !_chunks.TryGetValue(kv.Key, out var c) || !c.Working).OrderBy(kv => kv.Value).Take(MaxJobs - _running).ToList())
             {
-                _chunks[key] = new Chunk { Pending = true, LastUsed = Engine.GetProcessFrames() };
+                if (!_chunks.TryGetValue(key, out var ch)) _chunks[key] = ch = new Chunk { Pending = true, LastUsed = Engine.GetProcessFrames() };
+                ch.Stale = false; // a chunk made again keeps its old picture meanwhile
+                ch.Working = true;
                 _running++;
                 var token = _cts.Token;
                 Task.Run(() => RenderJob(key, token));
             }
         }
-        _wanted.Clear(); // asked for again by the next draw
+        // The next draw asks for the others again; the cover is asked for once.
+        if (CoverReady) _wanted.Clear();
+        else
+        {
+            foreach (var key in _wanted.Keys.Where(k => !IsCover(k) || (_chunks.TryGetValue(k, out var c) && !c.Stale)).ToList()) _wanted.Remove(key);
+            CoverReady = _wanted.Count == 0 && !_chunks.Any(kv => kv.Value.Pending && IsCover(kv.Key));
+        }
 
         if (_chunks.Count > MaxChunks)
         {
-            foreach (var key in _chunks.Where(kv => !kv.Value.Pending).OrderBy(kv => kv.Value.LastUsed).Take(_chunks.Count - MaxChunks).Select(kv => kv.Key).ToList())
+            foreach (var key in _chunks.Where(kv => !kv.Value.Pending && !IsCover(kv.Key)).OrderBy(kv => kv.Value.LastUsed).Take(_chunks.Count - MaxChunks).Select(kv => kv.Key).ToList())
             {
                 _chunks.Remove(key);
                 ReadyCount--;

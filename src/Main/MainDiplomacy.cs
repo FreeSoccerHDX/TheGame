@@ -62,6 +62,8 @@ public partial class Main
         var prompt = ClanPrompt.Ensure(_hud, _session);
         prompt.Players = () => w.Players?.Invoke() ?? Array.Empty<PlayerInfo>();
         prompt.LocalPlayerId = GameSettings.Current.MyId;
+        prompt.AtTheDoor = () => _chat?.JoinRequests; // 0.49: players who wait to be let in
+        if (_chat != null) _chat.JoinRequestsChanged = prompt.Refresh;
         prompt.CanShow = () => _state == State.Playing && _session != null && !_overlay.IsOpen && !w.IsOpen;
         _hud.Players.ClanOf = ClanTagOf;
         _hud.Players.CanInvite = info => CanInviteToClan(info);
@@ -81,6 +83,7 @@ public partial class Main
         if (teams == null || info == null) return null;
         string id = string.IsNullOrEmpty(info.PlayerId) && info.NetId == (_session.Actions?.LocalNetId ?? NetConst.HostNetId) ? GameSettings.Current.MyId : info.PlayerId;
         int team = teams.TeamOfNet(info.NetId, id);
+        if (HomeClanRules.IsGuest(teams, id, team) && info.NetId != NetConst.HostNetId) return (HomeClanRules.GuestTitle, UiTheme.TextDim); // 0.49
         if (team == VillageRules.DefaultTeam) return null;
         return (teams.NameOf(team), MapDrawContext.TeamColor(team));
     }

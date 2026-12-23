@@ -32,6 +32,14 @@ public interface IServerControl
     string Save(Action<string, bool> done) => Save();
     /// <summary>0.20: backs up in the background (after a pending save); like <see cref="Save(Action{string, bool})"/>.</summary>
     string Backup(Action<string, bool> done) => Backup();
+    /// <summary>0.49: players who wait to be let in (ServerAccess.Ask).</summary>
+    IReadOnlyList<PlayerInfo> Waiting => Array.Empty<PlayerInfo>();
+    /// <summary>0.49: lets a waiting player in or sends him away; false = he no longer waits.</summary>
+    bool AnswerJoin(int netId, bool allow) => false;
+    /// <summary>0.49: ends a connection only so that the player logs in again (as his earlier self).</summary>
+    bool Rejoin(int netId, string text) => Kick(netId, text);
+    /// <summary>0.49: remote address of a connected player (null = none).</summary>
+    string AddressOf(int netId) => null;
 }
 
 // 0.19 (roadmap stage 48): chat and admin commands. Every command is checked here, on the authority:
@@ -57,7 +65,7 @@ public sealed partial class GameAuthority
         switch (command)
         {
             case ChatCommand c:
-                Chat(netId, c.Text);
+                Chat(netId, c.Text, clan: c.Clan);
                 return true;
             case ChatClickCommand k: // 0.31 rich chat
                 ClickServerRun(netId, k.Token);
@@ -118,7 +126,7 @@ public sealed partial class GameAuthority
 
     /// <summary>Plain chat (to all) or a command; returns the reply text to the sender ("" for plain chat).</summary>
     /// <remarks>0.31: <paramref name="asServer"/> = a RunAsServer click: checked with server rights.</remarks>
-    string Chat(int netId, string text, bool asServer = false)
+    string Chat(int netId, string text, bool asServer = false, bool clan = false)
     {
         text = (text ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
         if (text.Length == 0) return "";
@@ -126,6 +134,7 @@ public sealed partial class GameAuthority
         string name = NameOfNet(netId);
         if (!text.StartsWith("/"))
         {
+            if (clan && netId != ConsoleNetId) return ClanChat(netId, name, text); // 0.49 (GameAuthority.Chat49.cs)
             AdminLog?.Invoke($"[chat] {name}: {text}");
             Sink?.Broadcast(new ChatEvent(netId, name, text, netId == ConsoleNetId ? ChatKind.Server : ChatKind.Player));
             return "";
@@ -212,7 +221,8 @@ public sealed partial class GameAuthority
             {
                 bool ban = cmd == "ban";
                 string spec = t.Count > 1 ? t[1] : "";
-                string reason = AdminCommands.Rest(t, 2);
+                bool address = ban && t.Count > 2 && t[2].Equals("--ip", StringComparison.OrdinalIgnoreCase); // 0.49
+                string reason = AdminCommands.Rest(t, address ? 3 : 2);
                 var (target, problem) = AdminCommands.FindPlayer(players, spec);
                 if (target == null && ban && Admin?.OfflineId(spec) is { } offId)
                 {
@@ -228,13 +238,23 @@ public sealed partial class GameAuthority
                 if (ban)
                 {
                     if (Admin == null) return ("Sperren braucht eine Server-Konfiguration.", true);
-                    Admin.Ban(new BanEntry(target.PlayerId, target.Name, reason, name, DateTime.UtcNow));
+                    var entry = new BanEntry(target.PlayerId, target.Name, reason, name, DateTime.UtcNow);
+                    Admin.Ban(entry);
+                    Admin.Change(c => c.Allowed.RemoveAll(a => string.Equals(a, target.PlayerId, StringComparison.OrdinalIgnoreCase)));
+                    if (address) address = Admin.BanAddress(Control.AddressOf(target.NetId), entry);
                 }
                 bool kicked = Control.Kick(target.NetId, ban ? AdminText.BannedNow(reason) : AdminText.Kicked(reason));
                 string what = ban ? "gesperrt" : "vom Server geworfen";
                 ServerSay($"{target.Name} wurde {what}{(reason.Length > 0 ? $" ({reason})" : "")}.");
-                return (kicked ? $"{target.Name} wurde {what}." : $"{target.Name} ist {(ban ? "gesperrt, aber " : "")}nicht mehr verbunden.", false);
+                return (kicked ? $"{target.Name} wurde {what}.{(address ? " Seine Adresse ist für 24 Stunden gesperrt." : "")}" : $"{target.Name} ist {(ban ? "gesperrt, aber " : "")}nicht mehr verbunden.", false);
             }
+            case "allow":
+            case "deny":
+                return AnswerJoinCommand(cmd == "allow", AdminCommands.Rest(t, 1)); // 0.49 (GameAuthority.Chat49.cs)
+            case "identity":
+                return IdentityCommand(t, players);
+            case "w":
+                return Whisper(netId, name, t, players);
             case "unban":
             {
                 if (Admin == null) return ("Keine Server-Konfiguration.", true);
