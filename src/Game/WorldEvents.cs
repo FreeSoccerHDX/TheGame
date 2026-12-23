@@ -54,8 +54,8 @@ public sealed class EventConditionDef
 /// <summary>
 /// One effect: "spawn" (Enemy, Count, Distance from the town centre; bandits raid at once), "weather" (Weather for
 /// Seconds), "stock" (Item, Amount ±, or Percent of the stock, e.g. -0.25), "buff" (Keys of the modifier pipeline,
-/// Percent, Seconds, Label), "workers" (Count new workers at the town centre), "revealCave" (the nearest unvisited cave
-/// entrance is shown on the map).
+/// Percent, Seconds, Label), "workers" (Count new workers at the town centre), "revealCave" (the clan learns of the
+/// nearest cave it has not found; its chest holds more).
 /// </summary>
 public sealed class EventEffectDef
 {

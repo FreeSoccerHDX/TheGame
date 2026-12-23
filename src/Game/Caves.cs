@@ -119,6 +119,10 @@ public sealed class CaveData
     public double SleepSeconds { get; set; } = 8;
     /// <summary>German names, one per cave in order (more caves reuse them with a number).</summary>
     public List<string> Names { get; set; } = new();
+    /// <summary>0.49: how near someone must come to find a cave (CaveFinds49.cs).</summary>
+    public CaveFindDef Find { get; set; } = new();
+    /// <summary>0.49: the looks and dwellers of caves by name (CaveThemes49.cs); a cave in none is plain rock.</summary>
+    public List<CaveThemeDef> Themes { get; set; } = new();
 }
 
 /// <summary>data/caves.json; built-in defaults until a file is loaded.</summary>
@@ -141,6 +145,9 @@ public static class CaveDatabase
         if (read.Names == null || read.Names.Count == 0) read.Names = def.Names;
         read.Boss ??= def.Boss;
         read.Boss.Guards ??= new List<string>();
+        read.Find ??= new CaveFindDef();
+        read.Themes = (read.Themes ?? new()).Where(t => t != null && !string.IsNullOrEmpty(t.Id)).ToList();
+        foreach (var t in read.Themes) t.Clean();
         read.Count = Math.Clamp(read.Count, 0, MaxCount);
         read.CountBySize = (read.CountBySize ?? new()).Where(s => s != null).OrderBy(s => s.Size).ToList();
         foreach (var s in read.CountBySize) s.Count = Math.Clamp(s.Count, 0, MaxCount);
@@ -210,11 +217,13 @@ public sealed class CaveState
     public List<ItemStack> Chest { get; set; } = new();
     /// <summary>The chest was opened (emptied) since the last clearing.</summary>
     public bool Looted { get; set; }
+    /// <summary>0.49: a rumour of treasure (event "revealCave"): the next chest is better (CaveRules.BossLoot).</summary>
+    public bool Rumour { get; set; }
 
     public CaveState Clone() => new()
     {
         Id = Id, Visited = Visited, Cleared = Cleared, ClearedAt = ClearedAt, Killed = new List<int>(Killed ?? new List<int>()),
-        Chest = new List<ItemStack>(Chest ?? new List<ItemStack>()), Looted = Looted,
+        Chest = new List<ItemStack>(Chest ?? new List<ItemStack>()), Looted = Looted, Rumour = Rumour,
     };
 }
 
@@ -232,6 +241,8 @@ public sealed class CaveStore
     public bool FromFile { get; private set; }
     /// <summary>0.34: the explored cells per player and cave (cave minimap; authority side, saved here as "maps").</summary>
     public CaveMapStore Maps { get; } = new();
+    /// <summary>0.49: the caves each clan has found (authority side, saved here as "finds").</summary>
+    public CaveFinds Finds { get; } = new();
 
     public IEnumerable<CaveState> All => _caves.Values.OrderBy(c => c.Id);
 
@@ -273,6 +284,8 @@ public sealed class CaveStore
         public List<CaveState> Caves { get; set; } = new();
         /// <summary>0.34: explored cells per player and cave (null = none).</summary>
         public List<CaveMapData> Maps { get; set; }
+        /// <summary>0.49: found caves per clan (null = a world from before).</summary>
+        public List<CaveFindData> Finds { get; set; }
     }
 
     /// <summary>Loads entities/caves.json (missing file = untouched caves).</summary>
@@ -282,6 +295,7 @@ public sealed class CaveStore
         LastError = null;
         _caves.Clear();
         Maps.Clear();
+        Finds.Clear();
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
         if (!File.Exists(path)) return;
@@ -293,11 +307,13 @@ public sealed class CaveStore
             if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
             ReplaceAll(file.Caves);
             Maps.LoadData(file.Maps); // 0.34
+            Finds.LoadData(file.Finds); // 0.49
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
             _caves.Clear();
             Maps.Clear();
+            Finds.Clear();
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
         }
     }
@@ -307,7 +323,7 @@ public sealed class CaveStore
     {
         if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
         var maps = Maps.ToData();
-        var file = new FileDto { Version = FileVersion, Caves = ToData(), Maps = maps.Count > 0 ? maps : null };
+        var file = new FileDto { Version = FileVersion, Caves = ToData(), Maps = maps.Count > 0 ? maps : null, Finds = Finds.Ready ? Finds.ToData() : null };
         int count = file.Caves.Count;
         string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
         return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),
@@ -360,6 +376,10 @@ public static class CaveRules
     public const string TextChestLocked = "Die Truhe ist verschlossen, solange der Wächter lebt";
     /// <summary>0.31: a building on the pad or path of a cave mouth.</summary>
     public const string TextMouthBlocked = "Hier liegt der Zugang zu einer Höhle – der Weg muss frei bleiben";
+    /// <summary>0.49: the treasure of the caves (hero gear, runes, portals).</summary>
+    public const string Crystal = "item.cave_crystal";
+    /// <summary>0.49: a cave with a rumour of treasure (map, mouth).</summary>
+    public const string TextTreasure = "Schatz";
     /// <summary>0.31: the map does not work underground.</summary>
     public const string TextNoMap = "Unter Tage gibt es keine Karte";
 
@@ -422,9 +442,10 @@ public static class CaveRules
     /// data/caves.json, then the "rune" entry: with CaveData.RuneChance the hook <see cref="RuneLoot"/>
     /// (TODO(0.16 merge): RuneRules.RollLoot) adds a rune. 0.45: more and better with the cave's level (CaveLevelDef).
     /// </summary>
-    public static List<ItemStack> BossLoot(CaveData data, int seed, int level = 1)
+    public static List<ItemStack> BossLoot(CaveData data, int seed, int level = 1, bool rumour = false, CaveThemeDef theme = null)
     {
         data ??= CaveDatabase.Data;
+        if (rumour) level++; // 0.49: the treasure the rumour told of
         var lv = LevelDef(data, level);
         var list = new List<ItemStack>();
         var rng = new Random(seed);
@@ -442,12 +463,19 @@ public static class CaveRules
         }
         foreach (var l in data.Loot ?? new List<EnemyLoot>()) Roll(l, lv.Loot);
         foreach (var l in lv.Bonus ?? new List<EnemyLoot>()) Roll(l, 1f);
+        foreach (var l in theme?.Bonus ?? new List<EnemyLoot>()) Roll(l, lv.Loot); // 0.49
         // "rune": TODO(0.16 merge) – RuneLoot is set to RuneRules.RollLoot by the lead after the rune merge.
         float runeChance = lv.RuneChance < 0 ? data.RuneChance : lv.RuneChance;
         for (int i = 0; i < lv.Runes; i++)
             if (rng.NextDouble() < runeChance && RuneLoot?.Invoke(unchecked(seed + i * 7919)) is { } runes)
                 foreach (var r in runes)
                     if (!r.IsEmpty) list.Add(r);
+        if (rumour && ItemDatabase.Get(Crystal) != null)
+        {
+            int at = list.FindIndex(s => s.Item == Crystal);
+            if (at >= 0) list[at] = new ItemStack(Crystal, list[at].Count + 1);
+            else list.Add(new ItemStack(Crystal, 1));
+        }
         return list;
     }
 
@@ -471,5 +499,5 @@ public static class CaveRules
 
     /// <summary>"Tiefe Grotte · Stufe 3", "Fledermausgrotte · Stufe 1 (geräumt)": mouth, map, prompts (0.45: with the level).</summary>
     public static string Label(CaveSite site, CaveState s) =>
-        site == null ? "" : $"{site.Name} · {LevelText(site.Level)}{(s?.Cleared == true ? $" ({TextCleared})" : "")}";
+        site == null ? "" : $"{site.Name} · {LevelText(site.Level)}{(s?.Cleared == true ? $" ({TextCleared})" : s?.Rumour == true ? $" ({TextTreasure})" : "")}";
 }

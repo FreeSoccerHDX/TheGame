@@ -60,7 +60,7 @@ public partial class CaveView : Node3D
     /// <summary>Commands sent by walking up to something (tests).</summary>
     public int CommandsSent { get; private set; }
 
-    static StandardMaterial3D _rock, _hole, _flame, _wood, _frame, _shaft, _chestWood, _chestIron, _gold;
+    static StandardMaterial3D _rock, _hole, _wood, _frame, _shaft, _chestWood, _chestIron, _gold;
 
     public static CaveView For(WorldView view, WorldSession session)
     {
@@ -77,6 +77,7 @@ public partial class CaveView : Node3D
         double hx = _view.Player?.WorldX ?? _view.FocusWorldX, hz = _view.Player?.WorldZ ?? _view.FocusWorldZ;
         foreach (var s in _caves.Open.OrderBy(s => (s.EntranceX - hx) * (s.EntranceX - hx) + (s.EntranceZ - hz) * (s.EntranceZ - hz))) _toBuild.Enqueue(s);
         if (_session?.Caves != null) _session.Caves.Changed += OnState;
+        if (_session != null) _session.CavesKnown.Changed += OnKnown;
         if (_session?.Actions != null) _session.Actions.EventReceived += OnEvent;
         if (_view.Player != null) (_view.Player.WorldInteract, _view.Player.WorldCommand) = (Interact, ClickMouth);
         if (_view.Player != null) _view.Player.WorldHover = HoverMouth; // 0.40 (CaveMouthClicks.cs)
@@ -85,6 +86,7 @@ public partial class CaveView : Node3D
     public override void _ExitTree()
     {
         if (_session?.Caves != null) _session.Caves.Changed -= OnState;
+        if (_session != null) _session.CavesKnown.Changed -= OnKnown;
         if (_session?.Actions != null) _session.Actions.EventReceived -= OnEvent;
         if (_view?.Player != null && _view.Player.WorldInteract == Interact) (_view.Player.WorldInteract, _view.Player.WorldCommand) = (null, null);
         if (_view?.Player != null && _view.Player.WorldHover == HoverMouth) _view.Player.WorldHover = null; // 0.40
@@ -148,7 +150,7 @@ public partial class CaveView : Node3D
         StaticBatch.Bake(arch); // 0.31: boulders and torch sticks as one mesh per look (StaticBatch.cs)
         var label = new Label3D
         {
-            Text = CaveRules.Label(s, _session?.Caves?.Get(s.Id)),
+            Text = CaveFindRules.Label(s, _session?.Caves?.Get(s.Id), _session?.CavesKnown),
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             FontSize = 48, PixelSize = 0.01f, OutlineSize = 10, Position = new Vector3(0f, 5.2f, 0f),
             Modulate = new Color(1f, 0.92f, 0.75f),
@@ -157,10 +159,16 @@ public partial class CaveView : Node3D
         _mouths[s.Id] = (root, label);
     }
 
+    /// <summary>0.49: the clan found caves: the mouths show their names.</summary>
+    void OnKnown()
+    {
+        foreach (var (id, m) in _mouths) m.Label.Text = CaveFindRules.Label(_caves?.Get(id), _session?.Caves?.Get(id), _session?.CavesKnown);
+    }
+
     void OnState(CaveState state)
     {
         if (state == null) return;
-        if (_mouths.TryGetValue(state.Id, out var m)) m.Label.Text = CaveRules.Label(_caves?.Get(state.Id), state);
+        if (_mouths.TryGetValue(state.Id, out var m)) m.Label.Text = CaveFindRules.Label(_caves?.Get(state.Id), state, _session?.CavesKnown);
         if (state.Id == _insideSite) UpdateChest();
     }
 
@@ -190,6 +198,7 @@ public partial class CaveView : Node3D
         // 0.38: the ceiling is part of the rock shell (CaveViewShell.cs, built on a worker thread; UpdateShell adds it).
         ClearShell();
         TorchesShown = s.Layout.Torches.Count;
+        _torchLights.Clear();
         foreach (var (tx, tz) in s.Layout.Torches)
         {
             var (x, z) = s.World(tx, tz);
@@ -198,6 +207,8 @@ public partial class CaveView : Node3D
             t.SetMeta("wz", z);
             t.SetMeta("wy", s.FloorHeight(x, z)); // 0.38: gentle floor bumps
             _inside.AddChild(t);
+            foreach (var n in t.GetChildren())
+                if (n is OmniLight3D l) _torchLights.Add((l, _torchLights.Count * 1.9f));
         }
         // The exit: a shaft of daylight and a rope ladder.
         var (ex, ez) = s.ExitPos;
@@ -281,6 +292,7 @@ public partial class CaveView : Node3D
             _chest = null;
             _insideSite = -1;
             TorchesShown = 0;
+            _torchLights.Clear();
             ClearShell();
         }
         foreach (var (id, m) in _mouths)
@@ -288,6 +300,7 @@ public partial class CaveView : Node3D
             var s = _caves.Get(id);
             m.Node.Position = Local(s.EntranceX, s.EntranceZ, Ground(s.EntranceX, s.EntranceZ));
         }
+        FlickerTorches(delta); // 0.49 (CaveFlame49.cs)
         UpdateShell(delta); // 0.38: rock shell, decoration, lantern (CaveViewShell.cs)
         PlaceInside();
         UpdateSlams((float)(delta * UnitView.SimRate)); // 0.49: game time, like the blow itself
@@ -447,10 +460,12 @@ public partial class CaveView : Node3D
     {
         var t = new Node3D { Position = pos };
         t.AddChild(Mesh(new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.04f, Height = 1.5f, RadialSegments = 6, Rings = 1 }, Wood(), new Vector3(0f, 0.75f, 0f)));
-        t.AddChild(Mesh(new SphereMesh { Radius = 0.13f, Height = 0.32f, RadialSegments = 8, Rings = 4 }, Flame(), new Vector3(0f, 1.6f, 0f)));
+        var flame = Mesh(FlameMesh(), Flame(), new Vector3(0f, 1.44f, 0f)); // 0.49 (CaveFlame49.cs)
+        flame.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        t.AddChild(flame);
         t.AddChild(new OmniLight3D
         {
-            LightColor = new Color(1f, 0.66f, 0.32f), LightEnergy = 2.2f, OmniRange = range, OmniAttenuation = 1.2f, Position = new Vector3(0f, 1.9f, 0f),
+            LightColor = new Color(1f, 0.66f, 0.32f), LightEnergy = TorchEnergy, OmniRange = range, OmniAttenuation = 1.2f, Position = new Vector3(0f, 1.9f, 0f),
             ShadowEnabled = false,
         });
         return t;
@@ -459,11 +474,6 @@ public partial class CaveView : Node3D
     static StandardMaterial3D Rock() => _rock ??= new StandardMaterial3D { AlbedoColor = new Color(0.4f, 0.4f, 0.42f), Roughness = 0.95f }; // 0.31: close to the terrain's rock
     static StandardMaterial3D Hole() => _hole ??= new StandardMaterial3D { AlbedoColor = new Color(0.02f, 0.02f, 0.025f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
     static StandardMaterial3D Wood() => _wood ??= new StandardMaterial3D { AlbedoColor = new Color(0.36f, 0.24f, 0.14f), Roughness = 0.9f };
-    static StandardMaterial3D Flame() => _flame ??= new StandardMaterial3D
-    {
-        AlbedoColor = new Color(1f, 0.7f, 0.25f), EmissionEnabled = true, Emission = new Color(1f, 0.55f, 0.15f), EmissionEnergyMultiplier = 3f,
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-    };
     static StandardMaterial3D FrameMat() => _frame ??= new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.045f, 0.045f), Roughness = 1f };
     static StandardMaterial3D ShaftMat() => _shaft ??= new StandardMaterial3D
     {

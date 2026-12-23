@@ -75,10 +75,20 @@ public sealed partial class GameAuthority
         if (b.Def != ToolMakingRules.Toolmaker) return (Village?.Count(VillageRules.TeamOf(b), p.Item) ?? 0) + StoredCount(b, p.Item) - WeaponRules.StockCap;
         if (CartRules.IsCart(p.Item)) return CartsOver(VillageRules.TeamOf(b), reserve == ToolMakingRules.Reserve); // 0.45 (GameAuthority.Carts45.cs)
         string cls = ItemDatabase.Get(p.Item)?.ToolClass;
-        if (cls == null || !ToolKnown(VillageRules.TeamOf(b), p.Item)) return 0; // 0.45: hammers need their research
-        if (cls == ShopToolRules.Class && BetterHammerPossible(b, p)) return 0;
+        if (cls == null || !ToolKnown(VillageRules.TeamOf(b), p.Item)) return 0; // 0.45: hammers, 0.49: iron and steel tools need their research
+        if (BetterToolPossible(b, p)) return 0; // 0.49: every class, not only hammers
         var (orders, used) = ToolNeedOf(VillageRules.TeamOf(b), cls);
-        return ToolsReady(b, cls) - ToolMakingRules.Wanted(orders, used, reserve);
+        int over = ToolsReady(b, cls) - ToolMakingRules.Wanted(orders, used, reserve);
+        return over < 0 ? over + ToolsCarried(VillageRules.TeamOf(b), cls) : over;
+    }
+
+    /// <summary>0.49: finished tools on their way to the stockpile: they count, else one too many is made meanwhile.</summary>
+    int ToolsCarried(int team, string toolClass)
+    {
+        int n = 0;
+        foreach (var u in Units.All)
+            if (u.Team == team && u.CarryCount > 0 && u.Carry != null && ItemDatabase.Get(u.Carry)?.ToolClass == toolClass) n += u.CarryCount;
+        return n;
     }
 
     /// <summary>A switched-on tool the village wants (at least <paramref name="reserve"/> ready) whose material is here or in the stockpile.</summary>
@@ -159,6 +169,6 @@ public sealed partial class GameAuthority
     void EndToolOrder(Unit u)
     {
         if (_brains.TryGetValue(u.Id, out var br)) br.ToolOrderAt = double.NaN;
-        _toolOrders.Remove(u.Id);
+        if (_toolOrders.Remove(u.Id) && _toolNeeds.TryGetValue(u.Team, out var n)) n.At = double.NegativeInfinity; // 0.49: count again at once
     }
 }

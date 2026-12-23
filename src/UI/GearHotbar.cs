@@ -26,16 +26,17 @@ public partial class GearHotbar : Control
 
     WorldView _world;
     WorldSession _session;
-    Node3D _hand;
+    FirstPersonHand49 _hand;
     string _handItem;
     string _autoKey = "";
-    float _swing;
     int _selected;
 
     /// <summary>The selected gear slot (0..3).</summary>
     public int Selected => _selected;
     /// <summary>The item held in the first-person hand ("" = nothing) (tests).</summary>
     public string HandItem => _hand != null && IsInstanceValid(_hand) && _hand.Visible ? _handItem ?? "" : "";
+    /// <summary>0.49: the hand in front of the camera (null = empty slot or not in first person; tests).</summary>
+    public FirstPersonHand49 Hand => _hand != null && IsInstanceValid(_hand) ? _hand : null;
     /// <summary>True while the hotbar is shown (first person) (tests).</summary>
     public bool Shown => Visible;
 
@@ -126,25 +127,11 @@ public partial class GearHotbar : Control
         {
             DropHand();
             _handItem = item;
-            var def = ItemDatabase.Get(item);
-            if (def != null && _world.Player.GetNodeOrNull<CharacterModel>("Model") is { } model && model.BuildHeldModel(def.ToolClass) is { } held)
-            {
-                _hand = new Node3D { Name = "FirstPersonHand" };
-                held.RotationDegrees = new Vector3(-100f, 8f, 0f); // handle down to the hand, the striking end up and ahead
-                _hand.AddChild(held);
-                foreach (var m in held.FindChildren("*", "MeshInstance3D", true, false))
-                    if (m is MeshInstance3D mi) mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                cam.AddChild(_hand);
-            }
+            _hand = FirstPersonHand49.For(_world.Player.GetNodeOrNull<CharacterModel>("Model"), ItemDatabase.Get(item)); // 0.49 (FirstPersonHand49.cs)
+            if (_hand != null) cam.AddChild(_hand);
         }
         if (_hand == null) return;
-        bool working = _world.Player.IsWorking || _world.Player.IsAttacking;
-        _swing = working ? _swing + dt : 0f;
-        float phase = working ? _world.Player.WorkPhase : 0f;
-        float chop = working ? Mathf.Sin(Mathf.Clamp(phase, 0f, 1f) * Mathf.Pi) : 0f;
-        float bob = Mathf.Sin(_swing * 2f) * 0.01f;
-        _hand.Position = new Vector3(0.34f, -0.36f + bob, -0.62f);
-        _hand.RotationDegrees = new Vector3(-chop * 55f, 0f, -chop * 10f);
+        _hand.Pose(_world.Player.WorkPhase, _world.Player.IsWorking, _world.Player.GroundSpeed, dt);
     }
 
     void DropHand()

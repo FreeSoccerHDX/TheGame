@@ -140,6 +140,7 @@ public sealed partial class GameAuthority
                 int inside = _players.Values.Count(o => o != p && site.Contains(o.X, o.Z));
                 var (x, z) = site.InsidePos(inside);
                 var s = CaveStates.Of(site.Id);
+                FindCave(TeamOf(netId), site.Id); // 0.49
                 if (!s.Visited)
                 {
                     s.Visited = true;
@@ -395,6 +396,7 @@ public sealed partial class GameAuthority
         {
             run.Boss = 0;
             run.SlamPending = false;
+            BossXp49(u, site, byNet); // 0.49
             ClearCave(site, s);
             return;
         }
@@ -406,7 +408,8 @@ public sealed partial class GameAuthority
         s.Cleared = true;
         s.ClearedAt = Changes.Now;
         s.Looted = false;
-        s.Chest = CaveRules.BossLoot(CaveDatabase.Data, unchecked(Changes.Seed * 131 + site.Id * 7 + (int)Math.Floor(Changes.Now)), site.Level);
+        s.Chest = CaveRules.BossLoot(CaveDatabase.Data, unchecked(Changes.Seed * 131 + site.Id * 7 + (int)Math.Floor(Changes.Now)), site.Level, s.Rumour, site.Theme);
+        s.Rumour = false; // 0.49
         PublishCave(s);
         foreach (var (netId, p) in _players)
             if (site.Contains(p.X, p.Z)) Sink?.Send(netId, new NoticeEvent(CaveRules.TextBossDown, false));

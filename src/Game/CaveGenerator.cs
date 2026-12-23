@@ -83,7 +83,7 @@ public sealed class CaveLayout
 public static class CaveGenerator
 {
     /// <summary>A layout for a seed with the numbers of <paramref name="data"/> (CaveDatabase.Data when null).</summary>
-    public static CaveLayout Generate(int seed, CaveData data = null)
+    public static CaveLayout Generate(int seed, CaveData data = null, CaveThemeDef theme = null)
     {
         data ??= CaveDatabase.Data;
         int w = Math.Max(16, data.Width), d = Math.Max(16, data.Depth);
@@ -162,15 +162,15 @@ public static class CaveGenerator
             int n = rng.Next(Math.Max(0, data.PerRoomMin), Math.Max(data.PerRoomMin, data.PerRoomMax) + 1);
             for (int k = 0; k < n; k++)
             {
-                string kind = PickKind(data, depth, rng);
+                string kind = PickKind(data, theme, depth, rng);
                 if (kind == null) continue;
                 layout.Spawns.Add(new CaveSpawn(index++, kind, r.X + 1 + rng.NextDouble() * Math.Max(0.5, r.W - 2), r.Z + 1 + rng.NextDouble() * Math.Max(0.5, r.D - 2), i, false));
             }
         }
         var bossDef = data.Boss ?? new CaveBossDef();
-        layout.Spawns.Add(new CaveSpawn(index++, bossDef.Kind, br.CenterX, br.CenterZ + 0.5, 1, true));
+        layout.Spawns.Add(new CaveSpawn(index++, CaveThemes.BossKind(data, theme), br.CenterX, br.CenterZ + 0.5, 1, true));
         int g = 0;
-        foreach (string guard in bossDef.Guards ?? new List<string>())
+        foreach (string guard in theme?.Guards ?? bossDef.Guards ?? new List<string>())
         {
             if (string.IsNullOrEmpty(guard)) continue;
             double gx = br.X + 1.5 + (g % 2 == 0 ? 0 : br.W - 3), gz = br.Z + br.D - 1.5;
@@ -198,7 +198,7 @@ public static class CaveGenerator
     /// 0.45: the additional monsters of a cave of a higher level, in the ordinary rooms (indices after the layout's own).
     /// Deterministic for the seed; apart from CaveLayout.Spawns, so the cave's shape does not depend on its level.
     /// </summary>
-    public static List<CaveSpawn> ExtraSpawns(CaveLayout layout, int seed, int count, CaveData data = null)
+    public static List<CaveSpawn> ExtraSpawns(CaveLayout layout, int seed, int count, CaveData data = null, CaveThemeDef theme = null)
     {
         var list = new List<CaveSpawn>();
         data ??= CaveDatabase.Data;
@@ -208,7 +208,7 @@ public static class CaveGenerator
         {
             int i = 2 + rng.Next(layout.Rooms.Count - 2);
             var r = layout.Rooms[i];
-            if (PickKind(data, 1f, rng) is { } kind)
+            if (PickKind(data, theme, 1f, rng) is { } kind)
                 list.Add(new CaveSpawn(layout.Spawns.Count + list.Count, kind, r.X + 1 + rng.NextDouble() * Math.Max(0.5, r.W - 2), r.Z + 1 + rng.NextDouble() * Math.Max(0.5, r.D - 2), i, false));
         }
         return list;
@@ -235,9 +235,9 @@ public static class CaveGenerator
         return depth.Keys.Where(k => k != 1).OrderByDescending(k => depth[k] - 0.5 * Dist(l.Rooms[k], l.Rooms[1])).First();
     }
 
-    static string PickKind(CaveData data, float depth, Random rng)
+    static string PickKind(CaveData data, CaveThemeDef theme, float depth, Random rng)
     {
-        var pool = (data.Enemies ?? new List<CaveEnemyDef>()).Where(e => e != null && !string.IsNullOrEmpty(e.Kind) && e.Weight > 0 && depth + 1e-4f >= e.MinDepth).ToList();
+        var pool = (theme?.Enemies is { Count: > 0 } own ? own : data.Enemies ?? new List<CaveEnemyDef>()).Where(e => e != null && !string.IsNullOrEmpty(e.Kind) && e.Weight > 0 && depth + 1e-4f >= e.MinDepth).ToList();
         if (pool.Count == 0) return null;
         double total = pool.Sum(e => e.Weight), roll = rng.NextDouble() * total;
         foreach (var e in pool)
