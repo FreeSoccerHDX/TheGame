@@ -468,7 +468,6 @@ public partial class UnitView
         if (carry.Length > 0 && units.Count > 1) line += $" · trägt {carry}"; // 0.49: a single one shows it in his slots
         if (QueueRules.Text(units.MaxBy(QueueRules.Count)) is { } follows) line += $" · {follows}"; // 0.49
         if (units.Count == 1 && InsideText(units[0]) is { } inside) title += " · " + inside; // 0.36 (UnitControlVillagers.cs)
-        _panel.SetSelection(title, line);
         // 0.17: the team's worker intelligence (skill tree "Führung") and the squads of the selection.
         var rules = _view.Session?.Village?.RulesOf(LocalTeam);
         int level = rules?.Level ?? IntelligenceRules.StartLevel;
@@ -479,11 +478,13 @@ public partial class UnitView
         var workers = units.Where(u => !MilitaryRules.IsSoldier(u)).ToList(); // 0.34: "Selbstständigkeit" only for workers – soldiers get "Haltung"
         var minds = workers.Select(u => u.Mind).Distinct().ToList();
         _panel.Mind.Visible = workers.Count > 0;
-        _panel.Mind.Set(minds.Count == 1 ? minds[0] : null, level, workers.Count(u => u.Porter != 0), workers.Count);
+        _panel.Mind.Set(minds.Count == 1 ? minds[0] : null, level, workers.Count(u => u.Porter != 0), workers.Count, workers.Count(u => u.Mind != IntelligenceRules.MindTeam));
         RefreshStanceRow(units);
+        _panel.SetSelection(title, line);
         var squads = units.Select(u => IntelligenceRules.SquadText(rules, u.Squad)).Where(t => t != null).Distinct().ToList();
-        if (squads.Count > 0) intel += " · " + string.Join(", ", squads);
-        _panel.SetIntelligence(workers.Count > 0 ? intel : null); // 0.34: the worker intelligence means nothing to soldiers
-        _panel.SetHint(TroopHint(units), always: _patrolMode || TroopWindow.PendingRally != 0); // 0.30 military
+        string squad = squads.Count > 0 ? string.Join(", ", squads) : null;
+        if (squad != null) intel += " · " + squad;
+        _panel.SetIntelligence(workers.Count > 0 ? intel : null, workers.Count > 0 ? squad : null); // 0.34: the worker intelligence means nothing to soldiers
+        _panel.SetHint(TroopHint(units)); // 0.30 military
     }
 }

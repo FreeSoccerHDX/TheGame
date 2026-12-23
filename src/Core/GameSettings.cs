@@ -95,8 +95,6 @@ public sealed class GameSettings
     public bool HeroAutoBuild { get; set; } = true;
     /// <summary>0.49: a selection box over soldiers and workers takes only the soldiers (Ctrl takes all; UnitView.BoxSelect).</summary>
     public bool BoxPrefersSoldiers { get; set; } = true;
-    /// <summary>0.49: selections that showed the hint line of the unit panel (UnitPanel.HintSelections, then a tooltip).</summary>
-    public int UnitHintsSeen { get; set; }
 
     /// <summary>
     /// 0.34: mouse sensitivity for turning the camera (middle mouse) and looking around in first person, as a factor:

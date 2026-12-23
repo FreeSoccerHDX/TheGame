@@ -29,6 +29,8 @@ public partial class InteractionPanel : Control
 
     /// <summary>Hides the hover tooltip while true (the Hud sets it while the pointer is over the inventory).</summary>
     public bool HoverSuppressed { get; set; }
+    /// <summary>0.49: places the card must not cover (the panels of the selection; Main).</summary>
+    public System.Func<System.Collections.Generic.IEnumerable<Rect2>> KeepClear { get; set; }
 
     /// <summary>Test hook: position used instead of the mouse cursor.</summary>
     internal Vector2? PointerOverride { get; set; }
@@ -190,6 +192,10 @@ public partial class InteractionPanel : Control
         if (pos.Y + size.Y > screen.Y - EdgeMargin) pos.Y = mouse.Y - CursorOffset - size.Y;
         pos.X = Mathf.Clamp(pos.X, EdgeMargin, Mathf.Max(EdgeMargin, screen.X - size.X - EdgeMargin));
         pos.Y = Mathf.Clamp(pos.Y, EdgeMargin, Mathf.Max(EdgeMargin, screen.Y - size.Y - EdgeMargin));
+        // 0.49: above the panel of the selection, never on its buttons.
+        if (KeepClear != null)
+            foreach (var r in KeepClear())
+                if (r.Size.X > 0 && r.Intersects(new Rect2(pos, size))) pos.Y = Mathf.Max(EdgeMargin, r.Position.Y - size.Y - EdgeMargin);
         _hover.GlobalPosition = pos.Round();
     }
 }

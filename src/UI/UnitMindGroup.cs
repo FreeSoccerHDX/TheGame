@@ -6,13 +6,13 @@ using Gnomeworks.Game;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// The row "Selbstständigkeit" of the unit panel. Four buttons hold the selected
+/// The group "Selbstständigkeit" of the unit panel (0.49: title, "Träger" and "Stopp" above, the choices below). Four buttons hold the selected
 /// workers at a level (Befehle = 0, Wiederholen = 1, Dorf koordiniert = 2) or let them use the village's level
 /// ("Wie das Dorf"); UnitControl sends WorkerMindCommand, the authority checks the team and syncs Unit.Mind.
-/// Choices above the team's level are greyed out (they would change nothing). The button "Träger" at the end makes the
+/// Choices above the team's level are greyed out (they would change nothing). The button "Träger" makes the
 /// workers carriers of the village or lets them do other work again (TransportCommand; from level 2).
 /// </summary>
-public partial class UnitMindGroup : HBoxContainer
+public partial class UnitMindGroup : VBoxContainer
 {
     readonly Button[] _buttons = new Button[IntelligenceRules.MindChoices.Length];
     readonly Label _title;
@@ -21,6 +21,10 @@ public partial class UnitMindGroup : HBoxContainer
     public event Action<int> Requested;
 
     readonly Button _porter;
+
+    /// <summary>Height of a button of the panel, and the first row (the panel puts "Stopp" at its end).</summary>
+    public const int RowHeight = 25;
+    public HBoxContainer HeadRow { get; } = UiTheme.HBox(4);
 
     /// <summary>"Träger" was pressed: true = they become carriers.</summary>
     public event Action<bool> PorterRequested;
@@ -38,18 +42,21 @@ public partial class UnitMindGroup : HBoxContainer
 
     public UnitMindGroup()
     {
-        AddThemeConstantOverride("separation", 4);
-        Alignment = AlignmentMode.Center;
+        AddThemeConstantOverride("separation", 5);
         MouseFilter = MouseFilterEnum.Ignore;
-        _title = UiTheme.Label("Selbstständigkeit:", 12, UiTheme.AccentHover, bold: true);
+        HeadRow.MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(HeadRow);
+        _title = UiTheme.Label("Selbstständigkeit", 13, UiTheme.AccentHover, bold: true);
         _title.MouseFilter = MouseFilterEnum.Pass;
-        _title.TooltipText = "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als die "
-                             + "Arbeiter-Intelligenz des Dorfes (Forschung im Dorfzentrum) nicht.";
-        AddChild(_title);
+        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        HeadRow.AddChild(_title);
+        var row = UiTheme.HBox(4);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(row);
         for (int i = 0; i < _buttons.Length; i++)
         {
             var (cap, label, tip) = IntelligenceRules.MindChoices[i];
-            var b = UiTheme.Button(label, 0, 22, 12);
+            var b = CraftingStyle.SmallButton(label, 0, RowHeight, 12);
             b.Name = "Mind_" + (cap < 0 ? "team" : cap.ToString());
             b.FocusMode = FocusModeEnum.None;
             b.ToggleMode = true;
@@ -61,9 +68,9 @@ public partial class UnitMindGroup : HBoxContainer
                 AudioManager.Play(Sfx.UiClick);
             };
             _buttons[i] = b;
-            AddChild(b);
+            row.AddChild(b);
         }
-        _porter = UiTheme.Button("Träger", 0, 22, 12);
+        _porter = CraftingStyle.SmallButton("Träger", 0, RowHeight, 12);
         _porter.Name = "Porter";
         _porter.FocusMode = FocusModeEnum.None;
         _porter.ToggleMode = true;
@@ -73,16 +80,18 @@ public partial class UnitMindGroup : HBoxContainer
             PorterRequested?.Invoke(_porter.ButtonPressed);
             AudioManager.Play(Sfx.UiClick);
         };
-        AddChild(_porter);
+        HeadRow.AddChild(_porter);
     }
 
     /// <summary>
     /// Shows the selection's choice: <paramref name="mind"/> = the shared Unit.Mind (null = mixed), <paramref name="teamLevel"/>
     /// = the village's level (choices at or above it are greyed out except "Wie das Dorf"), <paramref name="porters"/> of
-    /// <paramref name="workers"/> selected ones are carriers.
+    /// <paramref name="workers"/> selected ones are carriers, <paramref name="held"/> do not follow the village's level.
     /// </summary>
-    public void Set(byte? mind, int teamLevel, int porters = 0, int workers = 1)
+    public void Set(byte? mind, int teamLevel, int porters = 0, int workers = 1, int held = 0)
     {
+        _title.TooltipText = "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Intelligenz des Dorfes (Forschung im Dorfzentrum) nicht.\n"
+                             + $"Das Dorf: {IntelligenceRules.LevelText(teamLevel)}." + (mind != null || held == 0 ? "" : held == 1 ? "\n1 Arbeiter der Auswahl wird niedriger gehalten." : $"\n{held} Arbeiter der Auswahl werden niedriger gehalten.");
         _porter.SetPressedNoSignal(workers > 0 && porters == workers);
         _porter.Disabled = !IntelligenceRules.UsesBoard(teamLevel);
         _porter.TooltipText = _porter.Disabled ? TransportRules.TextNeedsVillage

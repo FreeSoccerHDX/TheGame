@@ -6,16 +6,20 @@ using Gnomeworks.Game;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// 0.34 military control: the row "Haltung" of the unit panel when soldiers are selected (instead of the workers'
+/// 0.34 military control: the group "Haltung" of the unit panel when soldiers are selected (instead of the workers'
 /// "Selbstständigkeit"). Four toggle buttons for the stances (Angreifen, Verteidigen, Fliehen, Standhaft – V cycles),
 /// then "Stellung halten" (G, a flag of its own) and "Patrouille" (T, starts placing the patrol points). UnitView sends
 /// the TroopCommands; the authority checks the team.
 /// </summary>
-public partial class UnitStanceGroup : HBoxContainer
+public partial class UnitStanceGroup : VBoxContainer
 {
     readonly Button[] _stances = new Button[MilitaryRules.Stances.Length];
     readonly Button _hold, _patrol;
     string _keys;
+    readonly HBoxContainer _stanceRow = UiTheme.HBox(4);
+
+    /// <summary>0.49: the second row with the commands (the panel puts "Stopp" at its end).</summary>
+    public HBoxContainer CommandRow { get; } = UiTheme.HBox(4);
 
     /// <summary>A stance button was pressed.</summary>
     public event Action<TroopStance> StanceRequested;
@@ -33,17 +37,22 @@ public partial class UnitStanceGroup : HBoxContainer
 
     public UnitStanceGroup()
     {
-        AddThemeConstantOverride("separation", 4);
-        Alignment = AlignmentMode.Center;
+        AddThemeConstantOverride("separation", 5);
+        foreach (var row in new[] { _stanceRow, CommandRow })
+        {
+            row.MouseFilter = MouseFilterEnum.Ignore;
+            AddChild(row);
+        }
         MouseFilter = MouseFilterEnum.Ignore;
-        var title = UiTheme.Label("Haltung:", 12, UiTheme.AccentHover, bold: true);
+        var title = UiTheme.Label("Haltung", 13, UiTheme.AccentHover, bold: true);
         title.MouseFilter = MouseFilterEnum.Pass;
         title.TooltipText = KeyText.Resolve("Wie die ausgewählten Soldaten von selbst handeln,\nwenn sie keinen Befehl ausführen. Taste {key:troop_stance} wechselt reihum.");
-        AddChild(title);
+        title.CustomMinimumSize = new Vector2(62, 0);
+        _stanceRow.AddChild(title);
         for (int i = 0; i < _stances.Length; i++)
         {
             var s = MilitaryRules.Stances[i];
-            var b = Make(MilitaryRules.StanceName(s), "Stance_" + s, MilitaryRules.StanceTip(s));
+            var b = Make(MilitaryRules.StanceName(s), "Stance_" + s, MilitaryRules.StanceTip(s), _stanceRow);
             b.Pressed += () =>
             {
                 StanceRequested?.Invoke(s);
@@ -51,14 +60,13 @@ public partial class UnitStanceGroup : HBoxContainer
             };
             _stances[i] = b;
         }
-        AddChild(new VSeparator { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(8, 0) });
-        _hold = Make(KeyText.Resolve("Stellung halten ({key:troop_hold})"), "Hold", MilitaryRules.HoldTip);
+        _hold = Make(KeyText.Resolve("Stellung halten ({key:troop_hold})"), "Hold", MilitaryRules.HoldTip, CommandRow);
         _hold.Pressed += () =>
         {
             HoldRequested?.Invoke(_hold.ButtonPressed);
             AudioManager.Play(Sfx.UiClick);
         };
-        _patrol = Make(KeyText.Resolve("Patrouille ({key:troop_patrol})"), "Patrol", MilitaryRules.PatrolTip);
+        _patrol = Make(KeyText.Resolve("Patrouille ({key:troop_patrol})"), "Patrol", MilitaryRules.PatrolTip, CommandRow);
         _patrol.ToggleMode = false;
         _patrol.Pressed += () =>
         {
@@ -67,15 +75,15 @@ public partial class UnitStanceGroup : HBoxContainer
         };
     }
 
-    Button Make(string text, string name, string tip)
+    Button Make(string text, string name, string tip, HBoxContainer row)
     {
-        var b = UiTheme.Button(text, 0, 22, 12);
+        var b = CraftingStyle.SmallButton(text, 0, UnitMindGroup.RowHeight, 12);
         b.Name = name;
         b.FocusMode = FocusModeEnum.None;
         b.ToggleMode = true;
         b.TooltipText = tip;
         b.MouseFilter = MouseFilterEnum.Stop;
-        AddChild(b);
+        row.AddChild(b);
         return b;
     }
 

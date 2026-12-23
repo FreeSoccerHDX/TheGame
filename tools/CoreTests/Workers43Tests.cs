@@ -136,7 +136,7 @@ public static class Workers43Tests
         var a = Setup();
         var block = typeof(GameAuthority).GetMethod("BlockTarget", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.True(block != null, "BlockTarget exists");
-        void Block(long unit, long target, double seconds) => block.Invoke(a, new object[] { unit, target, a.JobTime + seconds });
+        void Block(long unit, long target, double seconds) => block.Invoke(a, new object[] { unit, target, a.JobTime + seconds, false });
         Block(7, 100, 10);
         Block(7, 200, 30);
         Assert.True(a.KickCooldownLeft(7, 100) > 9 && a.KickCooldownLeft(7, 200) > 29, "two targets of one worker blocked at once");
@@ -202,7 +202,7 @@ public static class Workers43Tests
         Add(a, Mill, 40, 0);
         var u = a.Units.Get(a.SpawnWorker(Team, -33, 0));
         var block = typeof(GameAuthority).GetMethod("BlockTarget", BindingFlags.Instance | BindingFlags.NonPublic);
-        block.Invoke(a, new object[] { u.Id, house.Id, a.JobTime + 120 });
+        block.Invoke(a, new object[] { u.Id, house.Id, a.JobTime + 120, false });
         a.SetJobPriorities(Team, Prios(transport: JobRules.VeryHigh));
         double tcOnFetch = double.NaN;
         Run(a, 20, () =>

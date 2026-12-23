@@ -42,7 +42,6 @@ public partial class Main
         var spawned = new List<long>();
         double hx0 = p.WorldX, hz0 = p.WorldZ, h0 = clock.TotalHours;
         bool frozen0 = clock.Frozen, prefer0 = s.BoxPrefersSoldiers;
-        int hints0 = s.UnitHintsSeen;
         var mode0 = _authority.EnemyMode;
         var jobs0 = _session.Village.JobsOf(team) is { } j0 ? new Dictionary<string, int>(j0) : null;
         var sounds = new List<string>();
@@ -75,26 +74,25 @@ public partial class Main
             for (int i = 0; i < 3; i++) spawned.Add(_authority.SpawnWorker(team, gx - 3 + i * 1.5, gz + 1));
             var workers = spawned.ToList();
             var first = _session.Units.Get(workers[0]);
-            s.UnitHintsSeen = 0;
             await Frames(3);
             units.Select(new[] { first.Id });
             await Wait(0.4);
-            bool line0 = units.Panel.HintLineShown;
             string text = units.Panel.PanelText;
-            await Shot(dir, "units49_panel_first");
-            for (int i = 0; i < UnitPanel.HintSelections; i++)
-            {
-                units.Select(Array.Empty<long>());
-                await Frames(2);
-                units.Select(new[] { first.Id });
-                await Frames(2);
-            }
-            await Wait(0.3);
             var panel = units.Panel.SelectionPanel.GetGlobalRect();
-            bool line1 = units.Panel.HintLineShown;
-            bool panelOk = line0 && !line1 && units.Panel.Hint == UnitPanel.HintText && text.StartsWith(GnomeNames.Full(first)) && panel.Size.Y <= 140 && panel.Position.X >= BottomSlide.BarsRight - 2;
             await Shot(dir, "units49_panel");
-            GD.Print(Inv($"[auto] units49: panel '{text}', {panel.Size.X:0}x{panel.Size.Y:0} at x {panel.Position.X:0}, hint line {line0} -> {line1} ok={panelOk}"));
+            // The "?" keeps the controls open until the next Esc.
+            var help = units.Panel.Help;
+            Click(help.ButtonRect.GetCenter());
+            await Frames(3);
+            bool open = help.IsOpen && help.Text == units.Panel.Hint.Replace(" · ", "\n") && help.TextRect.End.Y <= panel.Position.Y + 30;
+            await Shot(dir, "units49_help");
+            PressKey(Key.Escape);
+            await Frames(3);
+            bool closed = !help.IsOpen && units.Selected.Count == 1;
+            float most = units.Panel.TwoRows ? 140 : 92;
+            bool beside = !panel.Intersects(_hud.Vitals.Panel.GetGlobalRect());
+            bool panelOk = open && closed && beside && units.Panel.Hint == UnitPanel.HintText && text.StartsWith(GnomeNames.Full(first)) && panel.Size.Y <= most;
+            GD.Print(Inv($"[auto] units49: panel '{text}', {panel.Size.X:0}x{panel.Size.Y:0} (two rows {units.Panel.TwoRows}) at x {panel.Position.X:0}, beside the bars {beside}, help opens {open}, Esc closes only it {closed} ok={panelOk}"));
 
             // 2) Shift + right click: one spot after the other.
             var pair = workers.Take(2).ToList();
@@ -171,6 +169,41 @@ public partial class Main
             s.BoxPrefersSoldiers = true;
             GD.Print($"[auto] units49: box takes {plain}, with Ctrl {all}, option off {off} (soldiers, workers) ok={plain == (3, 0) && all == (3, 3) && off == (3, 3)}");
 
+            // 4b) The panel of every kind of selection, also at 125 %: no wider than its content, clear of the hero's bars.
+            first.Hunger = WorkerFoodRules.MaxHunger * 0.8f;
+            (first.Carry, first.CarryCount) = ("item.wood", 7);
+            var kinds = new (string Name, IEnumerable<long> Ids)[]
+            {
+                ("worker", new[] { first.Id }), ("workers", workers), ("soldiers", soldiers), ("mixed", workers.Concat(soldiers)),
+            };
+            int scale0 = s.UiScale;
+            var bad = new List<string>();
+            var sizes = new List<string>();
+            foreach (int scale in new[] { scale0, 3 })
+            {
+                s.UiScale = scale;
+                s.Apply();
+                await Wait(0.3);
+                foreach (var (kind, chosen) in kinds)
+                {
+                    units.Select(chosen);
+                    await Wait(0.7);
+                    var r = units.Panel.SelectionPanel.GetGlobalRect();
+                    string tag = $"{kind}{(scale == 3 && scale0 != 3 ? "_125" : "")}";
+                    sizes.Add(Inv($"{tag} {r.Size.X:0}x{r.Size.Y:0}"));
+                    if (r.Intersects(_hud.Vitals.Panel.GetGlobalRect())) bad.Add($"{tag} covers the bars");
+                    if (r.End.X > units.Panel.GetViewportRect().Size.X || r.Position.X < 0) bad.Add($"{tag} off screen");
+                    if (r.Size.X > units.Panel.SelectionPanel.GetCombinedMinimumSize().X + 2) bad.Add($"{tag} wider than its content");
+                    if (r.Size.Y > (units.Panel.TwoRows ? 140 : 100)) bad.Add($"{tag} too high");
+                    await Shot(dir, "units49_" + tag);
+                }
+            }
+            s.UiScale = scale0;
+            s.Apply();
+            (first.Carry, first.CarryCount, first.Hunger) = (null, 0, 0);
+            await Wait(0.3);
+            GD.Print($"[auto] units49: panels {string.Join(", ", sizes)}, problems '{string.Join("; ", bad)}' ok={bad.Count == 0}");
+
             // 5) Groups.
             units.Select(soldiers);
             await Frames(2);
@@ -234,7 +267,6 @@ public partial class Main
             units.Select(Array.Empty<long>());
             foreach (long id in spawned) _authority.RemoveUnit(id);
             s.BoxPrefersSoldiers = prefer0;
-            s.UnitHintsSeen = hints0;
             clock.TotalHours = h0;
             clock.Frozen = frozen0;
             _authority.EnemyMode = mode0;

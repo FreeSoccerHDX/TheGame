@@ -26,7 +26,7 @@ public sealed class BottomSlide
     /// <summary>The panel stands at its place (no slide running; tests).</summary>
     public bool Settled => _t >= 1f;
     /// <summary>Width the panel may use (0 = not known yet).</summary>
-    public float Room => _room.Y - _room.X;
+    public float Room => _room.Y - (_menu.Size.Y > 0 ? _room.X : Mathf.Max(_room.X, BarsRight)); // 0.49: right of the hero's bars at rest
 
     /// <summary>Height the shown panel takes above the menu, with the gap (0 = hidden).</summary>
     public float Taken { get; private set; }

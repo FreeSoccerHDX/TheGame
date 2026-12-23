@@ -15,6 +15,8 @@ public partial class Main
         if (units == null) return;
         units.Notice += (text, warning) => _hud.Feed.Message(text, warning);
         units.KeepGroupsIn(GroupsPath49());
+        _hud.Interaction.KeepClear = () => _world?.Units is { } u && IsInstanceValid(u)
+            ? new[] { u.Panel?.SelectionPanel is { } s && s.IsVisibleInTree() ? s.GetGlobalRect() : default, u.ShipPanel?.PanelRect ?? default } : System.Array.Empty<Rect2>();
         UnitLinks.Clicked -= ShowUnit49;
         UnitLinks.Clicked += ShowUnit49;
     }
