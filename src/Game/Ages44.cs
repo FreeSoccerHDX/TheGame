@@ -28,6 +28,8 @@ public sealed partial class AgeDef
     /// <summary>0.46: most points and attackers of one raid in this age (null = as the age before; none = "raids" of enemies.json).</summary>
     public double? RaidMaxPoints { get; set; }
     public int? RaidMaxUnits { get; set; }
+    /// <summary>0.49: most directions a big raid comes from (null = as the age before; none = 1).</summary>
+    public int? RaidSides { get; set; }
     /// <summary>0.44: seconds per item a worker needs at the town centre (null = as the age before).</summary>
     public double? StoreSeconds { get; set; }
     /// <summary>0.44: materials of a building upgrade to level 2 of building types of this age (null = as the age before).</summary>
@@ -66,6 +68,8 @@ public static partial class AgeRules
     /// <summary>0.46: most points and attackers of one raid in this age.</summary>
     public static double RaidMaxPoints(int age, RaidRules r) => Find(age, a => a.RaidMaxPoints != null)?.RaidMaxPoints ?? r.MaxPoints;
     public static int RaidMaxUnits(int age, RaidRules r) => Find(age, a => a.RaidMaxUnits != null)?.RaidMaxUnits ?? r.MaxUnits;
+    /// <summary>0.49: most directions a big raid on a colony in this age comes from.</summary>
+    public static int RaidSides(int age) => Math.Max(1, Find(age, a => a.RaidSides != null)?.RaidSides ?? 1);
 
     /// <summary>Seconds per item a worker needs at the town centre in this age.</summary>
     public static double StoreSeconds(int age) => Find(age, a => a.StoreSeconds != null)?.StoreSeconds ?? DefaultStoreSeconds;

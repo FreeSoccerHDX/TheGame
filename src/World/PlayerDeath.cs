@@ -28,6 +28,7 @@ public partial class PlayerCharacter
     /// <summary>Darkness of the death screen 0..1 (tests).</summary>
     public float DeathDim { get; private set; }
     /// <summary>"Du wurdest besiegt" visible (tests).</summary>
+    public string DeathHint => _deathHint?.Text ?? "";
     public bool DeathTextShown => _deathText != null && _deathText.Visible && _deathText.Modulate.A > 0.5f;
 
     void OnHeroDown(HeroDownEvent d)
@@ -44,11 +45,15 @@ public partial class PlayerCharacter
         StopUsing();
         EndBuildWork();
         if (HasTarget) ClearTarget();
+        EndRoll49(); // 0.49
         AudioManager.Play(Sfx.PlayerDeath);
         GD.Print($"[death] own hero down at ({d.X:0.0}, {d.Z:0.0}) sound {Sfx.PlayerDeath}");
         EnsureDeathScreen();
         _deathText.Text = "Du wurdest besiegt";
-        _deathHint.Text = "Deine Sachen liegen am Kampfort · gleich stehst du am Dorfzentrum wieder auf";
+        // 0.49: who it was, and lost goods only when he lost some.
+        _deathHint.Text = (string.IsNullOrEmpty(d.By) ? "" : $"Besiegt von: {d.By}\n")
+                          + (d.Lost ? "Deine Sachen liegen am Kampfort und sind auf der Karte markiert." : "Du hast nichts verloren.")
+                          + "\nGleich stehst du am Dorfzentrum wieder auf.";
     }
 
     /// <summary>Stood up at the town centre (OnRespawn): pose back, black, fade in.</summary>
@@ -139,6 +144,7 @@ public partial class PlayerCharacter
         _deathText.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f));
         _deathText.AddThemeConstantOverride("outline_size", (int)(8 * scale));
         _deathText.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _deathText.AnchorBottom = 0.6f; // 0.49: above the fallen hero, not across him
         _deathText.OffsetTop = -40 * scale;
         _deathLayer.AddChild(_deathText);
         _deathHint = new Label
@@ -151,7 +157,10 @@ public partial class PlayerCharacter
         _deathHint.AddThemeFontSizeOverride("font_size", (int)(18 * scale));
         _deathHint.AddThemeColorOverride("font_color", new Color(0.9f, 0.86f, 0.8f));
         _deathHint.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _deathHint.OffsetTop = 60 * scale;
+        _deathHint.AnchorBottom = 0.6f;
+        _deathHint.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f));
+        _deathHint.AddThemeConstantOverride("outline_size", (int)(5 * scale));
+        _deathHint.OffsetTop = 100 * scale;
         _deathLayer.AddChild(_deathHint);
         SetDim(0f, 0f);
     }

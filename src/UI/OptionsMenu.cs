@@ -286,6 +286,7 @@ public partial class OptionsMenu : Control
         AddToggle(box, "canopy", "Baumkronen um die Figur ausblenden", "Kronen über der Spielfigur werden durchsichtig, wenn die Kamera nah ist.", (s, on) => s.CanopyFade = on);
         AddToggle(box, "fps", "FPS anzeigen", Game.KeyText.Resolve("Kleine Bildraten-Anzeige oben rechts. Alle Werte zeigt das Debug-Fenster ({key:toggle_debug})."), (s, on) => s.ShowFps = on);
         AddToggle(box, "weather", "Wettereffekte", "Wolken, Nebel, Regen und Regengeräusch. Aus = immer klarer Himmel (nur Optik).", (s, on) => s.WeatherEffects = on);
+        AddToggle(box, "reducedeffects", "Weniger Effekte", "Treffer färben den Bildschirmrand nur schwach, der Held zuckt nicht zusammen.", (s, on) => s.ReducedEffects = on); // 0.49
         return page;
     }
 
@@ -324,6 +325,7 @@ public partial class OptionsMenu : Control
         box.AddChild(Caption("Steuerung"));
         AddToggle(box, "waypoints", "Laufweg-Punkte anzeigen", "Beim Laufen per Klick zeigen kleine Punkte den gefundenen Weg um Bäume, Felsen und Gebäude.", (s, on) => s.ShowWaypoints = on);
         AddToggle(box, "heroautobuild", "Held baut von selbst", "Steht dein Held ein paar Sekunden ohne Aufgabe da, baut er an Baustellen\nin seiner Nähe (bis 8 m) von selbst weiter.\nJede eigene Eingabe (Laufen, Klick) bricht das ab.", (s, on) => s.HeroAutoBuild = on); // 0.36
+        AddToggle(box, "herofightsback", "Held wehrt sich von selbst", "Wird dein Held getroffen, während er ohne Aufgabe dasteht, greift er den Gegner an.\nNach einem Sieg nimmt er den nächsten Gegner in der Nähe.\nJede eigene Eingabe (Laufen, Klick) geht vor.", (s, on) => s.HeroFightsBack = on); // 0.49
         AddOnboard44(box); // 0.44 task list, tips, key bar (OptionsMenu.Onboard44.cs)
 
         box.AddChild(UiTheme.Spacer(4));
@@ -782,6 +784,8 @@ public partial class OptionsMenu : Control
         _toggles["weather"].SetPressedNoSignal(s.WeatherEffects);
         _toggles["waypoints"].SetPressedNoSignal(s.ShowWaypoints);
         _toggles["heroautobuild"].SetPressedNoSignal(s.HeroAutoBuild); // 0.36
+        _toggles["herofightsback"].SetPressedNoSignal(s.HeroFightsBack); // 0.49
+        _toggles["reducedeffects"].SetPressedNoSignal(s.ReducedEffects);
         SyncOnboard44(s); // 0.44 (OptionsMenu.Onboard44.cs)
         _toggles["minimap"].SetPressedNoSignal(s.ShowMinimap); // 0.33
         _toggles["minimapnorth"].SetPressedNoSignal(s.MinimapNorthUp);

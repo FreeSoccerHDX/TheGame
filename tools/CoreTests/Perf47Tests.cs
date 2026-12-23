@@ -227,7 +227,7 @@ public static class Perf47Tests
     {
         (4711, 300, 120, 12, 0, 300, 0x5DA30B0F2918BA82UL),
         (99, 500, 200, 24, 0, 600, 0x4FD0B714918EAC1FUL),
-        (7, 200, 80, 48, 60, 900, 0xD428406714CB7C7BUL), // a battle at the edge of the town
+        (7, 200, 80, 48, 60, 900, 0xEF81797B12105567UL), // a battle at the edge of the town; 0.49: enemies turn on a closer attacker (TargetRules49; without it still 0xD428406714CB7C7B)
     };
 
     static void KnownFingerprint()

@@ -126,10 +126,10 @@ public partial class Main
             SetTourTime(10.0);
 
             // 5) Music states: calm -> danger (wolf next to the hero) -> cave -> calm.
-            _authority.EnemyMode = EnemyMode.Peaceful; // the wolf flees instead of biting
+            _authority.EnemyMode = EnemyMode.Peaceful; // the bandit does not fight; 0.49: a roaming wolf alone is no danger
             _authority.ClearEnemies(p.WorldX, p.WorldZ, 80);
             bool calm0 = await WaitFor(() => a.Mood == MusicMood.Calm, AudioRules.DangerHold + 3);
-            _authority.Handle(me, new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX + 6, p.WorldZ + 3, 1));
+            _authority.Handle(me, new DebugSpawnEnemyCommand(CombatRules.Bandit, p.WorldX + 6, p.WorldZ + 3, 1));
             bool danger = await WaitFor(() => a.Mood == MusicMood.Danger, 5);
             await Wait(1.6);
             bool fadeDanger = a.MoodPlayer(MusicMood.Danger)?.Playing == true && a.MoodWeight(MusicMood.Danger) > a.MoodWeight(MusicMood.Calm);

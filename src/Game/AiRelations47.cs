@@ -45,6 +45,8 @@ public sealed class AiDiplomacy47
     public List<long> Squad { get; set; } = new();
     public int SquadTarget { get; set; }
     public string SquadKind { get; set; } = "";
+    /// <summary>0.49: soldiers of the squad when it left (raid banner).</summary>
+    public int SquadSize { get; set; }
     public double SquadBack { get; set; }
     /// <summary>World time from which the village proposes an alliance / sends help again.</summary>
     public double NextProposal { get; set; }
@@ -58,7 +60,7 @@ public sealed class AiDiplomacy47
     public AiDiplomacy47 Clone() => new()
     {
         Offers = (Offers ?? new List<AiOffer47>()).Select(o => o.Clone()).ToList(), NextAttack = NextAttack, AttackTarget = AttackTarget, AttackAt = AttackAt,
-        AttackSize = AttackSize, Squad = (Squad ?? new List<long>()).ToList(), SquadTarget = SquadTarget, SquadKind = SquadKind, SquadBack = SquadBack,
+        AttackSize = AttackSize, Squad = (Squad ?? new List<long>()).ToList(), SquadTarget = SquadTarget, SquadKind = SquadKind, SquadSize = SquadSize, SquadBack = SquadBack,
         NextProposal = NextProposal, NextHelp = NextHelp, Attacks = Attacks, Helps = Helps, Trades = Trades, Gifts = Gifts,
     };
 }
@@ -224,6 +226,11 @@ public static class AiRelationRules
     public const string TextAiStockGone = "Das Dorf hat das nicht mehr";
     public static string TextAttackWarning(string village, int n, double seconds) =>
         $"„{village}“ sammelt {n} Krieger – Angriff in etwa {Math.Max(1, (int)Math.Round(seconds / 60))} Min.";
+    /// <summary>0.49: size line of the raid banner and the end of an attack.</summary>
+    public static string TextParty(int n) => n == 1 ? "ein einzelner Krieger" : $"{n} Krieger";
+    public static string TextAttackOff(string village) => $"Der Angriff von „{village}“ fällt aus";
+    public static string TextAttackBeaten(string village) => $"Der Angriff von „{village}“ ist abgewehrt";
+    public static string TextAttackHome(string village) => $"Die Krieger von „{village}“ ziehen ab";
     public static string TextAttack(string village, int n) => $"„{village}“ greift mit {n} Kriegern an!";
     public static string TextHelp(string village, int n) => $"„{village}“ schickt {n} Krieger zur Hilfe";
     public static string TextDeclined(string village, int r, int need) => $"„{village}“ lehnt ab – Beziehung {r}, nötig {need}";

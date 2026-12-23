@@ -77,7 +77,7 @@ public partial class Main
         if (_world.Player != null) (_world.Player.RuinPick, _world.Player.RuinUse) = (_ruinView.Pick, ruinWindow.Open);
         FactionHud.Ensure(_hud).Bind(_world, _session);
         _factionActions = _session.Actions;
-        RaidHud.Ensure(_hud, _factionActions).Running = () => _state != State.Paused;
+        BindCombat49(); // 0.49 raid banner, marker of lost goods, fight music (MainCombat49.cs)
         ThreatWatch44.Ensure(_hud, _factionActions); // 0.44: the threat line of the town centre window
         OreMapWatch45.Ensure(_hud, _factionActions); // 0.45: explored rare ore deposits for the map layer "Erze"
         if (_factionActions != null) _factionActions.EventReceived += OnFactionEvent;
@@ -105,7 +105,7 @@ public partial class Main
     {
         if (RaidHud.Find(_hud) is { Showing: true } raid)
         {
-            var q = c.ToScreen(raid.From.X, raid.From.Z); // where the announced raid comes from
+            var q = c.ToScreen(raid.From.X, raid.From.Z); // where the raid comes from; 0.49: then where the attackers are
             if (c.OnCanvas(q, 20f)) c.Canvas.DrawArc(q, c.Compact ? 9f : 14f, 0, Mathf.Tau, 24, new Color(1f, 0.25f, 0.15f), 3f);
         }
         var camps = c.Session?.Factions?.Camps;

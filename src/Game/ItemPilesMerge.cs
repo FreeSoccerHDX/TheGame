@@ -146,6 +146,7 @@ public sealed partial class PileStore
             foreach (var e in gone.Items)
                 if (e != null && e.Count > 0) AddTo(keep, e.Item, e.Count, e.Wear);
             if (keep.SproutAt == 0) keep.SproutAt = gone.SproutAt;
+            keep.AddOwner(gone.Owner); // 0.49
             _piles.Remove(gone);
             Unindex(gone);
             _snapshot = null;

@@ -4,6 +4,8 @@
 // kinds: one entry per enemy kind
 //   id            stable id ("wolf", "bandit"), never rename (saves refer to it)
 //   name/plural   German names ("Wölfe greifen an!")
+//   one           0.49: one of them at the start of a sentence ("Eine Fledermaus greift an!")
+//   deathSound / hitSound  0.49: sounds (assets/audio) when it dies and when it is hit; missing = bandit_death, combat_hit
 //   health        hit points (workers have 40, the hero 100)
 //   damage        damage of one bite / blow; attackSeconds between two
 //   windup        0.32: seconds from the start of an attack to its hit (the damage lands then, the animation hits
@@ -32,6 +34,8 @@
       "id": "wolf",
       "name": "Wolf",
       "plural": "Wölfe",
+      "one": "Ein Wolf",
+      "deathSound": "wolf_death",
       "health": 32,
       "damage": 4,
       "attackSeconds": 1.3,
@@ -54,6 +58,8 @@
       "id": "bandit",
       "name": "Bandit",
       "plural": "Banditen",
+      "one": "Ein Bandit",
+      "deathSound": "bandit_death",
       "health": 50,
       "damage": 6,
       "attackSeconds": 1.6,
@@ -80,6 +86,9 @@
       "id": "bandit_warrior",
       "name": "Banditenkrieger",
       "plural": "Banditenkrieger",
+      "one": "Ein Banditenkrieger",
+      "deathSound": "bandit_death",
+      "hitSound": "hit_metal",
       "health": 75,
       "damage": 8,
       "attackSeconds": 1.5,
@@ -100,6 +109,8 @@
       "id": "bandit_archer",
       "name": "Banditenschütze",
       "plural": "Banditenschützen",
+      "one": "Ein Banditenschütze",
+      "deathSound": "bandit_death",
       "health": 40,
       "damage": 6,
       "attackSeconds": 2.2,
@@ -120,6 +131,8 @@
       "id": "bandit_crossbow", // 0.45: a few come with the raids from the age "raidCrossbows" of ages.json on
       "name": "Banditen-Armbrustschütze",
       "plural": "Banditen-Armbrustschützen",
+      "one": "Ein Banditen-Armbrustschütze",
+      "deathSound": "bandit_death",
       "health": 50,
       "damage": 11,
       "attackSeconds": 3.6,
@@ -141,6 +154,9 @@
       "id": "bandit_ironclad", // 0.46: comes with the raids from the age "raidIronclads" of ages.json on
       "name": "Panzerbandit",
       "plural": "Panzerbanditen",
+      "one": "Ein Panzerbandit",
+      "deathSound": "ironclad_death",
+      "hitSound": "hit_metal",
       "health": 130,
       "armour": 5,
       "damage": 15,
@@ -160,6 +176,9 @@
       "id": "bandit_drone", // 0.46: age "raidDrones"; flies over walls, blades do not reach it
       "name": "Räuberdrohne",
       "plural": "Räuberdrohnen",
+      "one": "Eine Räuberdrohne",
+      "deathSound": "drone_death",
+      "hitSound": "hit_metal",
       "flying": true,
       "health": 60,
       "damage": 8,
@@ -181,6 +200,9 @@
       "id": "guard_spear",
       "name": "Stadtwächter",
       "plural": "Stadtwächter",
+      "one": "Ein Stadtwächter",
+      "deathSound": "bandit_death",
+      "hitSound": "hit_metal",
       "health": 70,
       "damage": 8,
       "attackSeconds": 1.5,
@@ -199,6 +221,8 @@
       "id": "guard_bow",
       "name": "Stadtschütze",
       "plural": "Stadtschützen",
+      "one": "Ein Stadtschütze",
+      "deathSound": "bandit_death",
       "health": 40,
       "damage": 6,
       "attackSeconds": 2.2,
@@ -219,6 +243,8 @@
       "id": "bandit_scout",
       "name": "Banditenspäher",
       "plural": "Banditenspäher",
+      "one": "Ein Banditenspäher",
+      "deathSound": "bandit_death",
       "health": 30,
       "damage": 3,
       "attackSeconds": 1.8,
@@ -235,6 +261,9 @@
       "id": "bandit_ram",
       "name": "Rammbock",
       "plural": "Rammböcke",
+      "one": "Ein Rammbock",
+      "deathSound": "ram_death",
+      "hitSound": "hit_wood",
       "health": 260,
       "damage": 0,
       "buildingDamage": 50,
@@ -255,6 +284,8 @@
       "id": "bat",
       "name": "Fledermaus",
       "plural": "Fledermäuse",
+      "one": "Eine Fledermaus",
+      "deathSound": "bat_death",
       "health": 14,
       "damage": 3,
       "attackSeconds": 1.0,
@@ -273,6 +304,8 @@
       "id": "spider",
       "name": "Höhlenspinne",
       "plural": "Höhlenspinnen",
+      "one": "Eine Höhlenspinne",
+      "deathSound": "spider_death",
       "health": 26,
       "damage": 5,
       "attackSeconds": 1.3,
@@ -293,6 +326,9 @@
       "id": "skeleton",
       "name": "Skelett",
       "plural": "Skelette",
+      "one": "Ein Skelett",
+      "deathSound": "skeleton_death",
+      "hitSound": "hit_bone",
       "health": 44,
       "damage": 7,
       "attackSeconds": 1.6,
@@ -314,6 +350,9 @@
       "id": "cave_troll",
       "name": "Höhlentroll",
       "plural": "Höhlentrolle",
+      "one": "Ein Höhlentroll",
+      "deathSound": "troll_death",
+      "hitSound": "hit_stone",
       "health": 420,
       "damage": 11,
       "attackSeconds": 2.0,
@@ -368,6 +407,10 @@
     "raidStep": 0.2,
     "maxPoints": 30,
     "maxUnits": 18,
+    "largeWorkers": 150,     // 0.49: a colony above so many residents meets bigger raids: the caps (also raidMaxPoints of ages.json)
+    "largeSpan": 450,        //   grow over the next largeSpan residents
+    "largeShare": 0.5,       //   by up to this share
+    "sideUnits": 6,          // 0.49: a raid splits up (ages.json "raidSides") into parts of at least so many attackers
     "smallWorkers": 20,      // fewer workers and no soldiers: at most smallUnits plain bandits
     "smallUnits": 3,
     "trainedPoints": 4,      // warriors and archers only from this budget on

@@ -61,11 +61,12 @@ public partial class Main
         switch (e)
         {
             case RaidWarningEvent r when r.Seconds > 0:
-                AddWarning(WarningRules.KindRaid, WarningRules.TextRaid(r.Wind, r.Size), r.X, r.Z, merge: 600);
+                AddWarning(WarningRules.KindRaid, new RaidBanner(r.Seconds, 0, 0, false, r.Wind, r.Size, r.Village).Announcement(), r.X, r.Z, merge: 600);
                 break;
             case BuildingHitEvent h when _session.Buildings.Get(h.Building) is { } b && b.Team == team:
             {
                 string name = BuildingDatabase.Get(b.Def)?.Name ?? "Gebäude";
+                WarnTone49(); // 0.49
                 if (h.Destroyed) AddWarning(WarningRules.KindDestroyed, WarningRules.TextDestroyed(name), h.X, h.Z);
                 else if (!_warnHits.TryGetValue(b.Id, out double last) || TestClock - last > WarningLog.MergeSeconds)
                 {
@@ -75,6 +76,7 @@ public partial class Main
                 break;
             }
             case CombatHitEvent c when c.Killed && c.Target != 0 && _session.Units.Get(c.Target) is { } u && u.Team == team:
+                WarnTone49();
                 AddWarning(WarningRules.KindFallen, WarningRules.TextFallen(MilitaryRules.IsSoldier(u) ? "Soldat" : "Arbeiter"), c.X, c.Z);
                 break;
         }

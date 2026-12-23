@@ -135,6 +135,7 @@ public partial class PlayerCharacter : Node3D
         StopDrinking();
         StopUsing();
         ResetAir();
+        EndRoll49(); // 0.49
         (x, z) = ClampWorld(x, z);
         (x, z) = _obstacles.Resolve(x, z, Radius);
         WorldX = x;
@@ -272,7 +273,9 @@ public partial class PlayerCharacter : Node3D
         UpdateLeaving(dt); // 0.40 (PlayerStepAside.cs)
         _leapInput = moveInput; // 0.40: a jump goes over the edge of a wall only with the movement keys (PlayerLevels.cs)
         if (wish != Vector2.Zero) _look = null;
-        if (UpdateGathering(dt, delta, moveInput)) wish = Vector2.Zero;
+        UpdateDefend(dt, moveInput); // 0.49 (PlayerDefend49.cs)
+        if (Rolling) wish = Vector2.Zero; // 0.49: the roll moves him (PlayerDodge49.cs)
+        else if (UpdateGathering(dt, delta, moveInput)) wish = Vector2.Zero;
 
         using (Gnomeworks.Game.Profiler.Scope("hero.move"))
         {
@@ -288,6 +291,7 @@ public partial class PlayerCharacter : Node3D
             if (!Swimming && depth > 0f) max *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp(depth / SwimEnterDepth, 0f, 1f));
             var desired = wish * max;
             _velocity = _velocity.Lerp(desired, 1f - Mathf.Exp(-dt * (desired == Vector2.Zero ? 14f : 9f)));
+            if (RollVelocity(dt) is { } roll) _velocity = roll; // 0.49
 
             double ox = WorldX, oz = WorldZ;
             UpdateFeetAbove();
@@ -317,6 +321,7 @@ public partial class PlayerCharacter : Node3D
             var forward = new Vector2(-Mathf.Sin(Facing), -Mathf.Cos(Facing));
             bool backward = _velocity.Dot(forward) < -0.3f * _velocity.Length();
             _model.Animate(dt, GroundSpeed, Swimming, backward, _working ? _phase : -1f, Airborne);
+            PoseBody49(dt); // 0.49: dodge roll, flinch
         }
         using (Gnomeworks.Game.Profiler.Scope("hero.marker"))
         {
@@ -537,6 +542,11 @@ public partial class PlayerCharacter : Node3D
         else if (e.IsActionPressed("jump") && _view.Rig?.FreeMode != true)
         {
             Jump();
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e.IsActionPressed(Gnomeworks.Game.DodgeRules.Action) && _view.Rig?.FreeMode != true) // 0.49 dodge roll
+        {
+            RequestDodge();
             GetViewport().SetInputAsHandled();
         }
         else if (InCave && e.IsActionPressed("select")) // outside, "select" belongs to the selection (UnitControl.cs)

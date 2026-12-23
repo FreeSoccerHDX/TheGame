@@ -37,13 +37,13 @@
       "conditions": { "minDay": 2, "minPopulation": 3 },
       "choices": [
         {
-          "text": "Zäune verstärken",
+          "text": "Zäune verstärken (erwartet: {pack0})",
           "cost": [{ "item": "item.wood", "amount": 20 }],
           "result": "Die Arbeiter verstärken die Zäune – nur ein Teil des Rudels wird durchkommen.",
           "next": [{ "event": "event.wolf_attack_small", "delaySeconds": 90 }],
         },
         {
-          "text": "Abwarten",
+          "text": "Abwarten (erwartet: {pack1})",
           "result": "Das Dorf wartet ab. Nachts hört man das Heulen näher kommen …",
           "next": [{ "event": "event.wolf_attack", "delaySeconds": 90 }],
         },
@@ -59,7 +59,7 @@
     {
       "id": "event.wolf_attack_small",
       "title": "Wolfsangriff!",
-      "text": "Die Zäune halten das Rudel zum Teil auf – {count} Wölfe kommen {where} trotzdem durch.",
+      "text": "Die Zäune halten das Rudel zum Teil auf. Trotzdem durchgekommen: {enemies} {where}.",
       "effects": [{ "type": "spawn", "enemy": "wolf", "count": 2, "distance": 50 }],
       "next": [{ "event": "event.wolf_reward", "delaySeconds": 5, "expireSeconds": 1500 }],
     },

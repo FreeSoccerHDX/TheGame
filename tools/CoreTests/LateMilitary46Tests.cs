@@ -439,7 +439,7 @@ public static class LateMilitary46Tests
             double cost = ThreatRules.CostOf(plan), plain = ThreatRules.CostOf(bare);
             if (print) Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"     age {age + 1}: {with.Workers} workers: {cost:0.#} points, {plan.Total} raiders ({string.Join(" ", plan.Kinds().GroupBy(k => k).Select(g => $"{g.Count()}×{g.Key}"))}); undefended {plain:0.#} points, {bare.Total}"));
             Assert.True(cost > before, $"age {age + 1}: stronger than the age before ({cost:0.#} > {before:0.#})");
-            Assert.True(cost <= AgeRules.RaidMaxPoints(age, EnemyDatabase.Raids) + 1 && plan.Total <= AgeRules.RaidMaxUnits(age, EnemyDatabase.Raids), "within its limits");
+            Assert.True(cost <= ThreatRules.MaxPoints(with, EnemyMode.Normal) + 1 && plan.Total <= ThreatRules.MaxUnits(with, EnemyMode.Normal), "within its limits");
             Assert.True(plain >= cost * 0.6, $"age {age + 1}: 20 soldiers, 5 towers and walls attract only little more ({plain:0.#} of {cost:0.#})");
             Assert.True(plan.Ironclads + plan.Drones <= plan.Total / 2, "still mostly ordinary bandits");
             before = cost;

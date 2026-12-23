@@ -30,6 +30,11 @@ public sealed class EnemyKindDef
     public string Name { get; set; } = "";
     /// <summary>Name of several ("Wölfe") for notices.</summary>
     public string Plural { get; set; } = "";
+    /// <summary>0.49: one of them at the start of a sentence ("Eine Fledermaus"); empty = "Ein " + name.</summary>
+    public string One { get; set; } = "";
+    /// <summary>0.49: sounds when it dies and when it is hit (Sfx names; empty = the usual ones).</summary>
+    public string DeathSound { get; set; } = "";
+    public string HitSound { get; set; } = "";
     public float Health { get; set; } = 30f;
     public float Damage { get; set; } = 4f;
     public float AttackSeconds { get; set; } = 1.4f;
@@ -192,6 +197,7 @@ public static class EnemyDatabase
             k.Health = Math.Max(1f, k.Health);
             k.AttackSeconds = Math.Max(0.3f, k.AttackSeconds);
             k.Loot ??= new List<EnemyLoot>();
+            (k.Plural, k.One, k.DeathSound, k.HitSound) = (k.Plural ?? "", k.One ?? "", k.DeathSound ?? "", k.HitSound ?? "");
             kinds.RemoveAll(o => o.Id == k.Id);
             kinds.Add(k);
         }
@@ -213,7 +219,7 @@ public static class EnemyDatabase
         {
             new()
             {
-                Id = CombatRules.Wolf, Name = "Wolf", Plural = "Wölfe", Health = 32, Damage = 4, AttackSeconds = 1.3f, Reach = 0.8f, Radius = 0.35f,
+                Id = CombatRules.Wolf, Name = "Wolf", Plural = "Wölfe", One = "Ein Wolf", DeathSound = "wolf_death", Health = 32, Damage = 4, AttackSeconds = 1.3f, Reach = 0.8f, Radius = 0.35f,
                 Speed = 1.25f, AggroDay = 9, AggroNight = 16, Leash = 35, WanderRadius = 14,
                 Loot = new List<EnemyLoot> { new() { Item = "item.venison", Min = 1, Max = 2 }, new() { Item = "item.hide", Min = 1, Max = 1 } },
             },
@@ -350,7 +356,9 @@ public static class CombatRules
         return Math.Clamp(w, Math.Min(MinWindup, cycle * 0.8f), cycle * 0.8f);
     }
 
+    /// <summary>0.49: only when goods were really left behind; else <see cref="TextDefeatedKept"/>.</summary>
     public const string TextDefeated = "Du wurdest besiegt – deine Sachen liegen am Kampfort";
+    public const string TextDefeatedKept = "Du wurdest besiegt";
     public const string TextWorkerKilled = "Ein Arbeiter wurde getötet";
     public const string TextAlarmOn = "Alarm! Alle Arbeiter zum Dorfzentrum";
     public const string TextAlarmOff = "Entwarnung – die Arbeiter gehen wieder an die Arbeit";

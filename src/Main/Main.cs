@@ -1161,6 +1161,12 @@ public partial class Main : Node
             GetViewport().SetInputAsHandled();
             return;
         }
+        if (_state == State.Playing && e.IsActionPressed(DodgeRules.AlarmAction) && _session != null && !_overlay.IsOpen) // 0.49
+        {
+            ToggleAlarm49();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_state == State.Playing && e.IsActionPressed("toggle_crafting") && _session != null && !_overlay.IsOpen)
         {
             _hud.Crafting.Toggle();
@@ -1502,6 +1508,7 @@ public partial class Main : Node
             if (role is "wpa" or "wpb" && InGame) await MpWaypoints(role, dir); // 0.32 map waypoints (TourWaypoints.cs)
             if (role is "mka" or "mkb" && InGame) await MpMarks39(role, dir); // 0.39 demolish tool: marks of the clan, walk to a far building (TourDemolish39.cs)
             if (role is "pga" or "pgb" or "cga" or "cgb" && InGame) await MpPings42(role, dir); // 0.42 signals of the clan, through a cave gate by standing (MpPings42.cs)
+            if (role is "k9a" or "k9b" && InGame) await MpCombat49(role, dir); // 0.49 dodge roll, raid banner, fair defeat (MpCombat49.cs)
             if (role is "c4a" or "c4b" && InGame) await MpCombat43(role, dir); // 0.43 combat: clan notices, towers at war, no raid offline (MpCombat43.cs)
             if (role is "h4a" or "h4b" && InGame) await MpHeroAttack44(role, dir); // 0.44 soldiers ordered against a foreign hero (MpHeroAttack44.cs)
             if (role is "l5a" or "l5b" && InGame) await MpLeader45(role, dir); // 0.45 the hero as leader: clan mate sees the order, another clan gets nothing (TourLeader45.cs)
@@ -1542,6 +1549,7 @@ public partial class Main : Node
                 if (role is "wpa" or "wpb" && _wpDone) break; // 0.32 waypoints
                 if (role is "mka" or "mkb" && _marksDone && (role == "mkb" || dir.Players.Count < 2 || up > 400)) break; // 0.39: the host waits for its guest
                 if (role is "pga" or "pgb" or "cga" or "cgb" && _pings42Done && (role is "pgb" or "cgb" || dir.Players.Count < 2 || up > 300)) break; // 0.42: the host waits for its guest
+                if (role is "k9a" or "k9b" && _combat49Done) break; // 0.49
                 if (role is "c4a" or "c4b" && _combat43Done) break; // 0.43 (MpCombat43.cs)
                 if (role is "h4a" or "h4b" && _heroAttack44Done) break; // 0.44 (MpHeroAttack44.cs)
                 if (role is "l5a" or "l5b" && _leader45Done) break; // 0.45 (TourLeader45.cs)
@@ -1769,6 +1777,7 @@ public partial class Main : Node
         ("menus", TourMenus), // 0.13: world list and server list in the main menu (TourMenus.cs)
         ("animals", TourAnimals), // 0.14 animal husbandry (TourAnimals.cs)
         ("ramp", TourRamp), // 0.14: digging a ramp up a cliff band (TourRamp.cs)
+        ("combat49", TourCombat49), // 0.49 fighting back, dodge roll, raid banner, fair defeat (TourCombat49.cs)
         ("combat", TourCombat), // 0.14 enemies and combat (TourCombat.cs)
         ("strike", TourStrike), // 0.32 combat timing: enemy blows land when the swing hits (TourStrike.cs)
         ("defense", TourDefense), // 0.14 walls, gates, towers (TourDefense.cs)

@@ -170,9 +170,9 @@ public static class Combat43Tests
         s.Events.Clear();
         a.SpawnEnemy(CombatRules.Wolf, 4, 8, 4, 8);
         a.EnemyMode = EnemyMode.Strong;
-        Run(a, 6, () => s.NoticesTo(Me).Any(n => n.EndsWith("greifen an!")));
-        Assert.True(s.NoticesTo(Me).Any(n => n.EndsWith("greifen an!")), "attack notice to the clan");
-        Assert.False(s.NoticesTo(Other).Any(n => n.EndsWith("greifen an!")), "not to another clan");
+        Run(a, 6, () => s.NoticesTo(Me).Any(n => n.EndsWith("greift an!")));
+        Assert.True(s.NoticesTo(Me).Any(n => n.EndsWith("greift an!")), "attack notice to the clan");
+        Assert.False(s.NoticesTo(Other).Any(n => n.EndsWith("greift an!")), "not to another clan");
         Assert.False(s.Events.Any(e => e.To == 0 && e.Event is NoticeEvent), "no combat notice to everybody");
     }
 

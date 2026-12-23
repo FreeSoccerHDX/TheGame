@@ -100,6 +100,24 @@ public static class Sfx
     public const string PingAlert = Gnomeworks.Game.PingRules.SoundAlert;
     public const string PingHelp = Gnomeworks.Game.PingRules.SoundHelp;
 
+    /// <summary>0.49 combat (tools/generate_audio_combat49.py): horn of an announced raid and tone of a warning (bus "UI"), the hero's
+    /// battle cry, his dodge roll, blows on metal, wood, bone and stone, and how each kind of enemy falls (data/enemies.json).</summary>
+    public const string RaidHorn = "raid_horn";
+    public const string WarnTone = "warn_tone";
+    public const string WarCry = "war_cry";
+    public const string DodgeRoll = "dodge_roll";
+    public const string HitMetal = "hit_metal";
+    public const string HitWood = "hit_wood";
+    public const string HitBone = "hit_bone";
+    public const string HitStone = "hit_stone";
+    public const string IroncladDeath = "ironclad_death";
+    public const string DroneDeath = "drone_death";
+    public const string RamDeath = "ram_death";
+    public const string BatDeath = "bat_death";
+    public const string SpiderDeath = "spider_death";
+    public const string SkeletonDeath = "skeleton_death";
+    public const string TrollDeath = "troll_death";
+
     internal static readonly string[] All =
     {
         ChopWood, MineRock, TreeFall, RockCrumble, Pickup, Drop, Denied, UiClick, InventoryOpen, InventoryClose,
@@ -118,7 +136,12 @@ public static class Sfx
         Gnomeworks.Game.GearSounds.Break, Gnomeworks.Game.GearSounds.EquipWood, Gnomeworks.Game.GearSounds.EquipMetal, Gnomeworks.Game.GearSounds.EquipCloth, Gnomeworks.Game.GearSounds.Unequip, // the own hero's gear
         StepRock, TrollStep, TrollSlamWindup, TrollSlamHit, TrollSweepWindup, TrollSweepHit, // 0.40 caves
         PingMark, PingAlert, PingHelp, // 0.42 signals
+        RaidHorn, WarnTone, WarCry, DodgeRoll, HitMetal, HitWood, HitBone, HitStone, // 0.49 combat
+        IroncladDeath, DroneDeath, RamDeath, BatDeath, SpiderDeath, SkeletonDeath, TrollDeath,
     };
+
+    /// <summary>A sound id from the data when the game knows it, else <paramref name="fallback"/>.</summary>
+    public static string Known(string id, string fallback) => !string.IsNullOrEmpty(id) && Array.IndexOf(All, id) >= 0 ? id : fallback;
 }
 
 /// <summary>
@@ -201,6 +224,21 @@ public partial class AudioManager : Node
         [Sfx.PingMark] = (-9f, 2), // 0.42 signals on "UI"
         [Sfx.PingAlert] = (-6f, 2),
         [Sfx.PingHelp] = (-7f, 2),
+        [Sfx.RaidHorn] = (-5f, 1), // 0.49 combat
+        [Sfx.WarnTone] = (-9f, 1),
+        [Sfx.WarCry] = (-2f, 2),
+        [Sfx.DodgeRoll] = (-7f, 3),
+        [Sfx.HitMetal] = (-4f, 4),
+        [Sfx.HitWood] = (-3f, 4),
+        [Sfx.HitBone] = (-3f, 4),
+        [Sfx.HitStone] = (-2f, 4),
+        [Sfx.IroncladDeath] = (0f, 2),
+        [Sfx.DroneDeath] = (0f, 2),
+        [Sfx.RamDeath] = (0f, 2),
+        [Sfx.BatDeath] = (-4f, 3),
+        [Sfx.SpiderDeath] = (-3f, 3),
+        [Sfx.SkeletonDeath] = (-1f, 3),
+        [Sfx.TrollDeath] = (1f, 1),
     };
 
     sealed class SoundSet

@@ -111,7 +111,7 @@ public partial class UnitView : Node3D
     readonly List<Shown> _order = new();
     readonly Stack<Full> _pool = new();
     static StandardMaterial3D _ringMat;
-    double _time;
+    double _time, _simTime;
     /// <summary>0.33: one crowd (body + team-coloured parts, one draw call each) per look: workers and each soldier style.</summary>
     sealed class Crowd
     {
@@ -333,8 +333,9 @@ public partial class UnitView : Node3D
         using var prof = Gnomeworks.Game.Profiler.Scope("unitview"); // 0.15 profiler
         if (_view == null || _store == null) return;
         ulong t0 = Time.GetTicksUsec();
-        float dt = (float)delta;
+        float dt = (float)(delta * SimRate); // 0.49: walks, swings and deaths run with the world: faster at 2×/3×, still in a pause
         _time += delta;
+        _simTime += dt;
         var cam = _view.Rig?.Camera;
         // Distances from the camera's ground point (world coordinates).
         double cx = 0, cz = 0;

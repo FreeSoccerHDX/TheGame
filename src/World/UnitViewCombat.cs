@@ -51,12 +51,12 @@ public partial class UnitView
     /// 0.37: blows of own units that started while the figure had no full model (just spawned, or a crowd instance): the
     /// swing is picked up where it should be when the full model comes, so the blow still lands at the hit phase.
     /// </summary>
-    readonly System.Collections.Generic.Dictionary<long, (ulong AtMsec, float Windup, long Tick)> _pendingStrikes = new();
+    readonly System.Collections.Generic.Dictionary<long, (double At, float Windup, long Tick)> _pendingStrikes = new();
 
     void ResumeStrike(Shown s)
     {
         if (_pendingStrikes.Count == 0 || !_pendingStrikes.Remove(s.Unit.Id, out var pend) || s.Full == null) return;
-        float elapsed = (Time.GetTicksMsec() - pend.AtMsec) / 1000f; // rendering: frame/wall time since it arrived
+        float elapsed = (float)(_simTime - pend.At); // 0.49: game time since it arrived
         if (elapsed < pend.Windup) s.Full.Model.StartStrike(pend.Windup, elapsed, pend.Tick);
     }
 
@@ -85,7 +85,7 @@ public partial class UnitView
         m.Position = s.Pos;
         m.Rotation = new Vector3(0f, s.Facing, 0f);
         if (m is CombatDroneModel drone) drone.Roof = RoofBelow(u.X, u.Z); // 0.46
-        TroopModels.Update(m, u, _selected.Contains(u.Id), dt, (float)_time); // 0.33: team colour, selection, own troops' swings
+        TroopModels.Update(m, u, _selected.Contains(u.Id), dt, (float)_simTime); // 0.33: team colour, selection, own troops' swings
         m.Animate(dt, s.Speed, u.Activity == UnitActivity.Work, EnemyDatabase.Get(u.Kind)?.AttackSeconds ?? MilitaryRules.Get(u.Kind)?.AttackSeconds ?? 1.3f);
         if (u.Kind == CaveDatabase.Data.Boss?.Kind) BossSteps(m); // 0.40 (UnitViewSteps40.cs)
         _enemiesThisFrame++;
@@ -122,7 +122,7 @@ public partial class UnitView
     /// <summary>Per frame after the units are drawn: dying models, hover ring, health bars, events, howls.</summary>
     void ProcessCombat(double delta)
     {
-        float dt = (float)delta;
+        float dt = (float)(delta * SimRate); // 0.49: game time
         EnemiesDrawn = _enemiesThisFrame;
         _enemiesThisFrame = 0;
         ProcessWorkerDeaths(dt); // 0.14 (UnitViewDeaths.cs)
@@ -292,9 +292,9 @@ public partial class UnitView
             {
                 OwnStrikesSeen++;
                 if (ss.Full != null) ss.Full.Model.StartStrike(st.Windup, 0f, st.Tick);
-                else { if (_pendingStrikes.Count > 256) _pendingStrikes.Clear(); _pendingStrikes[st.Unit] = (Time.GetTicksMsec(), st.Windup, st.Tick); } // 0.37: shown as a crowd figure or not drawn yet
+                else { if (_pendingStrikes.Count > 256) _pendingStrikes.Clear(); _pendingStrikes[st.Unit] = (_simTime, st.Windup, st.Tick); } // 0.37: shown as a crowd figure or not drawn yet
             }
-            else _pendingStrikes[st.Unit] = (Time.GetTicksMsec(), st.Windup, st.Tick); // 0.37: a just spawned unit not in the view yet
+            else _pendingStrikes[st.Unit] = (_simTime, st.Windup, st.Tick); // 0.37: a just spawned unit not in the view yet
             return;
         }
         if (e is BossSlamEvent bs && IsInstanceValid(this))
@@ -308,12 +308,13 @@ public partial class UnitView
         HitsSeen++;
         Vector3 at;
         float top;
-        bool wolfTarget = false, hostileTarget = false;
+        bool hostileTarget = false;
+        EnemyKindDef kind = null;
         if (h.Target != 0)
         {
             var u = _store.Get(h.Target);
             hostileTarget = u != null && CombatRules.IsHostile(u);
-            wolfTarget = u?.Kind == CombatRules.Wolf;
+            if (hostileTarget) kind = EnemyDatabase.Get(u.Kind);
             if (_shown.TryGetValue(h.Target, out var s) && s.Visible) at = s.Pos;
             else at = Ground(h.X, h.Z);
             top = hostileTarget && _enemyModels.TryGetValue(h.Target, out var m) ? m.Height : WorkerModel.Height;
@@ -330,12 +331,12 @@ public partial class UnitView
         // Floating damage: white on enemies, red on own workers and heroes.
         var color = hostileTarget ? new Color(1f, 0.95f, 0.85f) : new Color(1f, 0.35f, 0.3f);
         _view.Effects?.FloatingText(at.X + _view.OriginX, at.Z + _view.OriginZ, at.Y + top + 0.2f, $"-{Mathf.RoundToInt(h.Amount)}", color);
-        AudioManager.PlayAt(Sfx.CombatHit, at + new Vector3(0f, 0.6f, 0f), -3f);
+        AudioManager.PlayAt(Sfx.Known(kind?.HitSound, Sfx.CombatHit), at + new Vector3(0f, 0.6f, 0f), -3f);
         var by = h.By != 0 ? _store.Get(h.By) : null;
         if (by?.Kind == CombatRules.Wolf && GD.Randf() < 0.5f) AudioManager.PlayAt(Sfx.WolfGrowl, at, -4f);
         if (h.Killed && h.Target != 0)
         {
-            string sound = wolfTarget ? Sfx.WolfDeath : hostileTarget ? Sfx.BanditDeath : Sfx.WorkerDeath; // 0.14: own death sound of workers
+            string sound = hostileTarget ? Sfx.Known(kind?.DeathSound, Sfx.BanditDeath) : Sfx.WorkerDeath; // 0.14: own death sound of workers
             AudioManager.PlayAt(sound, at + new Vector3(0f, 0.5f, 0f), -2f);
             if (sound == Sfx.WorkerDeath) GD.Print($"[death] worker #{h.Target} sound {sound}");
         }

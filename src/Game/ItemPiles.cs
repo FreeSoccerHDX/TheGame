@@ -23,11 +23,23 @@ public sealed class ItemPile
     /// rolled yet (no sapling, or rolled on the next look), -1 = never (the spot was blocked).
     /// </summary>
     public double SproutAt { get; set; }
+    /// <summary>0.49: hero (player id) who left these goods behind when he was defeated; null = nobody's (GameAuthority.HeroDeath49.cs).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string Owner { get; set; }
+
+    /// <summary>0.49: does the pile hold goods this hero left behind? (Piles that joined name several heroes, "a|b".)</summary>
+    public bool OwnedBy(string playerId) => !string.IsNullOrEmpty(playerId) && Owner != null && Array.IndexOf(Owner.Split('|'), playerId) >= 0;
+
+    public void AddOwner(string playerIds)
+    {
+        foreach (var id in (playerIds ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
+            if (!OwnedBy(id)) Owner = Owner == null ? id : Owner + "|" + id;
+    }
 
     /// <summary>Deep copy (id, position and items), e.g. for events and snapshots that must not share the live object.</summary>
     public ItemPile Clone()
     {
-        var copy = new ItemPile { Id = Id, X = X, Z = Z, SproutAt = SproutAt };
+        var copy = new ItemPile { Id = Id, X = X, Z = Z, SproutAt = SproutAt, Owner = Owner };
         foreach (var e in Items ?? new List<SlotData>())
         {
             if (e != null) copy.Items.Add(new SlotData { Slot = e.Slot, Item = e.Item, Count = e.Count, Wear = e.Wear });
@@ -193,7 +205,7 @@ public sealed partial class PileStore // merging: ItemPilesMerge.cs (0.40)
     public ItemPile Upsert(ItemPile pile)
     {
         if (pile == null || pile.Id <= 0 || !double.IsFinite(pile.X) || !double.IsFinite(pile.Z)) return null;
-        var clean = new ItemPile { Id = pile.Id, X = pile.X, Z = pile.Z, SproutAt = double.IsFinite(pile.SproutAt) ? pile.SproutAt : 0 };
+        var clean = new ItemPile { Id = pile.Id, X = pile.X, Z = pile.Z, SproutAt = double.IsFinite(pile.SproutAt) ? pile.SproutAt : 0, Owner = pile.Owner };
         foreach (var e in pile.Items ?? new List<SlotData>())
         {
             if (e != null && !string.IsNullOrEmpty(e.Item) && e.Count > 0) AddTo(clean, e.Item, e.Count, e.Wear); // 0.40: used tools stay used
@@ -212,6 +224,7 @@ public sealed partial class PileStore // merging: ItemPilesMerge.cs (0.40)
             existing.X = clean.X;
             existing.Z = clean.Z;
             existing.SproutAt = clean.SproutAt;
+            existing.Owner = clean.Owner;
             Index(existing);
             existing.Items ??= new List<SlotData>();
             existing.Items.Clear();
@@ -307,7 +320,7 @@ public sealed partial class PileStore // merging: ItemPilesMerge.cs (0.40)
             foreach (var p in file.Piles ?? new List<ItemPile>())
             {
                 if (p == null || !double.IsFinite(p.X) || !double.IsFinite(p.Z)) continue;
-                var clean = new ItemPile { Id = p.Id, X = p.X, Z = p.Z, SproutAt = double.IsFinite(p.SproutAt) ? p.SproutAt : 0 };
+                var clean = new ItemPile { Id = p.Id, X = p.X, Z = p.Z, SproutAt = double.IsFinite(p.SproutAt) ? p.SproutAt : 0, Owner = p.Owner };
                 foreach (var e in p.Items ?? new List<SlotData>())
                 {
                     if (e != null && !string.IsNullOrEmpty(e.Item) && e.Count > 0) AddTo(clean, e.Item, e.Count, e.Wear); // 0.40

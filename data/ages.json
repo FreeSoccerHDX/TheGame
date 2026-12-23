@@ -23,6 +23,7 @@
 //   raidCrossbows 0.45: a few of them carry crossbows (false)
 //   raidIronclads / raidDrones  0.46: at most so many Panzerbanditen and Räuberdrohnen come with a raid (0)
 //   raidMaxPoints / raidMaxUnits  0.46: the biggest raid on a colony in this age (maxPoints, maxUnits of enemies.json)
+//   raidSides     0.49: most directions a big raid comes from (1)
 //   storeSeconds  seconds a worker needs per item at the town centre (0.5)
 // 0.45: populationCap  most residents of a colony in this age; the last age reaches the world option "Bevölkerung"
 //                (default 2000); the housing limits it too (src/Game/Population45.cs) (no limit)
@@ -236,6 +237,7 @@
       "raidIronclads": 3,
       "raidMaxPoints": 42,
       "raidMaxUnits": 22,
+      "raidSides": 2,
       "storeSeconds": 0.13,
       "populationCap": 1500,
       "upgradeLevel2": [
@@ -306,6 +308,7 @@
       "raidDrones": 3,
       "raidMaxPoints": 56,
       "raidMaxUnits": 26,
+      "raidSides": 3,
       "storeSeconds": 0.11,
       "populationCap": 2000,
       "upgradeLevel2": [

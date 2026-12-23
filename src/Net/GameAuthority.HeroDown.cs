@@ -19,15 +19,15 @@ public sealed partial class GameAuthority
     /// <summary>True while the hero lies defeated (tests, commands).</summary>
     public bool HeroIsDown(int netId) => _heroDown.ContainsKey(netId);
 
-    void StartHeroDown(int netId, Player p)
+    void StartHeroDown(int netId, Player p, string killer = "", bool lost = false)
     {
         p.Vitals.Set(p.Vitals.Food, p.Vitals.Water, 0f);
         p.Vitals.SetMeal(0f, 0f); // 0.40: a defeat ends the meal's effect
         _heroDown[netId] = _downClock + HeroDownSeconds;
         if (_vitalsTrack.TryGetValue(netId, out var track)) SendVitals(netId, p, track, force: true);
         else Sink?.Send(netId, new VitalsEvent(p.Vitals.Food, p.Vitals.Water, p.Vitals.Health));
-        Sink?.Broadcast(new HeroDownEvent(netId, true, p.X, p.Z));
-        Sink?.Send(netId, new NoticeEvent(CombatRules.TextDefeated, true));
+        Sink?.Broadcast(new HeroDownEvent(netId, true, p.X, p.Z, killer ?? "", lost));
+        Sink?.Send(netId, new NoticeEvent(lost ? CombatRules.TextDefeated : CombatRules.TextDefeatedKept, true));
     }
 
     void TickHeroDown(double dt)

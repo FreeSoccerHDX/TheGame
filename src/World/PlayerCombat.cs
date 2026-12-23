@@ -49,6 +49,7 @@ public partial class PlayerCharacter
         EndBuildWork();
         if (_heroWorkId != 0) EndHeroWork();
         _attackId = unitId;
+        _defending = false; // 0.49: set again when he began it by himself
         _attackStruck = false;
         _attackTries = 0;
         _attackSwing = false;
@@ -95,7 +96,9 @@ public partial class PlayerCharacter
         var u = _session?.Units.Get(_attackId);
         if (!InputEnabled || moveInput || Swimming || u == null || _job != null || _buildSite != 0 || _heroWorkId != 0)
         {
+            bool won = u == null && InputEnabled && !moveInput;
             StopAttack();
+            if (won) NextEnemy49(); // 0.49: the next one close by (PlayerDefend49.cs)
             return false;
         }
         var weapon = CombatRules.HeroWeapon(_session.Inventory);
