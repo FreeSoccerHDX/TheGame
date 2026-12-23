@@ -325,7 +325,7 @@
     "{0}: „{1}“ ist doppelt; der letzte Eintrag gilt": "",
     "{0}: „{1}“ ersetzt den Eintrag des Spiels vollständig": "",
     "{0}: „{1}“ ohne Pflichtfeld „{2}“": "",
-    "{0}: „{1}“ verweist auf unbekannte(n) {2} „{3}“ ({4})": ""
+    "{0}: „{1}“ verweist auf {2} „{3}“ – nicht gefunden ({4})": ""
   },
   "src/Game/Mods.cs": {
     "{0}: mod.json missing": "",
@@ -347,7 +347,7 @@
     "Eine Datei fehlt.": "",
     "Die geschriebene Datei ließ sich nicht wieder lesen.": "",
     "Bäume und Felsen": "",
-    "Haufen": "",
+    "Beutel am Boden": "",
     "Arbeiter und Einheiten": "",
     "Objekte": "",
     "Ruinen": "",
@@ -485,7 +485,7 @@
     "stop file": "",
     "time limit": "",
     "Der Server wurde beendet.": "",
-    "{0} × {1} abgelegt": "",
+    "{0} abgelegt": "",
     "Automatisch gespeichert": "",
     "Gespeichert": "",
     "Welt {0}": "",
@@ -513,7 +513,9 @@
     "Keine Sicherung „{0}“. Vorhanden: {1}": "",
     "Die Sicherung {0} ist beschädigt: {1}": "",
     "Sicherung {0} wird wiederhergestellt – der Server startet neu.": "",
-    "{0} Spieler · {1} · {2} Sicherungen": ""
+    "{0} Spieler · {1} · {2}": "",
+    "{0} Sicherung": "",
+    "{0} Sicherungen": ""
   },
   "src/Main/MainCrash.cs": {
     "Hauptmenü": "",
@@ -1039,7 +1041,7 @@
     "Deine Welten": "",
     "Noch keine Welt – erstelle eine neue mit „Neue Welt“.": "",
     "Wähle eine Welt aus, um Details zu sehen.": "",
-    "Umgebung der Spielfigur (2 × 2 km)": "",
+    "Umgebung deines Helden (2 × 2 km)": "",
     "Zuletzt": "",
     "Spielzeit": "",
     "Spieltag": "",
@@ -1065,7 +1067,7 @@
     "keine Karte": "",
     "Keine Welt ausgewählt.": "",
     "Umbenannt: „{0}“ → „{1}“.": "",
-    "„{0}“ ({1}) wird mit allen Spielständen und Backups von der Festplatte entfernt. Das lässt sich nicht rückgängig machen.": ""
+    "„{0}“ ({1}) wird mit allen Spielständen und Sicherungen von der Festplatte entfernt. Das lässt sich nicht rückgängig machen.": ""
   },
   "src/UI/ModManagerWindow.cs": {
     "Mod-Manager": "",
@@ -1105,16 +1107,18 @@
     "… und {0} weitere (siehe Log)": ""
   },
   "src/UI/ModsUi.cs": {
+    "{0} Warnung (siehe Log)": "",
     "{0} Warnungen (siehe Log)": "",
-    "Statistik wird nur beim Gastgeber geführt": "",
+    "Statistik wird nur beim Host geführt": "",
     "Objekte {0} · Ereignisse {1}": "",
-    "1 Mod mit Fehlern": "",
+    "{0} Mod mit Fehlern": "",
     "{0} Mods mit Fehlern": "",
     "{0} {1} ({2}, mitgeliefert): {3}": "",
     "{0} {1} ({2}, Mod-Ordner): {3}": "",
     "Ausgeschaltet: {0}": "",
     "Eigene Mods: {0}": "",
-    "{0} Mod(s) mit Fehlern – Details im Mod-Manager (Hauptmenü → Mods)": "",
+    "{0} Mod mit Fehlern – mehr dazu im Hauptmenü unter „Mods“": "",
+    "{0} Mods mit Fehlern – mehr dazu im Hauptmenü unter „Mods“": "",
     "Warnung: {0}": ""
   },
   "src/UI/MultiplayerDialog.Status49.cs": {
