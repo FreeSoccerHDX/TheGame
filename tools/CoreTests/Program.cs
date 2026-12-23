@@ -127,6 +127,7 @@ public static class Program
         Guard43Tests.Register(Add); // 0.43: server hardening (packet and spam limits, password lockout, update checksums, atomic restore)
         Ident43Tests.Register(Add); // 0.43: player identity by a secret key per server
         AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)
+        Audio49Tests.Register(Add); // 0.49: mix, loops by sound, volume curve, music pieces
         SaveWriterTests.Register(Add); // 0.20: asynchronous saving (capture on the main thread, background writer)
         WorkerLevelTests.Register(Add); // 0.30: worker intelligence levels 0-2 (stage 31)
         TransportTests.Register(Add); // carriers

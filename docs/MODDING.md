@@ -284,19 +284,20 @@ mymod/
     textures/ground_00_gras.png  replaces a terrain texture
     textures/buildings/building.workbench.png  laid over the workbench model (override by id)
     audio/sfx/chop_wood.ogg    replaces the whole chop_wood sound set (also chop_wood_1.ogg, _2 … as variants)
-    audio/music/explore.ogg    replaces the music (loops)
+    audio/music/explore.ogg    replaces the title piece; the other calm pieces: music_day_1..3, music_night_1..2, music_late_1..2
     models/my_hut.glb          model for a building with "model": "my_hut" (or id building.my_hut)
 ```
 
 | Kind | Formats | Used for |
 |---|---|---|
 | Images | `.png`, `.jpg`, `.jpeg`, `.webp` | item and building icons (128×128), terrain textures, building textures |
-| Sounds | `.ogg`, `.wav` (16-bit PCM) | sound effects (`audio/sfx/<id>`), music and ambience (`audio/music/…`) |
+| Sounds | `.ogg`, `.wav` (16-bit PCM) | sound effects (`audio/sfx/<id>`), music and ambience (`audio/music/…`; calm pieces play once with pauses between them, `music_danger` and `music_cave` loop) |
 | Models | `.glb`, `.gltf` (with embedded or relative buffers) | building models |
 
 A file replaces the game file with the same path; the extension may differ within the same kind (an
 `.ogg` replaces a `.wav`, a `.jpg` a `.png`). Sound ids are the names in `assets/audio/sfx/` (e.g.
-`chop_wood`, `mine_rock`, `build_place`). Models follow the building conventions: origin at the centre
+`chop_wood`, `mine_rock`, `build_place`). The game sets the level of every sound itself (`src/Game/AudioMix49.cs`) and
+expects files of about -22 dB(A) in their loudest 125 ms; `tools/check_audio.py <audio folder>` measures WAV files. Models follow the building conventions: origin at the centre
 of the footprint on the ground, 1 unit = 1 m, front (door) towards −Z. Without a pack model a building
 keeps its procedural model; a new building without any model is a plain box.
 

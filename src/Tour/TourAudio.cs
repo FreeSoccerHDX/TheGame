@@ -97,13 +97,13 @@ public partial class Main
             };
             a.LoopTestBuildings = fake;
             await Wait(1.0);
-            var mill = a.LoopEmitter(0);
+            var mill = a.LoopEmitter(AudioRules.LoopKind.Mill);
             float millX = mill.GlobalPosition.X + (float)_world.OriginX;
-            bool loopsOk = mill.Playing && a.LoopCount(0) == 2 && Mathf.Abs(a.LoopGainDb(0) - 3f) < 0.01f && Mathf.Abs(millX - (float)fake[0].GetFootprint().CenterX) < 0.5f
-                && !a.LoopEmitter(1).Playing && !a.LoopEmitter(2).Playing;
-            GD.Print(Inv($"[auto] audio: building loops mill emitter playing {mill.Playing} for {a.LoopCount(0)} mills (+{a.LoopGainDb(0):0.0} dB) at x {millX:0}, idle sawmill {a.LoopEmitter(1).Playing}, far steam engine {a.LoopEmitter(2).Playing} ok={loopsOk}"));
+            bool loopsOk = mill.Playing && a.LoopCount(AudioRules.LoopKind.Mill) == 2 && Mathf.Abs(a.LoopGainDb(AudioRules.LoopKind.Mill) - 3f) < 0.01f && Mathf.Abs(millX - (float)fake[0].GetFootprint().CenterX) < 0.5f
+                && !a.LoopEmitter(AudioRules.LoopKind.Sawmill).Playing && !a.LoopEmitter(AudioRules.LoopKind.Steam).Playing;
+            GD.Print(Inv($"[auto] audio: building loops mill emitter playing {mill.Playing} for {a.LoopCount(AudioRules.LoopKind.Mill)} mills (+{a.LoopGainDb(AudioRules.LoopKind.Mill):0.0} dB) at x {millX:0}, idle sawmill {a.LoopEmitter(AudioRules.LoopKind.Sawmill).Playing}, far steam engine {a.LoopEmitter(AudioRules.LoopKind.Steam).Playing} ok={loopsOk}"));
             a.LoopTestBuildings = Array.Empty<Building>();
-            bool loopsOff = await WaitFor(() => !a.LoopEmitter(0).Playing, 3);
+            bool loopsOff = await WaitFor(() => !a.LoopEmitter(AudioRules.LoopKind.Mill).Playing, 3);
             a.LoopTestBuildings = null;
             GD.Print($"[auto] audio: loops stop when the mills stop ok={loopsOff}");
 

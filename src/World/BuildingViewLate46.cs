@@ -63,7 +63,7 @@ public partial class BuildingView
         _lateShots.Add(new LateShot { Node = node, From = from, To = to, Duration = (float)LateTowerRules.FlightSeconds(d), Arc = 0.4f + (float)d * 0.05f, Ball = true });
         SiteDust.Puff(_view, from);
         SiteDust.Puff(_view, from + flat * 0.5f);
-        AudioManager.PlayAt(Sfx.TrollSlamHit, from, 0f);
+        AudioManager.PlayAt(Sfx.CannonShot, from);
         return true;
     }
 
@@ -78,7 +78,7 @@ public partial class BuildingView
         AddChild(node);
         if (from.DistanceTo(to) > 0.2f && Mathf.Abs((to - from).Normalized().Y) < 0.99f) node.LookAt(node.GlobalPosition + (to - from), Vector3.Up);
         _lateShots.Add(new LateShot { Node = node, From = from, To = to, Duration = (float)ProjectileRules.FlightSeconds(new Vector2(to.X - from.X, to.Z - from.Z).Length()) });
-        AudioManager.PlayAt(Sfx.ArrowShot, from, -2f);
+        AudioManager.PlayAt(Sfx.DroneShot, from);
         return true;
     }
 
@@ -115,8 +115,7 @@ public partial class BuildingView
         node.AddChild(new OmniLight3D { Position = points[1], LightColor = new Color(0.5f, 0.85f, 1f), LightEnergy = 2.5f, OmniRange = 7f });
         AddChild(node);
         _lateShots.Add(new LateShot { Node = node, Duration = 0.22f });
-        AudioManager.PlayAt(Sfx.PortalArrive, at, -8f);
-        AudioManager.PlayAt(Sfx.CombatHit, points[1], -2f);
+        AudioManager.PlayAt(Sfx.TeslaZap, at);
     }
 
     void AnimateLate(float dt)
@@ -134,7 +133,7 @@ public partial class BuildingView
                 SiteDust.Puff(_view, s.To);
                 SiteDust.Puff(_view, s.To + new Vector3(0.6f, 0.1f, 0.2f));
                 SiteDust.Puff(_view, s.To + new Vector3(-0.4f, 0.2f, -0.5f));
-                AudioManager.PlayAt(Sfx.RockCrumble, s.To, 2f);
+                AudioManager.PlayAt(Sfx.CannonHit, s.To);
             }
             s.Node.QueueFree();
             _lateShots.RemoveAt(i);

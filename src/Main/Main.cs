@@ -1866,6 +1866,7 @@ public partial class Main : Node
         ("scaling", TourScaling), // 0.19 100 000² world: far corner, floating origin, paths, map, save size, load test smoke (TourScaling.cs)
         ("backups", TourBackups), // 0.19 chat commands, backups, restore, damaged saves (TourAdmin.cs)
         ("seasons", TourSeasons), // 0.19 four seasons, snow, crop growth, forecast, lightning (TourSeasons.cs)
+        ("audio49", TourAudio49), // 0.49 pieces with silence, fanfare, bundled loops, pause, boats, drones, steps, voices (TourAudio49.cs)
         ("audio", TourAudio), // 0.19 situation audio: buses and sliders, positional sounds, loops, ambience, music states (TourAudio.cs)
         ("diplomacy", TourDiplomacy), // 0.19 player factions: window, alliance, trade, ownership, PvP off (TourDiplomacy.cs)
         ("clan", TourClan), // 0.30 clans: invitation prompt, join with travel, members control like the leader, ranks, leave (TourClan.cs)
