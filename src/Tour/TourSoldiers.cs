@@ -286,9 +286,11 @@ public partial class Main
         var gaps = new List<long>();
         var phases = new List<float>();
         int strikes = 0;
+        var known = store.All.Select(u => u.Id).ToHashSet();
         void OnEvent(GameEvent e)
         {
-            if (e is UnitStrikeEvent st && store.Get(st.Unit) is { } su && MilitaryRules.IsSoldier(su))
+            // Only the soldier spawned here: one left from an earlier step (an archer, say) fights with his own wind-up.
+            if (e is UnitStrikeEvent st && store.Get(st.Unit) is { } su && su.Kind == MilitaryRules.Warrior && !known.Contains(st.Unit))
             {
                 strikes++;
                 strikeAt[st.Unit] = st.Tick;
@@ -304,7 +306,6 @@ public partial class Main
         try
         {
             double sx = p.WorldX + 3, sz = p.WorldZ + 3;
-            var known = store.All.Select(u => u.Id).ToHashSet();
             _session.Actions.Send(new DebugTroopsCommand("spawn", MilitaryRules.Warrior, sx, sz, 1));
             Unit k = null;
             await WaitFor(() => !InGame || (k = store.All.FirstOrDefault(u => !known.Contains(u.Id) && u.Kind == MilitaryRules.Warrior)) != null, 10);
