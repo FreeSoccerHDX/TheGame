@@ -64,8 +64,9 @@ public sealed partial class GameAuthority
     {
         if (u.BoatTrip == Ashore) return null; // 0.40: "An Land – wartet auf Befehle" says it already
         if (u.Kind == UnitRules.Worker && !IntelligenceRules.UsesBoard(WorkerLevel(u))) return WaitReasons.WaitsOrder;
-        if (u.Porter != 0) return TransportRules.TextPorterFree;
         if (board != null && !board.AnyPriority && !(board.Squads && u.Squad > 0)) return WaitReasons.AllOff;
+        if (JobOf(u).Hindrance is { } hindrance) return hindrance; // 0.49: there is work, but he cannot take it (GameAuthority.IdleWhy49.cs)
+        if (u.Porter != 0) return TransportRules.TextPorterFree;
         if (board != null && board.HutsNoTree) return WaitReasons.NoTreeHut;
         return board == null ? WaitReasons.NoWork : board.IdleWhy ??= NothingOpen(board);
     }

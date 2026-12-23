@@ -169,7 +169,7 @@ public sealed partial class GameAuthority
             _portalWalkers[u.Id] = new PortalWalker { Portal = portal.Id, GoalX = gx, GoalZ = gz };
             sent++;
         }
-        Sink?.Send(netId, new NoticeEvent($"Zum Portal: {sent} → Heimportal ({PortalRules.FeeText(PortalFee(team, unit: true))} je Einheit)", false));
+        if (netId != 0) Sink?.Send(netId, new NoticeEvent($"Zum Portal: {sent} → Heimportal ({PortalRules.FeeText(PortalFee(team, unit: true))} je Einheit)", false));
         return sent;
     }
 

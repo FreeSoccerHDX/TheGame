@@ -236,7 +236,7 @@ public sealed partial class GameAuthority
         }
         if (c.Op == "garrison") return GarrisonCommand(netId, c); // 0.34: archers into a tower (GameAuthority.TroopControl.cs)
         if (c.Op == HeroAttackRules.Op) return HeroAttackCommand(netId, c); // 0.44: against a foreign hero (GameAuthority.HeroAttack44.cs)
-        if (c.Units == null || c.Units.Count == 0 || c.Units.Count > UnitRules.MaxOrderUnits) return 0;
+        if (c.Units == null || c.Units.Count == 0 || TooManyUnits(netId, c.Units)) return 0;
         var all = c.Units.Distinct().Select(Units.Get).Where(MilitaryRules.IsSoldier).ToList();
         var units = all.Where(u => MayCommandTroops(team, u.Team)).ToList();
         if (units.Count == 0)
@@ -245,6 +245,7 @@ public sealed partial class GameAuthority
             return 0;
         }
         if (c.Op != "stance") LeaderFree(units); // 0.45
+        if (c.Op is "stop" or "patrol" || c.Op == "hold" && c.Value != 1) ClearQueues(units); // 0.49
         switch (c.Op)
         {
             case "stance":
@@ -326,12 +327,14 @@ public sealed partial class GameAuthority
         if (c.Order == UnitOrder.Build && GarrisonOrdered(troops, c.Target, netId) is { Count: > 0 } inTower) troops = troops.Except(inTower).ToList(); // 0.34: archers climb into an own tower (GameAuthority.TroopControl.cs)
         if (troops.Count == units.Count && ForWorkers(c)) OrderNote(netId, c.X, c.Z, OrderReasons.OnlyWorkers);
         if (double.IsFinite(c.X) && double.IsFinite(c.Z))
+        {
+            var places = Formation.Places(troops, u => (u.X, u.Z), c.X, c.Z + 2); // 0.49
             for (int i = 0; i < troops.Count; i++)
             {
-                var (ox, oz) = UnitRules.FormationOffset(i, troops.Count);
                 Reset(troops[i], UnitOrder.Move);
-                (troops[i].GoalX, troops[i].GoalZ) = (c.X + ox * 1.2, c.Z + 2 + oz * 1.2);
+                (troops[i].GoalX, troops[i].GoalZ) = places[i];
             }
+        }
         return units.Where(u => !MilitaryRules.IsSoldier(u)).ToList();
     }
 

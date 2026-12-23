@@ -36,7 +36,7 @@ public sealed partial class GameAuthority
     public int WorkerLevel(Unit u) => u == null ? IntelligenceRules.StartLevel : IntelligenceRules.Effective(IntelligenceOf(u.Team), u.Mind);
 
     /// <summary>Level 0: a player's order ends when its one target is done.</summary>
-    bool DoesOnce(Unit u) => !u.Auto && u.Kind == UnitRules.Worker && WorkerLevel(u) <= IntelligenceRules.OrdersLevel;
+    bool DoesOnce(Unit u) => !u.Auto && u.Kind == UnitRules.Worker && (WorkerLevel(u) <= IntelligenceRules.OrdersLevel || Queues(u)); // 0.49: with orders waiting on every level
 
     /// <summary>Level 1: a player's order goes on nearby (from level 2 on the board takes over after it).</summary>
     bool RepeatsNearby(Unit u) => !u.Auto && u.Kind == UnitRules.Worker && WorkerLevel(u) == IntelligenceRules.RepeatLevel;
@@ -51,7 +51,7 @@ public sealed partial class GameAuthority
     /// <summary>Holds own workers at a level (cap 0..2) or lets them act on the team's level (cap -1).</summary>
     public int SetWorkerMind(int netId, List<long> ids, int cap)
     {
-        if (ids == null || ids.Count == 0 || ids.Count > UnitRules.MaxOrderUnits || cap < -1 || cap > IntelligenceRules.BoardLevel) return 0;
+        if (ids == null || ids.Count == 0 || TooManyUnits(netId, ids) || cap < -1 || cap > IntelligenceRules.BoardLevel) return 0;
         int team = TeamOf(netId);
         byte mind = IntelligenceRules.MindOf(cap);
         int n = 0;

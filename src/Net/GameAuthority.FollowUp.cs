@@ -15,7 +15,7 @@ public sealed partial class GameAuthority
         var c = CombatOf(u);
         if (!c.Clearing) (c.ClearX, c.ClearZ, c.Clearing) = (u.GoalX, u.GoalZ, true);
         if (skip != 0) c.ClearSkip = skip;
-        var next = _unitCoarseMode ? null : soldier ? NextTroopTarget(u, c) : NextWorkerTarget(u, c);
+        var next = _unitCoarseMode || Queues(u) /* 0.49: the player's next order goes first */ ? null : soldier ? NextTroopTarget(u, c) : NextWorkerTarget(u, c);
         if (next == null)
         {
             c.Clearing = false;

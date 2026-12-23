@@ -9,8 +9,8 @@ namespace Gnomeworks.Net;
 // it takes food from the team's stockpile when it unloads at a drop-off anyway (FoodAtDropOff), or from
 // WorkerFoodRules.FetchAt on walks to the nearest drop-off for it (Unit.FoodTrip; the stockpile is looked
 // at most every WorkerFoodRules.CheckSeconds). A hungry worker works and walks slower (shorter dt); a
-// starving one stops working (Idle, "hungrig") until it gets food — except at a food workplace, where it
-// keeps working slowly so a village can never starve for good. Hunger only counts with the world's
+// starving one works on (slowly) only at what brings food, and with an empty store the hungry eat at the
+// buildings that hold food (GameAuthority.Famine49.cs). Hunger only counts with the world's
 // hunger/thirst switch on (NeedsEnabled). Clients get the hunger in UnitUpsertEvent only when its band
 // changes (WorkerFoodRules.Band) or the slot changes. The hero puts food into the slot or takes it out
 // with WorkerFoodCommand (unit panel).
@@ -58,10 +58,20 @@ public sealed partial class GameAuthority
                 FoodTripStep(u, b, dt);
                 return true;
             }
+            if (WorkerFoodRules.IsHungry(u) && u.Activity != UnitActivity.Inside && FoodSite(u) is { } site) // 0.49: the store is empty
+            {
+                b.FoodAt = site.Id;
+                u.FoodTrip = true;
+                Mark(u);
+                StopWalking(b);
+                FoodTripStep(u, b, dt);
+                return true;
+            }
         }
         if (!WorkerFoodRules.IsHungry(u)) return false;
-        if (WorkerFoodRules.IsStarving(u) && mayLeave && !AtFoodWork(u))
+        if (WorkerFoodRules.IsStarving(u) && mayLeave && !FeedsVillage(u))
         {
+            if (u.Auto && u.Order != UnitOrder.Idle) SetIdle(u); // 0.49: the board has only food work for him now
             SetWaitReason(u, WaitReasons.Starving); // 0.36 worker status
             StopWalking(b);
             u.Activity = UnitActivity.Idle;
@@ -71,8 +81,6 @@ public sealed partial class GameAuthority
         return false;
     }
 
-    /// <summary>A worker employed at a food workplace (field, mill, fisher, …): keeps working slowly even when starving.</summary>
-    bool AtFoodWork(Unit u) => u.Order == UnitOrder.Work && JobRules.CategoryOf(u, BuildingDefOf) == JobCategory.Food;
 
     /// <summary>Eats one item of the slot.</summary>
     void EatFromSlot(Unit u)
@@ -100,6 +108,11 @@ public sealed partial class GameAuthority
             EndFoodTrip(u, b);
             return;
         }
+        if (b.FoodAt != 0)
+        {
+            FoodSiteStep(u, b, dt); // 0.49
+            return;
+        }
         var drop = CachedDropOff(u, b, out var f);
         if (drop == null)
         {
@@ -122,6 +135,7 @@ public sealed partial class GameAuthority
     void EndFoodTrip(Unit u, UnitBrain b)
     {
         b.NextFoodCheck = JobTime + WorkerFoodRules.CheckSeconds;
+        b.FoodAt = 0;
         b.HasGoal = false;
         if (u.FoodTrip) { u.FoodTrip = false; Mark(u); }
     }

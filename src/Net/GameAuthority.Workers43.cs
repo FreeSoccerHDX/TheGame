@@ -17,16 +17,16 @@ public sealed partial class GameAuthority
     public const int MaxBlocks = 8;
 
     /// <summary>Unit → targets it may not take a job at until JobTime "Until" (building ids; piles as PileTarget).</summary>
-    readonly Dictionary<long, List<(long Target, double Until)>> _kickCooldown = new();
+    readonly Dictionary<long, List<(long Target, double Until, bool NoWay)>> _kickCooldown = new();
 
     /// <summary>Block key of a pile (piles have their own ids, so they are stored negative).</summary>
     static long PileTarget(long pileId) => -pileId;
 
-    /// <summary>The unit may not take a job at <paramref name="target"/> until <paramref name="until"/> (JobTime).</summary>
-    void BlockTarget(long unitId, long target, double until)
+    /// <summary>The unit may not take a job at <paramref name="target"/> until <paramref name="until"/> (JobTime); noWay: because he found no way there (0.49, his reason).</summary>
+    void BlockTarget(long unitId, long target, double until, bool noWay = false)
     {
         if (_kickCooldown.Count > 1024) SweepBlocks();
-        if (!_kickCooldown.TryGetValue(unitId, out var list)) _kickCooldown[unitId] = list = new List<(long, double)>(2);
+        if (!_kickCooldown.TryGetValue(unitId, out var list)) _kickCooldown[unitId] = list = new List<(long, double, bool)>(2);
         double now = JobTime;
         list.RemoveAll(k => k.Until <= now || k.Target == target);
         if (list.Count >= MaxBlocks)
@@ -36,14 +36,14 @@ public sealed partial class GameAuthority
                 if (list[i].Until < list[oldest].Until) oldest = i;
             list.RemoveAt(oldest);
         }
-        list.Add((target, until));
+        list.Add((target, until, noWay));
     }
 
     /// <summary>No way to the target of an automatic job: the board leaves this (worker, target) alone for a while.</summary>
     void NoWayTo(Unit u, long target)
     {
         if (u == null || target == 0) return;
-        BlockTarget(u.Id, target, JobTime + JobRules.UnreachableCooldown);
+        BlockTarget(u.Id, target, JobTime + JobRules.UnreachableCooldown, noWay: true);
         NoWayBlocked?.Invoke(u, target);
     }
 
@@ -74,6 +74,9 @@ public sealed partial class GameAuthority
         if (list.Count == 0) _kickCooldown.Remove(unitId);
         return until;
     }
+
+    /// <summary>0.49: the worker found no way to one of his blocked targets (not: taken out of there).</summary>
+    bool FoundNoWay(Unit u) => _kickCooldown.TryGetValue(u.Id, out var list) && list.Exists(k => k.NoWay && k.Until > JobTime);
 
     /// <summary>0.33: the unit was kicked from (or found no way to) this target a moment ago and may not take a job there yet.</summary>
     bool KickedFrom(long unitId, long target) => _kickCooldown.Count > 0 && BlockedUntil(unitId, target) > JobTime;

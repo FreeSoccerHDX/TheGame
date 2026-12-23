@@ -46,7 +46,7 @@ public sealed partial class GameAuthority
         List<Unit> archers;
         if (c.Units is { Count: > 0 })
         {
-            if (c.Units.Count > UnitRules.MaxOrderUnits) return 0;
+            if (TooManyUnits(netId, c.Units)) return 0;
             var own = c.Units.Distinct().Select(Units.Get).Where(u => u != null && MayCommandTroops(team, u.Team)).ToList();
             archers = own.Where(MilitaryRules.CanGarrison).ToList();
             if (archers.Count == 0)
@@ -58,6 +58,7 @@ public sealed partial class GameAuthority
         else archers = IdleArchersNear(t, def, MilitaryRules.GarrisonCallRange);
         int n = GarrisonUnits(t, def, archers, netId, walkRest: c.Units is { Count: > 0 }).Count;
         if (n == 0 && c.Units is not { Count: > 0 }) MilitaryRefuse(netId, FreeTowerPlaces(t, def) <= 0 ? MilitaryRules.TextTowerFull : MilitaryRules.TextNoArcherNear, $"garrison #{t.Id}");
+        if (n > 0 && c.Units is { Count: > 0 }) ClearQueues(archers); // 0.49
         FlushUnits();
         return n;
     }

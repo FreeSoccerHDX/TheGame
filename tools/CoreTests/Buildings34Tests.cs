@@ -162,6 +162,7 @@ public static class Buildings34Tests
         var field = a.Buildings.Add(new Building { Def = FoodRules.Field, X = 2, Z = 2, Team = Team });
         field.Food = new FoodState { Sown = c.Now }; // sown: nothing to do while it grows
         var u = Order(a, field);
+        u.Auto = true; // 0.49: the village's farmer; one the player placed tends the field at night too
         bool asleep = false;
         Run(a, c, 15, () => asleep = u.Home == house.Id && u.Activity == UnitActivity.Inside);
         Assert.True(asleep, $"the field worker sleeps at night (home {u.Home}, activity {u.Activity}, order {u.Order})");

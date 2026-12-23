@@ -376,7 +376,7 @@ public sealed partial class GameAuthority
             case IntelligenceRules.Season:
                 return r.Param == Season.ToString() ? 1 : 0;
             case IntelligenceRules.Night:
-                return SleepNight ? 1 : 0;
+                return Clock != null && SleepRules.IsNight(Clock.Night) ? 1 : 0; // darkness, not the hours of the Feierabend
             case IntelligenceRules.Output:
                 int full = 0;
                 foreach (var b in Buildings.All)

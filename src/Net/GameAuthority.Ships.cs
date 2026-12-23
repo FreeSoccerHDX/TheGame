@@ -327,7 +327,7 @@ public sealed partial class GameAuthority
             if (HeroMayBoard(netId, b)) BoardHero(netId, p, b);
             else ShipRefuse(netId, ShipTexts.NotYours);
         }
-        if (Units == null || c.Units == null || c.Units.Count == 0 || c.Units.Count > UnitRules.MaxOrderUnits) return;
+        if (Units == null || c.Units == null || c.Units.Count == 0 || TooManyUnits(netId, c.Units)) return;
         if (!CanControl(netId, b.Team))
         {
             ShipRefuse(netId, ShipTexts.NotYours);
@@ -339,6 +339,7 @@ public sealed partial class GameAuthority
         if (units.Count > Math.Max(0, room)) ShipRefuse(netId, ShipTexts.Full);
         units = units.Take(Math.Max(0, room)).ToList();
         if (units.Count == 0) return;
+        ClearQueues(units); // 0.49
         _fetched.Remove(b.Id);
         var landing = LandingOf(b);
         bool fetch = landing is not { } l || SeaBetween(units[0].X, units[0].Z, l.X, l.Z);

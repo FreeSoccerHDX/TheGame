@@ -33,7 +33,7 @@ public static class WaitReasons
     /// <summary>No way on foot: water without a ford, a cliff without a ramp (GameAuthority.Routes.cs).</summary>
     public const string NoWay = "Kommt dort nicht hin – Wasser oder Felsen im Weg";
     public const string NoDropOff = "Kein Lager erreichbar";
-    public const string Starving = "Hungert – kein Essen im Lager";
+    public const string Starving = "Hungert – nirgends im Dorf liegt Essen";
     public const string Storm = "Unwetter – wartet ab";
     /// <summary>The building's own storage has no room for more products.</summary>
     public const string OutputFull = TransportRules.TextOutputFull;
@@ -43,6 +43,21 @@ public static class WaitReasons
     /// <summary>Idle just after an order or a job, before he looks for new work.</summary>
     public const string Looking = "Sucht gleich Arbeit";
     public const string NothingThere = "Nichts zu holen im Bereich";
+    // 0.49: open work this worker cannot take (GameAuthority.IdleWhy49.cs).
+    public const string NoWayToSite = "Kein Weg zur Baustelle";
+    public const string NoWayToWork = "Kein Weg zur nächsten Arbeit";
+    public const string DangerThere = "Gefahr am Arbeitsort";
+    public const string EnoughCarriers = "Nur Waren zu tragen – es gibt genug Träger";
+    /// <summary>The player stopped him ("Stopp").</summary>
+    public const string Stopped = "Angehalten – wartet auf Befehl";
+
+    /// <summary>Open work lies too far away for a worker who looks for it himself; the distance in tens of metres.</summary>
+    public static string TooFar(bool site, double metres) => site ? $"Baustelle zu weit weg ({Tens(metres)} m)" : $"Nächste Arbeit zu weit weg ({Tens(metres)} m)";
+
+    /// <summary>The way around water or cliffs is too long.</summary>
+    public static string LongWay(bool site, double metres) => site ? $"Weg zur Baustelle zu lang ({Tens(metres)} m)" : $"Weg zur nächsten Arbeit zu lang ({Tens(metres)} m)";
+
+    static string Tens(double metres) => ((long)Math.Round(metres / 10) * 10).ToString(GermanFormat.Culture);
 
     /// <summary>Longer explanation of a reason for the tooltip (null = none known).</summary>
     public static string Hint(string reason) => reason switch
@@ -77,8 +92,12 @@ public static class WaitReasons
         OccupantRules.TextHeld => "Du hast ihn mit „Rausholen“ aus einem Gebäude geholt.\nGib ihm einen Befehl (Rechtsklick); nach einer Minute sucht er wieder selbst Arbeit.", // 0.40
         NoWay => "Zu Fuß führt kein Weg dorthin.\nBaue einen Steg übers Wasser oder eine Rampe an der Felswand.",
         NoDropOff => "Kein Lager ist zu Fuß erreichbar.\nBaue ein Lagerhaus in der Nähe.",
-        Starving => "Er hat Hunger und im Lager ist nichts zu essen.\nSorge für Nahrung (Sammler, Jäger, Felder).",
+        Starving => "Im Lager und in den Gebäuden liegt nichts zu essen.\nEr hilft nur noch bei Arbeit, die Nahrung bringt: Felder, Sammler, Jäger, Fischer und ihre Waren.\nBaue so ein Gebäude oder lege selbst Essen ins Lager.",
         Storm => "Bei Unwetter arbeitet niemand auf dem Feld.",
+        NoWayToSite or NoWayToWork => "Wasser, Mauern oder steile Hänge versperren ihm den Weg.\nBaue einen Steg, eine Rampe oder ein Tor; nach einer Weile versucht er es wieder.",
+        DangerThere => "Dort wurde vor Kurzem gekämpft.\nSobald 30 Sekunden lang keine Gefahr mehr war, geht er hin.",
+        EnoughCarriers => "Im Dorf gibt es gerade nur Waren zu tragen, und dafür sind genug Träger da.\nMach ihn selbst zum Träger oder erhöhe die Zahl der Träger im Dorfzentrum (Reiter „Arbeit“).",
+        Stopped => "Du hast ihn angehalten.\nGib ihm einen Befehl (Rechtsklick); nach einer Minute sucht er wieder selbst Arbeit.",
         NothingThere => "Im Arbeitsbereich ist gerade nichts zu holen.\nEs wächst nach; du kannst den Bereich verschieben.",
         DrillRules.TextEmpty => "Unter diesem Gebäude ist kein Erz mehr.\nDie Forschung „Vorkommen auffrischen“ lässt es nachwachsen.", // 0.46
         SmeltRules.TextNoOre => "Im Lager liegt kein Eisenerz.\nEine Mine an einer Erzader liefert es.", // 0.39 Schmelze, Köhlerei
@@ -97,11 +116,15 @@ public static class WaitReasons
         TransportRules.TextInputEmpty => "Das Lager hat das Material, aber niemand bringt es.\nÖffne das Gebäude und drücke „Träger schicken“. Ab Arbeiter-Stufe 2 bringen es Träger von selbst.",
         TransportRules.TextPorterFree => "Kein Ausgang ist voll und kein Material verbraucht.\nSobald es etwas zu tragen gibt, läuft er los.",
         IntelligenceRules.TextPaused => "Eine Arbeiterregel hält dieses Gebäude an (Dorfzentrum, Reiter „Arbeit“, „Arbeiterregeln“).",
+        _ when IsTooFar(reason) => "Von selbst geht niemand so weit zu einer Arbeit.\nSchicke ihn mit einem Rechtsklick hin oder lass ihn in der Nähe warten.",
         _ => OrderReasons.IsTaken(reason) ? "Einen automatischen Arbeiter löst dein Befehl ab, einen von dir eingesetzten nicht.\nGib dem anderen einen neuen Befehl oder baue das Gebäude aus."
             : reason?.StartsWith(StoreFull, StringComparison.Ordinal) == true ? Hint(StoreFull)
             : reason?.StartsWith("Aufgabe „", StringComparison.Ordinal) == true ? "Es gäbe solche Arbeit, aber sie ist abgeschaltet (Dorfzentrum, Reiter „Arbeit“)."
             : null,
     };
+
+    static bool IsTooFar(string reason) => reason != null && reason.EndsWith(" m)", StringComparison.Ordinal)
+        && (reason.Contains(" zu weit weg (", StringComparison.Ordinal) || reason.Contains(" zu lang (", StringComparison.Ordinal));
 
     /// <summary>Tooltip of a unit's status: the reason and its explanation on separate lines ("" = no reason).</summary>
     public static string Tooltip(Unit u)

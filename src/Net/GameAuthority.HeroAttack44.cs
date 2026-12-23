@@ -23,7 +23,7 @@ public sealed partial class GameAuthority
     /// <summary>Checks and applies TroopCommand "attack_hero"; returns the number of soldiers that took it (0 = refused).</summary>
     int HeroAttackCommand(int netId, TroopCommand c)
     {
-        if (c.Units == null || c.Units.Count == 0 || c.Units.Count > UnitRules.MaxOrderUnits) return 0;
+        if (c.Units == null || c.Units.Count == 0 || TooManyUnits(netId, c.Units)) return 0;
         int team = TeamOf(netId), hero = c.Value;
         var all = c.Units.Distinct().Select(Units.Get).Where(MilitaryRules.IsSoldier).ToList();
         var units = all.Where(u => MayCommandTroops(team, u.Team)).ToList();
@@ -48,6 +48,7 @@ public sealed partial class GameAuthority
             return 0;
         }
         LeaderFree(units); // 0.45
+        ClearQueues(units); // 0.49
         foreach (var u in units)
         {
             Reset(u, UnitOrder.Attack);

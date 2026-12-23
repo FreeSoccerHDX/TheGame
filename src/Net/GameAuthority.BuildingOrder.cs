@@ -85,6 +85,7 @@ public sealed partial class GameAuthority
             if (u == null || u.Team != team || u.Order != UnitOrder.Idle) continue;
             if (_jobStates.TryGetValue(id, out var st) && st.PinnedUntil > JobTime) continue;
             if (!IntelligenceRules.UsesBoard(WorkerLevel(u))) continue; // levels 0-1 are not called (GameAuthority.WorkerMind.cs)
+            if (Starves(u) && !sites.TrueForAll(s => MakesFood(s.B.Id))) continue; // 0.49 (GameAuthority.Famine49.cs)
             double bx = Math.Max(0, Math.Max(x0 - u.X, u.X - x1)), bz = Math.Max(0, Math.Max(z0 - u.Z, u.Z - z1));
             if (bx * bx + bz * bz > SiteCallRadius * SiteCallRadius) continue;
             double d = double.MaxValue;
@@ -123,7 +124,7 @@ public sealed partial class GameAuthority
     /// </summary>
     Building NextSiteFor(Unit u, double x, double z, Building done)
     {
-        bool lineOnly = done != null && WorkerLevel(u) <= IntelligenceRules.OrdersLevel;
+        bool lineOnly = done != null && DoesOnce(u);
         if (lineOnly && !WayRules.IsLine(BuildingDatabase.Get(done.Def))) return null;
         Building best = null;
         double bestD = double.MaxValue;

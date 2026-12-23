@@ -302,6 +302,7 @@ public partial class Main
             units.Add(id);
             _authority.OrderUnits(NetConst.HostNetId, new UnitOrderCommand(new List<long> { id }, UnitOrder.Build, mf.CenterX, mf.CenterZ, null, mill.Id));
             var u = _authority.Units.Get(id);
+            u.Auto = true; // 0.49: whom the player placed himself works at night too
             _world.TeleportPlayer(mf.CenterX, mf.Z0 - 6);
             clock.TotalHours = Math.Floor(clock.TotalHours / 24) * 24 + 24 + 22; // 22:00 the next day
             _authority.NightRestEnabled = true;
@@ -328,6 +329,7 @@ public partial class Main
             units.Add(id2);
             _authority.OrderUnits(NetConst.HostNetId, new UnitOrderCommand(new List<long> { id2 }, UnitOrder.Build, mf.CenterX, mf.CenterZ, null, mill.Id));
             var u2 = _authority.Units.Get(id2);
+            u2.Auto = true;
             bool inPlace = await WaitFor(() => _authority.NightResting(id2) && u2.Activity == UnitActivity.Rest, 20);
             await Wait(1);
             _world.Rig.ZoomTo(18f, 45f);

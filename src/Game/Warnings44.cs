@@ -138,7 +138,7 @@ public static class WarningRules
     public const string TextNoWay = "Arbeiter kommen nicht hin – kein Weg";
     public const string TextNoStore = "Arbeiter erreichen kein Lager";
     public const string TextStoreFull = "Lager voll – Arbeiter warten";
-    public const string TextHunger = "Arbeiter hungern – kein Essen im Lager";
+    public const string TextHunger = "Arbeiter hungern – im Dorf gibt es nichts zu essen";
 
     /// <summary>0.46: "Kein Strom: Fabrik steht still" / "Zu wenig Strom: 5 Gebäude stehen still".</summary>
     public static string TextPower(bool shortage, int count, string name) =>

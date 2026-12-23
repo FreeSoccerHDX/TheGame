@@ -186,6 +186,8 @@ public sealed partial class GameAuthority
         public double WaitSince = double.NaN;
         /// <summary>0.36: why the board found nothing for this idle worker (Unit.WaitReason while it stays idle).</summary>
         public string IdleReason;
+        /// <summary>0.49: what kept him from open work at his last look at the board (null = nothing open; GameAuthority.IdleWhy49.cs).</summary>
+        public string Hindrance;
         /// <summary>0.39: ways to marked nodes not found in a row, and no marks for this worker until then (GameAuthority.ClearMarks.cs).</summary>
         public int ClearFails;
         public double ClearPause;
@@ -641,7 +643,8 @@ public sealed partial class GameAuthority
                 st.Queued = false;
                 continue;
             }
-            if (NightHoldsIdle(u)) // 0.44 Feierabend: no new job at night (GameAuthority.NightRest44.cs)
+            bool night = NightHoldsIdle(u); // 0.44 Feierabend: at night only building work (GameAuthority.NightRest44.cs)
+            if (night && !NightWorkOpen(u))
             {
                 _jobQueue.Enqueue(id);
                 continue;
@@ -653,6 +656,12 @@ public sealed partial class GameAuthority
                 {
                     st.Queued = false;
                     st.IdleReason = null; // 0.36
+                    continue;
+                }
+                if (night) // he sleeps on: no reason to name
+                {
+                    st.NextCheck = JobTime + JobRules.RecheckSeconds(u.Id, JobTime);
+                    _jobQueue.Enqueue(id);
                     continue;
                 }
                 st.IdleReason = IdleReason(u, _scanBoards != null && _scanBoards.TryGetValue(u.Team, out var ib) ? ib : null); // 0.36 worker status
@@ -735,6 +744,8 @@ public sealed partial class GameAuthority
         public bool HutsNoTree;
         /// <summary>Why workers it finds nothing for stay idle (worked out on demand).</summary>
         public string IdleWhy;
+        /// <summary>0.49: there is work that goes on at night (worked out on demand).</summary>
+        public bool? NightWork;
         /// <summary>0.39: open marked nodes with free places, their bounds, places left, workers that compared them (GameAuthority.ClearMarks.cs).</summary>
         public readonly List<ClearTarget> Marks = new();
         public double MarkX0 = double.MaxValue, MarkX1 = double.MinValue, MarkZ0 = double.MaxValue, MarkZ1 = double.MinValue;
@@ -1005,21 +1016,38 @@ public sealed partial class GameAuthority
         int squad = SquadCategoryOf(u); // 0.17: a squad member prefers its category (GameAuthority.Intelligence.cs)
         // Goods are carried by carriers only; an idle worker may become one while the village has too few of them.
         bool porter = u.Porter != 0, mayCarry = porter || board.Porters < board.PorterQuota || squad == (int)JobCategory.Transport;
+        bool starves = Starves(u); // 0.49: only work that brings food (GameAuthority.Famine49.cs)
+        bool night = NightHoldsIdle(u); // 0.49: only building work (GameAuthority.NightRest44.cs)
+        ClearHindrances(); // 0.49: why he gets none of the open jobs (GameAuthority.IdleWhy49.cs)
         foreach (var job in board.Jobs)
         {
             bool goods = job.Cat == JobCategory.Transport;
             if (porter && !goods) continue;
+            if (starves && !FeedingJob(job) || night && !NightJob(job)) continue;
             int pr = Wanted(board, job.Cat, Math.Max(board.Priority[(int)job.Cat], job.MinPriority), out double least);
             if (squad == (int)job.Cat) pr = Math.Max(pr, JobRules.VeryHigh);
             // Hands must be free for carry jobs; 0.15: except bringing the load itself to a building that needs it.
             bool bringLoad = loaded && job.Order == UnitOrder.Carry && job.Source == 0 && job.Item == u.Carry && !job.Up; // 0.36: reserved materials come from the store
             if (job.Order == UnitOrder.Carry && loaded && !bringLoad) continue;
-            if (goods && !mayCarry && !bringLoad) continue;
+            bool carriersEnough = goods && !mayCarry && !bringLoad;
             // 0.15: idle workers help on a site beyond its slots (JobRules.SiteWorkersWhenIdle), with a lower score.
             int slots = job.Order == UnitOrder.Build ? JobRules.SiteWorkersWhenIdle(job.Slots) : job.Slots;
             if (pr <= 0 || job.Blocked || job.Full(slots)) continue;
-            if (_kickCooldown.Count > 0 && JobBlockedFor(u, job)) continue; // 0.33: kicked from this tower a moment ago; 0.43: no way there (every job kind)
-            if (_danger.Count > 0 && DangerAt(board.Team, job.X, job.Z)) continue; // 0.36: nobody walks back into a danger
+            if (carriersEnough)
+            {
+                if (job.Source != 0 || job.StoreDrop != null) Hindered(Hindrance.Carriers, job); // not: the item is missing anyway
+                continue;
+            }
+            if (_kickCooldown.Count > 0 && JobBlockedFor(u, job)) // 0.33: kicked from this tower a moment ago; 0.43: no way there (every job kind)
+            {
+                if (FoundNoWay(u)) Hindered(Hindrance.NoWay, job);
+                continue;
+            }
+            if (_danger.Count > 0 && DangerAt(board.Team, job.X, job.Z)) // 0.36: nobody walks back into a danger
+            {
+                Hindered(Hindrance.Danger, job);
+                continue;
+            }
             double d;
             long source = 0;
             if (bringLoad) d = Dist(u.X, u.Z, job.X, job.Z);
@@ -1057,16 +1085,28 @@ public sealed partial class GameAuthority
                             source = sb.Id;
                         }
                     }
-                if (d > (porter ? JobRules.MaxJobDistance : JobRules.MaxCarryDistance) * reach) continue;
+                if (d > (porter ? JobRules.MaxJobDistance : JobRules.MaxCarryDistance) * reach)
+                {
+                    if (d < double.MaxValue) Hindered(Hindrance.TooFar, job, d);
+                    continue;
+                }
             }
             else d = Dist(u.X, u.Z, job.X, job.Z);
-            if (d > JobRules.MaxJobDistance * reach) continue; // far-away idle workers do not walk across the map for a job
+            if (d > JobRules.MaxJobDistance * reach) // far-away idle workers do not walk across the map for a job
+            {
+                Hindered(Hindrance.TooFar, job, d);
+                continue;
+            }
             double score = JobRules.Score(pr, job.Urgency, d, board.InCategory[(int)job.Cat]) * SquadFactor(squad, job.Cat) * job.Boost * least; // 0.36: building priority
             if (job.Taken >= job.Slots) score *= 0.5; // 0.15: an extra builder
             if (bringLoad) source = -1; // marker: no fetching, the load goes straight to the building
             if (score > bestScore && WayExtra(u, job, source) is > 0 and var extra) // around a river or cliff (GameAuthority.Routes.cs)
             {
-                if (d + extra > JobRules.MaxJobWay) continue;
+                if (d + extra > JobRules.MaxJobWay)
+                {
+                    Hindered(Hindrance.Detour, job, d + extra);
+                    continue;
+                }
                 score *= JobRules.Score(pr, job.Urgency, d + extra, 0) / JobRules.Score(pr, job.Urgency, d, 0);
             }
             if (score > bestScore)
@@ -1079,7 +1119,7 @@ public sealed partial class GameAuthority
         // Gathering around the drop-off nearest to the worker.
         (ResourceId Id, NodeFacts F)? bestNode = null;
         JobCategory nodeCat = JobCategory.Wood;
-        if (board.DropOffs.Count > 0 && !porter)
+        if (board.DropOffs.Count > 0 && !porter && !starves && !night)
             foreach (var (kind, cat) in new[] { (ResourceKind.Tree, JobCategory.Wood), (ResourceKind.Rock, JobCategory.Stone) })
             {
                 int pr = Wanted(board, cat, board.Priority[(int)cat], out double least);
@@ -1098,7 +1138,7 @@ public sealed partial class GameAuthority
                     nodeCat = cat;
                 }
             }
-        if (!porter && BestMark(board, u, squad, out double markScore) is { } marked && markScore > bestScore) // 0.39 marked trees and rocks
+        if (!porter && !starves && !night && BestMark(board, u, squad, out double markScore) is { } marked && markScore > bestScore) // 0.39 marked trees and rocks
         {
             AssignMark(u, board, marked);
             return true;
@@ -1118,6 +1158,7 @@ public sealed partial class GameAuthority
         }
         if (best == null)
         {
+            JobOf(u).Hindrance = HindranceText(); // 0.49
             if (u.Porter != TransportRules.VillagePorter || board.PortersFixed || JobTime - JobOf(u).PorterIdleSince < TransportRules.PorterIdleSeconds) return false;
             SetPorter(u, TransportRules.NoPorter); // nothing to carry for a while: other work again
             board.Porters--;
@@ -1203,7 +1244,7 @@ public sealed partial class GameAuthority
             double d = Dist(o.X, o.Z, x, z);
             if (d >= bestD || !IntelligenceRules.UsesBoard(WorkerLevel(o)) || SquadCategoryOf(o) != squad) continue;
             if (_jobStates.TryGetValue(id, out var st) && (st.HoldUntil > JobTime || st.PinnedUntil > JobTime)) continue;
-            if (KickedFrom(id, job.Target) || WayExtra(o, job, 0) is > 0) continue;
+            if (KickedFrom(id, job.Target) || WayExtra(o, job, 0) is > 0 || (Starves(o) && !FeedingJob(job))) continue;
             (best, bestD) = (o, d);
         }
         return best;

@@ -104,6 +104,7 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(TransportRules.TextNoWorker, true));
             return 0;
         }
+        ClearQueues(units); // 0.49
         foreach (var u in units) OrderTransport(u, b, once: !chosen && IntelligenceRules.UsesBoard(WorkerLevel(u)));
         FlushUnits();
         Sink?.Send(netId, new NoticeEvent(units.Count == 1 ? $"Ein Träger geht zu: {def.Name}" : $"{units.Count} Träger gehen zu: {def.Name}", false));
@@ -132,7 +133,7 @@ public sealed partial class GameAuthority
     /// <summary>Makes own workers carriers or lets them do other work again (level 2 and up).</summary>
     public int SetPorters(int netId, List<long> ids, bool on)
     {
-        if (ids == null || ids.Count == 0 || ids.Count > UnitRules.MaxOrderUnits) return 0;
+        if (ids == null || ids.Count == 0 || TooManyUnits(netId, ids)) return 0;
         int team = TeamOf(netId), n = 0;
         bool low = false;
         foreach (long id in ids.Distinct())
@@ -145,6 +146,7 @@ public sealed partial class GameAuthority
                 continue;
             }
             n++;
+            if (on) ClearQueue(u); // 0.49
             SetPorter(u, on ? TransportRules.PlayerPorter : TransportRules.NoPorter);
             if (u.Squad != 0 && on) u.Squad = 0;
             if (u.Order != UnitOrder.Idle && u.CarryCount <= 0 && (on || u.Order == UnitOrder.Carry)) SetIdle(u);
