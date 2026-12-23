@@ -259,8 +259,8 @@ public partial class StockHistoryPopup : PanelContainer
             }
             if (font != null)
             {
-                DrawString(font, new Vector2(plot.Position.X, Size.Y - 6), $"vor {_minutes} min", HorizontalAlignment.Left, -1, 12, UiTheme.TextDim);
-                DrawString(font, new Vector2(plot.End.X - 40, Size.Y - 6), "jetzt", HorizontalAlignment.Right, 40, 12, UiTheme.TextDim);
+                DrawString(font, new Vector2(plot.Position.X, Size.Y - 6), L.T($"vor {_minutes} min"), HorizontalAlignment.Left, -1, 12, UiTheme.TextDim);
+                DrawString(font, new Vector2(plot.End.X - 40, Size.Y - 6), L.T("jetzt"), HorizontalAlignment.Right, 40, 12, UiTheme.TextDim);
             }
             int slots = StockHistoryRules.SamplesIn(_minutes);
             if (_values.Count == 0) return;

@@ -168,12 +168,12 @@ public partial class BuildCard : Button
     {
         var font = UiTheme.Bold;
         for (int size = 13; size > 10; size--)
-            if (font.GetStringSize(name, HorizontalAlignment.Left, -1, size).X <= Width - 8 - 20) return size;
+            if (font.GetStringSize(L.T(name), HorizontalAlignment.Left, -1, size).X <= Width - 8 - 20) return size;
         return 10;
     }
 
     /// <summary>The name does not fit on the card (tests: none).</summary>
-    public bool NameCut => UiTheme.Bold.GetStringSize(Def.Name, HorizontalAlignment.Left, -1, NameSize(Def.Name)).X > Width - 8 - (_arrowRoom.Visible ? 20 : 0);
+    public bool NameCut => UiTheme.Bold.GetStringSize(L.T(Def.Name), HorizontalAlignment.Left, -1, NameSize(Def.Name)).X > Width - 8 - (_arrowRoom.Visible ? 20 : 0);
 
     /// <summary>0.49: the small digit that chooses this tab or card (0 = none).</summary>
     public static void SetNumber(Button b, int n)

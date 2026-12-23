@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Gnomeworks.Core;
 using Gnomeworks.Net;
 
 namespace Gnomeworks.World;
@@ -105,7 +106,7 @@ public partial class RemotePlayer : Node3D
         _model.SetSilhouetteColor(c.Lerp(Colors.White, 0.35f) with { A = 0.6f });
         _tagColor = c.Lerp(Colors.White, 0.62f);
         _tagOutline = c.Darkened(0.72f) with { A = 0.9f };
-        _tag.Text = Info.Name ?? "";
+        _tag.Raw().Text = Info.Name ?? "";
         // 0.30 clans: "[Clan]" on a second line; the tag takes the clan's colour.
         var clan = ClanOf?.Invoke(Info);
         ClanShown = clan?.Name;

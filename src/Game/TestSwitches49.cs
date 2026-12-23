@@ -13,7 +13,7 @@ public static class TestSwitches
     static readonly HashSet<string> Names = new(StringComparer.Ordinal)
     {
         "shots", "tour-only", "mp-test", "mp-only", "mp-time", "debug-commands", "village-sites-only", "load-probe", "log-map", "hang-profile",
-        "simulate-crash", "crash-wait", "crash-logs", "guard-loopback", "password-seconds", "password-answers", "password-keep", "mods-extra", "mod-fix-auto",
+        "simulate-crash", "crash-wait", "crash-logs", "guard-loopback", "password-seconds", "password-answers", "password-keep", "mods-extra", "lang-report", "mod-fix-auto",
     };
 
     /// <summary>True for a switch (without the leading "--") that player builds ignore.</summary>

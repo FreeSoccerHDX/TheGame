@@ -138,7 +138,7 @@ public partial class MultiplayerDialog : Control
         dc.SizeFlagsVertical = SizeFlags.ExpandFill;
         _detailContent = dc;
         d.AddChild(dc);
-        _dTitle = UiTheme.Label("", 23, UiTheme.Text, bold: true);
+        _dTitle = UiTheme.Label("", 23, UiTheme.Text, bold: true).Raw();
         _dTitle.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _dTitle.ClipText = true;
         dc.AddChild(_dTitle);
@@ -490,7 +490,7 @@ public partial class MultiplayerDialog : Control
             string detail = s.Address + (s.LastWorld != null ? $" · Welt „{s.LastWorld}“" : ""); // 0.49: the state on the right
             var row = MenuBrowser.Row(s.Name, "", detail, out var title, out _);
             row.Name = "Server_" + i;
-            title.Name = "TitleLabel";
+            title.Raw().Name = "TitleLabel";
             row.FocusEntered += () => Select(index);
             row.GuiInput += e => OnRowInput(row, index, e);
             _list.AddChild(row);

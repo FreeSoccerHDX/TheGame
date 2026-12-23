@@ -170,7 +170,7 @@ public static class WikiDatabase
         var hits = new List<WikiHit>();
         foreach (var e in _all)
         {
-            string title = WikiRules.Fold(e.Title), alias = WikiRules.Fold(string.Join(" ", e.Aliases)), text = WikiRules.Fold(KeyText.Resolve(e.Text)); // 0.43: search the shown keys
+            string title = WikiRules.Fold(L.T(e.Title)), alias = WikiRules.Fold(string.Join(" ", e.Aliases.Select(L.T))), text = WikiRules.Fold(L.T(KeyText.Resolve(e.Text))); // 0.43: search the shown keys
             int rank = 0;
             foreach (var w in words)
             {
@@ -184,11 +184,27 @@ public static class WikiDatabase
             }
             if (rank >= 0) hits.Add(new WikiHit(e, rank));
         }
-        return hits.OrderBy(h => h.Rank).ThenBy(h => h.Entry.Source == null ? 0 : 1).ThenBy(h => h.Entry.Title, StringComparer.CurrentCulture).ToList();
+        return hits.OrderBy(h => h.Rank).ThenBy(h => h.Entry.Source == null ? 0 : 1).ThenBy(h => L.T(h.Entry.Title), StringComparer.CurrentCulture).ToList();
     }
 
     /// <summary>The terms that link to entries (longest first).</summary>
-    public static IReadOnlyList<(string Term, string Id)> LinkTerms => _terms;
+    public static IReadOnlyList<(string Term, string Id)> LinkTerms
+    {
+        get
+        {
+            if (!L.Translated) return _terms;
+            if (_shownTerms == null || _termsBook != L.Book || _termsOf != _terms)
+            {
+                (_termsBook, _termsOf) = (L.Book, _terms);
+                _shownTerms = _terms.Select(t => (Term: L.T(t.Term), t.Id)).DistinctBy(t => t.Term).OrderByDescending(t => t.Term.Length).ThenBy(t => t.Term, StringComparer.Ordinal).ToList();
+            }
+            return _shownTerms;
+        }
+    }
+
+    // 0.49: the terms in the player's language.
+    static List<(string Term, string Id)> _shownTerms;
+    static object _termsBook, _termsOf;
 }
 
 /// <summary>Texts of the generated entries (cost, age, workers, recipes).</summary>

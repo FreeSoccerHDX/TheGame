@@ -444,6 +444,26 @@ Ein Fehler, `error()` oder eine überschrittene Grenze schaltet dieses Skript ab
 eine Meldung wie „Skript „…“ (datei.lua) abgeschaltet: Zeile 6: Rechenbudget … überschritten (Endlosschleife?)“. `pcall` fängt gewöhnliche
 Fehler ab, aber keine Grenze. Der Ablauf ist wiederholbar: Tabellen behalten ihre Reihenfolge, `math.random` hängt vom Seed der Welt ab.
 
+## Übersetzen
+
+Das Spiel gibt es auf Deutsch und Englisch. Die Texte deiner Mod stehen in ihren Dateien so, wie du sie schreibst. Für die andere
+Sprache legst du `lang/en.json` in den Ordner der Mod: links der Text genau wie in deinen Dateien, rechts die Übersetzung.
+
+```json
+{
+  "Steinbank": "Stone Bench",
+  "Eine Bank aus Stein.": "A bench made of stone.",
+  "{0} Bänke gebaut": "{0} {0|bench|benches} built",
+  "{0} hat die Bank benutzt": "{0!} used the bench"
+}
+```
+
+- `{0}`, `{1}` … stehen für Werte, die ein Skript in den Text einsetzt; `{0|bench|benches}` wählt nach der Zahl Einzahl oder Mehrzahl,
+  `{0!}` übernimmt den Wert unverändert (Namen von Spielern).
+- Fehlt eine Übersetzung, erscheint der Text aus deiner Mod. Schreibst du deine Mod gleich auf Englisch, brauchst du die Datei nicht.
+- Ein Eintrag für einen Text des Spiels ersetzt dessen Übersetzung.
+- Im Mehrspieler sieht jeder die Mod in seiner Sprache; alle brauchen dafür dieselbe Mod.
+
 ## Fehler finden
 
 - Der Mod-Manager zeigt zu jeder Mod alle Meldungen mit Datei und Zeile.

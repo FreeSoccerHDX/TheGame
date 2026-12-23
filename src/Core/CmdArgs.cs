@@ -23,7 +23,7 @@ public sealed class CmdArgs
     }
 
     /// <summary>0.49: a player's start: nothing but folders, files and names given. Everything else is a script (tours, tests, benchmarks).</summary>
-    public bool PlayerStart => _values.Keys.All(k => k is "saves" or "settings" or "name" or "player-id" or "window-test");
+    public bool PlayerStart => _values.Keys.All(k => k is "saves" or "settings" or "name" or "player-id" or "lang" or "window-test");
 
     public bool Has(string key) => _values.ContainsKey(key);
 

@@ -85,7 +85,7 @@ public partial class UnitPanel : Control
     static float WidthOf(Label l, float least)
     {
         if (!l.Visible) return 0f;
-        float w = Mathf.Ceil(l.GetThemeFont("font").GetStringSize(l.Text, HorizontalAlignment.Left, -1, l.GetThemeFontSize("font_size")).X) + 2f;
+        float w = Mathf.Ceil(l.GetThemeFont("font").GetStringSize(L.T(l.Text), HorizontalAlignment.Left, -1, l.GetThemeFontSize("font_size")).X) + 2f;
         return w > least ? Mathf.Clamp(w * 0.56f, least, Mathf.Max(least, TextAlone)) : w;
     }
 

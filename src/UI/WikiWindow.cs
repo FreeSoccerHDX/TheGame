@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Gnomeworks.Core;
 using Gnomeworks.Game;
 
 namespace Gnomeworks.UI;
@@ -186,7 +187,7 @@ public partial class WikiWindow : Control, INeedsMouse
         _caption = CraftingStyle.Text("", 12, UiTheme.TextDim);
         _caption.Visible = false;
         page.AddChild(_caption);
-        _text = MakeRich(16);
+        _text = MakeRich(16).Raw(); // 0.49: translated in Show, before the links are set
         page.AddChild(_text);
         _see = MakeRich(14);
         page.AddChild(_see);
@@ -281,7 +282,7 @@ public partial class WikiWindow : Control, INeedsMouse
         _caption.Text = e.Caption ?? "";
         _caption.Visible = image != null && !string.IsNullOrEmpty(e.Caption);
         var links = new List<string>();
-        _text.Text = WikiRules.ToBbcode(KeyText.Resolve(e.Text), e.Id, WikiDatabase.LinkTerms, links); // 0.43: "{key:…}" = current binding
+        _text.Text = WikiRules.ToBbcode(L.T(KeyText.Resolve(e.Text)), e.Id, WikiDatabase.LinkTerms, links); // 0.43: "{key:…}" = current binding
         _caption.Text = KeyText.Resolve(_caption.Text);
         ShownLinks = links;
         var see = e.See.Where(s => s != e.Id && WikiDatabase.Get(s) != null).Distinct().ToList();
