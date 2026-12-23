@@ -44,7 +44,7 @@ Was in welcher Version dazukam, steht unter [Was ist neu?](docs/CHANGELOG.md)
 
 ## Steuerung
 
-Alle Tasten lassen sich unter Optionen → Tastenbelegung ändern. Im Spiel hilft das Wiki mit **F1**.
+Alle Tasten lassen sich unter Optionen → Maus & Tasten ändern. Im Spiel hilft das Wiki mit **F1**.
 
 | Taste | Aktion |
 |---|---|
