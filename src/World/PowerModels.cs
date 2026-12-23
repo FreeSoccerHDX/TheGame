@@ -37,9 +37,9 @@ public static class PowerModels
     /// <summary>The model for an energy building id, or null for other ids.</summary>
     public static Node3D Create(string id, BuildingDef def) => id switch
     {
-        "building.water_wheel" => WaterWheel(),
+        "building.water_wheel" => Look48.WaterWheel(), // 0.48
         "building.burner_generator" => Generator(),
-        "building.power_pole" => Pole(),
+        "building.power_pole" => Look48.PowerPole(PoleTop),
         "building.power_pylon" => Pylon(), // 0.33
         "building.lamp" => Lamp(),
         _ => null,
@@ -58,47 +58,13 @@ public static class PowerModels
     static MeshInstance3D Cyl(Node3D p, float r, float h, Material m, Vector3 pos, Vector3? rot = null, int sides = 8) =>
         Add(p, new CylinderMesh { TopRadius = r, BottomRadius = r, Height = h, RadialSegments = sides, Rings = 1 }, m, pos, rot);
 
-    static Node3D WaterWheel()
-    {
-        var root = new Node3D();
-        // two posts and an axle along X, wheel in the YZ plane turning around X
-        Box(root, new Vector3(0.2f, 1.6f, 0.2f), Dark, new Vector3(-0.85f, 0.8f, 0f));
-        Box(root, new Vector3(0.2f, 1.6f, 0.2f), Dark, new Vector3(0.85f, 0.8f, 0f));
-        var wheel = new Node3D { Name = "Wheel", Position = new Vector3(0f, 1.2f, 0f) };
-        root.AddChild(wheel);
-        Cyl(wheel, 0.08f, 1.96f, Iron, Vector3.Zero, new Vector3(0, 0, 90));
-        for (int i = 0; i < 8; i++)
-        {
-            float a = i * 45f;
-            var arm = new Node3D { RotationDegrees = new Vector3(a, 0, 0) };
-            wheel.AddChild(arm);
-            Box(arm, new Vector3(0.1f, 0.95f, 0.08f), Wood, new Vector3(0.35f, 0.5f, 0f));
-            Box(arm, new Vector3(0.1f, 0.95f, 0.08f), Wood, new Vector3(-0.35f, 0.5f, 0f));
-            Box(arm, new Vector3(0.9f, 0.08f, 0.32f), Wood, new Vector3(0f, 0.98f, 0f));
-        }
-        return root;
-    }
-
     static Node3D Generator()
     {
-        var root = new Node3D();
-        Box(root, new Vector3(0.85f, 0.8f, 0.85f), Stone, new Vector3(0, 0.4f, 0));
-        Box(root, new Vector3(0.4f, 0.3f, 0.05f), Iron, new Vector3(0, 0.35f, -0.43f));
-        Cyl(root, 0.1f, 0.6f, Iron, new Vector3(0.25f, 1.0f, 0.25f));
-        Cyl(root, 0.22f, 0.3f, Iron, new Vector3(-0.15f, 0.95f, 0f), new Vector3(0, 0, 90));
-        Add(root, new SphereMesh { Radius = 0.1f, Height = 0.2f }, BulbOff, new Vector3(0, 0.35f, -0.47f), null, "Glow");
+        var root = Look48.Generator(); // 0.48
+        Add(root, new BoxMesh { Size = new Vector3(0.3f, 0.21f, 0.03f) }, BulbOff, new Vector3(0, 0.33f, -0.42f), null, "Glow");
         return root;
     }
 
-    static Node3D Pole()
-    {
-        var root = new Node3D();
-        Cyl(root, 0.08f, PoleTop + 0.1f, Wood, new Vector3(0, (PoleTop + 0.1f) / 2f, 0), null, 6);
-        Box(root, new Vector3(0.9f, 0.08f, 0.08f), Dark, new Vector3(0, PoleTop - 0.1f, 0));
-        foreach (float x in new[] { -0.4f, 0f, 0.4f })
-            Cyl(root, 0.04f, 0.1f, Glass, new Vector3(x, PoleTop - 0.01f, 0));
-        return root;
-    }
 
     /// <summary>0.33: Hochspannungsmast - stone base, a tapering metal lattice tower, two cross arms with insulators.</summary>
     static Node3D Pylon()
@@ -161,11 +127,8 @@ public static class PowerModels
 
     static Node3D Lamp()
     {
-        var root = new Node3D();
-        Cyl(root, 0.18f, 0.12f, Stone, new Vector3(0, 0.06f, 0));
-        Cyl(root, 0.05f, 1.5f, Iron, new Vector3(0, 0.8f, 0));
-        Box(root, new Vector3(0.36f, 0.06f, 0.36f), Iron, new Vector3(0, 1.78f, 0));
-        Add(root, new SphereMesh { Radius = 0.15f, Height = 0.3f }, BulbOff, new Vector3(0, 1.62f, 0), null, "Bulb");
+        var root = Look48.LampPost(); // 0.48
+        Add(root, new SphereMesh { Radius = 0.12f, Height = 0.24f, RadialSegments = 16, Rings = 8 }, BulbOff, new Vector3(0, 1.62f, 0), null, "Bulb");
         root.AddChild(new OmniLight3D
         {
             Name = "Light", Position = new Vector3(0, 1.55f, 0), OmniRange = 9f, LightEnergy = 1.6f,

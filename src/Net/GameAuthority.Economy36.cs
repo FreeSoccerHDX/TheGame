@@ -106,7 +106,7 @@ public sealed partial class GameAuthority
         if (t <= 0) return false;
         b.Handled = true;
         b.Wait = t;
-        u.Activity = UnitActivity.Work;
+        u.Activity = UnitActivity.Handle;
         StoreHandling?.Invoke(u, store, items, t, handIn);
         return true;
     }

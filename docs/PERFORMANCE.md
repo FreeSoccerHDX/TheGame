@@ -575,6 +575,37 @@ kaum etwas.
 **Offen.** Gebäude sind weiter 4–8 Meshes je Haus (ungebackene benannte Teile, Bodenschatten); eine Fernstufe als
 MultiMesh je Gebäudeart würde die Draw-Calls weiter senken. `PowerGraph.Update` (src/Net) legt noch ~12 KB je Bild an.
 
+## Neue Gebäudemodelle und Bäume (0.48)
+
+`--bench-city=near,mid,far --bench-buildings=300 --bench-gnomes=200 --bench-frames=250`, 1600×900, Stufe 2, Debug-Build, Mittel aus je vier Läufen (abwechselnd, Streuung ±15 %):
+
+| Blick | alt | neu |
+|---|---|---|
+| nah (30 m) | 78 FPS, 5830 Draws, 1,98 Mio. Dreiecke | 91 FPS, 5430 Draws, 2,60 Mio. |
+| mittel (110 m) | 59 FPS, 8960 Draws, 2,94 Mio. | 76 FPS, 7670 Draws, 4,32 Mio. |
+| fern (250 m) | 80 FPS, 4850 Draws, 3,16 Mio. | 110 FPS, 3600 Draws, 4,39 Mio. |
+
+Nach der zweiten Runde (Holzhaus, Langhaus, Sägewerk, Schmelze, Weberei, Waffenschmiede, Ziegelei, Stall, Wachturm, Palisade, Tor), Mittel aus je drei Läufen (große Streuung, andere Programme liefen mit):
+
+| Blick | alt | neu |
+|---|---|---|
+| nah (30 m) | 82 FPS, 5820 Draws, 1,95 Mio. | 90 FPS, 5480 Draws, 3,32 Mio. |
+| mittel (110 m) | 71 FPS, 9000 Draws, 2,98 Mio. | 80 FPS, 7720 Draws, 5,71 Mio. |
+| fern (250 m) | 95 FPS, 4950 Draws, 3,22 Mio. | 103 FPS, 3620 Draws, 5,43 Mio. |
+
+Nach der dritten Runde (alle 65 Gebäude), je ein Lauf direkt nacheinander, während Tests liefen (nur der Vergleich zählt):
+
+| Blick | alt | neu |
+|---|---|---|
+| nah (30 m) | 69 FPS, 5830 Draws, 2,00 Mio. | 86 FPS, 5450 Draws, 3,90 Mio. |
+| mittel (110 m) | 54 FPS, 8870 Draws, 2,90 Mio. | 76 FPS, 7630 Draws, 6,69 Mio. |
+| fern (250 m) | 72 FPS, 4880 Draws, 3,17 Mio. | 103 FPS, 3560 Draws, 6,02 Mio. |
+
+- Gleiche Gebäude teilen sich die gebackenen Meshes (`StaticBatch.Bake(model, key)`), der Renderer zeichnet sie als Instanzen.
+- Schindeln, Einzelsteine und Bretter (`Look48._detail`) liegen in einem eigenen Mesh `BatchedDetail`: kein Schattenwurf, Ende
+  bei `PartRange` des Presets. Darunter liegt ein glatter Körper in gleicher Farbe.
+- `Look48Settle.cs` ist erzeugt (`ModelSheet.tscn -- --sheet-settle=DATEI`): Millimeter-Verschiebungen gegen flackernde Flächen.
+
 ## Weite Wege (Game/LandRoutes.cs)
 
 Grobe Wege über Furten, Pässe, Rampen und Stege für Einheiten, Gegner und Held: 32-m-Stücke mit 4-m-Zellen (2 m an

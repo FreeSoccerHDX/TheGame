@@ -3,7 +3,6 @@
 Usage:  python -I tools/generate_icons_siege45.py [output_dir] [preview.png]
   crossbow.png       Armbrust (item), lying the other way round than the research icon tech_crossbow.png
   plate_armour.png   Plattenrüstung (item): breastplate with pauldrons and a gorget
-  castle.png         Burg: keep between two round towers, gate, red flag
   tech_catapult.png  Wurfmaschinen: a catapult with its arm up and a flying stone
   tech_knight.png    Rittertum: a closed helm with a red plume
 Fixed seed: the output is reproducible.
@@ -26,7 +25,6 @@ RED, RED_DARK = (196, 44, 36), (146, 28, 26)
 GOLD = (232, 186, 72)
 STEEL, STEEL_LIGHT, STEEL_DARK, STEEL_DEEP = (176, 184, 198), (220, 226, 236), (128, 136, 152), (70, 76, 90)
 ROPE = (222, 206, 164)
-SLATE = (84, 92, 112)
 
 
 def icon_crossbow(ic, rng):
@@ -67,37 +65,6 @@ def icon_plate_armour(ic, rng):
     with ic.piece() as L:  # gorget
         L.poly([(190, 74), (322, 74), (342, 132), (170, 132)], STEEL_DARK)
         L.line([(180, 124), (332, 124)], GOLD, 10)
-
-
-def icon_castle(ic, rng):
-    with ic.piece() as L:  # flag
-        L.line([(256, 130), (256, 26)], WOOD_DARK[1], 9)
-        L.poly([(260, 30), (348, 48), (330, 66), (348, 88), (260, 84)], RED)
-    with ic.piece() as L:  # keep
-        L.poly([(186, 130), (326, 130), (326, 330), (186, 330)], STONE[2])
-        L.poly([(256, 130), (326, 130), (326, 330), (256, 330)], STONE[1])
-        for x in (178, 218, 258, 298):
-            L.poly([(x, 100), (x + 30, 100), (x + 30, 134), (x, 134)], STONE[2])
-        for x in (212, 284):
-            L.poly([(x, 176), (x + 16, 176), (x + 16, 218), (x, 218)], WOOD_DARK[0])
-    with ic.piece() as L:  # wall with the gate
-        L.poly([(120, 280), (392, 280), (392, 440), (120, 440)], STONE[3])
-        for x in range(128, 392, 44):
-            L.poly([(x, 256), (x + 26, 256), (x + 26, 284), (x, 284)], STONE[3])
-        L.circle((256, 350), 44, WOOD_DARK[1])
-        L.poly([(212, 350), (300, 350), (300, 440), (212, 440)], WOOD_DARK[1])
-        for x in (234, 256, 278):
-            L.line([(x, 316), (x, 440)], STEEL_DARK, 6)
-        for y in (350, 390):
-            L.line([(214, y), (298, y)], STEEL_DARK, 6)
-    for x in (92, 420):
-        with ic.piece() as L:  # round towers with pointed roofs
-            L.poly([(x - 48, 220), (x + 48, 220), (x + 54, 452), (x - 54, 452)], STONE[2])
-            L.poly([(x + 8, 220), (x + 48, 220), (x + 54, 452), (x + 8, 452)], STONE[1])
-            L.poly([(x - 7, 290), (x + 7, 290), (x + 7, 336), (x - 7, 336)], WOOD_DARK[0])
-        with ic.piece() as L:
-            L.poly([(x - 64, 226), (x + 64, 226), (x, 110)], SLATE)
-            L.poly([(x, 110), (x + 64, 226), (x + 14, 226)], (62, 70, 88))
 
 
 def icon_tech_catapult(ic, rng):
@@ -147,7 +114,7 @@ def icon_tech_knight(ic, rng):
                 L.circle((256 + sx * (44 + i * 26), 306 + (i % 2) * 24), 8, (34, 34, 40))
 
 
-ICONS = [("crossbow", icon_crossbow), ("plate_armour", icon_plate_armour), ("castle", icon_castle), ("tech_catapult", icon_tech_catapult), ("tech_knight", icon_tech_knight)]
+ICONS = [("crossbow", icon_crossbow), ("plate_armour", icon_plate_armour), ("tech_catapult", icon_tech_catapult), ("tech_knight", icon_tech_knight)]
 
 
 def main():

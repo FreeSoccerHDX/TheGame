@@ -1,4 +1,4 @@
-"""Generates the 0.40 icons of the ships: harbour, pier, build_boat_small, build_boat_large.
+"""Generates the 0.40 icons of the ships: build_boat_small, build_boat_large.
 
 Usage:  python -I tools/generate_icons_ships.py [output_dir] [preview.png]
 Default output: assets/icons. Colours and drawing helpers come from generate_icons_weapons.py / generate_icons.py;
@@ -9,7 +9,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_icons_weapons as gw  # noqa: E402
-from generate_icons_weapons import STONES, WOOD, WOOD_DARK  # noqa: E402
+from generate_icons_weapons import (  # noqa: E402
+    WOOD, WOOD_DARK,
+)
 
 SEA = [(38, 84, 122), (58, 120, 164), (124, 182, 212)]
 SAIL = [(196, 182, 150), (228, 216, 184), (246, 238, 214)]
@@ -75,52 +77,7 @@ def icon_build_boat_large(ic, rng):
     water(ic, 420, 20, 492)
 
 
-def icon_harbour(ic, rng):
-    """A boat house with a red roof on posts over the water, a small sail beside it."""
-    mast(ic, 408, 190, 390, 12)
-    with ic.piece() as L:
-        L.poly([(418, 204), (492, 346), (418, 356)], SAIL[2])
-    hull(ic, 344, 450, 372, 50, 30)
-    with ic.piece() as L:  # posts
-        for x in (76, 180, 286):
-            L.poly([(x, 372), (x + 24, 372), (x + 24, 452), (x, 452)], WOOD_DARK[0])
-    with ic.piece() as L:  # quay
-        L.poly([(40, 362), (340, 362), (340, 392), (40, 392)], STONES[1])
-        L.poly([(40, 362), (340, 362), (340, 372), (40, 372)], STONES[2])
-    with ic.piece() as L:  # hall
-        L.poly([(72, 226), (308, 226), (308, 362), (72, 362)], WOOD[1])
-        for y in (256, 288, 320):
-            L.line([(76, y), (304, y)], WOOD_DARK[1], 6)
-    with ic.piece() as L:  # gate with the bow of a new ship
-        L.poly([(126, 362), (126, 268), (190, 236), (254, 268), (254, 362)], WOOD_DARK[0])
-        L.poly([(146, 296), (234, 296), (212, 362), (168, 362)], WOOD[2])
-        L.line([(190, 290), (190, 362)], WOOD_DARK[1], 8)
-    with ic.piece() as L:  # roof
-        L.poly([(40, 240), (190, 96), (340, 240), (308, 254), (190, 142), (72, 254)], RED[1])
-        L.poly([(40, 240), (190, 96), (190, 118), (54, 248)], RED[2])
-    water(ic, 430, 24, 488)
-
-
-def icon_pier(ic, rng):
-    """Planks on posts running out over the water."""
-    water(ic, 330, 24, 488)
-    with ic.piece() as L:
-        for x, y in ((92, 330), (214, 296), (326, 262)):
-            L.poly([(x, y), (x + 26, y), (x + 26, y + 120), (x, y + 120)], WOOD_DARK[0])
-        for x, y in ((222, 390), (340, 340), (432, 300)):
-            L.poly([(x, y), (x + 26, y), (x + 26, y + 92), (x, y + 92)], WOOD_DARK[1])
-    with ic.piece() as L:
-        L.poly([(52, 316), (340, 222), (480, 290), (206, 414)], WOOD[1])
-        for i in range(7):
-            t = i / 7
-            ax, ay = 52 + 288 * t, 316 - 94 * t
-            bx, by = 206 + 274 * t, 414 - 124 * t
-            L.poly([(ax, ay), (ax + 28, ay - 9), (bx + 26, by - 12), (bx, by)], WOOD[2])
-        L.poly([(52, 316), (206, 414), (206, 430), (52, 332)], WOOD_DARK[1])
-        L.poly([(206, 414), (480, 290), (480, 306), (206, 430)], WOOD_DARK[1])
-
-
-gw.ICONS = [("harbour", icon_harbour), ("pier", icon_pier), ("build_boat_small", icon_build_boat_small), ("build_boat_large", icon_build_boat_large)]
+gw.ICONS = [("build_boat_small", icon_build_boat_small), ("build_boat_large", icon_build_boat_large)]
 gw.SEED = 20264001
 
 if __name__ == "__main__":

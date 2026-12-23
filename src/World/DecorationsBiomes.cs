@@ -115,20 +115,6 @@ public static partial class Decorations
     static void Puff(SurfaceTool st, float x, float y, float z, float radius, float height, int sides = 9, int rings = 4) =>
         st.AppendFrom(new SphereMesh { Radius = radius, Height = height, RadialSegments = sides, Rings = rings }, 0, At(x, y, z));
 
-    /// <summary><see cref="Puff"/> with vertex colours, for surfaces that also hold <see cref="Frond"/>s.</summary>
-    static void LeafPuff(SurfaceTool st, float x, float y, float z, float radius, float height, int sides = 8, int rings = 4)
-    {
-        var arrays = new SphereMesh { Radius = radius, Height = height, RadialSegments = sides, Rings = rings }.GetMeshArrays();
-        var v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-        var n = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
-        foreach (int i in arrays[(int)Mesh.ArrayType.Index].AsInt32Array())
-        {
-            st.SetNormal(n[i]);
-            st.SetColor(Colors.White);
-            st.AddVertex(v[i] + new Vector3(x, y, z));
-        }
-    }
-
     /// <summary>
     /// A long leaf from <paramref name="root"/> along the direction <paramref name="angle"/>: it rises by
     /// <paramref name="rise"/> and bends down to <paramref name="drop"/>, folded along its middle rib, seen from both sides.
@@ -174,10 +160,10 @@ public static partial class Decorations
         End(st, mesh, Mat(new Color(0.40f, 0.31f, 0.22f)));
 
         st = Begin();
-        Puff(st, 0.0f, 5.05f, 0.1f, 2.35f, 1.05f, 11);
-        Puff(st, 1.65f, 4.55f, 0.45f, 1.65f, 0.80f);
-        Puff(st, -1.45f, 4.80f, -0.75f, 1.70f, 0.80f);
-        Puff(st, 0.1f, 4.85f, 1.75f, 1.30f, 0.65f, 8);
+        Clump(st, new Vector3(0.0f, 5.05f, 0.1f), 2.35f, 1.05f, 8, 1, 4.1f, 5.6f);
+        Clump(st, new Vector3(1.65f, 4.55f, 0.45f), 1.65f, 0.80f, 7, 2, 4.1f, 5.6f);
+        Clump(st, new Vector3(-1.45f, 4.80f, -0.75f), 1.70f, 0.80f, 7, 3, 4.1f, 5.6f);
+        Clump(st, new Vector3(0.1f, 4.85f, 1.75f), 1.30f, 0.65f, 8, 4, 4.1f, 5.6f);
         End(st, mesh, YearRoundCrown(TreeKind.Umbrella));
         return mesh;
     }
@@ -202,11 +188,11 @@ public static partial class Decorations
         End(st, mesh, Mat(new Color(0.42f, 0.35f, 0.27f)));
 
         st = Begin();
-        Puff(st, 0.1f, 7.15f, 0.05f, 2.05f, 2.3f, 10, 5);
-        Puff(st, 1.45f, 6.05f, 0.55f, 1.55f, 1.6f);
-        Puff(st, -1.35f, 6.30f, -0.60f, 1.60f, 1.7f);
-        Puff(st, 0.35f, 5.95f, -1.45f, 1.35f, 1.4f, 8);
-        Puff(st, -0.55f, 5.85f, 1.45f, 1.35f, 1.4f, 8);
+        Clump(st, new Vector3(0.1f, 7.15f, 0.05f), 2.05f, 2.3f, 8, 1, 5.0f, 8.3f);
+        Clump(st, new Vector3(1.45f, 6.05f, 0.55f), 1.55f, 1.6f, 7, 2, 5.0f, 8.3f);
+        Clump(st, new Vector3(-1.35f, 6.30f, -0.60f), 1.60f, 1.7f, 7, 3, 5.0f, 8.3f);
+        Clump(st, new Vector3(0.35f, 5.95f, -1.45f), 1.35f, 1.4f, 8, 4, 5.0f, 8.3f);
+        Clump(st, new Vector3(-0.55f, 5.85f, 1.45f), 1.35f, 1.4f, 8, 5, 5.0f, 8.3f);
         End(st, mesh, YearRoundCrown(TreeKind.Jungle));
         return mesh;
     }
@@ -246,10 +232,10 @@ public static partial class Decorations
         }
         End(st, mesh, Mat(new Color(0.36f, 0.28f, 0.18f)));
         st = Begin();
-        LeafPuff(st, 0.05f, 0.80f, 0.0f, 0.85f, 1.25f, 8);
-        LeafPuff(st, 0.62f, 0.52f, 0.28f, 0.62f, 0.85f, 7, 3);
-        LeafPuff(st, -0.55f, 0.56f, 0.38f, 0.60f, 0.85f, 7, 3);
-        LeafPuff(st, -0.12f, 0.50f, -0.66f, 0.62f, 0.80f, 7, 3);
+        Clump(st, new Vector3(0.05f, 0.80f, 0.0f), 0.85f, 1.25f, 8, 1, 0.05f, 1.4f);
+        Clump(st, new Vector3(0.62f, 0.52f, 0.28f), 0.62f, 0.85f, 7, 2, 0.05f, 1.4f);
+        Clump(st, new Vector3(-0.55f, 0.56f, 0.38f), 0.60f, 0.85f, 7, 3, 0.05f, 1.4f);
+        Clump(st, new Vector3(-0.12f, 0.50f, -0.66f), 0.62f, 0.80f, 7, 4, 0.05f, 1.4f);
         for (int i = 0; i < 6; i++)
             Frond(st, new Vector3(0, 0.75f, 0), i * Mathf.Tau / 6 + 0.35f, 1.25f, 0.24f, 0.95f, 0.15f, 3);
         End(st, mesh, YearRoundCrown(TreeKind.JungleBush));

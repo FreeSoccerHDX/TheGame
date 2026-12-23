@@ -15,7 +15,7 @@ public static class FoodModels
 {
     const string CropName = "Crop", EarsName = "Ears", SailsName = "Sails";
 
-    static StandardMaterial3D _wood, _woodDark, _woodLight, _stone, _thatch, _plaster, _soil, _soilDark, _sail,
+    static StandardMaterial3D _wood, _woodDark, _woodLight, _stone, _thatch, _plaster, _sail,
         _green, _greenYoung, _yellowGreen, _gold, _fish, _red, _bone, _leaf, _pelt, _water;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.9f) =>
@@ -27,8 +27,6 @@ public static class FoodModels
     static StandardMaterial3D Stone => Mat(ref _stone, new Color(0.56f, 0.55f, 0.52f));
     static StandardMaterial3D Thatch => Mat(ref _thatch, new Color(0.74f, 0.60f, 0.30f), 1f);
     static StandardMaterial3D Plaster => Mat(ref _plaster, new Color(0.88f, 0.84f, 0.74f));
-    static StandardMaterial3D Soil => Mat(ref _soil, new Color(0.40f, 0.29f, 0.19f), 1f);
-    static StandardMaterial3D SoilDark => Mat(ref _soilDark, new Color(0.30f, 0.21f, 0.14f), 1f);
     static StandardMaterial3D SailCloth => Mat(ref _sail, new Color(0.90f, 0.86f, 0.76f));
     static StandardMaterial3D Green => Mat(ref _green, new Color(0.30f, 0.58f, 0.22f));
     static StandardMaterial3D GreenYoung => Mat(ref _greenYoung, new Color(0.45f, 0.72f, 0.28f));
@@ -47,10 +45,10 @@ public static class FoodModels
     {
         FoodRules.Field or "field" => Field(def),
         FoodRules.Mill or "mill" => Mill(),
-        FoodRules.Fisher or "fisher" => Fisher(),
-        FoodRules.Hunter or "hunter" => Hunter(),
-        FoodRules.Gatherer or "gatherer" => Gatherer(),
-        FoodRules.Forester or "forester" => Forester(),
+        FoodRules.Fisher or "fisher" => Look48.Fisher(),
+        FoodRules.Hunter or "hunter" => Look48.Hunter(),
+        FoodRules.Gatherer or "gatherer" => Look48.Gatherer(),
+        FoodRules.Forester or "forester" => Look48.Forester(),
         _ => null,
     };
 
@@ -99,67 +97,28 @@ public static class FoodModels
     static void Ball(Node3D parent, float r, Material mat, Vector3 pos) =>
         parent.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = r, Height = r * 2, RadialSegments = 8, Rings = 4 }, MaterialOverride = mat, Position = pos });
 
-    /// <summary>A gable roof with its ridge along X.</summary>
-    static void GableRoof(Node3D parent, float width, float depth, float baseY, float rise, Material roof, Material ridge)
-    {
-        parent.AddChild(new MeshInstance3D
-        {
-            Mesh = new PrismMesh { Size = new Vector3(depth + 0.35f, rise, width + 0.3f) },
-            MaterialOverride = roof,
-            Position = new Vector3(0, baseY + rise / 2, 0),
-            RotationDegrees = new Vector3(0, 90, 0),
-        });
-        Box(parent, new Vector3(width + 0.4f, 0.1f, 0.1f), ridge, new Vector3(0, baseY + rise, 0));
-    }
-
-    /// <summary>A small 2×2 hut: stone footing, walls with corner posts, a door at the front and a gable roof.</summary>
-    static Node3D Hut(Material walls, Material roof, float wallH = 1.2f, float w = 1.5f, float d = 1.3f, float x = 0f, float z = 0.15f)
-    {
-        var root = new Node3D();
-        Box(root, new Vector3(w + 0.2f, 0.18f, d + 0.2f), Stone, new Vector3(x, 0.09f, z));
-        Box(root, new Vector3(w, wallH, d), walls, new Vector3(x, 0.18f + wallH / 2, z));
-        foreach (var px in new[] { -w / 2, w / 2 })
-        foreach (var pz in new[] { -d / 2, d / 2 })
-            Box(root, new Vector3(0.11f, wallH, 0.11f), WoodDark, new Vector3(x + px, 0.18f + wallH / 2, z + pz));
-        Box(root, new Vector3(0.45f, 0.85f, 0.05f), WoodDark, new Vector3(x - 0.25f, 0.6f, z - d / 2 - 0.02f));
-        var r = new Node3D { Position = new Vector3(x, 0, z) };
-        root.AddChild(r);
-        GableRoof(r, w + 0.15f, d + 0.1f, 0.18f + wallH, 0.8f, roof, Wood);
-        return root;
-    }
-
     // ---------------------------------------------------------------- field (4×4)
 
     static Node3D Field(BuildingDef def)
     {
-        var root = new Node3D();
         float w = def?.SizeX ?? 4, d = def?.SizeZ ?? 4;
-        Box(root, new Vector3(w * 0.98f, 0.1f, d * 0.98f), SoilDark, new Vector3(0, 0.03f, 0));
         const int rows = 8;
-        for (int i = 0; i < rows; i++)
-        {
-            float z = -d / 2 + (i + 0.5f) * d / rows;
-            Box(root, new Vector3(w * 0.92f, 0.08f, d / rows * 0.55f), Soil, new Vector3(0, 0.1f, z));
-        }
-        // Low fence posts at the corners and the middle of the sides.
-        foreach (var x in new[] { -w / 2 + 0.06f, 0f, w / 2 - 0.06f })
-        foreach (var z in new[] { -d / 2 + 0.06f, d / 2 - 0.06f })
-            Box(root, new Vector3(0.08f, 0.45f, 0.08f), Wood, new Vector3(x, 0.22f, z));
+        var root = Look48.FieldBed(w, d, rows); // 0.48
         // Crop: one MultiMesh of stalks over the rows, one of ears (ripe only).
         var crop = new Node3D { Name = CropName };
         root.AddChild(crop);
-        int per = 12;
-        var stalks = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh { Size = new Vector3(0.05f, 1f, 0.05f) } };
-        var ears = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.16f, 0.08f) } };
+        int per = 16;
+        var stalks = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Look48.Stalk };
+        var ears = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Look48.Ear };
         stalks.InstanceCount = rows * per;
         ears.InstanceCount = rows * per;
         var rng = new Random(17);
         for (int i = 0; i < rows; i++)
         for (int k = 0; k < per; k++)
         {
-            float x = -w / 2 + (k + 0.5f) * w / per + (float)(rng.NextDouble() - 0.5) * 0.12f;
+            float x = (-0.5f + (k + 0.5f) / per) * w * 0.92f + (float)(rng.NextDouble() - 0.5) * 0.12f;
             float z = -d / 2 + (i + 0.5f) * d / rows + (float)(rng.NextDouble() - 0.5) * 0.08f;
-            var tilt = new Basis(new Vector3(1, 0, 0), (float)(rng.NextDouble() - 0.5) * 0.25f);
+            var tilt = new Basis(new Vector3(1, 0, 0), (float)(rng.NextDouble() - 0.5) * 0.25f) * new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau);
             stalks.SetInstanceTransform(i * per + k, new Transform3D(tilt, new Vector3(x, 0.5f, z)));
             ears.SetInstanceTransform(i * per + k, new Transform3D(tilt, new Vector3(x, 1.02f, z)));
         }
@@ -186,19 +145,9 @@ public static class FoodModels
 
     static Node3D Mill()
     {
-        var root = new Node3D();
-        Box(root, new Vector3(2.9f, 0.3f, 2.9f), Stone, new Vector3(0, 0.15f, 0));
-        Cyl(root, 0.85f, 1.25f, 3.4f, Plaster, new Vector3(0, 0.3f + 1.7f, 0), null, 8);
-        Cyl(root, 0.95f, 0.95f, 0.12f, WoodDark, new Vector3(0, 3.7f, 0), null, 8);
-        Cyl(root, 0f, 1.05f, 1.1f, Thatch, new Vector3(0, 3.7f + 0.55f, 0), null, 8);
-        // Door and small windows at the front (−Z).
-        Box(root, new Vector3(0.55f, 0.95f, 0.1f), WoodDark, new Vector3(0, 0.78f, -1.2f), new Vector3(-6, 0, 0));
-        Box(root, new Vector3(0.3f, 0.3f, 0.08f), WoodLight, new Vector3(0, 2.4f, -0.98f), new Vector3(-6, 0, 0));
-        // Sacks of grain and flour by the door.
-        Cyl(root, 0.18f, 0.22f, 0.45f, Thatch, new Vector3(0.9f, 0.52f, -1.15f), null, 7);
-        Cyl(root, 0.18f, 0.22f, 0.45f, Plaster, new Vector3(1.1f, 0.52f, -0.8f), null, 7);
+        var root = Look48.MillTower(); // 0.48
         // Hub and four sails on the front, turning about the Z axis.
-        Cyl(root, 0.08f, 0.08f, 0.5f, WoodDark, new Vector3(0, 3.4f, -0.95f), new Vector3(90, 0, 0), 6);
+        Cyl(root, 0.08f, 0.08f, 0.5f, WoodDark, new Vector3(0, 3.4f, -1.05f), new Vector3(90, 0, 0), 6);
         var sails = new FoodSpinner { Name = SailsName, Position = new Vector3(0, 3.4f, -1.2f) };
         root.AddChild(sails);
         Cyl(sails, 0.14f, 0.14f, 0.12f, WoodDark, Vector3.Zero, new Vector3(90, 0, 0), 8);
@@ -208,71 +157,8 @@ public static class FoodModels
             sails.AddChild(arm);
             Box(arm, new Vector3(0.08f, 2.3f, 0.06f), Wood, new Vector3(0, 1.15f, 0));
             Box(arm, new Vector3(0.42f, 1.7f, 0.03f), SailCloth, new Vector3(0.25f, 1.35f, 0.03f));
-            for (int k = 0; k < 4; k++) Box(arm, new Vector3(0.46f, 0.03f, 0.05f), WoodLight, new Vector3(0.25f, 0.6f + k * 0.5f, 0.05f));
+            for (int k = 0; k < 4; k++) Box(arm, new Vector3(0.46f, 0.03f, 0.05f), WoodLight, new Vector3(0.25f, 0.6f + k * 0.5f, 0.015f));
         }
-        return root;
-    }
-
-    // ---------------------------------------------------------------- huts (2×2)
-
-    static Node3D Fisher()
-    {
-        var root = Hut(Wood, Thatch);
-        // Drying rack with fish beside the hut, a rod leaning at the corner.
-        foreach (var x in new[] { 0.35f, 0.85f })
-            Box(root, new Vector3(0.06f, 1.0f, 0.06f), WoodDark, new Vector3(x, 0.5f, -0.85f));
-        Box(root, new Vector3(0.6f, 0.05f, 0.05f), WoodDark, new Vector3(0.6f, 0.98f, -0.85f));
-        foreach (var x in new[] { 0.45f, 0.62f, 0.78f })
-            Box(root, new Vector3(0.07f, 0.3f, 0.03f), FishSkin, new Vector3(x, 0.78f, -0.85f));
-        Cyl(root, 0.015f, 0.025f, 1.9f, Wood, new Vector3(-0.85f, 0.95f, -0.7f), new Vector3(-20, 0, 15), 5);
-        Cyl(root, 0.2f, 0.16f, 0.22f, WoodLight, new Vector3(-0.7f, 0.11f, -0.85f), null, 8); // bucket
-        Cyl(root, 0.17f, 0.17f, 0.02f, Water, new Vector3(-0.7f, 0.225f, -0.85f), null, 8); // 0.40: a disc just above the rim (was a square in its plane: flicker)
-        return root;
-    }
-
-    static Node3D Hunter()
-    {
-        var root = Hut(WoodDark, Wood);
-        // Antlers above the door, a pelt on a frame, a bow on the wall.
-        var antlers = new Node3D { Position = new Vector3(-0.25f, 1.25f, -0.55f) };
-        root.AddChild(antlers);
-        foreach (var s in new[] { -1f, 1f })
-        {
-            Box(antlers, new Vector3(0.04f, 0.35f, 0.04f), Bone, new Vector3(s * 0.12f, 0.15f, 0), new Vector3(0, 0, -s * 35));
-            Box(antlers, new Vector3(0.03f, 0.18f, 0.03f), Bone, new Vector3(s * 0.2f, 0.2f, 0), new Vector3(0, 0, -s * 70));
-        }
-        foreach (var x in new[] { 0.4f, 0.9f })
-            Box(root, new Vector3(0.05f, 0.95f, 0.05f), Wood, new Vector3(x, 0.47f, -0.85f));
-        Box(root, new Vector3(0.45f, 0.55f, 0.03f), Pelt, new Vector3(0.65f, 0.62f, -0.85f));
-        Box(root, new Vector3(0.04f, 0.9f, 0.04f), WoodLight, new Vector3(0.45f, 0.75f, -0.53f), new Vector3(0, 0, 8));
-        return root;
-    }
-
-    static Node3D Gatherer()
-    {
-        var root = Hut(Wood, Thatch, 1.1f, 1.3f, 1.2f, -0.2f, 0.2f);
-        // Baskets with apples at the front.
-        foreach (var (x, z) in new[] { (0.55f, -0.55f), (0.75f, -0.05f) })
-        {
-            Cyl(root, 0.2f, 0.16f, 0.22f, Thatch, new Vector3(x, 0.11f, z), null, 9);
-            foreach (var (dx, dz) in new[] { (-0.06f, 0f), (0.07f, 0.04f), (0f, -0.07f) })
-                Ball(root, 0.07f, Red, new Vector3(x + dx, 0.25f, z + dz));
-        }
-        Box(root, new Vector3(0.05f, 1.5f, 0.05f), WoodLight, new Vector3(0.85f, 0.75f, 0.6f), new Vector3(10, 0, -6)); // ladder rail
-        Box(root, new Vector3(0.05f, 1.5f, 0.05f), WoodLight, new Vector3(0.65f, 0.75f, 0.6f), new Vector3(10, 0, -6));
-        for (int k = 0; k < 4; k++) Box(root, new Vector3(0.24f, 0.04f, 0.04f), WoodLight, new Vector3(0.75f, 0.25f + k * 0.35f, 0.62f - k * 0.06f));
-        return root;
-    }
-
-    static Node3D Forester()
-    {
-        var root = Hut(Wood, WoodDark, 1.3f, 1.5f, 1.3f, 0f, 0.25f);
-        // Sapling beds at the front and a stack of logs at the side.
-        Box(root, new Vector3(1.3f, 0.12f, 0.35f), Soil, new Vector3(0.1f, 0.06f, -0.75f));
-        foreach (var x in new[] { -0.35f, 0.1f, 0.55f })
-            Sapling(root, new Vector3(x, 0.1f, -0.75f), 0.35f);
-        for (int i = 0; i < 3; i++)
-            Cyl(root, 0.08f, 0.08f, 0.9f, Wood, new Vector3(0.88f, 0.1f + i * 0.15f, 0.25f), new Vector3(90, 0, 0), 6);
         return root;
     }
 

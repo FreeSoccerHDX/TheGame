@@ -38,7 +38,9 @@ public partial class BuildingView
         }
         bool drill = (DrillRules.IsDrill(def) || WonderRules.Is(def)) && b != null; // 0.46: a look per level too; not a copy: its moving parts are a script
         var model = b?.Construction != null ? VillageModels.Site(def, VillageRules.Progress(b, def)) : CreateModel(def, drill ? UpgradeRules.Tier(b) : 0);
-        StaticBatch.Bake(model); // 0.31: the plain parts as one mesh per look (StaticBatch.cs)
+        // 0.48: buildings of one type share the baked meshes. Mines are fitted to their cliff, a mod may swap a model: these keep their own.
+        bool same = def != null && b?.Construction == null && !MineRules.IsMine(def);
+        StaticBatch.Bake(model, same ? $"{def.Id}:{(drill ? UpgradeRules.Tier(b) : 0)}" : null); // 0.31: the plain parts as one mesh per look (StaticBatch.cs)
         if (drill) model.SetMeta(HouseTierMeta, UpgradeRules.Tier(b));
         return model;
     }

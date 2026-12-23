@@ -21,6 +21,15 @@ public static class StaticBatch
 {
     /// <summary>Off: models keep all their parts (A/B comparison in the tour, --no-batch).</summary>
     public static bool Enabled = true;
+    /// <summary>0.48: resource name of a mesh that is fine detail (shingles, single stones, boards) over a plain body.</summary>
+    public const string DetailMark = "detail48";
+    /// <summary>0.48: node with the baked detail: no shadows, ends at the preset's PartRange (BuildingViewLod47.cs).</summary>
+    public const string DetailName = "BatchedDetail";
+
+    /// <summary>0.48: baked meshes by key: buildings of one type share them, so the renderer draws them as instances.</summary>
+    static readonly Dictionary<string, (int Parts, List<(string Name, ArrayMesh Mesh, GeometryInstance3D.ShadowCastingSetting Cast, uint Layers)> Meshes)> Shared = new();
+    public static int MeshesShared;
+
     /// <summary>Mesh nodes merged and baked meshes created since the start (tour log).</summary>
     public static int PartsMerged, MeshesBaked;
 
@@ -32,24 +41,26 @@ public static class StaticBatch
         public readonly BaseMaterial3D.SpecularModeEnum SpecularMode;
         public readonly GeometryInstance3D.ShadowCastingSetting Shadow;
         public readonly uint Layers;
+        public readonly bool Detail;
 
-        public Look(StandardMaterial3D m, GeometryInstance3D g)
+        public Look(StandardMaterial3D m, GeometryInstance3D g, bool detail)
         {
+            Detail = detail;
             Roughness = m.Roughness;
             Metallic = m.Metallic;
             Specular = m.MetallicSpecular;
             Cull = m.CullMode;
             Diffuse = m.DiffuseMode;
             SpecularMode = m.SpecularMode;
-            Shadow = g.CastShadow;
+            Shadow = detail ? GeometryInstance3D.ShadowCastingSetting.Off : g.CastShadow;
             Layers = g.Layers;
         }
 
         public bool Equals(Look o) => Roughness == o.Roughness && Metallic == o.Metallic && Specular == o.Specular && Cull == o.Cull
-            && Diffuse == o.Diffuse && SpecularMode == o.SpecularMode && Shadow == o.Shadow && Layers == o.Layers;
+            && Diffuse == o.Diffuse && SpecularMode == o.SpecularMode && Shadow == o.Shadow && Layers == o.Layers && Detail == o.Detail;
 
         public override bool Equals(object obj) => obj is Look o && Equals(o);
-        public override int GetHashCode() => HashCode.Combine(Roughness, Metallic, Specular, Cull, Diffuse, SpecularMode, Shadow, Layers);
+        public override int GetHashCode() => HashCode.Combine(Roughness, Metallic, Specular, Cull, Diffuse, SpecularMode, Shadow, (Layers, Detail));
     }
 
     /// <summary>Vertex-coloured material per look (shared by all baked meshes).</summary>
@@ -64,12 +75,31 @@ public static class StaticBatch
     }
 
     /// <summary>Merges the plain parts of <paramref name="model"/> (see the class remarks). Returns the number of parts merged.</summary>
-    public static int Bake(Node3D model)
+    /// <param name="key">0.48: models with the same key look the same: they share one set of baked meshes.</param>
+    public static int Bake(Node3D model, string key = null)
     {
         if (model == null || !Enabled) return 0;
         var parts = new List<(MeshInstance3D Mi, Transform3D Xf)>();
         Collect(model, Transform3D.Identity, parts);
         if (parts.Count < 2) return 0;
+        if (key != null && Shared.TryGetValue(key, out var shared) && shared.Parts == parts.Count)
+        {
+            int n0 = 0;
+            foreach (var (mi, _) in parts)
+            {
+                if (!PlainMesh(mi)) continue;
+                mi.GetParent()?.RemoveChild(mi);
+                mi.QueueFree();
+                n0++;
+            }
+            foreach (var (name, mesh, cast, mask) in shared.Meshes)
+            {
+                model.AddChild(new MeshInstance3D { Name = name, Mesh = mesh, CastShadow = cast, Layers = mask });
+                MeshesShared++;
+            }
+            PartsMerged += n0;
+            return n0;
+        }
 
         var groups = new Dictionary<Look, Group>();
         var merged = new List<MeshInstance3D>();
@@ -77,16 +107,13 @@ public static class StaticBatch
         {
             var mesh = mi.Mesh;
             int surfaces = mesh.GetSurfaceCount();
-            // Every surface must have a plain look, or the part stays.
-            bool plain = surfaces > 0;
-            for (int s = 0; s < surfaces && plain; s++)
-                plain = Plain(mi.GetActiveMaterial(s)) && (mesh is not ArrayMesh am || am.SurfaceGetPrimitiveType(s) == Mesh.PrimitiveType.Triangles);
-            if (!plain) continue;
+            if (!PlainMesh(mi)) continue; // every surface must have a plain look, or the part stays
+            bool detail = mesh.ResourceName == DetailMark;
             var normalBasis = xf.Basis.Inverse().Transposed();
             for (int s = 0; s < surfaces; s++)
             {
                 var mat = (StandardMaterial3D)mi.GetActiveMaterial(s);
-                var look = new Look(mat, mi);
+                var look = new Look(mat, mi, detail);
                 if (!groups.TryGetValue(look, out var g)) groups[look] = g = new Group();
                 var arrays = mesh is PrimitiveMesh primitive ? primitive.GetMeshArrays() : mesh.SurfaceGetArrays(s); // primitives without reading back from the graphics card
                 var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
@@ -114,11 +141,11 @@ public static class StaticBatch
 
         var looks = new List<Look>(groups.Keys);
         // One node per shadow setting / layer mask; one surface per look within it.
-        var byNode = new Dictionary<(GeometryInstance3D.ShadowCastingSetting, uint), ArrayMesh>();
+        var byNode = new Dictionary<(GeometryInstance3D.ShadowCastingSetting, uint, bool), ArrayMesh>();
         foreach (var look in looks)
         {
             var g = groups[look];
-            if (!byNode.TryGetValue((look.Shadow, look.Layers), out var target)) byNode[(look.Shadow, look.Layers)] = target = new ArrayMesh();
+            if (!byNode.TryGetValue((look.Shadow, look.Layers, look.Detail), out var target)) byNode[(look.Shadow, look.Layers, look.Detail)] = target = new ArrayMesh();
             var arrays = new Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = g.Vertices.ToArray();
@@ -135,12 +162,16 @@ public static class StaticBatch
             mi.QueueFree();
         }
         int n = 0;
-        foreach (var ((cast, mask), mesh) in byNode)
+        var made = new List<(string, ArrayMesh, GeometryInstance3D.ShadowCastingSetting, uint)>();
+        foreach (var ((cast, mask, detail), mesh) in byNode)
         {
-            model.AddChild(new MeshInstance3D { Name = n == 0 ? "Batched" : $"Batched{n}", Mesh = mesh, CastShadow = cast, Layers = mask });
-            n++;
+            string name = detail ? DetailName : n == 0 ? "Batched" : $"Batched{n}";
+            model.AddChild(new MeshInstance3D { Name = name, Mesh = mesh, CastShadow = cast, Layers = mask });
+            made.Add((name, mesh, cast, mask));
+            if (!detail) n++;
             MeshesBaked++;
         }
+        if (key != null) Shared[key] = (parts.Count, made);
         PartsMerged += merged.Count;
         return merged.Count;
     }
@@ -187,6 +218,16 @@ public static class StaticBatch
                 continue;
             parts.Add((mi, xf));
         }
+    }
+
+    /// <summary>Every surface of the part is triangles with a plain look.</summary>
+    static bool PlainMesh(MeshInstance3D mi)
+    {
+        var mesh = mi.Mesh;
+        int surfaces = mesh.GetSurfaceCount();
+        for (int s = 0; s < surfaces; s++)
+            if (!Plain(mi.GetActiveMaterial(s)) || mesh is ArrayMesh am && am.SurfaceGetPrimitiveType(s) != Mesh.PrimitiveType.Triangles) return false;
+        return surfaces > 0;
     }
 
     /// <summary>A plain opaque StandardMaterial3D: only colour, roughness and metallic matter.</summary>

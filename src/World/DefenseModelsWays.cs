@@ -93,7 +93,7 @@ public static partial class DefenseModels
             Box(side, new Vector3(b - a, height, proud), mat, new Vector3((a + b) * 0.5f, y, face + proud * 0.5f));
         }
         Strip(-0.12f, 0.76f, 0.05f, StoneDark);
-        for (float y = 0.66f; y < deck - 0.35f; y += 0.6f) Strip(y, 0.05f, 0.02f, StoneMid);
+        Look48.WallStones(side, x0, x1, 0.28f, deck - CopingDrop - CopingHeight - 0.08f, face); // 0.48
         Strip(deck - CopingDrop - CopingHeight * 0.5f - 0.01f, CopingHeight, 0.04f, StoneDark);
     }
 
@@ -117,7 +117,10 @@ public static partial class DefenseModels
         float foot = deck - CopingDrop;
         Box(side, new Vector3(len, 0.33f, 0.14f), StoneMid, new Vector3(0, foot + 0.165f, z));
         for (float x = -len * 0.5f + 0.25f; x < len * 0.5f; x += 0.5f)
-            Box(side, new Vector3(0.26f, 0.3f, 0.12f), StoneLight, new Vector3(x, foot + 0.48f, z));
+        {
+            Box(side, new Vector3(0.28f, 0.3f, 0.18f), StoneLight, new Vector3(x, foot + 0.48f, z));
+            Box(side, new Vector3(0.33f, 0.06f, 0.23f), StoneDark, new Vector3(x, foot + 0.65f, z)); // 0.48: a cap
+        }
     }
 
     /// <summary>
@@ -143,6 +146,7 @@ public static partial class DefenseModels
             Box(side, new Vector3(open * 2f, CopingHeight, 0.1f), StoneDark, new Vector3(0, deck - CopingDrop - CopingHeight * 0.5f - 0.01f, 0.49f));
             Box(side, new Vector3(open * 2f, 0.09f, 0.1f), StoneMid, new Vector3(0, lintel + 0.045f, 0.46f)); // the lintel's lower edge
             Parapet(side, half * 2f, deck, 0.43f);
+            Look48.GateTrim(side, open, half, lintel, 0.5f); // 0.48
             foreach (float x in new[] { -1f, 1f }) // taller posts over the pillars: the gate stands out of the wall line
             {
                 Box(side, new Vector3(0.39f, 0.92f, 0.17f), StoneMid, new Vector3(x * 1.2f, deck - CopingDrop + 0.46f, 0.43f));
@@ -179,7 +183,7 @@ public static partial class DefenseModels
                 var at = new Vector3(sx != 0 ? sx * 0.955f : k - 0.5f, deck, sz != 0 ? sz * 0.955f : k - 0.5f);
                 var n = new Node3D { Position = at, Rotation = new Vector3(0f, Mathf.Atan2(sx, sz), 0f) };
                 root.AddChild(n);
-                Box(n, new Vector3(0.62f, 1.62f, 0.12f), StoneDark, new Vector3(0, 0.75f, 0));
+                Box(n, new Vector3(0.64f, 1.62f, 0.12f), StoneDark, new Vector3(0, 0.75f, 0));
                 Box(n, new Vector3(0.48f, 1.5f, 0.16f), DoorDark, new Vector3(0, 0.74f, 0));
             }
         return Baked($"towerdoors:{deck:0.00}:{mask}", root);

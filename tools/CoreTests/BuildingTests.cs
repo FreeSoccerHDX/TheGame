@@ -109,6 +109,10 @@ public static class BuildingTests
         Assert.Equal(12, chest.StorageSlots, "chest slots");
         Assert.Equal(6, chest.Cost.Single(c => c.Item == Planks).Amount, "chest cost");
         Assert.Equal("chest.png", chest.Icon, "chest icon");
+        // 0.48: every building has its own picture, drawn from its model by tools/build_icons.ps1.
+        Assert.Equal(BuildingDatabase.All.Count, BuildingDatabase.All.Select(b => b.Icon).Distinct().Count(), "one icon per building");
+        foreach (var b in BuildingDatabase.All)
+            Assert.True(File.Exists(Path.Combine(Program.DataFolder, "..", "assets", "icons", b.Icon)), "icon file of " + b.Id);
         var bench = BuildingDatabase.Get(Bench);
         Assert.Equal("workbench", bench.Station, "bench station");
         Assert.Equal(2, bench.SizeX, "bench size x");

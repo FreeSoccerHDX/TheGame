@@ -13,18 +13,13 @@ public static class SteamModels
     const string WheelName = "Flywheel", SmokeName = "Smoke";
     public const string FireName = "Fire"; // 0.39: shared with SmeltModels
 
-    static StandardMaterial3D _stone, _brick, _iron, _boiler, _brass, _wood, _bark, _smoke, _fireOn, _fireOff;
+    static StandardMaterial3D _iron, _brass, _smoke, _fireOn, _fireOff;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.85f, float metal = 0f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough, Metallic = metal };
 
-    static StandardMaterial3D Stone => Mat(ref _stone, new Color(0.50f, 0.49f, 0.46f));
-    static StandardMaterial3D Brick => Mat(ref _brick, new Color(0.55f, 0.27f, 0.20f));
     static StandardMaterial3D Iron => Mat(ref _iron, new Color(0.22f, 0.22f, 0.25f), 0.5f, 0.6f);
-    static StandardMaterial3D Boiler => Mat(ref _boiler, new Color(0.20f, 0.30f, 0.26f), 0.45f, 0.5f);
     static StandardMaterial3D Brass => Mat(ref _brass, new Color(0.78f, 0.62f, 0.28f), 0.35f, 0.8f);
-    static StandardMaterial3D Wood => Mat(ref _wood, new Color(0.55f, 0.37f, 0.21f));
-    static StandardMaterial3D Bark => Mat(ref _bark, new Color(0.30f, 0.20f, 0.13f));
     static StandardMaterial3D SmokeMat => _smoke ??= new StandardMaterial3D
     {
         AlbedoColor = new Color(0.82f, 0.82f, 0.84f, 0.55f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
@@ -73,11 +68,11 @@ public static class SteamModels
         return mi;
     }
 
-    static MeshInstance3D Cyl(Node3D parent, float radius, float length, Material mat, Vector3 pos, Vector3 rotDeg, int sides = 12, float top = -1)
+    static MeshInstance3D Cyl(Node3D parent, float radius, float length, Material mat, Vector3 pos, Vector3 rotDeg, int sides = 12)
     {
         var mi = new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = top < 0 ? radius : top, BottomRadius = radius, Height = length, RadialSegments = sides, Rings = 1 },
+            Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = length, RadialSegments = sides, Rings = 1 },
             MaterialOverride = mat,
             Position = pos,
             RotationDegrees = rotDeg,
@@ -88,27 +83,10 @@ public static class SteamModels
 
     static Node3D Engine()
     {
-        var root = new Node3D();
-        // Stone base 3×2.
-        Box(root, new Vector3(2.95f, 0.25f, 1.95f), Stone, new Vector3(0, 0.125f, 0));
-        // Brick firebox (left) with the fire door at the front.
-        Box(root, new Vector3(0.9f, 1.3f, 1.4f), Brick, new Vector3(-0.95f, 0.25f + 0.65f, 0.05f));
+        var root = Look48.SteamEngine(); // 0.48
+        // The fire behind the open door.
         var fire = Box(root, new Vector3(0.42f, 0.36f, 0.04f), FireOff, new Vector3(-0.95f, 0.65f, -0.67f));
         fire.Name = FireName;
-        Box(root, new Vector3(0.5f, 0.06f, 0.06f), Iron, new Vector3(-0.95f, 0.87f, -0.69f));
-        // Boiler along X on cradles, with rivet bands and a brass dome.
-        Cyl(root, 0.55f, 1.9f, Boiler, new Vector3(0.25f, 1.05f, 0.05f), new Vector3(0, 0, 90), 16);
-        foreach (float x in new[] { -0.5f, 0.25f, 1.0f })
-            Cyl(root, 0.57f, 0.06f, Iron, new Vector3(x, 1.05f, 0.05f), new Vector3(0, 0, 90), 16);
-        foreach (float x in new[] { -0.3f, 0.8f })
-            Box(root, new Vector3(0.18f, 0.5f, 0.9f), Stone, new Vector3(x, 0.5f, 0.05f));
-        Cyl(root, 0.18f, 0.3f, Brass, new Vector3(0.35f, 1.7f, 0.05f), Vector3.Zero, 10, 0.1f);
-        // Chimney at the back right.
-        Cyl(root, 0.2f, 2.4f, Iron, new Vector3(1.05f, 1.45f + 1.2f, 0.55f), Vector3.Zero, 10);
-        Cyl(root, 0.27f, 0.14f, Iron, new Vector3(1.05f, 3.85f, 0.55f), Vector3.Zero, 10);
-        // Piston cylinder and rod on top towards the flywheel.
-        Cyl(root, 0.14f, 0.7f, Brass, new Vector3(0.8f, 1.72f, -0.35f), new Vector3(0, 0, 90), 10);
-        Box(root, new Vector3(0.55f, 0.05f, 0.05f), Iron, new Vector3(1.3f, 1.72f, -0.35f));
         // Flywheel on the right side (turns about X).
         var wheel = new Node3D { Name = WheelName, Position = new Vector3(1.38f, 1.05f, -0.35f) };
         root.AddChild(wheel);
@@ -122,12 +100,6 @@ public static class SteamModels
         for (int i = 0; i < 6; i++)
             Box(wheel, new Vector3(0.06f, 1.28f, 0.07f), Iron, Vector3.Zero, new Vector3(i * 30f, 0, 0));
         Cyl(wheel, 0.12f, 0.16f, Brass, Vector3.Zero, new Vector3(0, 0, 90), 10);
-        Box(root, new Vector3(0.12f, 0.8f, 0.12f), Stone, new Vector3(1.38f, 0.4f, -0.35f));
-        // Logs at the front left.
-        for (int i = 0; i < 3; i++)
-            Cyl(root, 0.12f, 0.8f, Bark, new Vector3(-0.55f + i * 0.26f, 0.37f, -0.82f), new Vector3(0, 0, 90), 8);
-        Cyl(root, 0.12f, 0.8f, Bark, new Vector3(-0.42f, 0.58f, -0.82f), new Vector3(0, 0, 90), 8);
-        Box(root, new Vector3(0.3f, 0.04f, 0.3f), Wood, new Vector3(-1.2f, 0.27f, -0.8f));
         // Smoke puffs above the chimney (visible while running).
         AddSmoke(root, new Vector3(1.05f, 4.0f, 0.55f));
         return root;

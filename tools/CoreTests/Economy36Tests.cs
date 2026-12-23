@@ -164,6 +164,7 @@ public static class Economy36Tests
         Assert.Near(5.0, seconds, 1e-6, "10 items × 0.5 s");
         Run(w, 4);
         Assert.Equal(before, w.A.VillageCount(Team, Wood), "still handing in after 4 s");
+        Assert.Equal(UnitActivity.Handle, w.A.Units.Get(id).Activity, "0.48: bends at the store instead of swinging the tool");
         Run(w, 3, () => w.A.VillageCount(Team, Wood) > before);
         Assert.Equal(before + 10, w.A.VillageCount(Team, Wood), "in the store after the time");
     }

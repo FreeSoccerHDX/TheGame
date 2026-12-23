@@ -24,8 +24,8 @@ public static class BuildingModels
         string id = string.IsNullOrEmpty(def.Model) ? def.Id : def.Model;
         Node3D model = id switch
         {
-            "building.chest" or "chest" => Chest(),
-            "building.workbench" or "workbench" => Workbench(),
+            "building.chest" or "chest" => Look48.Chest(), // 0.48
+            "building.workbench" or "workbench" => Look48.Workbench(),
             "building.campfire" or "campfire" => Campfire(def.LightRadius > 0 ? def.LightRadius : 6f),
             _ => MachineModels.Create(id, def) ?? PowerModels.Create(id, def) ?? LevelModels.Create(id, def), // machines (23), energy (24), platform and stairs (11)
         };
@@ -81,16 +81,12 @@ public static class BuildingModels
     // ---------------------------------------------------------------- materials
 
     // Materials are shared between models (created on first use; never freed during the game).
-    static StandardMaterial3D _wood, _woodDark, _woodLight, _iron, _stone, _stoneDark, _ash, _bark, _cut;
+    static StandardMaterial3D _stone, _stoneDark, _ash, _bark, _cut;
     static ShaderMaterial _flameOuter, _flameInner;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.9f, float metal = 0f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough, Metallic = metal };
 
-    static StandardMaterial3D Wood => Mat(ref _wood, new Color(0.55f, 0.37f, 0.21f));
-    static StandardMaterial3D WoodDark => Mat(ref _woodDark, new Color(0.33f, 0.21f, 0.12f));
-    static StandardMaterial3D WoodLight => Mat(ref _woodLight, new Color(0.72f, 0.55f, 0.34f));
-    static StandardMaterial3D Iron => Mat(ref _iron, new Color(0.24f, 0.24f, 0.26f), 0.55f, 0.6f);
     static StandardMaterial3D Stone => Mat(ref _stone, new Color(0.52f, 0.51f, 0.48f));
     static StandardMaterial3D StoneDark => Mat(ref _stoneDark, new Color(0.38f, 0.37f, 0.35f));
     static StandardMaterial3D Ash => Mat(ref _ash, new Color(0.13f, 0.12f, 0.11f), 1f);
@@ -143,79 +139,6 @@ void fragment() {
 
     static MeshInstance3D Log(Node3D parent, float radius, float length, Material mat, Vector3 pos, Vector3 rotDeg, int sides = 6) =>
         Add(parent, new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = length, RadialSegments = sides, Rings = 1 }, mat, pos, rotDeg);
-
-    // ---------------------------------------------------------------- chest (1×1, about 0.8 m high)
-
-    static Node3D Chest()
-    {
-        var root = new Node3D();
-        const float w = 0.86f, d = 0.6f, body = 0.48f, lid = 0.2f;
-        // Plinth, body, lid (slightly wider, with a ridge), all wood.
-        Box(root, new Vector3(w + 0.04f, 0.06f, d + 0.04f), WoodDark, new Vector3(0, 0.03f, 0));
-        Box(root, new Vector3(w, body, d), Wood, new Vector3(0, 0.06f + body / 2, 0));
-        float lidY = 0.06f + body + lid / 2;
-        Box(root, new Vector3(w + 0.04f, lid, d + 0.04f), Wood, new Vector3(0, lidY, 0));
-        // Rounded top of the lid: a low six-sided half log along X.
-        Log(root, d * 0.5f, w + 0.04f, Wood, new Vector3(0, lidY + lid / 2 - 0.02f, 0), new Vector3(0, 0, 90), 6)
-            .Scale = new Vector3(1f, 1f, 0.42f);
-        // Plank seams on the front and back.
-        for (int i = 1; i <= 2; i++)
-        {
-            float y = 0.06f + body * i / 3f;
-            Box(root, new Vector3(w + 0.016f, 0.012f, d + 0.016f), WoodDark, new Vector3(0, y, 0)); // 0.32: 8 mm proud (3 mm flickered at a distance)
-        }
-        // Dark bands over body and lid, iron corners, lock on the front (−Z).
-        foreach (float x in new[] { -w * 0.32f, w * 0.32f })
-        {
-            Box(root, new Vector3(0.07f, body + 0.01f, d + 0.02f), WoodDark, new Vector3(x, 0.06f + body / 2, 0));
-            Box(root, new Vector3(0.075f, lid + 0.01f, d + 0.06f), WoodDark, new Vector3(x, lidY, 0));
-            Log(root, d * 0.5f + 0.012f, 0.075f, WoodDark, new Vector3(x, lidY + lid / 2 - 0.02f, 0), new Vector3(0, 0, 90), 6)
-                .Scale = new Vector3(1f, 1f, 0.44f);
-        }
-        foreach (float x in new[] { -w / 2, w / 2 })
-            foreach (float z in new[] { -d / 2, d / 2 })
-                Box(root, new Vector3(0.05f, 0.1f, 0.05f), Iron, new Vector3(x, 0.08f, z));
-        Box(root, new Vector3(0.12f, 0.15f, 0.03f), Iron, new Vector3(0, 0.06f + body - 0.02f, -d / 2 - 0.02f));
-        Box(root, new Vector3(0.04f, 0.05f, 0.02f), WoodDark, new Vector3(0, 0.06f + body - 0.04f, -d / 2 - 0.04f));
-        return root;
-    }
-
-    // ---------------------------------------------------------------- workbench (2×1, about 1 m high)
-
-    static Node3D Workbench()
-    {
-        var root = new Node3D();
-        const float len = 1.8f, depth = 0.78f, top = 0.86f, thick = 0.08f;
-        // Top of three planks with gaps, a darker apron below.
-        for (int i = 0; i < 3; i++)
-        {
-            float z = -depth / 2 + depth / 6 + i * depth / 3;
-            Box(root, new Vector3(len, thick, depth / 3 - 0.012f), i == 1 ? WoodLight : Wood, new Vector3(0, top + thick / 2, z));
-        }
-        Box(root, new Vector3(len - 0.16f, 0.1f, depth - 0.12f), WoodDark, new Vector3(0, top - 0.05f, 0));
-        // Legs, splayed a little, and a stretcher shelf.
-        foreach (float x in new[] { -len / 2 + 0.12f, len / 2 - 0.12f })
-            foreach (float z in new[] { -depth / 2 + 0.1f, depth / 2 - 0.1f })
-                Box(root, new Vector3(0.1f, top, 0.1f), WoodDark, new Vector3(x, top / 2, z), new Vector3(z < 0 ? 3 : -3, 0, x < 0 ? -3 : 3));
-        Box(root, new Vector3(len - 0.3f, 0.05f, depth - 0.24f), Wood, new Vector3(0, 0.22f, 0));
-        foreach (float x in new[] { -len / 2 + 0.12f, len / 2 - 0.12f })
-            Box(root, new Vector3(0.06f, 0.06f, depth - 0.2f), WoodDark, new Vector3(x, 0.22f, 0));
-        // Vise block at the right end of the front edge.
-        Box(root, new Vector3(0.22f, 0.16f, 0.12f), WoodDark, new Vector3(len / 2 - 0.25f, top + 0.02f, -depth / 2 - 0.04f));
-        Log(root, 0.018f, 0.3f, Iron, new Vector3(len / 2 - 0.25f, top + 0.05f, -depth / 2 - 0.1f), new Vector3(0, 0, 90));
-        // On top: a loose plank, a hammer and a few sticks in a tray of shavings.
-        Box(root, new Vector3(0.9f, 0.04f, 0.2f), Cut, new Vector3(-0.32f, top + thick + 0.02f, 0.1f), new Vector3(0, 8, 0));
-        var hammer = new Node3D { Position = new Vector3(0.38f, top + thick + 0.025f, -0.12f), RotationDegrees = new Vector3(0, -32, 0) };
-        root.AddChild(hammer);
-        Log(hammer, 0.02f, 0.36f, WoodLight, Vector3.Zero, new Vector3(0, 0, 90));
-        Box(hammer, new Vector3(0.07f, 0.06f, 0.15f), Iron, new Vector3(0.18f, 0.012f, 0));
-        for (int i = 0; i < 3; i++)
-            Log(root, 0.016f, 0.42f, Bark, new Vector3(0.55f + i * 0.04f, top + thick + 0.018f, 0.2f + i * 0.03f), new Vector3(0, 70 + i * 6, 90), 5);
-        // A saw hanging on the side (+X end).
-        Box(root, new Vector3(0.012f, 0.14f, 0.42f), Iron, new Vector3(len / 2 + 0.01f, top - 0.18f, 0.05f), new Vector3(10, 0, 0));
-        Box(root, new Vector3(0.03f, 0.1f, 0.1f), WoodLight, new Vector3(len / 2 + 0.01f, top - 0.14f, -0.2f));
-        return root;
-    }
 
     // ---------------------------------------------------------------- campfire (1×1, flames about 0.6 m)
 

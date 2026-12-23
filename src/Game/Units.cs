@@ -48,6 +48,8 @@ public enum UnitActivity : byte
     Rest = 3,
     /// <summary>0.13: inside a mine (GameAuthority.Mine.cs): hidden, not selectable, no walking, no separation.</summary>
     Inside = 4,
+    /// <summary>0.48: handing goods in at a store (carrying something) or taking them out (empty hands): bends down and lifts, no tool.</summary>
+    Handle = 5,
 }
 
 /// <summary>Position and motion of one unit, sent several times a second (UnitMovesEvent).</summary>

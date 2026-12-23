@@ -1,4 +1,4 @@
-"""Generates the icons of roadmap stage 23 (machines): charcoal, stone_brick, furnace, saw.
+"""Generates the icons of roadmap stage 23 (machines): charcoal and stone_brick.
 Simple flat, outlined shapes drawn with Pillow at 4x and downsampled to 128x128 (reproducible).
 
 Usage:  python -I tools/generate_icons_machines.py [output_dir]
@@ -53,34 +53,7 @@ def stone_brick():
     return finish(im)
 
 
-def furnace():
-    im, d = canvas()
-    d.rectangle((96, 120, 416, 430), fill=(128, 126, 120, 255), outline=LINE, width=W)
-    for y in range(180, 430, 62):
-        d.line([(96, y), (416, y)], fill=(90, 88, 84, 255), width=6)
-    d.rounded_rectangle((176, 260, 336, 400), radius=50, fill=(40, 22, 14, 255), outline=LINE, width=W)
-    d.ellipse((206, 310, 306, 390), fill=(250, 140, 40, 255))
-    d.ellipse((230, 335, 282, 385), fill=(255, 220, 110, 255))
-    d.rectangle((300, 50, 360, 120), fill=(100, 98, 94, 255), outline=LINE, width=W)
-    return finish(im)
-
-
-def saw():
-    im, d = canvas()
-    d.rectangle((70, 260, 442, 310), fill=(178, 128, 76, 255), outline=LINE, width=W)
-    for x in (100, 400):
-        d.rectangle((x - 18, 300, x + 18, 440), fill=(120, 80, 46, 255), outline=LINE, width=W)
-    d.pieslice((150, 100, 362, 312), 180, 360, fill=(200, 204, 210, 255), outline=LINE, width=W)
-    import math
-    for k in range(13):
-        a = math.pi + k * math.pi / 12
-        x, y = 256 + math.cos(a) * 112, 206 + math.sin(a) * 112
-        d.ellipse((x - 9, y - 9, x + 9, y + 9), fill=LINE)
-    d.ellipse((236, 186, 276, 226), fill=(90, 92, 96, 255), outline=LINE, width=8)
-    return finish(im)
-
-
-ICONS = [("charcoal", charcoal), ("stone_brick", stone_brick), ("furnace", furnace), ("saw", saw)]
+ICONS = [("charcoal", charcoal), ("stone_brick", stone_brick)]
 
 
 def main():

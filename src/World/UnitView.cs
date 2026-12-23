@@ -576,7 +576,9 @@ public partial class UnitView : Node3D
         SoldierLook.Apply(f.Model, u); // 0.33: helmet, armour, shield, rank marks (cached; workers: cap again)
         bool working = u.Activity == UnitActivity.Work;
         bool fighter = MilitaryRules.IsSoldier(u) || u.Order == UnitOrder.Attack; // 0.33: swings once per UnitStrikeEvent
-        f.Model.Animate(dt, working ? 0f : s.Speed, working, u.Order == UnitOrder.Work ? FieldCareRules.WorkCycle(u.Want) : 1f, strikeDriven: fighter); // 0.13 field care
+        bool handles = u.Activity == UnitActivity.Handle; // 0.48: at the store
+        f.Model.Animate(dt, working || handles ? 0f : s.Speed, working, u.Order == UnitOrder.Work ? FieldCareRules.WorkCycle(u.Want) : 1f, strikeDriven: fighter); // 0.13 field care
+        f.Model.ApplyHandling(dt, handles, handIn: u.CarryCount > 0, u.CarryCount > 0 ? u.Carry : u.Want);
         f.Model.ApplyRest(dt, SitsDown(u, s.Speed)); // 0.12: the store is full
         WorkSound(s.Pos, u, f.Model, working); // 0.13: hammer / chop / mine sounds (UnitViewSounds.cs)
 
@@ -598,11 +600,11 @@ public partial class UnitView : Node3D
     void DrawInstance(Shown s, Crowd c, int i, float dt)
     {
         var u = s.Unit;
-        bool working = u.Activity == UnitActivity.Work;
+        bool handles = u.Activity == UnitActivity.Handle, working = u.Activity == UnitActivity.Work || handles; // 0.48: bends at the store
         float k = 1f - Mathf.Exp(-dt * 8f);
         s.Move = Mathf.Lerp(s.Move, working ? 0f : Mathf.Clamp(s.Speed / 1.2f, 0f, 1f), k);
         s.Work = Mathf.Lerp(s.Work, working ? 1f : 0f, k);
-        s.Phase = Mathf.PosMod(s.Phase + (s.Speed / 0.9f * Mathf.Tau + (working ? Mathf.Tau : 0f)) * dt, Mathf.Tau);
+        s.Phase = Mathf.PosMod(s.Phase + (s.Speed / 0.9f * Mathf.Tau + (handles ? Mathf.Tau / WorkerModel.HandleCycle : working ? Mathf.Tau : 0f)) * dt, Mathf.Tau);
         float sin = Mathf.Sin(s.Phase), cos = Mathf.Cos(s.Phase);
         float bob = Mathf.Abs(cos) * 0.045f * s.Move;
         float roll = sin * 0.1f * s.Move;

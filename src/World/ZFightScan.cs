@@ -14,7 +14,8 @@ namespace Gnomeworks.World;
 /// </summary>
 public static class ZFightScan
 {
-    public readonly record struct Hit(string A, string B, string Plane, float Area);
+    /// <summary>Two fighting faces; PartA and PartB count the visible meshes below the root in tree order.</summary>
+    public readonly record struct Hit(string A, string B, string Plane, float Area, int PartA, int PartB, Vector3 Normal);
 
     readonly record struct Face(int Axis, int Sign, float Plane, float U0, float U1, float V0, float V1, Color Color, string Name, int Owner);
 
@@ -48,7 +49,9 @@ public static class ZFightScan
             var cb = b.Color;
             if (Math.Abs(ca.R - cb.R) + Math.Abs(ca.G - cb.G) + Math.Abs(ca.B - cb.B) < 0.03f) continue;
             string plane = $"{"xyz"[a.Axis]}{(a.Sign > 0 ? "+" : "-")}={a.Plane:0.000}";
-            hits.Add(new Hit(a.Name, b.Name, plane, du * dv));
+            var normal = Vector3.Zero;
+            normal[a.Axis] = a.Sign;
+            hits.Add(new Hit(a.Name, b.Name, plane, du * dv, a.Owner, b.Owner, normal));
         }
         return hits;
     }

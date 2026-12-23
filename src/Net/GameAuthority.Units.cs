@@ -794,7 +794,7 @@ public sealed partial class GameAuthority
         if (ClearLoadBlocked(u, b)) return true; // 0.39: no room: put down, the clearing goes on
         if (b.Wait > 0)
         {
-            u.Activity = b.Handled ? UnitActivity.Work : UnitActivity.Idle; // 0.36: handing in at the store
+            u.Activity = b.Handled ? UnitActivity.Handle : UnitActivity.Idle; // 0.36: handing in at the store
             if (u.NoDropOff) SetWaitReason(u, WaitReasons.NoDropOff);
             if (b.Handled && b.Drop != null) KeepOutside(u, b.Drop, b.DropFoot); // 0.39: the crowd pushes
             return false;

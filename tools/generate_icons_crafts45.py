@@ -1,5 +1,4 @@
-"""Generates the 0.45 icons of the age Handwerk: Ziegelei (brickworks), Weberei (weaving_mill), cloth, cloth_vest,
-stone_hammer and iron_hammer, in the style of the other icons.
+"""Generates the 0.45 icons of the age Handwerk: cloth, cloth_vest, stone_hammer and iron_hammer, in the style of the other icons.
 
 Usage:  python -I tools/generate_icons_crafts45.py [output_dir] [preview.png]
 Default output: assets/icons. Colours and drawing helpers come from the other icon scripts; fixed seed, reproducible output.
@@ -11,65 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_icons as gi  # noqa: E402
 import generate_icons_weapons as gw  # noqa: E402
 from generate_icons import frame, handle, lash, unit, v2  # noqa: E402
-from generate_icons_smelting import BRICK, smoke  # noqa: E402
-from generate_icons_weapons import FIRE, IRON, STONES, WOOD, WOOD_DARK  # noqa: E402
+from generate_icons_weapons import (  # noqa: E402
+    IRON, WOOD,
+)
 
 CLOTH = [(96, 34, 40), (140, 52, 54), (176, 78, 72), (206, 112, 98)]
 LINEN = [(150, 134, 104), (194, 178, 144), (226, 214, 184)]
-
-
-def brick(L, x, y, w=56, h=26, d=12):
-    L.poly([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], BRICK[1])
-    L.poly([(x, y), (x + d, y - d), (x + w + d, y - d), (x + w, y)], BRICK[2])
-    L.poly([(x + w, y), (x + w + d, y - d), (x + w + d, y + h - d), (x + w, y + h)], BRICK[0])
-
-
-def icon_brickworks(ic, rng):
-    """A domed brick kiln with a glowing mouth, a drying roof beside it and a stack of bricks."""
-    smoke(ic, 190, 92)
-    with ic.piece() as L:  # chimney and kiln
-        L.poly([(158, 110), (226, 110), (236, 200), (148, 200)], BRICK[0])
-        L.poly([(60, 430), (60, 300), (96, 214), (192, 176), (288, 214), (324, 300), (324, 430)], BRICK[1])
-        L.poly([(60, 430), (60, 300), (96, 214), (192, 176), (150, 240), (120, 320), (120, 430)], BRICK[2])
-        for y in (270, 330, 388):
-            L.line([(64, y), (320, y)], BRICK[0], 8)
-    with ic.piece() as L:  # mouth
-        L.poly([(140, 430), (140, 350), (192, 306), (244, 350), (244, 430)], (60, 30, 20))
-        L.poly([(158, 430), (192, 332), (226, 430)], FIRE[1])
-        L.poly([(176, 430), (192, 374), (210, 430)], FIRE[2])
-    with ic.piece() as L:  # roof on posts
-        for x in (350, 462):
-            L.line([(x, 250), (x, 430)], WOOD_DARK[1], 20)
-        L.poly([(306, 262), (496, 262), (458, 186), (330, 186)], WOOD[1])
-        L.poly([(306, 262), (496, 262), (496, 280), (306, 280)], WOOD_DARK[1])
-    with ic.piece() as L:  # bricks
-        for x, y in ((330, 440), (400, 440), (364, 408), (330, 376), (400, 376)):
-            brick(L, x, y)
-
-
-def icon_weaving_mill(ic, rng):
-    """A half-timbered house with a loom in front that carries red cloth."""
-    with ic.piece() as L:  # wall
-        L.poly([(90, 230), (422, 230), (422, 430), (90, 430)], LINEN[2])
-        L.poly([(90, 230), (422, 230), (422, 262), (90, 262)], LINEN[1])
-        for x in (98, 414):
-            L.line([(x, 230), (x, 430)], WOOD_DARK[1], 20)
-    with ic.piece() as L:  # roof
-        L.poly([(52, 250), (460, 250), (376, 116), (136, 116)], WOOD[1])
-        L.poly([(136, 116), (256, 116), (220, 250), (52, 250)], WOOD[2])
-        L.poly([(52, 250), (460, 250), (460, 270), (52, 270)], WOOD_DARK[1])
-    with ic.piece() as L:  # loom: cloth in a frame
-        L.poly([(176, 292), (336, 292), (336, 452), (176, 452)], LINEN[2])
-        for x in (196, 222, 248, 274, 300, 322):
-            L.line([(x, 292), (x, 360)], LINEN[0], 5)
-        L.poly([(180, 360), (332, 360), (332, 452), (180, 452)], CLOTH[1])
-        L.poly([(180, 360), (332, 360), (332, 378), (180, 378)], CLOTH[3])
-        L.line([(180, 412), (332, 412)], LINEN[2], 10)
-    with ic.piece() as L:
-        for x in (164, 348):
-            L.line([(x, 280), (x, 470)], WOOD[2], 24)
-        L.line([(146, 290), (366, 290)], WOOD[1], 24)
-        L.line([(146, 456), (366, 456)], WOOD[1], 24)
 
 
 def icon_cloth(ic, rng):
@@ -139,7 +85,7 @@ def icon_iron_hammer(ic, rng):
     hammer(ic, IRON, IRON[-1], True)
 
 
-gw.ICONS = [("brickworks", icon_brickworks), ("weaving_mill", icon_weaving_mill), ("cloth", icon_cloth), ("cloth_vest", icon_cloth_vest),
+gw.ICONS = [("cloth", icon_cloth), ("cloth_vest", icon_cloth_vest),
             ("stone_hammer", icon_stone_hammer), ("iron_hammer", icon_iron_hammer)]
 gw.SEED = 20264501
 

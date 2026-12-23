@@ -1,4 +1,4 @@
-"""Generates the 0.46 icons of the late ages: gear, steel, coil, Mechanikwerkstatt, Hochofen, Fabrik and the techs of package A.
+"""Generates the 0.46 icons of the late ages: gear, steel, coil and the techs of package A.
 
 Usage:  python -I tools/generate_icons_industry46.py [output_dir] [preview.png]
 Default output: assets/icons. Colours and drawing helpers come from the other icon scripts; fixed seed, reproducible output.
@@ -9,8 +9,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_icons_weapons as gw  # noqa: E402
-from generate_icons_smelting import BRICK, smoke  # noqa: E402
-from generate_icons_weapons import BRASS, FIRE, IRON, ROOF, STEEL, STONES, WOOD, WOOD_DARK  # noqa: E402
+from generate_icons_weapons import (  # noqa: E402
+    BRASS, IRON, STEEL, STONES, WOOD, WOOD_DARK,
+)
 
 COPPER = [(120, 62, 40), (176, 98, 62), (218, 142, 98)]
 GLOW = [(60, 150, 180), (110, 214, 236), (206, 248, 255)]
@@ -58,15 +59,6 @@ def coil(ic, x, y, s=1.0, rings=5):
         L.circle((x - 12 * s, y - 350 * s), 20 * s, BRASS[2], n=18)
 
 
-def wall(ic, x0, y0, x1, y1, tones, courses=True):
-    with ic.piece() as L:
-        L.poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], tones[1])
-        L.poly([(x0, y0), (x1, y0), (x1, y0 + 22), (x0, y0 + 22)], tones[0])
-        if courses:
-            for y in range(int(y0) + 60, int(y1) - 10, 46):
-                L.line([(x0 + 4, y), (x1 - 4, y)], tones[0], 6)
-
-
 def icon_gear(ic, rng):
     gear(ic, (256, 256), 206, 10, BRASS, 0.12, IRON[0])
 
@@ -79,63 +71,6 @@ def icon_steel(ic, rng):
 
 def icon_coil(ic, rng):
     coil(ic, 256, 452, 1.1)
-
-
-def icon_mechanics_workshop(ic, rng):
-    wall(ic, 96, 250, 416, 440, PLASTER, False)
-    with ic.piece() as L:
-        for x in (108, 404):
-            L.line([(x, 250), (x, 440)], WOOD_DARK[1], 24)
-    with ic.piece() as L:
-        L.poly([(50, 268), (256, 88), (462, 268), (424, 290), (256, 146), (88, 290)], ROOF[1])
-        L.poly([(50, 268), (256, 88), (256, 116), (70, 280)], ROOF[2])
-    with ic.piece() as L:
-        L.poly([(210, 440), (210, 340), (302, 340), (302, 440)], WOOD_DARK[2])
-        L.line([(256, 344), (256, 438)], WOOD_DARK[0], 8)
-    gear(ic, (238, 250), 78, 9, BRASS, 0.1)
-    gear(ic, (342, 298), 48, 7, STEEL, 0.5)
-
-
-def icon_blast_furnace(ic, rng):
-    smoke(ic, 268, 84)
-    with ic.piece() as L:  # hoist
-        L.line([(54, 430), (236, 150)], WOOD[1], 24)
-        L.line([(120, 330), (120, 436)], WOOD_DARK[1], 20)
-    with ic.piece() as L:  # skip
-        L.poly([(92, 300), (150, 252), (184, 292), (128, 340)], IRON[1])
-    with ic.piece() as L:  # stack
-        L.poly([(170, 440), (222, 150), (346, 150), (398, 440)], BRICK[1])
-        L.poly([(170, 440), (222, 150), (256, 150), (232, 440)], BRICK[2])
-        for y, w in ((210, 73), (300, 89), (376, 103)):
-            L.line([(284 - w, y), (284 + w, y)], IRON[1], 18)
-    with ic.piece() as L:
-        L.poly([(206, 156), (194, 112), (374, 112), (362, 156)], BRASS[1])
-        L.poly([(206, 156), (194, 112), (240, 112), (246, 156)], BRASS[2])
-    with ic.piece() as L:  # tap hole and the runner
-        L.poly([(236, 440), (236, 372), (284, 336), (332, 372), (332, 440)], (58, 30, 22))
-        L.poly([(254, 440), (284, 360), (314, 440)], FIRE[1])
-        L.poly([(270, 440), (284, 396), (298, 440)], FIRE[2])
-    with ic.piece() as L:
-        L.poly([(262, 440), (306, 440), (350, 478), (270, 478)], FIRE[1])
-    ingot(ic, 384, 470, 76, STEEL, 22, 34)
-
-
-def icon_factory(ic, rng):
-    smoke(ic, 384, 78)
-    with ic.piece() as L:  # chimney
-        L.poly([(352, 290), (362, 96), (410, 96), (420, 290)], BRICK[1])
-        L.poly([(352, 290), (362, 96), (380, 96), (374, 290)], BRICK[2])
-        L.line([(356, 104), (416, 104)], BRASS[1], 22)
-    wall(ic, 58, 286, 454, 446, BRICK)
-    for x in (58, 190, 322):  # saw-tooth roof
-        with ic.piece() as L:
-            L.poly([(x, 292), (x, 196), (x + 132, 292)], ROOF[1])
-            L.poly([(x, 292), (x, 196), (x + 34, 222), (x + 34, 292)], GLOW[0])
-    with ic.piece() as L:
-        L.poly([(330, 446), (330, 344), (420, 344), (420, 446)], WOOD_DARK[2])
-        L.line([(375, 348), (375, 444)], WOOD_DARK[0], 8)
-    gear(ic, (170, 366), 84, 10, BRASS, 0.1)
-    gear(ic, (272, 396), 44, 7, STEEL, 0.2)
 
 
 def icon_tech_hoist(ic, rng):
@@ -218,8 +153,7 @@ def icon_tech_glowtool(ic, rng):
         L.poly([(262, 84), (338, 84), (350, 178), (272, 178)], BRASS[1])
 
 
-gw.ICONS = [("gear", icon_gear), ("steel", icon_steel), ("coil", icon_coil), ("mechanics_workshop", icon_mechanics_workshop),
-            ("blast_furnace", icon_blast_furnace), ("factory", icon_factory), ("tech_hoist", icon_tech_hoist), ("tech_shaft", icon_tech_shaft),
+gw.ICONS = [("gear", icon_gear), ("steel", icon_steel), ("coil", icon_coil), ("tech_hoist", icon_tech_hoist), ("tech_shaft", icon_tech_shaft),
             ("tech_light", icon_tech_light), ("tech_tube", icon_tech_tube), ("tech_selfrunner", icon_tech_selfrunner), ("tech_glowtool", icon_tech_glowtool)]
 gw.SEED = 20264601
 

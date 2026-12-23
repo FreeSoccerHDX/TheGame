@@ -8,14 +8,13 @@ namespace Gnomeworks.World;
 // BuildingModels: origin at the footprint centre on the ground, front towards −Z. Hooked into BuildingModels.Create.
 public static class StableModels
 {
-    static StandardMaterial3D _wood, _woodDark, _roof, _hay, _coat, _mane, _water, _stone;
+    static StandardMaterial3D _wood, _woodDark, _hay, _coat, _mane, _water, _stone;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.9f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough };
 
     static StandardMaterial3D Wood => Mat(ref _wood, new Color(0.55f, 0.37f, 0.21f));
     static StandardMaterial3D WoodDark => Mat(ref _woodDark, new Color(0.32f, 0.21f, 0.12f));
-    static StandardMaterial3D Roof => Mat(ref _roof, new Color(0.4f, 0.26f, 0.19f));
     static StandardMaterial3D Hay => Mat(ref _hay, new Color(0.84f, 0.72f, 0.36f));
     static StandardMaterial3D Coat => Mat(ref _coat, new Color(0.42f, 0.27f, 0.16f));
     static StandardMaterial3D Mane => Mat(ref _mane, new Color(0.12f, 0.09f, 0.07f));
@@ -51,27 +50,7 @@ public static class StableModels
 
     static Node3D Stable()
     {
-        var root = new Node3D();
-        // Stable along the back (+Z): floor, back and side walls, front posts, three stalls.
-        Box(root, new Vector3(4.84f, 0.1f, 1.9f), WoodDark, new Vector3(0, 0.05f, 0.95f)); // 0.33: inside the side walls (no shared face, no flicker)
-        Box(root, new Vector3(4.8f, 2.3f, 0.14f), Wood, new Vector3(0, 1.15f, 1.85f));
-        foreach (var x in new[] { -2.38f, 2.38f })
-            Box(root, new Vector3(0.14f, 2.3f, 1.8f), Wood, new Vector3(x, 1.15f, 0.98f));
-        foreach (var x in new[] { -2.3f, -0.8f, 0.8f, 2.3f })
-            Box(root, new Vector3(0.16f, 2.3f, 0.16f), WoodDark, new Vector3(x, 1.15f, 0.1f));
-        foreach (var x in new[] { -0.8f, 0.8f })
-            Box(root, new Vector3(0.08f, 1.3f, 1.6f), Wood, new Vector3(x, 0.7f, 1.0f)); // stall dividers
-        foreach (var x in new[] { -1.55f, 0f, 1.55f })
-            Box(root, new Vector3(1.4f, 0.9f, 0.08f), Wood, new Vector3(x, 0.55f, 0.1f)); // half doors
-        Box(root, new Vector3(4.8f, 0.14f, 0.16f), WoodDark, new Vector3(0, 2.28f, 0.1f)); // lintel
-        // Roof: one slope down to the front, overhanging.
-        Box(root, new Vector3(5.2f, 0.12f, 2.5f), Roof, new Vector3(0, 2.55f, 0.95f), new Vector3(-12, 0, 0));
-        for (int i = 0; i < 5; i++)
-            {
-                // 0.40: battens lying on the sloping roof, 2 cm proud (they climbed at another angle than the roof and dipped into its plane: flicker).
-                float s = -1.1f + i * 0.55f, tilt = Mathf.DegToRad(12f);
-                Box(root, new Vector3(5.22f, 0.06f, 0.08f), WoodDark, new Vector3(0, 2.55f + s * Mathf.Sin(tilt) + 0.05f * Mathf.Cos(tilt), 0.95f + s * Mathf.Cos(tilt) - 0.05f * Mathf.Sin(tilt)), new Vector3(-12, 0, 0));
-            }
+        var root = Look48.StableHall(); // 0.48
         // A horse looks over the middle door.
         var head = new Node3D { Position = new Vector3(0f, 1.25f, 0.05f) };
         root.AddChild(head);

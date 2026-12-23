@@ -247,14 +247,16 @@ public partial class WorkerModel : Node3D
     /// <summary>Load on the back from the carried item id (wood, stone, anything else = a sack); null = nothing.</summary>
     public void SetLoad(string item)
     {
-        string load = string.IsNullOrEmpty(item) ? null
-            : item.Contains("wood") || item.Contains("log") ? "wood"
-            : item.Contains("stone") || item.Contains("flint") || item.Contains("ore") ? "stone"
-            : "sack";
+        string load = LoadKind(item);
         if (load == _load) return;
         _load = load;
         ApplyLoad();
     }
+
+    static string LoadKind(string item) => string.IsNullOrEmpty(item) ? null
+        : item.Contains("wood") || item.Contains("log") ? "wood"
+        : item.Contains("stone") || item.Contains("flint") || item.Contains("ore") ? "stone"
+        : "sack";
 
     void ApplyTool()
     {
@@ -399,6 +401,87 @@ public partial class WorkerModel : Node3D
         }
         _torso.Rotation = _torso.Rotation.Lerp(new Vector3(-0.12f, 0f, 0f), _rest);
         _head.Rotation = _head.Rotation.Lerp(new Vector3(nod, 0f, 0f), _rest);
+    }
+
+    // 0.48 (playtest: "the animation of gnomes at the store is crazy"): they swung their axe at the storehouse. Now they put the
+    // tool away, take a piece from the pack, bend down and lay it down – or lift it from the ground over the shoulder.
+    /// <summary>Seconds of one bend at the store.</summary>
+    public const float HandleCycle = 1.5f;
+    float _handle, _handlePhase;
+    bool _handleIn;
+    Node3D _piece;
+    readonly Dictionary<string, Node3D> _pieces = new();
+
+    /// <summary>Share of the store handling pose (0..1; tests).</summary>
+    public float HandleAmount => _handle;
+    /// <summary>A piece of the goods is in the hands (tests).</summary>
+    public bool HoldsPiece => _piece?.Visible == true;
+
+    // Handing in: 0 upright, hands at the shoulders (pack) – 0.25 – piece in front of the belly – 0.6 low – 0.72 let go – 1 upright.
+    static readonly float[] HandlePhases = { 0f, 0.18f, 0.36f, 0.62f, 0.74f, 1f };
+    static readonly float[] HandleArms = { 1.3f, 2.5f, 1.35f, 1.0f, 0.95f, 1.3f };
+    static readonly float[] HandleLean = { -0.05f, 0.1f, -0.1f, -0.95f, -0.95f, -0.05f };
+
+    /// <summary>
+    /// 0.48: blends the pose at a store over the pose of <see cref="Animate"/> (call right after it). <paramref name="handIn"/>:
+    /// piece by piece from the pack to the ground, otherwise from the ground onto the back.
+    /// </summary>
+    public void ApplyHandling(float dt, bool handling, bool handIn, string item)
+    {
+        if (_body == null) return;
+        if (handling && _handle < 0.05f) { _handlePhase = 0f; _handleIn = handIn; }
+        _handle = Mathf.Lerp(_handle, handling ? 1f : 0f, 1f - Mathf.Exp(-dt * 10f));
+        bool away = _handle > 0.3f;
+        if (_hand.Visible == away) _hand.Visible = !away; // the tool is put away
+        if (_handle < 0.001f) { _handle = 0f; if (_piece != null) _piece.Visible = false; return; }
+        _handlePhase = Mathf.PosMod(_handlePhase + dt / HandleCycle, 1f);
+        float p = _handleIn ? _handlePhase : 1f - _handlePhase; // taking out runs backwards
+        int seg = 0;
+        while (seg < HandlePhases.Length - 2 && p >= HandlePhases[seg + 1]) seg++;
+        float u = Mathf.SmoothStep(0f, 1f, (p - HandlePhases[seg]) / (HandlePhases[seg + 1] - HandlePhases[seg]));
+        float arm = Mathf.Lerp(HandleArms[seg], HandleArms[seg + 1], u), lean = Mathf.Lerp(HandleLean[seg], HandleLean[seg + 1], u);
+        float bend = Mathf.Clamp(-lean, 0f, 1f);
+        _body.Position = _body.Position.Lerp(new Vector3(0f, HipHeight - 0.05f * bend, 0.08f * bend), _handle); // the hips go back
+        for (int i = 0; i < 2; i++)
+        {
+            float side = i == 0 ? -1f : 1f;
+            _leg[i].Rotation = _leg[i].Rotation.Lerp(new Vector3(0.22f * bend, 0f, side * 0.14f), _handle); // feet stay under the body
+            _arm[i].Rotation = _arm[i].Rotation.Lerp(new Vector3(arm, 0f, -side * 0.3f), _handle);
+        }
+        _torso.Rotation = _torso.Rotation.Lerp(new Vector3(lean, 0f, 0f), _handle);
+        _head.Rotation = _head.Rotation.Lerp(new Vector3(0.12f - 0.1f * bend, 0f, 0f), _handle);
+
+        string kind = LoadKind(item) ?? "sack";
+        if (!_pieces.TryGetValue(kind, out var piece))
+        {
+            piece = BuildPiece(kind);
+            _torso.AddChild(piece);
+            _pieces[kind] = piece;
+        }
+        if (_piece != null && _piece != piece) _piece.Visible = false;
+        _piece = piece;
+        piece.Visible = handling && _handle > 0.5f && p > 0.16f && p < 0.7f;
+        piece.Position = new Vector3(0f, 0.36f - 0.31f * Mathf.Cos(arm), -0.31f * Mathf.Sin(arm)); // between the hands
+    }
+
+    /// <summary>One piece of the goods, as carried in both hands.</summary>
+    Node3D BuildPiece(string kind)
+    {
+        var root = new Node3D { Name = "piece_" + kind, Visible = false };
+        if (kind == "wood")
+        {
+            var along = new Vector3(0f, 0f, Mathf.Pi / 2);
+            Part(root, new CylinderMesh { TopRadius = 0.06f, BottomRadius = 0.06f, Height = 0.46f, RadialSegments = 8, Rings = 1 }, Bark, 0f, 0f, 0f, along);
+            Part(root, new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.05f, Height = 0.475f, RadialSegments = 8, Rings = 1 }, LogEnd, 0f, 0f, 0f, along);
+        }
+        else if (kind == "stone") Part(root, new SphereMesh { Radius = 0.12f, Height = 0.2f, RadialSegments = 7, Rings = 4 }, Stone, 0f, 0f, 0f);
+        else
+        {
+            Part(root, new SphereMesh { Radius = 0.12f, Height = 0.24f, RadialSegments = 9, Rings = 5 }, Sack, 0f, 0f, 0f);
+            Part(root, new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.025f, Height = 0.07f, RadialSegments = 7, Rings = 1 }, Sack, 0f, 0.14f, 0f);
+            Part(root, new CylinderMesh { TopRadius = 0.034f, BottomRadius = 0.034f, Height = 0.02f, RadialSegments = 7, Rings = 1 }, Rope, 0f, 0.112f, 0f);
+        }
+        return root;
     }
 
     static readonly float[] KeyPhase = { 0f, 0.45f, 0.6f, 1f };
