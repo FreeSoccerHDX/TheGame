@@ -19,7 +19,7 @@ namespace Gnomeworks.Core;
 /// File format (camelCase, unknown fields ignored, missing fields = defaults):
 /// <code>
 /// { "masterVolume": 0.6, "musicVolume": 0.1, "ambienceVolume": 0.6, "sfxVolume": 0.3,
-///   "fullscreen": false, "vSyncMode": 1, "limitFps": false, "fpsLimit": 60,
+///   "fullscreen": true, "monitor": 0, "window": { "x": 100, "y": 80, "width": 1600, "height": 900, "maximized": false }, "vSyncMode": 1, "limitFps": false, "fpsLimit": 60,
 ///   "shadows": true, "canopyFade": true, "showFps": true,
 ///   "detailRange": 2, "uiScale": 0, "autosaveMinutes": 5, "keyBindings": { "move_forward": ["key:Z", "key:Up"] },
 ///   "playerName": "Spieler", "playerId": "3f2b9c0e5d7a4e1b8c6d2a9f0e1b2c3d",
@@ -50,7 +50,18 @@ public sealed class GameSettings
     /// <summary>0.19: interface sounds (clicks) on the bus "UI".</summary>
     public float UiVolume { get; set; } = 1f;
 
-    public bool Fullscreen { get; set; }
+    /// <summary>Borderless fullscreen; 0.49: the start of a new player (Core/WindowKeeper49.cs), F11 and Alt+Enter switch it.</summary>
+    public bool Fullscreen { get; set; } = true;
+    /// <summary>0.49: the monitor of the window, 0 = first; -1 = where the system opens it.</summary>
+    public int Monitor { get; set; } = -1;
+    /// <summary>0.49: size and place of the window outside fullscreen; null = not moved yet.</summary>
+    public Game.WindowPlace Window { get; set; }
+    /// <summary>0.49: "Maus im Fenster halten" (Game.MouseHoldRules).</summary>
+    public int MouseHold { get; set; } = Game.MouseHoldRules.InFullscreen;
+    /// <summary>0.49: while another program has the focus: the world stands still (alone only), no sound, 30 frames per second.</summary>
+    public bool BackgroundPause { get; set; } = true;
+    public bool BackgroundMute { get; set; } = true;
+    public bool BackgroundSlow { get; set; } = true;
 
     /// <summary>Names of the VSync choices; index = <see cref="VSyncMode"/>.</summary>
     public static readonly string[] VSyncNames = { "Aus", "An", "Adaptiv", "Mailbox" };
@@ -75,12 +86,19 @@ public sealed class GameSettings
     public string TownCentreTab { get; set; } = "Dorf";
     /// <summary>Weather effects (stage 29): clouds, fog, rain particles and sound; off = always clear sky.</summary>
     public bool WeatherEffects { get; set; } = true;
-    /// <summary>UI size: 0 = Auto, 1 = 75 %, 2 = 100 %, 3 = 125 % (see UI.UiScale.ChoiceNames).</summary>
+    /// <summary>UI size: 0 = Auto, else a share of it from 75 to 200 % (index of Game.UiFactorRules.ChoiceNames).</summary>
     public int UiScale { get; set; }
     /// <summary>How far trees and rocks are shown: 0..3 = TerrainStreamer.DetailRangeNames ("Niedrig" … "Sehr hoch").</summary>
     public int DetailRange { get; set; } = 2;
     /// <summary>0.47: graphics preset 0..3 = GraphicsQuality.Names ("Niedrig" … "Ultra"): detail levels of gnomes and buildings.</summary>
     public int GraphicsPreset { get; set; } = GraphicsQuality.Default;
+    /// <summary>0.49: resolution of the 3D picture in percent of the window (50–100); the UI stays sharp.</summary>
+    public int RenderScale { get; set; } = 100;
+    public static readonly int[] RenderScaleChoices = { 50, 60, 70, 80, 90, 100 };
+    /// <summary>0.49: edge smoothing, index of GraphicsQuality.SmoothingNames; -1 (no choice yet) = that of the preset.</summary>
+    public int Smoothing { get; set; } = -1;
+    /// <summary>0.49: "Farben für Rot-Grün-Schwäche": blue and orange on maps and building lines (Game.MapColors).</summary>
+    public bool ColorHelp { get; set; }
     /// <summary>Small dots along the found path while walking to a clicked target (stage 30).</summary>
     public bool ShowWaypoints { get; set; } = true;
     /// <summary>0.33: the corner minimap below the compass ("toggle_minimap", N).</summary>
@@ -309,7 +327,7 @@ public sealed class GameSettings
 
     /// <summary>
     /// 0.47: chooses a graphics preset and sets the options it covers to its values (shadows, range of trees and rocks);
-    /// call <see cref="Apply"/> afterwards. The single options stay changeable.
+    /// 0.49: also edge smoothing; call <see cref="Apply"/> afterwards. The single options stay changeable.
     /// </summary>
     public void ChoosePreset(int preset)
     {
@@ -317,6 +335,7 @@ public sealed class GameSettings
         var p = GraphicsQuality.Of(GraphicsPreset);
         Shadows = p.Shadows;
         DetailRange = p.TreeRange;
+        Smoothing = p.Smoothing;
     }
 
     /// <summary>Applies window, audio buses, canopy fade and key bindings, then raises Changed.</summary>
@@ -324,7 +343,7 @@ public sealed class GameSettings
     {
         Sanitize();
         ApplyWindow();
-        Engine.MaxFps = LimitFps ? FpsLimit : 0;
+        WindowKeeper.ApplyFps(this); // 0.49
         AudioManager.SetBusVolume(AudioManager.BusMaster, MasterVolume);
         AudioManager.SetBusVolume(AudioManager.BusMusic, MusicVolume);
         AudioManager.SetBusVolume(AudioManager.BusAmbience, AmbienceVolume);
@@ -334,6 +353,8 @@ public sealed class GameSettings
         PlayerCharacter.ShowWaypoints = ShowWaypoints;
         TerrainStreamer.SetDetailRange(DetailRange);
         GraphicsQuality.Choose(GraphicsPreset); // 0.47
+        GraphicsQuality.ApplyPicture(this); // 0.49
+        Game.MapColors.ColorHelp = ColorHelp;
         InputSetup.ApplyBindings(KeyBindings);
         Changed?.Invoke();
     }
@@ -341,11 +362,7 @@ public sealed class GameSettings
     void ApplyWindow()
     {
         if (DisplayServer.GetName() == "headless") return;
-        var mode = DisplayServer.WindowGetMode();
-        bool full = mode is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
-        if (Fullscreen && !full) DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
-        else if (!Fullscreen && full) DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-
+        WindowKeeper.ApplyMode(this); // 0.49
         var vsync = VSyncMode switch
         {
             0 => DisplayServer.VSyncMode.Disabled,
@@ -368,7 +385,7 @@ public sealed class GameSettings
     /// <summary>Sets an action's bindings; stores an override only if they differ from the defaults.</summary>
     public void SetBindings(string action, IEnumerable<string> codes)
     {
-        var list = codes.Where(InputSetup.IsValidCode).Distinct().Take(InputSetup.SlotsPerAction).ToList();
+        var list = codes.Where(InputSetup.IsFreeCode).Distinct().Take(InputSetup.SlotsPerAction).ToList();
         if (list.SequenceEqual(InputSetup.DefaultBindings(action))) KeyBindings.Remove(action);
         else KeyBindings[action] = list;
     }
@@ -400,7 +417,11 @@ public sealed class GameSettings
         GraphicsPreset = Math.Clamp(GraphicsPreset, 0, GraphicsQuality.Names.Length - 1); // 0.47
         MinimapMetresPerPixel = Game.MinimapRules.Clean(MinimapMetresPerPixel); // 0.33
         VSyncMode = Math.Clamp(VSyncMode, 0, VSyncNames.Length - 1);
-        UiScale = Math.Clamp(UiScale, 0, UI.UiScale.ChoiceNames.Length - 1);
+        UiScale = Game.UiFactorRules.Clean(UiScale);
+        MouseHold = Math.Clamp(MouseHold, 0, Game.MouseHoldRules.Names.Length - 1); // 0.49
+        RenderScale = RenderScaleChoices.OrderBy(c => Math.Abs(c - RenderScale)).First();
+        Smoothing = Smoothing < 0 ? GraphicsQuality.Of(GraphicsPreset).Smoothing : Math.Min(Smoothing, GraphicsQuality.SmoothingNames.Length - 1);
+        if (Window is { Width: <= 0 } or { Height: <= 0 }) Window = null;
         FpsLimit = Math.Clamp(FpsLimit, MinFpsLimit, MaxFpsLimit);
         // Snap to the nearest menu choice (0 = off stays off).
         AutosaveMinutes = AutosaveMinutes <= 0 ? 0 : AutosaveChoices.Where(c => c > 0).OrderBy(c => Math.Abs(c - AutosaveMinutes)).First();
@@ -416,7 +437,7 @@ public sealed class GameSettings
             {
                 // Unknown action or null (= defaults) is dropped; an empty list stays (= unbound).
                 if (!InputSetup.IsRebindable(action) || codes == null) continue;
-                var list = codes.Where(InputSetup.IsValidCode).Distinct().Take(InputSetup.SlotsPerAction).ToList();
+                var list = codes.Where(InputSetup.IsFreeCode).Distinct().Take(InputSetup.SlotsPerAction).ToList();
                 if (!list.SequenceEqual(InputSetup.DefaultBindings(action))) clean[action] = list;
             }
         }

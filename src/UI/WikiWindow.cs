@@ -13,7 +13,7 @@ namespace Gnomeworks.UI;
 /// menu (with a building chosen) opens that building's entry. Data and rules: <see cref="WikiDatabase"/>, data/wiki.json.
 /// Created by Main.BindWiki as child "Wiki" of the HUD.
 /// </summary>
-public partial class WikiWindow : Control
+public partial class WikiWindow : Control, INeedsMouse
 {
     public const string ImageFolder = "res://assets/wiki/";
 

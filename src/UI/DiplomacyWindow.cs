@@ -16,7 +16,7 @@ namespace Gnomeworks.UI;
 /// Every button sends a DiplomacyCommand / TradeCommand; the window only shows the mirrored TeamStore.
 /// Created by Main.BindDiplomacy as child "Diplomacy" of the HUD.
 /// </summary>
-public partial class DiplomacyWindow : Control
+public partial class DiplomacyWindow : Control, INeedsMouse
 {
     readonly PanelContainer _panel;
     readonly VBoxContainer _body;
@@ -458,8 +458,8 @@ public partial class DiplomacyWindow : Control
 
     static Color StanceColor(DiplomacyStance s) => s switch
     {
-        DiplomacyStance.Alliance => new Color(0.45f, 0.85f, 0.45f),
-        DiplomacyStance.War => new Color(0.95f, 0.4f, 0.35f),
+        DiplomacyStance.Alliance => MapColors.ColorHelp ? MapPaint.Good : new Color(0.45f, 0.85f, 0.45f), // 0.49 colour help
+        DiplomacyStance.War => MapColors.ColorHelp ? MapPaint.Bad : new Color(0.95f, 0.4f, 0.35f),
         _ => UiTheme.TextDim,
     };
 

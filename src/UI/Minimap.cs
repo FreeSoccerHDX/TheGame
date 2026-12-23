@@ -12,7 +12,7 @@ namespace Gnomeworks.UI;
 /// clock, the compass at its left (0.49: the only north marker, HudLayout49.cs); "Untätige Arbeiter", events and profiler stack below it (<see cref="HudColumn"/>).
 /// Draws the terrain chunks of the big map (shared <see cref="MapTerrain"/> cache: nothing is rendered twice), the forest
 /// and rocks (0.33 N2: <see cref="MinimapNodes"/>, baked per chunk), the buildings of every team like the big map (own ones
-/// with a white outline, other clans by their team colour, NPC settlement houses in their faction colour), enemies, other players, the waypoints of the player's view and the hero arrow in the middle – only what
+/// blue with a white outline, other clans by their stance (0.49, Game.MapColors), NPC settlement houses in their faction colour), enemies, other players, the waypoints of the player's view and the hero arrow in the middle – only what
 /// this game knows (a client: its interest areas; waypoints: what the server shares with it). Redrawn
 /// <see cref="MinimapRules.RedrawHz"/> times a second, not every frame. North up or turned with the camera (option, button
 /// in its corner). Mouse wheel / + − zoom; a click opens the big map there, a right click sends the selection or the hero there (0.42). Hidden underground, while the big map is open and
@@ -338,8 +338,7 @@ public partial class Minimap : Control
 
     /// <summary>
     /// 0.33 (N2): the buildings of every team the game knows (like the big map; a client knows all buildings, see
-    /// GameAuthority.Interest.cs) in their team colour – own ones with a white outline, allies green, clans at war red,
-    /// others dark – and the houses of the NPC settlements in their faction colour (outline: their stance).
+    /// GameAuthority.Interest.cs): own ones blue with a white outline, allies green, clans at war red, others sand (0.49) – and the houses of the NPC settlements in their faction colour (outline: their stance).
     /// </summary>
     void DrawBuildings(View v, Vector2 centre, float side)
     {
@@ -358,9 +357,9 @@ public partial class Minimap : Control
                 if (def == null) continue;
                 int bt = VillageRules.TeamOf(b);
                 var kind = MinimapContentRules.BuildingKind(bt, team, bt == team ? DiplomacyStance.Alliance : teams?.Stance(team, bt) ?? DiplomacyStance.Neutral);
-                var color = MapDrawContext.TeamColor(bt);
+                var color = _ctx.SideColor(bt);
                 var fp = b.GetFootprint(def);
-                if (!Footprint(v, centre, side, fp.X0, fp.Z0, fp.X1, fp.Z1, b.Construction != null ? color with { A = 0.45f } : color.Darkened(kind == MinimapBuildingKind.Own ? 0.05f : 0.15f), Outline(kind)))
+                if (!Footprint(v, centre, side, fp.X0, fp.Z0, fp.X1, fp.Z1, b.Construction != null ? color with { A = 0.45f } : color.Darkened(kind == MinimapBuildingKind.Own ? 0.05f : 0.15f), kind == MinimapBuildingKind.Own ? OwnOutline : OtherOutline))
                     continue;
                 if (kind == MinimapBuildingKind.Own) DrawnBuildings++;
                 else
@@ -388,13 +387,7 @@ public partial class Minimap : Control
         }
     }
 
-    static Color Outline(MinimapBuildingKind kind) => kind switch
-    {
-        MinimapBuildingKind.Own => new Color(1f, 1f, 1f, 0.95f),
-        MinimapBuildingKind.Ally => new Color(0.55f, 0.95f, 0.5f, 0.95f),
-        MinimapBuildingKind.Enemy => new Color(1f, 0.3f, 0.25f, 0.95f),
-        _ => new Color(0f, 0f, 0f, 0.75f),
-    };
+    static readonly Color OwnOutline = new(1f, 1f, 1f, 0.95f), OtherOutline = new(0f, 0f, 0f, 0.75f);
 
     /// <summary>A footprint (axis-aligned in the world, turned with the map) as a filled rectangle with an outline; false when outside.</summary>
     bool Footprint(View v, Vector2 centre, float side, double x0, double z0, double x1, double z1, Color fill, Color outline)
@@ -424,14 +417,14 @@ public partial class Minimap : Control
     {
         var units = _session?.Units;
         if (units == null) return;
-        var fill = new Color(0.9f, 0.18f, 0.13f);
+        var fill = MapPaint.Fill(MapSide.Enemy);
         foreach (var u in units.All)
         {
             if (!CombatRules.IsHostile(u)) continue;
             var p = ToMini(u.X, u.Z, centre);
             if (!MinimapRules.Inside(p.X - centre.X, p.Y - centre.Y, side, 2f)) continue;
-            Diamond(v, p, 4.5f, new Color(0f, 0f, 0f, 0.85f));
-            Diamond(v, p, 3.4f, u.Kind == CombatRules.Bandit ? fill.Darkened(0.25f) : fill);
+            Diamond(v, p, 6f, new Color(0f, 0f, 0f, 0.85f)); // 0.49: larger, enemies were only a few pixels
+            Diamond(v, p, 4.6f, u.Kind == CombatRules.Bandit ? fill.Darkened(0.25f) : fill);
             DrawnEnemies++;
         }
     }
@@ -448,7 +441,7 @@ public partial class Minimap : Control
         {
             var p = ToMini(b.X, b.Z, centre);
             if (!MinimapRules.Inside(p.X - centre.X, p.Y - centre.Y, side, 4f)) continue;
-            MapLayers.DrawShip(v, p, MinimapRules.ArrowFacing(b.Heading, _turn), b.Spec.Orderable ? b.Spec.Capacity > 4 ? 9f : 7f : 4.5f, MapDrawContext.TeamColor(b.Team), b.Team == _ctx.LocalTeam);
+            MapLayers.DrawShip(v, p, MinimapRules.ArrowFacing(b.Heading, _turn), b.Spec.Orderable ? b.Spec.Capacity > 4 ? 9f : 7f : 4.5f, _ctx.SideColor(b.Team), b.Team == _ctx.LocalTeam);
             DrawnShips++;
         }
     }

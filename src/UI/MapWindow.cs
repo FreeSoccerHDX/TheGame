@@ -257,7 +257,7 @@ public partial class MapView : Control
 /// (<see cref="MapTerrain"/>); markers show what this game knows (as a client: units in its interest range).
 /// Created by Main.BindMap as child "Map" of the HUD.
 /// </summary>
-public partial class MapWindow : Control
+public partial class MapWindow : Control, INeedsMouse
 {
     /// <summary>Layer switches, kept while the game runs (also across worlds).</summary>
     static readonly Dictionary<string, bool> LayerState = new();

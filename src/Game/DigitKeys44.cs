@@ -9,7 +9,7 @@ public enum DigitKeyMode { TroopGroups, Weapons, BuildCategories }
 
 /// <summary>
 /// 0.44: the number key rule. In a cave or in first person they pick the weapon and tool slots; with the build menu open
-/// they pick its tabs; otherwise they select (Strg: store) troop groups. Learned hero abilities keep their own keys.
+/// they pick its tabs; otherwise they select (Strg: store) troop groups. No action can be bound to a digit (0.49, FixedKeys).
 /// </summary>
 public static class DigitKeyRules
 {
@@ -24,13 +24,12 @@ public static class DigitKeyRules
     public static int CategoryIndex(int digit, int count) => digit >= 1 && digit <= Math.Min(MaxDigit, count) ? digit - 1 : -1;
 
     /// <summary>
-    /// The small line beside the hotbar: what the number keys do now. 0.49: <paramref name="taken"/> = digits a learned
-    /// ability uses; only the others are named ("" = none is left); <paramref name="cards"/> = cards the digits pick in the build menu (0 = its tabs).
+    /// The small line beside the hotbar: what the number keys do now. 0.49: <paramref name="cards"/> = cards the digits pick
+    /// in the build menu (0 = its tabs).
     /// </summary>
-    public static string Label(DigitKeyMode mode, int slots, Func<int, bool> taken = null, int cards = 0)
+    public static string Label(DigitKeyMode mode, int slots, int cards = 0)
     {
-        string keys = Ranges(Enumerable.Range(1, Math.Clamp(slots, 1, MaxDigit)).Where(d => mode != DigitKeyMode.Weapons || taken?.Invoke(d) != true));
-        if (keys.Length == 0) return "";
+        string keys = Ranges(Enumerable.Range(1, Math.Clamp(slots, 1, MaxDigit)));
         return mode switch
         {
             DigitKeyMode.Weapons => $"{keys}: Waffe und Werkzeug",

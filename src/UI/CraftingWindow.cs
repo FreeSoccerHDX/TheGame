@@ -23,7 +23,7 @@ namespace Gnomeworks.UI;
 /// window sits on the right, so both fit side by side down to 1280×720) and the item tooltip.
 /// The panel stops clicks and the mouse wheel, so nothing reaches the world behind it.
 /// </remarks>
-public partial class CraftingWindow : Control
+public partial class CraftingWindow : Control, INeedsMouse
 {
     const float PanelWidth = 440;
     const float ScreenMargin = 24;

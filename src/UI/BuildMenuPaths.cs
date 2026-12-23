@@ -15,7 +15,8 @@ public partial class BuildMenu
     int _pathWidth = 1;
     MeshInstance3D _pathPreview;
     StandardMaterial3D _pathPreviewMat;
-    static readonly Color PathOk = new(0.35f, 0.95f, 0.45f, 0.5f), PathBad = new(1f, 0.3f, 0.25f, 0.5f);
+    static Color PathOk => MapPaint.Good with { A = 0.5f };
+    static Color PathBad => MapPaint.Bad with { A = 0.5f };
 
     /// <summary>Width (cells) of the next path line (1–4).</summary>
     public int PathWidth

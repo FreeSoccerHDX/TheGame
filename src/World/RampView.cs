@@ -13,10 +13,10 @@ namespace Gnomeworks.World;
 public partial class RampView : Node3D
 {
     public static readonly Color PlannedColor = new(0.95f, 0.72f, 0.3f);
-    public static readonly Color ValidColor = new(0.35f, 0.9f, 0.45f);
-    public static readonly Color InvalidColor = new(0.95f, 0.3f, 0.25f);
+    public static Color ValidColor => UI.MapPaint.Good; // 0.49: blue and orange with the colour help
+    public static Color InvalidColor => UI.MapPaint.Bad;
     /// <summary>0.37: allowed but steep (preview).</summary>
-    public static readonly Color SteepColor = new(0.98f, 0.82f, 0.25f);
+    public static Color SteepColor => Game.MapColors.ColorHelp ? UI.MapPaint.Careful : new Color(0.98f, 0.82f, 0.25f);
 
     WorldView _view;
     TerrainEditStore _store;

@@ -14,10 +14,10 @@ namespace Gnomeworks.World;
 /// </summary>
 public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
 {
-    static readonly Color GhostOk = new(0.3f, 0.92f, 0.42f);
-    static readonly Color GhostBlocked = new(1f, 0.24f, 0.18f);
+    static Color GhostOk => UI.MapPaint.Good; // 0.49: blue and orange with the colour help
+    static Color GhostBlocked => UI.MapPaint.Bad;
     /// <summary>Trees and rocks there are cleared first (0.49).</summary>
-    static readonly Color GhostClears = new(1f, 0.62f, 0.15f);
+    static Color GhostClears => UI.MapPaint.Careful;
     /// <summary>0.49: the ghost is the real model in its own colours: how much shows through it, how strong the tint and the ground plate are.</summary>
     const float GhostThrough = 0.3f, GhostTint = 0.2f, GhostPlate = 0.62f;
     static readonly Color HighlightUse = new(1f, 0.95f, 0.75f, 0.16f);

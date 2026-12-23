@@ -93,7 +93,7 @@ public partial class DigitKeyHint : Control
             : mode == DigitKeyMode.BuildCategories ? Menu?.Invoke()?.DigitCategories.Count ?? 0 : DigitKeyRules.MaxDigit;
         var hotbar = Hotbar?.Invoke();
         int cards = mode == DigitKeyMode.BuildCategories && Menu?.Invoke() is { PickingCards: true } menu ? menu.DigitCards.Count : 0; // 0.49
-        string text = DigitKeyRules.Label(mode, slots, d => hotbar is GearHotbar g && g.AbilityHasKey(Key.Key0 + d), cards);
+        string text = DigitKeyRules.Label(mode, slots, cards);
         if (_label.Text != text) _label.Text = text;
         bool troops = mode == DigitKeyMode.TroopGroups;
         _box.Visible = text.Length > 0 && (!troops || TroopHintDue());
