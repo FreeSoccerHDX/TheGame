@@ -760,21 +760,33 @@ public partial class SelectionHighlight : Node3D
     /// normals, so growing it along the normals never tears flat-shaded or multi-part meshes apart.
     /// Triangle winding is kept (front faces stay front faces).
     /// </summary>
-    static ArrayMesh Weld(Mesh source)
+    static ArrayMesh Weld(Mesh source) => WeldMesh(WeldData(WeldInput(source)));
+
+    /// <summary>0.49: the arrays of a mesh for <see cref="WeldData"/> (main thread; primitives without reading back from the graphics card).</summary>
+    internal static List<(Vector3[] Vertices, Vector3[] Normals, int[] Indices)> WeldInput(Mesh source)
+    {
+        var list = new List<(Vector3[], Vector3[], int[])>();
+        for (int surface = 0; surface < source.GetSurfaceCount(); surface++)
+        {
+            var arrays = source is PrimitiveMesh primitive ? primitive.GetMeshArrays() : source.SurfaceGetArrays(surface);
+            var nVar = arrays[(int)Mesh.ArrayType.Normal];
+            var iVar = arrays[(int)Mesh.ArrayType.Index];
+            list.Add((arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), nVar.VariantType == Variant.Type.Nil ? null : nVar.AsVector3Array(),
+                iVar.VariantType == Variant.Type.Nil ? null : iVar.AsInt32Array()));
+        }
+        return list;
+    }
+
+    /// <summary>0.49: the welding itself, no engine calls (any thread).</summary>
+    internal static (Vector3[] Vertices, Vector3[] Normals, int[] Indices) WeldData(List<(Vector3[] Vertices, Vector3[] Normals, int[] Indices)> source)
     {
         var positions = new List<Vector3>();
         var normals = new List<Vector3>();
         var indices = new List<int>();
         var map = new Dictionary<(int, int, int), int>();
         Span<int> tri = stackalloc int[3];
-        for (int surface = 0; surface < source.GetSurfaceCount(); surface++)
+        foreach (var (v, n, idx) in source)
         {
-            var arrays = source.SurfaceGetArrays(surface);
-            var v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            var nVar = arrays[(int)Mesh.ArrayType.Normal];
-            var n = nVar.VariantType == Variant.Type.Nil ? null : nVar.AsVector3Array();
-            var iVar = arrays[(int)Mesh.ArrayType.Index];
-            var idx = iVar.VariantType == Variant.Type.Nil ? null : iVar.AsInt32Array();
             bool indexed = idx != null && idx.Length > 0;
             int count = indexed ? idx.Length : v.Length;
             for (int t = 0; t + 2 < count; t += 3)
@@ -809,12 +821,16 @@ public partial class SelectionHighlight : Node3D
         var normalArray = new Vector3[normals.Count];
         for (int i = 0; i < normals.Count; i++)
             normalArray[i] = normals[i].LengthSquared() > 1e-12f ? normals[i].Normalized() : Vector3.Up;
+        return (positions.ToArray(), normalArray, indices.ToArray());
+    }
 
+    internal static ArrayMesh WeldMesh((Vector3[] Vertices, Vector3[] Normals, int[] Indices) data)
+    {
         var outArrays = new Godot.Collections.Array();
         outArrays.Resize((int)Mesh.ArrayType.Max);
-        outArrays[(int)Mesh.ArrayType.Vertex] = positions.ToArray();
-        outArrays[(int)Mesh.ArrayType.Normal] = normalArray;
-        outArrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        outArrays[(int)Mesh.ArrayType.Vertex] = data.Vertices;
+        outArrays[(int)Mesh.ArrayType.Normal] = data.Normals;
+        outArrays[(int)Mesh.ArrayType.Index] = data.Indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, outArrays);
         return mesh;

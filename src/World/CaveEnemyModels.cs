@@ -157,8 +157,6 @@ public partial class TrollModel : EnemyModel
 {
     /// <summary>0.32: the club hits the ground.</summary>
     public override float ImpactPhase => 0.57f;
-    static readonly Color Skin = new(0.38f, 0.44f, 0.34f), SkinDark = new(0.27f, 0.32f, 0.24f), Loin = new(0.36f, 0.25f, 0.15f),
-        StoneC = new(0.45f, 0.44f, 0.42f), EyeC = new(1f, 0.8f, 0.2f), WoodC = new(0.42f, 0.3f, 0.18f);
     Node3D _torso, _armR, _armL;
     readonly Node3D[] _legs = new Node3D[2];
 
@@ -173,27 +171,18 @@ public partial class TrollModel : EnemyModel
         {
             float side = i == 0 ? -1f : 1f;
             _legs[i] = Pivot(Body, side * 0.28f, 0f, 0f);
-            Part(_legs[i], new CapsuleMesh { Radius = 0.2f, Height = 1.15f, RadialSegments = 10, Rings = 2 }, Skin, 0f, -0.55f, 0f);
-            Part(_legs[i], new BoxMesh { Size = new Vector3(0.32f, 0.16f, 0.45f) }, SkinDark, 0f, -1.1f, -0.08f);
+            Shape(_legs[i], "troll.leg", TrollParts49.Leg);
         }
         _torso = Pivot(Body, 0f, 0.05f, 0f);
-        Part(_torso, new SphereMesh { Radius = 0.62f, Height = 1.3f, RadialSegments = 14, Rings = 7 }, Skin, 0f, 0.6f, 0.05f, scale: new Vector3(1.05f, 1f, 0.85f));
-        Part(_torso, new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.56f, Height = 0.35f, RadialSegments = 12, Rings = 1 }, Loin, 0f, 0.05f, 0.02f);
-        Part(_torso, new SphereMesh { Radius = 0.28f, Height = 0.56f, RadialSegments = 12, Rings = 6 }, SkinDark, 0f, 1.25f, -0.15f);
-        for (int i = 0; i < 2; i++)
-        {
-            float side = i == 0 ? -1f : 1f;
-            Part(_torso, new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 6, Rings = 3 }, EyeC, side * 0.1f, 1.3f, -0.39f);
-            Part(_torso, new CylinderMesh { TopRadius = 0f, BottomRadius = 0.05f, Height = 0.16f, RadialSegments = 5, Rings = 1 }, StoneC, side * 0.12f, 1.12f, -0.38f,
-                rotation: new Vector3(-0.3f, 0f, 0f)); // tusks
-        }
+        Shape(_torso, "troll.torso", TrollParts49.Torso);
         _armL = Pivot(_torso, -0.7f, 0.95f, 0f);
-        Part(_armL, new CapsuleMesh { Radius = 0.17f, Height = 1.3f, RadialSegments = 10, Rings = 2 }, Skin, 0f, -0.6f, 0f);
+        Shape(_armL, "troll.arm", s => TrollParts49.Arm(s, -1f));
         _armR = Pivot(_torso, 0.7f, 0.95f, 0f);
-        Part(_armR, new CapsuleMesh { Radius = 0.17f, Height = 1.3f, RadialSegments = 10, Rings = 2 }, Skin, 0f, -0.6f, 0f);
-        Part(_armR, new CylinderMesh { TopRadius = 0.06f, BottomRadius = 0.07f, Height = 1.0f, RadialSegments = 8, Rings = 1 }, WoodC, 0f, -1.2f, -0.4f,
-            rotation: new Vector3(Mathf.Pi / 2f, 0f, 0f));
-        Part(_armR, new SphereMesh { Radius = 0.3f, Height = 0.55f, RadialSegments = 8, Rings = 4 }, StoneC, 0f, -1.2f, -0.95f, scale: new Vector3(1f, 0.85f, 1.2f));
+        Shape(_armR, "troll.club", s =>
+        {
+            TrollParts49.Arm(s, 1f);
+            TrollParts49.Club(s);
+        });
     }
 
     protected override void Pose(float dt)

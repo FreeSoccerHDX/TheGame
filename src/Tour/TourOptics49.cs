@@ -120,7 +120,10 @@ public partial class Main
         foreach (var (d, pitch) in new[] { (9f, 28f), (22f, 42f), (60f, 50f), (140f, 55f), (250f, 45f) })
         {
             await OpticsView(d, pitch);
+            await WaitUntil(() => _world.Meadow.Settled, 20);
             await Shot(dir, $"optics49_wiese_{d:0}m");
+            bool grows = GraphicsQuality.Current.Meadow > 0f && d < 50f, meadowOk = grows ? _world.Meadow.Visible && _world.Meadow.Shown > 200 : d < 95f || !_world.Meadow.Visible;
+            GD.Print(Inv($"[auto] optics49: meadow at {d:0} m: {(_world.Meadow.Visible ? _world.Meadow.Shown : 0)} plants and stones ok={meadowOk}"));
             var (gpu, frame, draws) = await MeasureRender(1.5);
             GD.Print(Inv($"[auto] optics49: meadow at {d:0} m: GPU {gpu:0.00} ms, frame {frame:0.00} ms, {draws} draw calls"));
         }
@@ -140,6 +143,7 @@ public partial class Main
         SetTourTime(16.0, WeatherKind.Storm);
         await Wait(0.8);
         await Shot(dir, "optics49_sturm");
+        GD.Print(Inv($"[auto] optics49: storm: strength of the shadows {_dayNight.ShadowStrength:0.00} ok={_dayNight.ShadowStrength < 0.5f}"));
         SetTourTime(10.0);
     }
 
@@ -191,7 +195,8 @@ public partial class Main
             SetTourTime(hour);
             await OpticsView(30f, 40f);
             await Wait(1.5);
-            GD.Print($"[auto] optics49: village {name}: {_world.Buildings.NightLights} lights, windows {NightGlass.Night:0.00}");
+            bool dark = name != "tag", lit = dark ? NightGlass.Night > 0.9f && (GraphicsQuality.Current.NightLights == 0 || _world.Buildings.NightLights > 0) : NightGlass.Night < 0.01f && _world.Buildings.NightLights == 0;
+            GD.Print(Inv($"[auto] optics49: village {name}: {_world.Buildings.NightLights} lights, windows {NightGlass.Night:0.00} ok={lit}"));
             foreach (var (d, pitch) in new[] { (12f, 24f), (30f, 40f), (90f, 48f), (220f, 45f) })
             {
                 await OpticsView(d, pitch);
@@ -203,6 +208,9 @@ public partial class Main
         }
         SetTourTime(10.0);
         await OpticsView(14f, 60f);
+        await WaitUntil(() => _world.Meadow.Settled, 20);
+        int wrong = _world.Meadow.OnBuildings();
+        GD.Print($"[auto] optics49: grass under buildings and on paths: {wrong} of {_world.Meadow.Shown} ok={wrong == 0}");
         await Shot(dir, "optics49_wege_14m");
         await OpticsView(40f, 65f);
         await Shot(dir, "optics49_wege_40m");
@@ -214,7 +222,7 @@ public partial class Main
         var view = _world.Buildings;
         foreach (var (def, name, d) in new[] { ("building.house", "haus", 16f), ("building.storehouse", "lager", 25f), ("building.stone_wall", "mauer", 14f), (WayRules.Path, "weg", 12f), ("building.mill", "muehle", 60f) })
         {
-            var b = ids.Select(i => _session.Buildings.Get(i)).FirstOrDefault(x => x?.Def == def);
+            var b = ids.Select(i => _session.Buildings.Get(i)).Where(x => x?.Def == def).OrderBy(x => def == WayRules.Path ? -x.Z : 0).FirstOrDefault();
             if (b == null) continue;
             var f = b.GetFootprint();
             _world.TeleportPlayer(f.CenterX + 1.5, f.Z1 + 1.5);
@@ -227,6 +235,8 @@ public partial class Main
                     await Frames(1);
                 }
                 view.SetHighlight(b, remove);
+                bool path = def == WayRules.Path, ok = path ? view.GroundRimShown && view.OutlinedParts == 0 : view.OutlinedParts > 0 && !view.GroundRimShown;
+                GD.Print($"[auto] optics49: mouse over {name}{(remove ? " (tear down)" : "")}: {view.OutlinedParts} parts outlined, rim on the ground {view.GroundRimShown}, no box ok={ok}");
                 await Shot(dir, $"optics49_maus_{name}{(remove ? "_abriss" : "")}");
             }
             view.SetHighlight(null, false);
@@ -256,16 +266,47 @@ public partial class Main
             var list = new List<EnemyModel>
             {
                 Put("cave_troll", -4.5, -3), Put(CombatRules.Bandit, -2, -2.5), Put(WarbandRules.BanditWarrior, -0.8, -2.5), Put(WarbandRules.BanditArcher, 0.4, -2.5),
-                Put(WarbandRules.BanditCrossbow, 1.6, -2.5), Put("cavalry", 3.4, -2.5), Put("skeleton", 5, -2.5), Put(CombatRules.Wolf, 6.2, -2.5),
+                Put(WarbandRules.BanditCrossbow, 1.6, -2.5), Put(MilitaryRules.Cavalry, 3.6, -2.5), Put("skeleton", 5.6, -2.5), Put(CombatRules.Wolf, 6.8, -2.5),
             };
+            // Before them, beside the hero: a worker, a loaded one, three soldiers.
+            var gnomes = new List<WorkerModel>();
+            foreach (var (kind, tool, dx) in new[] { (null, "axe", -2.6), (null, "basket", -1.7), (MilitaryRules.Warrior, "sword", 1.0), (MilitaryRules.Archer, "bow", 1.9), (MilitaryRules.Knight, "sword", 2.8) })
+            {
+                var g = new WorkerModel();
+                _world.AddChild(g);
+                double x = at.X + dx, z = at.Z;
+                g.Position = new Vector3((float)(x - _world.OriginX), p49(x, z), (float)(z - _world.OriginZ));
+                g.SetTeamColor(SoldierLook.TeamColor(1));
+                g.SetTool(tool);
+                if (dx < -2) g.SetLoad(null);
+                else if (kind == null) g.SetLoad("resource.wood");
+                SoldierLook.Apply(g, kind, 1, 2);
+                gnomes.Add(g);
+                models.Add(g);
+            }
             foreach (var (yaw, name) in new[] { (Mathf.Pi, "vorn"), (0f, "hinten"), (Mathf.Pi * 0.65f, "seite") })
             {
-                foreach (var m in list) m.Rotation = new Vector3(0f, yaw, 0f);
+                foreach (var m in models) m.Rotation = new Vector3(0f, yaw, 0f);
+                foreach (var g in gnomes) for (int i = 0; i < 30; i++) g.Animate(1 / 30f, 0f, false);
                 for (int i = 0; i < 30; i++) { foreach (var m in list) m.Animate(1 / 30f, 0f, false, 1f); }
                 await OpticsView(9f, 22f, 0f);
                 await Shot(dir, $"optics49_figuren_{name}");
             }
+            // Close views of three figures each.
+            foreach (var (dx, name) in new[] { (-4.5, "troll"), (-0.4, "banditen"), (3.6, "reiter"), (-2.1, "arbeiter"), (1.9, "soldaten") })
+            {
+                foreach (var m in models) m.Rotation = new Vector3(0f, Mathf.Pi * 0.85f, 0f);
+                _world.TeleportPlayer(at.X + dx, at.Z + (name is "arbeiter" or "soldaten" ? 0.8 : -1.2));
+                _world.Player.Visible = false;
+                await OpticsView(name == "troll" ? 5.5f : name is "arbeiter" or "soldaten" ? 3.4f : 4.4f, 14f, 0f);
+                await Shot(dir, $"optics49_figur_{name}");
+                _world.Player.Visible = true;
+            }
+            _world.TeleportPlayer(at.X, at.Z);
             for (int i = 0; i < 50; i++) foreach (var m in list) m.Animate(1 / 30f, 3.5f, false, 1f);
+            for (int i = 0; i < 50; i++) foreach (var g in gnomes) g.Animate(1 / 30f, 1.2f, false);
+            foreach (var m in models) m.Rotation = new Vector3(0f, Mathf.Pi * 0.65f, 0f);
+            await OpticsView(9f, 22f, 0f);
             await Shot(dir, "optics49_figuren_lauf");
             await OpticsView(30f, 45f, 0f);
             await Shot(dir, "optics49_figuren_30m");
@@ -273,6 +314,41 @@ public partial class Main
         finally
         {
             foreach (var m in models) m.QueueFree();
+        }
+        await OpticsFight(dir, at);
+    }
+
+    /// <summary>Riders and spearmen against bandits: the figures do not stand inside each other.</summary>
+    async Task OpticsFight(string dir, (double X, double Z) at)
+    {
+        var ids = new List<long>();
+        try
+        {
+            int team = _authority.TeamOf(NetConst.HostNetId);
+            _authority.EnemyMode = EnemyMode.Normal;
+            _world.TeleportPlayer(at.X, at.Z + 9);
+            await OpticsView(11f, 35f, 0f);
+            for (int i = 0; i < 3; i++)
+            {
+                if (_authority.SpawnSoldier(team, i == 1 ? MilitaryRules.Spearman : MilitaryRules.Cavalry, at.X - 4 + i * 3.5, at.Z + 5) is { } own) ids.Add(own.Id);
+                ids.Add(_authority.SpawnEnemy(i == 2 ? WarbandRules.BanditWarrior : CombatRules.Bandit, at.X - 4 + i * 3.5, at.Z + 1, at.X, at.Z + 5));
+            }
+            foreach (var u in ids.Select(i => _authority.Units.Get(i)).Where(u => u != null)) u.HealthScale = 40; // a long fight
+            bool fight = await WaitFor(() => ids.Count(i => _session.Units.Get(i)?.Activity == UnitActivity.Work) >= 4, 20);
+            await Wait(1.5);
+            double worst = 1;
+            for (int k = 0; k < 40; k++)
+            {
+                await Frames(3);
+                worst = Math.Min(worst, _world.Units.ClosestFight());
+            }
+            await Shot(dir, "optics49_nahkampf");
+            GD.Print(Inv($"[auto] optics49: melee: fighting {fight}, room between opponents at least {worst:P0} of their bodies ok={fight && worst > 0.7}"));
+        }
+        finally
+        {
+            _authority.EnemyMode = EnemyMode.Off;
+            foreach (long id in ids) _authority.Units.Remove(id);
         }
     }
 
@@ -310,6 +386,7 @@ public partial class Main
         Input.ActionPress("move_forward");
         await Wait(0.9);
         await Shot(dir, "optics49_schwimmen");
+        GD.Print($"[auto] optics49: swimming: {_world.Rings.Count} rings in the water ok={_world.Rings.Count >= 1}");
         Input.ActionRelease("move_forward");
         await OpticsView(25f, 45f);
         await Shot(dir, "optics49_schwimmen_25m");

@@ -181,6 +181,15 @@ public abstract partial class EnemyModel : Node3D
         return mi;
     }
 
+    /// <summary>0.49: a rounded part of this figure (FigureShape); the mesh is shared by all figures through <paramref name="key"/>.</summary>
+    protected MeshInstance3D Shape(Node3D parent, string key, Action<FigureShape> make)
+    {
+        var mi = new MeshInstance3D { Mesh = FigureShape.Get(key, make) };
+        parent.AddChild(mi);
+        Parts.Add(mi);
+        return mi;
+    }
+
     static StandardMaterial3D Material(Color c)
     {
         if (!Materials.TryGetValue(c, out var m)) Materials[c] = m = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.9f };
@@ -193,8 +202,7 @@ public partial class WolfModel : EnemyModel
 {
     /// <summary>0.32: the lunge is furthest forward.</summary>
     public override float ImpactPhase => 0.58f;
-    static readonly Color Fur = new(0.46f, 0.44f, 0.42f), FurDark = new(0.3f, 0.29f, 0.28f), FurLight = new(0.72f, 0.69f, 0.64f),
-        Nose = new(0.08f, 0.07f, 0.07f), EyeC = new(0.95f, 0.75f, 0.2f);
+
 
     Node3D _head, _tail, _jaw;
     float _tailPhase;
@@ -209,34 +217,18 @@ public partial class WolfModel : EnemyModel
     protected override void Build()
     {
         Body = Pivot(this, 0f, 0.55f, 0f);
-        Part(Body, new CapsuleMesh { Radius = 0.2f, Height = 0.95f, RadialSegments = 10, Rings = 3 }, Fur, 0f, 0f, 0f, rotation: new Vector3(Mathf.Pi / 2f, 0f, 0f));
-        Part(Body, new CapsuleMesh { Radius = 0.15f, Height = 0.6f, RadialSegments = 8, Rings = 2 }, FurLight, 0f, -0.07f, -0.05f, rotation: new Vector3(Mathf.Pi / 2f, 0f, 0f));
-        Part(Body, new SphereMesh { Radius = 0.21f, Height = 0.42f, RadialSegments = 10, Rings = 5 }, FurDark, 0f, 0.06f, -0.28f, scale: new Vector3(1f, 0.95f, 1.1f)); // ruff
+        Shape(Body, "wolf.body", WolfParts49.Body);
         _head = Pivot(Body, 0f, 0.14f, -0.5f);
-        Part(_head, new SphereMesh { Radius = 0.14f, Height = 0.28f, RadialSegments = 10, Rings = 5 }, Fur, 0f, 0f, 0f);
-        Part(_head, new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.09f, Height = 0.24f, RadialSegments = 8, Rings = 1 }, FurLight, 0f, -0.03f, -0.17f,
-            rotation: new Vector3(-Mathf.Pi / 2f, 0f, 0f));
-        Part(_head, new SphereMesh { Radius = 0.03f, Height = 0.06f, RadialSegments = 6, Rings = 3 }, Nose, 0f, -0.01f, -0.3f);
+        Shape(_head, "wolf.head", WolfParts49.Head);
         _jaw = Pivot(_head, 0f, -0.07f, -0.06f);
-        Part(_jaw, new BoxMesh { Size = new Vector3(0.09f, 0.035f, 0.2f) }, FurLight, 0f, 0f, -0.1f);
-        for (int i = 0; i < 2; i++)
-        {
-            float side = i == 0 ? -1f : 1f;
-            Part(_head, new CylinderMesh { TopRadius = 0f, BottomRadius = 0.05f, Height = 0.13f, RadialSegments = 4, Rings = 1 }, FurDark, side * 0.08f, 0.14f, 0.02f,
-                rotation: new Vector3(0f, 0f, -side * 0.2f));
-            Part(_head, new SphereMesh { Radius = 0.022f, Height = 0.044f, RadialSegments = 6, Rings = 3 }, EyeC, side * 0.065f, 0.05f, -0.11f);
-        }
-        // 0.42: the root sits inside the rump and the capsule lies along its offset (back and down); the old +1.0 rad
-        // tilted it up the other way, so it hung loose behind the body.
-        _tail = Pivot(Body, 0f, 0.07f, 0.4f);
-        Part(_tail, new CapsuleMesh { Radius = 0.07f, Height = 0.48f, RadialSegments = 8, Rings = 2 }, FurDark, 0f, -0.132f, 0.176f, rotation: new Vector3(-0.927f, 0f, 0f));
+        Shape(_jaw, "wolf.jaw", WolfParts49.Jaw);
+        _tail = Pivot(Body, 0f, 0.07f, 0.4f); // 0.42: the root sits inside the rump
+        Shape(_tail, "wolf.tail", WolfParts49.Tail);
         for (int i = 0; i < 4; i++)
         {
-            float side = i % 2 == 0 ? -1f : 1f;
-            float z = i < 2 ? -0.3f : 0.3f;
-            _legs[i] = Pivot(Body, side * 0.11f, -0.08f, z);
-            Part(_legs[i], new CapsuleMesh { Radius = 0.05f, Height = 0.5f, RadialSegments = 6, Rings = 2 }, Fur, 0f, -0.22f, 0f);
-            Part(_legs[i], new SphereMesh { Radius = 0.05f, Height = 0.08f, RadialSegments = 6, Rings = 3 }, FurDark, 0f, -0.46f, -0.03f);
+            bool front = i < 2;
+            _legs[i] = Pivot(Body, (i % 2 == 0 ? -1f : 1f) * 0.11f, -0.08f, front ? -0.3f : 0.3f);
+            Shape(_legs[i], front ? "wolf.front" : "wolf.hind", s => WolfParts49.Leg(s, front));
         }
     }
 
@@ -273,9 +265,7 @@ public partial class BanditModel : EnemyModel
 {
     /// <summary>0.32: the club comes down.</summary>
     public override float ImpactPhase => 0.52f;
-    static readonly Color Cloak = new(0.22f, 0.2f, 0.19f), CloakDark = new(0.15f, 0.14f, 0.13f), Vest = new(0.42f, 0.28f, 0.16f),
-        SkinC = new(0.78f, 0.58f, 0.45f), Mask = new(0.55f, 0.12f, 0.1f), PantsC = new(0.3f, 0.27f, 0.22f), BootsC = new(0.18f, 0.12f, 0.08f),
-        WoodC = new(0.5f, 0.35f, 0.2f);
+    static readonly Color Cloak = new(0.33f, 0.32f, 0.37f), CloakDark = new(0.24f, 0.23f, 0.27f), Vest = new(0.55f, 0.35f, 0.19f), VestDark = new(0.40f, 0.25f, 0.14f), Hair = new(0.2f, 0.13f, 0.09f);
 
     Node3D _torso, _armR, _armL;
     readonly Node3D[] _legs = new Node3D[2];
@@ -291,26 +281,25 @@ public partial class BanditModel : EnemyModel
         {
             float side = i == 0 ? -1f : 1f;
             _legs[i] = Pivot(Body, side * 0.11f, 0f, 0f);
-            Part(_legs[i], new CapsuleMesh { Radius = 0.075f, Height = 0.8f, RadialSegments = 8, Rings = 2 }, PantsC, 0f, -0.4f, 0f);
-            Part(_legs[i], new BoxMesh { Size = new Vector3(0.12f, 0.1f, 0.24f) }, BootsC, 0f, -0.8f, -0.04f);
+            Shape(_legs[i], "human.leg", HumanParts49.Leg);
         }
         _torso = Pivot(Body, 0f, 0.05f, 0f);
-        Part(_torso, new CapsuleMesh { Radius = 0.2f, Height = 0.66f, RadialSegments = 10, Rings = 2 }, Vest, 0f, 0.28f, 0f, scale: new Vector3(1.05f, 1f, 0.8f));
-        Part(_torso, new CylinderMesh { TopRadius = 0.2f, BottomRadius = 0.32f, Height = 0.75f, RadialSegments = 10, Rings = 1 }, Cloak, 0f, 0.2f, 0.06f,
-            scale: new Vector3(1.05f, 1f, 0.75f));
-        Part(_torso, new SphereMesh { Radius = 0.13f, Height = 0.26f, RadialSegments = 10, Rings = 5 }, SkinC, 0f, 0.74f, 0f);
-        Part(_torso, new BoxMesh { Size = new Vector3(0.24f, 0.08f, 0.04f) }, Mask, 0f, 0.7f, -0.12f);
-        // Hood: a cone over the head, tilted back.
-        Part(_torso, new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.18f, Height = 0.34f, RadialSegments = 10, Rings = 1 }, CloakDark, 0f, 0.86f, 0.05f,
-            rotation: new Vector3(0.3f, 0f, 0f));
-        _armL = Pivot(_torso, -0.24f, 0.55f, 0f);
-        Part(_armL, new CapsuleMesh { Radius = 0.06f, Height = 0.6f, RadialSegments = 8, Rings = 2 }, Cloak, 0f, -0.28f, 0f);
-        _armR = Pivot(_torso, 0.24f, 0.55f, 0f);
-        Part(_armR, new CapsuleMesh { Radius = 0.06f, Height = 0.6f, RadialSegments = 8, Rings = 2 }, Cloak, 0f, -0.28f, 0f);
-        Part(_armR, new CylinderMesh { TopRadius = 0.025f, BottomRadius = 0.03f, Height = 0.5f, RadialSegments = 6, Rings = 1 }, WoodC, 0f, -0.6f, -0.18f,
-            rotation: new Vector3(Mathf.Pi / 2f, 0f, 0f));
-        Part(_armR, new CapsuleMesh { Radius = 0.07f, Height = 0.24f, RadialSegments = 8, Rings = 2 }, WoodC, 0f, -0.6f, -0.45f,
-            rotation: new Vector3(Mathf.Pi / 2f, 0f, 0f));
+        Shape(_torso, "bandit.torso", s =>
+        {
+            HumanParts49.Coat(s, Vest, VestDark);
+            HumanParts49.Belt(s);
+            HumanParts49.Head(s, FigurePalette.Red, Hair);
+            HumanParts49.Hood(s, Cloak, CloakDark);
+            HumanParts49.Cloak(s, Cloak, CloakDark);
+        });
+        _armL = Pivot(_torso, -0.27f, 0.52f, 0f);
+        Shape(_armL, "bandit.arm", s => HumanParts49.Arm(s, Cloak, FigurePalette.LeatherDark));
+        _armR = Pivot(_torso, 0.27f, 0.52f, 0f);
+        Shape(_armR, "bandit.club", s =>
+        {
+            HumanParts49.Arm(s, Cloak, FigurePalette.LeatherDark);
+            HumanParts49.Club(s);
+        });
     }
 
     protected override void Pose(float dt)

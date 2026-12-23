@@ -6,7 +6,7 @@ Default output: assets/icons next to this tools folder; a contact sheet only if 
   wood_club.png    a heavy hardwood club with a knotted head
   stone_spear.png  a long shaft with a lashed flint point
   spear.png        a hunting spear with a fur-wrapped grip and a broad point
-  hide.png         a wolf hide, spread out
+  hide.png         a tanned animal skin, spread out
 Fixed seed: the output is reproducible.
 """
 import math
@@ -25,6 +25,7 @@ SEED = 20261433
 
 FLINT = [(70, 74, 86), (104, 108, 122), (150, 154, 168)]
 CORD = (120, 92, 58)
+HIDE = [(120, 72, 40), (176, 114, 66), (150, 94, 54), (226, 196, 150)]
 FUR = [(96, 88, 80), (128, 118, 106), (160, 150, 136), (196, 188, 174)]
 
 
@@ -81,26 +82,28 @@ def icon_spear(ic, rng):
 
 
 def icon_hide(ic, rng):
-    """A spread wolf hide: a body with four legs and a tail, a lighter belly and fur tufts at the rim."""
-    cx, cy = 256, 262
+    """A tanned animal skin, spread out: neck, four legs and tail, a dark back and a pale rim of fur."""
+    half = [(0, 66), (34, 60), (52, 92), (84, 112), (150, 84), (186, 104), (168, 150), (118, 186), (104, 240),
+            (114, 306), (176, 340), (190, 392), (152, 402), (92, 372), (58, 386), (30, 412), (16, 462), (0, 474)]
 
-    def blob(scale, jitter):
-        pts = []
-        n = 28
-        for k in range(n):
-            a = math.tau * k / n
-            # four legs at the diagonals, head (top) and tail (bottom) a little longer
-            r = 1.0 + 0.32 * max(0.0, math.cos(2 * (a - math.pi / 4))) ** 6 + 0.12 * abs(math.sin(a)) ** 8
-            r += rng.uniform(-jitter, jitter)
-            pts.append((cx + math.cos(a) * 150 * r * scale, cy + math.sin(a) * 165 * r * scale))
-        return pts
+    def outline(scale, jitter):
+        # Corners rounded by one pass of corner cutting, both sides mirrored.
+        pts = [(x * scale, 262 + (y - 262) * scale) for x, y in half]
+        ring = [(256 + x, y) for x, y in pts] + [(256 - x, y) for x, y in reversed(pts[1:-1])]
+        cut = []
+        for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+            cut += [(ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25), (ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75)]
+        return [(x + rng.uniform(-jitter, jitter), y + rng.uniform(-jitter, jitter)) for x, y in cut]
 
     with ic.piece() as L:
-        L.poly(blob(1.0, 0.04), FUR[1])
+        L.poly(outline(1.04, 5), HIDE[3])
     with ic.piece() as L:
-        L.poly(blob(0.62, 0.03), FUR[3])
-    with ic.piece() as L:
-        L.line([(cx, cy - 150), (cx, cy + 150)], FUR[0], 14)
+        L.poly(outline(0.86, 2), HIDE[1])
+        # The back is darker, with a light stripe where the light falls on it.
+        L.poly([(256, 116), (296, 170), (300, 262), (284, 352), (256, 408), (228, 352), (212, 262), (216, 170)], HIDE[0])
+        L.poly([(256, 132), (272, 180), (274, 262), (264, 344), (256, 380), (248, 344), (238, 262), (240, 180)], HIDE[2])
+        for x, y, r in ((338, 214, 15), (326, 296, 19), (176, 236, 18), (190, 318, 14), (344, 256, 9), (168, 280, 9)):
+            L.poly([(x + math.cos(math.tau * k / 9) * r, y + math.sin(math.tau * k / 9) * r * 1.25) for k in range(9)], HIDE[0])
 
 
 ICONS = [

@@ -35,7 +35,33 @@ void vertex() {
 	v_w1 = vec4(UV, UV2);
 }
 
+// 0.49: the pattern repeated every 16 m, seen as rows on wide meadows. Now the ground is cut into patches (borders from a
+// slow noise), each with the pattern moved, and turned by a quarter where the material has no direction; two neighbours
+// blend into each other. Derivatives are taken before, so no seams show in the mipmaps.
+vec3 ground_pattern(vec2 uv, int layer, vec2 dx, vec2 dy, float patch_at) {
+	float i = floor(patch_at), f = patch_at - i;
+	vec3 c[2] = vec3[2](vec3(0.0), vec3(0.0));
+	for (int k = 0; k < 2; k++) {
+		if (k == 0 ? f > 0.72 : f < 0.28) {
+			continue;
+		}
+		float n = i + float(k);
+		vec2 move = fract(sin(vec2(n * 12.9898 + 1.7, n * 78.233 + 4.1)) * 43758.5453);
+		mat2 turn = mat2(1.0);
+		if (layer != 3) { // the ripples of the sand keep their direction
+			float q = mod(n, 4.0);
+			turn = q < 0.5 ? mat2(1.0) : q < 1.5 ? mat2(vec2(0.0, 1.0), vec2(-1.0, 0.0)) : q < 2.5 ? mat2(-1.0) : mat2(vec2(0.0, -1.0), vec2(1.0, 0.0));
+		}
+		c[k] = textureGrad(ground_tex, vec3(turn * uv + move, float(layer)), turn * dx, turn * dy).rgb;
+	}
+	// The lighter blades of either side reach over the border: no blurred band that would show as a vein from afar.
+	float lift = dot(c[1] - c[0], vec3(0.9));
+	return mix(c[0], c[1], smoothstep(0.38, 0.62, f + (f > 0.28 && f < 0.72 ? lift * 0.25 : 0.0)));
+}
+
 void fragment() {
+	vec2 uv_dx = dFdx(v_world.xz / tex_period), uv_dy = dFdy(v_world.xz / tex_period);
+	float patch_at = textureLod(macro_noise, v_world.xz / 256.0 + vec2(0.13, 0.47), 2.0).r * 9.0;
 	float w[8] = float[8](v_w0.r, v_w0.g, v_w0.b, v_w0.a, v_w1.x, v_w1.y, v_w1.z, v_w1.w);
 	vec2 uv = v_world.xz / tex_period;
 	vec2 uv_large = v_world.xz / (tex_period * 4.0) + vec2(0.31, 0.67);
@@ -46,7 +72,7 @@ void fragment() {
 		if (w[i] < 0.004) {
 			continue;
 		}
-		vec3 s = mix(texture(ground_tex, vec3(uv, float(i))).rgb,
+		vec3 s = mix(ground_pattern(uv, i, uv_dx, uv_dy, patch_at),
 				texture(ground_tex, vec3(uv_large, float(i))).rgb, second_scale_mix) * LAYER_TINT[i];
 		// Height-aware blend: brighter (raised) texels win at transitions.
 		float h = dot(s, vec3(0.3333));

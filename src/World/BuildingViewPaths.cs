@@ -21,7 +21,6 @@ public partial class BuildingView
     readonly HashSet<(int X, int Z, int Side)> _pathEdges = new();
     readonly HashSet<(int X, int Z, int Corner)> _pathChamfers = new();
     readonly List<Building> _pathNear = new();
-    static StandardMaterial3D _pathFadeMaterial;
     long _pathOriginX = long.MinValue, _pathOriginZ = long.MinValue;
     TerrainEditStore _pathEdits;
     WorldChanges _pathNodes;
@@ -164,7 +163,8 @@ public partial class BuildingView
         fade.Begin(Mesh.PrimitiveType.Triangles);
         int quads = 0, fades = 0;
         Vector3 P(double px, double pz, float lift) => new((float)(px - x0), Ground(px, pz) + lift, (float)(pz - z0));
-        Color edge = new(Gravel.R, Gravel.G, Gravel.B, 0.85f), clear = new(Gravel.R, Gravel.G, Gravel.B, 0f);
+        Color edge = Colors.White, clear = new(1f, 1f, 1f, 0f), full = Colors.White;
+        var uv = new Vector2(x0 & 255, z0 & 255);
         const float GravelLift = 0.04f, FadeLift = 0.035f;
         for (int z = z0; z < z0 + PathChunk; z++)
         for (int x = x0; x < x0 + PathChunk; x++)
@@ -184,7 +184,7 @@ public partial class BuildingView
                     double ax, az, bx, bz;
                     if (dx != 0) { ax = bx = dx > 0 ? x + 1 : x; az = z; bz = z + 1; }
                     else { az = bz = dz > 0 ? z + 1 : z; ax = x; bx = x + 1; }
-                    Quad(fade, P(ax, az, FadeLift), P(bx, bz, FadeLift), P(bx + dx * r, bz + dz * r, FadeLift), P(ax + dx * r, az + dz * r, FadeLift), edge, edge, clear, clear);
+                    Quad(fade, uv, P(ax, az, FadeLift), P(bx, bz, FadeLift), P(bx + dx * r, bz + dz * r, FadeLift), P(ax + dx * r, az + dz * r, FadeLift), edge, edge, clear, clear);
                 }
                 for (int c = 0; c < 4; c++)
                 {
@@ -195,8 +195,8 @@ public partial class BuildingView
                     var a = P(px + cx * r, pz, FadeLift);
                     var m = P(px + cx * r * 0.72, pz + cz * r * 0.72, FadeLift);
                     var b = P(px, pz + cz * r, FadeLift);
-                    Tri(fade, o, a, m, edge, clear, clear);
-                    Tri(fade, o, m, b, edge, clear, clear);
+                    Tri(fade, uv, o, a, m, edge, clear, clear);
+                    Tri(fade, uv, o, m, b, edge, clear, clear);
                 }
             }
             else
@@ -212,10 +212,10 @@ public partial class BuildingView
                     var o = P(px, pz, GravelLift);
                     var a = P(px - cx * t, pz, GravelLift);
                     var b = P(px, pz - cz * t, GravelLift);
-                    Tri(gravel, o, a, b, Gravel, Gravel, Gravel);
+                    Tri(gravel, uv, o, a, b, full, full, full);
                     quads++;
                     double k = r * 0.7071;
-                    Quad(fade, P(px - cx * t, pz, FadeLift), P(px, pz - cz * t, FadeLift), P(px - cx * k, pz - cz * (t + k), FadeLift), P(px - cx * (t + k), pz - cz * k, FadeLift),
+                    Quad(fade, uv, P(px - cx * t, pz, FadeLift), P(px, pz - cz * t, FadeLift), P(px - cx * k, pz - cz * (t + k), FadeLift), P(px - cx * (t + k), pz - cz * k, FadeLift),
                         edge, edge, clear, clear);
                     fades++;
                 }
@@ -238,60 +238,46 @@ public partial class BuildingView
             _pathChunks[(kx, kz)] = mi;
         }
         PlacePathChunk(mi, kx, kz);
-        _pathMaterial ??= new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
-        _pathFadeMaterial ??= new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        };
-        gravel.SetMaterial(_pathMaterial);
+        gravel.SetMaterial(PathMaterial);
         var mesh = gravel.Commit();
         if (fades > 0)
         {
-            fade.SetMaterial(_pathFadeMaterial);
+            fade.SetMaterial(PathFadeMaterial);
             fade.Commit(mesh);
         }
         mi.Mesh = mesh;
         PathChunkBuilds++;
     }
 
-    /// <summary>One gravel cell with its pebbles (the look of BuildingViewWays.PathMesh).</summary>
+    /// <summary>One gravel cell. UV = place in the world (path_look.gdshaderinc), so the gravel runs on across cells.</summary>
     static void PathCell(SurfaceTool st, int x, int z, Func<double, double, Vector3> p)
     {
-        st.SetColor((x + z) % 2 == 0 ? Gravel : GravelDark.Lerp(Gravel, 0.5f));
-        st.SetNormal(Vector3.Up);
-        var a = p(x, z);
-        var b = p(x + 1, z);
-        var c = p(x, z + 1);
-        var d = p(x + 1, z + 1);
-        st.AddVertex(a);
-        st.AddVertex(b);
-        st.AddVertex(c);
-        st.AddVertex(d);
-        st.AddVertex(c);
-        st.AddVertex(b);
-        uint h = (uint)(x * 73856093 ^ z * 19349663);
-        for (int i = 0; i < 4; i++)
+        void V(int px, int pz)
         {
-            h = h * 1664525u + 1013904223u;
-            double px = x + 0.15 + (h >> 8 & 0xFF) / 255.0 * 0.7, pz = z + 0.15 + (h >> 16 & 0xFF) / 255.0 * 0.7;
-            var q = p(px, pz) + new Vector3(0, 0.008f, 0);
-            const float r = 0.06f;
-            st.SetColor(GravelDark);
-            st.AddVertex(q + new Vector3(-r, 0, -r));
-            st.AddVertex(q + new Vector3(r, 0, -r));
-            st.AddVertex(q + new Vector3(0, 0, r));
+            st.SetNormal(Vector3.Up);
+            st.SetColor(Colors.White);
+            st.SetUV(PathUv(x + px, z + pz, x, z));
+            st.AddVertex(p(x + px, z + pz));
         }
+        V(0, 0);
+        V(1, 0);
+        V(0, 1);
+        V(1, 1);
+        V(0, 1);
+        V(1, 0);
     }
 
-    static void Quad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color ca, Color cb, Color cc, Color cd)
+    /// <summary>World place of a corner modulo 256 m, continuous within the cell (or its neighbour) at (x, z).</summary>
+    static Vector2 PathUv(double px, double pz, int x, int z) => new((float)((x & 255) + (px - x)), (float)((z & 255) + (pz - z)));
+
+    static void Quad(SurfaceTool st, Vector2 uv, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color ca, Color cb, Color cc, Color cd)
     {
-        Tri(st, a, b, c, ca, cb, cc);
-        Tri(st, a, c, d, ca, cc, cd);
+        Tri(st, uv, a, b, c, ca, cb, cc);
+        Tri(st, uv, a, c, d, ca, cc, cd);
     }
 
-    /// <summary>One triangle facing up (wound like the gravel quads: a back face would be lit from below and look black).</summary>
-    static void Tri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Color ca, Color cb, Color cc)
+    /// <summary>One triangle facing up; <paramref name="uv"/> = world place of the chunk modulo 256 m (wound like the gravel quads: a back face would be lit from below and look black).</summary>
+    static void Tri(SurfaceTool st, Vector2 uv, Vector3 a, Vector3 b, Vector3 c, Color ca, Color cb, Color cc)
     {
         if ((b - a).Cross(c - a).Y > 0f)
         {
@@ -300,12 +286,15 @@ public partial class BuildingView
         }
         st.SetNormal(Vector3.Up);
         st.SetColor(ca);
+        st.SetUV(uv + new Vector2(a.X, a.Z));
         st.AddVertex(a);
         st.SetNormal(Vector3.Up);
         st.SetColor(cb);
+        st.SetUV(uv + new Vector2(b.X, b.Z));
         st.AddVertex(b);
         st.SetNormal(Vector3.Up);
         st.SetColor(cc);
+        st.SetUV(uv + new Vector2(c.X, c.Z));
         st.AddVertex(c);
     }
 }

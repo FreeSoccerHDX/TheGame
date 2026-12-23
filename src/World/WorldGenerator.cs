@@ -133,10 +133,23 @@ public sealed partial class WorldGenerator
         return ApplyFlats(x, z, h > DuneFrom && Biomes.MayBe(Gnomeworks.Game.Biome.Desert, x, z) ? h + Dunes(x, z, h) : h);
     }
 
-    /// <summary>Rivers, small lakes and the coast of the snow land are ice; the open sea is not.</summary>
-    internal float Frozen(double x, double z, float h) =>
-        h < Gnomeworks.Game.BiomeRules.IceLevel && h > -Gnomeworks.Game.BiomeRules.IceMaxDepth
-        && Biomes.MayBe(Gnomeworks.Game.Biome.Snow, x, z) && Biomes.At(x, z) == Gnomeworks.Game.Biome.Snow ? Gnomeworks.Game.BiomeRules.IceLevel : h;
+    /// <summary>
+    /// Rivers, small lakes and the coast of the snow land are ice; the open sea is not. 0.49: the ice no longer breaks off
+    /// from one metre to the next (its edge was a saw along the squares of the ground): it runs out in bays and tongues and
+    /// dips under the water over some metres, so the shore line is a smooth curve. The ice only grew by that, never shrank.
+    /// </summary>
+    internal float Frozen(double x, double z, float h)
+    {
+        const float level = Gnomeworks.Game.BiomeRules.IceLevel, deep = Gnomeworks.Game.BiomeRules.IceMaxDepth;
+        if (h >= level || h < -deep - 6f || !Biomes.MayBe(Gnomeworks.Game.Biome.Snow, x, z)) return h;
+        double outside = Biomes.Outside(Gnomeworks.Game.Biome.Snow, x, z);
+        if (outside <= 0 && h > -deep) return level;
+        if (outside > 24) return h;
+        double bay = Math.Clamp(0.5 + 0.85 * _patch.Noise(x * 0.055 + 3.7, z * 0.055) + 0.35 * _patch.Noise(x * 0.19, z * 0.19 + 8.1), 0.0, 1.0);
+        // Metres beyond the edge: from the border of the snow land and from the depth (a sea floor falls about 1 in 4).
+        double m = Math.Max(0.0, outside - 2.5 * bay) + Math.Max(0.0, -h - deep - bay) * 4.0;
+        return Math.Max(h, (float)(level - 0.035 * m - 0.02 * m * m));
+    }
 
     /// <summary>True for the height of <see cref="Height"/> on frozen water.</summary>
     public static bool IsIce(float height) => Math.Abs(height - Gnomeworks.Game.BiomeRules.IceLevel) < 1e-4f;

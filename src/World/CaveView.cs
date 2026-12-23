@@ -60,7 +60,7 @@ public partial class CaveView : Node3D
     /// <summary>Commands sent by walking up to something (tests).</summary>
     public int CommandsSent { get; private set; }
 
-    static StandardMaterial3D _rock, _hole, _flame, _wood, _frame, _shaft, _chestWood, _chestIron, _gold;
+    static StandardMaterial3D _rock, _hole, _wood, _frame, _shaft, _chestWood, _chestIron, _gold;
 
     public static CaveView For(WorldView view, WorldSession session)
     {
@@ -144,7 +144,12 @@ public partial class CaveView : Node3D
                     new Vector3(side * (2.2f + k * 0.7f), 0.05f, -0.9f - k * 0.6f - (float)rnd.NextDouble() * 0.4f)));
             }
         }
-        for (int i = 0; i < 2; i++) arch.AddChild(Torch(new Vector3(i == 0 ? -1.75f : 1.75f, 0f, -0.75f), 6f));
+        for (int i = 0; i < 2; i++)
+        {
+            var torch = TorchFire.Create(new Vector3(i == 0 ? -1.75f : 1.75f, 0f, -0.75f), 6f);
+            arch.AddChild(torch);
+            _torches.Add((s.Id, torch));
+        }
         StaticBatch.Bake(arch); // 0.31: boulders and torch sticks as one mesh per look (StaticBatch.cs)
         var label = new Label3D
         {
@@ -193,7 +198,8 @@ public partial class CaveView : Node3D
         foreach (var (tx, tz) in s.Layout.Torches)
         {
             var (x, z) = s.World(tx, tz);
-            var t = Torch(Vector3.Zero, 11f);
+            var t = TorchFire.Create(Vector3.Zero, 11f);
+            _torches.Add((-1, t));
             t.SetMeta("wx", x);
             t.SetMeta("wz", z);
             t.SetMeta("wy", s.FloorHeight(x, z)); // 0.38: gentle floor bumps
@@ -293,6 +299,25 @@ public partial class CaveView : Node3D
         UpdateSlams((float)(delta * UnitView.SimRate)); // 0.49: game time, like the blow itself
         UpdatePending(delta);
         UpdateMouthGlow(); // 0.40 (CaveMouthClicks.cs)
+        FlickerTorches(delta);
+    }
+
+    /// <summary>0.49: burning torches: of a mouth (its id) or inside (-1).</summary>
+    readonly List<(int Mouth, Node3D Torch)> _torches = new();
+    double _fireTime;
+    const float FlickerRange = 90f;
+
+    /// <summary>0.49: the fires in reach of the eye flicker.</summary>
+    void FlickerTorches(double delta)
+    {
+        _fireTime += delta;
+        var eye = _view.Rig?.Camera?.GlobalPosition ?? Vector3.Zero;
+        for (int i = _torches.Count - 1; i >= 0; i--)
+        {
+            var t = _torches[i].Torch;
+            if (!IsInstanceValid(t) || t.IsQueuedForDeletion()) _torches.RemoveAt(i);
+            else if (t.IsInsideTree() && t.GlobalPosition.DistanceSquaredTo(eye) < FlickerRange * FlickerRange) TorchFire.Flicker(t, _fireTime);
+        }
     }
 
     // ---------------------------------------------------------------- boss slams
@@ -443,27 +468,9 @@ public partial class CaveView : Node3D
         Mesh = mesh, MaterialOverride = mat, Position = pos, Rotation = rot ?? Vector3.Zero,
     };
 
-    static Node3D Torch(Vector3 pos, float range)
-    {
-        var t = new Node3D { Position = pos };
-        t.AddChild(Mesh(new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.04f, Height = 1.5f, RadialSegments = 6, Rings = 1 }, Wood(), new Vector3(0f, 0.75f, 0f)));
-        t.AddChild(Mesh(new SphereMesh { Radius = 0.13f, Height = 0.32f, RadialSegments = 8, Rings = 4 }, Flame(), new Vector3(0f, 1.6f, 0f)));
-        t.AddChild(new OmniLight3D
-        {
-            LightColor = new Color(1f, 0.66f, 0.32f), LightEnergy = 2.2f, OmniRange = range, OmniAttenuation = 1.2f, Position = new Vector3(0f, 1.9f, 0f),
-            ShadowEnabled = false,
-        });
-        return t;
-    }
-
     static StandardMaterial3D Rock() => _rock ??= new StandardMaterial3D { AlbedoColor = new Color(0.4f, 0.4f, 0.42f), Roughness = 0.95f }; // 0.31: close to the terrain's rock
     static StandardMaterial3D Hole() => _hole ??= new StandardMaterial3D { AlbedoColor = new Color(0.02f, 0.02f, 0.025f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
     static StandardMaterial3D Wood() => _wood ??= new StandardMaterial3D { AlbedoColor = new Color(0.36f, 0.24f, 0.14f), Roughness = 0.9f };
-    static StandardMaterial3D Flame() => _flame ??= new StandardMaterial3D
-    {
-        AlbedoColor = new Color(1f, 0.7f, 0.25f), EmissionEnabled = true, Emission = new Color(1f, 0.55f, 0.15f), EmissionEnergyMultiplier = 3f,
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-    };
     static StandardMaterial3D FrameMat() => _frame ??= new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.045f, 0.045f), Roughness = 1f };
     static StandardMaterial3D ShaftMat() => _shaft ??= new StandardMaterial3D
     {

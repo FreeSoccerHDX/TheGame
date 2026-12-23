@@ -15,15 +15,15 @@ namespace Gnomeworks.World;
 /// </summary>
 public partial class WorkerModel : Node3D
 {
-    static readonly Color Skin = new(0.9f, 0.68f, 0.55f);
-    static readonly Color Cheek = new(0.93f, 0.55f, 0.5f);
+    static readonly Color Skin = new(0.93f, 0.69f, 0.55f);
+    static readonly Color Cheek = new(0.93f, 0.56f, 0.47f);
     static readonly Color Beard = new(0.93f, 0.92f, 0.88f);
-    static readonly Color Coat = new(0.36f, 0.45f, 0.26f);
-    static readonly Color CoatDark = new(0.27f, 0.34f, 0.2f);
+    static readonly Color Coat = new(0.38f, 0.5f, 0.27f);
+    static readonly Color CoatDark = new(0.28f, 0.38f, 0.2f);
     static readonly Color Belt = new(0.3f, 0.2f, 0.12f);
     static readonly Color Buckle = new(0.85f, 0.75f, 0.35f);
-    static readonly Color Pants = new(0.42f, 0.32f, 0.22f);
-    static readonly Color Boots = new(0.22f, 0.15f, 0.1f);
+    static readonly Color Pants = new(0.46f, 0.34f, 0.22f);
+    static readonly Color Boots = new(0.34f, 0.21f, 0.13f);
     static readonly Color Eye = new(0.07f, 0.05f, 0.04f);
     static readonly Color Wood = new(0.62f, 0.45f, 0.27f);
     static readonly Color Bark = new(0.4f, 0.27f, 0.16f);
@@ -65,7 +65,59 @@ public partial class WorkerModel : Node3D
 
     // ---------------------------------------------------------------- construction
 
+    MeshInstance3D _headMesh;
+
+    /// <summary>
+    /// 0.49: the gnome in the round shapes of the hero (GnomeParts49), one mesh per limb. The crowd far away keeps the simple
+    /// parts of <see cref="Build"/> in the same colours.
+    /// </summary>
+    void BuildShapes()
+    {
+        MeshInstance3D Add(Node3D pivot, Mesh mesh)
+        {
+            var mi = new MeshInstance3D { Name = "Shape", Mesh = mesh };
+            pivot.AddChild(mi);
+            return mi;
+        }
+        _body = Pivot(this, 0f, HipHeight, 0f);
+        _torso = Pivot(_body, 0f, 0.05f, 0f);
+        Add(_torso, FigureShape.Get("gnome.torso", GnomeParts49.Torso));
+        _head = Pivot(_torso, 0f, 0.48f, 0f);
+        _headMesh = Add(_head, HeadMesh(false));
+        _cap = Pivot(_head, 0f, 0.2f, 0.01f);
+        _capParts = new[] { Add(_cap, FigureShape.Get("gnome.cap", GnomeParts49.Cap)) };
+        for (int i = 0; i < 2; i++)
+        {
+            float side = i == 0 ? -1f : 1f;
+            _leg[i] = Pivot(_body, side * 0.1f, 0f, 0f);
+            Add(_leg[i], FigureShape.Get("gnome.leg", GnomeParts49.Leg));
+            _arm[i] = Pivot(_torso, side * 0.24f, 0.36f, 0f);
+            Add(_arm[i], FigureShape.Get("gnome.arm", GnomeParts49.Arm));
+        }
+    }
+
+    /// <summary>With gear the beard is short: a soldier's rank marks and armour stay free.</summary>
+    static Mesh HeadMesh(bool geared) => geared ? FigureShape.Get("gnome.head.short", s => GnomeParts49.Head(s, false)) : FigureShape.Get("gnome.head", s => GnomeParts49.Head(s, true));
+
     void Build()
+    {
+        if (_lowPoly) BuildSimple();
+        else BuildShapes();
+        _hand = Pivot(_arm[1], 0f, -0.26f, 0f);
+        _back = Pivot(_torso, 0f, 0.28f, 0.22f);
+        var gearAt = new[] { _head, _torso, _arm[0], _arm[1] };
+        for (int i = 0; i < _gear.Length; i++)
+        {
+            _gear[i] = new MeshInstance3D { Name = "Gear" + i, Visible = false };
+            gearAt[i].AddChild(_gear[i]);
+        }
+        ApplyTool();
+        ApplyLoad();
+        ApplyTeam();
+    }
+
+    /// <summary>The gnome from simple parts, for the bake of the far crowd.</summary>
+    void BuildSimple()
     {
         _body = Pivot(this, 0f, HipHeight, 0f);
         for (int i = 0; i < 2; i++)
@@ -115,18 +167,6 @@ public partial class WorkerModel : Node3D
             Part(_arm[i], new CapsuleMesh { Radius = 0.055f, Height = 0.26f, RadialSegments = 8, Rings = 2 }, Coat, 0f, -0.12f, 0f);
             Part(_arm[i], new SphereMesh { Radius = 0.055f, Height = 0.11f, RadialSegments = 8, Rings = 4 }, Skin, 0f, -0.26f, 0f);
         }
-        _hand = Pivot(_arm[1], 0f, -0.26f, 0f);
-        _back = Pivot(_torso, 0f, 0.28f, 0.22f);
-        if (!_lowPoly) MergeStatic(); // 0.33: one mesh per limb (draw calls)
-        var gearAt = new[] { _head, _torso, _arm[0], _arm[1] };
-        for (int i = 0; i < _gear.Length; i++)
-        {
-            _gear[i] = new MeshInstance3D { Name = "Gear" + i, Visible = false };
-            gearAt[i].AddChild(_gear[i]);
-        }
-        ApplyTool();
-        ApplyLoad();
-        ApplyTeam();
     }
 
     Node3D BuildTool(string tool)
@@ -607,6 +647,7 @@ public partial class WorkerModel : Node3D
             _geared |= meshes[i] != null;
         }
         foreach (var part in _capParts) part.Visible = !_geared;
+        if (_headMesh != null) _headMesh.Mesh = HeadMesh(_geared);
     }
 
     // ---------------------------------------------------------------- 0.33: merged limbs
@@ -617,19 +658,6 @@ public partial class WorkerModel : Node3D
     /// <summary>0.33: material of the merged meshes (vertex colours as albedo, like the crowd).</summary>
     public static StandardMaterial3D VertexColorMaterial() =>
         _vertexMat ??= new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.85f };
-
-    /// <summary>The parts of each limb as one mesh (shared by all gnomes): about 30 draw calls per gnome become about 10.</summary>
-    void MergeStatic()
-    {
-        MergeChildren(_leg[0], "leg");
-        MergeChildren(_leg[1], "leg");
-        MergeChildren(_torso, "torso");
-        MergeChildren(_head, "head");
-        MergeChildren(_arm[0], "arm");
-        MergeChildren(_arm[1], "arm");
-        var cap = MergeChildren(_cap, "cap", team: true);
-        if (cap != null) _capParts = new[] { cap };
-    }
 
     /// <summary>Replaces the direct mesh children of <paramref name="pivot"/> by one merged mesh (cached by <paramref name="key"/>).</summary>
     static MeshInstance3D MergeChildren(Node3D pivot, string key, bool team = false)
@@ -804,7 +832,7 @@ public partial class WorkerModel : Node3D
     static StandardMaterial3D Material(Color color)
     {
         if (Materials.TryGetValue(color, out var mat)) return mat;
-        mat = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.85f };
+        mat = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.85f, VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true };
         Materials[color] = mat;
         return mat;
     }
