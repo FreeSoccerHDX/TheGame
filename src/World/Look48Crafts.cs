@@ -483,7 +483,7 @@ static partial class Look48
             Window(Group(root, new Vector3(s * half, y, 0.1f), -90 * s), -0.35f * s, 0.92f, 0.4f, 0.36f, C(0.45f, 0.18f, 0.14f));
         }
         Box(root, 1.2f, 0.13f, 0.2f, StoneLight, new Vector3(0, 1.31f, -half - 0.04f));
-        Gable(root, 2.8f, 2.8f, y + h, 0.84f, 0.16f, 0.14f, 6, 0.27f, 0.05f, Slate, Boards[0], WoodDark, rng, 0.12f);
+        Gable(root, 2.8f, 2.8f, y + h, 0.67f, 0.16f, 0.14f, 6, 0.27f, 0.05f, Slate, Boards[0], WoodDark, rng, 0.12f); // ridge within the height of buildings.json
         Chimney(root, new Vector3(0.6f, 1.35f, 0.86f), 0.5f, 1.42f, Bricks, rng);
         // The sign over the door: a shield with two crossed swords.
         var sign = Group(root, new Vector3(0, 1.84f, -1.6f));
