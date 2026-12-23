@@ -39,7 +39,7 @@ Was in welcher Version dazukam, steht unter [Was ist neu?](docs/CHANGELOG.md)
 | System | Windows 10 oder 11 (64 Bit) oder Linux (x86_64) |
 | Grafikkarte | mit Vulkan-Unterstützung und aktuellem Treiber |
 | Arbeitsspeicher | 4 GB (das Spiel belegt zu Beginn rund 1,3 GB) |
-| Speicherplatz | rund 210 MB, dazu Platz für deine Welten |
+| Speicherplatz | rund 220 MB, dazu Platz für deine Welten |
 | Eingabe | Maus und Tastatur, kein Gamepad |
 
 ## Steuerung
