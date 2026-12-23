@@ -213,8 +213,14 @@ public partial class Main
             GD.Print($"[auto] windows49: village tab without inventory {onVillage}, stock tab with it {onStock}, deposit keeps the bread {deposit}, one stack {stack}, work tab without {onWork}, 720p {small3} ok={onVillage && onStock && deposit && stack && onWork && small3}");
 
             // 5) Troops: the common amount selector, costs in one line.
-            await Put(VillageRules.House, -14, 8);
-            await Put(VillageRules.House, 14, 10);
+            // Earlier steps may have filled the village: houses until some recruits find room.
+            for (int i = 0; i < 8; i++)
+            {
+                await Put(VillageRules.House, i % 2 == 0 ? -14 - 5 * i : 14 + 5 * i, 8 + i);
+                await Wait(0.3);
+                var (living, places) = _session.Village.Population(VillageRules.DefaultTeam);
+                if (i >= 1 && places - living >= 4) break;
+            }
             await Wait(0.3);
             foreach (var c in MilitaryRules.TrainedAt(MilitaryRules.Barracks).First().Cost) _authority.VillageDeposit(VillageRules.DefaultTeam, c.Item, c.Amount * 4);
             Near(barracks);
