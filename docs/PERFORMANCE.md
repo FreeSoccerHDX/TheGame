@@ -531,7 +531,7 @@ Zusammenlegen (`ItemPilesMerge.cs`, nur der Server): gleiche Dinge bis 2,5 m, be
 5 m; nie über Klippen, Mauern, Ufer oder Stämme; nichts geht verloren, nichts verschwindet. 5 Haufen je Takt.
 
 **Offen.** Einzelne Bilder von 15–50 ms fallen auf die Speicherbereinigung von .NET (Spalte `pauses`), nicht auf einen
-Spielbereich. Der Bauauftrag des Helden (samt Wegsuche) nach dem Setzen einer Linie kostet einmalig 7–25 ms; das Modell einer neuen Mine 20–100 ms.
+Spielbereich. Mine und Bauauftrag: siehe 0.49.
 
 ## 0.47 – Dichte Stadt: Detailstufen, Grafikstufe, Allokationen
 
@@ -605,6 +605,41 @@ Nach der dritten Runde (alle 65 Gebäude), je ein Lauf direkt nacheinander, wäh
 - Schindeln, Einzelsteine und Bretter (`Look48._detail`) liegen in einem eigenen Mesh `BatchedDetail`: kein Schattenwurf, Ende
   bei `PartRange` des Presets. Darunter liegt ein glatter Körper in gleicher Farbe.
 - `Look48Settle.cs` ist erzeugt (`ModelSheet.tscn -- --sheet-settle=DATEI`): Millimeter-Verschiebungen gegen flackernde Flächen.
+
+## 0.49 – Ladezeiten, erster Gebrauch, Takt der großen Stadt
+
+Alle Zahlen: Debug-Build, 1600×900, derselbe Rechner, während andere Tests liefen. Alt und neu liefen abwechselnd; nur der Vergleich zählt.
+
+**Große Stadt** (`--bench-city=near,far,top --bench-frames=300`, 600 Gebäude, 1 500 Gnome, je zwei Läufe, Mittel):
+
+| Blick | FPS alt → neu | Takt Ø alt → neu | Speicher je Bild alt → neu |
+|---|---|---|---|
+| nah (30 m) | 18 → 27 | 10,1 → 7,4 ms | 200 → 45 KB |
+| weit (250 m, über die Stadt) | 23 → 28 | 9,4 → 7,0 ms | 222 → 103 KB |
+| von oben (250 m) | 20 → 26 | 9,9 → 6,7 ms | 182 → 53 KB |
+
+- `LandRoutes.LineClear` merkt sich Luftlinien: Wer auf seine Wegsuche wartet, fragt in jedem Schritt dieselbe. Die Proben
+  werden weiter gezählt, damit alle ihre Antwort im selben Schritt bekommen wie vorher.
+- `NavSearch` leiht seinen Arbeitsspeicher je Thread (`Workspace`); Hindernis-Kacheln werden je Zeile einmal gesucht.
+- `PowerView` bewegt nur Maschinen bis 260 m und sucht deren Teile einmal (`NodeParts`): 11,9 KB je Bild → unter der Anzeigegrenze.
+- Figuren außerhalb des Bildes werden nicht gestellt und nicht gezeichnet (`UnitViewSight49.cs`, Rand 14 m für Schatten).
+- Prüfung auf gleiche Ergebnisse: `--bench-load=small --bench-seconds=40 --bench-keep-save=ORDNER` alt und neu, alle 29 Dateien
+  der gespeicherten Welt sind Byte für Byte gleich.
+
+**Erster Gebrauch** (`--bench-firstuse`: jedes Gebäude und jede Truppe wird zum ersten und zum zweiten Mal gezeigt). Kein Ruckeln durch
+Shader: beim Zeichnen wurde keine Pipeline übersetzt. Die Zeit ging in das Bauen der Modelle, deren Teile zum Backen von der
+Grafikkarte zurückgelesen wurden. Jetzt rechnet `MeshShapes` die Formen selbst, `ModelStore` baut jede Gebäudeart einmal auf einem
+Nebenthread (ab dem Hauptmenü) und gibt Kopien aus. Längstes Bild beim ersten Zeigen im Mittel 108 → 18 ms, Arten über 50 ms:
+56 → 7, größter Wert 968 (Burg) → 104 ms (Mine). Der erste Hammerschlag des Helden (Werkzeug, Staub: `hero.jobs`
+19–37 ms) wird im Hauptmenü oder beim Laden vorbereitet (`HeroWarmUp`), ebenso die erste Sicherung (Erfassung 15–20 ms).
+
+**Laden.** Jeder Schritt steht mit seiner Dauer im Protokoll (`[load] …`, `LoadTrace49.cs`). Längstes stehendes Bild beim ersten
+Laden 1 180–1 320 → 290–300 ms.
+
+**Speicher über mehrere Welten** (Tourschritt `leaks49`: fünfmal hinein und hinaus): ab Runde 2 keine zusätzlichen Knoten, keine
+verwaisten Knoten, +0–1 Objekte, statischer Speicher höchstens +0,3 MB.
+
+**Offen.** Mauerlinien: der Klick kostet 12–35 ms für 40 Felder (alt und neu gleich). Weit weg liegt der Speicher je Bild über dem Ziel von 50 KB.
 
 ## Weite Wege (Game/LandRoutes.cs)
 

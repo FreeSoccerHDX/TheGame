@@ -2,7 +2,7 @@
 
 Usage:  python tools/generate_audio.py [output_dir]
 Default output: assets/audio next to this tools folder:
-  sfx/<id>.wav, sfx/<id>_<n>.wav   mono 44.1 kHz 16-bit PCM, peak -1 dBFS, variants numbered from 1
+  sfx/<id>.wav, sfx/<id>_<n>.wav   mono 44.1 kHz 16-bit PCM, loudness -22 dB(A) or peak -1 dBFS, variants numbered from 1
   music/explore.wav                stereo 22.05 kHz loop, 72 s (80 BPM, 24 bars), peak -3 dBFS
   music/ambience.wav               mono 22.05 kHz loop, 45 s: wind, leaves and the odd bird
 Loops are rendered circularly (every tail wraps around to the start), so they are seamless by
@@ -20,6 +20,7 @@ import numpy as np
 SR = 44100   # sound effects
 MSR = 22050  # music and ambience
 LOOP_PAD = 16
+LOUD_DB = -22.0  # loudness of every one-shot (loudest 125 ms, A-weighted); the mix is in src/Game/AudioMix49.cs
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "assets" / "audio"
 TAU = 2.0 * math.pi
 
@@ -194,13 +195,32 @@ def reverb(x, rng, sr, length, rt_low, rt_high, wet, predelay=0.012):
     return x + wet * convolve(x, reverb_ir(rng, sr, length, rt_low, rt_high, predelay))
 
 
-def finish(x, sr=SR, peak_db=-1.0, fade_out=0.04):
-    """Removes DC/rumble, fades both ends to zero and normalises the peak."""
+def a_weight(f):
+    """Gain of the A-weighting curve (how loud the ear finds a frequency; 1.0 at 1 kHz)."""
+    f2 = np.square(np.asarray(f, dtype=np.float64))
+    r = 12194.0 ** 2 * f2 ** 2 / ((f2 + 20.6 ** 2) * np.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) * (f2 + 12194.0 ** 2) + 1e-30)
+    return r * 10 ** (2.0 / 20.0)
+
+
+def loudness(x, sr=SR, window=0.125):
+    """The loudest window of a sound in dBFS, A-weighted."""
+    w = spectral(np.concatenate([x, np.zeros(secs(window, sr))]), sr, a_weight)
+    c = np.concatenate([[0.0], np.cumsum(w * w)])
+    k = secs(window, sr)
+    return 10.0 * math.log10(max(float(np.max(c[k:] - c[:-k])) / k, 1e-12))
+
+
+def finish(x, sr=SR, peak_db=-1.0, fade_out=0.04, loud_db=LOUD_DB):
+    """Removes DC/rumble, fades both ends to zero and brings every sound to the same loudness (0.49; before: the same
+    peak, so a howl was 10 dB louder than a blow). A sound too short or sharp for it stays at peak_db. loud_db=None: peak only."""
     x = spectral(x, sr, highpass(30.0, 2))
     fi, fo = secs(0.001, sr), secs(fade_out, sr)
     x[:fi] *= np.sin(0.5 * np.pi * np.arange(fi) / fi) ** 2
     x[-fo:] *= np.cos(0.5 * np.pi * np.arange(1, fo + 1) / fo) ** 2
-    return x * (10 ** (peak_db / 20.0) / np.max(np.abs(x)))
+    x = x * (10 ** (peak_db / 20.0) / np.max(np.abs(x)))
+    if loud_db is None:
+        return x
+    return x * 10 ** (min(0.0, loud_db - loudness(x, sr)) / 20.0)
 
 
 def finish_loop(x, sr, peak_db=-3.0, lo=35.0, hi=None):

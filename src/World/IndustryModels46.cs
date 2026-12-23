@@ -12,6 +12,7 @@ public static class IndustryModels46
 {
     const string SpinName = "Spin", SkipName = "Skip", GlowName = "Glow";
     const int MaxSpins = 4;
+    static readonly string[] SpinNames = { SpinName + "0", SpinName + "1", SpinName + "2", SpinName + "3" }, LevelNames = { "", "", "Level2", "Level3" };
 
     static StandardMaterial3D _brass, _copper, _steel, _plaster, _glass, _melt, _meltCold, _glow, _glowOff, _boiler;
 
@@ -71,8 +72,8 @@ public static class IndustryModels46
         model.SetMeta("t", t);
         Spin(model, delta);
         for (int i = 2; i <= 3; i++)
-            if (model.GetNodeOrNull<Node3D>($"Level{i}") is { Visible: true } part) Spin(part, delta);
-        if (model.GetNodeOrNull<Node3D>(SkipName) is { } skip)
+            if (model.Part<Node3D>(LevelNames[i]) is { Visible: true } part) Spin(part, delta);
+        if (model.Part<Node3D>(SkipName) is { } skip)
         {
             float s = 0.5f - 0.5f * Mathf.Cos((float)t * 0.7f); // up and down again
             skip.Position = SkipLow.Lerp(SkipHigh, s);
@@ -82,7 +83,7 @@ public static class IndustryModels46
     static void Spin(Node3D part, double delta)
     {
         for (int i = 0; i < MaxSpins; i++)
-            if (part.GetNodeOrNull<Node3D>($"{SpinName}{i}") is { } gear) gear.RotateObjectLocal(Vector3.Back, (float)(delta * gear.GetMeta("speed", 1f).AsDouble()));
+            if (part.Part<Node3D>(SpinNames[i]) is { } gear) gear.RotateObjectLocal(Vector3.Back, (float)(delta * gear.GetMeta("speed", 1f).AsDouble()));
     }
 
     static void SetLit(Node node, bool on)

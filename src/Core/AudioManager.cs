@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Godot;
+using Gnomeworks.Game;
 using Gnomeworks.World;
 
 namespace Gnomeworks.Core;
@@ -118,6 +119,22 @@ public static class Sfx
     public const string SkeletonDeath = "skeleton_death";
     public const string TrollDeath = "troll_death";
 
+    /// <summary>0.49 (tools/generate_audio_late49.py): shots of the late weapons and the ball's impact, a new age, a finished research,
+    /// steps outside, loops of ovens, smithies, drills, boats and drones.</summary>
+    public const string CannonShot = "cannon_shot";
+    public const string CannonHit = "cannon_hit";
+    public const string DroneShot = "drone_shot";
+    public const string TeslaZap = "tesla_zap";
+    public const string AgeFanfare = "age_fanfare";
+    public const string ResearchDone = "research_done";
+    public const string StepGrass = "step_grass";
+    public const string StepSand = "step_sand";
+    public const string LoopFire = "loop_fire";
+    public const string LoopHammer = "loop_hammer";
+    public const string LoopDrill = "loop_drill";
+    public const string LoopBoat = "loop_boat";
+    public const string LoopDrone = "loop_drone";
+
     internal static readonly string[] All =
     {
         ChopWood, MineRock, TreeFall, RockCrumble, Pickup, Drop, Denied, UiClick, InventoryOpen, InventoryClose,
@@ -138,6 +155,7 @@ public static class Sfx
         PingMark, PingAlert, PingHelp, // 0.42 signals
         RaidHorn, WarnTone, WarCry, DodgeRoll, HitMetal, HitWood, HitBone, HitStone, // 0.49 combat
         IroncladDeath, DroneDeath, RamDeath, BatDeath, SpiderDeath, SkeletonDeath, TrollDeath,
+        CannonShot, CannonHit, DroneShot, TeslaZap, AgeFanfare, ResearchDone, StepGrass, StepSand, LoopFire, LoopHammer, LoopDrill, LoopBoat, LoopDrone, // 0.49
     };
 
     /// <summary>A sound id from the data when the game knows it, else <paramref name="fallback"/>.</summary>
@@ -163,13 +181,12 @@ public partial class AudioManager : Node
     public const string BusUi = "UI";
 
     const string SfxFolder = "res://assets/audio/sfx/";
-    const string MusicFile = "res://assets/audio/music/explore.wav";
     const string AmbienceFile = "res://assets/audio/music/ambience.wav";
     const int MaxVariants = 9;
     const int FlatVoiceCount = 8, SpatialVoiceCount = 16;
     const float PitchJitter = 0.04f;
-    /// <summary>Base levels: the music on "Music", the nature bed (wind, birds) on "Ambience".</summary>
-    const float MusicDb = -2f, AmbienceDb = -10f;
+    /// <summary>Base level of the nature bed (wind, birds) on "Ambience"; the music's is MusicPlan.Db.</summary>
+    const float AmbienceDb = -10f;
     const float FadeInSeconds = 2.5f, FadeOutSeconds = 2f;
     /// <summary>Distance at which a positional sound plays at its full level (inverse distance beyond).</summary>
     const float UnitSize = 6f;
@@ -178,68 +195,6 @@ public partial class AudioManager : Node
     const string ClickMeta = "_audio_click";
     /// <summary>Pause on leaving the tree that lets the mixer release stopped playbacks (see _ExitTree).</summary>
     const int ReleaseMsec = 60;
-
-    /// <summary>Mix level (dB) and the most simultaneous instances of each sound.</summary>
-    static readonly Dictionary<string, (float Db, int Max)> Mix = new()
-    {
-        [Sfx.ChopWood] = (-3f, 4),
-        [Sfx.MineRock] = (-4f, 4),
-        [Sfx.TreeFall] = (0f, 2),
-        [Sfx.RockCrumble] = (-2f, 2),
-        [Sfx.Pickup] = (-8f, 3),
-        [Sfx.Drop] = (-6f, 2),
-        // 0.19: interface sounds moved from "SFX" (default 30 %) to "UI" (default 100 %): 9 dB lower here, same loudness.
-        [Sfx.Denied] = (-18f, 1),
-        [Sfx.UiClick] = (-21f, 2),
-        [Sfx.InventoryOpen] = (-16f, 1),
-        [Sfx.InventoryClose] = (-16f, 1),
-        [Sfx.BuildHit] = (-5f, 4), // 0.13
-        [Sfx.BuildDone] = (-2f, 2),
-        [Sfx.MineInside] = (-14f, 3), // 0.13: quiet, muffled
-        [Sfx.MineDoor] = (-13f, 2),
-        [Sfx.Plant] = (-5f, 2), // 0.13 forestry
-        [Sfx.StumpVanish] = (-14f, 1),
-        [Sfx.TendWater] = (-15f, 2), // 0.13 field care: quiet
-        [Sfx.TendWeed] = (-15f, 2),
-        [Sfx.TendLoosen] = (-15f, 2),
-        [Sfx.LoopMill] = (-12f, 1), // 0.19 building loops (base level of the bundled emitter); 0.42: 6 dB quieter by default
-        [Sfx.LoopSawmill] = (-14f, 1),
-        [Sfx.LoopSteam] = (-13f, 1),
-        [Sfx.EventNotice] = (-14f, 1), // 0.36 event signals on "UI": a soft chime, the important one clearly louder
-        [Sfx.EventAlert] = (-6f, 1),
-        [Sfx.PortalWarmup] = (0f, 2), // 0.40 portals
-        [Sfx.PortalDepart] = (2f, 2),
-        [Sfx.PortalArrive] = (2f, 2),
-        [Gnomeworks.Game.GearSounds.Break] = (-2f, 1), // the own hero's gear, on "SFX"
-        [Gnomeworks.Game.GearSounds.EquipWood] = (-6f, 1),
-        [Gnomeworks.Game.GearSounds.EquipMetal] = (-9f, 1),
-        [Gnomeworks.Game.GearSounds.EquipCloth] = (-7f, 1),
-        [Gnomeworks.Game.GearSounds.Unequip] = (-11f, 1),
-        [Sfx.StepRock] = (-12f, 4), // 0.40: own steps quiet under everything else
-        [Sfx.TrollStep] = (-5f, 3),
-        [Sfx.TrollSlamWindup] = (-4f, 1),
-        [Sfx.TrollSlamHit] = (0f, 2),
-        [Sfx.TrollSweepWindup] = (-2f, 1),
-        [Sfx.TrollSweepHit] = (0f, 2),
-        [Sfx.PingMark] = (-9f, 2), // 0.42 signals on "UI"
-        [Sfx.PingAlert] = (-6f, 2),
-        [Sfx.PingHelp] = (-7f, 2),
-        [Sfx.RaidHorn] = (-5f, 1), // 0.49 combat
-        [Sfx.WarnTone] = (-9f, 1),
-        [Sfx.WarCry] = (-2f, 2),
-        [Sfx.DodgeRoll] = (-7f, 3),
-        [Sfx.HitMetal] = (-4f, 4),
-        [Sfx.HitWood] = (-3f, 4),
-        [Sfx.HitBone] = (-3f, 4),
-        [Sfx.HitStone] = (-2f, 4),
-        [Sfx.IroncladDeath] = (0f, 2),
-        [Sfx.DroneDeath] = (0f, 2),
-        [Sfx.RamDeath] = (0f, 2),
-        [Sfx.BatDeath] = (-4f, 3),
-        [Sfx.SpiderDeath] = (-3f, 3),
-        [Sfx.SkeletonDeath] = (-1f, 3),
-        [Sfx.TrollDeath] = (1f, 1),
-    };
 
     sealed class SoundSet
     {
@@ -290,18 +245,8 @@ public partial class AudioManager : Node
         _spatial = new Voice[SpatialVoiceCount];
         for (int i = 0; i < _spatial.Length; i++)
         {
-            var p = new AudioStreamPlayer3D
-            {
-                Name = $"Sfx3D{i}",
-                Bus = BusSfx,
-                AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance,
-                UnitSize = UnitSize,
-                MaxDb = 0f,
-                MaxDistance = 500f,
-                AttenuationFilterCutoffHz = 6000f,
-                AttenuationFilterDb = -12f,
-                DopplerTracking = AudioStreamPlayer3D.DopplerTrackingEnum.Disabled,
-            };
+            var p = new AudioStreamPlayer3D { Name = $"Sfx3D{i}" };
+            SetUpSpatial(p);
             AddChild(p);
             _spatial[i] = new Voice { Spatial = p };
         }
@@ -313,13 +258,25 @@ public partial class AudioManager : Node
         AddChild(_music);
         AddChild(_ambience);
         // Safety net for streams that do not loop by themselves.
-        _music.Finished += () => { if (_musicWanted) _music.Play(); };
         _ambience.Finished += () => { if (_musicWanted) _ambience.Play(); };
 
         BuildSituation(); // 0.19
         LoadSounds();
         ModLoader.Changed += LoadSounds; // 0.18: another mod set (world, join, tour) brings other asset-pack sounds
         HookTree(GetTree().Root);
+    }
+
+    /// <summary>Fall-off shared by all positional sounds.</summary>
+    static void SetUpSpatial(AudioStreamPlayer3D p)
+    {
+        p.Bus = BusSfx;
+        p.AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance;
+        p.UnitSize = UnitSize;
+        p.MaxDb = 6f; // 0.49: the mix raises big events above 0 dB (the files are quieter); the bus has a limiter
+        p.MaxDistance = 500f;
+        p.AttenuationFilterCutoffHz = 6000f;
+        p.AttenuationFilterDb = -12f;
+        p.DopplerTracking = AudioStreamPlayer3D.DopplerTrackingEnum.Disabled;
     }
 
     public override void _ExitTree()
@@ -370,6 +327,7 @@ public partial class AudioManager : Node
         {
             if (Culled(at)) return; // 0.19: concept 15.4, far sounds are not played at all
             var v = TakeVoice(_spatial, id, set.Max);
+            if (v == null) return;
             var p = v.Spatial;
             p.Stream = stream;
             p.Position = at; // the pool lives under a plain Node: local = global
@@ -382,6 +340,8 @@ public partial class AudioManager : Node
         else
         {
             var v = TakeVoice(_flat, id, set.Max);
+            if (v == null) return;
+            if (id == Sfx.AgeFanfare) _fanfareLeft = FanfareSeconds; // 0.49: the music steps back
             var p = v.Flat;
             p.Bus = BusOf(id); // 0.19: interface sounds on "UI"
             p.Stream = stream;
@@ -409,7 +369,8 @@ public partial class AudioManager : Node
         return set.Streams[i];
     }
 
-    /// <summary>A free voice; else the oldest instance of the same sound once it has its maximum; else the oldest voice.</summary>
+    /// <summary>A free voice; else the oldest instance of the same sound once it has its maximum; else the oldest voice
+    /// (null for a quiet sound, which takes nobody's voice).</summary>
     static Voice TakeVoice(Voice[] voices, string id, int max)
     {
         Voice free = null, oldest = null, oldestSame = null;
@@ -427,7 +388,7 @@ public partial class AudioManager : Node
             if (oldestSame == null || v.Order < oldestSame.Order) oldestSame = v;
         }
         if (same >= max) return oldestSame;
-        return free ?? oldest;
+        return free ?? (AudioMix.GivesWay(id) ? null : oldest);
     }
 
     // ---------------------------------------------------------------- listener
@@ -469,12 +430,11 @@ public partial class AudioManager : Node
         {
             _musicLoaded = true;
             using var options = WavOptions();
-            _music.Stream = LoadLoop(MusicFile, options);
             _ambience.Stream = LoadLoop(AmbienceFile, options);
         }
         _musicWanted = true;
         _fadeTarget = 1f;
-        if (_music.Stream != null && !_music.Playing) _music.Play();
+        if (_piece == null) StartPiece(MusicPlan.Explore); // the title music; then one piece after the other (AudioManager.Music49.cs)
         if (_ambience.Stream != null && !_ambience.Playing) _ambience.Play();
         ApplyFade();
     }
@@ -497,15 +457,15 @@ public partial class AudioManager : Node
     {
         float gain = _fade * _fade; // gentle start of the fade-in
         float db = gain > 1e-4f ? Mathf.LinearToDb(gain) : -80f;
-        _music.VolumeDb = MusicDb + db + MoodDb(0); // 0.19: crossfade of the music states
+        _music.VolumeDb = PieceDb() + _duckDb + db + MoodDb(0); // 0.19: crossfade of the music states
         _ambience.VolumeDb = AmbienceDb + db + BedDb();
         ApplySituationLevels(db);
     }
 
     // ---------------------------------------------------------------- buses
 
-    /// <summary>Linear volume 0..1 of a bus ("Master", "Music", "Ambience", "SFX", "UI"); 0 mutes it.</summary>
-    public static void SetBusVolume(string bus, float linear)
+    /// <summary>Slider 0..1 of a bus ("Master", "Music", "Ambience", "SFX", "UI"); 0 mutes it. 0.49: with a curve (AudioRules.SliderGain).</summary>
+    public static void SetBusVolume(string bus, float slider)
     {
         EnsureBuses();
         int i = AudioServer.GetBusIndex(bus);
@@ -514,8 +474,8 @@ public partial class AudioManager : Node
             GD.PushWarning($"[audio] unknown bus '{bus}'");
             return;
         }
-        linear = Mathf.Clamp(linear, 0f, 1f);
-        bool mute = linear < 1e-4f;
+        float linear = AudioRules.SliderGain(slider);
+        bool mute = linear < 1e-6f;
         AudioServer.SetBusMute(i, mute);
         AudioServer.SetBusVolumeDb(i, mute ? -80f : Mathf.LinearToDb(linear));
     }
@@ -526,7 +486,7 @@ public partial class AudioManager : Node
         int i = AudioServer.GetBusIndex(bus);
         if (i < 0) return 1f;
         if (AudioServer.IsBusMute(i)) return 0f;
-        return Mathf.Clamp(Mathf.DbToLinear(AudioServer.GetBusVolumeDb(i)), 0f, 1f);
+        return AudioRules.SliderOf(Mathf.DbToLinear(AudioServer.GetBusVolumeDb(i)));
     }
 
     static void EnsureBuses()
@@ -535,6 +495,7 @@ public partial class AudioManager : Node
         EnsureBus(BusAmbience, false);
         EnsureBus(BusSfx, true);
         EnsureBus(BusUi, false); // 0.19
+        if (AudioServer.GetBusEffectCount(0) == 0) AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -0.3f }); // 0.49: all buses together
     }
 
     static void EnsureBus(string name, bool limiter)
@@ -595,7 +556,7 @@ public partial class AudioManager : Node
             }
             }
             if (list.Count == 0) GD.PushWarning($"[audio] no sound files for '{id}' in {SfxFolder}");
-            var mix = Mix.TryGetValue(id, out var m) ? m : (Db: 0f, Max: 3);
+            var mix = AudioMix.Of(id);
             _sounds[id] = new SoundSet { Streams = list.ToArray(), Db = mix.Db, Max = mix.Max };
         }
         RefreshSituationStreams(); // 0.19: loops pick up another asset pack's sounds

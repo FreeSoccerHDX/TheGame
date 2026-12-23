@@ -7,6 +7,7 @@ namespace Gnomeworks.UI;
 /// <summary>Full-screen loading screen with progress; fades out when the world is ready.</summary>
 public partial class LoadingScreen : Control
 {
+    readonly Label _title;
     readonly Label _world;
     readonly ProgressBar _bar;
     readonly Label _status;
@@ -153,13 +154,13 @@ public partial class LoadingScreen : Control
     /// <summary>The world shown in the second line.</summary>
     public void SetWorld(string worldName, string detail) => _world.Text = string.IsNullOrEmpty(detail) ? worldName : $"{worldName} · {detail}";
 
-    /// <summary>Shows the screen at once; 0.39: <paramref name="status"/> is the first step; 0.49: a new world shows the tips for the start.</summary>
-    public void Begin(string worldName, string detail, string status = "Gelände wird erzeugt …", bool newWorld = false)
+    /// <summary>Shows the screen at once; 0.39: <paramref name="status"/> is the first step; 0.49: a new world shows the tips for the start, leaving a world its own title.</summary>
+    public void Begin(string worldName, string detail, string status = "Gelände wird erzeugt …", bool newWorld = false, string title = null)
     {
         _fade?.Kill();
         Modulate = Colors.White;
         Visible = true;
-        SetWorld(worldName, detail);
+        SetWorld(title == null ? worldName : $"{title}: {worldName}", detail);
         _bar.Value = 0;
         _status.Text = status;
         _tips = newWorld ? FirstTips : Tips;

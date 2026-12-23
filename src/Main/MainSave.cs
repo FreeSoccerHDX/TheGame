@@ -10,6 +10,9 @@ namespace Gnomeworks;
 // over the menus too), the German notice when a background save failed, and quits only after the write is done.
 public partial class Main
 {
+    /// <summary>0.49: seconds until the next automatic try after a failed save.</summary>
+    const double RetrySaveSeconds = 60;
+
     SaveIndicator _saveIndicator;
     int? _quitCode;
 

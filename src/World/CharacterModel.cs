@@ -25,7 +25,7 @@ public partial class CharacterModel : Node3D
     static readonly Color StoneDark = new(0.47f, 0.47f, 0.46f);
     static readonly Color Cord = new(0.17f, 0.12f, 0.08f);
 
-    const string ModelPath = "res://assets/models/gnome.glb";
+    public const string ModelPath = "res://assets/models/gnome.glb";
 
     /// <summary>The water line above the figure's origin while swimming (the gnome himself is lifted by <see cref="Lift"/>).</summary>
     public const float ChestHeight = 1.25f;
