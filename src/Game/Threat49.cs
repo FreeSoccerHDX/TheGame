@@ -73,13 +73,13 @@ public static partial class ThreatRules
         return AgeRules.RaidMaxPoints(c.Age, r) * SizeFactor(c, r) * Math.Max(1, EnemyDatabase.Mode(mode).RaidFactor);
     }
 
-    /// <summary>Most attackers of one raid on this colony; at most half of the enemies the world may hold.</summary>
-    public static int MaxUnits(ColonyFacts c, EnemyMode mode, RaidRules r = null)
+    /// <summary>Most attackers of one raid on this colony; at most half of the enemies the world may hold (three quarters for the wonder's).</summary>
+    public static int MaxUnits(ColonyFacts c, EnemyMode mode, RaidRules r = null, double factor = 1)
     {
         r ??= Rules;
         var m = EnemyDatabase.Mode(mode);
-        int most = (int)Math.Round(AgeRules.RaidMaxUnits(c.Age, r) * SizeFactor(c, r) * Math.Max(1, m.RaidFactor));
-        return Math.Clamp(most, 1, Math.Max(1, m.MaxEnemies / 2));
+        int most = (int)Math.Round(AgeRules.RaidMaxUnits(c.Age, r) * SizeFactor(c, r) * Math.Max(1, m.RaidFactor) * factor);
+        return Math.Clamp(most, 1, Math.Max(1, factor > 1 ? m.MaxEnemies * 3 / 4 : m.MaxEnemies / 2));
     }
 
     /// <summary>From how many directions this raid comes: only big raids in the late ages split up.</summary>

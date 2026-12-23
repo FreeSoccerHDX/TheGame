@@ -331,7 +331,7 @@ public sealed partial class GameAuthority
             var s = AiResearch(team, v, centre, id, t);
             if (s != AiStep.Skip) return s;
         }
-        foreach (var b in next.Buildings)
+        foreach (var b in next.BuildingsAny.Any(x => AiCount(team, x, sites: false) > 0) ? next.Buildings : next.Buildings.Concat(next.BuildingsAny.Take(1))) // 0.49: one of "buildingsAny" is enough
         {
             if (AiCount(team, b, sites: true) > 0)
             {

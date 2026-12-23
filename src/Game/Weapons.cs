@@ -15,8 +15,8 @@ namespace Gnomeworks.Game;
 // Godot-free: the worker tick is in src/Net/GameAuthority.Weapons.cs; FoodState.Stage holds the weapon being forged
 // (index + 1, 0 = none), FoodState.Progress the seconds of work.
 
-/// <summary>One weapon of the Waffenschmiede: what it needs from the building's store and how long it takes; 0.45: the research it waits for (null = none).</summary>
-public sealed record SmithProduct(string Item, IReadOnlyList<BuildCost> Inputs, double Seconds, string Tech = null);
+/// <summary>One weapon of the Waffenschmiede: what it needs from the building's store and how long it takes; 0.45: the research it waits for, 0.49: the age it waits for (null = none).</summary>
+public sealed record SmithProduct(string Item, IReadOnlyList<BuildCost> Inputs, double Seconds, string Tech = null, string Age = null);
 
 /// <summary>Ids, numbers and German texts of the weapon buildings.</summary>
 public static class WeaponRules
@@ -25,12 +25,14 @@ public static class WeaponRules
     public const string BenchStation = "weapon_bench";
     /// <summary>The research that unlocks both buildings (Kaserne).</summary>
     public const string Tech = "tech.weapon_craft";
+    /// <summary>0.49: the smith works from the Dorf on (spears, bows); swords need iron bars, so they come with the age of the Ofen.</summary>
+    public const string SwordAge = "age.craft";
     /// <summary>The smith stops making a weapon when the stockpile holds this many of it.</summary>
     public const int StockCap = 12;
 
     public static readonly IReadOnlyList<SmithProduct> Products = new[]
     {
-        new SmithProduct(GearRules.Sword, new[] { new BuildCost { Item = GearRules.IronBar, Amount = 1 }, new BuildCost { Item = "item.wood", Amount = 1 } }, 30),
+        new SmithProduct(GearRules.Sword, new[] { new BuildCost { Item = GearRules.IronBar, Amount = 1 }, new BuildCost { Item = "item.wood", Amount = 1 } }, 30, Age: SwordAge), // 0.49: the Ofen of that age makes the first bars
         new SmithProduct(GearRules.Spear, new[] { new BuildCost { Item = "item.wood", Amount = 2 }, new BuildCost { Item = "item.stone", Amount = 1 } }, 20),
         new SmithProduct(GearRules.Bow, new[] { new BuildCost { Item = "item.wood", Amount = 3 } }, 20),
         // 0.45: for the Armbrustschützen and the Ritter, only after their research (a village without it keeps its iron for swords).
@@ -38,8 +40,13 @@ public static class WeaponRules
         new SmithProduct(GearRules.PlateArmour, new[] { new BuildCost { Item = GearRules.IronBar, Amount = 3 } }, 50, MilitaryRules.TechKnight),
     };
 
-    /// <summary>0.45: may a village with this research make the product?</summary>
-    public static bool Unlocked(SmithProduct p, TechTeamData t) => p?.Tech == null || t?.Has(p.Tech) == true;
+    /// <summary>0.45: may a village with this research (0.49: and age) make the product?</summary>
+    public static bool Unlocked(SmithProduct p, TechTeamData t) => Lock(p, t) == null;
+
+    /// <summary>0.49: "Zeitalter Handwerk" / "Forschung „Armbrüste“" while the product is locked, else null.</summary>
+    public static string Lock(SmithProduct p, TechTeamData t) =>
+        p?.Age != null && TechDatabase.AgeIndex(p.Age) > TechRules.AgeIndex(t) ? $"Zeitalter {TechRules.AgeName(p.Age)}"
+        : p?.Tech != null && t?.Has(p.Tech) != true ? $"Forschung „{TechRules.NameOf(p.Tech)}“" : null;
 
     public const string TextIdle = "Wartet auf einen Schmied";
     public const string TextFull = "Genug Waffen im Dorflager – der Schmied wartet";
@@ -93,5 +100,5 @@ public static class WeaponRules
 
     /// <summary>"Schwert: 1 Eisenbarren, 1 Holz · 30 s" lines for the building window.</summary>
     public static IEnumerable<string> RecipeLines(string defId = Smith) =>
-        ProductsOf(defId).Select(p => $"{ItemDatabase.NameOf(p.Item)}: {VillageRules.CostText(p.Inputs)} · {p.Seconds:0} s{((CartRules.IsCart(p.Item) ? CartRules.Tech : p.Tech ?? TechDatabase.UnlockedBy(p.Item).FirstOrDefault()) is { } tech ? $" (Forschung {TechRules.NameOf(tech)})" : "")}"); // 0.49: also of the iron and steel tools
+        ProductsOf(defId).Select(p => $"{ItemDatabase.NameOf(p.Item)}: {VillageRules.CostText(p.Inputs)} · {p.Seconds:0} s{((CartRules.IsCart(p.Item) ? CartRules.Tech : p.Tech ?? TechDatabase.UnlockedBy(p.Item).FirstOrDefault()) is { } tech ? $" (Forschung {TechRules.NameOf(tech)})" : p.Age != null ? $" (ab Zeitalter {TechRules.AgeName(p.Age)})" : "")}"); // 0.49: also of the iron and steel tools
 }

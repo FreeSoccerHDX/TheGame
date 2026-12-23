@@ -62,6 +62,9 @@ public sealed class WorldConfig
     /// <summary>0.47 world option "KI-Dörfer": difficulty of AI villages from abandoned clans (Game.AiVillageRules: 0 Leicht, 1 Mittel, 2 Schwer); missing = Mittel.</summary>
     public int AiVillages { get; set; } = Gnomeworks.Game.AiVillageRules.DefaultDifficulty;
 
+    /// <summary>0.49 world option "Erbe der Weltenuhr": the first clans of players start with a big stock (Game.WonderRules.LegacyStock); default off.</summary>
+    public bool WonderLegacy { get; set; }
+
     /// <summary>0.40: the terrain generator of this world (the one place that turns the settings into terrain).</summary>
     public World.WorldGenerator NewGenerator() => new(Seed, Width, Height, Game.MapTypes.Parse(MapType), LandBridges);
 }

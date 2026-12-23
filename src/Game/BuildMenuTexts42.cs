@@ -18,7 +18,7 @@ public static class BuildMenuTexts
         ["building.furnace"] = "Ziegel, Holzkohle und Eisen brennen.",
         ["building.saw"] = "Holz zu Brettern sägen.",
         ["building.water_wheel"] = "Strom aus Wasser (20 kW).",
-        ["building.burner_generator"] = "Strom aus Brennstoff (10 kW).",
+        ["building.burner_generator"] = "Strom aus Brennstoff (16 kW).",
         ["building.power_pole"] = "Verbindet Strom im Umkreis von 8 m.",
         ["building.power_pylon"] = "Verbindet Masten bis 20 m weit.",
         ["building.lamp"] = "Leuchtet nachts mit Strom.",
@@ -39,8 +39,9 @@ public static class BuildMenuTexts
         ["building.woodcutter_hut"] = "Holzfäller fällen Bäume im Bereich.",
         ["building.mine"] = "Stein und Erz aus dem Berg.",
         ["building.drone_port"] = "Drohnen tragen Waren, später bauen sie auch (Strom nötig).", // 0.46
-        ["building.drill"] = "Bohrt langsam nach Erz oder Stein.", // 0.46
+        ["building.drill"] = "Bohrt nach Erz oder Stein.", // 0.46
         ["building.well"] = "Wasser für Dorf und Held.",
+        ["building.greenhouse"] = "Äpfel zu jeder Jahreszeit (40 kW Strom).", // 0.49
         ["building.pasture"] = "Schafe für Wolle und Fleisch.",
         ["building.coop"] = "Hühner legen Eier.",
         ["building.ramp"] = "Ein Weg den Hang hinauf.",

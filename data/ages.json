@@ -8,10 +8,12 @@
 //   seconds      how long the advance takes (research.speed makes it faster)
 //   requires     tech ids that must be researched first
 //   buildings    building ids the team must own (finished) first
+//   buildingsAny 0.49: building ids of which the team must own one, no matter which (AI villages build the first)
 //   building     where the advance runs (default: "building.town_center")
 //   effects      [{"modifier", "value"}] granted while the team is in this age or later (see techs.json):
 //                the milestone bonus of reaching the age
-// 0.15: ages are big steps (0.45: 5 minutes for the first advances, up to 10 minutes later); costs use raw wood and
+// 0.15: ages are big steps (0.49: 2.5 minutes for the first advance, up to 15 minutes later; they run beside the
+// research of the town centre); costs use raw wood and
 // are paid from the stockpile first, the rest from the inventory of the player who starts the advance.
 // 0.45: seven ages (a new world is needed); from the Ritterzeit on an advance costs iron bars. Everything an advance needs
 // comes from the ages before it (tools/CoreTests/Ages45Tests.cs walks the whole tree).
@@ -53,12 +55,12 @@
     {
       "id": "age.village",
       "name": "Dorf",
-      "description": "Aus der Siedlung wird ein Dorf: Werkbank, Lagerfeuer, Ebenen und die Schule für weitere Forschung.",
+      "description": "Aus der Siedlung wird ein Dorf: Werkbank, Lagerfeuer, Ebenen und die Schule für weitere Forschung. Die Waffenschmiede fertigt Speere und Bögen.",
       "cost": [
         { "item": "village.food", "amount": 150 },
         { "item": "item.wood", "amount": 60 },
       ],
-      "seconds": 300,
+      "seconds": 150,
       "requires": [ "tech.baskets" ],
       "effects": [ { "modifier": "worker.trainSpeed", "value": 10 } ],
       "threat": 0.8,
@@ -79,7 +81,7 @@
     {
       "id": "age.craft",
       "name": "Handwerk",
-      "description": "Handwerker ziehen ins Dorf: Ofen, Säge und Köhlerei verarbeiten Rohstoffe selbstständig.",
+      "description": "Handwerker ziehen ins Dorf: Ofen, Säge und Köhlerei verarbeiten Rohstoffe selbstständig, Hafen und Portal öffnen weite Wege.",
       "cost": [
         { "item": "village.food", "amount": 300 },
         { "item": "item.wood", "amount": 200 },
@@ -105,7 +107,7 @@
     {
       "id": "age.iron",
       "name": "Eisenzeit",
-      "description": "Schmelze und Waffenschmiede versorgen das Dorf mit Eisen, Mauern aus Stein schützen es.",
+      "description": "Schmelze und Mine versorgen das Dorf mit Eisen, Mauern aus Stein schützen es.",
       "cost": [
         { "item": "village.food", "amount": 400 },
         { "item": "item.wood", "amount": 250 },
@@ -161,7 +163,7 @@
     {
       "id": "age.guild",
       "name": "Gildenzeit",
-      "description": "Gilden ordnen die Stadt: Labor, Verwaltung, große Lagerhallen und die ersten Wasserräder.",
+      "description": "Gilden ordnen die Stadt: Labor, Verwaltung, große Lagerhallen und der erste Strom.",
       "cost": [
         { "item": "village.food", "amount": 800 },
         { "item": "item.wood", "amount": 400 },
@@ -189,7 +191,7 @@
     {
       "id": "age.mechanics",
       "name": "Mechanik",
-      "description": "Zahnräder, Wellen und der Holzgenerator: Maschinen nehmen den Gnomen schwere Arbeit ab.",
+      "description": "Zahnräder, Wellen und Bohrtürme: Maschinen nehmen den Gnomen schwere Arbeit ab.",
       "cost": [
         { "item": "village.food", "amount": 1000 },
         { "item": "item.wood", "amount": 500 },
@@ -231,7 +233,8 @@
       ],
       "seconds": 660,
       "requires": [ "tech.gearing" ],
-      "buildings": [ "building.burner_generator", "building.mechanics_workshop" ],
+      "buildings": [ "building.mechanics_workshop" ],
+      "buildingsAny": [ "building.burner_generator", "building.water_wheel" ],
       "effects": [ { "modifier": "production.speed", "value": 10 } ],
       "threat": 3.2,
       "raidIronclads": 3,

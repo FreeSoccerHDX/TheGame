@@ -140,7 +140,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'widecam' = @('widecam'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'combat49' = @('combat49'); 'heroattack44' = @('heroattack44')
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'widecam' = @('widecam'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'combat49' = @('combat49'); 'balance49' = @('balance49'); 'heroattack44' = @('heroattack44')
     'ages44' = @('ages44'); 'look49' = @('look49'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46'); 'drones46' = @('drones46'); 'ai47' = @('ai47'); 'ai47rel' = @('ai47rel'); 'windows49' = @('windows49'); 'units49' = @('units49'); 'rights49' = @('rights49'); 'caves49' = @('caves49') }
 # 0.46: a key nobody knows ran nothing and still said "ALLES OK".
 $script:KnownKeys = @($script:GroupKeys.Values | ForEach-Object { $_ } | Select-Object -Unique)
@@ -1757,6 +1757,8 @@ if ($ready) {
         $againJoined = Wait-Line 'ben_again' '^\[mp\] joined as' 300
         Wait-Exit 'ben_again' 150 | Out-Null
         $replaced = Get-Line 'server' "^\[server\] 'Ben' #\d+ is replaced by a new connection"
+        # 0.49: a dead connection ends after 12 s (NetTimeouts); a game that starts slower than that finds the place free already.
+        if (-not $replaced) { $replaced = Get-Line 'server' "^\[server\] 'Ben' #\d+ left \(lost\)" }
         Add-Result $G 'rejoin after a crash replaces the stale connection' ([bool]$crashJoined -and [bool]$replaced -and [bool]$againJoined) "$replaced | $againJoined"
     }
     if ($aJoined) { Wait-Exit 'anna' 1700 | Out-Null } # 0.32: more steps (generator, stock tabs, regrowth); 0.33: more again (server --quit-after 1800)
@@ -1864,12 +1866,13 @@ if ($ready) {
     Add-Result 'village' 'Carl (joining later) sees the stockpile Anna left' ((& $noWater $carlFin) -eq (& $noWater $finA) -and $waterC -ge $waterA -and $treeOk -and $finA -match 'item\.') "Anna: $finA | Carl: $carlFin"
     # Research and ages (0.12, Main.MpTech / MpWatchTech): Anna researches Tragekoerbe and advances to Dorf;
     # Carl (joining later) gets age, techs and the unlocked school with the snapshot; the server saves tech.json.
+    # 0.49: the steps portals and ships on the same server raise the age on to Handwerk (portal and harbour need it).
     $techA = Get-Line 'anna' '^\[mp\] tech: '
     Add-Result 'research' 'Anna researches a tech and advances to Dorf through the research window; the school unlocks' ([bool]("$techA" -match 'ok=True')) "$techA"
     $techC = Get-FirstLine 'carl' '^\[mp\] tech= '
-    Add-Result 'research' 'Carl (joining later) sees age Dorf, the researched tech and the unlocked school' ([bool]("$techC" -match 'age=age\.village .*tech\.baskets.* school=open')) "$techC"
+    Add-Result 'research' 'Carl (joining later) sees age Dorf, the researched tech and the unlocked school' ([bool]("$techC" -match 'age=age\.(village|craft) .*tech\.baskets.* school=open')) "$techC"
     $tfile = if ($world) { Join-Path $world.FullName 'entities/tech.json' } else { '' }
-    Add-Result 'research' 'server saves the research state (entities/tech.json)' ([bool]($tfile -and (Test-Path $tfile) -and ((Get-Content $tfile -Raw) -match 'age\.village'))) "$tfile"
+    Add-Result 'research' 'server saves the research state (entities/tech.json)' ([bool]($tfile -and (Test-Path $tfile) -and ((Get-Content $tfile -Raw) -match 'age\.(village|craft)'))) "$tfile"
     # 0.15 (Main.MpResearch): Anna pays Vorratsgruben with the wood in her inventory; the shown storage capacity rises;
     # Carl (joining later) gets the storage bonus with the snapshot.
     $res2A = Get-Line 'anna' '^\[mp\] research2: '
@@ -3068,6 +3071,36 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'combat49') {
         }
     }
     Test-Errors 'combat49' @('k9a', 'k9b')
+}
+
+# ---------------------------------------------------------------- 0.49 economy and balance
+
+# Hanna hosts, Gustl joins her village. His research and his advance run side by side for both; the raid the wonder draws is
+# announced to both; the finished wonder rewards both profiles (MpBalance49.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'balance49') {
+    $b49port = Get-FreeUdpPort
+    $setB49A = Write-Settings 'k49a' 'Hanna' 'a0000000000000000000000000000149'
+    $setB49B = Write-Settings 'k49b' 'Gustl' 'b0000000000000000000000000000149'
+    Start-Game 'k49a' @("--host=$b49port", '--bind=127.0.0.1', '--world=Balance49', '--seed=4950', '--mp-test=k49a', '--mp-time=240',
+        "--saves=$RunDir\k49a_saves", "--settings=$setB49A") | Out-Null
+    $b49Open = Wait-Line 'k49a' '^\[mp\] host open' 120
+    Add-Result 'balance49' 'Hanna opens her world' ([bool]("$b49Open" -match ': True')) "$b49Open"
+    if ($b49Open -match ': True') {
+        Start-Game 'k49b' @("--join=127.0.0.1:$b49port", '--name=Gustl', '--mp-test=k49b', '--mp-time=220', "--saves=$RunDir\k49b_saves", "--settings=$setB49B") | Out-Null
+        Wait-Exit 'k49b' 320 | Out-Null
+        Wait-Exit 'k49a' 200 | Out-Null
+        foreach ($c in @(
+            @('k49a', '^\[mp\] balance49: host: the guest''s research ', 'research and advance grow side by side (host)'),
+            @('k49b', '^\[mp\] balance49: guest: research ', 'both run at once for the guest'),
+            @('k49a', '^\[mp\] balance49: host: raid ', 'the raid of the wonder is announced (host)'),
+            @('k49b', '^\[mp\] balance49: guest: raid ', 'the raid of the wonder is announced (guest)'),
+            @('k49a', '^\[mp\] balance49: host: finished', 'the wonder rewards the host'),
+            @('k49b', '^\[mp\] balance49: guest: the wonder ', 'the wonder rewards the guest'))) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'balance49' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+    }
+    Test-Errors 'balance49' @('k49a', 'k49b')
 }
 
 # ---------------------------------------------------------------- 0.44 soldiers ordered against a foreign hero

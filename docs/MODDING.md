@@ -208,7 +208,7 @@ in camelCase. Erlaubt ist ein Objekt mit der Liste (`{"items": [...]}`) oder die
 `ages.json` legt die Zeitalter in ihrer Reihenfolge fest: Siedlung, Dorf, Handwerk, Eisenzeit, Ritterzeit, Gildenzeit, Mechanik,
 Dampfzeit, Elektrozeit, Gnomen-Hochtechnik. Jeder Clan beginnt im ersten. Der Aufstieg kostet Güter aus dem Dorflager (`cost`,
 `village.food` = Nahrung), dauert `seconds` Sekunden im Dorfzentrum (oder im Gebäude `building`) und kann Forschungen (`requires`)
-und fertige Gebäude (`buildings`) voraussetzen.
+und fertige Gebäude (`buildings`: alle, `buildingsAny`: eines davon) voraussetzen. Er läuft in einer eigenen Warteschlange neben den Forschungen des Gebäudes.
 
 `techs.json` beschreibt die Forschungen: Bereich (`area`: automation, logistics, combat, agriculture, exploration, magic), Zeitalter
 (`age`), Gebäude (`building`, ohne Angabe das Dorfzentrum), Kosten, Dauer, Voraussetzungen (`requires`; Kreise werden beim Laden
@@ -226,15 +226,16 @@ erforschten Forschungen und erreichten Zeitaltern. Schlüssel des Spiels:
 | Schlüssel | Einheit | Wirkung |
 |---|---|---|
 | `worker.carry` | + Gegenstände | Tragekraft der Arbeiter (Grundwert 10) |
-| `worker.gatherSpeed` | + % | Sammelgeschwindigkeit der Arbeiter |
+| `worker.gatherSpeed` | + % | Sammeltempo der Arbeiter |
 | `worker.gatherSpeed.tree`, `worker.gatherSpeed.rock` | + % | zusätzlich nur beim Holzfällen bzw. Steinabbau |
-| `worker.moveSpeed` | + % | Laufgeschwindigkeit der Arbeiter |
-| `build.speed` | + % | Baugeschwindigkeit auf Baustellen (Arbeiter und Held) |
+| `worker.moveSpeed` | + % | Lauftempo der Arbeiter |
+| `build.speed` | + % | Bautempo auf Baustellen (Arbeiter und Held) |
 | `storage.capacity` | + % | Lagerkapazität aller Lager (Dorfzentrum und jedes Lager, je Rohstoff und Nahrung) |
 | `storage.levels` | + Stufen | Schaltet Ausbaustufen „Lagerplatz“ frei (jedes Lager einzeln, +50 % je Stufe, höchstens 4); die Lagerforschungen des Grundspiels geben je +1 |
 | `research.speed` | + % | Forschungs- und Aufstiegsgeschwindigkeit |
 | `worker.trainSpeed` | + % | Ausbildungstempo neuer Arbeiter im Dorfzentrum |
 | `production.speed` | + % | Arbeitstempo von Mühle, Säge, Ofen und anderen Maschinen |
+| `field.yield` | + % | Getreide je Ernte eines Feldes (Grundwert 20) |
 | `tool.durability` | + % | Haltbarkeit der Werkzeuge von Arbeitern und Held |
 | `tower.range`, `tower.damage` | + % | Reichweite bzw. Pfeilschaden der Wachtürme |
 | `wall.health` | + % | Haltbarkeit von Palisaden, Toren und Türmen (Schaden ÷ Faktor) |

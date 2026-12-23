@@ -402,7 +402,7 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
      im Mehrspieler abgeglichen, der Server prüft alles. Gebäude haben ein Zeitalter (gesperrt im
      Baumenü ausgegraut, vom Server abgelehnt); neue **Schule** als Forschungsgebäude. Forschungsfenster
      (Taste T), Aufstiegs-Ankündigung, Zeitalter in der Rohstoffleiste. Wirkungen: Tragekraft, Sammel-
-     und Laufgeschwindigkeit der Arbeiter, Baugeschwindigkeit, Forschungsgeschwindigkeit, Lagerkapazität
+     und Lauftempo der Arbeiter, Bautempo, Forschungstempo, Lagerkapazität
      (Schlüssel für die Lagergrenzen). Noch offen: Einheiten-Freischaltungen (es gibt nur Arbeiter),
      Forschungsstufen pro Bereich, Forschung pro Spieler statt pro Team (Konzept 10.4).
      *Stand 0.15 (Stufe 37):* Forschung auf Gebäude verteilt, jedes mit eigener Seite und Warteschlange im

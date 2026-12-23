@@ -95,7 +95,7 @@ public static class TableRules
 
     /// <summary>
     /// A ready German text as a row: "Arbeiter 1 → 2" → "Arbeiter" | "1 → 2"; "Rüstung +3" → "Rüstung" | "+3";
-    /// "+15 % Sammelgeschwindigkeit" → "Sammelgeschwindigkeit" | "+15 %". The tone comes from the numbers and the meaning.
+    /// "+15 % Sammeltempo" → "Sammeltempo" | "+15 %". The tone comes from the numbers and the meaning.
     /// 0.49: only a value at the end of the text is split off. Numbers inside brackets or in the middle of a sentence stay
     /// where they are, so a sentence is never torn into two columns.
     /// </summary>
@@ -114,7 +114,7 @@ public static class TableRules
             var tone = a is { } x && b is { } y ? ToneOf(label, y - x) : RowTone.Neutral;
             return new TableRow(label, value, tone);
         }
-        // Leading value ("+15 % Sammelgeschwindigkeit") or trailing value ("Rüstung +3", "Leben +10 %").
+        // Leading value ("+15 % Sammeltempo") or trailing value ("Rüstung +3", "Leben +10 %").
         if (text[0] is '+' or '−' or '-' or '×')
         {
             int end = text.IndexOf(' ');
@@ -209,7 +209,7 @@ public static class TableRules
 
     /// <summary>
     /// 0.36: a tech effect as a row with the team's real totals instead of the bonus sum: "Tragekraft der Arbeiter" |
-    /// "10 → 15" (the base carry plus all bonuses), "Sammelgeschwindigkeit" | "100 % → 115 %". <paramref name="before"/> and
+    /// "10 → 15" (the base carry plus all bonuses), "Sammeltempo" | "100 % → 115 %". <paramref name="before"/> and
     /// <paramref name="after"/> are the team's modifier sums before and after the tech.
     /// </summary>
     public static TableRow TechChange(TechEffect e, double before, double after)
