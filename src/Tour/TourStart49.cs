@@ -96,12 +96,18 @@ public partial class Main
                 _authority.Village.SetRules(team, new WorkerRulesData { Level = 0 });
                 return board.Locked && board.IsVisibleInTree() && board.ResearchRect.Size.X > 20;
             }, 5);
+            if (locked) _authority.Village.SetRules(team, new WorkerRulesData { Level = 0 });
             await Shot(dir, "start49_arbeit");
             bool toResearch = false;
-            if (locked)
+            // The authority works the level out again four times a second (TickIntelligence) and unlocks the table: lock it right
+            // before the click, and once more should that tick have come between.
+            for (int i = 0; locked && !toResearch && i < 6; i++)
             {
+                _authority.Village.SetRules(team, new WorkerRulesData { Level = 0 });
+                await Frames(2);
+                if (!board.Locked || board.ResearchRect.Size.X <= 20) continue;
                 Click(board.ResearchRect.GetCenter());
-                toResearch = await WaitFor(() => ResearchWindow.Find(_hud) is { IsOpen: true } r && r.Selected == TechRules.WorkerTech(1).Id, 3);
+                toResearch = await WaitFor(() => ResearchWindow.Find(_hud) is { IsOpen: true } r && r.Selected == TechRules.WorkerTech(1).Id, 1);
             }
             if (rules != null) _authority.Village.SetRules(team, rules);
             ResearchWindow.Find(_hud)?.Close();
