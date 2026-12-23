@@ -255,7 +255,35 @@ public partial class Main
             float w2 = btn.GetCombinedMinimumSize().X;
             bool apart = units.Panel.WaitingButton.IsVisibleInTree() && units.Panel.WaitingButton.TooltipText.StartsWith("37 Arbeiter warten") && btn.Text == "1284";
             await Shot(dir, "units49_idle");
-            GD.Print(Inv($"[auto] units49: idle button {w1:0} -> {w2:0} px, waiting apart {apart}, stopped one is free {free} ok={w2 > w1 && !btn.ExpandIcon && apart && free}"));
+            // The symbol keeps its size with every number, and the button stays in the resource bar, also at 125 %.
+            var narrow = new List<string>();
+            foreach (int scale in new[] { scale0, 3 })
+            {
+                s.UiScale = scale;
+                s.Apply();
+                await Wait(0.3);
+                foreach (int n in new[] { 0, 9, 10, 100 })
+                {
+                    // The panel's own refresh (a few times a second) may put the real number back in between: set it again.
+                    for (int tries = 0; tries < 5; tries++)
+                    {
+                        units.Panel.SetIdleCount(n);
+                        await Frames(2);
+                        if (btn.Text == n.ToString()) break;
+                    }
+                    float digits = btn.GetThemeFont("font").GetStringSize(btn.Text, HorizontalAlignment.Left, -1, btn.GetThemeFontSize("font_size")).X;
+                    var r = btn.GetGlobalRect();
+                    var bar = _hud.Resources.PanelRect;
+                    bool fits = btn.Text == n.ToString() && r.Size.X >= digits + btn.GetThemeConstant("icon_max_width") + btn.GetThemeConstant("h_separation")
+                                && bar.Encloses(r) && bar.Position.X >= 0 && bar.End.X <= _hud.GetViewportRect().Size.X;
+                    if (!fits) narrow.Add(Inv($"{n} at scale {scale}: button {r}, digits {digits:0}, bar {bar}"));
+                    if (n is 10 or 100) await Shot(dir, $"units49_idle_{n}{(scale == 3 ? "_125" : "")}");
+                }
+            }
+            s.UiScale = scale0;
+            s.Apply();
+            await Wait(0.3);
+            GD.Print(Inv($"[auto] units49: idle button {w1:0} -> {w2:0} px, waiting apart {apart}, stopped one is free {free}, too narrow '{string.Join("; ", narrow)}' ok={w2 > w1 && !btn.ExpandIcon && apart && free && narrow.Count == 0}"));
         }
         catch (Exception e)
         {
