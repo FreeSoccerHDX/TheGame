@@ -138,6 +138,23 @@ public partial class Onboard44 : Control
     /// <summary>A row of the task list: text, tooltip, ticked.</summary>
     public readonly record struct TaskRow(string Text, string Hint, bool Done);
 
+    bool _collapsed, _squeezed;
+
+    /// <summary>0.49: the strip ends at <paramref name="floor"/>: with too little room the list shows only its title.</summary>
+    public void FitInto(float floor)
+    {
+        if (!_taskPanel.Visible || _collapsed) return;
+        float rows = _rows.GetCombinedMinimumSize().Y + 4f;
+        float full = ColumnBottom + (_rows.Visible ? 0f : rows);
+        bool squeeze = full > floor - (_squeezed ? 24f : 0f); // some slack: no folding back and forth
+        if (squeeze == _squeezed) return;
+        _squeezed = squeeze;
+        _rowsKey = ""; // the next ShowTasks rebuilds title and rows
+        _rows.Visible = !squeeze;
+        _taskPanel.ResetSize();
+        _column.ResetSize();
+    }
+
     /// <summary>Shows the list (rebuilt only when something changed).</summary>
     public void ShowTasks(IReadOnlyList<TaskRow> rows, bool collapsed)
     {
@@ -146,6 +163,8 @@ public partial class Onboard44 : Control
         _taskPanel.Visible = true;
         if (key == _rowsKey) return;
         _rowsKey = key;
+        _collapsed = collapsed;
+        collapsed |= _squeezed;
         _header.Text = $"{(collapsed ? "▸" : "▾")} Aufgaben {done}/{rows.Count}";
         _rows.Visible = !collapsed;
         foreach (var c in _rows.GetChildren()) c.QueueFree();

@@ -93,7 +93,6 @@ public partial class Main
         if (_speedWanted > 0) _speedBeforePause = _speedWanted;
         _speedWanted = speed;
         GD.Print($"[speed] {GameSpeedRules.Label(speed)}");
-        _hud?.Feed.Message("Spieltempo: " + GameSpeedRules.Label(speed), false);
         return true;
     }
 }

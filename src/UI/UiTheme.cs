@@ -78,12 +78,8 @@ public static class UiTheme
         return sb;
     }
 
-    /// <summary>0.49: no text of the game is smaller than this (UI units).</summary>
-    public const int MinFont = Gnomeworks.Game.HudLayoutRules.MinFont;
-
     public static Label Label(string text, int size = 18, Color? color = null, bool bold = false)
     {
-        size = System.Math.Max(size, MinFont);
         var l = new Label { Text = text };
         l.AddThemeFontSizeOverride("font_size", size);
         if (color.HasValue) l.AddThemeColorOverride("font_color", color.Value);
@@ -94,7 +90,7 @@ public static class UiTheme
     public static Button Button(string text, float width = 0, int height = 46, int fontSize = 19)
     {
         var b = new Button { Text = text, CustomMinimumSize = new Vector2(width, height) };
-        b.AddThemeFontSizeOverride("font_size", System.Math.Max(fontSize, MinFont));
+        b.AddThemeFontSizeOverride("font_size", fontSize);
         return b;
     }
 

@@ -26,7 +26,7 @@ public partial class ChatBox : Control
     const int MaxLines = 60;
     const int ShownLines = 9;
     const double ShowSeconds = 12;
-    const float Width = 560, LeftEdge = 18, Separation = 2;
+    const float Width = 560, Narrow = 346, LeftEdge = 18, Separation = 2;
     const int PopupRows = 8;
 
     sealed record Line(string Name, string Text, ChatKind Kind, int FromNetId, double Time, List<ChatPart> Parts);
@@ -258,39 +258,48 @@ public partial class ChatBox : Control
 
     /// <summary>0.49: height the warnings above leave to the chat: its lines, at most three, and the input line.</summary>
     public float Reserve => !IsVisibleInTree() ? 0f : (_wanted > 0 ? Mathf.Min(_wanted, 84f) : 0f) + (_input.Visible ? 38f : 0f);
-    float _wanted;
+    float _wanted, _wrap = Width;
 
     /// <summary>0.49: the place (HudLayout) and as many of the newest lines as fit under the warnings.</summary>
     void LayOut()
     {
         float height = GetViewportRect().Size.Y;
-        float floor = HudLayout.Floor(LeftEdge, LeftEdge + Width, HudLayoutRules.FeedBottom);
+        // Beside a panel in the middle the lines wrap as narrow as the hero's bars below them.
+        float floor = HudLayout.Floor(LeftEdge, LeftEdge + Width, HudLayoutRules.FeedBottom), narrow = HudLayout.Floor(LeftEdge, LeftEdge + Narrow, HudLayoutRules.FeedBottom);
+        float wrap = narrow > floor + 1f && !_input.Visible ? Narrow : Width;
+        if (wrap == Narrow) floor = narrow;
+        if (wrap != _wrap)
+        {
+            _wrap = wrap;
+            _dirty = true;
+        }
         if (!Mathf.IsEqualApprox(OffsetBottom, floor - height)) OffsetTop = OffsetBottom = floor - height;
         float room = floor - HudLayout.WarningsBottom - HudLayoutRules.Gap - 12f - (_input.Visible ? 38f : 0f);
         _wanted = 12f;
         float used = 0f;
-        bool full = false;
+        bool full = false, any = false;
         for (int i = _lines.GetChildCount() - 1; i >= 0; i--)
         {
             if (_lines.GetChild(i) is not Control c || c.IsQueuedForDeletion()) continue;
             float h = c.GetCombinedMinimumSize().Y + Separation;
             _wanted += h;
-            full |= used > 0 && used + h > room; // the newest line always shows
+            any = true;
+            full |= used + h > room && (used > 0 || !_input.Visible); // while typing the newest line always shows
             if (c.Visible == full) c.Visible = !full;
             if (!full) used += h;
         }
-        if (used <= 0) _wanted = 0;
+        if (!any) _wanted = 0; // lines without room keep asking for it
         if (_back.Visible != used > 0) _back.Visible = used > 0;
     }
 
     /// <summary>Width of a line in one row (at most the chat's).</summary>
-    static float NaturalWidth(RichTextLabel label, Line l)
+    float NaturalWidth(RichTextLabel label, Line l)
     {
         var font = label.GetThemeFont("bold_font"); // never narrower than what is drawn
         float w = 0f;
         foreach (var row in ((l.Kind is ChatKind.Player ? l.Name + ": " : l.Kind is ChatKind.Server or ChatKind.Motd ? $"[{(string.IsNullOrEmpty(l.Name) ? "Server" : l.Name)}] " : "") + l.Text).Split('\n'))
             w = Mathf.Max(w, font.GetStringSize(row, HorizontalAlignment.Left, -1, 16).X);
-        return Mathf.Min(Width - 24, Mathf.Ceil(w) + 8f);
+        return Mathf.Min(_wrap - 24, Mathf.Ceil(w) + 8f);
     }
 
     /// <summary>0.33: a line the local game handles itself (true = not sent to the server).</summary>

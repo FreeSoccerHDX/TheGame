@@ -79,14 +79,14 @@ public partial class VitalsDisplay : Control
         _food = AddRow(col, VitalsIcon.Kind.Food, FoodColor, "Sättigung");
         _water = AddRow(col, VitalsIcon.Kind.Water, WaterColor, "Wasser");
         // 0.36: the health change per second behind the "Leben" number ("+0,1/s"; hidden while it does not change).
-        _healthRate = UiTheme.Label("", 12, UiTheme.Positive);
+        _healthRate = UiTheme.Label("", 14, UiTheme.Positive);
         _healthRate.Name = "HealthRate";
         _healthRate.MouseFilter = MouseFilterEnum.Ignore;
         _healthRate.CustomMinimumSize = new Vector2(44, 0);
         _healthRate.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _health.Value.GetParent().AddChild(_healthRate);
         // 0.40: the buff of the last meal with its remaining time (hidden without one).
-        _meal = UiTheme.Label("", 13, UiTheme.Positive);
+        _meal = UiTheme.Label("", 14, UiTheme.Positive);
         _meal.Name = "Meal";
         _meal.MouseFilter = MouseFilterEnum.Ignore;
         _meal.Visible = false;
@@ -159,7 +159,7 @@ public partial class VitalsDisplay : Control
         row.Icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         h.AddChild(row.Icon);
 
-        var label = UiTheme.Label(name, 13, UiTheme.TextDim);
+        var label = UiTheme.Label(name, 14, UiTheme.TextDim);
         label.CustomMinimumSize = new Vector2(66, 0);
         label.MouseFilter = MouseFilterEnum.Ignore;
         h.AddChild(label);

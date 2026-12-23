@@ -25,8 +25,14 @@ public sealed class BottomSlide
 
     /// <summary>The panel stands at its place (no slide running; tests).</summary>
     public bool Settled => _t >= 1f;
-    /// <summary>Width the panel may use (0 = not known yet).</summary>
-    public float Room => _room.Y - _room.X;
+    /// <summary>Width the panel may use (0 = not known yet): right of the hero's bars where <see cref="Beside"/> fits there.</summary>
+    public float Room => _menu.Size.Y > 0 && _low ? Mathf.Min(_room.Y - _room.X, OverMenu) : _room.Y - RoomLeft;
+    /// <summary>0.49: on a low screen the panel above the build menu reaches up between the tasks and the event line: no wider than this.</summary>
+    const float OverMenu = 860f;
+    bool _low;
+    /// <summary>0.49: narrowest room right of the hero's bars a panel wraps into, before it goes above them.</summary>
+    public const float Beside = 800f;
+    float RoomLeft => _menu.Size.Y <= 0 && _room.Y - (HudLayout.BarsRight + Gap) >= Beside ? Mathf.Max(_room.X, HudLayout.BarsRight + Gap) : _room.X;
 
     /// <summary>Height the shown panel takes above the menu, with the gap (0 = hidden).</summary>
     public float Taken { get; private set; }
@@ -35,6 +41,7 @@ public sealed class BottomSlide
     {
         Taken = panel.Visible ? panel.GetCombinedMinimumSize().Y + Gap : 0f;
         var screen = panel.GetViewportRect().Size;
+        _low = screen.Y < 760f;
         float half = panel.GetCombinedMinimumSize().X * 0.5f, shift = 0f;
         float rest = Rest;
         if (Room > 0)

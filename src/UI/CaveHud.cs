@@ -29,6 +29,26 @@ public partial class CaveHud : Control
     CaveGateEvent _gate;
     double _gateTime;
 
+    /// <summary>0.49: the prompt (with the bar above it) as shown (empty = none); the feed stays above it where they meet.</summary>
+    public Rect2 PromptRect
+    {
+        get
+        {
+            if (!IsVisibleInTree()) return new Rect2();
+            var r = _promptPanel.Visible ? _promptPanel.GetGlobalRect() : new Rect2();
+            if (!_gatePanel.Visible) return r;
+            return r.Size.X > 0 ? r.Merge(_gatePanel.GetGlobalRect()) : _gatePanel.GetGlobalRect();
+        }
+    }
+
+    /// <summary>Lower edge of the prompt from the bottom of the screen: over the hotbar, or over the panel of the selection and the build menu.</summary>
+    float PromptBottom(bool firstPerson)
+    {
+        if (firstPerson) return -PromptLiftFirstPerson;
+        var screen = GetViewportRect().Size;
+        return HudLayout.Floor(screen.X * 0.5f - 280f, screen.X * 0.5f + 280f, 70f) - screen.Y;
+    }
+
     /// <summary>0.42: the gate bar's text ("" = none) and fill 0..1 (tests).</summary>
     public string GateShown => _gatePanel.Visible ? _gateText.Text : "";
     public float GateFill => _gatePanel.Visible ? (float)_gateBar.Value : 0f;
@@ -44,7 +64,7 @@ public partial class CaveHud : Control
 
     readonly Crosshair _crosshair;
     /// <summary>0.34: in first person the prompt sits higher (the hotbar of tools and weapon is at the bottom centre).</summary>
-    public const float PromptLiftFirstPerson = GearHotbar.Reach + 8f; // above the hotbar and the name of its slot
+    public const float PromptLiftFirstPerson = GearHotbar.Reach + 14f; // above the hotbar and the name of its slot
 
     /// <summary>0.31: a small cross in the middle of the screen (first person: clicks aim there).</summary>
     sealed partial class Crosshair : Control
@@ -236,7 +256,7 @@ public partial class CaveHud : Control
         _gateTime += delta;
         _gateText.Text = CaveGateRules.Text(_gate.Action);
         _gateBar.Value = Math.Clamp(_gateTime / Math.Max(0.05, _gate.Seconds), 0, 1);
-        _gatePanel.OffsetBottom = (firstPerson ? -PromptLiftFirstPerson : -70) - 64;
+        _gatePanel.OffsetBottom = PromptBottom(firstPerson) - 64;
         _gatePanel.Visible = true;
     }
 
@@ -262,7 +282,7 @@ public partial class CaveHud : Control
         var site = gen.Caves.SiteAt(p.WorldX, p.WorldZ);
         _caveName.Text = site != null ? CaveRules.Label(site, _session?.Caves?.Get(site.Id)) : "";
         _crosshair.Visible = site != null && _world.Rig?.FirstPerson == true;
-        _promptPanel.OffsetBottom = _crosshair.Visible ? -PromptLiftFirstPerson : -70; // 0.34: room for the first-person hotbar (bottom centre)
+        _promptPanel.OffsetBottom = PromptBottom(_crosshair.Visible); // 0.34: room for the first-person hotbar (bottom centre)
         ShowGate(delta, _crosshair.Visible); // 0.42
 
         // Boss bar: the living boss of this cave.

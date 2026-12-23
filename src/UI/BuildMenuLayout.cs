@@ -11,7 +11,7 @@ namespace Gnomeworks.UI;
 // - "3 Äste je Meter · aus Lager: 75 · Rucksack: 0": always there (the panel does not jump when a building is chosen).
 public partial class BuildMenu
 {
-    const int MaxColumns = 8, CardGap = 6, PanelMargins = 24, ScrollBar = 12;
+    const int MaxColumns = 8, BesideColumns = 7, CardGap = 6, PanelMargins = 24, ScrollBar = 12;
     /// <summary>Kept free at the top of the screen (the resource bar) above the menu and the panel of the selection.</summary>
     const float TopRoom = 48, LeastCardHeight = 84;
 
@@ -69,6 +69,9 @@ public partial class BuildMenu
         if (!IsInsideTree()) return;
         var screen = GetViewportRect().Size;
         var (left, right) = InventoryAnchor.MenuRoom(screen, InventoryRect?.Invoke() ?? new Rect2());
+        // 0.49: right of the hero's bars where enough cards fit there (else it covers them and they hide, HudLayout).
+        float beside = HudLayout.BarsRight + BottomSlide.Gap;
+        if (right - beside >= PanelMargins + ScrollBar + BesideColumns * (BuildCard.CardWidth + CardGap)) left = Mathf.Max(left, beside);
         float room = right - left;
         int columns = Math.Clamp((int)((room - PanelMargins - ScrollBar + CardGap) / (BuildCard.CardWidth + CardGap)), 1, MaxColumns);
         // Same width for every tab (the widest one), so switching does not move the panel.

@@ -310,19 +310,21 @@ public partial class EventPanel : Control
     static readonly StyleBox QuestionStyle = UiTheme.Box(new Color(0.16f, 0.11f, 0.03f, 0.94f), 6, UiTheme.Warning with { A = 0.8f }, 1, 14, 6);
     static readonly StyleBox QuestionHover = UiTheme.Box(new Color(0.24f, 0.17f, 0.05f, 0.97f), 6, UiTheme.Warning, 1, 14, 6);
     bool _questionStyle;
+    float _lineMost;
 
     /// <summary>0.49: the line: "Händler am Tor · 2:41 ▾" (question), "Gute Ernte ▾" (news), later the small button "Ereignisse (4)".</summary>
     void FillLine(EventEntry e, int count)
     {
         bool live = Live(e), open = live && e.Open;
         string text = open ? $"{e.Title} · {Left(e, Now)} ▾" : live ? $"{e.Title} ▾" : $"Ereignisse ({count})";
-        if (_badge.Text != text)
+        float most = Mathf.Clamp(HudLayout.FreeRight(HudColumn.EventsTop, HudColumn.EventsTop + 34f), 120f, Width);
+        if (_badge.Text != text || most != _lineMost)
         {
             _badge.Text = text;
+            _lineMost = most;
             _badge.TooltipText = open ? "Das Dorf muss sich entscheiden. Klicken: Antworten zeigen" : live ? "Klicken: lesen, was geschah" : "Letzte Ereignisse und Chronik";
             float natural = _badge.GetThemeFont("font").GetStringSize(text, HorizontalAlignment.Left, -1, _badge.GetThemeFontSize("font_size")).X + 32;
-            _badge.ClipText = natural > Width;
-            _badge.CustomMinimumSize = new Vector2(natural > Width ? Width : 0, 34);
+            _badge.CustomMinimumSize = new Vector2(Mathf.Min(Mathf.Ceil(natural), most), 34); // a trimming button has no width of its own
         }
         if (_questionStyle == open) return;
         _questionStyle = open;

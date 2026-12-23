@@ -47,7 +47,6 @@ public partial class Main
             _hud?.Build.IsOpen == true);
         digits.Shown = () => _state == State.Playing && _session != null && !_overlay.IsOpen && _world?.Player != null;
         digits.Menu = () => _hud.Build;
-        digits.MenuRect = () => _hud.Build.PanelRect;
         digits.Hotbar = () => _hud.GetNodeOrNull<GearHotbar>("GearHotbar");
         digits.Groups = () => _world?.Units?.GroupNumbers;
         if (_session?.Actions == null) return;

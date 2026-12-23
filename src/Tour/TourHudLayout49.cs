@@ -39,7 +39,6 @@ public partial class Main
         Part("compass", _hud.CompassView);
         Add("minimap", Minimap.Find(_hud)?.MapRect);
         Add("cave map", CaveMinimap.Find(_hud) is { } cm && cm.IsVisibleInTree() ? cm.GetGlobalRect() : null);
-        Part("idle", _world.Units?.Panel?.IdleButton);
         var events = EventPanel.Find(_hud);
         Add("event line", events?.BadgeRect);
         Add("event card", events?.CardRect);
@@ -52,14 +51,15 @@ public partial class Main
         }
         Add("warnings", Warnings?.PanelRect);
         Add("chat", _chat?.ShownRect);
-        if (HeroBar.Find(_hud) is { } hero && hero.IsVisibleInTree()) Add("abilities", hero.PanelRect);
-        Part("vitals", _hud.Vitals.Panel);
+        if (HeroBar.Find(_hud) is { } hero && hero.IsVisibleInTree() && !HudLayout.BarsCovered) Add("abilities", hero.PanelRect);
+        if (!HudLayout.BarsCovered) Part("vitals", _hud.Vitals.Panel);
         int n = 0;
         foreach (var r in HudLayout.SelectionRects(_world)) Add($"selection {++n}", r);
         if (_hud.Build.IsOpen) Add("build menu", _hud.Build.PanelRect);
         Part("raid", RaidHud.Find(_hud));
         Part("age progress", AgeProgressBanner.Find(_hud));
         Add("new age", _hud.GetNodeOrNull<AgeAnnouncement>("AgeAnnouncement") is { Visible: true } a ? a.PanelRect : null);
+        Add("prompt", CaveHud.Ensure(_hud).PromptRect);
         Add("digits", DigitKeyHint.Find(_hud)?.PanelRect);
         if (_hud.GetNodeOrNull<GearHotbar>("GearHotbar") is { Shown: true } bar) Add("hotbar", bar.GetGlobalRect());
         return parts;
@@ -170,7 +170,7 @@ public partial class Main
                 Feed();
                 await Wait(0.6);
                 bool merged = _hud.Feed.MessageRows.Count(t => t.StartsWith("Zu weit weg")) == 1 && _hud.Feed.MessageRows.Any(t => t.Contains("×3"));
-                bool shown = column.RowTexts.Count >= 1 && events.LineShown && merged && _chat.ShownRect.Size.Y > 0;
+                bool shown = column.RowTexts.Count >= 1 && events.LineShown && events.BadgeRect.Size.X > 120 && merged && _chat.ShownRect.Size.Y > 0;
                 await Check("village", l.Name, shown, "warnings, event line, chat and one feed row with ×3 shown");
 
                 // 2) A raid: banner, soldiers selected, the event card opened by hand.

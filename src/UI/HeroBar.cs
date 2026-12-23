@@ -99,13 +99,13 @@ public partial class HeroBar : Control
         _level = UiTheme.Label("Stufe 1", 14, UiTheme.Text, bold: true);
         _level.MouseFilter = MouseFilterEnum.Ignore;
         top.AddChild(_level);
-        _points = UiTheme.Label("", 13, UiTheme.Warning, bold: true);
+        _points = UiTheme.Label("", 14, UiTheme.Warning, bold: true);
         _points.MouseFilter = MouseFilterEnum.Ignore;
         top.AddChild(_points);
         _xp = UiTheme.WorkBar(150, 7);
         _xp.AddThemeStyleboxOverride("fill", UiTheme.Box(new Color(0.93f, 0.74f, 0.32f), 4, null, 0, 0, 0));
         col.AddChild(_xp);
-        _xpText = UiTheme.Label("", 11, UiTheme.TextDim);
+        _xpText = UiTheme.Label("", 14, UiTheme.TextDim);
         _xpText.MouseFilter = MouseFilterEnum.Ignore;
         col.AddChild(_xpText);
 
@@ -320,7 +320,7 @@ public partial class HeroBar : Control
         v.Cooldown.MouseFilter = MouseFilterEnum.Ignore;
         UiTheme.Outlined(v.Cooldown, 4);
         v.Button.AddChild(v.Cooldown);
-        v.Key = UiTheme.Label("", 11, UiTheme.Text, bold: true);
+        v.Key = UiTheme.Label("", 14, UiTheme.Text, bold: true);
         v.Key.Position = new Vector2(4, 1);
         v.Key.MouseFilter = MouseFilterEnum.Ignore;
         UiTheme.Outlined(v.Key, 3);

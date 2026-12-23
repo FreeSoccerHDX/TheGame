@@ -79,7 +79,20 @@ public static class HudLayout
             BarsRight = Mathf.Max(BarsRight, b.Right);
             BarsTop = BarsTop <= 0 ? b.Y : Mathf.Min(BarsTop, b.Y);
         }
+        // The build menu stands right of the bars; on a narrow screen it covers them: hidden meanwhile instead of cut off.
+        BarsCovered = false;
+        if (hud.Build.IsOpen)
+            foreach (var b in BarBoxes) BarsCovered |= hud.Build.PanelRect.Intersects(new Rect2(b.X, b.Y, b.W, b.H));
+        var shade = BarsCovered ? Colors.Transparent : Colors.White;
+        if (hud.Vitals.Modulate != shade) hud.Vitals.Modulate = shade;
+        if (HeroBar.Find(hud) is { } bar && bar.Modulate != shade) bar.Modulate = shade;
         foreach (var r in SelectionRects(world)) Obstacles.Add(Box(r));
+        // The key line beside the cave hotbar and the hotbar itself; elsewhere it stands in the middle below everything.
+        if (hud.GetNodeOrNull<GearHotbar>("GearHotbar") is { Shown: true } hotbar)
+        {
+            Obstacles.Add(Box(hotbar.GetGlobalRect()));
+            if (DigitKeyHint.Find(hud) is { } digits && digits.PanelRect.Size.X > 0) Obstacles.Add(Box(digits.PanelRect));
+        }
         SoldiersSelected = false;
         if (world != null && GodotObject.IsInstanceValid(world) && world.Units is { } control && GodotObject.IsInstanceValid(control) && world.Session?.Units is { } units)
             foreach (long id in control.Selected)
@@ -91,18 +104,38 @@ public static class HudLayout
         RaidShown = RaidHud.BottomOf(hud) > 0;
         if (hud.Build.IsOpen) Obstacles.Add(Box(hud.Build.PanelRect));
         // Left side: tasks and tip, warnings, chat; the warnings leave the chat its newest lines, the chat takes the rest.
+        // Too little room for all: the task list folds to its title until there is more.
         var warnings = WarningColumn.Find(hud);
-        float left = Onboard44.Find(hud)?.ColumnBottom ?? 0;
+        var board = Onboard44.Find(hud);
+        float floor = Floor(WarningColumn.Left, WarningColumn.Left + WarningColumn.Width + 12f, HudLayoutRules.FeedBottom);
+        float reserve = hud.GetNodeOrNull<ChatBox>("Chat")?.Reserve ?? 0f;
+        if (reserve > 0) reserve += HudLayoutRules.Gap;
+        float least = warnings is { Visible: true } ? (warnings.SignOnly ? 40f : WarningColumn.LeastHeight) + 8f : 0f;
+        board?.FitInto(floor - reserve - least);
+        float left = board?.ColumnBottom ?? 0;
         if (warnings != null) left = Mathf.Max(left, warnings.PanelRect.End.Y);
         WarningsBottom = left;
-        float reserve = hud.GetNodeOrNull<ChatBox>("Chat")?.Reserve ?? 0f;
-        WarningsFloor = Floor(WarningColumn.Left, WarningColumn.Left + WarningColumn.Width + 12f, HudLayoutRules.FeedBottom) - (reserve > 0 ? reserve + HudLayoutRules.Gap : 0f);
+        WarningsFloor = floor - reserve;
+        LeftFloor = floor;
         PlaceClockRow(hud);
     }
 
     /// <summary>Lower edge of what stands at the upper left (tasks, tip, warnings), and how far down the warnings may reach.</summary>
     public static float WarningsBottom { get; private set; }
     public static float WarningsFloor { get; private set; }
+    /// <summary>Lower end of the whole left strip (the chat included).</summary>
+    public static float LeftFloor { get; private set; }
+    /// <summary>The build menu lies over the hero's bars: they are hidden meanwhile.</summary>
+    public static bool BarsCovered { get; private set; }
+
+    /// <summary>Free width at the right edge between <paramref name="top"/> and <paramref name="bottom"/> (beside the panel of the selection).</summary>
+    public static float FreeRight(float top, float bottom)
+    {
+        float right = _screen.X - HudLayoutRules.RightEdge, left = 0f;
+        foreach (var b in Obstacles)
+            if (b.Y < bottom && b.Bottom > top) left = Mathf.Max(left, b.Right + HudLayoutRules.Gap);
+        return right - left;
+    }
 
     /// <summary>The panels of the selected workers, soldiers and ships that are shown.</summary>
     public static IEnumerable<Rect2> SelectionRects(World.WorldView world)

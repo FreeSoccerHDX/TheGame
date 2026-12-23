@@ -18,6 +18,8 @@ namespace Gnomeworks.UI;
 public partial class WarningColumn : Control
 {
     public const float Left = 12, Top = 62, Width = 300;
+    /// <summary>0.49: height with the header and one line.</summary>
+    public const float LeastHeight = 72;
     public const int CollapsedRows = 3;
 
     readonly PanelContainer _panel;
@@ -95,7 +97,7 @@ public partial class WarningColumn : Control
     public string HeaderText => Visible ? _header.Text : "";
     /// <summary>Texts of the lines shown now (newest first).</summary>
     public IReadOnlyList<string> RowTexts => Visible ? _shown.Select(s => s.Button.Text).ToList() : new List<string>();
-    public Rect2 PanelRect => Visible ? _panel.GetGlobalRect() : new Rect2();
+    public Rect2 PanelRect => Visible && _panel.Visible ? _panel.GetGlobalRect() : new Rect2();
     /// <summary>Screen rect of the shown line <paramref name="index"/> (empty if none).</summary>
     public Rect2 RowRect(int index) => Visible && index >= 0 && index < _shown.Count ? _shown[index].Button.GetGlobalRect() : new Rect2();
 
@@ -131,6 +133,9 @@ public partial class WarningColumn : Control
         if (!on) return;
         if (_builtVersion != Log.Version || _builtExpanded != Expanded) Rebuild();
         PlaceBelowTasks();
+        // Under a long tip on a small screen there may be no room for even one line: they come back when the tip closes.
+        bool room = SignOnly || HudLayout.LeftFloor <= 0 || _panel.Position.Y + LeastHeight <= HudLayout.LeftFloor + 1f;
+        if (_panel.Visible != room) _panel.Visible = room;
         SizeScroll(); // the room follows the task list, the chat and the panels below; a wrapped line grows a frame later
     }
 

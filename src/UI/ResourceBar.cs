@@ -91,7 +91,7 @@ public partial class ResourceBar : Control
         foreach (var key in VillageRules.BarKeys) _counts[key] = AddEntry(_row, key, 22, 16, tooltip: true);
 
         // 0.13: the toggle sits right of the bar resources (it only unfolds further stockpile entries).
-        _more = CraftingStyle.SmallButton(MoreLabel, 0, 26, 13);
+        _more = CraftingStyle.SmallButton(MoreLabel, 0, 26, 14);
         _more.Name = "More";
         _more.TooltipText = "Weitere Vorräte im Dorflager";
         _more.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -345,11 +345,11 @@ public partial class ResourceBar : Control
             _listCategories.Add(category);
             var head = CraftingStyle.Quiet(UiTheme.HBox(8));
             head.Name = "Group_" + category;
-            head.AddChild(CraftingStyle.Text(category, 13, UiTheme.AccentHover, bold: true));
+            head.AddChild(CraftingStyle.Text(category, 14, UiTheme.AccentHover, bold: true));
             if (category == StockCategories.Food)
             {
                 // The sum the bar shows; every food item below has its own cap (0.32).
-                var sum = CraftingStyle.Text($"zusammen {UiTheme.Number(_store.Count(_team, VillageRules.Food))}", 13, UiTheme.TextDim);
+                var sum = CraftingStyle.Text($"zusammen {UiTheme.Number(_store.Count(_team, VillageRules.Food))}", 14, UiTheme.TextDim);
                 head.AddChild(sum);
                 head.TooltipText = "Nahrung oben in der Leiste ist die Summe aller Lebensmittel.\nJedes Lebensmittel hat ein eigenes Lagerlimit (Dorfzentrum, Reiter „Lager“).";
                 head.MouseFilter = MouseFilterEnum.Pass;

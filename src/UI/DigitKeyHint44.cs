@@ -22,7 +22,6 @@ public partial class DigitKeyHint : Control
     public Func<bool> Shown { get; set; }
     public Func<IDigitCategoryMenu> Menu { get; set; }
     /// <summary>Main: screen rect of the build menu panel (the line stands above it).</summary>
-    public Func<Rect2> MenuRect { get; set; }
     public Func<Control> Hotbar { get; set; }
     public Func<IReadOnlyCollection<int>> Groups { get; set; }
 
@@ -55,7 +54,7 @@ public partial class DigitKeyHint : Control
         _box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
         _box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.7f), 6, null, 0, 8, 2));
         AddChild(_box);
-        _label = UiTheme.Label("", 12, UiTheme.TextDim);
+        _label = UiTheme.Label("", 14, UiTheme.TextDim);
         _label.MouseFilter = MouseFilterEnum.Ignore;
         _box.AddChild(_label);
     }
@@ -81,9 +80,12 @@ public partial class DigitKeyHint : Control
             float left = r.Position.X - size.X - 8f;
             pos = new Vector2(left >= HudLayout.BarsRight + 6f ? left : r.End.X + 8f, r.End.Y - size.Y + 4f);
         }
-        else if (mode == DigitKeyMode.BuildCategories && MenuRect?.Invoke() is { } m && m.Size.X > 0)
-            pos = new Vector2(m.Position.X + 4f, m.Position.Y - size.Y - 3f);
-        else pos = new Vector2((view.X - size.X) * 0.5f, view.Y - size.Y - 6f);
+        else
+        {
+            // In the middle at the lower edge, above the key bar (the panels of the selection and the build menu end above it).
+            float below = Onboard44.Find(GetParent() as Control) is { KeyBarShown: true } b ? b.KeyBarRect.Position.Y - 1f : view.Y - 6f;
+            pos = new Vector2((view.X - size.X) * 0.5f, below - size.Y);
+        }
         _box.Position = pos;
     }
 

@@ -213,6 +213,7 @@ public partial class Hud : Control
         lowest = Mathf.Max(lowest, HudColumn.ColumnBottom); // 0.33 (N2): never over the right column (minimap, event card, profiler)
         // 0.49: above the panel of the selection or the build menu where they reach under it.
         float floor = HudLayout.Floor(Size.X - FeedRight - PickupFeed.MaxWidth, Size.X - FeedRight, FeedBottom);
+        if (GetNodeOrNull<CaveHud>("CaveHud")?.PromptRect is { } ask && ask.Size.X > 0 && ask.End.X > Size.X - FeedRight - PickupFeed.MaxWidth) floor = Mathf.Min(floor, ask.Position.Y - Gnomeworks.Game.HudLayoutRules.Gap);
         Feed.OffsetTop = Feed.OffsetBottom = floor - Size.Y;
         Feed.MaxHeight = Gnomeworks.Game.HudLayoutRules.FeedRoom(floor, lowest);
         var mouse = GetViewport().GetMousePosition();
