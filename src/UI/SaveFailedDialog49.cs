@@ -44,7 +44,7 @@ public partial class SaveFailedDialog : Control
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         center.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(center);
-        Panel = new PanelContainer { CustomMinimumSize = new Vector2(880, 0), MouseFilter = MouseFilterEnum.Stop };
+        Panel = new PanelContainer { CustomMinimumSize = new Vector2(960, 0), MouseFilter = MouseFilterEnum.Stop };
         Panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 18, 0.45f));
         center.AddChild(Panel);
         var margin = UiTheme.Margin(32, 26, 32, 26);
