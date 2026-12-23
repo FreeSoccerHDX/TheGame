@@ -284,7 +284,7 @@ public partial class OptionsMenu : Control
                 Commit();
             });
         AddToggle(box, "canopy", "Baumkronen um die Figur ausblenden", "Kronen über der Spielfigur werden durchsichtig, wenn die Kamera nah ist.", (s, on) => s.CanopyFade = on);
-        AddToggle(box, "fps", "FPS anzeigen", Game.KeyText.Resolve("Kleine Bildraten-Anzeige oben rechts. Alle Werte zeigt das Debug-Fenster ({key:toggle_debug})."), (s, on) => s.ShowFps = on);
+        AddToggle(box, "fps", "FPS anzeigen", "Kleine Bildraten-Anzeige oben rechts.", (s, on) => s.ShowFps = on);
         AddToggle(box, "weather", "Wettereffekte", "Wolken, Nebel, Regen und Regengeräusch. Aus = immer klarer Himmel (nur Optik).", (s, on) => s.WeatherEffects = on);
         AddToggle(box, "reducedeffects", "Weniger Effekte", "Treffer färben den Bildschirmrand nur schwach, der Held zuckt nicht zusammen.", (s, on) => s.ReducedEffects = on); // 0.49
         return page;
@@ -363,6 +363,7 @@ public partial class OptionsMenu : Control
         AddField(box, "Port für „Für Mitspieler öffnen“",
             $"Standard {Net.NetConst.DefaultPort}. Weicht er ab, hängen Mitspieler ihn an die Adresse an (z. B. 192.168.0.12:{Net.NetConst.DefaultPort + 1}). " +
             $"Erlaubt: {GameSettings.MinHostPort}–{GameSettings.MaxHostPort}.", _hostPort);
+        AddDelivery49(box); // 0.49 (OptionsMenu.Delivery49.cs)
         return page;
     }
 
@@ -789,6 +790,7 @@ public partial class OptionsMenu : Control
         _toggles["reducedeffects"].SetPressedNoSignal(s.ReducedEffects);
         _toggles["boxsoldiers"].SetPressedNoSignal(s.BoxPrefersSoldiers); // 0.49
         SyncOnboard44(s); // 0.44 (OptionsMenu.Onboard44.cs)
+        SyncDelivery49(s);
         _toggles["minimap"].SetPressedNoSignal(s.ShowMinimap); // 0.33
         _toggles["minimapnorth"].SetPressedNoSignal(s.MinimapNorthUp);
         _toggles["mapwaypoints"].SetPressedNoSignal(s.ShowMapWaypoints);

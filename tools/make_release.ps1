@@ -35,7 +35,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $ProjectDir = (Resolve-Path -LiteralPath $ProjectDir).ProviderPath.TrimEnd('\')
 $projectFile = Join-Path $ProjectDir 'project.godot'
 if (-not (Test-Path -LiteralPath $projectFile -PathType Leaf)) { throw "No project.godot in $ProjectDir" }
-foreach ($required in @('Spiel starten.cmd', 'Gnomeworks.csproj')) {
+foreach ($required in @('Spiel starten.cmd', 'Gnomeworks.csproj', 'LICENSE.txt', 'THIRD_PARTY.txt')) {
     if (-not (Test-Path -LiteralPath (Join-Path $ProjectDir $required) -PathType Leaf)) { throw "Missing $required in $ProjectDir" }
 }
 

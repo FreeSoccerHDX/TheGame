@@ -286,10 +286,11 @@ public partial class Hud : Control
     public override void _ExitTree() => GameSettings.Changed -= OnSettingsChanged;
 
     /// <summary>Key bindings or "FPS anzeigen" changed: rebuild the hint and refresh the counters at once.</summary>
-    void OnSettingsChanged()
+    internal void OnSettingsChanged()
     {
         ShowControlHint();
         _refresh = 0;
+        if (Debug.IsOpen && !DebugAccess49.Allowed) ToggleDebug(); // 0.49: switched off in the options
     }
 
     /// <summary>Shows the control hint in the bottom bar.</summary>

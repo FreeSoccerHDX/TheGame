@@ -28,6 +28,8 @@ public partial class PauseMenu : Control
     public event Action OptionsRequested;
     /// <summary>0.49: button "Hilfe" (the wiki).</summary>
     public event Action HelpRequested;
+    /// <summary>0.49: button "Fehler melden" (BugReportDialog49).</summary>
+    public event Action ReportRequested;
     /// <summary>0.49: button "Held gestalten".</summary>
     public event Action SkinRequested;
 
@@ -68,7 +70,10 @@ public partial class PauseMenu : Control
         _resume = Add(box, "Weiterspielen", () => ResumeRequested?.Invoke());
         _save = Add(box, "Speichern", () => SaveRequested?.Invoke());
         Add(box, "Optionen", RaiseOptions);
-        Add(box, "Hilfe", () => HelpRequested?.Invoke());
+        var help = UiTheme.HBox(10); // one row: the menu fits on a small screen
+        box.AddChild(help);
+        Add(help, "Hilfe", () => HelpRequested?.Invoke());
+        Add(help, "Fehler melden", () => ReportRequested?.Invoke());
         Add(box, "Held gestalten", () => SkinRequested?.Invoke());
         _openToNetwork = Add(box, "Für Mitspieler öffnen", RaiseOpenToNetwork);
         _mainMenu = Add(box, "Speichern und Hauptmenü", () => MainMenuRequested?.Invoke());
@@ -77,7 +82,7 @@ public partial class PauseMenu : Control
         SetMode(PauseMode.Single);
     }
 
-    static Button Add(VBoxContainer box, string text, Action action)
+    static Button Add(BoxContainer box, string text, Action action)
     {
         var b = UiTheme.Button(text, 0, 48);
         b.SizeFlagsHorizontal = SizeFlags.ExpandFill;

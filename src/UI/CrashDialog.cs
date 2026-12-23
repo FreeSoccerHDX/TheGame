@@ -20,6 +20,8 @@ public partial class CrashDialog : Control
     public Button FolderButton { get; }
     public Button CopyButton { get; }
     public Button CloseButton { get; }
+    /// <summary>0.49: "Fehler melden": copies the report without personal data and opens the form on GitHub.</summary>
+    public Button ReportButton { get; }
     /// <summary>0.42: "X11 verwenden" after a crash of the Wayland display (Linux).</summary>
     public Button X11Button { get; }
     public PanelContainer Panel { get; }
@@ -29,6 +31,9 @@ public partial class CrashDialog : Control
     {
         if (!string.IsNullOrEmpty(dir)) OS.ShellOpen(dir);
     };
+
+    /// <summary>0.49: opens the issue form in the browser (tests replace it).</summary>
+    public Action<string> OpenPage { get; set; } = url => OS.ShellOpen(url);
 
     /// <summary>Puts the report on the clipboard (tests replace it).</summary>
     public Action<string> CopyText { get; set; } = DisplayServer.ClipboardSet;
@@ -45,7 +50,7 @@ public partial class CrashDialog : Control
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         center.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(center);
-        Panel = new PanelContainer { CustomMinimumSize = new Vector2(700, 0), MouseFilter = MouseFilterEnum.Stop };
+        Panel = new PanelContainer { CustomMinimumSize = new Vector2(820, 0), MouseFilter = MouseFilterEnum.Stop };
         Panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 18, 0.45f));
         center.AddChild(Panel);
         var margin = UiTheme.Margin(32, 26, 32, 26);
@@ -89,6 +94,16 @@ public partial class CrashDialog : Control
             _note.Text = "Kopiert";
         };
         buttons.AddChild(CopyButton);
+        ReportButton = UiTheme.Button("Fehler melden", 170);
+        ReportButton.TooltipText = "Kopiert den Bericht und öffnet das Formular auf GitHub im Browser. Dort fügst du ihn mit Strg+V ein.";
+        ReportButton.Pressed += () =>
+        {
+            if (Shown == null) return;
+            CopyText?.Invoke(CrashLog.ForPublic(Shown.Text));
+            OpenPage?.Invoke(BugReport.IssueUrl);
+            _note.Text = BugReport.CopiedNote;
+        };
+        buttons.AddChild(ReportButton);
         CloseButton = UiTheme.Button("Schließen", 140);
         CloseButton.Pressed += Close;
         buttons.AddChild(CloseButton);
@@ -104,7 +119,7 @@ public partial class CrashDialog : Control
         X11Button.Visible = report.OfferX11;
         X11Button.Disabled = false;
         _report.Text = $"Der Bericht liegt auf deinem PC: {System.IO.Path.GetFileName(report.Path)}\n"
-                       + "Er wird nicht verschickt. Wenn du den Fehler meldest, füge ihn bitte bei.";
+                       + "Das Spiel verschickt ihn nicht. „Fehler melden“ kopiert ihn und öffnet das Formular auf GitHub; dort fügst du ihn ein.";
         _note.Text = "";
         Visible = true;
         CloseButton.GrabFocus();

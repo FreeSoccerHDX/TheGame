@@ -71,6 +71,13 @@ public sealed class GameSettings
     public bool ProfilerFrame { get; set; }
     /// <summary>0.15: tick profiler overlay (F2 + T): what each system of the authority tick costs.</summary>
     public bool ProfilerTick { get; set; }
+    /// <summary>0.49: the debug window and the profiler overlays may be opened (UI.DebugAccess49).</summary>
+    public bool DebugWindow { get; set; }
+    /// <summary>0.49: looks for a new version at the start, at most once a day (Main.QuietUpdateCheck49); installs nothing.</summary>
+    public bool CheckUpdates { get; set; } = true;
+    /// <summary>0.49: time of the last quiet check (UTC) and the version it found (null = nothing newer).</summary>
+    public DateTime? LastUpdateCheckUtc { get; set; }
+    public string FoundUpdate { get; set; }
     /// <summary>0.33: tab the town centre window opens on ("Dorf" or "Lager"; UI.VillageWindow), kept across starts.</summary>
     public string TownCentreTab { get; set; } = "Dorf";
     /// <summary>Weather effects (stage 29): clouds, fog, rain particles and sound; off = always clear sky.</summary>

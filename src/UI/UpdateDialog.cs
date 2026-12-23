@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Godot;
 using Gnomeworks.Core;
+using Gnomeworks.Game;
 
 namespace Gnomeworks.UI;
 
@@ -19,7 +21,7 @@ namespace Gnomeworks.UI;
 /// </summary>
 public partial class UpdateDialog : Control
 {
-    internal enum Phase { Idle, Checking, UpToDate, NoReleases, Available, Downloading, Installing, Restarting, Error }
+    internal enum Phase { Idle, Checking, UpToDate, NoReleases, Available, Confirm, Downloading, Installing, Restarting, Error }
 
     public bool IsOpen => Visible;
     public event Action Closed;
@@ -46,8 +48,10 @@ public partial class UpdateDialog : Control
     string _message;                // replaces the default text of the state line
     string _info;                   // text below the state line
     string _blocker;                // why this copy cannot install (null = it can)
-    CheckHelp _helpKind;            // button offered after a failed check
-    string _helpNote;               // what the help button did, shown below the error
+    bool _unreachable;              // 0.49: the check failed (not the installation): no "Fehler", the download page is offered
+    int _worlds;                    // 0.49: worlds the new version does not load (Phase.Confirm)
+    bool _confirmed;                // 0.49: "Trotzdem aktualisieren" was chosen
+    PreparedUpdate _prepared;       // 0.49: ready to install, waiting for the answer
     CancellationTokenSource _cts;
     int _generation;                // bumped whenever a running operation becomes obsolete
     double _time;
@@ -104,20 +108,28 @@ public partial class UpdateDialog : Control
         _recheck = UiTheme.Button("Erneut prüfen", 180);
         _recheck.Pressed += StartCheck;
         row.AddChild(_recheck);
-        _help = UiTheme.Button("Bei GitHub anmelden", 240);
-        _help.Pressed += OnHelp;
+        _help = UiTheme.Button("Download-Seite öffnen", 240);
+        _help.Pressed += () => OpenPage(_release?.PageUrl ?? Updater.ReleasesUrl);
         row.AddChild(_help);
         _abort = UiTheme.Button("Download abbrechen", 230);
         _abort.Pressed += AbortDownload;
         row.AddChild(_abort);
         row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         _close = UiTheme.Button("Schließen", 150);
-        _close.Pressed += () => HandleCancel();
+        _close.Pressed += () =>
+        {
+            if (_phase == Phase.Confirm) KeepVersion();
+            else HandleCancel();
+        };
         row.AddChild(_close);
         _install = UiTheme.Button("Jetzt aktualisieren", 240);
         _install.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover, 1));
         _install.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1));
-        _install.Pressed += StartInstall;
+        _install.Pressed += () =>
+        {
+            if (_phase == Phase.Confirm) InstallAnyway();
+            else StartInstall();
+        };
         row.AddChild(_install);
         box.AddChild(row);
 
@@ -142,6 +154,17 @@ public partial class UpdateDialog : Control
     /// <summary>0.38 tests: the scrolling hint/error area and the "Schließen" button.</summary>
     internal BoundedScroll TextScroll => _texts;
     internal Button CloseButton => _close;
+    internal Button InstallButton => _install;
+    internal Button RecheckButton => _recheck;
+    internal Button PageButton => _help;
+    internal Phase Shown => _phase;
+    internal string StateText => _state.Text;
+    internal string DetailText => _detail.Text;
+    /// <summary>0.49 tests: another updater (test folder, own release answer) and what "Download-Seite öffnen" does.</summary>
+    internal void UseUpdater(Updater updater) => _updater = updater;
+    internal Action<string> OpenPage { get; set; } = url => OS.ShellOpen(url);
+    /// <summary>0.49 tests: number of worlds that load now.</summary>
+    internal Func<int> PlayableWorlds { get; set; } = () => SaveSystem.ListWorlds().Count(w => w.FormatProblem == null);
     internal void ShowTestError(string state, string detail)
     {
         _phase = Phase.Idle;
@@ -150,6 +173,9 @@ public partial class UpdateDialog : Control
         _detail.Visible = true;
         _warning.Visible = false;
     }
+
+    /// <summary>0.49: a check ended: the version found when it is newer than this one, else null (the main menu shows it).</summary>
+    public event Action<string> Checked;
 
     /// <summary>Opens the dialog and starts the check right away.</summary>
     public void Open()
@@ -163,6 +189,11 @@ public partial class UpdateDialog : Control
     public bool HandleCancel()
     {
         if (!Visible) return false;
+        if (_phase == Phase.Confirm)
+        {
+            KeepVersion();
+            return true;
+        }
         if (IsBusy) return true; // download/installation running: Esc is swallowed ("Download abbrechen" stops a download)
         CancelRunning();
         _phase = Phase.Idle;
@@ -252,8 +283,9 @@ public partial class UpdateDialog : Control
         _blocker = null;
         _message = null;
         _info = null;
-        _helpKind = CheckHelp.None;
-        _helpNote = null;
+        _unreachable = false;
+        _confirmed = false;
+        _prepared = null;
         _previewProgress = null;
         _time = 0;
         SetPhase(Phase.Checking);
@@ -277,7 +309,8 @@ public partial class UpdateDialog : Control
         _release = result.Release;
         _message = result.Message;
         _info = result.Detail;
-        _helpKind = result.Help;
+        _unreachable = result.Status is not (CheckStatus.UpToDate or CheckStatus.NoReleases or CheckStatus.UpdateAvailable);
+        if (!_unreachable) Checked?.Invoke(result.Status == CheckStatus.UpdateAvailable ? result.Release.Version : null);
         switch (result.Status)
         {
             case CheckStatus.UpToDate:
@@ -304,28 +337,41 @@ public partial class UpdateDialog : Control
         }
     }
 
-    /// <summary>Private repository: opens the GitHub sign-in (or the GitHub CLI download page); then "Erneut prüfen".</summary>
-    void OnHelp()
+    /// <summary>
+    /// 0.49: worlds that do not load in the new version: the player decides before anything is downloaded, and once more after
+    /// unpacking when only the package itself shows it. True = the question is open.
+    /// </summary>
+    bool AskAboutWorlds(int? format)
     {
-        if (_helpKind == CheckHelp.InstallGitHubCli)
-        {
-            OS.ShellOpen("https://cli.github.com/");
-            _helpNote = "Die Seite der GitHub CLI ist im Browser geöffnet. Nach der Installation hier „Erneut prüfen“ und dann anmelden.";
-        }
-        else
-        {
-            try
-            {
-                EnsureUpdater().OpenGitHubLogin();
-                _helpNote = "Ein Anmeldefenster ist offen: den angezeigten Code im Browser eingeben und bestätigen, danach hier „Erneut prüfen“.";
-            }
-            catch (UpdaterException e)
-            {
-                _helpNote = e.Message;
-            }
-        }
-        Render();
-        _recheck.GrabFocus();
+        if (_confirmed) return false;
+        _worlds = PlayableWorlds();
+        if (!UpdateRules.BreaksWorlds(format, _worlds)) return false;
+        _updater?.Log($"Weltformat {format} statt {WorldFormat.Current}: {_worlds} Welten betroffen, frage nach.");
+        SetPhase(Phase.Confirm);
+        _close.GrabFocus();
+        AutoShot("update_1b_confirm");
+        return true;
+    }
+
+    /// <summary>"Trotzdem aktualisieren".</summary>
+    internal void InstallAnyway()
+    {
+        if (_phase != Phase.Confirm) return;
+        _confirmed = true;
+        _updater?.Log("Trotzdem aktualisieren gewählt.");
+        if (_prepared is { } ready) Launch(ready);
+        else StartInstall();
+    }
+
+    /// <summary>"Bei dieser Version bleiben" (also Esc): nothing is installed.</summary>
+    internal void KeepVersion()
+    {
+        if (_phase != Phase.Confirm) return;
+        _prepared = null;
+        _updater?.Log("Bei dieser Version geblieben, nichts installiert.");
+        _info = "Nichts wurde installiert, du spielst weiter mit deiner Version.";
+        SetPhase(Phase.Available);
+        _close.GrabFocus();
     }
 
     /// <summary>"Jetzt aktualisieren": download, prepare, start the helper, quit.</summary>
@@ -339,6 +385,7 @@ public partial class UpdateDialog : Control
             Render();
             return;
         }
+        if (AskAboutWorlds(_release.WorldFormat)) return;
         var release = _release;
         var (generation, token) = BeginOperation();
         _message = null;
@@ -354,14 +401,9 @@ public partial class UpdateDialog : Control
             SetPhase(Phase.Installing);
             var prepared = await updater.PrepareAsync(release, zip, token);
             if (!IsCurrent(generation)) return;
-            updater.LaunchHelper(prepared);
-            SetPhase(Phase.Restarting);
-            if (_auto) AutoShot("update_3_restarting");
-            await ToSignal(GetTree().CreateTimer(1.5), SceneTreeTimer.SignalName.Timeout);
-            if (!IsInstanceValid(this)) return;
-            updater.Log("Spiel wird für das Update beendet.");
-            CrashLog.End(); // 0.39: the updater ends the game, no crash
-            GetTree().Quit();
+            _prepared = prepared;
+            if (AskAboutWorlds(prepared.WorldFormat)) return; // the release notes did not say it
+            Launch(prepared);
         }
         catch (OperationCanceledException)
         {
@@ -375,6 +417,28 @@ public partial class UpdateDialog : Control
         }
     }
 
+    /// <summary>Starts the helper and ends the game.</summary>
+    async void Launch(PreparedUpdate prepared)
+    {
+        _prepared = prepared;
+        try
+        {
+            _updater.LaunchHelper(prepared);
+        }
+        catch (UpdaterException e)
+        {
+            Fail(e);
+            return;
+        }
+        SetPhase(Phase.Restarting);
+        if (_auto) AutoShot("update_3_restarting");
+        await ToSignal(GetTree().CreateTimer(1.5), SceneTreeTimer.SignalName.Timeout);
+        if (!IsInstanceValid(this)) return;
+        _updater.Log("Spiel wird für das Update beendet.");
+        CrashLog.End(); // 0.39: the updater ends the game, no crash
+        GetTree().Quit();
+    }
+
     void AbortDownload()
     {
         if (_phase == Phase.Downloading) _cts?.Cancel();
@@ -386,6 +450,7 @@ public partial class UpdateDialog : Control
         _updater?.Log("Fehler: " + (expected ? e.Message : e.ToString()));
         if (!expected) GD.PushError($"[update] {e}");
         _message = expected ? e.Message : $"{e.GetType().Name}: {e.Message}";
+        _unreachable = false;
         _info = _updater != null ? $"Details im Protokoll:\n{_updater.LogPath}" : null;
         SetPhase(Phase.Error);
     }
@@ -401,7 +466,7 @@ public partial class UpdateDialog : Control
     void Render()
     {
         string installed = _updater?.InstalledVersion ?? ProjectSettings.GetSetting("application/config/version", "0.0.0").AsString();
-        _installed.Text = $"Installierte Version: {installed}   ·   Releases: github.com/{Updater.Repo}";
+        _installed.Text = $"Installierte Version: {installed}   ·   Quelle: github.com/{Updater.Repo}";
         bool newer = _release != null && Updater.CompareVersions(_release.Version, installed) > 0;
 
         Color color = UiTheme.Text;
@@ -410,7 +475,7 @@ public partial class UpdateDialog : Control
         {
             case Phase.Checking:
                 state = CheckingText();
-                detail ??= "Frage das neueste Release auf GitHub ab.";
+                detail ??= "Das Spiel fragt bei GitHub nach der neuesten Version.";
                 break;
             case Phase.UpToDate:
                 state = _message ?? "Aktuell – das ist die neueste Version";
@@ -419,13 +484,19 @@ public partial class UpdateDialog : Control
                 break;
             case Phase.NoReleases:
                 state = _message ?? "Noch keine Version veröffentlicht";
-                detail ??= $"Im Repository {Updater.Repo} gibt es noch kein veröffentlichtes Release.";
+                detail ??= "Sobald es eine gibt, findest du sie hier.";
                 break;
             case Phase.Available:
                 state = $"Neue Version {_release?.Version} verfügbar";
                 detail = _release == null ? detail : ReleaseLine(_release) + (string.IsNullOrEmpty(_info) ? "" : "\n" + _info);
                 warning = _blocker;
+                if (_release?.WorldFormat == WorldFormat.Current) detail += "\nDeine Welten laufen in dieser Version weiter.";
                 color = UiTheme.AccentHover;
+                break;
+            case Phase.Confirm:
+                state = UpdateRules.WarningTitle(_worlds, _release?.Version);
+                detail = UpdateRules.WarningText(_worlds, installed, _release?.Version);
+                color = UiTheme.Warning;
                 break;
             case Phase.Downloading:
                 state = "Lade herunter …";
@@ -439,23 +510,23 @@ public partial class UpdateDialog : Control
                     ? "Probelauf: Das Spiel wird beendet, der Update-Helfer schreibt nur ins Protokoll, was er tun würde."
                     : _updater is { IsExportedBuild: true }
                         ? "Das Spiel wird gleich beendet. Die neue Version wird in den Programmordner kopiert (die alte ist " +
-                          "gesichert), danach startet das Spiel von selbst wieder. Spielstände, Einstellungen und eigene Mods bleiben erhalten."
+                          "gesichert), danach startet das Spiel von selbst wieder. " + UpdateRules.WorldsText(_prepared?.WorldFormat ?? _release?.WorldFormat)
                         : "Das Spiel wird gleich beendet. Ein Konsolenfenster kopiert die neue Version in den Spielordner " +
-                          "(die alte ist gesichert), importiert die Assets neu und startet das Spiel wieder.";
+                          "(die alte ist gesichert), importiert die Assets neu und startet das Spiel wieder. " + UpdateRules.WorldsText(_prepared?.WorldFormat ?? _release?.WorldFormat);
                 color = UiTheme.Positive;
                 break;
             case Phase.Error:
                 // Short messages fit the state line; long ones go below a short headline.
                 string message = _message ?? "Unbekannter Fehler";
-                if (message.Length <= 60) state = "Fehler: " + message;
+                if (_unreachable) state = message; // 0.49: no connection is not an error of the game
+                else if (message.Length <= 60) state = "Fehler: " + message;
                 else
                 {
                     state = "Fehler: Das Update ist fehlgeschlagen.";
                     detail = message + (string.IsNullOrEmpty(detail) ? "" : "\n" + detail);
                 }
-                color = UiTheme.Danger.Lightened(0.3f);
+                color = _unreachable ? UiTheme.Warning : UiTheme.Danger.Lightened(0.3f);
                 if (newer) warning = _blocker;
-                if (_helpNote != null) detail = (string.IsNullOrEmpty(detail) ? "" : detail + "\n\n") + _helpNote;
                 break;
             default:
                 state = "";
@@ -470,7 +541,7 @@ public partial class UpdateDialog : Control
         _bar.Visible = _phase is Phase.Downloading or Phase.Installing;
         if (_bar.Visible) ShowProgress();
 
-        bool notes = _release != null && !string.IsNullOrWhiteSpace(_release.Notes) && _phase is not (Phase.Checking or Phase.NoReleases or Phase.Error);
+        bool notes = _release != null && !string.IsNullOrWhiteSpace(_release.Notes) && _phase is not (Phase.Checking or Phase.NoReleases or Phase.Error or Phase.Confirm);
         _notesTitle.Visible = notes;
         _notes.Visible = notes;
         if (notes)
@@ -485,13 +556,15 @@ public partial class UpdateDialog : Control
         }
 
         bool busy = IsBusy;
-        _recheck.Visible = !busy;
+        bool asking = _phase == Phase.Confirm;
+        _recheck.Visible = !busy && !asking;
         _recheck.Disabled = _phase == Phase.Checking;
         _abort.Visible = _phase == Phase.Downloading;
-        _help.Visible = _phase == Phase.Error && _helpKind != CheckHelp.None;
-        _help.Text = _helpKind == CheckHelp.InstallGitHubCli ? "GitHub CLI holen" : "Bei GitHub anmelden";
+        _help.Visible = _phase == Phase.Error || _phase == Phase.Available && _blocker != null;
         _close.Disabled = busy;
-        _install.Visible = newer && _phase is Phase.Available or Phase.Error;
+        _close.Text = asking ? "Bei dieser Version bleiben" : "Schließen";
+        _install.Text = asking ? "Trotzdem aktualisieren" : "Jetzt aktualisieren";
+        _install.Visible = newer && _phase is (Phase.Available or Phase.Confirm or Phase.Error);
         _install.Disabled = _blocker != null || _release?.AssetName == null;
     }
 
@@ -549,7 +622,6 @@ public partial class UpdateDialog : Control
         parts.Add(r.Source switch
         {
             ReleaseSource.LocalZip => "lokales Testpaket",
-            ReleaseSource.GitHubCli => "über die GitHub CLI",
             _ => "über github.com",
         });
         return string.Join(" · ", parts);
@@ -627,8 +699,9 @@ public partial class UpdateDialog : Control
 
     /// <summary>Shows a state without running anything (screenshot harness).</summary>
     internal void Preview(Phase phase, ReleaseInfo release = null, string message = null, string info = null, string blocker = null,
-                          (long Done, long Total, string Step)? progress = null)
+                          (long Done, long Total, string Step)? progress = null, bool unreachable = false)
     {
+        _unreachable = unreachable;
         EnsureUpdater();
         CancelRunning();
         Visible = true;

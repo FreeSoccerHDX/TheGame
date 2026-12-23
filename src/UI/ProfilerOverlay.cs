@@ -192,10 +192,10 @@ public partial class ProfilerOverlay : VBoxContainer
     public void ClickMeta(string meta, bool tick = false) =>
         (tick ? _tickText : _frameText).EmitSignal(RichTextLabel.SignalName.MetaClicked, meta);
 
-    public bool FrameOn => GameSettings.Current.ProfilerFrame;
+    public bool FrameOn => GameSettings.Current.ProfilerFrame && DebugAccess49.Allowed;
     /// <summary>0.33: screen rectangle of the overlay (tests: it stays on the screen).</summary>
     public Rect2 OverlayRect => (FrameOn || TickOn) && Visible ? GetGlobalRect() : new Rect2();
-    public bool TickOn => GameSettings.Current.ProfilerTick;
+    public bool TickOn => GameSettings.Current.ProfilerTick && DebugAccess49.Allowed;
 
     /// <summary>Text of the frame table (tour log).</summary>
     public string FrameDump => _frameText.GetParsedText();
@@ -243,7 +243,7 @@ public partial class ProfilerOverlay : VBoxContainer
     public override void _Input(InputEvent e)
     {
         if (e is not InputEventKey k) return;
-        if (!_hud.IsVisibleInTree())
+        if (!_hud.IsVisibleInTree() || !DebugAccess49.Allowed)
         {
             _held = false;
             return;

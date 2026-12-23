@@ -24,6 +24,8 @@ public partial class MainMenu : Control
     public event Action OptionsRequested;
     /// <summary>CONTRACT: button "Nach Updates suchen" (added by the options agent).</summary>
     public event Action UpdateRequested;
+    /// <summary>0.49: "Über das Spiel" in the footer (CreditsDialog49).</summary>
+    public event Action CreditsRequested;
     /// <summary>0.18: button "Mods" (mod manager, UI/ModManagerWindow.cs).</summary>
     public event Action ModsRequested;
     /// <summary>Button "Held gestalten" (UI/SkinEditor.cs).</summary>
@@ -126,17 +128,37 @@ public partial class MainMenu : Control
         footer.OffsetLeft = 96;
         footer.OffsetBottom = -26;
         AddChild(footer);
-        var update = UiTheme.Button("Nach Updates suchen", 0, 36, 15);
-        update.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.12f, 0.21f, 0.27f, 0.6f), 6, new Color(1, 1, 1, 0.08f), 1, 14, 6));
-        update.AddThemeColorOverride("font_color", UiTheme.TextDim);
-        update.Pressed += RaiseUpdate;
-        footer.AddChild(update);
+        _update = UiTheme.Button("", 0, 36, 15);
+        _update.Pressed += RaiseUpdate;
+        footer.AddChild(_update);
+        ShowFoundUpdate(null);
+        var about = UiTheme.Button("Über das Spiel", 0, 36, 15);
+        about.AddThemeStyleboxOverride("normal", QuietBox());
+        about.AddThemeColorOverride("font_color", UiTheme.TextDim);
+        about.Pressed += () => CreditsRequested?.Invoke();
+        footer.AddChild(about);
         var version = UiTheme.Label(
             $"Version {ProjectSettings.GetSetting("application/config/version", "0.1.0")}",
             14, UiTheme.TextDim);
         version.VerticalAlignment = VerticalAlignment.Center;
         version.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         footer.AddChild(version);
+    }
+
+    readonly Button _update;
+
+    /// <summary>The button "Nach Updates suchen" / "Version … verfügbar" (tests).</summary>
+    internal Button UpdateButton => _update;
+
+    static StyleBoxFlat QuietBox() => UiTheme.Box(new Color(0.12f, 0.21f, 0.27f, 0.6f), 6, new Color(1, 1, 1, 0.08f), 1, 14, 6);
+
+    /// <summary>0.49: a newer version is known (coloured, opens the update page), or null: the quiet "Nach Updates suchen".</summary>
+    public void ShowFoundUpdate(string version)
+    {
+        bool found = !string.IsNullOrEmpty(version);
+        _update.Text = found ? $"Version {version} verfügbar" : "Nach Updates suchen";
+        _update.AddThemeStyleboxOverride("normal", found ? UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover, 1, 14, 6) : QuietBox());
+        _update.AddThemeColorOverride("font_color", found ? UiTheme.Text : UiTheme.TextDim);
     }
 
     /// <summary>Shows "Weiterspielen – name" when a save exists.</summary>
