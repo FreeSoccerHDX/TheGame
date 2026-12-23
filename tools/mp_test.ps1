@@ -1855,15 +1855,12 @@ if ($ready) {
     Test-Ramp 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world
     $carlV = Get-FirstLine 'carl' '^\[mp\] village= '
     $carlFin = if ("$carlV" -match 'village= (.*)$') { $Matches[1] } else { '!' }
-    # Anna's well worker keeps filling the water stock on the server after she left: Carl may see more water.
-    $waterA = if ("$finA" -match 'village\.water=(\d+)') { [int]$Matches[1] } else { 0 }
-    $waterC = if ("$carlFin" -match 'village\.water=(\d+)') { [int]$Matches[1] } else { 0 }
-    # 0.44: so do her gatherers and woodcutters (wood, sticks, resin, saplings, apples). Those may be higher for Carl (all but apples
-    # never lower; apples are also eaten), everything else must match exactly.
-    $noWater = { param($s) ((Strip-Gathered $s) -replace 'village\.water=\d+ ?', '' -replace 'item\.(apple|sticks|resin|sapling_broadleaf|sapling_conifer|spear)=\d+ ?', '').Trim() } # 0.45: spear = her weapon smith goes on too
-    $countOf = { param($s, $item) if ("$s" -match "item\.$item=(\d+)") { [int]$Matches[1] } else { 0 } }
-    $treeOk = @('wood', 'sticks', 'resin', 'sapling_broadleaf', 'sapling_conifer', 'spear') | Where-Object { (& $countOf $carlFin $_) -lt (& $countOf $finA $_) } | Measure-Object | ForEach-Object { $_.Count -eq 0 }
-    Add-Result 'village' 'Carl (joining later) sees the stockpile Anna left' ((& $noWater $carlFin) -eq (& $noWater $finA) -and $waterC -ge $waterA -and $treeOk -and $finA -match 'item\.') "Anna: $finA | Carl: $carlFin"
+    # 0.49: her workers go on after she left (they saw, mine, forge, eat), so Carl may get a later state than her last one.
+    # The server logs every state (MainVillage.cs LogVillageStates): both must be exactly one of them, Carl's not an older one.
+    $states = @(Read-Log 'server' | ForEach-Object { if ($_ -match '^\[village\] now (.*)$') { $Matches[1] } })
+    $stateA = [array]::LastIndexOf($states, [string]$finA)
+    $stateC = [array]::LastIndexOf($states, [string]$carlFin)
+    Add-Result 'village' 'Carl (joining later) sees the stockpile Anna left' ($stateA -ge 0 -and $stateC -ge $stateA -and $finA -match 'item\.') "Anna (state $stateA of $($states.Count)): $finA | Carl (state $stateC): $carlFin"
     # Research and ages (0.12, Main.MpTech / MpWatchTech): Anna researches Tragekoerbe and advances to Dorf;
     # Carl (joining later) gets age, techs and the unlocked school with the snapshot; the server saves tech.json.
     # 0.49: the steps portals and ships on the same server raise the age on to Handwerk (portal and harbour need it).
