@@ -54,7 +54,7 @@ public partial class MultiplayerDialog : Control
     readonly LineEdit _dAddress;
     readonly Button _dSave;
     readonly Label _dError;
-    readonly Label _dLast, _dWorld, _dPlayers, _dVersion;
+    readonly Label _dState, _dLast, _dWorld, _dPlayers, _dVersion;
     readonly Button _join;
     readonly Button _remove;
 
@@ -177,6 +177,7 @@ public partial class MultiplayerDialog : Control
         grid.CustomMinimumSize = new Vector2(300, 0);
         grid.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         flow.AddChild(grid);
+        _dState = MenuBrowser.Info(grid, "Jetzt"); // 0.49 (MultiplayerDialog.Status49.cs)
         _dLast = MenuBrowser.Info(grid, "Zuletzt verbunden");
         _dWorld = MenuBrowser.Info(grid, "Welt");
         _dPlayers = MenuBrowser.Info(grid, "Spieler");
@@ -319,6 +320,7 @@ public partial class MultiplayerDialog : Control
         HideError();
         Rebuild(s.LastServer >= 0 ? s.LastServer : 0);
         Visible = true;
+        StartAsking(); // 0.49
         FocusStart();
     }
 
@@ -483,17 +485,18 @@ public partial class MultiplayerDialog : Control
         {
             int index = i;
             var s = servers[i];
-            string note = s.LastJoinedUtc is DateTime t ? MenuBrowser.When(t) : "noch nie verbunden";
-            string detail = s.Address + (s.LastWorld != null ? $" · Welt „{s.LastWorld}“" : "") + (s.LastPlayers is int p ? $" · {p} Spieler" : "");
-            var row = MenuBrowser.Row(s.Name, note, detail, out var title, out _);
+            string detail = s.Address + (s.LastWorld != null ? $" · Welt „{s.LastWorld}“" : ""); // 0.49: the state on the right
+            var row = MenuBrowser.Row(s.Name, "", detail, out var title, out _);
             row.Name = "Server_" + i;
             title.Name = "TitleLabel";
             row.FocusEntered += () => Select(index);
             row.GuiInput += e => OnRowInput(row, index, e);
             _list.AddChild(row);
             _rows.Add(row);
+            ShowRowState(i); // 0.49
         }
         _empty.Visible = servers.Count == 0;
+        if (_lanBox != null) ShowLan(); // 0.49: stays below the list
         _count.Text = servers.Count == 0 ? "" : servers.Count == 1 ? "1 Server" : $"{servers.Count} Server";
         _selected = -1;
         Select(servers.Count == 0 ? -1 : Math.Clamp(select, 0, servers.Count - 1));
@@ -543,25 +546,7 @@ public partial class MultiplayerDialog : Control
         _dName.Text = s.Name;
         _dAddress.Text = s.Address;
         _dLast.Text = s.LastJoinedUtc is DateTime t ? MenuBrowser.When(t) : "noch nie";
-        _dWorld.Text = s.LastWorld ?? "–";
-        _dPlayers.Text = s.LastPlayers is int p ? $"{p} beim letzten Besuch" : "–";
-        string mine = SaveSystem.GameVersion();
-        if (s.LastVersion == null)
-        {
-            _dVersion.Text = "unbekannt";
-            _dVersion.RemoveThemeColorOverride("font_color");
-        }
-        else if (s.LastVersion == mine)
-        {
-            _dVersion.Text = $"{s.LastVersion} – passt";
-            _dVersion.AddThemeColorOverride("font_color", UiTheme.Positive);
-        }
-        else
-        {
-            _dVersion.Text = $"{s.LastVersion} – du hast {mine}";
-            _dVersion.AddThemeColorOverride("font_color", UiTheme.Warning);
-        }
-        _dVersion.TooltipText = "Version des Servers beim letzten Beitritt; Server und Spieler brauchen dieselbe Version.";
+        ShowState(); // 0.49 (MultiplayerDialog.Status49.cs)
         UpdateButtons();
     }
 
@@ -597,7 +582,8 @@ public partial class MultiplayerDialog : Control
         var entry = s.Servers[_selected];
         if (entry.Address != address)
         {
-            // Another server: what was seen at the old address no longer applies.
+            MoveServer(entry.Address, address); // 0.49: the key goes along
+            // What was seen at the old address no longer applies.
             entry.LastJoinedUtc = null;
             entry.LastWorld = null;
             entry.LastVersion = null;
@@ -608,7 +594,15 @@ public partial class MultiplayerDialog : Control
         int index = _selected;
         s.Save();
         Rebuild(index);
+        AskServers(); // 0.49
         _rows[index].GrabFocus();
+    }
+
+    /// <summary>0.49: another address for the same entry: the player keeps his key there (ClientSecrets.MoveAddress).</summary>
+    static void MoveServer(string from, string to)
+    {
+        if (JoinAddress.TryParse(from, NetConst.DefaultPort, out string h0, out int p0, out _) && JoinAddress.TryParse(to, NetConst.DefaultPort, out string h1, out int p1, out _))
+            GameSettings.Current.Secrets.MoveAddress(h0, p0, h1, p1);
     }
 
     void UpdateButtons()
@@ -724,6 +718,7 @@ public partial class MultiplayerDialog : Control
         if (index >= 0 && index < s.Servers.Count)
         {
             s.Servers[index].Name = name;
+            MoveServer(s.Servers[index].Address, address); // 0.49
             s.Servers[index].Address = address;
         }
         else
@@ -735,6 +730,7 @@ public partial class MultiplayerDialog : Control
         s.Save();
         CloseOverlays();
         Rebuild(index);
+        AskServers(); // 0.49
         _rows[index].GrabFocus();
     }
 
@@ -808,6 +804,7 @@ public partial class MultiplayerDialog : Control
 
     public override void _Process(double delta)
     {
+        TickStatus(delta); // 0.49
         if (!_busy || !Visible) return;
         // Gentle pulse of the status line while waiting.
         _time += delta;

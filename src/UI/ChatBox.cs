@@ -32,6 +32,7 @@ public partial class ChatBox : Control
     sealed record Line(string Name, string Text, ChatKind Kind, int FromNetId, double Time, List<ChatPart> Parts);
 
     readonly VBoxContainer _lines;
+    readonly ScrollContainer _scroll; // 0.49: the whole history while typing (ChatBox.Channels49.cs)
     readonly LineEdit _input;
     readonly PanelContainer _back;
     readonly PanelContainer _popup;
@@ -105,7 +106,9 @@ public partial class ChatBox : Control
         box.AddChild(_back);
         _lines = UiTheme.VBox((int)Separation);
         _lines.MouseFilter = MouseFilterEnum.Ignore;
-        _back.AddChild(_lines);
+        _scroll = MakeScroll();
+        _back.AddChild(_scroll);
+        _scroll.AddChild(_lines);
 
         // 0.31 completion popup (above the input line).
         _popup = new PanelContainer { Visible = false, MouseFilter = MouseFilterEnum.Stop, CustomMinimumSize = new Vector2(Width, 0) };
@@ -116,9 +119,9 @@ public partial class ChatBox : Control
 
         _input = new LineEdit
         {
-            PlaceholderText = "Nachricht an alle – oder / für Befehle (Tab ergänzt)",
+            PlaceholderText = PlaceholderAll,
             MaxLength = AdminCommands.MaxChatLength,
-            CustomMinimumSize = new Vector2(Width, 34),
+            CustomMinimumSize = new Vector2(Width - ChannelWidth - 6, 34),
             Visible = false,
             ContextMenuEnabled = false,
         };
@@ -126,7 +129,7 @@ public partial class ChatBox : Control
         _input.AddThemeStyleboxOverride("focus", UiTheme.Box(new Color(0.03f, 0.07f, 0.09f, 0.92f), 6, UiTheme.AccentHover, 1, 10, 4));
         _input.TextSubmitted += Submit;
         _input.TextChanged += OnTextChanged;
-        box.AddChild(_input);
+        box.AddChild(MakeInputRow());
 
         // Hover text of rich parts (multi-line, follows the mouse).
         _tooltip = new PanelContainer { Visible = false, TopLevel = true, MouseFilter = MouseFilterEnum.Ignore, ZIndex = 50 };
@@ -170,6 +173,7 @@ public partial class ChatBox : Control
         _perms = new();
         _groups = new();
         _values = new();
+        ResetChannels();
         Close();
         _dirty = true;
         AdminsChanged?.Invoke();
@@ -191,6 +195,9 @@ public partial class ChatBox : Control
                 _admins.Clear();
                 foreach (int id in a.Admins ?? new List<int>()) _admins.Add(id);
                 AdminsChanged?.Invoke();
+                break;
+            case JoinRequestsEvent j: // 0.49
+                SetJoinRequests(j);
                 break;
             case CommandListEvent l: // 0.31
                 _commands = l.Commands ?? new();
@@ -219,6 +226,8 @@ public partial class ChatBox : Control
         bool was = _input.Visible;
         _input.Text = text;
         _input.Visible = true;
+        ShowChannel();
+        _follow = true;
         _input.GrabFocus();
         _input.CaretColumn = text.Length;
         _sentIndex = -1;
@@ -234,6 +243,7 @@ public partial class ChatBox : Control
         if (!_input.Visible) return;
         _input.ReleaseFocus();
         _input.Visible = false;
+        ShowChannel();
         _input.Text = "";
         _popup.Visible = false;
         _tooltip.Visible = false;
@@ -284,12 +294,19 @@ public partial class ChatBox : Control
             float h = c.GetCombinedMinimumSize().Y + Separation;
             _wanted += h;
             any = true;
-            full |= used + h > room && (used > 0 || !_input.Visible); // while typing the newest line always shows
+            if (_input.Visible) // 0.49: all of them, in the scroll area
+            {
+                c.Visible = true;
+                used += h;
+                continue;
+            }
+            full |= used + h > room;
             if (c.Visible == full) c.Visible = !full;
             if (!full) used += h;
         }
         if (!any) _wanted = 0; // lines without room keep asking for it
         if (_back.Visible != used > 0) _back.Visible = used > 0;
+        FitScroll(used, room);
     }
 
     /// <summary>Width of a line in one row (at most the chat's).</summary>
@@ -297,7 +314,7 @@ public partial class ChatBox : Control
     {
         var font = label.GetThemeFont("bold_font"); // never narrower than what is drawn
         float w = 0f;
-        foreach (var row in ((l.Kind is ChatKind.Player ? l.Name + ": " : l.Kind is ChatKind.Server or ChatKind.Motd ? $"[{(string.IsNullOrEmpty(l.Name) ? "Server" : l.Name)}] " : "") + l.Text).Split('\n'))
+        foreach (var row in ((l.Kind is ChatKind.Player ? l.Name + ": " : l.Kind is ChatKind.Clan or ChatKind.Whisper ? $"[{ChannelTag(l.Kind)}] {l.Name}: " : l.Kind is ChatKind.Server or ChatKind.Motd ? $"[{(string.IsNullOrEmpty(l.Name) ? "Server" : l.Name)}] " : "") + l.Text).Split('\n'))
             w = Mathf.Max(w, font.GetStringSize(row, HorizontalAlignment.Left, -1, 16).X);
         return Mathf.Min(_wrap - 24, Mathf.Ceil(w) + 8f);
     }
@@ -313,7 +330,7 @@ public partial class ChatBox : Control
         _sent.Add(text);
         if (_sent.Count > 30) _sent.RemoveAt(0);
         if (LocalCommand?.Invoke(text) == true) return; // 0.33: handled in this game (e.g. "/wegpunkt" opens the list)
-        _actions.Send(new ChatCommand(text));
+        _actions.Send(new ChatCommand(text, ClanChannel && !text.StartsWith('/'))); // 0.49
     }
 
     void Submit(string text)
@@ -356,6 +373,12 @@ public partial class ChatBox : Control
             _cycleBase = _input.Text;
             _suggestions = ChatCompletion.Complete(_cycleBase, _commands, Values);
             _selected = -1;
+        }
+        if (_suggestions.Count == 0 && !_input.Text.StartsWith('/')) // 0.49: Tab in a plain line changes who reads it
+        {
+            ResetCycle();
+            ToggleChannel();
+            return;
         }
         if (_suggestions.Count == 0)
         {
@@ -579,7 +602,7 @@ public partial class ChatBox : Control
         _now += delta;
         // Lines fade after a while unless the input is open.
         bool open = _input.Visible;
-        var shown = _history.Where(l => open || _now - l.Time < ShowSeconds).TakeLast(open ? ShownLines + 3 : ShownLines).ToList();
+        var shown = Shown();
         if (_dirty || _lines.GetChildCount() != shown.Count || (shown.Count > 0 && !open && _now - shown[0].Time > ShowSeconds - 0.05))
         {
             _dirty = false;
@@ -670,8 +693,7 @@ public partial class ChatBox : Control
 
     RichTextLabel LabelOf(Line l)
     {
-        bool open = _input.Visible;
-        var shown = _history.Where(x => open || _now - x.Time < ShowSeconds).TakeLast(open ? ShownLines + 3 : ShownLines).ToList();
+        var shown = Shown();
         int i = shown.IndexOf(l);
         return i >= 0 && i < _lines.GetChildCount() ? _lines.GetChild(i) as RichTextLabel : null;
     }
@@ -810,11 +832,14 @@ public partial class ChatBox : Control
             ChatKind.Player => UiTheme.Text.ToHtml(false),
             ChatKind.Error => UiTheme.Danger.Lightened(0.3f).ToHtml(false),
             ChatKind.System => UiTheme.Positive.ToHtml(false),
+            ChatKind.Clan => ClanColor.ToHtml(false), // 0.49
+            ChatKind.Whisper => WhisperColor.ToHtml(false),
             _ => UiTheme.Warning.ToHtml(false),
         };
         string prefix = l.Kind switch
         {
             ChatKind.Player => $"[b][color=#{UiTheme.AccentHover.ToHtml(false)}]{Escape(l.Name)}:[/color][/b] ",
+            ChatKind.Clan or ChatKind.Whisper => $"[color=#{kindColour}][lb]{ChannelTag(l.Kind)}] [b]{Escape(l.Name)}:[/b][/color] ", // 0.49
             ChatKind.Server or ChatKind.Motd => $"[color=#{kindColour}][b][lb]{(l.FromNetId == 0 ? (string.IsNullOrEmpty(l.Name) ? "Server" : Escape(l.Name)) : "Server")}][/b][/color] ",
             _ => "",
         };

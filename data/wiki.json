@@ -362,7 +362,7 @@
       "title": "Mehrspieler",
       "category": "mehrspieler",
       "aliases": ["Mitspieler"],
-      "text": "Im Pausemenü öffnest du deine Welt mit „Für Mitspieler öffnen“, oder du trittst über das Hauptmenü einem Server bei. Die Welt gehört dem Host. Tab zeigt die Spielerliste mit Ping, Enter den Chat.",
+      "text": "Im Pausemenü öffnest du deine Welt mit „Für Mitspieler öffnen“. Das Fenster zeigt die Adressen zum Weitergeben, dazu Passwort, Plätze und wer beitreten darf. Einer fremden Welt trittst du über „Mehrspieler“ im Hauptmenü bei; offene Welten im selben Netz erscheinen dort von selbst.\n\nDas Dorf gehört dem Host. Gäste helfen mit, abreißen, forschen und Vorräte ausgeben dürfen nur Mitglieder. Tab zeigt die Spielerliste, Enter den Chat.",
       "see": ["wiki.clans", "wiki.chat"],
     },
     {
@@ -378,7 +378,7 @@
       "title": "Chat und Befehle",
       "category": "mehrspieler",
       "aliases": ["Chat"],
-      "text": "Enter öffnet den Chat. Befehle beginnen mit „/“, zum Beispiel /hilfe, /wegpunkt. Tab vervollständigt. Admins haben weitere Befehle (/kick, /save, /backup).",
+      "text": "Enter öffnet den Chat. Der Knopf „Alle“ oder Tab in der leeren Zeile wechselt zum Clan-Chat, „/w Name Text“ flüstert einem Spieler. Befehle beginnen mit „/“, zum Beispiel /hilfe, /wegpunkt; dort vervollständigt Tab. Admins haben weitere Befehle (/kick, /save, /backup).",
     },
     // ---------------------------------------------------------------- generated entries: extra words and links
     { "id": "building.forester", "aliases": ["Förstern", "Försters"], "see": ["wiki.forestry"] },

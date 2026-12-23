@@ -230,7 +230,8 @@ public partial class BuildMenu
             _lookup = _lookupField != null ? new ResourceFieldLookup(_lookupField) : null;
         }
         var gen = _world.Generator;
-        string problem = GameAuthority.LevelProblem(e, (x, z) => gen.Height(x, z), _lookup, _session.Changes, _session.Buildings, gen.Edits, info);
+        string problem = GameAuthority.LevelProblem(e, (x, z) => gen.Height(x, z), _lookup, _session.Changes, _session.Buildings, gen.Edits, info)
+            ?? HomeClanRules.LandProblem(_session.Teams, _session.Buildings, VillageRules.LocalTeam, (e.X0 + e.X1) * 0.5, (e.Z0 + e.Z1) * 0.5); // 0.49
         if (problem != null) return problem;
         if (!BuildRules.CanAfford(def, _session.Inventory, Stock)) return $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory, Stock)}";
         return null;
