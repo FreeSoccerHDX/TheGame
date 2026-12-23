@@ -965,8 +965,8 @@ public partial class ResearchWindow : Control
             {
                 string problem = TechRules.AgeProblem(a, State, _store?.All, Team);
                 if (problem == null && TechRules.BuildingOf(a.Id) is { } where && !HasBuilding(where)) problem = $"Benötigt: {TechRules.NameOf(where)}";
-                return problem ?? TechRules.MissingCost(a.Cost, StockOf, HeroOf);
-            }, () => Send(new ResearchCommand(a.Id, _buildingId)));
+                return problem;
+            }, () => TechRules.MissingCost(a.Cost, StockOf, HeroOf), () => Send(new ResearchCommand(a.Id, _buildingId)));
         }
         return box;
     }
@@ -1031,9 +1031,34 @@ public partial class ResearchWindow : Control
         htext.AddChild(name);
         htext.AddChild(CraftingStyle.Text(TechRules.AreaName(tech.Area), 12, UiTheme.TextDim));
         // 0.36: bonuses and costs as small tables (name | value, green good, red missing)
-        var effects = UiTables.EffectRows(TableRules.TechRows(tech));
+        // 0.49: a line without a number takes the whole width; next to the empty column of the numbers it broke after two words.
+        var effects = CraftingStyle.Quiet(UiTheme.VBox(2));
         effects.Name = "Effects";
-        foreach (var l in effects.GetChildren()) if (l is Label el && el.HorizontalAlignment != HorizontalAlignment.Right) { el.AutowrapMode = TextServer.AutowrapMode.WordSmart; el.CustomMinimumSize = new Vector2(CardWidth - 80, 0); }
+        var numbers = new List<TableRow>();
+        void AddNumbers()
+        {
+            if (numbers.Count == 0) return;
+            var table = UiTables.EffectRows(numbers);
+            foreach (var l in table.GetChildren())
+                if (l is Label el && el.HorizontalAlignment != HorizontalAlignment.Right)
+                {
+                    el.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                    el.CustomMinimumSize = new Vector2(CardWidth - 100, 0);
+                }
+            effects.AddChild(table);
+            numbers = new List<TableRow>();
+        }
+        foreach (var row in TableRules.TechRows(tech))
+        {
+            if (!string.IsNullOrEmpty(row.Value))
+            {
+                numbers.Add(row);
+                continue;
+            }
+            AddNumbers();
+            effects.AddChild(Wrapped(row.Label ?? "", 12, UiTheme.TextDim, CardWidth - 20));
+        }
+        AddNumbers();
         col.AddChild(effects);
         if (status != TechStatus.Done)
         {
@@ -1059,8 +1084,8 @@ public partial class ResearchWindow : Control
                 AddAction(col, tech.Id, "Erforschen", CardWidth - 20, () => status == TechStatus.Locked ? UiTheme.TextDim : UiTheme.Warning, () =>
                 {
                     string where = TechRules.BuildingOf(tech.Id);
-                    return reason ?? (HasBuilding(where) ? TechRules.MissingCost(tech.Cost, StockOf, HeroOf) : $"Benötigt: {TechRules.NameOf(where)}");
-                }, () => Send(new ResearchCommand(tech.Id, _buildingId)));
+                    return reason ?? (HasBuilding(where) ? null : $"Benötigt: {TechRules.NameOf(where)}");
+                }, () => TechRules.MissingCost(tech.Cost, StockOf, HeroOf), () => Send(new ResearchCommand(tech.Id, _buildingId)));
                 break;
         }
         if (status == TechStatus.Locked) box.Modulate = new Color(1, 1, 1, 0.85f);
@@ -1124,25 +1149,28 @@ public partial class ResearchWindow : Control
     void LiveCosts(GridContainer table, IReadOnlyList<BuildCost> cost) =>
         _liveDetail.Add(() => { if (IsInstanceValid(table)) UiTables.Fill(table, TableRules.CostRows(cost, item => StockOf(item) + HeroOf(item))); });
 
-    /// <summary>0.49: the button of something that can be started and, above it, why not yet; both follow the stock in place.</summary>
-    void AddAction(Container parent, string id, string text, float width, Func<Color> color, Func<string> problem, Action pressed)
+    /// <summary>
+    /// 0.49: the button of something that can be started and, above it, why not yet; both follow the stock in place. Missing
+    /// goods are red in the cost table already, so <paramref name="missing"/> only goes into the button's tooltip.
+    /// </summary>
+    void AddAction(Container parent, string id, string text, float width, Func<Color> color, Func<string> problem, Func<string> missing, Action pressed)
     {
         string first = problem();
         var why = Wrapped(first ?? "", 12, color(), width);
         why.Name = "Problem";
         why.Visible = first != null;
         parent.AddChild(why);
-        AddButton(parent, id, text, false, first, pressed);
+        AddButton(parent, id, text, false, first ?? missing(), pressed);
         var b = _buttons[id];
         _liveDetail.Add(() =>
         {
             if (!IsInstanceValid(b) || !IsInstanceValid(why)) return;
-            string now = problem();
+            string now = problem(), all = now ?? missing();
             SetText(why, now ?? "");
             why.Visible = now != null;
-            bool off = now != null || _session?.Actions == null;
+            bool off = all != null || _session?.Actions == null;
             if (b.Disabled != off) b.Disabled = off;
-            SetTip(b, now ?? "");
+            SetTip(b, all ?? "");
         });
     }
 
