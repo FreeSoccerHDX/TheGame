@@ -335,7 +335,7 @@
   },
   "data/entities.json": {
     "Ein hölzerner Wegweiser am Startpunkt der Welt.": "",
-    "Startpunkt": ""
+    "Startpunkt": "Starting Point"
   },
   "data/equipment.json": {
     "Kopf": "",
@@ -373,6 +373,8 @@
     "Stein": "",
     "Holz": "",
     "Bogen": "",
+    "Nadelbaum-Setzling": "",
+    "Laubbaum-Setzling": "",
     "Steinaxt": "",
     "Eine einfache Axt aus Stein und Holz, mit der sich Bäume fällen lassen.": "",
     "Steinspitzhacke": "",
@@ -403,9 +405,7 @@
     "Abgebauter Stein, der später als Baumaterial für Fundamente und Mauern dient.": "",
     "Feuerstein": "",
     "Harter, scharfkantiger Stein, aus dem sich später Klingen und Werkzeuge fertigen lassen.": "",
-    "Laubbaum-Setzling": "",
     "Ein junger Laubbaum zum Anpflanzen. Gefällte Bäume wachsen nur langsam und lückenhaft von selbst nach – mit Setzlingen und einem Förster geht es schneller.": "",
-    "Nadelbaum-Setzling": "",
     "Ein junger Nadelbaum zum Anpflanzen. Gefällte Bäume wachsen nur langsam und lückenhaft von selbst nach – mit Setzlingen und einem Förster geht es schneller.": "",
     "Apfel": "",
     "Ein saftiger Wildapfel von einem Laubbaum, der ein wenig satt macht und den Durst lindert.": "",

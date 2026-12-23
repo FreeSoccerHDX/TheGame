@@ -77,11 +77,12 @@ public sealed class LangScan
     {
         // The player build decides: test code (#if !GW_PLAYER) has no player texts.
         var tree = CSharpSyntaxTree.ParseText(code, new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: new[] { "GW_PLAYER" }));
+        var inside = new HashSet<SyntaxNode>(); // texts that are already part of a longer one (a text comes before those inside it)
         foreach (var node in tree.GetRoot().DescendantNodes())
         {
-            if (node is not ExpressionSyntax e || !IsText(e) || IsText(e.Parent) || Skipped(e)) continue;
+            if (node is not ExpressionSyntax e || !IsText(e) || inside.Contains(e) || IsText(e.Parent) || Skipped(e)) continue;
             int line = tree.GetLineSpan(e.Span).StartLinePosition.Line + 1;
-            foreach (var parts in Variants(e))
+            foreach (var parts in Variants(e, inside))
             {
                 var values = new List<string>();
                 string key = "";
@@ -102,14 +103,24 @@ public sealed class LangScan
     };
 
     /// <summary>The text as pieces (Text, null) and inserted values ("", Value), once for each inline choice.</summary>
-    static List<List<(string Text, string Value)>> Variants(ExpressionSyntax e)
+    static List<List<(string Text, string Value)>> Variants(ExpressionSyntax e, HashSet<SyntaxNode> inside)
     {
         var all = new List<List<(string, string)>> { new() };
         void Add(ExpressionSyntax part)
         {
-            var options = Options(part);
+            var options = Options(part, inside);
             if (options == null || all.Count * options.Count > MaxVariants) foreach (var v in all) v.Add(("", part.ToString()));
-            else all = all.SelectMany(v => options.Select(o => v.Concat(o).ToList())).ToList();
+            else
+            {
+                all = all.SelectMany(v => options.Select(o => v.Concat(o).ToList())).ToList();
+                Mark(part);
+            }
+        }
+        void Mark(ExpressionSyntax part)
+        {
+            while (part is ParenthesizedExpressionSyntax p) part = p.Expression;
+            if (part is ConditionalExpressionSyntax c) { Mark(c.WhenTrue); Mark(c.WhenFalse); }
+            else inside.Add(part);
         }
         switch (e)
         {
@@ -129,11 +140,11 @@ public sealed class LangScan
             ? t.TextToken.ValueText : t.TextToken.ValueText.Replace("{{", "{").Replace("}}", "}");
 
     /// <summary>What an inserted value can be if the code says so: a text, or one of the texts of a choice; null = any value.</summary>
-    static List<List<(string, string)>> Options(ExpressionSyntax e)
+    static List<List<(string, string)>> Options(ExpressionSyntax e, HashSet<SyntaxNode> inside)
     {
         while (e is ParenthesizedExpressionSyntax p) e = p.Expression;
-        if (IsText(e)) return Variants(e);
-        if (e is ConditionalExpressionSyntax c && Options(c.WhenTrue) is { } a && Options(c.WhenFalse) is { } b) return a.Concat(b).ToList();
+        if (IsText(e)) return Variants(e, inside);
+        if (e is ConditionalExpressionSyntax c && Options(c.WhenTrue, inside) is { } a && Options(c.WhenFalse, inside) is { } b) return a.Concat(b).ToList();
         return null;
     }
 
@@ -180,7 +191,7 @@ public sealed class LangScan
         {
             string w = words.Trim();
             bool german = w.Any(c => "äöüÄÖÜß".Contains(c));
-            bool name = !german && (!char.IsUpper(w[0]) || w.Skip(1).Any(char.IsUpper) && w.Any(char.IsLower) || w.Any(c => char.IsDigit(c) || c is '_' or '='));
+            bool name = !german && (!char.IsUpper(w[0]) || w.Split('-').Any(p => p.Skip(1).Any(char.IsUpper) && p.Any(char.IsLower)) || w.Any(c => char.IsDigit(c) || c is '_' or '='));
             if (name) { Unsure.TryAdd(key, $"{file}:{line}"); return; }
         }
         Texts.Add(new(key, file, line, values.ToArray()));

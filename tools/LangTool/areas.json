@@ -77,12 +77,14 @@
   ],
   "skipFields": ["First", "Name", "ThemeTypeVariation", "Code", "FileName"],
   "words": [
+    "Pos1", "VSync",
     "abgerissen", "aktiv", "angehalten", "auswählen", "bedienen", "benutzen", "bereit", "bewacht", "bleiben", "bleibt", "deaktiviert", "einige", "erreicht", "feindlich", "feindselig", "fertig", "freundlich", "freundschaftlich",
     "gelernt", "gemischt", "gering", "gesperrt", "hoch", "hungrig", "jetzt", "kalt", "keine", "klar", "kostenlos", "langsam", "leer", "letzte", "mager", "mitgeliefert", "mittel", "misstrauisch", "neutral", "nicht", "nichts",
     "niemand", "normal", "nordwestlich", "oder", "patrouilliert", "reich", "rennt", "repariert", "schnell", "schwimmt", "sichern", "steht", "trocken", "unbegrenzt", "unbekannt", "und", "unterworfen", "verlassen",
     "verschoben", "wartet", "westlich"
   ],
   "ignore": [ // node names, terms of programs
+    "Skill-Details", "Mehrspieler-Test", "Vogelschau-Test", "Gnomeworks-Updater",
     "Application", "Arg{0}", "Arm{0}", "Ash", "Batched", "Batched{0}", "Beard", "Bearer", "Build", "Builders", "Bulb", "Button", "Carriers", "Carts", "Coat", "Crowd", "Crowd{0}", "ERROR", "Entrance", "Extras", "FFFFFF", "Fallback", "Far",
     "Far{0}", "Flame", "Flow{0}", "Forearm{0}", "Foundation", "Game", "Get", "Give", "Glow", "Gnomeworks*.old", "Gnomeworks.csproj", "Gnomeworks/{0}", "HH:MM", "Hair", "Hat", "Head", "Hold", "Idle", "Intelligence", "Label", "Lamps",
     "Leg{0}", "Light", "Loads", "Master", "Model", "Moon", "Moustache", "Neighbour", "Nose", "Patrol", "People", "Programs", "Props", "RIFF", "Ring{0}", "Rotors", "SFX", "Scorch", "Shin{0}", "Slot", "Slot{0}", "Task", "Equip{0}",

@@ -68,7 +68,10 @@ public static partial class LangService
         }
         TranslationServer.SetLocale(code);
         GD.Print($"[lang] {code}: {L.Book?.Count ?? 0} texts");
-        (Engine.GetMainLoop() as SceneTree)?.Root?.PropagateCall(CanvasItem.MethodName.QueueRedraw); // texts drawn by hand
+        if (Engine.GetMainLoop() is not SceneTree { Root: { } root } tree) return;
+        foreach (var node in tree.GetNodesInGroup(UnitGroup))
+            if (node is SpinBox box) box.Suffix = L.T(UnitOf(box));
+        root.PropagateCall(CanvasItem.MethodName.QueueRedraw); // texts drawn by hand
     }
 
     static LangBook Load(string code)
@@ -120,4 +123,18 @@ public static partial class LangService
         node.AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled;
         return node;
     }
+
+    const string UnitGroup = "lang_unit", UnitMeta = "lang_unit";
+
+    /// <summary>The word behind the number of a SpinBox ("2000 Bewohner"): Godot does not translate it, so it is set again on a switch.</summary>
+    public static SpinBox Unit(this SpinBox box, string german)
+    {
+        box.SetMeta(UnitMeta, german);
+        box.AddToGroup(UnitGroup);
+        box.Suffix = L.T(german);
+        return box;
+    }
+
+    /// <summary>The German text of <see cref="Unit"/>, else the suffix as set.</summary>
+    public static string UnitOf(SpinBox box) => box.HasMeta(UnitMeta) ? box.GetMeta(UnitMeta).AsString() : box.Suffix;
 }

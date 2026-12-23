@@ -774,6 +774,7 @@
     "{0} aussteigen lassen: geht hier an Land": ""
   },
   "src/UI/StockHistoryPopup.cs": {
+    "Lager-Verlauf": "",
     "Ware": "",
     "Welche Ware des Dorflagers gezeigt wird": "",
     "{0} min": "",
@@ -958,6 +959,7 @@
     "Wie stark Überfälle auf dein Dorf ausfallen können, und was sie vor allem anlockt": ""
   },
   "src/UI/VillageWindowWork.cs": {
+    "Arbeiter-Intelligenz": "",
     "Regeln": "",
     "Wenn-dann-Regeln für die Arbeiter: Vorrang, Mindest- und Höchstzahl, Trupps, Pausen, Alarm.\n{0}": "",
     "Träger holen volle Ausgänge ab und bringen Material. Nur sie tragen Ware für das Dorf.\nAutomatisch: so viele, wie der Vorrang von „Transport“ erlaubt.\nEinzelne Arbeiter machst du in ihrer Leiste zum Träger.\nHandkarren holen sie sich selbst aus dem Dorflager; der Werkzeugmacher baut sie (Forschung „Handkarren“).": "",

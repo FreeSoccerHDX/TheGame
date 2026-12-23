@@ -289,7 +289,7 @@
     "Enter öffnet den Chat. Der Knopf „Alle“ oder Tab in der leeren Zeile wechselt zum Clan-Chat, „/w Name Text“ flüstert einem Spieler. Befehle beginnen mit „/“, zum Beispiel /hilfe, /wegpunkt; dort vervollständigt Tab. Admins haben weitere Befehle (/kick, /save, /backup).": ""
   },
   "src/Game/Onboarding44.cs": {
-    "Automatisch": "",
+    "Automatisch": "Automatic",
     "task '{0}': no earlier task '{1}'": "",
     "\\{(cost|train):([a-z0-9_.]+)\\}": "",
     "schließen": "",
