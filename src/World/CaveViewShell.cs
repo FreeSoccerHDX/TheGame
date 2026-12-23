@@ -93,6 +93,8 @@ public partial class CaveView
             AddChild(_lantern);
         }
         _lantern.Visible = p != null;
+        var (lr, lg, lb) = _caves.Get(_insideSite)?.Theme?.LanternRgb ?? (1f, 0.86f, 0.7f); // 0.49
+        _lantern.LightColor = new Color(lr, lg, lb);
         if (p != null) _lantern.Position = p.Position + new Vector3(0f, 2.1f, 0f);
     }
 
@@ -123,6 +125,7 @@ public partial class CaveView
         _shell.SetMeta("wz", s.OriginZ);
         _shell.SetMeta("wy", s.Floor);
         _inside.AddChild(_shell);
+        var (tr, tg, tb) = s.Theme?.TintRgb ?? (1f, 1f, 1f); // 0.49: ice, crypt … (CaveThemes49.cs)
         foreach (var part in data.Mesh.Parts)
         {
             if (part.Indices.Count == 0) continue;
@@ -134,7 +137,7 @@ public partial class CaveView
             {
                 pos[i] = new Vector3(part.Positions[i * 3], part.Positions[i * 3 + 1], part.Positions[i * 3 + 2]);
                 nrm[i] = new Vector3(part.Normals[i * 3], part.Normals[i * 3 + 1], part.Normals[i * 3 + 2]);
-                col[i] = new Color(part.Colors[i * 3], part.Colors[i * 3 + 1], part.Colors[i * 3 + 2]);
+                col[i] = new Color(Math.Min(1f, part.Colors[i * 3] * tr), Math.Min(1f, part.Colors[i * 3 + 1] * tg), Math.Min(1f, part.Colors[i * 3 + 2] * tb));
             }
             // Godot's front faces wind clockwise: the mesher's are counter-clockwise.
             var idx = new int[part.Indices.Count];
@@ -184,11 +187,12 @@ public partial class CaveView
     int BuildDecor(Node3D root, CaveSite s, CaveDecor decor)
     {
         var batches = new Dictionary<string, Batch>();
+        var (tr, tg, tb) = s.Theme?.TintRgb ?? (1f, 1f, 1f);
         void Add(string key, Func<Mesh> mesh, Func<Material> mat, Transform3D t, Color c)
         {
             if (!batches.TryGetValue(key, out var b)) batches[key] = b = new Batch { Mesh = mesh(), Mat = mat() };
             b.T.Add(t);
-            b.C.Add(c);
+            b.C.Add(key is "stone" or "stalagmite" or "stalactite" ? new Color(Math.Min(1f, c.R * tr), Math.Min(1f, c.G * tg), Math.Min(1f, c.B * tb)) : c); // 0.49
         }
         static Basis Rot(float yaw, float tiltX = 0f, float tiltZ = 0f) =>
             new Basis(Vector3.Up, yaw) * new Basis(Vector3.Right, tiltX) * new Basis(Vector3.Back, tiltZ);

@@ -75,6 +75,10 @@ public partial class CharacterModel
     /// <summary>A chosen colour, or null for the part's usual one.</summary>
     Color? Chosen(SkinSlot slot) => _skin[slot] is > 0 and var i ? Color.FromHtml(HeroSkin.Palette[i - 1]) : null;
 
+    /// <summary>0.49: colours of the hand and the sleeve (the first-person hand shows them).</summary>
+    public (Color Skin, Color Sleeve) HandColors => _modelMaterials.Count == 0 ? (new Color(0.87f, 0.66f, 0.52f), new Color(0.35f, 0.42f, 0.25f))
+        : (_modelMaterials["skin"].AlbedoColor, _modelMaterials["coat"].AlbedoColor);
+
     void ApplySkinColors()
     {
         Color Usual(string name) => _modelColors[name];

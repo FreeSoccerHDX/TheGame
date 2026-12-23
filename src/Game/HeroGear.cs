@@ -19,6 +19,7 @@ public static class GearRules
     public const int Weapon = 0, Axe = 1, Pickaxe = 2, Tool = 3, SlotCount = 4;
     /// <summary>0.45: made by the Waffenschmiede for the troops only.</summary>
     public const string Crossbow = "item.crossbow", PlateArmour = "item.plate_armour";
+    public const string SteelSword = "item.steel_sword", CrystalBlade = "item.crystal_blade"; // 0.49
     public const string Sword = "item.sword", Bow = "item.bow", Arrows = "item.arrows", Spear = "item.spear";
     /// <summary>Shared with agent E (smelting): iron bars, needed for swords.</summary>
     public const string IronBar = "item.iron_bar";

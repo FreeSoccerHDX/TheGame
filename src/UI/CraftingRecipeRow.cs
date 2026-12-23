@@ -87,6 +87,14 @@ public partial class CraftingRecipeRow : Button
         _content.Modulate = !stationNear ? new Color(1, 1, 1, 0.45f) : units > 0 ? Colors.White : new Color(1, 1, 1, 0.6f);
     }
 
+    /// <summary>0.49: the clan has not researched it.</summary>
+    public void SetLocked()
+    {
+        _max.Text = "Forschung";
+        _max.AddThemeColorOverride("font_color", UiTheme.TextDim);
+        _content.Modulate = new Color(1, 1, 1, 0.45f);
+    }
+
     void ApplyStyle()
     {
         var normal = _selected ? CraftingStyle.RowSelected : CraftingStyle.Row;

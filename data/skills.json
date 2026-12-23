@@ -12,7 +12,7 @@
 //            nodes: id (stable, saved), name, description, row (0 = top), cost (skill points), requires (node
 //            ids of the same or another tree), minLevel, modifiers (like runes: attribute, op, value) and
 //            optional ability (id of an ability the node unlocks)
-// abilities  active hero abilities: id, name, description, key (1 or 2: the hotkey "ability_1"/"ability_2"),
+// abilities  active hero abilities: id, name, description, key (1 or 2: the input action "ability_1"/"ability_2"; F3 and F4 by default),
 //            icon (assets/icons), cooldown and duration (s), radius (m), value:
 //              warcry  workers of the team within radius of the hero work value % faster for duration s; 0.40: the hero
 //                      himself deals heroDamage % more damage meanwhile (also useful in caves, where no workers are)
@@ -26,7 +26,12 @@
 {
   "levels": { "maxLevel": 20, "firstLevelXp": 100, "growth": 1.25, "pointsPerLevel": 1 },
   "xp": {
-    "kill": { "wolf": 12, "bandit": 18 },
+    "kill": {
+      "wolf": 12, "bandit": 18, "bandit_scout": 10, "bandit_archer": 20, "bandit_warrior": 26, "bandit_crossbow": 24, "bandit_ironclad": 36, "bandit_drone": 24, "bandit_ram": 40,
+      // 0.49: caves; times the cave's level for a guardian (every hero in the cave gets it), a quarter more per level for the others
+      "bat": 6, "spider": 14, "skeleton": 20,
+      "cave_troll": 150, "cave_troll_ice": 160, "cave_troll_crystal": 160, "spider_queen": 150, "crypt_king": 160,
+    },
     "killDefault": 10,
     "buildStrike": 1,
     "buildFinished": 15,

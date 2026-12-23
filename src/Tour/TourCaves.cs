@@ -266,7 +266,7 @@ public partial class Main
             return;
         }
         int id = site.Id;
-        string bossKind = CaveDatabase.Data.Boss?.Kind;
+        string bossKind = CaveThemes.BossKind(null, site.Theme);
         IEnumerable<Unit> Monsters() => _session.Units.All.Where(u => CombatRules.IsHostile(u) && site.Contains(u.X, u.Z));
         _session.Actions.Send(new DebugCaveCommand(id, "reset"));
         await Wait(0.3);

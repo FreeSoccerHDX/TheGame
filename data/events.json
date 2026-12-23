@@ -221,7 +221,7 @@
     {
       "id": "event.mysterious_cave",
       "title": "Geheimnisvolle Höhle",
-      "text": "Ein Hirte erzählt von seltsamen Geräuschen aus der {cave}, {where} vom Dorf. Dort soll ein Schatz liegen.",
+      "text": "Ein Hirte erzählt von seltsamen Geräuschen aus der {cave}, {where} vom Dorf. Dort soll ein besonders reicher Schatz liegen – der Weg ist jetzt auf der Karte.",
       "random": true,
       "weight": 1,
       "cooldownSeconds": 7200,

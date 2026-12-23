@@ -32,6 +32,8 @@ public sealed class EnemyKindDef
     public string Plural { get; set; } = "";
     /// <summary>0.49: one of them at the start of a sentence ("Eine Fledermaus"); empty = "Ein " + name.</summary>
     public string One { get; set; } = "";
+    /// <summary>0.49: what the heroes in its cave read when this guardian notices them ("Der Höhlentroll erwacht!").</summary>
+    public string Awake { get; set; } = "";
     /// <summary>0.49: sounds when it dies and when it is hit (Sfx names; empty = the usual ones).</summary>
     public string DeathSound { get; set; } = "";
     public string HitSound { get; set; } = "";

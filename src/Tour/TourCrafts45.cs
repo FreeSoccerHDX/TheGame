@@ -215,7 +215,7 @@ public partial class Main
     {
         const int team = VillageRules.DefaultTeam;
         foreach (var t in new[] { "tech.tool_care", ShopToolRules.Tech, "tech.metallurgy", ShopToolRules.IronTech }) _session.Actions.Send(new DebugTroopsCommand("unlock", t));
-        Stock45((CraftRules45.Stone, 120), (SmeltRules.Wood, 180), (IronRules.Bar, 5), (ShopToolRules.StoneHammer, 0), (ShopToolRules.IronHammer, 0), ("item.planks", 0));
+        Stock45((CraftRules45.Stone, 120), (SmeltRules.Wood, 180), (IronRules.Bar, 14), (ShopToolRules.StoneHammer, 0), (ShopToolRules.IronHammer, 0), ("item.planks", 0));
         var saw = await BuildHere45(SawmillRules.Sawmill, -18, -18, placed);
         var shop = saw == null ? null : await BuildHere45(ToolMakingRules.Toolmaker, -10, -8, placed);
         if (saw == null || shop == null)
