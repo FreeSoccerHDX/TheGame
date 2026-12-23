@@ -41,7 +41,7 @@ public partial class Main
         var actions = _session.Actions;
         int team = VillageRules.LocalTeam;
         var def = BuildingDatabase.Get(HarbourRules.Harbour);
-        actions.Send(new DebugTroopsCommand("age", "age.village"));
+        actions.Send(new DebugTroopsCommand("age", "age.craft"));
         if (ShoreCell(def, ShoreNeeds.Harbour, p.WorldX, p.WorldZ) is not { } shore)
         {
             GD.Print("[mp] ships: harbour no shore ok=False");

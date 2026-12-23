@@ -35,8 +35,15 @@ public partial class Main
         var produced = new List<(long Building, string Item, int Count)>();
         void OnProduced(Building b, string item, int n) => produced.Add((b.Id, item, n));
         _authority.FoodProduced += OnProduced;
+        var tech = _authority.Tech.Team(team);
+        string age0 = tech.Age;
         try
         {
+            if (TechRules.AgeIndex(tech) < TechDatabase.AgeIndex("age.craft")) // 0.49: the pasture
+            {
+                tech.Age = "age.craft";
+                _authority.Tech.Raise(team);
+            }
             _authority.VillageDeposit(team, "item.wood", 200);
             _authority.VillageDeposit(team, "item.planks", 30);
 
@@ -195,6 +202,8 @@ public partial class Main
         finally
         {
             _authority.FoodProduced -= OnProduced;
+            tech.Age = age0;
+            _authority.Tech.Raise(team);
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
             _world?.Units?.Select(null);
         }

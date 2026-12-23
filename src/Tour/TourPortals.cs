@@ -48,7 +48,7 @@ public partial class Main
             await WaitFor(() => !_authority.HeroIsDown(me), GameAuthority.HeroDownSeconds + 20);
             if (_authority.VitalsOf(me) is { } hv) hv.Set(Math.Max(hv.Food, 80), Math.Max(hv.Water, 80), 100);
             _authority.ClearEnemies(p.WorldX, p.WorldZ, 300);
-            _session.Actions.Send(new DebugTroopsCommand("age", "age.village"));
+            _session.Actions.Send(new DebugTroopsCommand("age", "age.craft"));
             _authority.VillageDeposit(team, "item.wood", 200); // the build preview (OpenGround) checks the cost too
             _authority.VillageDeposit(team, "item.stone", 200);
             await Wait(5); // the "Neues Zeitalter" banner fades (screenshots)
@@ -410,7 +410,7 @@ public partial class Main
             var window = PortalWindow.Find(_hud);
             const int team = VillageRules.DefaultTeam;
             int myTeam = VillageRules.LocalTeam;
-            _session.Actions.Send(new DebugTroopsCommand("age", "age.village"));
+            _session.Actions.Send(new DebugTroopsCommand("age", "age.craft"));
             foreach (var cst in def.Cost)
                 if (_session.Inventory.Count(cst.Item) < cst.Amount) _session.Actions.Send(new DebugHeroItemsCommand(cst.Item, cst.Amount - _session.Inventory.Count(cst.Item)));
             await WaitFor(() => !InGame || def.Cost.All(cst => _session.Inventory.Count(cst.Item) >= cst.Amount) && TechRules.BuildingLock(def, _session.Tech.Of(myTeam)) == null, 8);
