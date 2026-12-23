@@ -12,7 +12,7 @@
     "Das Dorf hat das nicht mehr": "The village no longer has that",
     "„{0}“ sammelt {1} Krieger – Angriff in etwa {2} Min.": "“{0!}” is gathering {1} {1|warrior|warriors} – attack in about {2} min",
     "ein einzelner Krieger": "a single warrior",
-    "{0} Krieger": "{0} {0|warrior|warriors}",
+    "{0} Krieger": "{0} {0|Warrior|Warriors}",
     "Der Angriff von „{0}“ fällt aus": "The attack by “{0!}” is off",
     "Der Angriff von „{0}“ ist abgewehrt": "The attack by “{0!}” has been repelled",
     "Die Krieger von „{0}“ ziehen ab": "The warriors of “{0!}” are withdrawing",
@@ -1267,6 +1267,7 @@
     "{0} · {1} · von dir · Pfosten": "{0} · {1} · by you · Post",
     "{0} · {1} · von einem Mitspieler": "{0} · {1} · by another player",
     "{0} · {1} · von einem Mitspieler · Pfosten": "{0} · {1} · by another player · Post",
-    "Wenn Betriebe mit vollem Ausgang {0}, dann {1}": "If workplaces with full output {0}, then {1}"
+    "Wenn Betriebe mit vollem Ausgang {0}, dann {1}": "If workplaces with full output {0}, then {1}",
+    "Skill-Details": "Skill details"
   }
 }
