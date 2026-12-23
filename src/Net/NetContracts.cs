@@ -147,6 +147,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(EquipCommand), "equip")]
 [JsonDerivedType(typeof(UnequipCommand), "equip-")]
 [JsonDerivedType(typeof(UseAbilityCommand), "ability")]
+[JsonDerivedType(typeof(HeroDodgeCommand), "dodge")] // 0.49
 [JsonDerivedType(typeof(HeroOrderCommand), "hero-order")] // 0.45
 [JsonDerivedType(typeof(DebugHeroXpCommand), "xp-debug")]
 [JsonDerivedType(typeof(FactionCommand), "faction")] // 0.17 NPC factions
@@ -414,6 +415,8 @@ public sealed record EquipCommand(int InventorySlot) : GameCommand;
 public sealed record UnequipCommand(int Slot) : GameCommand;
 /// <summary>0.16 abilities: use an unlocked ability (Kampfschrei, Wirbelschlag); the authority checks the cooldown.</summary>
 public sealed record UseAbilityCommand(string Ability) : GameCommand;
+/// <summary>0.49: roll aside in the direction (Dx, Dz); the authority checks the pause between two rolls (GameAuthority.Dodge49.cs).</summary>
+public sealed record HeroDodgeCommand(double Dx, double Dz) : GameCommand;
 /// <summary>0.45: the hero calls an order ("rally", "charge", "hold") to the soldiers of his clan near him.</summary>
 public sealed record HeroOrderCommand(string Order) : GameCommand;
 /// <summary>0.16 tests: gives the sender experience (negative: back to 0 and no skills); needs AllowDebugCommands.</summary>
@@ -527,6 +530,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(WaypointsEvent), "waypoints")] // 0.32 map waypoints
 [JsonDerivedType(typeof(UnitStrikeEvent), "unit-strike")] // 0.32 combat timing: an enemy starts an attack
 [JsonDerivedType(typeof(RaidWarningEvent), "raid-warning")]
+[JsonDerivedType(typeof(HeroDodgeEvent), "hero-dodge")] // 0.49
+[JsonDerivedType(typeof(HeroPileEvent), "hero-pile")]
 [JsonDerivedType(typeof(ThreatEvent), "threat")] // 0.44 threat line of the town centre window (GameAuthority.Threat44.cs)
 [JsonDerivedType(typeof(DronesEvent), "drones")] // 0.46 drones that started a new flight or task (GameAuthority.Drones46.cs)
 [JsonDerivedType(typeof(OreSeenEvent), "ore-seen")] // 0.46 the clan's explored area, only what is new (GameAuthority.Drill46.cs)
@@ -661,7 +666,7 @@ public sealed record PlayerHealthEvent(int NetId, float Health) : GameEvent;
 /// 0.14: hero NetId was defeated and lies at (X, Z) (Down; to everybody: death animation, sound, input blocked for
 /// the owner), or stands again at the town centre at (X, Z) (not Down; the others show him there without sliding).
 /// </summary>
-public sealed record HeroDownEvent(int NetId, bool Down, double X, double Z) : GameEvent;
+public sealed record HeroDownEvent(int NetId, bool Down, double X, double Z, string By = "", bool Lost = false) : GameEvent;
 
 /// <summary>0.16: to everybody: the state of a cave changed (visited, cleared, chest, killed monsters).</summary>
 public sealed record CaveStateEvent(CaveState State) : GameEvent;
@@ -731,8 +736,19 @@ public sealed record AdminStateEvent(List<int> Admins) : GameEvent;
 public sealed record CommandListEvent(List<CommandInfo> Commands, List<string> Permissions, List<string> Groups,
     Dictionary<string, List<string>> Values) : GameEvent;
 
-/// <summary>To the raided team: a raid from (X, Z) arrives in Seconds, seen in the direction Wind, of the rough size Size; Seconds 0 = it is there or called off.</summary>
-public sealed record RaidWarningEvent(double Seconds, double X, double Z, string Wind, string Size) : GameEvent;
+/// <summary>
+/// To the attacked team: a raid from (X, Z) arrives in Seconds, seen in the direction Wind, of the rough size Size. 0.49: under
+/// way (Seconds 0, Total above 0): Left of Total attackers around (X, Z), Leaving = they go home; Seconds 0 and Total 0 = over
+/// or called off. From = the team of an attacking village with its name (0 = the raid of bandits or a settlement).
+/// </summary>
+public sealed record RaidWarningEvent(double Seconds, double X, double Z, string Wind, string Size, int Left = 0, int Total = 0, bool Leaving = false,
+    int From = 0, string Village = "") : GameEvent;
+
+/// <summary>0.49: a hero rolls aside in the direction (Dx, Dz); Avoided (only to him) = the roll saved him from a hit (GameAuthority.Dodge49.cs).</summary>
+public sealed record HeroDodgeEvent(int NetId, double Dx, double Dz, bool Avoided = false) : GameEvent;
+
+/// <summary>0.49: to its owner: goods he left behind when he was defeated lie at (X, Z), or no longer (GameAuthority.HeroDeath49.cs).</summary>
+public sealed record HeroPileEvent(bool Lies, double X, double Z) : GameEvent;
 
 /// <summary>0.44: to every player of a clan when it changes: the clan's "Bedrohung: mittel (Bewohner)" line (GameAuthority.Threat44.cs).</summary>
 public sealed record ThreatEvent(string Text) : GameEvent;

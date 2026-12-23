@@ -303,6 +303,7 @@ public static class OnboardRules
                 Add(KeyText.Move, "laufen");
                 Add("select", "zuschlagen/benutzen");
                 Add("attack_nearest", "Gegner angreifen");
+                Add(DodgeRules.Action, "ausweichen"); // 0.49
                 Add("ability_1", "Kampfschrei");
                 Add("toggle_inventory", "Inventar");
                 break;

@@ -23,7 +23,7 @@ public sealed partial class GameAuthority
     readonly Dictionary<long, TeamRaid> _raidOf = new();
     readonly HashSet<int> _raidersSlain = new();
     readonly Dictionary<int, ColonyFacts> _colonyFacts = new();
-    double _raidTimer, _raidPlanTimer, _raidWarnTimer, _factsAt = double.NegativeInfinity;
+    double _raidTimer, _raidPlanTimer, _factsAt = double.NegativeInfinity;
     FactionStore _raidsFrom;
 
     const double RaidScanSeconds = 1, RaidPlanSeconds = 10, RaidWarnRepeat = 15;
@@ -114,11 +114,13 @@ public sealed partial class GameAuthority
         (r.Plan, r.Source, r.SourceId, r.FromX, r.FromZ) = (plan, source, sourceId, fromX, fromZ);
         r.ArrivesAt = Math.Max(1e-3, Changes.Now + warn);
         r.HasSpawn = false;
+        r.Sides = null;
         if (warn <= 0) return LaunchRaid(r) > 0;
         var f = tc.GetFootprint();
         if (RaidSpawn(r, f) is { } sp) (r.SpawnX, r.SpawnZ, r.SpawnSea, r.HasSpawn) = (sp.X, sp.Z, sp.Sea, true); // 0.43: the warning names the side they really come from
+        r.Sides = r.HasSpawn && source is "camp" or "faction" ? MoreSides49(r, f) : null; // 0.49: big late raids come from several directions
         TeamNotice(team, ThreatRules.TextWarning(plan, RaidName(r), RaidWind(r, f), warn) + " · " + ThreatText(team));
-        SendRaidWarning(r);
+        SyncRaidStates49(); // 0.49: the banner (GameAuthority.RaidState49.cs)
         RaidAnnounced?.Invoke(team, plan, source);
         MilitaryChanged?.Invoke(FormattableString.Invariant($"raid ({source} {sourceId}) on team {team} announced for {warn:0} s: {plan.Text()}"));
         return true;
@@ -127,19 +129,6 @@ public sealed partial class GameAuthority
     /// <summary>"Grauwolf-Clan aus Wolfsklamm" for a faction raid, else empty.</summary>
     string RaidName(TeamRaid r) =>
         r.Source == "faction" && FactionStates?.Get(r.SourceId) is { } s ? $"{FactionDatabase.Archetype(s.Archetype)?.Name} aus {Settlements?.Get(r.SourceId)?.Name}" : "";
-
-    void SendRaidWarning(TeamRaid r, bool over = false)
-    {
-        if (Sink == null) return;
-        var tc = NearestTownCentre(r.Team, r.FromX, r.FromZ);
-        if (tc == null && !over) return;
-        var f = tc?.GetFootprint() ?? default;
-        var (sx, sz) = r.HasSpawn ? (r.SpawnX, r.SpawnZ) : (r.FromX, r.FromZ);
-        var e = new RaidWarningEvent(over ? 0 : Math.Round(Math.Max(0.1, r.ArrivesAt - Changes.Now), 1), Math.Round(sx, 1), Math.Round(sz, 1),
-            over ? "" : RaidWind(r, f), over ? "" : ThreatRules.RoughSize(r.Plan) + " · " + ThreatText(r.Team)); // 0.43: where they appear; "Bedrohung"
-        foreach (int id in _players.Keys)
-            if (TeamOf(id) == r.Team) Sink.Send(id, e);
-    }
 
     /// <summary>
     /// 0.43: where the attackers of a raid appear: on the village's land (GameAuthority.LandReach.cs), out of sight of the
@@ -157,14 +146,35 @@ public sealed partial class GameAuthority
 
     /// <summary>0.43: the side the raid comes from, seen from the town centre: its spawn point when known, else its home.</summary>
     static string RaidWind(TeamRaid r, Footprint f) =>
-        r.HasSpawn ? ThreatRules.Wind(r.SpawnX - f.CenterX, r.SpawnZ - f.CenterZ) : ThreatRules.Wind(r.FromX - f.CenterX, r.FromZ - f.CenterZ);
+        ThreatRules.Winds(new[] { r.HasSpawn || r.Running && r.Came > 0 ? ThreatRules.Wind(r.SpawnX - f.CenterX, r.SpawnZ - f.CenterZ) : ThreatRules.Wind(r.FromX - f.CenterX, r.FromZ - f.CenterZ) }
+            .Concat((r.Sides ?? new List<RaidSide>()).Select(s => ThreatRules.Wind(s.X - f.CenterX, s.Z - f.CenterZ))));
+
+    /// <summary>0.49: the further places a big raid of a late age comes from, a third of a turn apart; null = all from one side.</summary>
+    List<RaidSide> MoreSides49(TeamRaid r, Footprint f)
+    {
+        int sides = ThreatRules.Sides(r.Plan, FactsOf(r.Team).Age);
+        if (sides <= 1) return null;
+        var list = new List<RaidSide>();
+        double dist = Math.Max(20, Math.Min(EnemyDatabase.Raids.SpawnDistance, Dist(r.FromX, r.FromZ, f.CenterX, f.CenterZ)));
+        double first = Math.Atan2(r.SpawnZ - f.CenterZ, r.SpawnX - f.CenterX);
+        for (int i = 1; i < sides; i++)
+        {
+            double a = first + i * Math.Tau / 3;
+            if (AttackStart(f.CenterX, f.CenterZ, f.CenterX + Math.Cos(a) * dist, f.CenterZ + Math.Sin(a) * dist, dist) is not { } start) continue;
+            var clear = ClearSpawn(start.X, start.Z, f.CenterX, f.CenterZ);
+            var (x, z) = FreeSpot(clear.X, clear.Z);
+            double turn = Math.Abs(Math.IEEERemainder(Math.Atan2(z - f.CenterZ, x - f.CenterX) - first, Math.Tau));
+            if (turn < 0.9) continue; // pushed round to the first side (coast, buildings)
+            list.Add(new RaidSide { X = x, Z = z, Sea = start.Sea });
+        }
+        return list.Count == 0 ? null : list;
+    }
 
     /// <summary>The announced raid arrives: its attackers appear and raid at once. Returns how many came.</summary>
     int LaunchRaid(TeamRaid r)
     {
         var plan = r.Plan;
         r.ArrivesAt = 0;
-        SendRaidWarning(r, over: true);
         var tc = NearestTownCentre(r.Team, r.FromX, r.FromZ);
         if (tc == null || plan == null) return 0;
         var f = tc.GetFootprint();
@@ -190,18 +200,24 @@ public sealed partial class GameAuthority
         r.StartedAt = Math.Max(1e-3, Changes.Now);
         r.Count++;
         _raidersSlain.Remove(r.Team);
+        (r.SpawnX, r.SpawnZ) = (x, z); // 0.49: also for the banner while they are here
+        int parts = 1 + (r.Sides?.Count ?? 0);
         for (int i = 0; i < kinds.Count; i++)
         {
-            var (ox, oz) = UnitRules.FormationOffset(i, kinds.Count);
-            if (Units.Get(SpawnEnemy(kinds[i], x + ox * 1.8, z + oz * 1.8, hx, hz)) is not { } u) continue;
+            var side = i % parts == 0 ? null : r.Sides[i % parts - 1]; // 0.49: every part gets some of each kind
+            var (ox, oz) = UnitRules.FormationOffset(i / parts, (kinds.Count + parts - 1) / parts);
+            var (px, pz) = side == null ? (x, z) : (side.X, side.Z);
+            if (Units.Get(SpawnEnemy(kinds[i], px + ox * 1.8, pz + oz * 1.8, side?.Sea == true ? px : hx, side?.Sea == true ? pz : hz)) is not { } u) continue;
             MakeRaider(u, kinds[i] == WarbandRules.BanditScout ? EnemyDatabase.Raids.ScoutSeconds : 0);
-            u.Source += (long)Math.Round(extraWalk);
+            u.Source += (long)Math.Round(side == null ? extraWalk : Math.Max(0, Dist(px, pz, f.CenterX, f.CenterZ) - dist) / RaidWalkSpeed);
             r.Units.Add(u.Id);
             _raidOf[u.Id] = r;
         }
-        TeamNotice(r.Team, ThreatRules.TextArrived(plan, RaidName(r), ThreatRules.Wind(x - f.CenterX, z - f.CenterZ), sea)); // 0.43: from where they appeared
+        r.Came = r.Units.Count;
+        TeamNotice(r.Team, ThreatRules.TextArrived(plan, RaidName(r), RaidWind(r, f), sea)); // 0.43: from where they appeared
         if (r.Source == "camp" && FactionStates.Camp(r.SourceId) is { } camp) camp.RaidAt = Changes.Now + EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
         if (r.Source == "faction") FactionRaidCame(r, x, z);
+        SyncRaidStates49();
         WarbandSent?.Invoke(r.Team, plan, r.Source);
         MilitaryChanged?.Invoke(FormattableString.Invariant($"raid ({r.Source} {r.SourceId}) against team {r.Team}: {plan.Text()} came={r.Units.Count} at ({x:0}, {z:0})"));
         return r.Units.Count;
@@ -231,9 +247,12 @@ public sealed partial class GameAuthority
         r.Units.Clear();
         r.StartedAt = 0;
         r.ArrivesAt = 0;
+        r.Sides = null;
+        r.Came = 0;
         r.EndedAt = Changes.Now;
         if (text != null) NoticeTeam(r.Team, text);
         MilitaryChanged?.Invoke($"raid on team {r.Team} over: {text}");
+        SyncRaidStates49();
     }
 
     void OnRaiderKilled(Unit u, long byUnit, int byNet)
@@ -244,6 +263,7 @@ public sealed partial class GameAuthority
         if (r.Source == "faction" && FactionStates?.Get(r.SourceId) is { } s)
             s.Strength = Math.Max(0, s.Strength - FactionDatabase.Data.Raid.StrengthPerKill); // published with the next tick
         if (r.Units.Count == 0 && r.Running) EndRaid(r, ThreatRules.TextBeaten);
+        else SyncRaidStates49();
     }
 
     // ---------------------------------------------------------------- tick
@@ -256,9 +276,6 @@ public sealed partial class GameAuthority
         _raidTimer = 0;
         RestoreRaids();
         SendMembersHome();
-        _raidWarnTimer += step;
-        bool repeat = _raidWarnTimer >= RaidWarnRepeat; // for players who joined meanwhile
-        if (repeat) _raidWarnTimer = 0;
         foreach (var r in FactionStates.Raids.ToList())
         {
             if (r.Running)
@@ -270,13 +287,13 @@ public sealed partial class GameAuthority
             if (!CombatRules.Aggressive(EnemyMode) || !SourceStillRaids(r) || RaidHeld(r)) // 0.43: nobody of the clan online (GameAuthority.Combat43.cs)
             {
                 r.ArrivesAt = 0;
-                SendRaidWarning(r, over: true);
+                r.Sides = null;
                 NoticeTeam(r.Team, ThreatRules.TextCalledOff);
                 continue;
             }
             if (Changes.Now >= r.ArrivesAt) LaunchRaid(r);
-            else if (repeat) SendRaidWarning(r);
         }
+        SyncRaidStates49();
         _raidPlanTimer += step;
         if (_raidPlanTimer < RaidPlanSeconds) return;
         _raidPlanTimer = 0;
@@ -352,6 +369,7 @@ public sealed partial class GameAuthority
         r.StartedAt = Math.Max(1e-3, Changes.Now);
         r.Count++;
         r.Units = units.ToList();
+        (r.Came, r.SpawnX, r.SpawnZ, r.Sides) = (units.Count, x, z, null); // 0.49
         _raidersSlain.Remove(team);
         foreach (long id in units)
         {

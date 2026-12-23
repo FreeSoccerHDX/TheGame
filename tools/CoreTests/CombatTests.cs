@@ -172,6 +172,7 @@ public static class CombatTests
         for (int i = 0; i < 10 && w.A.Units.Get(id) != null; i++)
         {
             w.Changes.Now += 1.0;
+            wolf.X = 52; // 0.49: each blow pushes it back a little; without ticks it does not close in again by itself
             w.A.Handle(Me, new HitEnemyCommand(id));
         }
         Assert.True(w.A.Units.Get(id) == null && killed == 1, "the wolf died");
@@ -204,7 +205,7 @@ public static class CombatTests
         w.A.UpdatePosition(Me, wolf.X + 6, wolf.Z, false);
         Run(w, 6, () => Hits(w).Count > 0);
         Assert.True(Hits(w).Any(h => h.TargetNet == Me), "the wolf bites the hero");
-        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text == "Wölfe greifen an!"), "notice");
+        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text == "Ein Wolf greift an!"), "notice");
         Assert.True(w.A.VitalsOf(Me).Health < 100, "hero hurt");
         // The hero runs away beyond the leash: the wolf goes home and heals there.
         wolf.Damage = 10;

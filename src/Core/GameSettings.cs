@@ -93,6 +93,10 @@ public sealed class GameSettings
     public bool ShowMapWaypoints { get; set; } = true;
     /// <summary>0.36: an idle hero starts building construction sites within a few metres by himself (MainHeroAutoBuild.cs).</summary>
     public bool HeroAutoBuild { get; set; } = true;
+    /// <summary>0.49: hit while he stands without a task the hero fights back, and takes the next enemy close by (PlayerDefend49.cs).</summary>
+    public bool HeroFightsBack { get; set; } = true;
+    /// <summary>0.49: less flashing and shaking: hits on the hero redden the screen edge only faintly, no flinch.</summary>
+    public bool ReducedEffects { get; set; }
 
     /// <summary>
     /// 0.34: mouse sensitivity for turning the camera (middle mouse) and looking around in first person, as a factor:

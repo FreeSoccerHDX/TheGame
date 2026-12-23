@@ -315,6 +315,7 @@ public partial class Hud : Control
         Add(walk, "laufen");
         Add(Bind("move_sprint"), GameSettings.Current.SprintToggle ? "rennen an/aus" : "rennen"); // 0.34: "Sprinten: Umschalten"
         Add(Bind("jump"), "springen");
+        Add(Bind(Gnomeworks.Game.DodgeRules.Action), "ausweichen"); // 0.49
         Add(Bind("command"), "Befehl: laufen, abbauen, bauen, angreifen");
         Add(Bind("select"), "auswählen und öffnen");
         Add(Bind("toggle_inventory"), "Inventar und Held"); // 0.36: one window

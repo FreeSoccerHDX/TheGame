@@ -42,6 +42,12 @@ public sealed class RaidRules
     /// <summary>Most points and most attackers of one raid.</summary>
     public double MaxPoints { get; set; } = 30;
     public int MaxUnits { get; set; } = 18;
+    /// <summary>0.49: the cap grows from this many residents on, up to 1 + LargeShare of it LargeSpan residents later.</summary>
+    public int LargeWorkers { get; set; } = 150;
+    public double LargeSpan { get; set; } = 450;
+    public double LargeShare { get; set; } = 0.5;
+    /// <summary>0.49: a raid splits up only into parts of at least this many attackers (ages.json "raidSides").</summary>
+    public int SideUnits { get; set; } = 6;
     /// <summary>A colony with fewer workers and no soldiers meets at most SmallUnits weak bandits.</summary>
     public int SmallWorkers { get; set; } = 20;
     public int SmallUnits { get; set; } = 3;
@@ -144,6 +150,9 @@ public sealed class TeamRaid
     public double SpawnZ { get; set; }
     public bool SpawnSea { get; set; }
     public bool HasSpawn { get; set; }
+    /// <summary>0.49: further places where parts of a big raid appear (null = all at the first one) and how many attackers came.</summary>
+    public List<RaidSide> Sides { get; set; }
+    public int Came { get; set; }
     /// <summary>Attackers still in the world.</summary>
     public List<long> Units { get; set; } = new();
 
@@ -154,13 +163,14 @@ public sealed class TeamRaid
     {
         var c = (TeamRaid)MemberwiseClone();
         c.Plan = Plan?.Clone();
+        c.Sides = Sides?.Select(s => new RaidSide { X = s.X, Z = s.Z, Sea = s.Sea }).ToList();
         c.Units = new List<long>(Units ?? new List<long>());
         return c;
     }
 }
 
 /// <summary>Rules and texts of the threat budget.</summary>
-public static class ThreatRules
+public static partial class ThreatRules
 {
     public static RaidRules Rules => EnemyDatabase.Raids;
 
@@ -195,7 +205,7 @@ public static class ThreatRules
         double eco = EconomyWorth(c, r);
         double met = Math.Min(eco, eco * Math.Clamp(r.UndefendedShare, 0, 1) + DefenceWorth(c, r) * Math.Clamp(r.DefenceShare, 0, 0.9));
         double ramp = Math.Min(1, r.FirstShare + r.RaidStep * Math.Max(0, c.Raids));
-        return Math.Min(AgeRules.RaidMaxPoints(c.Age, r), met * ramp * Math.Max(0, EnemyDatabase.Mode(mode).RaidFactor));
+        return Math.Min(MaxPoints(c, mode, r), met * ramp * Math.Max(0, EnemyDatabase.Mode(mode).RaidFactor));
     }
 
     /// <summary>Points an attacker group costs.</summary>
@@ -217,7 +227,7 @@ public static class ThreatRules
         if (!CombatRules.Aggressive(mode)) return null;
         r ??= Rules;
         double left = Math.Min(Budget(c, mode, r), sourcePoints);
-        int maxUnits = AgeRules.RaidMaxUnits(c.Age, r); // 0.46: ages.json
+        int maxUnits = MaxUnits(c, mode, r); // 0.46: ages.json; 0.49: more for large colonies (Threat49.cs)
         var p = new RaidPlan();
         double bandit = r.CostOf(CombatRules.Bandit), warrior = r.CostOf(WarbandRules.BanditWarrior), archer = r.CostOf(WarbandRules.BanditArcher), ram = r.CostOf(WarbandRules.BanditRam);
         if (left < bandit)
@@ -276,7 +286,7 @@ public static class ThreatRules
     public static string RoughSize(RaidPlan p)
     {
         int n = p?.Total ?? 0;
-        string size = p?.OnlyScouts == true ? "ein einzelner Späher" : n <= 1 ? "ein einzelner Bandit" : n <= 3 ? "wenige Banditen" : n <= 6 ? "ein kleiner Trupp (etwa 5)" : n <= 11 ? "ein Kriegstrupp (etwa 10)" : "ein großer Kriegstrupp (über 10)";
+        string size = p?.OnlyScouts == true ? "ein einzelner Späher" : n <= 1 ? "ein einzelner Bandit" : n <= 3 ? "wenige Banditen" : n <= 6 ? "ein kleiner Trupp (etwa 5)" : n <= 11 ? "ein Kriegstrupp (etwa 10)" : n < 20 ? "ein großer Kriegstrupp (über 10)" : "ein Heer (über 20)";
         return (p?.Rams ?? 0) > 0 ? size + " mit Rammbock" : size;
     }
 

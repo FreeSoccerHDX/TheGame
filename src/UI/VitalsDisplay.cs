@@ -33,6 +33,8 @@ public partial class VitalsDisplay : Control
         public Color Base;
         public float Shown = -1f;
         public float Flash;
+        /// <summary>0.49: just lost a noticeable part (a hit).</summary>
+        public float Hurt;
         public VitalsLevel Level;
     }
 
@@ -122,7 +124,7 @@ public partial class VitalsDisplay : Control
     {
         _session = session;
         _food.Shown = _water.Shown = _health.Shown = -1f;
-        _food.Flash = _water.Flash = _health.Flash = 0f;
+        _food.Flash = _water.Flash = _health.Flash = _health.Hurt = 0f;
         Visible = session != null;
         AddDebugLines();
         if (session != null) Refresh(0);
@@ -226,6 +228,8 @@ public partial class VitalsDisplay : Control
         // An increase of more than a point is eating or drinking: brighten briefly.
         if (row.Shown >= 0f && value > row.Shown + 1f) row.Flash = 1f;
         row.Flash = Mathf.Max(0f, row.Flash - delta * 1.6f);
+        if (row == _health && row.Shown >= 0f && value < row.Shown - 0.9f) row.Hurt = 1f; // 0.49: a hit lights the bar up
+        row.Hurt = Mathf.Max(0f, row.Hurt - delta * 2f);
         float max = PlayerVitals.Max * scale;
         if (row.Shown < 0f || Mathf.Abs(value - row.Shown) > 0.004f || !Mathf.IsEqualApprox((float)row.Bar.MaxValue, max))
         {
@@ -244,7 +248,7 @@ public partial class VitalsDisplay : Control
             VitalsLevel.Low => UiTheme.Warning,
             _ => row.Base,
         };
-        row.Fill.BgColor = color.Lerp(Colors.White, row.Flash * 0.55f);
+        row.Fill.BgColor = color.Lerp(Colors.White, Mathf.Max(row.Flash * 0.55f, row.Hurt * (Core.GameSettings.Current.ReducedEffects ? 0.3f : 0.85f)));
         row.Icon.Tint = level == VitalsLevel.Ok ? row.Base : row.Base.Lerp(color, 0.5f);
         row.Icon.QueueRedraw();
 

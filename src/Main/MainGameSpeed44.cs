@@ -48,8 +48,8 @@ public partial class Main
             _hud?.Feed.Message(GameSpeedRules.TextForced, false);
         }
         _speedNow = GameSpeedRules.Effective(_speedWanted, SpeedOption, SpeedRunsWorld, others);
-        UnitView.SimRate = _speedNow;
-        if (_world?.Player != null) _world.Player.SimRate = _speedNow; // 0.45: the hero follows the game speed
+        UnitView.SimRate = ViewRate49; // 0.49: also still in the pause menu
+        if (_world?.Player != null) _world.Player.SimRate = (float)ViewRate49; // 0.45: the hero follows the game speed
         if (_hud != null)
         {
             _speedBar ??= BindSpeedBar44();

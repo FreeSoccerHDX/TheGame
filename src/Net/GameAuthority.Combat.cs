@@ -55,6 +55,10 @@ public sealed partial class GameAuthority
         public bool HasChase;
         public bool Running;
         public bool Returning;
+        /// <summary>0.49 (GameAuthority.Targets49.cs): when it last stood in reach of its target, and whom it leaves alone for a while.</summary>
+        public double LastReach, IgnoreUntil = double.NegativeInfinity;
+        public long IgnoreUnit;
+        public int IgnoreNet;
         /// <summary>0.40 (debug command, tests): this enemy runs from heroes in every mode.</summary>
         public bool Coward;
         /// <summary>Follow-up of an attack order (GameAuthority.FollowUp.cs): the circle to clear and an enemy out of reach.</summary>
@@ -187,6 +191,7 @@ public sealed partial class GameAuthority
         }
         Provoke(u, 0, netId, p.X, p.Z);
         HurtUnit(u, dmg, 0, netId);
+        PushBack49(u, p.X, p.Z); // 0.49 (GameAuthority.Targets49.cs)
     }
 
     /// <summary>"Alarm": every worker of the team runs to the town centre and stays there; off: back to work.</summary>
@@ -310,18 +315,20 @@ public sealed partial class GameAuthority
     {
         if (amount <= 0 || p.Vitals.Health <= 0 || HeroIsDown(netId)) return; // 0.14: lying down
         if (HeroProtected(netId)) { HitsWarded++; return; } // 0.36: spawn protection (GameAuthority.Respawn.cs)
+        if (Dodged49(netId)) return; // 0.49: he rolls aside (GameAuthority.Dodge49.cs)
+        HeroHurt49(netId);
         amount = HeroDamageTaken(netId, amount); // 0.16: "Leben" and "Rüstung" (GameAuthority.Runes.cs)
         p.Vitals.Set(p.Vitals.Food, p.Vitals.Water, Math.Max(0f, p.Vitals.Health - amount));
         JourneyHurt(netId); // 0.40: a hit ends the warm-up of a portal trip (GameAuthority.PortalGate.cs)
         bool dead = p.Vitals.Health <= 1e-3f;
         SendHit(new CombatHitEvent(0, netId, by?.Id ?? 0, 0, amount, dead, p.X, p.Z), p.X, p.Z);
-        if (dead) DefeatHero(netId, p);
+        if (dead) DefeatHero(netId, p, KillerName49(by));
         else if (_vitalsTrack.TryGetValue(netId, out var track)) SendVitals(netId, p, track, force: true);
         else Sink?.Send(netId, new VitalsEvent(p.Vitals.Food, p.Vitals.Water, p.Vitals.Health));
     }
 
     /// <summary>The hero fell: his non-tool items stay on a pile where he fell; he stands again next to the town centre.</summary>
-    void DefeatHero(int netId, Player p)
+    void DefeatHero(int netId, Player p, string killer = "")
     {
         var lost = new List<ItemStack>();
         for (int i = 0; i < p.Inventory.SlotCount; i++)
@@ -329,12 +336,13 @@ public sealed partial class GameAuthority
             var s = p.Inventory[i];
             if (s.IsEmpty) continue;
             var def = ItemDatabase.Get(s.Item);
-            if (def != null && (def.IsTool || def.Damage > 0)) continue; // tools and weapons stay with him
+            if (def != null && (def.IsTool || def.Damage > 0 || def.Id == GearRules.Arrows)) continue; // tools and weapons stay with him; 0.49: also his arrows
             lost.Add(p.Inventory.TakeSlot(i));
         }
         if (lost.Count > 0)
         {
             var pile = Piles.Drop(p.X, p.Z, lost);
+            pile?.AddOwner(HeroKey(netId)); // 0.49: marked for him until it is gone (GameAuthority.HeroDeath49.cs)
             if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
             SyncInventory(netId, p);
         }
@@ -343,7 +351,7 @@ public sealed partial class GameAuthority
         foreach (var c in _combat.Values)
             if (c.TargetNet == netId) c.TargetNet = 0;
         if (_vitalsTrack.TryGetValue(netId, out var down)) down.Weakened = true; // no "Du bist geschwächt" at 0
-        StartHeroDown(netId, p);
+        StartHeroDown(netId, p, killer, lost.Count > 0);
     }
 
     /// <summary>The end of a defeat: the hero stands again next to the town centre with RespawnHealth.</summary>
@@ -386,10 +394,12 @@ public sealed partial class GameAuthority
             c.FleeUntil = _combatClock + 6;
             return;
         }
-        if (c.TargetUnit != 0 || c.TargetNet != 0) return;
+        if ((c.TargetUnit != 0 || c.TargetNet != 0) && !SwitchesTo49(enemy, c, byUnit, byNet, fromX, fromZ)) return;
+        if (Ignored49(c, byUnit, byNet) && Dist(enemy.X, enemy.Z, fromX, fromZ) > 4) return; // 0.49: it let go of him a moment ago
         if (byUnit != 0 && !FlightRules.CanHit(enemy, Units.Get(byUnit))) return; // 0.46: it cannot reach a drone: goes on with what it does
-        c.TargetUnit = byUnit;
-        c.TargetNet = byNet;
+        if (c.TargetUnit != 0 || c.TargetNet != 0) TargetsSwitched++;
+        SetTarget49(c, byUnit, byNet);
+        c.HasChase = false;
         c.Returning = false;
     }
 
@@ -585,6 +595,7 @@ public sealed partial class GameAuthority
                 {
                     StopWalking(b);
                     c.HasChase = false;
+                    c.LastReach = _combatClock; // 0.49
                     u.Activity = UnitActivity.Work;
                     Face(u, tx - u.X, tz - u.Z);
                     if (c.Cooldown <= 0 && c.StrikeLeft < 0)
@@ -594,6 +605,7 @@ public sealed partial class GameAuthority
                     }
                     return;
                 }
+                if (GivesUpChase49(c, raiding)) return; // 0.49: goes on with the raid
                 if (c.Cooldown < 0.2) c.Cooldown = 0.2; // a short pause after closing in (0.32: the swing's wind-up follows)
                 Chase(u, b, c, tx, tz, reach, dt);
                 return;
@@ -817,7 +829,7 @@ public sealed partial class GameAuthority
         Unit bestUnit = null;
         foreach (var (netId, p) in _players)
         {
-            if (p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId) || HeroProtected(netId) || GuardSpares(u, TeamOf(netId))) continue; // 0.36: protected heroes are left alone
+            if (p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId) || HeroProtected(netId) || GuardSpares(u, TeamOf(netId)) || Ignored49(c, 0, netId)) continue; // 0.36: protected heroes are left alone; 0.49: and who got away
             double d = Dist(u.X, u.Z, p.X, p.Z);
             if (d < best && CombatRules.WithinLeash(hx, hz, p.X, p.Z, leash) && !BehindWalls(u, p.X, p.Z)) // 0.14
             {
@@ -828,7 +840,7 @@ public sealed partial class GameAuthority
         foreach (var w in WorkersNear(u.X, u.Z, aggro))
         {
             double d = Dist(u.X, u.Z, w.X, w.Z);
-            if (d < best && FlightRules.CanHit(u, w) && !GuardSpares(u, w.Team) && CombatRules.WithinLeash(hx, hz, w.X, w.Z, leash) && !BehindWalls(u, w.X, w.Z)) // 0.14
+            if (d < best && !Ignored49(c, w.Id, 0) && FlightRules.CanHit(u, w) && !GuardSpares(u, w.Team) && CombatRules.WithinLeash(hx, hz, w.X, w.Z, leash) && !BehindWalls(u, w.X, w.Z)) // 0.14
             {
                 best = d;
                 bestUnit = w;
@@ -836,19 +848,18 @@ public sealed partial class GameAuthority
             }
         }
         if (bestUnit == null && bestNet == 0) return;
-        c.TargetUnit = bestUnit?.Id ?? 0;
-        c.TargetNet = bestUnit == null ? bestNet : 0;
+        SetTarget49(c, bestUnit?.Id ?? 0, bestUnit == null ? bestNet : 0);
         c.HasChase = false;
-        NoticeAttack(kind, bestUnit != null ? ClanOfUnit(bestUnit) : TeamOf(bestNet)); // 0.43: only the attacked clan
+        NoticeAttack(u, kind, bestUnit != null ? ClanOfUnit(bestUnit) : TeamOf(bestNet)); // 0.43: only the attacked clan
     }
 
     /// <summary>"Wölfe greifen an!" to the attacked clan, at most once a minute per kind and clan.</summary>
-    void NoticeAttack(EnemyKindDef kind, int team)
+    void NoticeAttack(Unit u, EnemyKindDef kind, int team)
     {
         string key = $"{kind.Id}:{team}";
         if (_attackNotice.TryGetValue(key, out double last) && _combatClock - last < 60) return;
         _attackNotice[key] = _combatClock;
-        ClanNotice(team, $"{(kind.Plural.Length > 0 ? kind.Plural : kind.Name)} greifen an!");
+        ClanNotice(team, ThreatRules.AttackText(kind, PackAround49(u))); // 0.49: "Ein Höhlentroll greift an!"
     }
 
     bool NearestThreat(Unit u, double radius, out double x, out double z)

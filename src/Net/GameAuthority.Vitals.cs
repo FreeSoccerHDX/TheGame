@@ -94,6 +94,7 @@ public sealed partial class GameAuthority
             else if (p.Vitals.Food < PlayerVitals.Max || p.Vitals.Water < PlayerVitals.Max) p.Vitals.Set(PlayerVitals.Max, PlayerVitals.Max); // 0.11: needs off
             bool meal = p.Vitals.MealSeconds > 0f;
             p.Vitals.UpdateHealth(dt, b);
+            HealAtHome49(netId, p, dt, b); // 0.49: faster at the town centre (GameAuthority.HeroDeath49.cs)
             if (!_vitalsTrack.TryGetValue(netId, out var track)) continue;
             CheckLevels(netId, p, track, b);
             SendVitals(netId, p, track, force: meal && p.Vitals.MealSeconds <= 0f); // 0.40: the end of a meal is told at once

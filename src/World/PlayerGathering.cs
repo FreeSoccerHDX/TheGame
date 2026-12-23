@@ -618,7 +618,7 @@ public partial class PlayerCharacter
                 OnItemsGained(g);
                 break;
             case NoticeEvent n:
-                if (n.Warning) Warn(n.Text, force: n.Text == CombatRules.TextDefeated); // 0.14: the defeat is never swallowed by an earlier warning
+                if (n.Warning) Warn(n.Text, force: n.Text is CombatRules.TextDefeated or CombatRules.TextDefeatedKept); // 0.14: the defeat is never swallowed by an earlier warning
                 else if (!string.IsNullOrEmpty(n.Text)) Notice?.Invoke(n.Text, false);
                 break;
             case WorkStoppedEvent w:
@@ -640,6 +640,12 @@ public partial class PlayerCharacter
                 break;
             case TownDrinkEvent td: // 0.31: drinking at a well (PlayerWellDrink.cs)
                 OnWellDrink(td);
+                break;
+            case CombatHitEvent h when h.TargetNet != 0 && h.TargetNet == _actions?.LocalNetId: // 0.49 (PlayerDefend49.cs)
+                OnHeroHit(h);
+                break;
+            case HeroDodgeEvent d: // 0.49 (PlayerDodge49.cs)
+                OnDodge(d);
                 break;
             case HeroRespawnEvent r: // 0.14 (PlayerCombat.cs)
                 OnRespawn(r);

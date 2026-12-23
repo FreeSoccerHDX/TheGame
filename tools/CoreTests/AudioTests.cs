@@ -23,6 +23,11 @@ public static class AudioTests
         Assert.Equal(MusicMood.Danger, AudioRules.SelectMusic(MusicMood.Danger, false, inf, 2), "held a few seconds after");
         Assert.Equal(MusicMood.Calm, AudioRules.SelectMusic(MusicMood.Danger, false, inf, AudioRules.DangerHold + 0.1), "calm after the hold");
         Assert.Equal(MusicMood.Cave, AudioRules.SelectMusic(MusicMood.Danger, true, 5, 0), "cave wins");
+        // 0.49: a fight at the village or with the boss is danger wherever the hero is; a wolf that only roams is none.
+        Assert.Equal(MusicMood.Danger, AudioRules.SelectMusic(MusicMood.Calm, false, inf, 100, 1), "the village is attacked, the hero far away");
+        Assert.Equal(MusicMood.Danger, AudioRules.SelectMusic(MusicMood.Cave, true, 5, 0, 1), "boss fight in a cave");
+        Assert.Equal(MusicMood.Cave, AudioRules.SelectMusic(MusicMood.Danger, true, 5, 0, AudioRules.FightHold + 0.1), "back to the cave after it");
+        Assert.True(!AudioRules.Threatens(CombatRules.Wolf, false) && AudioRules.Threatens(CombatRules.Wolf, true) && AudioRules.Threatens(CombatRules.Bandit, false), "a roaming wolf is no danger");
         Assert.Equal("danger", AudioRules.Name(MusicMood.Danger), "log name");
     }
 

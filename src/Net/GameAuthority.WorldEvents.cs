@@ -185,6 +185,7 @@ public sealed partial class GameAuthority
         e.Text = EventRules.Fill(def.Text, vars);
         if (def.Choices.Count > 0)
         {
+            EventPackVars49(def, team, vars); // 0.49: the answers say how many wolves to expect
             e.Choices = def.Choices.Select(c => EventRules.Fill(c.Text, vars)).ToList();
             e.Costs = def.Choices.Select(EventRules.CostText).ToList();
             e.Deadline = now + EventDatabase.Data.ChoiceSeconds;
@@ -317,10 +318,12 @@ public sealed partial class GameAuthority
         var kind = EnemyDatabase.Get(x.Enemy);
         int count = x.Count;
         bool raid = kind != null && CombatRules.IsBanditKind(kind.Id);
+        if (kind?.Id == CombatRules.Wolf && village && EnemySpawning) count = EventPack49(e.Team, x.Count / EventPackFull); // 0.49: what the colony can take
         if (raid && village) count = EventRaiders(e.Team, kind.Id, count); // the colony's threat budget (GameAuthority.Raids.cs)
         if (kind == null || !village || EnemyMode == EnemyMode.Off || count <= 0)
         {
             vars["count"] = "0";
+            vars["enemies"] = "niemand";
             e.Effects.Add("Niemand taucht auf");
             return;
         }
@@ -370,6 +373,7 @@ public sealed partial class GameAuthority
         (e.X, e.Z) = (sx, sz);
         vars["count"] = n.ToString(CultureInfo.InvariantCulture);
         vars["where"] = EventRules.Direction(sx - cx, sz - cz);
+        vars["enemies"] = ThreatRules.CountText(kind.Id, n); // 0.49
         e.Effects.Add($"{n} {(n == 1 || string.IsNullOrEmpty(kind.Plural) ? kind.Name : kind.Plural)} {EventRules.Direction(sx - cx, sz - cz)}");
     }
 
@@ -387,6 +391,19 @@ public sealed partial class GameAuthority
             if (CombatRules.IsBanditKind(kind.Id) && EnemySpawning && !MayRaid(team)) return false;
         }
         return true;
+    }
+
+    /// <summary>0.49: {pack0}, {pack1}, …: "etwa 3 Wölfe", what the follow-up of each answer brings now.</summary>
+    void EventPackVars49(EventDef def, int team, Dictionary<string, string> vars)
+    {
+        for (int i = 0; i < def.Choices.Count; i++)
+        {
+            var spawn = (def.Choices[i].Next ?? new List<EventFollowUp>()).Select(f => EventDatabase.Get(f.Event)).Where(d => d != null)
+                .SelectMany(d => d.Effects ?? new List<EventEffectDef>()).FirstOrDefault(x => x.Type == "spawn" && x.Enemy == CombatRules.Wolf);
+            if (spawn == null) continue;
+            int n = EnemyMode == EnemyMode.Off || TeamCentre(team) == null ? 0 : EnemySpawning ? EventPack49(team, spawn.Count / EventPackFull) : spawn.Count;
+            vars["pack" + i] = n == 0 ? "niemand" : n == 1 ? ThreatRules.CountText(spawn.Enemy, 1) : "etwa " + ThreatRules.CountText(spawn.Enemy, n);
+        }
     }
 
     Building TeamCentre(int team) =>

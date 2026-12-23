@@ -40,13 +40,16 @@ public partial class AudioManager
         (CraftRules45.Brickworks, Sfx.LoopSteam), (CraftRules45.Weaving, Sfx.LoopMill), // 0.45
         (IndustryRules46.Mechanics, Sfx.LoopMill), (IndustryRules46.BlastFurnace, Sfx.LoopSteam), (IndustryRules46.Factory, Sfx.LoopSteam), // 0.46
     };
-    static readonly HashSet<string> UiSounds = new() { Sfx.UiClick, Sfx.InventoryOpen, Sfx.InventoryClose, Sfx.Denied, Sfx.EventNotice, Sfx.EventAlert, Sfx.PingMark, Sfx.PingAlert, Sfx.PingHelp }; // 0.36: event signals; 0.42: signals
+    static readonly HashSet<string> UiSounds = new() { Sfx.UiClick, Sfx.InventoryOpen, Sfx.InventoryClose, Sfx.Denied, Sfx.EventNotice, Sfx.EventAlert, Sfx.PingMark, Sfx.PingAlert, Sfx.PingHelp, Sfx.RaidHorn, Sfx.WarnTone }; // 0.36: event signals; 0.42: signals
 
     AudioStreamPlayer _musicDanger, _musicCave;
     bool _moodMusicLoaded;
     readonly float[] _mood = { 1f, 0f, 0f }; // crossfade weights calm, danger, cave
     MusicMood _moodState = MusicMood.Calm;
     double _lastThreatMsec = double.NegativeInfinity;
+    double _lastFightMsec = double.NegativeInfinity;
+    /// <summary>0.49: a fight that concerns the player goes on now (own village, own units, the boss): danger music for a while.</summary>
+    public void NoteFight() => _lastFightMsec = Time.GetTicksMsec();
     float _bed = 1f; // weight of the plain nature bed (menu)
     readonly AudioStreamPlayer[] _layers = new AudioStreamPlayer[4];
     readonly float[] _layerWeight = new float[4], _layerTarget = new float[4];
@@ -215,15 +218,15 @@ public partial class AudioManager
         double nearest = double.PositiveInfinity;
         foreach (var u in session.Units.All)
         {
-            if (!CombatRules.IsHostile(u)) continue;
+            if (!CombatRules.IsHostile(u) || !AudioRules.Threatens(u.Kind, u.Activity == UnitActivity.Work)) continue; // 0.49: a wolf only when it attacks
             double dx = u.X - hx, dz = u.Z - hz, d = dx * dx + dz * dz;
             if (d < nearest) nearest = d;
         }
         nearest = Math.Sqrt(nearest);
         double now = Time.GetTicksMsec();
         if (nearest <= AudioRules.DangerLeave) _lastThreatMsec = now;
-        var mood = AudioRules.SelectMusic(_moodState, inCave, nearest, (now - _lastThreatMsec) / 1000.0);
-        SetMood(mood, double.IsInfinity(nearest) ? "no hostiles" : FormattableString.Invariant($"nearest hostile {nearest:0} m"));
+        var mood = AudioRules.SelectMusic(_moodState, inCave, nearest, (now - _lastThreatMsec) / 1000.0, (now - _lastFightMsec) / 1000.0);
+        SetMood(mood, now - _lastFightMsec < AudioRules.FightHold * 1000 ? "fight" : double.IsInfinity(nearest) ? "no hostiles" : FormattableString.Invariant($"nearest hostile {nearest:0} m"));
 
         // ---- ambience layers
         var clock = session.Clock;

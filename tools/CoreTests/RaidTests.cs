@@ -60,7 +60,7 @@ public static class RaidTests
             ("30 workers, Dorf, no defence", new(30, 22, 1), 2, 7, false),
             ("40 workers, Dorf, palisade, 5 soldiers", new(40, 28, 1, Soldiers: 5, Towers: 1, WallTier: 0, WallPieces: 60), 3, 10, true),
             ("80 workers, Handwerk, stone, 15 soldiers", new(80, 50, 2, Soldiers: 15, Towers: 4, WallTier: 1, WallPieces: 90), 6, 16, true),
-            ("200 workers, Industrie, stone, 40 soldiers", new(200, 120, 3, Soldiers: 40, Towers: 8, WallTier: 1, WallPieces: 150), 12, 18, true),
+            ("200 workers, Industrie, stone, 40 soldiers", new(200, 120, 3, Soldiers: 40, Towers: 8, WallTier: 1, WallPieces: 150), 12, 20, true),
         };
         int last = 0;
         foreach (var (name, c, min, max, ram) in rows)

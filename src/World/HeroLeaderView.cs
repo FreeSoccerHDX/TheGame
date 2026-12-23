@@ -62,7 +62,7 @@ public partial class HeroLeaderView : Node3D
         var h = Of(o.NetId);
         (h.Order, h.Until) = (o.Order, Now + o.Seconds);
         OrdersHeard++;
-        if (_view.Player != null && Math.Abs(_view.Player.WorldX - o.X) < 60 && Math.Abs(_view.Player.WorldZ - o.Z) < 60) Core.AudioManager.Play(Core.Sfx.AlarmBell);
+        if (_view.Player != null && Math.Abs(_view.Player.WorldX - o.X) < 60 && Math.Abs(_view.Player.WorldZ - o.Z) < 60) Core.AudioManager.Play(Core.Sfx.WarCry);
     }
 
     /// <summary>The ring of a hero is shown (tests).</summary>

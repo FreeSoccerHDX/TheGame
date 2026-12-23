@@ -22,6 +22,12 @@ public static class AudioRules
     public const double DangerLeave = 40.0;
     /// <summary>...and for this many seconds after the last one left (no flapping at the edge).</summary>
     public const double DangerHold = 6.0;
+    /// <summary>0.49: seconds the danger music goes on after the last sign of a fight.</summary>
+    public const double FightHold = 9.0;
+
+    /// <summary>0.49: a hostile near the hero means danger by itself; a wolf that only roams there does not.</summary>
+    public static bool Threatens(string kind, bool attacking) => attacking || kind != CombatRules.Wolf;
+
     /// <summary>Building loops farther than this (m, horizontal) from the listener focus are not played.</summary>
     public const double LoopRange = 55.0;
 
@@ -31,8 +37,11 @@ public static class AudioRules
     /// <paramref name="nearestHostile"/> is the distance to the nearest hostile (infinity = none);
     /// <paramref name="secondsSinceThreat"/> the time since a hostile was last within <see cref="DangerLeave"/>.
     /// </summary>
-    public static MusicMood SelectMusic(MusicMood current, bool inCave, double nearestHostile, double secondsSinceThreat)
+    /// <paramref name="secondsSinceFight"/>: 0.49, since a fight that concerns the player (his village, units, hero, the boss of a cave); it
+    /// is danger wherever the hero is, also in a cave.
+    public static MusicMood SelectMusic(MusicMood current, bool inCave, double nearestHostile, double secondsSinceThreat, double secondsSinceFight = double.PositiveInfinity)
     {
+        if (secondsSinceFight < FightHold) return MusicMood.Danger;
         if (inCave) return MusicMood.Cave;
         if (nearestHostile <= DangerEnter) return MusicMood.Danger;
         if (current == MusicMood.Danger && (nearestHostile <= DangerLeave || secondsSinceThreat < DangerHold)) return MusicMood.Danger;

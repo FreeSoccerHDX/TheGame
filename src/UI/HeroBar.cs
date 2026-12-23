@@ -139,7 +139,7 @@ public partial class HeroBar : Control
     void OnEvent(GameEvent e)
     {
         if (e is HeroAbilityEvent a && a.NetId == _actions?.LocalNetId)
-            Core.AudioManager.Play(a.Ability == AbilityDef.Whirl ? Core.Sfx.CombatSwing : Core.Sfx.AlarmBell);
+            Core.AudioManager.Play(a.Ability == AbilityDef.Whirl ? Core.Sfx.CombatSwing : Core.Sfx.WarCry);
     }
 
     // ---------------------------------------------------------------- input

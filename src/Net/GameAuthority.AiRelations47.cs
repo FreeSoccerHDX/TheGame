@@ -242,6 +242,7 @@ public sealed partial class GameAuthority
             d.AttackAt = Changes.Now + warning;
             ClanNotice(other, AiRelationRules.TextAttackWarning(Teams.NameOf(team.Id), party, warning));
             AiVillageChanged?.Invoke(team.Id, "attack-warn", $"{other} {party} in {warning:0}s");
+            SyncRaidStates49(); // 0.49: the raid banner
             _aiPublish47 = true;
             return;
         }
@@ -295,6 +296,7 @@ public sealed partial class GameAuthority
         var d = v.Dip;
         d.Squad = units.Where(u => u.Order == UnitOrder.Move).Select(u => u.Id).ToList();
         d.SquadKind = kind;
+        d.SquadSize = d.Squad.Count; // 0.49
         d.SquadTarget = target;
         double way = units.Max(u => Dist(u.X, u.Z, gx, gz)) / AiRelationRules.MarchSpeed;
         d.SquadBack = Changes.Now + way + AiRelationRules.StaySeconds;

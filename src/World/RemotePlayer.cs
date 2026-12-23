@@ -222,8 +222,31 @@ public partial class RemotePlayer : Node3D
             _model.SetTool(_tool);
         }
         _model.Animate(dt, _pose.Speed, _pose.Swimming, backward, _pose.WorkPhase, _pose.Airborne);
+        PoseRoll49(dt); // 0.49 dodge roll
         RemoteBuildHit(); // 0.13: hammer sound of another player's construction work
         UpdateTag();
+    }
+
+    float _rollT = -1f;
+
+    /// <summary>Dodge rolls seen (tests).</summary>
+    public int RollsSeen { get; private set; }
+
+    /// <summary>0.49: this hero rolls aside (HeroDodgeEvent); his way comes with his states.</summary>
+    public void Roll(double dx, double dz)
+    {
+        if (_down) return;
+        _rollT = 0f;
+        RollsSeen++;
+        Core.AudioManager.PlayAt(Core.Sfx.DodgeRoll, GlobalPosition + new Vector3(0f, 0.6f, 0f));
+    }
+
+    void PoseRoll49(float dt)
+    {
+        if (_rollT < 0f) return;
+        _rollT += dt;
+        RollPose.Apply(_model, _pose.Facing, _rollT, _model.TopHeight);
+        if (_rollT >= Game.DodgeRules.Seconds) _rollT = -1f;
     }
 
     void UpdateTransform()

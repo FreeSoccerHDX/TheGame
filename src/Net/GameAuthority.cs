@@ -117,6 +117,7 @@ public sealed partial class GameAuthority
         PlayerRemovedCrafting(netId, p);
         PlayerRemovedVitals(netId, p);
         _players.Remove(netId);
+        ForgetDodge49(netId); // 0.49
         PlayerRemovedDiplomacy(netId); // 0.19: open trade offers end
     }
 
@@ -179,6 +180,7 @@ public sealed partial class GameAuthority
         if (HandleTerrain(netId, p, command)) return; // 0.14 ramps (GameAuthority.Terrain.cs)
         if (HandleTransport(netId, command)) return; // carriers (GameAuthority.Transport.cs)
         if (HandleIntelligence(netId, p, command)) return; // 0.17 worker intelligence rules (GameAuthority.Intelligence.cs); before Combat (all-clear)
+        if (HandleDodge49(netId, p, command)) return; // 0.49 dodge roll (GameAuthority.Dodge49.cs)
         if (HandleCombat(netId, p, command)) return; // 0.14 combat (GameAuthority.Combat.cs)
         if (HandleRuins(netId, p, command)) return; // destroyed buildings (GameAuthority.Ruins.cs)
         if (HandleDefense(netId, p, command)) return; // 0.14 defence (GameAuthority.Defense.cs)
@@ -279,6 +281,7 @@ public sealed partial class GameAuthority
         TickCombat(dt); prof.Lap("combat"); // 0.14: enemy spawns, worker regeneration (GameAuthority.Combat.cs)
         TickDefense(dt); prof.Lap("defense"); // 0.14: towers shoot, garrisons (GameAuthority.Defense.cs)
         TickMilitary(dt); prof.Lap("military"); // 0.30: troop training, upkeep, ranks (GameAuthority.Military.cs)
+        TickHeroPiles49(dt); // 0.49: where a defeated hero's goods lie (GameAuthority.HeroDeath49.cs)
         TickHeroDown(dt); prof.Lap("hero_down"); // 0.14: defeated heroes lie down, then stand again (GameAuthority.HeroDown.cs)
         TickPlayerHealth(dt); prof.Lap("player_health"); // 0.14: heroes' health to everybody (GameAuthority.PlayerHealth.cs)
         TickUpgrades(dt); prof.Lap("upgrades"); // 0.15: sawmill blade state (GameAuthority.Upgrades.cs)

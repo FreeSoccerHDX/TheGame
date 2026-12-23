@@ -290,7 +290,7 @@ public partial class CaveView : Node3D
         }
         UpdateShell(delta); // 0.38: rock shell, decoration, lantern (CaveViewShell.cs)
         PlaceInside();
-        UpdateSlams((float)delta);
+        UpdateSlams((float)(delta * UnitView.SimRate)); // 0.49: game time, like the blow itself
         UpdatePending(delta);
         UpdateMouthGlow(); // 0.40 (CaveMouthClicks.cs)
     }

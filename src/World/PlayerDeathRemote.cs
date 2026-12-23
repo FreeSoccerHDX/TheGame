@@ -27,6 +27,8 @@ public partial class RemotePlayer
             _down = true;
             _awaitUp = false;
             _downT = 0f;
+            if (_rollT >= 0f && _model != null) RollPose.Reset(_model, _pose.Facing); // 0.49
+            _rollT = -1f;
             DownsSeen++;
             AudioManager.PlayAt(Sfx.PlayerDeath, GlobalPosition + new Vector3(0f, 1f, 0f), 0f);
             GD.Print($"[death] player {Info?.NetId} down at ({x:0.0}, {z:0.0}) sound {Sfx.PlayerDeath}");
