@@ -296,7 +296,7 @@ public partial class Main
         _menu.Visible = false;
         foreach (var (name, buildings, yaw, pitch, distance) in new[]
                  {
-                     ("village", MenuVillage49.Village, 0.6f, 35f, 34f), ("coast", MenuVillage49.Village, 2.5f, 35f, 75f), ("town", MenuVillage49.Town, 0.7f, 36f, 52f),
+                     ("village", MenuVillage49.Village, 0.6f, 35f, 40f), ("coast", MenuVillage49.Village, 0f, 24f, 40f), ("town", MenuVillage49.Town, 0.7f, 36f, 52f),
                  })
         {
             ShowMenuWorld(buildings, distance);

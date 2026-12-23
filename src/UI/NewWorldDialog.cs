@@ -241,7 +241,9 @@ public partial class NewWorldDialog : Control
     static void AddRow(GridContainer grid, string label, Control field)
     {
         var l = UiTheme.Label(label, 17, UiTheme.TextDim);
-        l.CustomMinimumSize = new Vector2(140, 0);
+        l.CustomMinimumSize = new Vector2(140, 42);
+        l.VerticalAlignment = VerticalAlignment.Center;
+        l.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin; // beside the first line of a taller field
         grid.AddChild(l);
         grid.AddChild(field);
     }
