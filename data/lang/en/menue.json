@@ -224,13 +224,12 @@
     "gestern {0}": "yesterday {0}"
   },
   "src/UI/NewWorldDialog.cs": {
-    "Standard": "Default",
     "keine": "none",
     "Name": "Name",
     "Ereignisse": "Events",
-    "Arbeiter": "Workers",
     "Bevölkerung": "Population",
     "Spiel": "Game",
+    "Arbeiter": "Workers",
     "Größe": "Size",
     "Name der Welt": "Name of the world",
     "Gegner": "Enemies",
@@ -266,8 +265,6 @@
     "Standard · {0} aktiv": "Default · {0} active",
     "Eigene Auswahl · {0} aktiv · {1} mit Fehlern": "Custom selection · {0} active · {1} with errors",
     "Eigene Auswahl · {0} aktiv": "Custom selection · {0} active",
-    "Eigene Auswahl": "Custom selection",
-    "{0} mit Fehlern": "{0} with errors",
     "Aktiv: {0}\nLadereihenfolge: {1}": "Active: {0!}\nLoad order: {1!}"
   },
   "src/UI/NewWorldDialog44.cs": {
@@ -308,7 +305,6 @@
     "UI-Größe": "UI size",
     "Größe von Menüs, Fenstern und Anzeigen. Auto passt sie an das Fenster an, die Prozente gelten im Vergleich dazu.\nGrößer geht es in diesem Fenster nicht: sonst passen nicht mehr alle Anzeigen hinein.": "Size of menus, windows, and displays. Auto fits them to the window; the percentages are relative to that.\nThey cannot get any bigger in this window: not all displays would fit.",
     "Größe von Menüs, Fenstern und Anzeigen. Auto passt sie an das Fenster an, die Prozente gelten im Vergleich dazu.": "Size of menus, windows, and displays. Auto fits them to the window; the percentages are relative to that.",
-    "Größer geht es in diesem Fenster nicht: sonst passen nicht mehr alle Anzeigen hinein.": "They cannot get any bigger in this window: not all displays would fit.",
     "Renderauflösung": "Render resolution",
     "Auflösung der 3D-Welt im Vergleich zum Fenster. Weniger entlastet die Grafikkarte stark, vor allem auf 4K. Menüs und Schrift bleiben scharf.": "Resolution of the 3D world compared to the window. Less takes a lot of load off the graphics card, especially in 4K. Menus and text stay sharp.",
     "Kantenglättung": "Anti-aliasing",
@@ -351,6 +347,7 @@
     "Unten eine Leiste mit den wichtigsten Tasten für die aktuelle Lage. Automatisch: an, nach 30 Minuten Spielzeit aus.": "A bar at the bottom with the most important keys for the moment. Automatic: on, then off after 30 minutes of play."
   },
   "src/UI/OptionsMenu.cs": {
+    "Standard": "Default",
     "Spielername": "Player name",
     "Audio": "Audio",
     "Grafik & Leistung": "Graphics & Performance",
@@ -428,7 +425,6 @@
     "Taste {0} ist fest vergeben.": "The key {0} is fixed.",
     "Taste {0} ist frei. Passende Aktionen": "The key {0} is free. Matching actions",
     "Taste {0} ist frei.": "The key {0} is free.",
-    "Passende Aktionen": "Matching actions",
     "Taste {0}: {1}": "Key {0}: {1}",
     "Nichts gefunden.": "Nothing found.",
     "{0} Treffer": "{0} {0|match|matches}",

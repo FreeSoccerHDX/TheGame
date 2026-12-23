@@ -258,7 +258,6 @@
     "geben Waren an andere Häfen weiter": "",
     "{0} trägt": "",
     "{0} tragen": "",
-    "trägt": "",
     "{0} baut": "",
     "{0} bauen": "",
     "{0} auf dem Rückweg": "",
@@ -465,7 +464,6 @@
     "Lager {0} + Held {1}": "",
     "Lager {0}": "",
     "{0} {1} – {2} (fehlen {3})": "",
-    "(fehlen {0})": "",
     "{0}: kein Limit": "",
     "Lagerkapazität aller Lager (Dorfzentrum und jedes Lager):\n{0}\n{1}": "",
     "je Rohstoff": "",
@@ -653,10 +651,7 @@
     "Genug Waffen im Dorflager – der Schmied wartet": "",
     "Fertigt: {0}": "",
     "Schmiedet: {0}": "",
-    "Fertigt": "",
-    "Schmiedet": "",
-    "{0}: {1} · {2} s (Forschung {3})": "",
-    "(Forschung {0})": ""
+    "{0}: {1} · {2} s (Forschung {3})": ""
   },
   "src/Game/WorkerFood.cs": {
     "Das kann man nicht essen": "",
@@ -692,7 +687,6 @@
   "src/Main/MainTech.cs": {
     "team={0} age={1} researched={2} queue={3} school={4} storage={5}": "",
     "Zeitalter: {0}\nNächstes: {1} (Forschung im Dorfzentrum)": "",
-    "Nächstes: {0} (Forschung im Dorfzentrum)": "",
     "Erforscht: {0}": ""
   },
   "src/Main/MainVillage.cs": {
@@ -737,7 +731,6 @@
     "Da liegt nichts": "",
     "„{0}“ entsteht am {1} – geh hin und öffne sie mit Linksklick": "",
     "„{0}“ entsteht an der {1} – geh hin und öffne sie mit Linksklick": "",
-    "an der": "",
     "{0} (höchstens {1})": ""
   },
   "src/Net/GameAuthority.Stations.cs": {
@@ -751,7 +744,6 @@
     "Das Lager ist voll: {0}": "",
     "Eingelagert: {0} – Lager voll: {1}": "",
     "Eingelagert: {0}": "",
-    "Lager voll: {0}": "",
     "Eingelagert: {0} {1} – Lager voll: {2}": "",
     "Eingelagert: {0} {1}": "",
     "{0}: {1} ist jetzt Stufe {2}": "",
@@ -839,16 +831,13 @@
     "Überschuss schlachten": "",
     "Kaufen": "",
     "{0}: {1} % – hungrig, Getreide als Futter hilft": "",
-    "hungrig, Getreide als Futter hilft": "",
     "Herde voll – der Hirte schlachtet den Überschuss": "",
     "Herde voll": "",
-    "der Hirte schlachtet den Überschuss": "",
     "Zu wenige Tiere für Nachwuchs": "",
     "Kein Nachwuchs (hungrig)": "",
     "Nachwuchs in {0}": "",
     "{0}: 1 je {1} alle {2} s (mit Hirte) · {3} Nahrung pro Stück": "",
     "{0}: 1 je {1} alle {2} s (mit Hirte)": "",
-    "{0} Nahrung pro Stück": "",
     "Wächst die Herde über {0}, schlachtet der Hirte das überzählige Tier ({1} Fleisch, {2}).": "",
     "{0} kaufen ({1} Nahrung)": "",
     "Bezahlt wird {0}.": ""
@@ -897,8 +886,6 @@
     "Stufe {0} · {1} ({2} in Arbeit)": "",
     "Stufe {0} · {1} · Aufstieg möglich": "",
     "Stufe {0} · {1} · {2} neu": "",
-    "({0} in Arbeit)": "",
-    "{0} neu": "",
     "{0}: erreicht": "",
     "{0}: aktuelle Stufe": "",
     "{0}: ab Zeitalter {1}, noch nicht erreicht": "",
@@ -949,8 +936,6 @@
     "Das Essen des Arbeiters in dein Inventar nehmen.\nDein Held muss in der Nähe stehen.": "",
     "Der Arbeiter ist {0}.\nEr hat {1} {2} dabei.": "",
     "Der Arbeiter ist {0}.\nEr hat kein Essen dabei und holt es aus dem Lager.": "",
-    "Er hat {0} {1} dabei.": "",
-    "Er hat kein Essen dabei und holt es aus dem Lager.": "",
     "Mehr passt nicht hinein, oder dein Held hat kein passendes Essen.": "",
     "Dein Held hat kein Essen zum Geben.": ""
   },
@@ -958,13 +943,10 @@
     "Klick: {0} auswählen und zeigen": ""
   },
   "src/UI/UnitMindGroup.cs": {
-    "{0} Träger": "",
     "Selbstständigkeit": "",
     "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Intelligenz des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: {0}.": "",
     "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Intelligenz des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: {0}.\n1 Arbeiter der Auswahl wird niedriger gehalten.": "",
     "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Intelligenz des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: {0}.\n{1} Arbeiter der Auswahl werden niedriger gehalten.": "",
-    "1 Arbeiter der Auswahl wird niedriger gehalten.": "",
-    "{0} Arbeiter der Auswahl werden niedriger gehalten.": "",
     "Träger holen volle Ausgänge ab und bringen Material, sonst nichts.\nNochmal drücken: wieder jede Arbeit.": "",
     "Selbstständigkeit: {0}": "",
     "Selbstständigkeit: {0} · Träger": "",
@@ -972,7 +954,6 @@
     "gemischt": ""
   },
   "src/UI/UnitPanel.cs": {
-    "leer": "",
     "{key:command}: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Umschalt+{key:command}: danach · Alt+{key:command}: Held läuft · {key:unit_stop}: Stopp · Doppelklick: alle dieser Art · Esc oder Klick ins Leere: abwählen": "",
     "Trägt": "",
     "Die Auswahl hört sofort auf und bleibt stehen (Taste {key:unit_stop}).\nAuch die danach geplanten Ziele fallen weg.\nKoordiniert das Dorf die Arbeiter, gibt es ihnen nach einer Weile wieder Arbeit.": "",
@@ -996,13 +977,11 @@
     "Patrouille ({key:troop_patrol})": "",
     "Haltung: {0} · Stellung halten": "",
     "Haltung: {0} · Stellung teils gehalten": "",
-    "Haltung: {0}": "",
-    "Stellung teils gehalten": ""
+    "Haltung: {0}": ""
   },
   "src/UI/WorkerRulesPopup.cs": {
     "Alarm": "",
     "Arbeiter-Intelligenz {0}": "",
-    "Alarm durch Regel": "",
     "aktiv": "",
     "Arbeiterregeln": "",
     "Noch keine Regeln.": "",

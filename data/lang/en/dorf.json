@@ -13,7 +13,6 @@
   },
   "src/Game/BuildingStock.cs": {
     "{0}: {1} / {2} ({3} Stapel)": "",
-    "({0} Stapel)": "",
     "Rohstoff – Träger bringen ihn aus dem Dorflager.": "",
     "Erzeugnis – Träger bringen es ins Dorflager.": ""
   },
@@ -297,7 +296,6 @@
     "Angreifer landen mit Booten aus {0} – {1}: {2}": "",
     "Überfall aus {0}: {1}": "",
     "Überfall aus {0} – {1}: {2}": "",
-    "Angreifer landen mit Booten": "",
     "Der angekündigte Überfall fällt aus": "",
     "Überfall abgewehrt": "",
     "Die Angreifer ziehen ab": ""
@@ -332,13 +330,9 @@
     "Handel gescheitert – die Waren sind nicht mehr da": "",
     "Gehandelt wird nur, was dein Held im Inventar trägt oder Arbeiter deines Clans in seiner Nähe (bis 10 m) tragen – nicht das Lager.": "",
     "{0}× {1} ({2} Inventar, {3} Arbeiter)": "",
-    "{0}× {1} ({2} Arbeiter)": "",
-    "({0} Inventar, {1} Arbeiter)": "",
-    "({0} Arbeiter)": "",
-    "{0} Inventar": ""
+    "{0}× {1} ({2} Arbeiter)": ""
   },
   "src/Game/Transport.cs": {
-    "Ausgang voll": "",
     "Ausgang voll – Träger schicken": "",
     "Material fehlt – Träger schicken": "",
     "Träger – gerade nichts zu holen": "",
@@ -352,14 +346,10 @@
     "Alle Träger sind beschäftigt: Stelle mehr ein (Dorfzentrum, Reiter „Arbeit“).": "",
     "{0}: Ausgang voll ({1}) und niemand trägt. {2}": "",
     "{0}: Material fehlt ({1}) und niemand trägt. {2}": "",
-    "Material fehlt": "",
     "Träger {0}/{1}, ausgelastet {2} % · automatisch nach Vorrang": "",
     "Träger {0}/{1}, ausgelastet {2} % · fest eingestellt": "",
     "Träger {0}/{1} · automatisch nach Vorrang": "",
-    "Träger {0}/{1} · fest eingestellt": "",
-    "ausgelastet {0} %": "",
-    "automatisch nach Vorrang": "",
-    "fest eingestellt": ""
+    "Träger {0}/{1} · fest eingestellt": ""
   },
   "src/Game/Troops44.cs": {
     "{0}: no building trains it": ""
@@ -380,13 +370,13 @@
     "Drohnen {0} → {1} · Reichweite {2} m → {3} m": "",
     "Schützen {0} → {1}": "",
     "Arbeiter {0} → {1}": "",
-    "Schützen": "",
     "Lagerplätze {0} → {1}": "",
     "{0} · Arbeitsbereich bis {1} m → {2} m": "",
     "Arbeitsbereich bis {0} m → {1} m": "",
     "Bäume je Setzling {0} → {1}": ""
   },
   "src/Game/Warnings44.cs": {
+    "Warnungen": "",
     "Überfall aus {0}": "",
     "Überfall aus {0} – {1}": "",
     "unbekannter Richtung": "",
@@ -398,9 +388,7 @@
     "Lager voll, Arbeiter warten": "",
     "Arbeiter hungern, kein Essen da": "",
     "{0}: {1} steht still": "",
-    "{0}: {1} Gebäude stehen still": "",
-    "{0} steht still": "",
-    "{0} Gebäude stehen still": ""
+    "{0}: {1} Gebäude stehen still": ""
   },
   "src/Game/Wonder46.cs": {
     "Abschnitt {0} von {1} „{2}“": "",
@@ -494,14 +482,12 @@
     "Erzeugung {0} von {1} kW · Verbrauch {2} kW": "",
     "Erzeugung {0} kW · Verbrauch {1} kW (davon Pflicht {2} kW)": "",
     "Erzeugung {0} kW · Verbrauch {1} kW": "",
-    "(davon Pflicht {0} kW)": "",
     "kein Erzeuger im Netz": "",
     "kein Erzeuger läuft (Brennstoff, Heizer oder Schalter prüfen)": "",
     "es fehlen {0} kW, {1} von {2} Erzeugern stehen still": "",
     "es fehlen {0} kW, baue mehr Erzeuger oder Ausbauten": "",
     "{0} steht still: {1}": "",
     "{0} stehen still: {1}": "",
-    "steht": "",
     "läuft gleich wieder an": "",
     "Beschleuniger und Lampen bekommen nichts": "",
     "Beschleuniger und Lampen bekommen {0} %": "",
@@ -553,13 +539,9 @@
     "„Bauen“ und „Transport“ stehen auf „Aus“ (Reiter „Arbeit“): Niemand baut daran.": "",
     "„Bauen“ steht auf „Aus“ (Reiter „Arbeit“): Niemand baut daran.": "",
     "„Transport“ steht auf „Aus“ (Reiter „Arbeit“): Niemand baut daran.": "",
-    "„Bauen“ und „Transport“ stehen": "",
-    "„Bauen“ steht": "",
-    "„Transport“ steht": "",
     "Keine Ausbauten unterwegs": "",
     "{0} im Bau, {1} warten": "",
     "{0} im Bau": "",
-    "{0} warten": "",
     "Material kommt": "",
     "Diesen Ausbau abbrechen. Das Material kommt zurück ins Dorflager.": ""
   },
@@ -578,7 +560,6 @@
     "fertig ausgebaut": "",
     "repariert {0} ({1} %)": "",
     "baut {0} ({1} %)": "",
-    "repariert": "",
     "{0} von {1} Bauten · {2}\n{3} Bewohner · {4} Wachen · Lager: {5}": "",
     "{0} · {1} · bisher {2} Tauschgeschäft": "",
     "{0} · {1} · bisher {2} Tauschgeschäfte": "",
@@ -586,21 +567,15 @@
     "Ziel: {0} · Stärke {1} · {2} Überfäll\n{3}": "",
     "Ziel: {0} · Stärke {1} · {2} Überfälle\n{3}": "",
     "Ziel: {0} · Stärke {1}\n{2}": "",
-    "{0} Überfäll": "",
-    "{0} Überfälle": "",
     "Euch unterworfen: kein Überfall, Handel wie mit Freunden, Tribut alle {0} Minuten ({1})": "",
     "Widerstand der Siedlung: {0} / {1} – eure Rammböcke belagern sie": "",
     "Widerstand der Siedlung: {0} / {1}": "",
-    "eure Rammböcke belagern sie": "",
     "Im Krieg: Rechtsklick mit einem Rammbock auf ein Gebäude belagert die Siedlung": "",
     "Zu wenig im Lager ({0}/{1})": "",
     "{0} im Lager · noch 1 Tausch möglich": "",
     "{0} im Lager · noch {1} Tausche möglich": "",
-    "noch 1 Tausch": "",
-    "noch {0} Tausche": "",
     "{0} gegen {1}\nBeziehung +{2}\n★ Freunde bekommen mehr": "",
-    "{0} gegen {1}\nBeziehung +{2}": "",
-    "★ Freunde bekommen mehr": ""
+    "{0} gegen {1}\nBeziehung +{2}": ""
   },
   "src/UI/HarbourSection.cs": {
     "Schiff bauen": "",
@@ -633,7 +608,6 @@
     "Stufe {0} / {1} · Reichweite {2} m · das Heimportal ist immer erreichbar": "",
     "{0} · Stufe {1} / {2} · Reichweite {3} m (Stufe {4}: {5} m) · das Heimportal ist immer erreichbar": "",
     "{0} · Stufe {1} / {2} · Reichweite {3} m · das Heimportal ist immer erreichbar": "",
-    "(Stufe {0}: {1} m)": "",
     "Kein Heimportal gebunden – unten „Als Heimportal binden“ wählen.": "",
     "noch nicht fertig": "",
     "{0} m – zu weit": "",
@@ -646,11 +620,9 @@
     "Heim {0} {1}": "",
     "Heim {0} {1} [Reisen]": "",
     "{0} {1} [Reisen]": "",
-    "Heim": "",
     "Noch kein anderes Portal. Baue ein zweites Portal (bis {0} m entfernt) oder ein Heimportal an einem beliebigen Ort.": "",
     "Kosten: {0}": "",
     "Kosten: {0} (fehlt)": "",
-    "(fehlt)": "",
     "Heimportal: {0}": ""
   },
   "src/UI/PowerOverviewTab46.cs": {
@@ -662,11 +634,6 @@
     "{0} Stromnetze · Erzeugung {1} kW · Verbrauch {2} kW · {3} Gebäude steht still": "",
     "{0} Stromnetze · Erzeugung {1} kW · Verbrauch {2} kW · {3} Gebäude stehen still": "",
     "{0} Stromnetze · Erzeugung {1} kW · Verbrauch {2} kW": "",
-    "Stromnetz": "",
-    "Stromnetze": "",
-    "{0} Gebäude steht still": "",
-    "Gebäude steht": "",
-    "Gebäude stehen": "",
     "Netz {0} · {1} und {2} weitere": "",
     "Netz {0} · {1}": "",
     "… und {0} weitere Netze": "",
@@ -681,7 +648,6 @@
     "Netz: {0}": "",
     "{0} – {1}. Braucht {2} kW.": "",
     "{0} – steht still: {1}. Braucht {2} kW.": "",
-    "steht still": "",
     "Strom · Reichweite {0} m zu Masten, {1} m zu Gebäuden": "",
     "Strom · Reichweite {0} m": "",
     "Ausgeschaltet: verbrennt nichts und liefert keinen Strom.\nDer Brennstoff bleibt drin.\nKlicken zum Einschalten.": "",
@@ -699,7 +665,6 @@
     "{0}\n{1}{2} · {3} kW": "",
     "Verbunden mit {0} Gebäude. Andere Masten bis {1} m, Erzeuger und Verbraucher bis {2} m werden von selbst angeschlossen.": "",
     "Verbunden mit {0} Gebäuden. Andere Masten bis {1} m, Erzeuger und Verbraucher bis {2} m werden von selbst angeschlossen.": "",
-    "Gebäuden": "",
     "Verbunden mit {0} Gebäude. Alles im Kreis wird von selbst angeschlossen – Leitungen verlegst du nicht.": "",
     "Verbunden mit {0} Gebäuden. Alles im Kreis wird von selbst angeschlossen – Leitungen verlegst du nicht.": "",
     "Ausgeschaltet – der Heizer wartet": "",
@@ -738,7 +703,6 @@
     "wird knapp.": "",
     "{0} Arbeiter und {1} Soldaten – {2} von {3} Plätzen belegt.\nHäuser und Dorfzentren geben mehr Platz.": "",
     "{0} Arbeiter – {1} von {2} Plätzen belegt.\nHäuser und Dorfzentren geben mehr Platz.": "",
-    "und {0} Soldaten": "",
     "Keine weiteren Vorräte im Dorflager": "",
     "Weitere Vorräte im Dorflager ({0})": "",
     "Sonst nichts im Lager.": "",
@@ -791,8 +755,7 @@
     "Aus dem Inventar nur das hineinlegen, wovon hier schon etwas liegt": "",
     "Alles einlagern": "",
     "Dein ganzes Inventar hineinlegen – so viel hineinpasst.\n{0}\n(„Proviant und Ausrüstung behalten“ stellst du im Fenster des Dorflagers um.)": "",
-    "Dein ganzes Inventar hineinlegen – so viel hineinpasst.": "",
-    "{0}\n(„Proviant und Ausrüstung behalten“ stellst du im Fenster des Dorflagers um.)": ""
+    "Dein ganzes Inventar hineinlegen – so viel hineinpasst.": ""
   },
   "src/UI/StorageWindow.cs": {
     "Kiste": "",
@@ -807,10 +770,8 @@
     "Schneller laden": "",
     "Ausbau – Lagerplatz {0} / {1}": "",
     "Ausbau – Lagerplatz {0} / {1} · Laden {2} / {3}": "",
-    "Laden {0} / {1}": "",
     "Platz: +{0} % · Ein-/Auslagern: {1} s je Stück (schneller mit jedem Zeitalter)": "",
     "Platz: +{0} % · Ein-/Auslagern: {1} s je Stück": "",
-    "(schneller mit jedem Zeitalter)": "",
     "{0} → Stufe {1}": "",
     "{0}\nWird ausgebaut: {1}\n{2}: {3} (reserviert, Träger bringen es)": "",
     "{0}\nWird ausgebaut: {1} – {2} %": "",
@@ -822,7 +783,6 @@
     "{0} ausbauen\n{1}\nKosten ({2}): {3}\nDas Material im Lager liegt schon hier: Es wird sofort gebaut.\n{4} s Arbeit („Bauen“).": ""
   },
   "src/UI/TowerSection.cs": {
-    "Stufe {0}": "",
     "Bogenschützen holen": "",
     "Freie Bogenschützen in der Nähe (bis 80 m) steigen auf die freien Plätze.\nArbeiter haben keinen Bogen und besetzen keinen Turm.\nDu kannst auch Bogenschützen auswählen und mit Rechtsklick auf den Turm schicken.\n{0}": "",
     "Erlaubte Besatzung": "",
@@ -836,8 +796,6 @@
     "Forschung (Kaserne) und Nebel ändern Reichweite und Schaden noch.\nBei Alarm steigen freie Bogenschützen in der Nähe auf alle Plätze.\nNur Bogenschützen besetzen Türme – Arbeiter haben keinen Bogen.": "",
     "{0} · oben, schießt": "",
     "{0} · auf dem Weg": "",
-    "oben, schießt": "",
-    "auf dem Weg": "",
     "Noch kein Schütze – nur Bogenschützen besetzen den Turm.\nWähle welche aus und klicke mit Rechts auf den Turm\noder drücke „Bogenschützen holen“.": "",
     "Keine Besatzung erlaubt.": "",
     "Ohne Besatzung: lädt sich, sobald Gegner in der Nähe sind.": "",
@@ -852,8 +810,7 @@
     "Träger schicken": "",
     "Der nächste freie Arbeiter bringt die Ware ins Lager und fehlendes Material her.\nOder: Arbeiter auswählen und das voll besetzte Gebäude mit Rechtsklick anklicken.": "",
     "Transport in Ordnung": "",
-    "1 Träger unterwegs": "",
-    "1 Träger": ""
+    "1 Träger unterwegs": ""
   },
   "src/UI/TroopWindow.cs": {
     "Truppen ausbilden": "",
@@ -894,9 +851,6 @@
     "{0}.\nLeistung: {1} kW{2}{3}{4}{5}": "",
     "{0}.\n · Arbeitsbereich bis {1} m{2}{3}{4}{5}": "",
     "{0}.\nArbeitsbereich bis {1} m{2}{3}{4}{5}": "",
-    "Arbeiter: {0}": "",
-    "Leistung: {0} kW": "",
-    "Arbeitsbereich bis {0} m": "",
     "Lagerplätze: {0}": "",
     "Wohnplätze: {0}": "",
     "Reichweite +{0} m durch den Ausbau": "",
@@ -906,8 +860,7 @@
     "Stufe {0} bringt": "",
     "Auf Stufe {0} ausbauen": "",
     "{0}Material aus dem Lager wird reserviert, Träger bringen es zum Gebäude.\nWas du im Inventar hast, übergibst du sofort.\nArbeiter bauen den Ausbau wie eine kleine Baustelle ({1} s Arbeit); das Gebäude arbeitet weiter.\nEisenbarren: Minen an eisenhaltigen Hängen fördern Eisenerz,\nder Ofen schmilzt 2 Eisenerz zu 1 Eisenbarren. Dann ins Dorflager bringen.": "",
-    "{0}Material aus dem Lager wird reserviert, Träger bringen es zum Gebäude.\nWas du im Inventar hast, übergibst du sofort.\nArbeiter bauen den Ausbau wie eine kleine Baustelle ({1} s Arbeit); das Gebäude arbeitet weiter.": "",
-    "Eisenbarren: Minen an eisenhaltigen Hängen fördern Eisenerz,\nder Ofen schmilzt 2 Eisenerz zu 1 Eisenbarren. Dann ins Dorflager bringen.": ""
+    "{0}Material aus dem Lager wird reserviert, Träger bringen es zum Gebäude.\nWas du im Inventar hast, übergibst du sofort.\nArbeiter bauen den Ausbau wie eine kleine Baustelle ({1} s Arbeit); das Gebäude arbeitet weiter.": ""
   },
   "src/UI/VillageWindow.cs": {
     "Arbeit": "",
@@ -935,8 +888,6 @@
     "Platz je Rohstoff: {0} · je Lebensmittel: {1} · Wasser: {2} (jedes Lager erweitert ihn)": "",
     "Klick: Lebensmittel zuklappen\nSumme aller Lebensmittel in Nahrungspunkten:\n{0}\nJedes Lebensmittel hat ein eigenes Limit ({1} Stück je Sorte).": "",
     "Klick: alle Lebensmittel einzeln zeigen\nSumme aller Lebensmittel in Nahrungspunkten:\n{0}\nJedes Lebensmittel hat ein eigenes Limit ({1} Stück je Sorte).": "",
-    "Klick: Lebensmittel zuklappen": "",
-    "Klick: alle Lebensmittel einzeln zeigen": "",
     "{0}\nKlick: zum Entnehmen auswählen · Umschalt+Klick: einen Stapel nehmen": "",
     "Wasser trinkst du am Brunnen (Rechtsklick) oder an Gewässern; Brunnen füllen den Vorrat auf": "",
     "Summe aller Lebensmittel in Nahrungspunkten – die einzelnen Lebensmittel kannst du entnehmen": "",
@@ -965,8 +916,6 @@
     "Träger holen volle Ausgänge ab und bringen Material. Nur sie tragen Ware für das Dorf.\nAutomatisch: so viele, wie der Vorrang von „Transport“ erlaubt.\nEinzelne Arbeiter machst du in ihrer Leiste zum Träger.\nHandkarren holen sie sich selbst aus dem Dorflager; der Werkzeugmacher baut sie (Forschung „Handkarren“).": "",
     "1 Betrieb steht still: {0}": "",
     "{0} Betriebe stehen still: {1}": "",
-    "1 Betrieb steht still": "",
-    "{0} Betriebe stehen still": "",
     "(gilt gerade)": "",
     "Dorf im Überblick": "",
     "Arbeiter bei der Arbeit": "",
@@ -980,6 +929,7 @@
     "Verlauf jeder Ware im Lager über die letzten 5, 10 oder 60 Minuten": ""
   },
   "src/UI/WarningColumn44.cs": {
+    "{0} neu": "",
     "Nichts Neues. Klicken: frühere Warnungen zeigen": "",
     "Klicken: einklappen": "",
     "Klicken: alle Warnungen zeigen": "",
@@ -997,8 +947,6 @@
     "Fehlt an der Baustelle": "",
     "1 Arbeiter baut: {0}": "",
     "{0} Arbeiter bauen: {1}": "",
-    "1 Arbeiter baut": "",
-    "{0} Arbeiter bauen": "",
     "Niemand baut gerade. Arbeiter kommen über „Bauen“, oder du baust selbst.": "",
     "Für den nächsten Abschnitt fehlt noch Material.": "",
     "Alles Material ist da.": "",

@@ -638,7 +638,6 @@
     "keine Boni": "",
     "Rechnung: {0} (Grenze erreicht)": "",
     "Rechnung: {0}": "",
-    "(Grenze erreicht)": "",
     "Ergebnis: {0}": "",
     "Basis = {0}": "",
     "Endwert = {0}": "",
@@ -931,8 +930,7 @@
     "Meter": "",
     "Zahlt: erst Dorflager, dann Inventar": "",
     "{0} Feld · {1}": "",
-    "{0} Felder · {1}": "",
-    "Felder": ""
+    "{0} Felder · {1}": ""
   },
   "src/UI/BuildMenuMarks.cs": {
     "Alle Markierungen aufheben": "",
@@ -942,7 +940,6 @@
     "Nichts markiert": "",
     "Markiert: {0} (mehr geht nicht)": "",
     "Markiert: {0}": "",
-    "(mehr geht nicht)": "",
     "Keine Mauern oder Wege im Rahmen": "",
     "Abriss anhalten: {0}": "",
     "Abreißen: {0}": "",
@@ -957,9 +954,7 @@
     "Breite {0} ({1}, + / −)": "",
     "{0}: {1} von {2} Feldern · {3} · {4} · loslassen: bauen · Rechtsklick: verwerfen": "",
     "{0} · {1} · am Ufer beginnen, Linksklick halten und übers Wasser ziehen · Rechtsklick: fertig": "",
-    "{0} · {1} · Linksklick halten und ziehen: Weglinie · Rechtsklick: fertig": "",
-    "am Ufer beginnen, Linksklick halten und übers Wasser ziehen": "",
-    "Linksklick halten und ziehen: Weglinie": ""
+    "{0} · {1} · Linksklick halten und ziehen: Weglinie · Rechtsklick: fertig": ""
   },
   "src/UI/BuildMenuRamp.cs": {
     "Rampe: {0}": "",
