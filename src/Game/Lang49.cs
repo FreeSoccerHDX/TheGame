@@ -56,6 +56,7 @@ public sealed class LangBook
         public string[] Literals;   // Literals[0] {Names[0]} Literals[1] …
         public string[] Names;
         public string English;
+        public bool Lines;          // has a line break itself; the others are only tried on single lines, no value runs over two
         public int Letters;         // letters in the literals: the more, the better the format describes a text
     }
 
@@ -103,6 +104,7 @@ public sealed class LangBook
         }
         f.Literals[^1] = german[at..];
         f.Letters = f.Literals.Sum(l => l.Count(char.IsLetter));
+        f.Lines = german.Contains('\n');
         _formats[german] = f;
     }
 
@@ -266,10 +268,11 @@ public sealed class LangBook
     Shown? ByFormat(string s, int depth)
     {
         List<Format> fits = null;
+        bool lines = s.Contains('\n');
         void Try(List<Format> list)
         {
             foreach (var f in list)
-                if (s.StartsWith(f.Literals[0], StringComparison.Ordinal) && s.EndsWith(f.Literals[^1], StringComparison.Ordinal)
+                if ((!lines || f.Lines) && s.StartsWith(f.Literals[0], StringComparison.Ordinal) && s.EndsWith(f.Literals[^1], StringComparison.Ordinal)
                     && (fits == null || !fits.Contains(f))) (fits ??= new()).Add(f);
         }
         foreach (var (from, to) in Words(s))
