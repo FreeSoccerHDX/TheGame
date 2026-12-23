@@ -1102,7 +1102,7 @@
     "Dieser Wegpunkt gehört zum Pfosten: Reißt du ihn ab, verschwindet der Wegpunkt.": "This waypoint belongs to the post: if you demolish it, the waypoint disappears.",
     "Tipp: Umschalt+Klick auf der Karte ({key:toggle_map}) setzt weitere Wegpunkte, ein Klick auf einen Wegpunkt öffnet ihn.": "Tip: Shift+click on the map ({key:toggle_map}) places more waypoints, a click on a waypoint opens it.",
     "einem Mitspieler": "another player",
-    "Gesetzt von {0} · bei {1} / {2}{3}": "Placed by {0} · at {1} / {2}{3}",
+    "Gesetzt von {0} · bei {1} / {2}{3}": "Placed by {0!} · at {1} / {2}{3}",
     "Name: {0}": "Name: {0!}",
     "Symbol: {0}": "Icon: {0}",
     "Teilen mit: {0}": "Share with: {0}",
@@ -1268,6 +1268,15 @@
     "{0} · {1} · von einem Mitspieler": "{0} · {1} · by another player",
     "{0} · {1} · von einem Mitspieler · Pfosten": "{0} · {1} · by another player · Post",
     "Wenn Betriebe mit vollem Ausgang {0}, dann {1}": "If workplaces with full output {0}, then {1}",
-    "Skill-Details": "Skill details"
+    "Skill-Details": "Skill details",
+    "gib": "give",
+    "Gesetzt von dir · bei {0} / {1}{2}": "Placed by you · at {0} / {1}{2}",
+    "Gesetzt von einem Mitspieler · bei {0} / {1}{2}": "Placed by another player · at {0} / {1}{2}",
+    "ist": "is",
+    "ist nicht": "is not",
+    "mindestens": "at least",
+    "höchstens": "at most",
+    "pausieren": "pause",
+    "weiter betreiben": "keep running"
   }
 }
