@@ -26,6 +26,7 @@ public static class BiomeTests
         add("biomes: rocks: about three times as many in the grassland, most of them in groups", Rocks);
         add("biomes: plants fit their biome, every kind has its resource, bushes are no trees", Plants);
         add("biomes: the water of the snow land is ice: walkable, no boats, no building", Ice);
+        add("biomes: the edge of the ice dips under the water without a step", IceEdge);
         add("biomes: growth factors, texts of forester, field and well", Growth);
         add("biomes: the hero cannot plant in the desert; saplings grow at the speed of the ground and become its trees", Planting);
         add("biomes: a forester in the desert says why he waits", DesertForester);
@@ -404,7 +405,8 @@ public static class BiomeTests
                 float raw = g.TerrainHeight(x, z);
                 if (raw >= -0.3f || g.InSettlement(x, z) || g.InCave(x, z)) continue;
                 float h = g.Height(x, z);
-                if (g.Biomes.At(x, z) != Biome.Snow) { Assert.True(h < 0f, "open water stays water"); open++; }
+                // 0.49: the ice runs out over some metres beyond the border of the snow land.
+                if (g.Biomes.At(x, z) != Biome.Snow) { Assert.True(h < 0f || g.Biomes.Outside(Biome.Snow, x, z) < 5, "open water stays water"); open++; }
                 else if (raw > -BiomeRules.IceMaxDepth)
                 {
                     Assert.Near(BiomeRules.IceLevel, h, 1e-4, "frozen");
@@ -422,6 +424,35 @@ public static class BiomeTests
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
         string problem = GameAuthority.PlacementProblem(BuildingDatabase.Get(VillageRules.House), 0, 0, 0, (x, z) => BiomeRules.IceLevel, null, null, null);
         Assert.Equal(BiomeRules.TextIce, problem, "no house on the ice");
+    }
+
+    /// <summary>0.49: at the edge of the ice the ground dips under the water without a step (no saw along the squares).</summary>
+    static void IceEdge()
+    {
+        int edges = 0, steep = 0;
+        foreach (int seed in Seeds)
+        {
+            var g = World(seed);
+            for (int i = 0; i < 60000; i++)
+            {
+                ulong r = SplitMix64.Hash(seed, i, 0, 11);
+                double x = Math.Floor((SplitMix64.Unit(r, 0) - 0.5) * 9800), z = Math.Floor((SplitMix64.Unit(r, 1) - 0.5) * 9800);
+                if (!WorldGenerator.IsIce(g.Height(x, z)) || g.InSettlement(x, z)) continue;
+                // Walk east to the end of the ice; it must be an end towards water.
+                float before = BiomeRules.IceLevel, h = before;
+                for (int k = 1; k < 400; k++)
+                {
+                    h = g.Height(x + k, z);
+                    if (h > BiomeRules.IceLevel + 1e-4f || h < 0f) break;
+                    before = h;
+                }
+                if (h >= 0f || WorldGenerator.IsIce(before) && h > -0.001f) continue;
+                edges++;
+                if (h < -0.6f) steep++;
+            }
+        }
+        Console.WriteLine($"  edges of the ice {edges}, with a step {steep}");
+        Assert.True(edges > 20 && steep * 5 < edges, $"the ice dips under the water: {edges} edges, {steep} with a step");
     }
 
     // ---------------------------------------------------------------- rules

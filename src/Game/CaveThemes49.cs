@@ -20,6 +20,8 @@ public sealed class CaveThemeDef
     public List<float> Lantern { get; set; } = new();
     /// <summary>Factors on the amount of decoration by kind ("stalactite", "crystal" …; CaveDecoKind).</summary>
     public Dictionary<string, float> Decor { get; set; } = new();
+    /// <summary>Colour of the torches' light; empty = a warm fire. A cold one burns with a blue flame.</summary>
+    public List<float> Torch { get; set; } = new();
     /// <summary>Monsters instead of CaveData.Enemies (empty = those).</summary>
     public List<CaveEnemyDef> Enemies { get; set; } = new();
     /// <summary>The guardian instead of CaveBossDef.Kind (empty = that one); he fights with the same special attacks.</summary>
@@ -36,6 +38,7 @@ public sealed class CaveThemeDef
     static (float R, float G, float B) Rgb(List<float> c) => c is { Count: 3 } ? (c[0], c[1], c[2]) : (1f, 1f, 1f);
     public (float R, float G, float B) TintRgb => Rgb(Tint);
     public (float R, float G, float B)? LanternRgb => Lantern is { Count: 3 } ? Rgb(Lantern) : null;
+    public (float R, float G, float B)? TorchRgb => Torch is { Count: 3 } ? Rgb(Torch) : null;
 
     /// <summary>After reading: no nulls, the decoration kinds parsed.</summary>
     public void Clean()

@@ -268,7 +268,7 @@ public partial class CaveView
                     Add("web", () => new QuadMesh { Size = Vector2.One }, WebMat, new Transform3D(Sc(Rot(d.Yaw, -d.Tilt), d.Size, d.Size, 1f), at), new Color(0.92f, 0.92f, 0.95f, 0.75f));
                     break;
                 case CaveDecoKind.Puddle:
-                    Add("puddle", () => new CylinderMesh { TopRadius = 1f, BottomRadius = 1f, Height = 0.01f, RadialSegments = 14, Rings = 1 }, PuddleMat,
+                    Add("puddle", () => new PlaneMesh { Size = new Vector2(3.2f, 3.2f) }, PuddleMat,
                         new Transform3D(Sc(Rot(d.Yaw), d.Size, 1f, d.Size * 0.65f), at), new Color(1f, 1f, 1f));
                     break;
                 case CaveDecoKind.Moss:

@@ -39,6 +39,13 @@ public partial class RemotePlayerSet : Node3D
         }
     }
 
+    /// <summary>0.49: place, height, swimming and speed of the players shown (ripples in the water).</summary>
+    public IEnumerable<(double X, double Z, float Y, bool Swims, float Speed)> InWater()
+    {
+        foreach (var p in _players.Values)
+            if (p.HasState && p.Visible) yield return p.WaterState;
+    }
+
     /// <summary>A player joined (or is already there when we join). Shown once the first state arrives. Adding a known net id updates name and colour.</summary>
     public void Add(PlayerInfo info)
     {

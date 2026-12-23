@@ -350,7 +350,8 @@
         "military46": 80,
         "castle45": 70,
         "wonder46": 110,
-        "look49": 5
+        "look49": 5,
+        "optics49": 110
     },
     "mpDefault": 20,
     "tourDefault": 20
