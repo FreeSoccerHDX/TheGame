@@ -7,7 +7,7 @@ namespace Gnomeworks.Game;
 // Building.BurnItem with Building.BurnLeft seconds of running (it can not be taken back, so taking fuel out and
 // putting it back in gives no free power). The burning item runs down only while the generator's network draws
 // power. Building.Off ("Deaktiviert", SetGeneratorCommand) stops a generator for good: it keeps its fuel and the
-// burning item, burns nothing and delivers nothing. The Holzgenerator delivers 10 kW; its upgrades
+// burning item, burns nothing and delivers nothing. The Holzgenerator delivers 16 kW (0.49, was 10); its upgrades
 // (UpgradeRules, levels 2 and 3) raise the output and the burn time per item (more power per log).
 // 0.33 (agent U): the Dampfmaschine's upgrades do the same instead of adding a second stoker: 50 → 70 → 90 kW and
 // ×1 → ×1,25 → ×1,5 burn time per log (one stoker at every level). Energy per log: 1500 → 2625 → 4050 kJ, i.e.
@@ -18,7 +18,7 @@ namespace Gnomeworks.Game;
 /// <summary>Numbers and texts of fuel generators (0.32).</summary>
 public static class GeneratorRules
 {
-    /// <summary>Extra output per upgrade level of the Holzgenerator (share of the base output): 10 → 15 → 20 kW.</summary>
+    /// <summary>Extra output per upgrade level of the Holzgenerator (share of the base output): 16 → 24 → 32 kW.</summary>
     public const double OutputPerLevel = 0.5;
     /// <summary>Extra burn time per upgrade level of the Holzgenerator (share of the base time): ×1 → ×1.5 → ×2.</summary>
     public const double BurnPerLevel = 0.5;
@@ -52,7 +52,7 @@ public static class GeneratorRules
     /// <summary>Burn time multiplier by upgrade level (1 for other generators).</summary>
     public static double BurnFactor(Building b, BuildingDef def) => UpgradesEfficiency(def) ? 1 + (Stoked(def) ? SteamBurnPerLevel : BurnPerLevel) * UpgradeRules.Tier(b) : 1;
 
-    /// <summary>"Leistung 10 → 15 kW · Brennstoff hält 100 → 150 %" for the upgrade window ("" for other buildings).</summary>
+    /// <summary>"Leistung 16 → 24 kW · Brennstoff hält 100 → 150 %" for the upgrade window ("" for other buildings).</summary>
     public static string EffectText(Building b, BuildingDef def, Building next)
     {
         if (!UpgradesEfficiency(def)) return "";

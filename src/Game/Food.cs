@@ -38,8 +38,10 @@ public static class FoodRules
     /// <summary>Game seconds from sowing to ripe grain.</summary>
     public const double GrowSeconds = 240;
     public const double HarvestSeconds = 6;
-    /// <summary>Grain of one harvest of a 4×4 field.</summary>
-    public const int GrainPerHarvest = 10;
+    /// <summary>Grain of one harvest of a 4×4 field (0.49: 20, was 10; the research "field.yield" adds to it, <see cref="HarvestYield"/>).</summary>
+    public const int GrainPerHarvest = 20;
+    /// <summary>0.49: room a field needs for its next harvest with all research; below it the carriers are called.</summary>
+    public const int HarvestRoom = 30;
     /// <summary>Spots inside the field the farmer works at, relative to the footprint (0..1).</summary>
     public static readonly (double U, double V)[] FieldSpots = { (0.3, 0.3), (0.7, 0.7) };
     /// <summary>Growth stages: 0 bare, 1 sown, 2 sprouting, 3 growing, 4 ripe.</summary>
@@ -80,6 +82,12 @@ public static class FoodRules
     public const int SaplingStages = 4;
 
     public const string TextNeedsWater = "Die Fischerhütte muss am Wasser stehen";
+
+    /// <summary>0.49: grain of one harvest with the village's bonus ("field.yield" as a factor, 1 = none).</summary>
+    public static int HarvestYield(double factor) => Math.Max(1, (int)Math.Round(GrainPerHarvest * factor));
+
+    /// <summary>0.49: room in the field without which the farmer does not harvest (a mod's bigger yield waits for no more than the carriers clear).</summary>
+    public static int RoomForHarvest(double factor) => Math.Min(HarvestRoom, HarvestYield(factor));
 
     public static bool IsWorkplace(string def) => def != null && Workplaces.Contains(def);
 

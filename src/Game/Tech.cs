@@ -46,6 +46,8 @@ public sealed partial class AgeDef
     public List<string> Requires { get; set; } = new();
     /// <summary>Building types the team must own (finished) before advancing.</summary>
     public List<string> Buildings { get; set; } = new();
+    /// <summary>0.49: building types of which the team must own one, no matter which (finished); the first is what an AI village builds.</summary>
+    public List<string> BuildingsAny { get; set; } = new();
     /// <summary>Where the advance runs (default: the town centre).</summary>
     public string Building { get; set; }
     /// <summary>Modifiers the age itself grants.</summary>
@@ -142,6 +144,7 @@ public static class TechDatabase
             a.Cost = NormalizeCost(a.Id, a.Cost, warnings);
             a.Requires = CleanIds(a.Requires);
             a.Buildings = CleanIds(a.Buildings);
+            a.BuildingsAny = CleanIds(a.BuildingsAny); // 0.49
             a.Effects = NormalizeEffects(a.Id, a.Effects, warnings);
             AgeRules.Normalize(a, warnings); // 0.44
             if (!(a.Seconds >= 0f) || !float.IsFinite(a.Seconds)) a.Seconds = 0f;
@@ -277,11 +280,12 @@ public static class TechDatabase
                 }
             if (checkBuildings)
             {
-                foreach (var b in a.Buildings.ToList())
+                foreach (var b in a.Buildings.Concat(a.BuildingsAny).ToList())
                     if (BuildingDatabase.Get(b) == null)
                     {
                         w.Add($"{a.Id}: unknown required building \"{b}\" dropped");
                         a.Buildings.Remove(b);
+                        a.BuildingsAny.Remove(b);
                     }
                 if (a.Building != null && BuildingDatabase.Get(a.Building) == null)
                 {
@@ -404,7 +408,7 @@ public enum TechStatus
 /// <summary>Rules of research and ages (shared by the authority and the client's window).</summary>
 public static class TechRules
 {
-    /// <summary>Jobs one building may hold (the first runs).</summary>
+    /// <summary>Researches one building may hold (the first runs; 0.49: the advance into an age does not count, it has its own lane).</summary>
     public const int MaxQueuePerBuilding = 5;
 
     // Modifier keys of the base game (docs/MODDING.md). Percent keys: +25 = 25 % faster/more.
@@ -424,6 +428,8 @@ public static class TechRules
     public const string KeyTrain = "worker.trainSpeed";
     /// <summary>0.15: percent work speed of production buildings (mill, saw, furnace and other machines).</summary>
     public const string KeyProduction = "production.speed";
+    /// <summary>0.49: percent more grain of a harvest (Dreifelderwirtschaft).</summary>
+    public const string KeyFieldYield = "field.yield";
     /// <summary>0.15: percent longer tool life (workers and hero): wear per strike is divided by the factor.</summary>
     public const string KeyToolDurability = "tool.durability";
     /// <summary>0.15: percent range of the team's watchtowers.</summary>
@@ -561,8 +567,21 @@ public static class TechRules
         var missing = age.Requires.Where(r => t?.Has(r) != true).Select(NameOf).ToList();
         var list = buildings?.ToList() ?? new List<Building>();
         foreach (var b in age.Buildings)
-            if (!list.Any(x => x.Def == b && x.Construction == null && VillageRules.TeamOf(x) == team)) missing.Add(NameOf(b));
+            if (!Owns(b)) missing.Add(NameOf(b));
+        if (age.BuildingsAny.Count > 0 && !age.BuildingsAny.Any(Owns)) missing.Add(AnyText(age)); // 0.49
+        bool Owns(string b) => list.Any(x => x.Def == b && x.Construction == null && VillageRules.TeamOf(x) == team);
         return missing.Count > 0 ? $"Benötigt: {string.Join(", ", missing)}" : null;
+    }
+
+    /// <summary>0.49: "Holzgenerator oder Wasserrad", the buildings of which one is enough for the age ("" = none).</summary>
+    public static string AnyText(AgeDef age) => string.Join(" oder ", (age?.BuildingsAny ?? new List<string>()).Select(NameOf));
+
+    /// <summary>0.49: everything an age asks for besides its cost, for the research window.</summary>
+    public static List<string> AgeNeeds(AgeDef age)
+    {
+        var needs = age.Requires.Concat(age.Buildings).Select(NameOf).ToList();
+        if (age.BuildingsAny.Count > 0) needs.Add(AnyText(age));
+        return needs;
     }
 
     /// <summary>"Es fehlt: 20 Holz (5 im Lager)" when the stockpile cannot pay, else null.</summary>
@@ -621,9 +640,16 @@ public static class TechRules
         return null;
     }
 
-    /// <summary>True for the first job of its building (the one being worked on).</summary>
+    /// <summary>True for the first job of its building (the one being worked on); 0.49: an advance and a research run side by side.</summary>
     public static bool IsRunning(ResearchJob job, TechTeamData t) =>
-        job != null && t?.Queue?.FirstOrDefault(j => j.BuildingId == job.BuildingId) == job;
+        job != null && t?.Queue?.FirstOrDefault(j => SameLane(j, job)) == job;
+
+    /// <summary>0.49: the two jobs wait for each other: same building, both research or both an advance into an age (which has its own lane).</summary>
+    public static bool SameLane(ResearchJob a, ResearchJob b) => a != null && b != null && a.BuildingId == b.BuildingId && IsAge(a.Id) == IsAge(b.Id);
+
+    /// <summary>0.49: jobs of one lane (research, or the advance) in a building.</summary>
+    public static int LaneLength(TechTeamData t, long building, bool age) =>
+        t?.Queue?.Count(j => j != null && j.BuildingId == building && IsAge(j.Id) == age) ?? 0;
 
     /// <summary>German text of an effect: "+5 Tragekraft der Arbeiter", "+15 % Sammelgeschwindigkeit".</summary>
     public static string EffectText(TechEffect e)
@@ -643,6 +669,7 @@ public static class TechRules
             KeyResearch => $"{v} % Forschungsgeschwindigkeit",
             KeyTrain => $"{v} % Ausbildungstempo neuer Arbeiter",
             KeyProduction => $"{v} % Arbeitstempo von Mühle, Säge und Ofen",
+            KeyFieldYield => $"{v} % Getreide je Ernte", // 0.49
             KeyToolDurability => $"{v} % Haltbarkeit der Werkzeuge",
             KeyTowerRange => $"{v} % Reichweite der Wachtürme",
             KeyTowerDamage => $"{v} % Schaden der Wachtürme",

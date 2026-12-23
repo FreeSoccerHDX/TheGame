@@ -52,7 +52,7 @@
       "title": "Zeitalter",
       "category": "grundlagen",
       "aliases": ["Forschung"],
-      "text": "Es gibt {ages:count} Zeitalter: {ages:names}. Jedes schaltet neue Gebäude und Forschungen frei und erlaubt mehr Bewohner. Das Baumenü zeigt die Gebäude des nächsten Zeitalters grau, spätere noch nicht.\n\n**Forschung:** im Dorfzentrum „Forschung und Zeitalter“. Jede Forschung läuft in ihrem Gebäude (Dorfzentrum, Schule, Labor, Kriegsakademie) und kostet aus dem Dorflager.",
+      "text": "Es gibt {ages:count} Zeitalter: {ages:names}. Jedes schaltet neue Gebäude und Forschungen frei und erlaubt mehr Bewohner. Das Baumenü zeigt die Gebäude des nächsten Zeitalters grau, spätere noch nicht.\n\n**Forschung:** im Dorfzentrum „Forschung und Zeitalter“. Jede Forschung läuft in ihrem Gebäude (Dorfzentrum, Schule, Labor, Kriegsakademie) und kostet aus dem Dorflager. Das nächste Zeitalter läuft neben der übrigen Forschung des Dorfzentrums.",
       "see": ["building.school", "building.laboratory"],
     },
     {
@@ -60,7 +60,7 @@
       "title": "Nahrung",
       "category": "grundlagen",
       "aliases": ["Essen"],
-      "text": "Arbeiter essen aus dem Dorflager; Ausbildung und Soldaten kosten Nahrung. Jedes Lebensmittel hat eigenen Lagerplatz, „Nahrung“ ist ihre Summe.\n\n**Quellen:** Sammlerhütte (Äpfel), Feld + Mühle (Brot), Fischerhütte, Jagdhütte, Hühnerstall und Weide.",
+      "text": "Arbeiter essen aus dem Dorflager; Ausbildung und Soldaten kosten Nahrung. Jedes Lebensmittel hat eigenen Lagerplatz, „Nahrung“ ist ihre Summe.\n\n**Quellen:** Sammlerhütte (Äpfel), Feld + Mühle (Brot), Fischerhütte, Jagdhütte, Hühnerstall und Weide, in der letzten Zeit das Gewächshaus.\n\n**Jagd:** Jede Jagdhütte braucht ihr eigenes Revier. Überschneiden sich zwei Reviere, teilen sie sich das Wild.",
       "see": ["wiki.bread", "wiki.vitals"],
     },
     {
@@ -144,7 +144,7 @@
       "title": "Wunder",
       "category": "zusammenspiel",
       "aliases": ["Wunders", "Endziel"],
-      "text": "Das große Ziel der Gnomen-Hochtechnik ist die **Weltenuhr**. Jeder Clan kann eine bauen.\n\n**Fünf Abschnitte:** Das Fundament setzt du wie jedes Gebäude. Jeden weiteren Abschnitt beginnst du im Fenster der Weltenuhr, sobald das Material im Dorflager liegt. Er braucht bis zu 1500 Stück einer Ware: Baue genug Lager und baue sie aus.\n\n**Angriffe:** Niedergekämpft verliert sie höchstens einen Abschnitt. Repariert sie, dann geht es weiter.\n\n**Vollendet:** Betriebe und Forschung laufen dauerhaft 5 % schneller, und du kannst normal weiterspielen. Die Zahlen eures Dorfes stehen im Fenster der Weltenuhr.",
+      "text": "Das große Ziel der Gnomen-Hochtechnik ist die **Weltenuhr**. Jeder Clan kann eine bauen.\n\n**Fünf Abschnitte:** Den ersten setzt du wie jedes Gebäude, die weiteren beginnst du in ihrem Fenster. Ein Abschnitt braucht bis zu 1500 Stück einer Ware: Baue genug Lager.\n\n**Überfälle:** Bei halber Arbeit lockt jeder weitere Abschnitt einen großen Trupp an, 3 Minuten vorher angekündigt (nur in Welten mit Überfällen). Niedergekämpft verliert sie höchstens einen Abschnitt.\n\n**Vollendet:** Betriebe, Forschung, Sammeln, Bauen und Ausbildung laufen dauerhaft 25 % schneller, Truppen treffen 25 % härter. Du bekommst das Kostüm „Weltenuhr“ und kannst neue Welten mit großem Startlager beginnen.",
       "see": ["building.wonder", "building.storehouse", "wiki.ages"],
     },
     {
@@ -186,7 +186,7 @@
       "title": "Feld, Mühle und Brot",
       "category": "zusammenspiel",
       "aliases": ["Brotkette"],
-      "text": "Der Bauer sät und erntet Getreide auf dem Feld. Träger bringen es zur Mühle, der Müller macht aus 6 Getreide 1 Brot. Brot ist die beste Nahrung.\n\nFeldpflege (gießen, jäten) lässt das Korn schneller wachsen; im Winter wächst nichts.",
+      "text": "Der Bauer sät und erntet Getreide auf dem Feld. Träger bringen es zur Mühle, der Müller macht aus 6 Getreide 1 Brot. Brot ist die beste Nahrung.\n\nJede Ernte bringt 20 Getreide, mit der Forschung **Dreifelderwirtschaft** (Schule) 30. Feldpflege (gießen, jäten) lässt das Korn schneller wachsen; im Winter wächst nichts.",
       "see": ["building.field", "building.mill", "wiki.food"],
     },
     {
@@ -204,8 +204,8 @@
       "title": "Strom",
       "category": "zusammenspiel",
       "aliases": ["Stromnetz"],
-      "text": "Ab der Gildenzeit mit Wasserrad und Strommast; Holzgenerator, Dampfmaschine und Lampe kommen in der Dampfzeit, das Kraftwerk (250 kW) in der Elektrozeit. Nachts laufen beide Kessel mit ihrem Vorrat weiter. Strommasten verbinden alles im Umkreis von 8 m von selbst, Hochspannungsmasten überbrücken 20 m.\n\nMühle und Sägewerk arbeiten mit Strom doppelt so schnell. Späte Gebäude wie die Fabrik brauchen Strom: Ohne ihn stehen sie still, ein rotes Blitzzeichen schwebt darüber.\n\nReicht der Strom nicht, werden zuerst diese Gebäude versorgt – ganz oder gar nicht, hohe Priorität zuerst. Was übrig bleibt, teilen sich Mühle, Sägewerk und Lampen. Die Übersicht steht im Dorfzentrum unter „Strom“.",
-      "see": ["building.power_pole", "building.steam_engine", "building.power_plant", "building.water_wheel"],
+      "text": "Ab der Gildenzeit mit Wasserrad (20 kW), Holzgenerator (16 kW) und Strommast; Dampfmaschine und Lampe kommen in der Dampfzeit, das Kraftwerk (250 kW) in der Elektrozeit. Nachts laufen beide Kessel weiter. Strommasten verbinden alles im Umkreis von 8 m von selbst, Hochspannungsmasten überbrücken 20 m.\n\nMühle und Sägewerk arbeiten mit Strom doppelt so schnell. Späte Gebäude wie die Fabrik brauchen Strom: Ohne ihn stehen sie still, ein rotes Blitzzeichen schwebt darüber.\n\nReicht der Strom nicht, werden zuerst diese Gebäude versorgt – ganz oder gar nicht, hohe Priorität zuerst. Was übrig bleibt, teilen sich Mühle, Sägewerk und Lampen. Die Übersicht steht im Dorfzentrum unter „Strom“.",
+      "see": ["building.power_pole", "building.steam_engine", "building.power_plant", "building.water_wheel", "building.burner_generator"],
     },
     // ---------------------------------------------------------------- Arbeiter
     {
@@ -243,7 +243,7 @@
       "title": "Wohnen",
       "category": "arbeiter",
       "aliases": ["Wohnhaus", "Häuser", "Hausbonus"],
-      "text": "Jeder Arbeiter braucht einen Platz. Die Hütte (5) baust du am selben Ort aus: im Dorf zum Haus (7), im Handwerk zum Großen Haus (9). Dazu kommen das Langhaus (14, ab Handwerk) und das Steinhaus (18, ab Ritterzeit, aus Steinziegeln), später das Mietshaus (30 bis 50, ab Dampfzeit) und der Wohnblock (60 bis 100, ab Elektrozeit).\n\n**Hausbonus:** Wer nachts im Haus schläft, arbeitet am nächsten Tag 10 % schneller.\n\n**Bedürfnisse:** Größere Häuser geben den Bonus nur mit mehreren Sorten Nahrung im Lager (2 bis 4) und einem Brunnen in der Nähe, Mietshaus und Wohnblock brauchen dazu Strom. Fehlt etwas, entfällt nur der Bonus. Das Hausfenster zeigt, was fehlt.",
+      "text": "Jeder Arbeiter braucht einen Platz. Die Hütte (5) baust du aus: im Dorf zum Haus (7), im Handwerk zum Großen Haus (9). Dazu kommen das Langhaus (14, ab Handwerk) und das Steinhaus (18, ab Ritterzeit, aus Steinziegeln), später das Mietshaus (30 bis 50, ab Dampfzeit) und der Wohnblock (60 bis 100, ab Elektrozeit). Die größeren Ausbauten brauchen Tuch aus der Weberei.\n\n**Hausbonus:** Wer nachts im Haus schläft, arbeitet am nächsten Tag 10 % schneller.\n\n**Bedürfnisse:** Größere Häuser geben den Bonus nur mit mehreren Sorten Nahrung im Lager (2 bis 4) und einem Brunnen in der Nähe, Mietshaus und Wohnblock brauchen dazu Strom. Fehlt etwas, entfällt nur der Bonus. Das Hausfenster zeigt, was fehlt.",
       "see": ["building.house", "building.longhouse", "building.stone_house", "building.tenement", "building.apartment_block", "wiki.night_rest"],
     },
     {
@@ -345,7 +345,7 @@
       "aliases": ["Heimportal", "Portal-Reise"],
       "image": "portal.png",
       "caption": "Ein Portal",
-      "text": "Ab dem Zeitalter Dorf. Linksklick wählt ein eigenes Portal in Reichweite oder bindet das Heimportal; dann hineingehen. Nach kurzem Aufladen geht die Reise los, bezahlt wird aus dem Dorflager erst bei der Abreise.\n\nAusgewählte Arbeiter und Soldaten schickst du per Rechtsklick durch. Banditen in der Nähe greifen Portale an.",
+      "text": "Ab dem Zeitalter Handwerk. Linksklick wählt ein eigenes Portal in Reichweite oder bindet das Heimportal; dann hineingehen. Nach kurzem Aufladen geht die Reise los, bezahlt wird aus dem Dorflager erst bei der Abreise.\n\nAusgewählte Arbeiter und Soldaten schickst du per Rechtsklick durch. Banditen in der Nähe greifen Portale an.",
       "see": ["building.portal"],
     },
     {
@@ -353,7 +353,7 @@
       "title": "Schiffe",
       "category": "hoehlen",
       "aliases": ["Schiff", "Segelboot", "Handelsschiff"],
-      "text": "Der Hafen baut Segelboote (4 Leute) und Handelsschiffe (12 Leute). Rechtsklick auf ein Schiff schickt Held oder Auswahl an Bord, Rechtsklick aufs Wasser fährt. Stege zieht man wie Wege ins Wasser.",
+      "text": "Der Hafen baut Segelboote (4 Leute) und Handelsschiffe (12 Leute, Segel aus Tuch). Rechtsklick auf ein Schiff schickt Held oder Auswahl an Bord, Rechtsklick aufs Wasser fährt. Stege zieht man wie Wege ins Wasser.",
       "see": ["building.harbour", "building.pier"],
     },
     // ---------------------------------------------------------------- Mehrspieler
@@ -394,10 +394,11 @@
     { "id": "building.drill", "aliases": ["Bohrtürme", "Vorkommen"], "see": ["building.mine", "wiki.iron", "wiki.power"] }, // 0.46
     { "id": "building.smelter", "see": ["wiki.iron"] },
     { "id": "building.brickworks", "aliases": ["Ziegler"], "see": ["item.stone_brick", "wiki.tools"] }, // 0.45
-    { "id": "building.weaving_mill", "aliases": ["Weber", "Webstuhl"], "see": ["item.cloth", "item.wool", "building.pasture"] },
+    { "id": "building.weaving_mill", "aliases": ["Weber", "Webstuhl"], "see": ["item.cloth", "item.wool", "building.pasture", "wiki.housing", "wiki.ships"] },
     { "id": "building.mechanics_workshop", "aliases": ["Mechaniker"], "see": ["item.gear", "building.factory", "wiki.tools"] }, // 0.46
     { "id": "building.blast_furnace", "aliases": ["Hochöfen", "Gießer"], "see": ["item.steel", "item.coal", "building.smelter"] },
     { "id": "building.factory", "aliases": ["Fabriken"], "see": ["item.gear", "item.steel", "item.coil", "wiki.power"] },
+    { "id": "building.greenhouse", "aliases": ["Gärtner", "Glashaus"], "see": ["item.apple", "building.field", "wiki.food", "wiki.power"] }, // 0.49
     { "id": "item.gear", "aliases": ["Zahnräder"], "see": ["building.mechanics_workshop", "building.factory"] },
     { "id": "item.steel", "see": ["building.blast_furnace", "building.factory"] },
     { "id": "item.coil", "aliases": ["Leuchtspulen"], "see": ["building.factory"] },

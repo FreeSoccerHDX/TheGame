@@ -41,7 +41,8 @@ public partial class Main
         // 0.31: in the test modes the stone defence is built as sites too (the hero builds a wall line, TourWalls.cs).
         authority.ConstructionSites = testSites ? def => VillageRules.TestVillageBuilding(def) || DefenseRules.TierOf(def) >= 1 || def.Id == WayRules.StoneStairs : _ => true; // 0.36: barracks now in "Verteidigung"; 0.38: stone stairs (their site is not walked on, TourWays38.cs)
         int team = VillageRules.DefaultTeam;
-        if (!session.Village.FromFile) authority.SeedStartStock(team);
+        authority.WonderLegacy = save.Config.WonderLegacy; // 0.49 (GameAuthority.Wonder49.cs)
+        if (!session.Village.FromFile) authority.SeedPlayerStock(team);
         InitTech(authority, session, testSites); // 0.12 (MainTech.cs)
         InitTerrain(authority, session, gen); // 0.14 ramps (MainTerrain.cs)
         AdoptTerrain(authority, save); // a world of another generator version gets the new ground (MainNewGround.cs)

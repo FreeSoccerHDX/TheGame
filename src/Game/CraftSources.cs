@@ -38,7 +38,7 @@ public static class CraftSources
         }
         foreach (var b in BuildingDatabase.All)
             if (WeaponRules.ProductsOf(b.Id).Any(p => p.Item == item) || WorkRecipe.Of(b.Id)?.Output == item || SmeltRules.AllOf(b.Id).Any(p => p.Output == item))
-                Add(list, new Source(b.Id, b.Name, true, BuildingLock(b, tech) ?? (FactoryRules.Is(b.Id) ? FactoryRules.Lock(item, TechRules.AgeIndex(tech)) : null) ?? (CartRules.IsCart(item) && !CartRules.Unlocked(tech) ? $"Forschung „{TechRules.NameOf(CartRules.Tech)}“" : ShopToolRules.MissingTech(tech, item) is { } need ? $"Forschung „{TechRules.NameOf(need)}“" : WeaponRules.ProductsOf(b.Id).FirstOrDefault(p => p.Item == item) is { } made && !WeaponRules.Unlocked(made, tech) ? $"Forschung „{TechRules.NameOf(made.Tech)}“" : null))); // 0.45
+                Add(list, new Source(b.Id, b.Name, true, BuildingLock(b, tech) ?? (FactoryRules.Is(b.Id) ? FactoryRules.Lock(item, TechRules.AgeIndex(tech)) : null) ?? (CartRules.IsCart(item) && !CartRules.Unlocked(tech) ? $"Forschung „{TechRules.NameOf(CartRules.Tech)}“" : ShopToolRules.MissingTech(tech, item) is { } need ? $"Forschung „{TechRules.NameOf(need)}“" : WeaponRules.Lock(WeaponRules.ProductsOf(b.Id).FirstOrDefault(p => p.Item == item), tech)))); // 0.45
         return list.OrderBy(s => s.Lock == null ? 0 : 1).ToList();
     }
 

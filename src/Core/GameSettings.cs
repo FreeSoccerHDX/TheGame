@@ -142,6 +142,8 @@ public sealed class GameSettings
     public string PlayerName { get; set; } = DefaultPlayerName;
     /// <summary>Look of the hero from the skin editor (Net.HeroSkin code); null = the usual gnome. Other players see it too.</summary>
     public string Skin { get; set; }
+    /// <summary>0.49: a clan of this player finished the wonder in some world: opens the costume and the world option "Erbe der Weltenuhr".</summary>
+    public bool WonderFinished { get; set; }
     /// <summary>Stable id of this installation's player (GUID "N" format); created on first start.</summary>
     public string PlayerId { get; set; } = "";
     /// <summary>Saved servers of the "Mehrspieler" list, in list order (at most <see cref="MaxServers"/>).</summary>

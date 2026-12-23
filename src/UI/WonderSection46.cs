@@ -121,7 +121,8 @@ public partial class WonderSection : PanelContainer, IBuildingWindowSection
             }
             int builders = Builders(b);
             double? left = WonderRules.SecondsLeft(b, def, builders, session?.Tech?.Modifier(team, TechRules.KeyBuild) ?? 0);
-            _detail.Text = broken + (left is { } s ? $"{(builders == 1 ? "1 Arbeiter baut" : $"{builders} Arbeiter bauen")}: {WonderRules.TimeText(s)}" : "Niemand baut gerade. Arbeiter kommen über „Bauen“, oder du baust selbst.");
+            _detail.Text = broken + (left is { } s ? $"{(builders == 1 ? "1 Arbeiter baut" : $"{builders} Arbeiter bauen")}: {WonderRules.TimeText(s)}" : "Niemand baut gerade. Arbeiter kommen über „Bauen“, oder du baust selbst.")
+                + ((b.Wonder?.RaidCalled ?? 0) <= done ? "\n" + WonderRules.TextRaidHint : ""); // 0.49
             return;
         }
         var cost = WonderRules.Cost(def, done + 1);
@@ -132,7 +133,7 @@ public partial class WonderSection : PanelContainer, IBuildingWindowSection
         UiTables.Fill(_costs, new[] { new TableRow("Material (Dorflager, dann Inventar)", "") }.Concat(TableRules.CostRows(cost, village == null ? null : purse.Have)));
         _start.Text = $"„{WonderRules.NameOf(def, done + 1)}“ beginnen";
         _start.Disabled = missing.Length > 0 || broken.Length > 0;
-        _start.TooltipText = $"Arbeitszeit: {WonderRules.Seconds(def, done + 1) / 60:0} Arbeiterminuten. Je mehr Arbeiter bauen, desto schneller geht es.";
+        _start.TooltipText = $"Arbeitszeit: {WonderRules.Seconds(def, done + 1) / 60:0} Arbeiterminuten. Je mehr Arbeiter bauen, desto schneller geht es.\n{WonderRules.TextRaidHint}";
     }
 
     /// <summary>Workers of the clan building at it now.</summary>
@@ -205,7 +206,7 @@ public partial class WonderWindow : Control
         var def = BuildingDatabase.Get(b?.Def);
         if (b?.Wonder?.Record is not { } r || def == null) return;
         _title.Text = WonderRules.TextComplete(def);
-        _text.Text = $"Euer Clan hat das große Ziel erreicht. Dauerhafter Bonus: {WonderRules.BonusText(def)}.";
+        _text.Text = $"Euer Clan hat das große Ziel erreicht. Dauerhafter Bonus: {WonderRules.BonusText(def)}.\n{WonderRules.TextUnlocked}"; // 0.49
         UiTables.Fill(_rows, WonderRules.Rows(r));
         MoveToFront();
         Visible = true;

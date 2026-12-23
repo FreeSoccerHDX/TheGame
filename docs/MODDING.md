@@ -143,7 +143,8 @@ Regeln:
 Eisenzeit → Ritterzeit → Gildenzeit → Industrie, 0.45);
 jedes Team beginnt im ersten. Der Aufstieg kostet Rohstoffe aus dem Dorflager (`cost`, `village.food`
 = Nahrung), dauert `seconds` Sekunden im Dorfzentrum (oder `building`) und kann Forschungen
-(`requires`) und fertige Gebäude (`buildings`) voraussetzen. `techs.json` beschreibt die Forschungen:
+(`requires`) und fertige Gebäude (`buildings`: alle, `buildingsAny`: eines davon, 0.49) voraussetzen. Er
+läuft in einer eigenen Warteschlange neben den Forschungen des Gebäudes (0.49). `techs.json` beschreibt die Forschungen:
 Bereich (`area`: automation, logistics, combat, agriculture, exploration, magic), Zeitalter (`age`),
 Forschungsgebäude (`building`, Standard Dorfzentrum), Kosten, Dauer, Voraussetzungen (`requires`,
 Kreise werden beim Laden verworfen) und Wirkungen. Seit 0.15 hat jedes Forschungsgebäude (jedes
@@ -187,6 +188,7 @@ den Faktor `ModifierFactor(team, key)` = 1 + Summe / 100 ab. Eigene Schlüssel s
 | `research.speed` | + % | Forschungs- und Aufstiegsgeschwindigkeit |
 | `worker.trainSpeed` | + % | Ausbildungstempo neuer Arbeiter im Dorfzentrum (0.15) |
 | `production.speed` | + % | Arbeitstempo von Mühle, Säge, Ofen und anderen Maschinen (0.15) |
+| `field.yield` | + % | 0.49: Getreide je Ernte eines Feldes (Grundwert 20) |
 | `tool.durability` | + % | Haltbarkeit der Werkzeuge von Arbeitern und Held (0.15) |
 | `tower.range`, `tower.damage` | + % | Reichweite bzw. Pfeilschaden der Wachtürme (0.15) |
 | `wall.health` | + % | Haltbarkeit von Palisaden, Toren und Türmen (Schaden ÷ Faktor) (0.15) |

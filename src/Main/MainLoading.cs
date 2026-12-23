@@ -180,6 +180,7 @@ public partial class Main
             PopulationLimit = request.PopulationLimit, // 0.45
             OreDeposits = request.OreDeposits, // 0.46
             AiVillages = request.AiVillages, // 0.47
+            WonderLegacy = request.WonderLegacy, // 0.49
         };
         BeginLoading(request.Name, WorldDetail(config), "Lege Welt an …", "Die Welt konnte nicht angelegt werden", async run =>
         {

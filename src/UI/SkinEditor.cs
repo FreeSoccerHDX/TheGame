@@ -338,6 +338,17 @@ public partial class SkinEditor : Control
         _ => true,
     };
 
+    /// <summary>0.49: the next option of a style; what is still locked is passed over.</summary>
+    int Next49(SkinSlot slot, int step)
+    {
+        int count = HeroSkin.Spec(slot).Max + 1, value = _skin[slot];
+        do value = Mathf.PosMod(value + step, count);
+        while (Locked49(slot, value));
+        return value;
+    }
+
+    static bool Locked49(SkinSlot slot, int value) => HeroSkin.Reward(slot, value) && !GameSettings.Current.WonderFinished;
+
     Control SlotRow(SkinSlot slot)
     {
         var spec = HeroSkin.Spec(slot);
@@ -357,7 +368,7 @@ public partial class SkinEditor : Control
                 Button Arrow(string text, int step)
                 {
                     var b = UiTheme.Button(text, 46, 38, 20);
-                    b.Pressed += () => Change(slot, Mathf.PosMod(_skin[slot] + step, spec.Max + 1));
+                    b.Pressed += () => Change(slot, Next49(slot, step));
                     return b;
                 }
                 var value = UiTheme.Label("", 18, UiTheme.Text, bold: true);
@@ -460,13 +471,24 @@ public partial class SkinEditor : Control
             _refresh.Add(() =>
             {
                 bool on = _skin.Equals(HeroSkin.Costumes[index].Skin);
+                bool locked = skin.HasReward && !GameSettings.Current.WonderFinished; // 0.49
+                b.Disabled = locked;
+                b.TooltipText = locked ? $"{name}: Vollende in einer Welt mit deinem Clan die Weltenuhr, dann gehört dir dieses Kostüm." : name;
+                label.Text = locked ? "Gesperrt" : name; // the tooltip says how to get it
+                stack.Modulate = locked ? new Color(1, 1, 1, 0.4f) : Colors.White;
                 b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.RowBg, 8, on ? UiTheme.AccentHover : new Color(1, 1, 1, 0.08f), on ? 3 : 1, 6, 6));
                 b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.RowBgHover, 8, UiTheme.AccentHover, on ? 3 : 1, 6, 6));
             });
         }
-        var hint = UiTheme.Label("Jedes Kostüm lässt sich auf den anderen Seiten weiter verändern.", 15, UiTheme.TextDim);
+        var hint = UiTheme.Label("", 15, UiTheme.TextDim);
         list.AddChild(hint);
+        _refresh.Add(() => hint.Text = GameSettings.Current.WonderFinished
+            ? "Jedes Kostüm lässt sich auf den anderen Seiten weiter verändern."
+            : "Alle lassen sich weiter verändern. Das letzte gibt es für eine vollendete Weltenuhr.");
     }
+
+    /// <summary>For tests: the costume cannot be chosen yet (0.49).</summary>
+    public bool CostumeLocked(int index) => _costumes[index].Disabled;
 
     /// <summary>For tests: presses the button of a costume.</summary>
     public void PressCostume(int index) => _costumes[index].EmitSignal(BaseButton.SignalName.Pressed);

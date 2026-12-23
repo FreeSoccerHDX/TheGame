@@ -17,11 +17,12 @@ namespace Gnomeworks.UI;
 /// <param name="OreDeposits">0.46 world option "Vorkommen" (how much ore the ground holds, DepositRules).</param>
 /// <param name="PopulationLimit">0.45 world option "Bevölkerung" (most residents of a colony).</param>
 /// <param name="AiVillages">0.47 world option "KI-Dörfer": how well and fast AI villages follow (AiVillageRules: 0 Leicht, 1 Mittel, 2 Schwer).</param>
+/// <param name="WonderLegacy">0.49 world option "Erbe der Weltenuhr": a big start stock (open once a wonder was finished).</param>
 public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal", Gnomeworks.Game.ModSelection Mods = null,
     string Events = "normal", int SeasonDays = Gnomeworks.Game.SeasonRules.DefaultSeasonDays, int WorkerStart = Gnomeworks.Game.IntelligenceRules.StartLevel,
     string MapType = "continent", bool LandBridges = true, bool GameSpeed = true, bool NightRest = true,
     int PopulationLimit = Gnomeworks.Game.PopulationRules.DefaultWorldLimit, int OreDeposits = Gnomeworks.Game.DepositRules.DefaultOption,
-    int AiVillages = Gnomeworks.Game.AiVillageRules.DefaultDifficulty);
+    int AiVillages = Gnomeworks.Game.AiVillageRules.DefaultDifficulty, bool WonderLegacy = false);
 
 /// <summary>
 /// Create-world form. 0.49: name, size and difficulty (map type and preview on the right); everything else – seed, exact size,
@@ -137,6 +138,7 @@ public partial class NewWorldDialog : Control
         AddRow(grid, "Vorkommen", DepositRow46()); // 0.46 (NewWorldDialog46.cs)
         AddRow(grid, "KI-Dörfer", AiVillageRow47()); // 0.47 (NewWorldDialog47.cs)
         _ai47.ItemSelected += _ => RefreshDifficulty49();
+        AddRow(grid, "Startlager", LegacyRow49()); // 0.49 (NewWorldDialogLegacy49.cs)
 
         // 0.14: enemies (wolves, bandit camps); default Normal.
         _enemies = new OptionButton { Name = "Enemies", SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
@@ -273,6 +275,7 @@ public partial class NewWorldDialog : Control
         ApplyPreset(DefaultPreset);
         ResetGameRow44(); // 0.44
         ResetPopulationRow45(); // 0.45
+        ResetLegacyRow49(); // 0.49
         OreDeposits46 = Gnomeworks.Game.DepositRules.DefaultOption; // 0.46
         _seasons.Select(1);
         SetMods(null);
@@ -331,7 +334,7 @@ public partial class NewWorldDialog : Control
             SeasonLengths[Math.Clamp(_seasons.Selected, 0, SeasonLengths.Length - 1)].Days, // 0.19
             Math.Max(0, _workerStart.Selected),
             Gnomeworks.Game.MapTypes.Key(_map.Selected), _map.LandBridges, _speed44.ButtonPressed, _nightRest44.ButtonPressed,
-            PopulationLimit45, OreDeposits46, AiVillages47));
+            PopulationLimit45, OreDeposits46, AiVillages47, WonderLegacy49));
     }
 
     void ApplyPreset(int index)

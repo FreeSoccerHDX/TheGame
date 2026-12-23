@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using Gnomeworks.Core;
 using Gnomeworks.Game;
 using Gnomeworks.UI;
 using Gnomeworks.World;
@@ -37,7 +38,13 @@ public partial class Main
         _wonderScan = 0.25;
         foreach (var b in _session.Buildings.All)
         {
-            if (!WonderRules.Is(b.Def) || b.Wonder?.Record == null || !_wondersFinished.Add(b.Id) || !_wondersNoted) continue;
+            if (!WonderRules.Is(b.Def) || b.Wonder?.Record == null || !_wondersFinished.Add(b.Id)) continue;
+            if (VillageRules.TeamOf(b) == VillageRules.LocalTeam && !GameSettings.Current.WonderFinished) // 0.49: also for wonders finished in an older version
+            {
+                GameSettings.Current.WonderFinished = true;
+                GameSettings.Current.Save();
+            }
+            if (!_wondersNoted) continue;
             if (_world?.Buildings?.NodeOf(b.Id) is { } node) WonderCelebration.Start(node);
             GD.Print($"[wonder] #{b.Id} of team {VillageRules.TeamOf(b)} finished: celebration");
             if (VillageRules.TeamOf(b) == VillageRules.LocalTeam) OpenWonderRecord(b.Id);

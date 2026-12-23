@@ -8,7 +8,7 @@ namespace Gnomeworks.World;
 // roof, brass pipes and gears). Style "Gnomen-Technik": brass, gears, boilers, glowing coils. Origin at the footprint centre on
 // the ground, front towards -Z. The nodes "Level2" and "Level3" hold the machines an upgrade adds (Refresh); gears turn, the
 // hoist runs and fires burn while somebody works (Animate, called by PowerView).
-public static class IndustryModels46
+public static partial class IndustryModels46
 {
     const string SpinName = "Spin", SkipName = "Skip", GlowName = "Glow";
     const int MaxSpins = 4;
@@ -30,13 +30,14 @@ public static class IndustryModels46
     static StandardMaterial3D Glow => Lit(ref _glow, new Color(0.45f, 0.90f, 1f), 2f);
     static StandardMaterial3D GlowOff => Mat(ref _glowOff, new Color(0.34f, 0.52f, 0.56f), 0.3f, 0.2f);
 
-    public static bool Is(string defId) => defId is IndustryRules46.Mechanics or IndustryRules46.BlastFurnace or IndustryRules46.Factory;
+    public static bool Is(string defId) => defId is IndustryRules46.Mechanics or IndustryRules46.BlastFurnace or IndustryRules46.Factory or GreenhouseRules.Id;
 
     public static Node3D Create(string id, BuildingDef def) => id switch
     {
         IndustryRules46.Mechanics or "mechanics_workshop" => Workshop(),
         IndustryRules46.BlastFurnace or "blast_furnace" => BlastFurnace(),
         IndustryRules46.Factory or "factory" => Factory(),
+        GreenhouseRules.Id or "greenhouse" => Greenhouse(), // 0.49 (GreenhouseModel49.cs)
         _ => null,
     };
 

@@ -950,7 +950,7 @@ public partial class ResearchWindow : Control
             costs.Name = "Costs";
             col.AddChild(costs);
             LiveCosts(costs, a.Cost);
-            var needs = a.Requires.Select(TechRules.NameOf).Concat(a.Buildings.Select(TechRules.NameOf)).ToList();
+            var needs = TechRules.AgeNeeds(a);
             if (needs.Count > 0) col.AddChild(Wrapped($"Voraussetzung: {string.Join(", ", needs)}", 12, UiTheme.TextDim, AgeWidth - 24));
         }
         col.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }));

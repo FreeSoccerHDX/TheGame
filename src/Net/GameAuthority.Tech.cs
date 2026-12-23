@@ -8,7 +8,7 @@ namespace Gnomeworks.Net;
 // Research and ages (0.12, roadmap stage 37): the team's research state (TechStore, saved as
 // entities/tech.json, in the snapshot, TechEvent with the whole team state), ResearchCommand /
 // CancelResearchCommand (costs from the village stockpile, refunds on cancel), the research queues of
-// the buildings (one running job per building, TickTech), age gating of buildings and recipes and the
+// the buildings (one running research per building and beside it the advance into an age, TickTech), age gating of buildings and recipes and the
 // modifier pipeline other rules query: Modifier(team, "worker.carry") and friends (keys: TechRules).
 public sealed partial class GameAuthority
 {
@@ -134,7 +134,7 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(problem, true));
             return;
         }
-        var b = ResearchBuilding(team, TechRules.BuildingOf(c.Id), c.BuildingId, t, out problem);
+        var b = ResearchBuilding(team, TechRules.BuildingOf(c.Id), c.BuildingId, t, age != null, out problem);
         if (b == null)
         {
             Sink?.Send(netId, new NoticeEvent(problem, true));
@@ -157,7 +157,7 @@ public sealed partial class GameAuthority
     /// The building a new job goes to: the given one (finished or not, of the team and the right type) or
     /// the finished one of that type with the shortest queue; null and the reason if none fits.
     /// </summary>
-    Building ResearchBuilding(int team, string defId, long wanted, TechTeamData t, out string problem)
+    Building ResearchBuilding(int team, string defId, long wanted, TechTeamData t, bool age, out string problem)
     {
         problem = null;
         var candidates = (Buildings?.All ?? Enumerable.Empty<Building>())
@@ -167,8 +167,8 @@ public sealed partial class GameAuthority
             problem = $"Benötigt: {BuildingDatabase.Get(defId)?.Name ?? defId}";
             return null;
         }
-        var best = candidates.OrderBy(b => t.Queue.Count(j => j.BuildingId == b.Id)).ThenBy(b => b.Id).First();
-        if (t.Queue.Count(j => j.BuildingId == best.Id) >= TechRules.MaxQueuePerBuilding)
+        var best = candidates.OrderBy(b => TechRules.LaneLength(t, b.Id, age)).ThenBy(b => b.Id).First();
+        if (TechRules.LaneLength(t, best.Id, age) >= TechRules.MaxQueuePerBuilding)
         {
             problem = TechRules.TextQueueFull;
             return null;
@@ -191,7 +191,7 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- tick
 
     /// <summary>
-    /// Advances the first job of every research building (research.speed applies; construction sites
+    /// Advances the first research and the advance of every research building (research.speed applies; construction sites
     /// wait). A job whose building is gone moves to another finished building of the type, else it is
     /// cancelled with a refund. Finished techs and ages go out at once, progress every TechSyncInterval.
     /// </summary>
@@ -204,7 +204,7 @@ public sealed partial class GameAuthority
             int team = t.Team;
             bool changed = false;
             double speed = ModifierFactor(team, TechRules.KeyResearch);
-            var busy = new HashSet<long>();
+            var busy = new HashSet<(long Building, bool Age)>(); // 0.49: the advance has its own lane, research goes on beside it
             foreach (var job in t.Queue.ToList())
             {
                 var b = Buildings.Get(job.BuildingId);
@@ -212,7 +212,7 @@ public sealed partial class GameAuthority
                 if (b == null || b.Def != defId || VillageRules.TeamOf(b) != team)
                 {
                     var other = Buildings.All.Where(x => x.Def == defId && VillageRules.TeamOf(x) == team && x.Construction == null)
-                        .OrderBy(x => t.Queue.Count(j => j.BuildingId == x.Id)).ThenBy(x => x.Id).FirstOrDefault();
+                        .OrderBy(x => TechRules.LaneLength(t, x.Id, TechRules.IsAge(job.Id))).ThenBy(x => x.Id).FirstOrDefault();
                     changed = true;
                     if (other == null)
                     {
@@ -223,7 +223,7 @@ public sealed partial class GameAuthority
                     job.BuildingId = other.Id;
                     b = other;
                 }
-                if (!busy.Add(job.BuildingId) || b.Construction != null || DefenseRules.Wrecked(b)) // 0.36: research pauses below 20 %
+                if (!busy.Add((job.BuildingId, TechRules.IsAge(job.Id))) || b.Construction != null || DefenseRules.Wrecked(b)) // 0.36: research pauses below 20 %
                 {
                     if (job.Rate != 0) { job.Rate = 0; changed = true; } // 0.36: a waiting job says so at once
                     continue;

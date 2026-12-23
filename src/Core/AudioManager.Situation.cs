@@ -39,6 +39,7 @@ public partial class AudioManager
         (SmeltRules.Smelter, Sfx.LoopSteam), (SmeltRules.Kiln, Sfx.LoopSteam), // 0.39: the same fire
         (CraftRules45.Brickworks, Sfx.LoopSteam), (CraftRules45.Weaving, Sfx.LoopMill), // 0.45
         (IndustryRules46.Mechanics, Sfx.LoopMill), (IndustryRules46.BlastFurnace, Sfx.LoopSteam), (IndustryRules46.Factory, Sfx.LoopSteam), // 0.46
+        (GreenhouseRules.Id, Sfx.LoopMill), // 0.49
     };
     static readonly HashSet<string> UiSounds = new() { Sfx.UiClick, Sfx.InventoryOpen, Sfx.InventoryClose, Sfx.Denied, Sfx.EventNotice, Sfx.EventAlert, Sfx.PingMark, Sfx.PingAlert, Sfx.PingHelp, Sfx.RaidHorn, Sfx.WarnTone }; // 0.36: event signals; 0.42: signals
 
