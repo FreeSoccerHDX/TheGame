@@ -196,6 +196,7 @@
         "housing45": 60,
         "housing46": 80,
         "windows49": 10,
+        "controls49": 60,
         "map49": 17,
         "brickworks45": 60,
         "power46": 60,
@@ -207,7 +208,8 @@
         "military46": 80,
         "castle45": 60,
         "wonder46": 70,
-        "units49": 60
+        "units49": 60,
+        "net49": 60
     },
     "mp": {
         "academy": 50,
@@ -340,6 +342,7 @@
         "factory46": 60,
         "leader45": 60,
         "units49": 60,
+        "rights49": 200,
         "military46": 80,
         "castle45": 70,
         "wonder46": 110,

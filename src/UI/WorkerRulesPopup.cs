@@ -15,7 +15,7 @@ namespace Gnomeworks.UI;
 /// <see cref="Changed"/> with the whole edited list; the village window sends SetWorkerRulesCommand and the rows follow the
 /// synced state (WorkerRulesEvent), so everybody sees the same. Child of the village window, closes with it.
 /// </summary>
-public partial class WorkerRulesPopup : PanelContainer
+public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
 {
     static readonly Color Leader = new(0.56f, 0.71f, 0.94f);
     static readonly string[] ActionKeys = IntelligenceRules.Actions;

@@ -11,7 +11,7 @@ namespace Gnomeworks.UI;
 /// buttons "Wieder aufbauen", "Alle wieder aufbauen" and "Abräumen" (RuinCommand). Closes with Esc, × and when the ruin
 /// is gone.
 /// </summary>
-public partial class RuinWindow : PanelContainer
+public partial class RuinWindow : PanelContainer, INeedsMouse
 {
     WorldSession _session;
     long _id;

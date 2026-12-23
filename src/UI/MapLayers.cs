@@ -49,6 +49,9 @@ public sealed class MapDrawContext
     /// <summary>True if a point is on the canvas (with a margin in pixels).</summary>
     public bool OnCanvas(Vector2 p, float margin = 8f) => p.X >= -margin && p.Y >= -margin && p.X <= Size.X + margin && p.Y <= Size.Y + margin;
 
+    /// <summary>0.49: buildings, units and ships show how their clan stands to the player, not its chosen colour: red is an enemy.</summary>
+    public Color SideColor(int team) => MapPaint.Fill(MapPaint.SideOf(Session?.Teams, team, LocalTeam));
+
     /// <summary>Colour of a team (PlayerPalette, team 1 = first colour).</summary>
     public static Color TeamColor(int team)
     {
@@ -117,11 +120,11 @@ public static class MapLayers
                 OreMapWatch45.Draw(c); // 0.45: explored rare deposits (gold) from the server
             },
             "Erze im Boden: rostrot = Eisenerz, fast schwarz = Kohle (von Anfang an sichtbar).\nGefärbt ist, wo sich eine Mine lohnt: mindestens 20 % der Ladungen sind Erz, höchstens 35 %.\nDen genauen Wert zeigt die Zeile unter der Karte, wenn du mit der Maus darauf zeigst.\nGoldene Rauten = Goldvorkommen; sie erscheinen erst, wenn dein Held oder deine Arbeiter die Gegend erkundet haben.\nBeim Platzieren einer Mine steht der Wert am Mauszeiger (z. B. „Eisen: 18 %“, „Kohle: 24 %“).")); // 0.34, 0.45 "Erze"
-        _layers.Add(new MapLayer(Buildings, "Gebäude", true, 20, DrawBuildings, "Gebäude und Baustellen in Teamfarbe"));
-        _layers.Add(new MapLayer(Workers, "Arbeiter", true, 30, DrawWorkers, "Arbeiter in Teamfarbe (eigene hell umrandet)"));
-        _layers.Add(new MapLayer("ships", "Schiffe", true, 32, DrawShips, "Schiffe in Teamfarbe, eigene mit ihrem Ziel")); // 0.40
+        _layers.Add(new MapLayer(Buildings, "Gebäude", true, 20, DrawBuildings, "Gebäude und Baustellen: eigene blau, verbündete, neutrale und feindliche in eigenen Farben"));
+        _layers.Add(new MapLayer(Workers, "Arbeiter", true, 30, DrawWorkers, "Arbeiter: eigene blau und hell umrandet"));
+        _layers.Add(new MapLayer("ships", "Schiffe", true, 32, DrawShips, "Schiffe: eigene blau und mit ihrem Ziel")); // 0.40
         _layers.Add(new MapLayer(Players, "Spieler", true, 40, DrawPlayers, "Held und Mitspieler"));
-        _layers.Add(new MapLayer(Enemies, "Gegner", true, 35, DrawEnemies, "Wölfe und Banditen in der Nähe (rot)")); // 0.14
+        _layers.Add(new MapLayer(Enemies, "Gegner", true, 35, DrawEnemies, "Wölfe und Banditen in der Nähe")); // 0.14
     }
 
     // ---------------------------------------------------------------- default painters
@@ -141,7 +144,7 @@ public static class MapLayers
             float minSize = c.Compact ? 4f : 6f; // small buildings stay visible when zoomed out
             if (rect.Size.X < minSize || rect.Size.Y < minSize) rect = rect.Grow(Math.Max(0f, (minSize - Math.Min(rect.Size.X, rect.Size.Y)) * 0.5f));
             if (!c.OnCanvas(rect.GetCenter(), 20f)) continue;
-            var color = MapDrawContext.TeamColor(b.Team);
+            var color = c.SideColor(VillageRules.TeamOf(b));
             if (b.Construction != null)
             {
                 c.Canvas.DrawRect(rect, color with { A = 0.35f });
@@ -166,7 +169,7 @@ public static class MapLayers
             if (CombatRules.IsHostile(u)) continue; // 0.14: own layer (DrawEnemies)
             var p = c.ToScreen(u.X, u.Z);
             if (!c.OnCanvas(p)) continue;
-            var color = MapDrawContext.TeamColor(u.Team);
+            var color = c.SideColor(u.Team);
             bool own = u.Team == c.LocalTeam;
             c.Canvas.DrawCircle(p, r + 1f, own ? new Color(1f, 1f, 1f, 0.9f) : new Color(0f, 0f, 0f, 0.8f));
             c.Canvas.DrawCircle(p, r, color);
@@ -185,7 +188,7 @@ public static class MapLayers
             if (b.Team == c.LocalTeam && b.Order == BoatOrder.Sail && b.Spec.Orderable)
                 c.Canvas.DrawDashedLine(p, c.ToScreen(b.GoalX, b.GoalZ), new Color(0.75f, 0.9f, 1f, 0.6f), 1.5f, 6f);
             if (!c.OnCanvas(p, 20f)) continue;
-            DrawShip(c.Canvas, p, b.Heading, Mathf.Max(b.Spec.Orderable ? b.Spec.Capacity > 4 ? 10f : 8f : 5f, (float)b.Spec.Length * 0.5f * c.PixelsPerMetre), MapDrawContext.TeamColor(b.Team), b.Team == c.LocalTeam);
+            DrawShip(c.Canvas, p, b.Heading, Mathf.Max(b.Spec.Orderable ? b.Spec.Capacity > 4 ? 10f : 8f : 5f, (float)b.Spec.Length * 0.5f * c.PixelsPerMetre), c.SideColor(b.Team), b.Team == c.LocalTeam);
         }
     }
 
@@ -203,13 +206,13 @@ public static class MapLayers
     /// <summary>Id of the 0.14 enemy layer.</summary>
     public const string Enemies = "enemies";
 
-    /// <summary>0.14: hostile units (wolves, bandits) the local game knows as red diamonds.</summary>
+    /// <summary>0.14: hostile units (wolves, bandits) the local game knows as diamonds in the colour of enemies.</summary>
     static void DrawEnemies(MapDrawContext c)
     {
         var units = c.Session?.Units;
         if (units == null) return;
         float r = Mathf.Clamp(1.4f * c.PixelsPerMetre, 3f, 6f);
-        var fill = new Color(0.86f, 0.16f, 0.12f);
+        var fill = MapPaint.Fill(MapSide.Enemy);
         foreach (var u in units.All)
         {
             if (!CombatRules.IsHostile(u)) continue;

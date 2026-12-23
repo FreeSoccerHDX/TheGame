@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Gnomeworks.Net;
 
@@ -32,7 +33,6 @@ public partial class PlayerList : Control
         // 0.19 admin panel: role badge and kick/ban buttons (only shown to admins).
         public Control AdminBadge;
         public Button Kick, Ban;
-        public ulong BanArmedMsec;
         // 0.30 clans: clan tag and "Einladen".
         public Label Clan;
         public Button Invite;
@@ -48,8 +48,10 @@ public partial class PlayerList : Control
 
     /// <summary>0.19: who has admin rights (ChatBox keeps the authority's AdminStateEvent); null = nobody.</summary>
     public Func<int, bool> IsAdmin { get; set; }
-    /// <summary>0.19: the local player is an admin (shows "Kicken"/"Sperren" on the other rows).</summary>
-    public Func<bool> LocalIsAdmin { get; set; }
+    /// <summary>0.49: slots of the server; null = not known.</summary>
+    public Func<int> Slots { get; set; }
+    /// <summary>0.49: may the local player use this command ("kick", "ban")? As the server listed them for him.</summary>
+    public Func<string, bool> CanUse { get; set; }
     /// <summary>0.19: sends a chat command ("/kick #12") as the local player; the authority checks the rights.</summary>
     public Action<string> SendCommand { get; set; }
 
@@ -75,7 +77,7 @@ public partial class PlayerList : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
-        _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(420, 0) };
+        _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(540, 0) };
         _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.88f), 8, new Color(1, 1, 1, 0.08f), 1, 14, 12), 12, 0.35f));
         _panel.SetAnchorsPreset(LayoutPreset.CenterTop);
         _panel.GrowHorizontal = GrowDirection.Both;
@@ -198,17 +200,16 @@ public partial class PlayerList : Control
             row.HostBadge.Visible = p.NetId == NetConst.HostNetId;
             // 0.19: admin badge and, for admins, kick/ban on the other guests' rows.
             row.AdminBadge.Visible = IsAdmin?.Invoke(p.NetId) == true && p.NetId != NetConst.HostNetId;
-            bool canAct = LocalIsAdmin?.Invoke() == true && !me && p.NetId != NetConst.HostNetId && SendCommand != null;
-            row.Kick.Visible = row.Ban.Visible = canAct;
-            row.Ban.Text = "Sperren";
-            row.BanArmedMsec = 0;
+            bool canAct = !me && p.NetId != NetConst.HostNetId && SendCommand != null; // 0.49: by right, moderators too
+            row.Kick.Visible = canAct && CanUse?.Invoke("kick") == true;
+            row.Ban.Visible = canAct && CanUse?.Invoke("ban") == true;
             row.Info = p;
             string clan = ClanOf?.Invoke(p);
             row.Clan.Text = clan == null ? "" : $"[{clan}]";
             row.Clan.Visible = clan != null;
             row.Invite.Visible = !me && Invite != null && CanInvite?.Invoke(p) == true;
         }
-        _count.Text = $"{players.Count} / {NetConst.MaxPlayers}";
+        _count.Text = $"{players.Count} / {Slots?.Invoke() ?? NetConst.MaxPlayers}";
         _empty.Visible = players.Count == 0;
         UpdatePings();
     }
@@ -278,28 +279,16 @@ public partial class PlayerList : Control
         row.Kick = UiTheme.Button("Kicken", 0, 28, 14);
         row.Kick.Visible = false;
         row.Kick.FocusMode = FocusModeEnum.None;
-        row.Kick.TooltipText = "Wirft den Spieler hinaus (er kann wieder beitreten).";
+        row.Kick.TooltipText = "Entfernt den Spieler aus der Welt. Er kann wieder beitreten.";
         row.Kick.Pressed += () => SendCommand?.Invoke($"/kick #{row.NetId}");
         h.AddChild(row.Kick);
         row.Ban = UiTheme.Button("Sperren", 0, 28, 14);
         row.Ban.Visible = false;
         row.Ban.FocusMode = FocusModeEnum.None;
-        row.Ban.TooltipText = "Sperrt den Spieler dauerhaft (zweimal klicken). Aufheben mit /unban.";
+        row.Ban.TooltipText = "Sperrt den Spieler dauerhaft. Aufheben mit /unban.";
         row.Ban.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Danger.Darkened(0.35f), 6, null, 0, 10, 2));
         row.Ban.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Danger, 6, null, 0, 10, 2));
-        row.Ban.Pressed += () =>
-        {
-            ulong now = Time.GetTicksMsec();
-            if (row.BanArmedMsec == 0 || now - row.BanArmedMsec > 3000)
-            {
-                row.BanArmedMsec = now; // a ban needs a second click within 3 s
-                row.Ban.Text = "Wirklich?";
-                return;
-            }
-            row.BanArmedMsec = 0;
-            row.Ban.Text = "Sperren";
-            SendCommand?.Invoke($"/ban #{row.NetId}");
-        };
+        row.Ban.Pressed += () => AskBan(row.Info);
         h.AddChild(row.Ban);
 
         row.Ping = UiTheme.Label("", 15, UiTheme.TextDim);
@@ -311,6 +300,23 @@ public partial class PlayerList : Control
         _rows.AddChild(row.Box);
         return row;
     }
+
+    /// <summary>0.49: what a ban can do and what not, before it happens.</summary>
+    void AskBan(PlayerInfo p)
+    {
+        if (p == null) return;
+        ConfirmPanel.Ask(this, $"{p.Name} sperren?",
+            $"{p.Name} wird entfernt und kommt mit dieser Kennung nicht wieder herein. Aufheben kannst du das mit /unban.\n\n"
+            + "Eine Sperre hält niemanden auf, der das Spiel neu einrichtet: Er bekommt dann eine neue Kennung. "
+            + $"„/ban {p.Name} --ip“ sperrt zusätzlich seine Internetadresse für 24 Stunden. Sicher ist nur ein Passwort oder die Einstellung „Beitreten darf: Nur nach meiner Bestätigung“.",
+            "Sperren", () => SendCommand?.Invoke($"/ban #{p.NetId}"));
+    }
+
+    /// <summary>Tests: the buttons of a player's row that show now.</summary>
+    internal string ButtonsOf(int netId) => _rowList.Find(r => r.NetId == netId) is { } r
+        ? string.Join(",", new[] { r.Kick, r.Ban, r.Invite }.Where(b => b.Visible).Select(b => b.Text)) : null;
+    internal string CountText => _count.Text;
+    internal void PressBan(int netId) => AskBan(_rowList.Find(r => r.NetId == netId)?.Info);
 
     void Clear()
     {

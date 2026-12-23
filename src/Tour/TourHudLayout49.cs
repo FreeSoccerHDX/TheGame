@@ -57,6 +57,7 @@ public partial class Main
         foreach (var r in HudLayout.SelectionRects(_world)) Add($"selection {++n}", r);
         if (_hud.Build.IsOpen) Add("build menu", _hud.Build.PanelRect);
         Part("raid", RaidHud.Find(_hud));
+        Part("connection", ConnectionBanner.Find(_hud));
         Part("age progress", AgeProgressBanner.Find(_hud));
         Add("new age", _hud.GetNodeOrNull<AgeAnnouncement>("AgeAnnouncement") is { Visible: true } a ? a.PanelRect : null);
         Add("prompt", CaveHud.Ensure(_hud).PromptRect);

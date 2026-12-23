@@ -16,7 +16,7 @@ namespace Gnomeworks.UI;
 /// 0.31 (playtest feedback): the window has one fixed size (content scrolls); a value or skill is selected by CLICK
 /// (highlighted, its details in a fixed area), hovering only highlights the row and never changes the layout.
 /// </summary>
-public partial class CharacterWindow : Control
+public partial class CharacterWindow : Control, INeedsMouse
 {
     readonly PanelContainer _panel;
     readonly HBoxContainer _slots;

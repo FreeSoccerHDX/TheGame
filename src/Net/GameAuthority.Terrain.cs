@@ -118,7 +118,7 @@ public sealed partial class GameAuthority
             return;
         }
         var info = new SpotInfo(true); // 0.49: trees and rocks in the corridor are cleared first
-        string problem = RampProblem(edit, GroundAt, Nodes, Changes, Buildings, Terrain, info) ?? ClearingProblem(team, info.Nodes);
+        string problem = RampProblem(edit, GroundAt, Nodes, Changes, Buildings, Terrain, info) ?? LandProblem(netId, (c.X0 + c.X1) * 0.5, (c.Z0 + c.Z1) * 0.5) ?? ClearingProblem(team, info.Nodes);
         if (problem != null)
         {
             BuildRejected(netId, problem);
@@ -257,7 +257,7 @@ public sealed partial class GameAuthority
             return;
         }
         var info = new SpotInfo(true); // 0.49
-        string problem = LevelProblem(edit, GroundAt, Nodes, Changes, Buildings, Terrain, info) ?? ClearingProblem(team, info.Nodes);
+        string problem = LevelProblem(edit, GroundAt, Nodes, Changes, Buildings, Terrain, info) ?? LandProblem(netId, (c.X0 + c.X1) * 0.5, (c.Z0 + c.Z1) * 0.5) ?? ClearingProblem(team, info.Nodes);
         if (problem != null)
         {
             BuildRejected(netId, problem);

@@ -20,7 +20,7 @@ namespace Gnomeworks.UI;
 /// needs the room); in first person, where no line can be clicked, a question opens the card by itself. Fed only from the session's event store (the
 /// authority's in single player, the mirror's on a client). Created by Main.BindWorldEvents as child "Events" of the HUD.
 /// </summary>
-public partial class EventPanel : Control
+public partial class EventPanel : Control, INeedsMouse
 {
     const float Width = 400;
     /// <summary>Seconds the line of an ordinary event stays, and an opened card without a question the mouse is not over.</summary>
@@ -86,7 +86,7 @@ public partial class EventPanel : Control
     public bool LogOpen => _logOpen; // 0.33 tour: open the chronicle only when it is closed
     public IReadOnlyList<string> ShownLog => _card.Visible && _log.Visible ? _log.GetChildren().OfType<Label>().Select(l => l.Text).ToList() : new();
     public bool BadgeShown => _badge.Visible;
-    /// <summary>0.42: the card shows a question to answer: first person frees the mouse for the buttons (Main.PopupNeedsMouse).</summary>
+    /// <summary>0.42: the card shows a question to answer: first person frees the mouse for the buttons (INeedsMouse).</summary>
     public bool NeedsMouse => _card.Visible && _buttons.Count > 0 && _session?.WorldEvents?.Get(_shown) is { Open: true };
     public Rect2 CardRect => _card.Visible ? _card.GetGlobalRect() : new Rect2();
     /// <summary>0.31: the "Ereignisse" button (tests: it never overlaps "Untätige Arbeiter").</summary>

@@ -18,7 +18,7 @@ namespace Gnomeworks.UI;
 /// Kriegsakademie; troop buildings no longer research themselves). Shows session.Buildings / Village / Units, so every member of the team sees the same; sends
 /// TrainTroopsCommand / TroopCommand("rally"). Child "Troops" of the HUD.
 /// </summary>
-public partial class TroopWindow : Control
+public partial class TroopWindow : Control, INeedsMouse
 {
     static int Team => VillageRules.LocalTeam;
 

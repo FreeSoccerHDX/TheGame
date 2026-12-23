@@ -16,7 +16,7 @@ namespace Gnomeworks.UI;
 /// Every button sends a DiplomacyCommand / TradeCommand; the window only shows the mirrored TeamStore.
 /// Created by Main.BindDiplomacy as child "Diplomacy" of the HUD.
 /// </summary>
-public partial class DiplomacyWindow : Control
+public partial class DiplomacyWindow : Control, INeedsMouse
 {
     readonly PanelContainer _panel;
     readonly VBoxContainer _body;
@@ -257,23 +257,25 @@ public partial class DiplomacyWindow : Control
         if (_teams == null) return;
         int mine = VillageRules.LocalTeam;
         var own = _teams.Get(mine);
+        var home = mine == VillageRules.DefaultTeam ? _teams.Home : null; // 0.49: the host's village
         bool multi = PlayerList.Count > 0;
 
         // Own clan (0.30: members are equal; ranks Anführer / Mitglied; invitations, requests, kick, leadership).
         Section("Dein Clan");
-        string members = own == null ? "alle ohne eigenen Clan" : string.Join(", ", own.Members.Select(m => $"{NameOfPlayer(m)} ({TeamRules.RankOf(own, m)})"));
+        string members = home != null ? HomeMembers49(home) : own == null ? "alle ohne eigenen Clan" : string.Join(", ", own.Members.Select(m => $"{NameOfPlayer(m)} ({TeamRules.RankOf(own, m)})"));
         Line($"{_teams.NameOf(mine)} – Mitglieder: {members}", UiTheme.Text, 16);
+        if (home != null && multi) HomeRows49(home); // 0.49 (DiplomacyWindow.Home49.cs)
         Line($"PvP auf diesem Server: {(_teams.Pvp ? "an (nur im Krieg)" : "aus – kein Schaden zwischen Clans")}", UiTheme.TextDim, 14);
         if (!multi) Line("Eigene Clans gibt es im Mehrspieler.", UiTheme.TextDim, 14);
-        foreach (var t in _teams.Teams.Where(t => t.Id != mine && t.Invites.Contains(LocalPlayerId)))
+        foreach (var t in _teams.AllClans().Where(t => t.Id != mine && t.Invites.Contains(LocalPlayerId)))
         {
             var r = Row();
-            r.AddChild(Text($"Einladung in den Clan „{t.Name}“", 15, UiTheme.AccentHover));
-            Btn(r, "Annehmen und hinreisen", () => Send(new DiplomacyCommand("join", t.Id, Travel: true)));
-            Btn(r, "Annehmen, hier bleiben", () => Send(new DiplomacyCommand("join", t.Id)));
+            r.AddChild(Text($"Einladung in den Clan „{_teams.NameOf(t.Id)}“", 15, UiTheme.AccentHover));
+            Btn(r, "Annehmen und hinreisen", () => ClanMoveAsk.Join(this, _session, LocalPlayerId, t, new DiplomacyCommand("join", t.Id, Travel: true))); // 0.49: asks when a village moves over
+            Btn(r, "Annehmen, hier bleiben", () => ClanMoveAsk.Join(this, _session, LocalPlayerId, t, new DiplomacyCommand("join", t.Id)));
             Btn(r, "Ablehnen", () => Send(new DiplomacyCommand("decline-invite", t.Id)));
         }
-        if (own == null && multi)
+        if (own == null && multi && !(home != null && TeamRules.IsLeader(home, LocalPlayerId)))
         {
             var row = Row();
             var edit = new LineEdit { Name = "ClanName", PlaceholderText = "Name des Clans", Text = _newName, CustomMinimumSize = new Vector2(280, 34), MaxLength = DiplomacyRules.MaxNameLength };
@@ -309,8 +311,7 @@ public partial class DiplomacyWindow : Control
             }
             var row = Row();
             Btn(row, "Zum Clan reisen", () => Send(new DiplomacyCommand("travel")));
-            Btn(row, "Clan verlassen", () => ConfirmPanel.Ask(this, $"Den Clan „{_teams.NameOf(mine)}“ verlassen?",
-                "Dorf, Lager, Truppen und Forschung bleiben beim Clan. Du nimmst nur mit, was dein Held bei sich trägt.", "Clan verlassen", () => Send(new DiplomacyCommand("leave")))); // 0.49
+            Btn(row, "Clan verlassen", () => ClanMoveAsk.Leave(this, _session, LocalPlayerId)); // 0.49: with numbers
             if (leader)
                 Btn(row, own.MembersMayAll ? "Mitglieder dürfen alles: an" : "Mitglieder dürfen alles: aus",
                     () => Send(new DiplomacyCommand("setting", Name: own.MembersMayAll ? "all-off" : "all-on")));
@@ -458,8 +459,8 @@ public partial class DiplomacyWindow : Control
 
     static Color StanceColor(DiplomacyStance s) => s switch
     {
-        DiplomacyStance.Alliance => new Color(0.45f, 0.85f, 0.45f),
-        DiplomacyStance.War => new Color(0.95f, 0.4f, 0.35f),
+        DiplomacyStance.Alliance => MapColors.ColorHelp ? MapPaint.Good : new Color(0.45f, 0.85f, 0.45f), // 0.49 colour help
+        DiplomacyStance.War => MapColors.ColorHelp ? MapPaint.Bad : new Color(0.95f, 0.4f, 0.35f),
         _ => UiTheme.TextDim,
     };
 

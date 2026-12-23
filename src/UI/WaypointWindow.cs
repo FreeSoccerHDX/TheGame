@@ -15,7 +15,7 @@ namespace Gnomeworks.UI;
 /// waypoint set on the map. Without the right to change it, everything is shown read-only.
 /// Created by Main.BindWaypoints as child "Waypoint" of the HUD.
 /// </summary>
-public partial class WaypointWindow : Control
+public partial class WaypointWindow : Control, INeedsMouse
 {
     readonly PanelContainer _panel;
     readonly Label _title, _info, _hint;

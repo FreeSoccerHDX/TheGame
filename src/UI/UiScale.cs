@@ -18,24 +18,16 @@ namespace Gnomeworks.UI;
 /// scaled units, so code that stays in 2D coordinates needs no change. Only code that talks
 /// to the OS window in pixels (window size, screenshots) must use <see cref="ToWindow"/>.
 /// <para>Setting <see cref="GameSettings.UiScale"/>: 0 = Auto (fit, grows in quarter steps on
-/// big screens from 2400×1350 on), 1..3 = 75 / 100 / 125 % of the reference size (still shrinks in small windows).</para>
+/// big screens from 2400×1350 on), else a share of what Auto takes, 75 to 200 % (0.49, Game/UiScaleRules49.cs).</para>
 /// </remarks>
 public static class UiScale
 {
-    public const float ReferenceWidth = 1600f, ReferenceHeight = 900f;
-    /// <summary>Lowest factor from fitting the window (below it panels may need scrolling or clamping).</summary>
-    public const float MinFit = 0.6f;
-    /// <summary>Highest factor "Auto" uses on big screens (2560×1440: 1.25, 4K: 1.5).</summary>
-    public const float MaxAuto = 1.5f;
-    public const float MinFactor = 0.45f, MaxFactor = 2f;
-    /// <summary>All panels are laid out to fit this many UI units (checked by the tour at 1280×720).</summary>
-    public const float MinVisibleWidth = 1280f, MinVisibleHeight = 720f;
+    public const float ReferenceWidth = Game.UiFactorRules.ReferenceWidth, ReferenceHeight = Game.UiFactorRules.ReferenceHeight;
     /// <summary>Smallest window size (at it the factor is 0.625 and 1280×720 units stay visible).</summary>
     public static readonly Vector2I MinWindowSize = new(800, 450);
 
     /// <summary>Names of the choices in the options; index = <see cref="GameSettings.UiScale"/>.</summary>
-    public static readonly string[] ChoiceNames = { "Auto", "75 %", "100 %", "125 %" };
-    static readonly float[] ChoiceFactors = { 1f, 0.75f, 1f, 1.25f };
+    public static string[] ChoiceNames => Game.UiFactorRules.ChoiceNames;
 
     static Window _window;
     static int _choice = -1;
@@ -63,31 +55,8 @@ public static class UiScale
         Refresh();
     }
 
-    /// <summary>
-    /// The factor for a window of <paramref name="width"/>×<paramref name="height"/> pixels and
-    /// a setting choice. Auto: fit (min of both ratios), at least <see cref="MinFit"/>, above the
-    /// reference size it grows at half the rate in quarter steps up to <see cref="MaxAuto"/>.
-    /// Fixed choices: percent × fit, the fit capped at 1 (never grows). Result in 5 % steps.
-    /// </summary>
-    public static float FactorFor(float width, float height, int choice)
-    {
-        if (width <= 0 || height <= 0) return 1f;
-        float fit = Mathf.Min(width / ReferenceWidth, height / ReferenceHeight);
-        choice = Math.Clamp(choice, 0, ChoiceFactors.Length - 1);
-        float f;
-        if (choice == 0)
-        {
-            // Growing only in quarter steps from 1.5× the reference size on (1080p stays 1:1, 1440p 1.25, 4K 1.5):
-            // a slight upscale would only make icons softer.
-            f = fit < 1f ? Mathf.Max(fit, MinFit) : Mathf.Min(Mathf.Floor((1f + (fit - 1f) * 0.5f) * 4f + 0.001f) / 4f, MaxAuto);
-        }
-        else f = ChoiceFactors[choice] * Mathf.Clamp(fit, MinFit, 1f);
-        // Never so large that less than the smallest tested layout (1280×720 units) is visible.
-        f = Mathf.Min(f, Mathf.Max(Mathf.Min(width / MinVisibleWidth, height / MinVisibleHeight), MinFit));
-        f = Mathf.Clamp(f, MinFactor, MaxFactor);
-        // 5 % steps, rounded down (never less visible than intended): fewer odd glyph sizes, steadier text.
-        return Mathf.Floor(f * 20f + 0.001f) / 20f;
-    }
+    /// <summary>The factor for a window of <paramref name="width"/>×<paramref name="height"/> pixels and a setting choice.</summary>
+    public static float FactorFor(float width, float height, int choice) => Game.UiFactorRules.Factor(width, height, choice);
 
     /// <summary>Test hook (0.38.1): a fixed factor instead of the one from window and setting (call <see cref="Refresh"/>).</summary>
     public static float? TestFactor { get; set; }
