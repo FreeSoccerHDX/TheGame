@@ -403,7 +403,7 @@
     "Drohnen {0} → {1} · Reichweite {2} m → {3} m": "Drones {0} → {1} · Range {2} m → {3} m",
     "Schützen {0} → {1}": "Archers {0} → {1}",
     "Arbeiter {0} → {1}": "Workers {0} → {1}",
-    "Lagerplätze {0} → {1}": "Storage slots {0} → {1}",
+    "Lagerplätze {0} → {1}": "Storage spaces {0} → {1}",
     "{0} · Arbeitsbereich bis {1} m → {2} m": "{0} · Work area up to {1} m → {2} m",
     "Arbeitsbereich bis {0} m → {1} m": "Work area up to {0} m → {1} m",
     "Bäume je Setzling {0} → {1}": "Trees per sapling {0} → {1}"
@@ -791,7 +791,7 @@
   },
   "src/UI/StorageWindow.cs": {
     "Vorrat (nur Entnahme)": "Supplies (take only)",
-    "Belegte Lagerplätze (jeder Platz hält einen Stapel)": "Used storage slots (each slot holds one stack)",
+    "Belegte Lagerplätze (jeder Platz hält einen Stapel)": "Used storage spaces (each holds one stack)",
     "Klick: Stapel nehmen · Rechtsklick: Hälfte\nUmschalt+Klick im Inventar: hineinlegen": "Click: take stack · Right click: half\nShift+click in the inventory: put in",
     "Arbeiter füllen und leeren den Vorrat": "Workers fill and empty the supplies",
     "Der Förster pflanzt seine Setzlinge selbst": "The forester plants their saplings themselves"
@@ -882,7 +882,7 @@
     "{0}.\nLeistung: {1} kW{2}{3}{4}{5}": "{0}.\nOutput: {1} kW{2}{3}{4}{5}",
     "{0}.\n · Arbeitsbereich bis {1} m{2}{3}{4}{5}": "{0}.\n · Work area up to {1} m{2}{3}{4}{5}",
     "{0}.\nArbeitsbereich bis {1} m{2}{3}{4}{5}": "{0}.\nWork area up to {1} m{2}{3}{4}{5}",
-    "Lagerplätze: {0}": "Storage slots: {0}",
+    "Lagerplätze: {0}": "Storage spaces: {0}",
     "Wohnplätze: {0}": "Housing: {0}",
     "Reichweite +{0} m durch den Ausbau": "Range +{0} m from the upgrade",
     "{0} Drohnen · Reichweite {1} m": "{0} {0|drone|drones} · Range {1} m",
