@@ -8,7 +8,7 @@ Default output: assets/audio next to this tools folder:
   sfx/troll_slam_hit.wav     the fists hit the ground: boom, crack and falling stones
   sfx/troll_sweep_windup.wav Keulenschwung: two short snorts and the club scraping over rock (1.0 s)
   sfx/troll_sweep_hit.wav    the club sweeps past: a deep, wide whoosh
-Mono 44.1 kHz 16-bit PCM, peak -1 dBFS. Uses the helpers of tools/generate_audio.py.
+Mono 44.1 kHz 16-bit PCM, loudness of generate_audio.finish. Uses the helpers of tools/generate_audio.py.
 Fixed seeds: the output is byte-identical on every run.
 """
 import math

@@ -3,14 +3,14 @@
 Usage:  python -I tools/generate_audio_combat.py [output_dir]
 Default output: assets/audio next to this tools folder:
   sfx/combat_hit_1..3.wav  a blow lands: a dull thud on a body with a short crack of wood
-  sfx/combat_swing.wav     a weapon swishes through the air
+  sfx/combat_swing_1..3.wav  a weapon swishes through the air
   sfx/hero_hurt.wav        the hero is bitten or struck: a short pained grunt and a thump
   sfx/wolf_growl.wav       a wolf growls before it bites (rough, low)
   sfx/wolf_howl.wav        a wolf howls in the night far away (long glide, echo)
   sfx/wolf_death.wav       a wolf dies: a yelp falling into a whimper
   sfx/bandit_death.wav     a bandit falls: a groan and a body on the ground
   sfx/alarm_bell.wav       the town centre's alarm: a bronze bell struck three times
-Mono 44.1 kHz 16-bit PCM, peak -1 dBFS. Uses the helpers of tools/generate_audio.py.
+Mono 44.1 kHz 16-bit PCM, loudness of generate_audio.finish. Uses the helpers of tools/generate_audio.py.
 Fixed seeds: the output is byte-identical on every run.
 """
 import math
@@ -57,11 +57,13 @@ def combat_hit(seed):
     return ga.finish(x, fade_out=0.05)
 
 
-def combat_swing(seed=6200):
+def combat_swing(seed):
+    """0.49: variants, a heavier and a lighter weapon, faster or slower."""
     rng = np.random.default_rng(seed)
-    n = ga.secs(0.35)
-    x = ga.band_noise(rng, n, SR, 400, 3500) * ga.bump(n, SR, 0.02, 0.12, 0.08)
-    x += ga.band_noise(rng, n, SR, 1500, 6000) * ga.bump(n, SR, 0.08, 0.05, 0.05) * 0.4
+    n = ga.secs(0.38)
+    k, rise = rng.uniform(0.75, 1.3), rng.uniform(0.09, 0.15)
+    x = ga.band_noise(rng, n, SR, 400 * k, 3500 * k) * ga.bump(n, SR, 0.02, rise, 0.08)
+    x += ga.band_noise(rng, n, SR, 1500 * k, 6000 * k) * ga.bump(n, SR, rise * 0.7, 0.05, 0.05) * 0.4
     return ga.finish(x, fade_out=0.05)
 
 
@@ -139,7 +141,8 @@ def alarm_bell(seed=6800):
 
 def main():
     sounds = [(f"combat_hit_{i + 1}", (lambda s: (lambda: combat_hit(s)))(6100 + i)) for i in range(3)]
-    sounds += [("combat_swing", combat_swing), ("hero_hurt", hero_hurt), ("wolf_growl", wolf_growl),
+    sounds += [(f"combat_swing_{i + 1}", (lambda s: (lambda: combat_swing(s)))(6200 + i)) for i in range(3)]
+    sounds += [("hero_hurt", hero_hurt), ("wolf_growl", wolf_growl),
                ("wolf_howl", wolf_howl), ("wolf_death", wolf_death), ("bandit_death", bandit_death),
                ("alarm_bell", alarm_bell)]
     for name, fn in sounds:

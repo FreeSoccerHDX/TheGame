@@ -5,7 +5,7 @@ Default output: assets/audio next to this tools folder:
   sfx/event_notice.wav  a new event: two soft bell tones rising a fourth (short, friendly)
   sfx/event_alert.wav   an important event (a question to answer, enemies coming): three brighter bell tones
                         falling and rising, with a low horn underneath
-Mono 44.1 kHz 16-bit PCM, peak -1 dBFS. Uses the helpers of tools/generate_audio.py.
+Mono 44.1 kHz 16-bit PCM, loudness of generate_audio.finish. Uses the helpers of tools/generate_audio.py.
 Fixed seeds: the output is byte-identical on every run.
 """
 import math

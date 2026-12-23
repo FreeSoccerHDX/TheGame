@@ -4,7 +4,7 @@ Usage:  python -I tools/generate_audio_building.py [output_dir]
 Default output: assets/audio next to this tools folder:
   sfx/build_place.wav    a building is set down: soft wooden thud, two hammer knocks
   sfx/build_remove.wav   a building is torn down: creak, loosened boards clattering down
-Mono 44.1 kHz 16-bit PCM, peak -1 dBFS. Uses the helpers of tools/generate_audio.py (same
+Mono 44.1 kHz 16-bit PCM, loudness of generate_audio.finish. Uses the helpers of tools/generate_audio.py (same
 synthesis, reverb and finishing). Fixed seeds: the output is byte-identical on every run.
 """
 import math
