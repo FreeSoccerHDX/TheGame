@@ -73,7 +73,7 @@ public partial class AgeAnnouncement : Control
             return true;
         }
     }
-    /// <summary>0.49: the announcement waits for a window or the event card to close (tests).</summary>
+    /// <summary>0.49: the announcement waits for a window or the event card to close, or for the rally point to be set (tests).</summary>
     public bool Waiting => _left > 0 && !Visible;
     /// <summary>0.49: icons of new buildings shown, and the text of the rest ("+11"; tests).</summary>
     public int IconCount { get; private set; }
@@ -195,7 +195,8 @@ public partial class AgeAnnouncement : Control
         var size = _back.GetCombinedMinimumSize();
         size.Y = Mathf.Max(size.Y, 160f);
         var area = new Rect2((GetViewportRect().Size.X - size.X) * 0.5f, top, size);
-        bool blocked = HudLayout.WindowIn(hud, area) || (EventPanel.Find(hud)?.CardRect ?? new Rect2()).Intersects(area);
+        bool blocked = HudLayout.WindowIn(hud, area) || (EventPanel.Find(hud)?.CardRect ?? new Rect2()).Intersects(area)
+            || TroopWindow.PendingRally != 0; // the next click belongs to the ground, not to the banner
         if (Visible == blocked) Visible = !blocked;
         if (blocked) return; // the time stands while it waits
         _left -= delta;
