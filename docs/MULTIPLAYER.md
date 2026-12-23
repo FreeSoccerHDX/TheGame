@@ -220,20 +220,20 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * Test: `mp_test.ps1 -Only admin` (Konfiguration mit Umlaut-Pfad, Konsole über stdin, Pause ohne
   Spieler, Begrüßung, Ablehnung, `/save`, Kick mit Grund, Bann und abgelehnter Wiederbeitritt,
   `bans.json`, rotierende Sicherungen); Tour-Schritt `backups`; `tools/platform_check.ps1`.
-## Fraktionen und Diplomatie (0.19, Stufe 49)
+## Clans und Diplomatie (0.19, Stufe 49)
 
-* Ohne eigene Fraktion sind alle Spieler im Team 1 („Siedlergemeinschaft“, Koop wie bisher). Im Fenster
-  **Fraktionen und Diplomatie** (Taste **P**) gründet man eine Fraktion (eigenes Dorfzentrum und Startlager
-  beim Helden), lädt Mitspieler ein, nimmt Einladungen an oder verlässt die Fraktion. Lager, Gebäude,
-  Arbeiter, Forschung und Arbeitsprioritäten gelten je Fraktion; NPC-Beziehungen ebenfalls je Fraktion.
-* Besitz: Gebäude anderer Fraktionen lassen sich weder benutzen noch abreißen, fremde Arbeiter nicht befehligen.
-* Haltung zwischen Fraktionen: neutral, verbündet (Vorschlag + Annahme), Krieg (einseitig; Frieden braucht
-  Zustimmung). Verbündete sehen das Lager des anderen. Handel: Angebot aus dem eigenen Lager an einen Spieler einer
-  anderen Fraktion (nicht im Krieg); der Empfänger nimmt an, der Server prüft und bucht alles oder nichts.
-* PvP: Schaden zwischen Fraktionen nur im Krieg **und** wenn der Server PvP erlaubt: `world_config.json` der Welt
+* Ohne eigenen Clan sind alle Spieler im Team 1 („Siedlergemeinschaft“, Koop wie bisher). Im Fenster
+  **Clans und Diplomatie** (Taste **P**) gründet man einen Clan (eigenes Dorfzentrum und Startlager
+  beim Helden), lädt Mitspieler ein, nimmt Einladungen an oder verlässt den Clan. Lager, Gebäude,
+  Arbeiter, Forschung und Arbeitsprioritäten gelten je Clan; Beziehungen zu Siedlungen ebenfalls je Clan.
+* Besitz: Gebäude anderer Clans lassen sich weder benutzen noch abreißen, fremde Arbeiter nicht befehligen.
+* Haltung zwischen Clans: neutral, verbündet (Vorschlag + Annahme), Krieg (einseitig; Frieden braucht
+  Zustimmung). Verbündete sehen das Lager des anderen. Handel: Angebot an einen Spieler eines
+  anderen Clans mit dem, was Held und Arbeiter in seiner Nähe tragen (nicht im Krieg); der Empfänger nimmt an, der Server prüft und bucht alles oder nichts.
+* PvP: Schaden zwischen Clans nur im Krieg **und** wenn der Server PvP erlaubt: `world_config.json` der Welt
   `"pvp": true` oder `--pvp=on` (Standard aus).
 * Protokoll: `DiplomacyCommand`, `TradeCommand`, `HitBuildingCommand`, `TeamsEvent`, `WorldSnapshot.Teams`
-  (fehlt bei älteren Servern = alle Team 1). Speichern: `entities/teams.json` (nur sobald es Fraktionen gibt;
+  (fehlt bei älteren Servern = alle Team 1). Speichern: `entities/teams.json` (nur sobald es Clans gibt;
   ohne Datei = alle Team 1). Offene Handelsangebote werden nicht gespeichert.
 * Test: `mp_test.ps1 -Only diplomacy` (eigener Server, Rollen `dipa`/`dipb`).
 * 0.42 Clanfarbe: `PlayerTeam.Color` (Index der Spielerpalette, -1 = nach Id), beim Gründen die erste freie Farbe;
@@ -255,7 +255,7 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
   Sekunde), Detailänderungen von Gebäuden. `MovesMsg`: Spieler im
   Gebiet mit voller Rate, andere einmal pro Sekunde (Karte, Spielerliste); der eigene Zustand geht nicht
   mehr an den Absender zurück.
-* **Global bleiben** (klein): Lager und Bevölkerung, Forschung, Uhr/Wetter/Jahreszeit, Fraktionen,
+* **Global bleiben** (klein): Lager und Bevölkerung, Forschung, Uhr/Wetter/Jahreszeit, Siedlungen,
   Ereignisse, Chat, Admin, Spielerliste, Geländeänderungen (Rampen ändern das bis 2,4 km sichtbare Gelände),
   Entfernen von Einheiten und Gebäuden.
 * **Gebäude:** Alle Gebäude sind jedem Client bekannt (Karte M, Forschungsbedingungen, Navigation, Strom).

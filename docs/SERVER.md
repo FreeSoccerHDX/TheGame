@@ -128,7 +128,7 @@ Jeder Befehl wird auf dem Server geprüft; ohne Recht kommt „Dazu fehlen dir d
 tauchen weder in `/hilfe` noch in der Vervollständigung auf. Ändern sich Rechte (`/grant`, `/op`, …), gilt
 das sofort.
 
-Im Spiel öffnet **Enter** den Chat (Belegung unter Optionen → Steuerung → „Chat / Befehle“). Text ohne
+Im Spiel öffnet **Eingabe** den Chat (Belegung unter Optionen → Maus & Tasten → „Chat / Befehle“). Text ohne
 `/` geht an alle. Mit `/` erscheinen Vorschläge über der Chatzeile: erst Befehle, dann je nach Argument
 Spielernamen, Gegenstände, Wetter, Uhrzeiten, Gruppen und Rechte. **Tab** übernimmt den nächsten Vorschlag,
 **Umschalt+Tab** den vorigen; ein Klick auf einen Vorschlag geht auch. In der Spielerliste (**Tab** halten,
