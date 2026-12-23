@@ -202,7 +202,8 @@
         "caves45": 14.3,
         "military46": 80,
         "castle45": 60,
-        "wonder46": 70
+        "wonder46": 70,
+        "units49": 60
     },
     "mp": {
         "academy": 50,
@@ -334,6 +335,7 @@
         "power46": 60,
         "factory46": 60,
         "leader45": 60,
+        "units49": 60,
         "military46": 80,
         "castle45": 70,
         "wonder46": 110,

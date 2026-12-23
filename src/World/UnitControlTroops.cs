@@ -30,13 +30,13 @@ namespace Gnomeworks.World;
 public partial class UnitView
 {
     // 0.43: keys from the bindings ("{key:…}", KeyText).
-    public static string TroopHintText => KeyText.Resolve("{key:command}: hingehen / angreifen / Turm besetzen · Doppelklick: alle dieser Art · {key:troop_patrol} Patrouille · {key:troop_hold} Stellung halten · {key:troop_stance} Haltung · Strg+1–9 Gruppe speichern, 1–9 wählen");
+    public static string TroopHintText => KeyText.Resolve("{key:command}: hingehen / angreifen / Turm besetzen · Doppelklick: alle dieser Art · {key:troop_patrol} Patrouille · {key:troop_hold} Stellung halten · {key:troop_stance} Haltung · Umschalt+{key:command}: danach · Strg+1–9 Gruppe speichern, 1–9 wählen");
     public static string PatrolHintText => KeyText.Resolve("Patrouille: {key:select} setzt Wegpunkte · {key:command} oder Enter: fertig · Esc bricht ab");
     public static string RallyHintText => KeyText.Resolve("Sammelpunkt: {key:select} auf den Boden setzt die Fahne · {key:command} oder Esc bricht ab");
 
     readonly Dictionary<int, List<long>> _groups = new();
     /// <summary>0.44, 0.49: the stored groups that still have an own unit, number and size (the tiles of DigitKeyHint44).</summary>
-    public IReadOnlyList<(int Number, int Count)> Groups =>
+    public IReadOnlyList<(int Number, int Count)> GroupTiles =>
         _groups.Select(kv => (Number: kv.Key, Count: kv.Value.Count(id => _store.Get(id) is { } u && u.Team == LocalTeam))).Where(g => g.Count > 0).OrderBy(g => g.Number).ToList();
     /// <summary>0.49: own soldiers are selected.</summary>
     public bool SoldiersSelected => _selected.Any(id => _store.Get(id) is { } u && u.Team == LocalTeam && MilitaryRules.IsSoldier(u));
@@ -225,28 +225,8 @@ public partial class UnitView
         var key = k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode;
         int n = key >= Key.Key1 && key <= Key.Key9 ? (int)(key - Key.Key1) + 1 : 0;
         if (n == 0) return false;
-        if (k.CtrlPressed)
-        {
-            var own = _selected.Where(id => _store.Get(id) is { } u && u.Team == LocalTeam).OrderBy(id => id).ToList();
-            if (own.Count == 0) return false;
-            _groups[n] = own;
-            GetViewport().SetInputAsHandled();
-            return true;
-        }
-        if (k.ShiftPressed || !SelectGroup(n)) return false;
+        if (k.CtrlPressed ? !StoreGroup(n) : k.ShiftPressed || !RecallGroup(n)) return false; // 0.49 (UnitControlOrders49.cs)
         GetViewport().SetInputAsHandled();
-        return true;
-    }
-
-    /// <summary>Selects a stored group (number key, 0.49: click on its tile); false = nobody of it is left.</summary>
-    public bool SelectGroup(int n)
-    {
-        if (!_groups.TryGetValue(n, out var ids)) return false;
-        var alive = ids.Where(id => _store.Get(id) is { } u && u.Team == LocalTeam).ToList();
-        if (alive.Count == 0) return false;
-        _selected.Clear(); _ships.Clear(); // 0.40
-        foreach (long id in alive) _selected.Add(id);
-        RefreshPanel();
         return true;
     }
 
@@ -272,7 +252,7 @@ public partial class UnitView
         int soldiers = units.Count(MilitaryRules.IsSoldier);
         if (soldiers == 0) return null;
         int workers = units.Count - soldiers;
-        string t = soldiers == 1 ? "1 Soldat ausgewählt" : $"{soldiers} Soldaten ausgewählt";
+        string t = soldiers == 1 ? GnomeNames.Full(units.First(MilitaryRules.IsSoldier)) : $"{soldiers} Soldaten ausgewählt"; // 0.49: his name
         if (workers > 0) t += workers == 1 ? " (und 1 Arbeiter)" : $" (und {workers} Arbeiter)";
         var u = units.First(MilitaryRules.IsSoldier);
         if (soldiers == 1) t += $" · {MilitaryRules.RankText(u)} · {Math.Ceiling(CombatRules.MaxHealth(u) - u.Damage)}/{Math.Ceiling(CombatRules.MaxHealth(u))} Leben";
@@ -375,6 +355,7 @@ public partial class UnitView
                 var route = sum.Select(p => (p.X / n, p.Z / n)).ToList();
                 _troopMarkers.Path(route, loop: route.Count > 2, TroopMarkers.PatrolColor, flags: true);
             }
+            DrawQueues(); // 0.49: orders waiting behind the current one (UnitControlOrders49.cs)
             // Rally point of the open troop building, or the one being moved.
             long rallyBuilding = TroopWindow.PendingRally != 0 ? TroopWindow.PendingRally : TroopWindow.OpenBuilding;
             var b = rallyBuilding != 0 ? _view.Session?.Buildings?.Get(rallyBuilding) : null;

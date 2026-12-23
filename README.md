@@ -126,8 +126,10 @@ Standardbelegung, änderbar unter Optionen → Tastenbelegung.
 | C | Herstellen öffnen/schließen |
 | B | Baumenü öffnen/schließen (Reiter je Kategorie, gesperrte Gebäude grau mit benötigtem Zeitalter) · im Baumodus R drehen, Linksklick bauen (danach endet der Baumodus), Umschalt+Linksklick bauen und weiterbauen, Rechtsklick beenden |
 | . (Punkt) | Nächsten untätigen Arbeiter wählen, Kamera schwenkt zu ihm |
+| O | Stopp: die Auswahl hört sofort auf (0.49) |
+| Umschalt+Rechtsklick | Befehl **nach** dem laufenden, bis zu 8 Ziele (0.49) |
 | T / G / V | Ausgewählte Soldaten: Patrouille (dann Linksklicks für die Wegpunkte, Rechtsklick fertig) / Stellung halten / Haltung wechseln (0.30) |
-| Strg+1–9, 1–9 | Auswahl als Gruppe speichern / Gruppe wählen (0.30; ohne gespeicherte Gruppe bleiben 1 und 2 die Fähigkeiten des Helden) |
+| Strg+1–9, 1–9 | Auswahl als Gruppe speichern / Gruppe wählen (0.30; zweimal drücken zeigt die Gruppe, sie bleibt in der Welt gespeichert (0.49); ohne gespeicherte Gruppe bleiben 1 und 2 die Fähigkeiten des Helden) |
 | H | Kamera zurück zum Helden (auch jede Bewegung des Helden) |
 | Z | Freie Kamera an/aus: W A S D bewegen die Kamera statt des Helden (bis 190 m um den Helden, so weit Arbeiter geladen sind), der Held bleibt stehen, bis ihn ein Rechtsklick schickt; mit der Forschung „Gedankenlenkung“ öffnet ein Linksklick auch ferne Gebäude. Z oder H: zurück zum Helden (auf QWERTY-Tastaturen die Y-Taste) |
 | M | Karte: Ebenen Biome, Ressourcen, Gebäude, Arbeiter, Spieler ein-/ausschalten; Mausrad zoomt, Ziehen verschiebt, Klick zentriert, Rechtsklick schaut mit der freien Kamera dorthin |

@@ -193,7 +193,7 @@ public partial class MapView : Control
         var w = Context.World;
         if (w?.Units == null) return MapOrderResult.None;
         var (x, z) = Context.ToWorld(local);
-        var r = w.Units.OrderFromMap(x, z);
+        var r = w.Units.OrderFromMap(x, z, Input.IsKeyPressed(Key.Shift)); // 0.49: Shift = after the current order
         if (r != MapOrderResult.None) (_orderX, _orderZ, _orderTime) = (x, z, 1.6);
         return r;
     }

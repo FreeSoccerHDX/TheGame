@@ -326,6 +326,7 @@ public partial class OptionsMenu : Control
         AddToggle(box, "waypoints", "Laufweg-Punkte anzeigen", "Beim Laufen per Klick zeigen kleine Punkte den gefundenen Weg um Bäume, Felsen und Gebäude.", (s, on) => s.ShowWaypoints = on);
         AddToggle(box, "heroautobuild", "Held baut von selbst", "Steht dein Held ein paar Sekunden ohne Aufgabe da, baut er an Baustellen\nin seiner Nähe (bis 8 m) von selbst weiter.\nJede eigene Eingabe (Laufen, Klick) bricht das ab.", (s, on) => s.HeroAutoBuild = on); // 0.36
         AddToggle(box, "herofightsback", "Held wehrt sich von selbst", "Wird dein Held getroffen, während er ohne Aufgabe dasteht, greift er den Gegner an.\nNach einem Sieg nimmt er den nächsten Gegner in der Nähe.\nJede eigene Eingabe (Laufen, Klick) geht vor.", (s, on) => s.HeroFightsBack = on); // 0.49
+        AddToggle(box, "boxsoldiers", "Auswahlrahmen bevorzugt Soldaten", "Liegen Soldaten und Arbeiter im Rahmen, werden nur die Soldaten ausgewählt.\nMit gedrückter Strg-Taste wählt der Rahmen immer alle.", (s, on) => s.BoxPrefersSoldiers = on); // 0.49
         AddOnboard44(box); // 0.44 task list, tips, key bar (OptionsMenu.Onboard44.cs)
 
         box.AddChild(UiTheme.Spacer(4));
@@ -786,6 +787,7 @@ public partial class OptionsMenu : Control
         _toggles["heroautobuild"].SetPressedNoSignal(s.HeroAutoBuild); // 0.36
         _toggles["herofightsback"].SetPressedNoSignal(s.HeroFightsBack); // 0.49
         _toggles["reducedeffects"].SetPressedNoSignal(s.ReducedEffects);
+        _toggles["boxsoldiers"].SetPressedNoSignal(s.BoxPrefersSoldiers); // 0.49
         SyncOnboard44(s); // 0.44 (OptionsMenu.Onboard44.cs)
         _toggles["minimap"].SetPressedNoSignal(s.ShowMinimap); // 0.33
         _toggles["minimapnorth"].SetPressedNoSignal(s.MinimapNorthUp);

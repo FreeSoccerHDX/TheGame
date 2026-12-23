@@ -8,9 +8,9 @@ namespace Gnomeworks.Game;
 //   connected it is 1× again. Main scales the simulation ticks a frame runs (MainSimClock.cs), not Engine.TimeScale: the
 //   hero, the camera, the UI and the network keep their real time, only the world (units, buildings, clock) runs faster.
 // - Feierabend (world option, WorldConfig.NightRest, default on; authority: src/Net/GameAuthority.NightRest44.cs): at
-//   night every working villager stops – except the workers at a well and the guards (towers, soldiers) – and sleeps in
-//   a house with a free place (SleepRules: the same sleep as after a long wait) or, without one, where he stands. In the
-//   morning they go back to work.
+//   night (22 to 5 o'clock) every villager working on his own stops – except at a well, on guard (towers, soldiers) and at
+//   building sites – and sleeps in a house with a free place (SleepRules: the same sleep as after a long wait) or, without
+//   one, where he stands. Whom the player placed or sent himself goes on (0.49). In the morning they go back to work.
 
 /// <summary>0.44: the steps of the game speed and who may change it.</summary>
 public static class GameSpeedRules
@@ -47,7 +47,7 @@ public static class NightRestRules
 {
     /// <summary>Wait reason of a worker who sleeps where he stands (no house with a free place).</summary>
     public const string TextResting = "Feierabend – schläft hier";
-    public const string HintResting = "Nachts ruhen alle Arbeiter außer an Brunnen und Wachen.\nOhne freien Platz in einem Haus schläft er an Ort und Stelle; morgens geht es weiter.";
+    public const string HintResting = "Von 22 bis 5 Uhr ruhen die Arbeiter. Baustellen, Brunnen und Wachen gehen weiter,\nebenso jeder, den du selbst eingesetzt hast (Rechtsklick auf den Arbeitsplatz).\nOhne freien Platz in einem Haus schläft er an Ort und Stelle.";
     /// <summary>Wait reason while he walks home for the night.</summary>
     public const string TextGoingHome = "Feierabend – geht nach Hause";
 
@@ -58,9 +58,9 @@ public static class NightRestRules
     public static bool WorksAtNight(BuildingDef workplace) => VillageRules.IsWell(workplace) || DefenseRules.IsTower(workplace);
 
     /// <summary>
-    /// The unit stops for the night: a worker (no soldier) with an order of the village's work (gathering, building, hauling,
-    /// carrying, a workplace or none) whose workplace does not work at night. Fighting, fleeing and walking somewhere the
-    /// player sent him are left alone.
+    /// The unit stops for the night: a worker (no soldier) with an order of the village's work (gathering, hauling, carrying,
+    /// a workplace or none) whose workplace does not work at night. Building sites go on (0.49); fighting, fleeing and
+    /// walking somewhere the player sent him are left alone.
     /// </summary>
     public static bool Applies(Unit u, BuildingDef workplace)
     {
@@ -69,7 +69,6 @@ public static class NightRestRules
         {
             case UnitOrder.Idle:
             case UnitOrder.Gather:
-            case UnitOrder.Build:
             case UnitOrder.Haul:
             case UnitOrder.Carry:
                 return true;

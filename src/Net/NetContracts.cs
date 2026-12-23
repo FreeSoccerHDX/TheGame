@@ -269,8 +269,9 @@ public sealed record StationTakeCommand(long BuildingId, int FromSlot, int ToSlo
 /// <summary>
 /// Order for own worker units (0.11, GameAuthority.Units.cs): Move to (X, Z), Gather the Node, Build
 /// the construction site / Haul the pile with id Target, Idle = stop. Units of other teams are ignored.
+/// 0.49: Queue = behind the current order (Shift), Hold (with Idle) = "Stopp": workers wait a minute for the player.
 /// </summary>
-public sealed record UnitOrderCommand(List<long> Units, UnitOrder Order, double X, double Z, ResourceId? Node = null, long Target = 0) : GameCommand;
+public sealed record UnitOrderCommand(List<long> Units, UnitOrder Order, double X, double Z, ResourceId? Node = null, long Target = 0, bool Queue = false, bool Hold = false) : GameCommand;
 /// <summary>Test and debug only (accepted when GameAuthority.AllowDebugCommands): spawns workers of the sender's team near (X, Z).</summary>
 public sealed record DebugSpawnWorkersCommand(int Count, double X, double Z) : GameCommand;
 /// <summary>

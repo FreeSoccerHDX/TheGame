@@ -38,6 +38,7 @@ public partial class LoadingScreen : Control
         "Tipp: In Höhlen läufst du nur mit den Bewegungstasten. Beutel, Truhe und Ausgang benutzt du mit {key:select}, wenn du nah genug bist.",
         "Tipp: Bäume fällst du mit einer Axt, Felsen baust du mit einer Spitzhacke ab. Gefällte Bäume wachsen nur langsam von selbst nach – ein Förster pflanzt Setzlinge schneller nach.",
         "Tipp: Tastenbelegung, Lautstärke und Grafik stellst du unter „Optionen“ im Pausen- oder Hauptmenü ein.",
+        "Tipp: Umschalt+Rechtsklick hängt ein Ziel an: deine Auswahl geht erst dorthin, wenn sie mit dem laufenden Befehl fertig ist.", // 0.49
         "Tipp: {key:toggle_inventory} öffnet das Inventar. Ziehe einen Stapel aus dem Fenster, um ihn abzulegen; Rechtsklick teilt einen Stapel.",
         "Tipp: Mit {key:ping} setzt du ein Signal für deinen Clan an der Maus; hältst du die Taste, wählst du die Art im Auswahlrad.",
     };

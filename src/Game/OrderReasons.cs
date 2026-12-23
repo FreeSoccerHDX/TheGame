@@ -31,16 +31,16 @@ public static class OrderReasons
     public const string OnlyWorkers = "Hier können nur Arbeiter arbeiten";
     public const string Displaced = "Platz an einen anderen Arbeiter abgegeben";
 
-    /// <summary>The number a worker is called by in texts and windows.</summary>
-    public static string NameOf(Unit u) => $"Arbeiter #{u.Id}";
+    /// <summary>The name a worker is called by in texts and windows (0.49: his own name, before: "Arbeiter #12").</summary>
+    public static string NameOf(Unit u) => GnomeNames.Full(u);
 
     /// <summary>Every place is taken by workers the player placed himself.</summary>
     public static string Taken(IReadOnlyList<Unit> by)
     {
         if (by == null || by.Count == 0) return "Kein freier Arbeitsplatz";
         if (by.Count == 1) return $"Platz belegt durch {NameOf(by[0])} (von dir eingesetzt)";
-        string list = string.Join(", ", by.Take(3).Select(u => $"#{u.Id}")) + (by.Count > 3 ? " …" : "");
-        return $"Alle {by.Count} Plätze belegt durch Arbeiter {list} (von dir eingesetzt)";
+        string list = string.Join(", ", by.Take(3).Select(NameOf)) + (by.Count > 3 ? " …" : "");
+        return $"Alle {by.Count} Plätze belegt durch {list} (von dir eingesetzt)";
     }
 
     public static bool IsTaken(string reason) => reason != null && (reason.StartsWith("Platz belegt", System.StringComparison.Ordinal) || reason.StartsWith("Alle ", System.StringComparison.Ordinal) && reason.Contains("Plätze belegt"));

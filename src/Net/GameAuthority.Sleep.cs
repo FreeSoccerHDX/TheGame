@@ -33,7 +33,8 @@ public sealed partial class GameAuthority
     /// <summary>Game hours now (null without a world clock: nobody sleeps then).</summary>
     double? SleepHours => Clock?.TotalHours;
 
-    bool SleepNight => Clock != null && SleepRules.IsNight(Clock.Night);
+    /// <summary>The hours of the Feierabend: who sleeps now sleeps until the morning (0.49: the clock, not the sun).</summary>
+    bool SleepNight => Clock != null && SleepRules.IsRestHour(Clock.HourOfDay);
 
     /// <summary>WorkStep, after the workplace tick: counts the wait of a worker idle at his workplace, sends him home when it is long.</summary>
     void SleepAfterWork(Unit u, JobState st, BuildingDef def)
@@ -56,9 +57,9 @@ public sealed partial class GameAuthority
         WaitedLong(u, st, now, u.Order == UnitOrder.Work ? BuildingDefOf(u.Target) : null);
     }
 
-    /// <summary>FieldWork: at night a farmer with a free house place does not tend the growing grain but waits (and goes to sleep).</summary>
+    /// <summary>FieldWork: at night a farmer with a free house place does not tend the growing grain but waits (and goes to sleep); whom the player placed there goes on (0.49).</summary>
     bool SleepInsteadOfCare(Unit u, Building field) =>
-        SleepNight && !(Clock?.Frozen ?? true) && SleepRules.MaySleep(u, BuildingDatabase.Get(field.Def)) && FindHome(u) != null;
+        u.Auto && SleepNight && !(Clock?.Frozen ?? true) && SleepRules.MaySleep(u, BuildingDatabase.Get(field.Def)) && FindHome(u) != null;
 
     void WaitedLong(Unit u, JobState st, double now, BuildingDef def)
     {
@@ -202,7 +203,9 @@ public sealed partial class GameAuthority
         if (SleepNight)
         {
             _sleptNight.Add(u.Id); // 0.45 house bonus (GameAuthority.Housing45.cs)
-            return true;
+            if (u.Auto || u.Order != UnitOrder.Work || WorkReady(u) != true) return true;
+            WakeUp(u); // 0.49: placed by the player: back as soon as there is something to do
+            return false;
         }
         bool? ready = WorkReady(u);
         if (ready == true || (ready == null && now - s.Since >= SleepRules.NapHours) || now < s.Since)

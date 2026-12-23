@@ -221,6 +221,9 @@ public sealed class Unit
     /// <summary>0.39: an automatic Gather order of the job board on nodes the clan marked for clearing (GameAuthority.ClearMarks.cs).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Clearing { get; set; }
+    /// <summary>0.49: orders that wait behind the current one (null = none; Shift + right click). Never changed in place (replaced).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public QueuedOrder[] Queue { get; set; }
 
     /// <summary>
     /// 0.13 network and save form of the tool slots: null (left out) = the unused basic kit, otherwise
@@ -302,6 +305,7 @@ public sealed class Unit
         PortalTrip = o.PortalTrip; // 0.38 portals
         BoatTrip = o.BoatTrip; // 0.40 ships
         Clearing = o.Clearing; // 0.39 marked nodes
+        Queue = o.Queue; // 0.49
     }
 
     /// <summary>Tool shown in the hand for the current order: "axe", "pickaxe", "hammer", "basket" or null.</summary>
@@ -330,8 +334,8 @@ public static class UnitRules
     public const double NextSiteRadius = 30;
     /// <summary>A worker uses a building (drop-off, site) within this distance of its footprint.</summary>
     public const double BuildingReach = 1.3;
-    /// <summary>Most units in one order.</summary>
-    public const int MaxOrderUnits = 200;
+    /// <summary>Most units in one order (0.49: more than a player can have; above it the player is told).</summary>
+    public const int MaxOrderUnits = 2000;
 
     /// <summary>A worker of a woodcutter hut on a tree: employed (Work), but he gathers.</summary>
     public static bool Fells(Unit u) => u is { Order: UnitOrder.Work, Node: not null };
@@ -355,11 +359,22 @@ public static class UnitRules
     public const string TextWaitingFull = "wartet – Lager voll";
 
     /// <summary>
-    /// 0.13: idle for the player: no order, or resting because the store is full (Unit.Resting; the job board
-    /// lets it check again after 3–8 minutes). The idle counter and "." (select the next idle worker) use it;
-    /// a player order or a new job (a site nearby) still wakes it.
+    /// 0.13: idle for the player: free, or resting because the store is full (Unit.Resting; the job board lets it check
+    /// again after 3–8 minutes). "." (select the next idle worker) and the rules use it; a player order or a new job
+    /// (a site nearby) still wakes it.
     /// </summary>
-    public static bool CountsAsIdle(Unit u) => u != null && !MilitaryRules.IsSoldier(u) && (u.IsIdle || u.Resting); // 0.30: soldiers on guard are not idle workers
+    public static bool CountsAsIdle(Unit u) => IsFree(u) || WaitsAtFullStore(u);
+
+    /// <summary>
+    /// 0.49: a worker the player can give something to do: no order and no reason to stand there. Not: who sleeps or
+    /// goes home for the night, rests where he stands at night, stands by as a carrier, or waits at a full store.
+    /// </summary>
+    public static bool IsFree(Unit u) => u != null && !MilitaryRules.IsSoldier(u) && u.IsIdle && u.Home == 0 && u.Porter == 0
+                                         && (u.Activity != UnitActivity.Rest || u.Resting) && !WaitsAtFullStore(u);
+
+    /// <summary>0.13: has work, but the store takes nothing more (0.49: counted apart from the free ones).</summary>
+    public static bool WaitsAtFullStore(Unit u) => u is { Resting: true, Home: 0 } && !MilitaryRules.IsSoldier(u)
+                                                   && (u.Order != UnitOrder.Idle || u.WaitReason?.StartsWith(WaitReasons.StoreFull, StringComparison.Ordinal) == true);
 
     /// <summary>0.40: goes aboard ships (everything but a battering ram).</summary>
     public static bool CanSail(Unit u) => u != null && !MilitaryRules.IsSiege(u) && !FlightRules.Flies(u); // 0.45: nor the Katapult; 0.46: a drone flies over the water

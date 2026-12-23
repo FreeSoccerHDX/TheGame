@@ -17,7 +17,13 @@ public static class DurabilityBar
     public static void Draw(CanvasItem canvas, Vector2 size, string item, int wear, bool always = false)
     {
         if (string.IsNullOrEmpty(item) || ToolWear.Max(item) <= 0 || (wear <= 0 && !always)) return;
-        float f = ToolWear.Fraction(item, wear);
+        DrawShare(canvas, size, ToolWear.Fraction(item, wear));
+    }
+
+    /// <summary>0.49: the bar itself for any share 0..1 (hunger of a worker).</summary>
+    public static void DrawShare(CanvasItem canvas, Vector2 size, float f)
+    {
+        f = Mathf.Clamp(f, 0f, 1f);
         float inset = Mathf.Max(5f, size.X * 0.14f), h = Mathf.Max(3f, size.Y * 0.07f);
         var rect = new Rect2(inset, size.Y - h - 3f, size.X - inset * 2f, h);
         canvas.DrawRect(rect, Back);

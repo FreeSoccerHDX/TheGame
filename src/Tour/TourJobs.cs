@@ -76,9 +76,9 @@ public partial class Main
             await Shot(dir, "jobs_rest");
             // 0.13: resting at the full store counts as idle for the player (button "Untätige Arbeiter", ".").
             await Wait(0.6);
-            int idleShown = units.Panel?.IdleCount ?? -1;
+            int idleShown = units.Panel == null ? -1 : units.Panel.IdleCount + units.Panel.WaitingCount; // 0.49: apart, both reached by "."
             int idleWant = _session.Units.All.Count(u => u.Team == team && UnitRules.CountsAsIdle(u));
-            string idleText = units.Panel?.IdleButton.TooltipText ?? ""; // 0.42: the words are in the tooltip
+            string idleText = units.Panel?.WaitingButton.TooltipText ?? ""; // 0.42: the words are in the tooltip
             var cycled = new HashSet<long>();
             for (int k = 0; k < idleWant + 1; k++)
             {
@@ -87,7 +87,7 @@ public partial class Main
             }
             units.Select(Array.Empty<long>());
             rig.SnapToTarget();
-            bool idleOk = idleShown == idleWant && ids.All(cycled.Contains) && idleText.Contains("warten");
+            bool idleOk = idleShown == idleWant && ids.All(cycled.Contains) && idleText.Contains("wart") && units.Panel?.WaitingButton.Visible == true;
             GD.Print($"[auto] jobs: resting workers count as idle: button '{idleText}' ({idleShown}, want {idleWant}), '.' reaches the resting ones {ids.All(cycled.Contains)} ok={idleOk}");
             bool chopped = _session.Changes.UnitsLeft(tree.Id, tree.MaxUnits, tree.RegenPerHour) < units0;
             GD.Print(Inv($"[auto] jobs: store full {full}, workers {string.Join(",", ids.Select(i => "#" + i))} rest {rested} sitting {sitting} '{panel}', next check in {waits:0} s, chopped {chopped} ok={full && rested && sitting && !chopped && waits >= JobRules.RestMinSeconds - 60}"));

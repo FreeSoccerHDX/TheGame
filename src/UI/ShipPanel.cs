@@ -15,13 +15,14 @@ namespace Gnomeworks.UI;
 /// </summary>
 public partial class ShipPanel : Control
 {
-    public const string HintText = "Rechtsklick aufs Wasser: dorthin segeln · Rechtsklick aufs Schiff: an Bord gehen";
-    public const string HintAboard = "Rechtsklick aufs Wasser: dorthin segeln · Bewegungstasten: steuern · Klick auf einen Namen: aussteigen";
+    public static string HintText => KeyText.Resolve("{key:command} aufs Wasser: dorthin segeln · {key:command} aufs Schiff: an Bord gehen");
+    public static string HintAboard => KeyText.Resolve("{key:command} aufs Wasser: dorthin segeln · {key:move}: steuern · Klick auf einen Namen: aussteigen");
 
     const float NameWidth = 128f;
 
     readonly PanelContainer _panel;
-    readonly Label _title, _line, _hint, _seats;
+    readonly Label _title, _line, _seats;
+    readonly HelpDot _help = new(); // 0.49: the controls
     readonly ProgressBar _health;
     readonly StyleBoxFlat _fill;
     readonly GridContainer _people;
@@ -71,6 +72,7 @@ public partial class ShipPanel : Control
         _fill = UiTheme.Box(new Color(0.45f, 0.8f, 0.4f), 3, null, 0, 0, 0);
         _health.AddThemeStyleboxOverride("fill", _fill);
         head.AddChild(_health);
+        head.AddChild(_help);
         var buttons = UiTheme.HBox(6);
         v.AddChild(buttons);
         _seats = UiTheme.Label("", 14, UiTheme.AccentHover);
@@ -97,9 +99,6 @@ public partial class ShipPanel : Control
             Each(b => new BoatCommand("scrap", b.Id));
         };
         foreach (var b in new[] { _off, _stop, _scrap }) buttons.AddChild(b);
-        _hint = UiTheme.Label(HintText, 12, UiTheme.TextDim);
-        _hint.HorizontalAlignment = HorizontalAlignment.Center;
-        v.AddChild(_hint);
     }
 
     static Button Make(string text, float width, string tip)
@@ -149,10 +148,12 @@ public partial class ShipPanel : Control
         _scrap.Visible = mine && one != null && aboard == 0;
         if (!_scrap.Visible) _sure = false;
         if (!_sure) _scrap.Text = "Abwracken";
-        _hint.Text = one != null && one == own ? (mine ? HintAboard : ShipTexts.NotHelm) : HintText;
+        bool guest = one != null && one == own && !mine;
+        if (guest) _line.Text += " · " + ShipTexts.NotHelm;
+        _help.Visible = !guest;
+        _help.Text = (one != null && one == own ? HintAboard : HintText).Replace(" · ", "\n");
         float room = GetViewportRect().Size.X;
         _people.Columns = room < 1100 ? 3 : 4;
-        _hint.Visible = room >= 1100; // large UI scale in a small window: every pixel counts
         ShowPeople(one, me, mine);
     }
 
@@ -182,8 +183,7 @@ public partial class ShipPanel : Control
         }
         foreach (var u in b.Crew ?? new())
         {
-            string name = MilitaryRules.IsSoldier(u) ? MilitaryRules.Get(u.Kind)?.Name ?? "Soldat" : "Arbeiter";
-            var btn = Make($"{name} {u.Id}", NameWidth, $"{name} {u.Id} aussteigen lassen: geht hier an Land");
+            var btn = Make(GnomeNames.Has(u) ? GnomeNames.Of(u.Id) : GnomeNames.Full(u), NameWidth, $"{GnomeNames.Full(u)} aussteigen lassen: geht hier an Land"); // 0.49: his name
             btn.ClipText = true;
             btn.Disabled = !mine;
             long unit = u.Id;

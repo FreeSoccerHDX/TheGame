@@ -151,11 +151,13 @@ public static class Speed44Tests
         return until == null;
     }
 
-    static Unit Employ(GameAuthority a, Building b, double dx = 3, double dz = -3)
+    /// <summary>A worker at the building; 0.49: employed by the village (whom the player placed himself works at night too).</summary>
+    static Unit Employ(GameAuthority a, Building b, double dx = 3, double dz = -3, bool auto = true)
     {
         var f = b.GetFootprint();
         long id = a.SpawnWorker(Team, f.CenterX + dx, f.Z0 + dz);
         a.Handle(Me, new UnitOrderCommand(new List<long> { id }, UnitOrder.Build, f.CenterX, f.CenterZ, null, b.Id));
+        a.Units.Get(id).Auto = auto;
         return a.Units.Get(id);
     }
 
@@ -231,13 +233,25 @@ public static class Speed44Tests
         Employ(b, m);
         Assert.True(Run(b, cb, 90, () => Bread(m) > 0), "Feierabend off: bread at night");
 
-        // Idle workers take no job from the board at night.
+        // 0.49: whom the player placed there grinds all night too.
+        var (e, ce) = Setup(22);
+        var m4 = Mill(e);
+        var placed = Employ(e, m4, auto: false);
+        Assert.True(Run(e, ce, 90, () => Bread(m4) > 0) && !e.NightResting(placed.Id), "placed by the player: bread at night");
+
+        // Idle workers take no workplace from the board at night, but a building site (0.49) – and rest again when it stands.
         var (d, cd) = Setup(22);
         d.SetJobPriorities(Team, new Dictionary<string, int>(JobRules.DefaultPriorities));
-        var site = d.Buildings.Add(new Building { Def = VillageRules.House, X = 10, Z = 10, Team = Team, Construction = 0f });
-        var idle = d.Units.Get(d.SpawnWorker(Team, 5, 5));
+        Mill(d);
+        var idle = d.Units.Get(d.SpawnWorker(Team, 5, -5));
         Run(d, cd, 15);
         Assert.True(idle.Order == UnitOrder.Idle && d.NightResting(idle.Id), $"idle at night: no job, rests ({idle.Order}, {idle.Activity})");
+        var site = d.Buildings.Add(new Building { Def = VillageRules.House, X = 10, Z = -14, Team = Team, Construction = 0f });
+        Assert.True(Run(d, cd, 30, () => idle.Order == UnitOrder.Build && idle.Activity == UnitActivity.Work), $"at night he builds ({idle.Order}, {idle.Activity}, '{idle.WaitReason}')");
+        d.AddBuildWork(site.Id, 10000);
+        Assert.True(Run(d, cd, 20, () => idle.Order == UnitOrder.Idle && (d.NightResting(idle.Id) || idle.Home != 0)), $"then he rests again ({idle.Order}, {idle.Activity})");
+        Assert.False(SleepRules.IsRestHour(5.0) || SleepRules.IsRestHour(21.9), "5 o'clock and the evening are working hours");
+        Assert.True(SleepRules.IsRestHour(22.0) && SleepRules.IsRestHour(4.9), "22 to 5");
         d.Clock.TotalHours += 10;
         Assert.True(Run(d, cd, 30, () => idle.Order != UnitOrder.Idle), $"morning: he takes a job ({idle.Order}, site {site.Id})");
 

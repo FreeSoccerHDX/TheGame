@@ -372,7 +372,7 @@ public partial class UnitView
                 SetPoint(t, u.GoalX, u.GoalZ, u.Want == "alarm" ? "Alarm: zum Dorfzentrum" : "Flieht", new Color(0.95f, 0.75f, 0.2f), 0.6f);
                 break;
         }
-        if (u.Resting)
+        if (UnitRules.WaitsAtFullStore(u)) // 0.49: only then; without fitting work the reason below says so
         {
             // 0.13: waiting at a full store counts as idle for the player (UnitRules.CountsAsIdle).
             t.Text = u.IsIdle || t.Text == "untätig" ? UnitRules.TextWaitingFull : $"{t.Text} ({UnitRules.TextWaitingFull})";
@@ -383,7 +383,7 @@ public partial class UnitView
         if (WorkerFoodRules.Applies(u)) // 0.15 worker food (src/Game/WorkerFood.cs)
         {
             if (u.FoodTrip) SetDropOff(t, u, WorkerFoodRules.TextFetching);
-            else if (WorkerFoodRules.IsStarving(u) && WorkerFoodRules.MayFetch(u.Order))
+            else if (WorkerFoodRules.IsStarving(u) && u.WaitReason == WaitReasons.Starving)
             {
                 t.Text = WorkerFoodRules.TextStarving;
                 t.Color = new Color(1f, 0.45f, 0.4f);

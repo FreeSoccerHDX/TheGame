@@ -180,7 +180,7 @@ public static class WorkOrderTests
         long extra = w.A.SpawnWorker(Team, 22, 22);
         Order(w, field, extra);
         var note = w.Sink.Notes.Select(n => n.Note).FirstOrDefault(n => OrderReasons.IsTaken(n.Text));
-        Assert.True(note != null && note.Text.Contains($"#{mine[0]}") && w.Sink.Notes.All(n => n.Net == Me), $"refused, names who is there: {w.Sink.Last?.Text}");
+        Assert.True(note != null && note.Text.Contains(GnomeNames.Of(mine[0])) && w.Sink.Notes.All(n => n.Net == Me), $"refused, names who is there: {w.Sink.Last?.Text}");
         var ff = field.GetFootprint();
         Assert.True(Math.Abs(note.X - ff.CenterX) < 1 && Math.Abs(note.Z - ff.CenterZ) < 1, "at the field");
         var eu = w.A.Units.Get(extra);

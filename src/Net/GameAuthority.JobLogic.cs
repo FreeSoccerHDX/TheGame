@@ -139,6 +139,7 @@ public sealed partial class GameAuthority
     {
         if (u.BoatTrip == Ashore) return false; // 0.40: landed on a foreign shore, waits for the player (GameAuthority.Ships.cs)
         if (u.Kind == UnitRules.Worker && !IntelligenceRules.UsesBoard(WorkerLevel(u))) return false; // 0.30: levels 0-1 wait for orders (GameAuthority.WorkerMind.cs)
+        JobOf(u).Hindrance = null; // 0.49
         var board = BoardOf(u.Team);
         if ((!board.AnyPriority && !(board.Squads && u.Squad > 0)) || !TryAssign(u, board)) return false; // 0.17: squads
         var st = JobOf(u);

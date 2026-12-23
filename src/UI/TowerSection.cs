@@ -166,7 +166,8 @@ public partial class TowerSection : PanelContainer
             if (i >= archers.Count) continue;
             var u = archers[i];
             _rows[i] = (row.Text, row.Kick, u.Id);
-            row.Text.Text = $"{MilitaryRules.Get(u.Kind)?.Name ?? "Arbeiter"} #{u.Id} · {(u.Activity == UnitActivity.Inside ? "oben, schießt" : "auf dem Weg")}";
+            row.Text.Text = $"{GnomeNames.Full(u)} · {(u.Activity == UnitActivity.Inside ? "oben, schießt" : "auf dem Weg")}";
+            UnitLinks.Mark(row.Text, u); // 0.49
         }
         if (archers.Count == 0)
         {
@@ -174,6 +175,7 @@ public partial class TowerSection : PanelContainer
             var line = (Control)_rows[0].Text.GetParent();
             line.Visible = true;
             _rows[0] = (_rows[0].Text, _rows[0].Kick, 0);
+            UnitLinks.Mark(_rows[0].Text, null);
             _rows[0].Text.Text = crew > 0 ? "Noch kein Schütze – nur Bogenschützen besetzen den Turm.\nWähle welche aus und klicke mit Rechts auf den Turm\noder drücke „Bogenschützen holen“." : "Keine Besatzung erlaubt.";
             _rows[0].Kick.Visible = false;
         }
@@ -214,6 +216,7 @@ public partial class TowerSection : PanelContainer
         var kick = CraftingStyle.SmallButton("Hinauswerfen", 0, 28, 13);
         kick.TooltipText = "Tauscht den Schützen aus: Er steigt herab und bewacht den Platz neben dem Turm,\nein freier Bogenschütze in der Nähe übernimmt seinen Platz.\nEr selbst darf erst nach einer Minute wieder auf diesen Turm.\nDie erlaubte Besatzung bleibt gleich (dafür − / +).";
         int index = _rows.Count;
+        UnitLinks.Attach(text, () => _rows[index].Id); // 0.49
         kick.Pressed += () => Kick(_rows[index].Id);
         line.AddChild(kick);
         _rows.Add((text, kick, 0));

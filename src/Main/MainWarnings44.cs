@@ -48,9 +48,9 @@ public partial class Main
         digits.Shown = () => _state == State.Playing && _session != null && !_overlay.IsOpen && _world?.Player != null && !(_hud.Build.IsOpen && _hud.Build.Current == BuildMenu.Mode.Remove); // 0.49: no digits in the demolish tool
         digits.Menu = () => _hud.Build;
         digits.Hotbar = () => _hud.GetNodeOrNull<GearHotbar>("GearHotbar");
-        digits.Groups = () => _world?.Units?.Groups;
+        digits.Groups = () => _world?.Units?.GroupTiles;
         digits.SoldiersSelected = () => _world?.Units?.SoldiersSelected == true;
-        digits.GroupChosen = n => _world?.Units?.SelectGroup(n);
+        digits.GroupChosen = n => _world?.Units?.RecallGroup(n);
         digits.KeyBar = () => Onboard44.Find(_hud) is { KeyBarShown: true } bar ? bar.KeyBarRect : new Rect2();
         if (_session?.Actions == null) return;
         _warnActions = _session.Actions;

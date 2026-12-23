@@ -95,6 +95,8 @@ public sealed partial class GameAuthority
         public ItemDef ToolDef;
         /// <summary>0.15: JobTime at which a hungry worker without food looks into the stockpile again (GameAuthority.WorkerFood.cs).</summary>
         public double NextFoodCheck;
+        /// <summary>0.49: the food trip goes to this building because the store has no food (GameAuthority.Famine49.cs; 0 = to the store).</summary>
+        public long FoodAt;
         /// <summary>0.36: the store handling time of the current hand-in/take-out has been waited (StoreHandlingWait).</summary>
         public bool Handled;
         // 0.39 (GameAuthority.Builders39.cs): a builder's load (decision, chosen store) and the site he carries upgrade material to.
@@ -179,7 +181,7 @@ public sealed partial class GameAuthority
     /// <summary>Checks and applies an order; returns the number of units that took it (0 = refused).</summary>
     public int OrderUnits(int netId, UnitOrderCommand c)
     {
-        if (c?.Units == null || c.Units.Count == 0 || c.Units.Count > UnitRules.MaxOrderUnits) return 0;
+        if (c?.Units == null || c.Units.Count == 0 || TooManyUnits(netId, c.Units)) return 0;
         int team = TeamOf(netId);
         var units = c.Units.Distinct().Select(Units.Get).Where(u => u != null && TeamRules.CanControl(team, u.Team)).ToList(); // 0.30: team membership only
         if (units.Count == 0)
@@ -189,6 +191,17 @@ public sealed partial class GameAuthority
         }
         if (!ReferenceEquals(_jobsPrimedFor, Units)) PrimeJobs();
         LeaderFree(units); // 0.45: a new command ends "Sammeln!" and "Halten!" of the hero
+        if (c.Queue && c.Order != UnitOrder.Idle) // 0.49: behind the current order (GameAuthority.OrderQueue49.cs)
+        {
+            int ordered = units.Count;
+            units = QueueOrder(netId, team, units, c);
+            if (units.Count == 0)
+            {
+                FlushUnits();
+                return ordered;
+            }
+        }
+        else ClearQueues(units);
         if (c.Order == UnitOrder.Build && PortalOrder(netId, units, c.Target) is int through) // 0.37: units onto an own portal step through to its Heimportal (GameAuthority.Portals.cs)
         {
             FlushUnits();
@@ -206,6 +219,9 @@ public sealed partial class GameAuthority
         }
         switch (c.Order)
         {
+            case UnitOrder.Idle when c.Hold: // 0.49 "Stopp"
+                StopUnits(units);
+                break;
             case UnitOrder.Idle:
                 foreach (var u in units)
                     if (MilitaryRules.IsSoldier(u)) TroopIdle(u); // 0.30: a soldier guards where it stands
@@ -217,13 +233,12 @@ public sealed partial class GameAuthority
                 break;
             case UnitOrder.Move:
                 if (!double.IsFinite(c.X) || !double.IsFinite(c.Z)) return 0;
+                var places = Formation.Places(units, u => (u.X, u.Z), c.X, c.Z); // 0.49: turned into the walking direction, no crossing ways
                 for (int i = 0; i < units.Count; i++)
                 {
-                    var (ox, oz) = UnitRules.FormationOffset(i, units.Count);
                     var u = units[i];
                     Reset(u, UnitOrder.Move);
-                    u.GoalX = c.X + ox;
-                    u.GoalZ = c.Z + oz;
+                    (u.GoalX, u.GoalZ) = places[i];
                     NoteOrdered(u, netId, u.GoalX, u.GoalZ);
                 }
                 break;
@@ -237,15 +252,7 @@ public sealed partial class GameAuthority
                     return 0;
                 }
                 // Two workers per node: the clicked one first, then the nearest of the same kind around it.
-                var nodes = new List<(ResourceId Id, NodeFacts Facts)> { (id, facts) };
-                int want = (units.Count + 1) / 2;
-                if (want > 1)
-                {
-                    nodes.AddRange(Nodes.Near(facts.X, facts.Z, UnitRules.NextNodeRadius)
-                        .Where(n => n.Id != id && n.Id.Kind == id.Kind && n.Facts.Def != null && !NodeGone(n.Id))
-                        .OrderBy(n => Dist(n.Facts.X, n.Facts.Z, facts.X, facts.Z))
-                        .Take(want - 1));
-                }
+                var nodes = NodesOfOrder(id, facts, units.Count); // GameAuthority.OrderQueue49.cs
                 for (int i = 0; i < units.Count; i++)
                 {
                     var u = units[i];
@@ -313,6 +320,14 @@ public sealed partial class GameAuthority
         }
         FlushUnits();
         return units.Count;
+    }
+
+    /// <summary>0.49: more units than one command may name: says so instead of ignoring the order.</summary>
+    bool TooManyUnits(int netId, List<long> ids)
+    {
+        if (ids.Count <= UnitRules.MaxOrderUnits) return false;
+        if (netId != 0) Sink?.Send(netId, new NoticeEvent(QueueRules.TextTooMany, true));
+        return true;
     }
 
     void Reset(Unit u, UnitOrder order)
@@ -419,6 +434,7 @@ public sealed partial class GameAuthority
         _longSearchTicks = 0; // 0.35
         PruneSearches();
         PlanSearchBudget();
+        StepQueues(); // 0.49 (GameAuthority.OrderQueue49.cs)
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var list = SimList();
         SweepWaitReasons(dt, list); // 0.36: clears worker wait reasons nobody renewed (GameAuthority.WaitReasons.cs)

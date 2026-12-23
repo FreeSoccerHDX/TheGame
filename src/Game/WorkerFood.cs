@@ -8,15 +8,15 @@ namespace Gnomeworks.Game;
 // value in Nahrung points (Unit.Hunger, 0 = full). The authority (GameAuthority.WorkerFood.cs) raises
 // the hunger with play time (also in the coarse far simulation, dt ≈ 1 s), lets the worker eat from
 // its slot, refills the slot from the team's stockpile (at a drop-off it passes anyway, or on a short
-// trip to the nearest town centre/storehouse) and slows a hungry worker down; a starving worker stops
-// working until it gets food ("hungrig"). The food value of an item comes from items.json ("food"),
+// trip to the nearest town centre/storehouse) and slows a hungry worker down; a starving worker does
+// only what brings food (GameAuthority.Famine49.cs). The food value of an item comes from items.json ("food"),
 // so later rules (varied food) only need ChooseFood and the values. The player can put food into the
 // slot or take it out (WorkerFoodCommand) from the unit panel.
 
 /// <summary>Numbers and texts of the worker food rules.</summary>
 public static class WorkerFoodRules
 {
-    /// <summary>Hunger (Nahrung points) at which a worker starves and stops working (from full: 30 play minutes).</summary>
+    /// <summary>Hunger (Nahrung points) at which a worker starves and works only for food (from full: 30 play minutes).</summary>
     public const float MaxHunger = 60f;
     /// <summary>Hunger per play second: 2 Nahrung a minute (one bread every 15 minutes).</summary>
     public const float HungerPerSecond = 2f / 60f;
@@ -56,6 +56,13 @@ public static class WorkerFoodRules
         if (v <= 0) return 0;
         int stack = Math.Max(1, ItemDatabase.Get(item)?.StackSize ?? 1);
         return Math.Clamp(SlotPoints / v, 1, stack);
+    }
+
+    /// <summary>0.49: with an empty store a hungry worker takes only so much that he is no longer hungry: the others want some too.</summary>
+    public static int FamineShare(float hunger, string item)
+    {
+        int v = ValueOf(item);
+        return v <= 0 ? 0 : Math.Clamp((int)Math.Ceiling((hunger - (HungryAt - 5)) / v), 1, SlotCapacity(item));
     }
 
     /// <summary>
@@ -115,7 +122,7 @@ public static class WorkerFoodRules
     {
         if (!Applies(u)) return job;
         if (u.FoodTrip) return TextFetching;
-        if (IsStarving(u) && MayFetch(u.Order)) return TextStarving;
+        if (IsStarving(u) && MayFetch(u.Order) && (u.Order == UnitOrder.Idle || u.WaitReason == WaitReasons.Starving)) return TextStarving; // 0.49: work that brings food goes on
         if (IsHungry(u)) return $"{job} ({TextHungry})";
         return job;
     }

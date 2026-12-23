@@ -100,7 +100,7 @@ public sealed partial class GameAuthority
     /// <summary>HaulStep took a load of goods: with room left he tears down the next building near by first; true = he does.</summary>
     bool GoodsNext(Unit u, UnitBrain b)
     {
-        if (!b.Goods || u.CarryCount <= 0 || u.CarryCount >= WorkerCarryCapacity(u.Team) || WorkerLevel(u) <= IntelligenceRules.OrdersLevel) return false;
+        if (!b.Goods || u.CarryCount <= 0 || u.CarryCount >= WorkerCarryCapacity(u.Team) || WorkerLevel(u) <= IntelligenceRules.OrdersLevel || Queues(u)) return false;
         var next = NearestBuilding(u, o => DemolishJobOpen(o) && VillageRules.TeamOf(o) == u.Team
             && BuildPriceRules.Refund(o, BuildingDatabase.Get(o.Def)).Any(c => c.Item == u.Carry), GoodsDetour);
         if (next == null) return false;

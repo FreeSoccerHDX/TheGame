@@ -99,6 +99,8 @@ public sealed class GameSettings
     public bool ReducedEffects { get; set; }
     /// <summary>0.49: "Alles einlagern" leaves provisions, weapons and the best tools with the hero (HeroKeepRules).</summary>
     public bool KeepProvisions { get; set; } = true;
+    /// <summary>0.49: a selection box over soldiers and workers takes only the soldiers (Ctrl takes all; UnitView.BoxSelect).</summary>
+    public bool BoxPrefersSoldiers { get; set; } = true;
 
     /// <summary>
     /// 0.34: mouse sensitivity for turning the camera (middle mouse) and looking around in first person, as a factor:

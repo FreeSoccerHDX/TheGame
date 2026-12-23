@@ -27,6 +27,7 @@ public partial class UnitView
         if (at < 0) at = _villagerCursor;
         _villagerCursor = (at + 1) % all.Count;
         SelectOnly(all[_villagerCursor].Id);
+        SelectSound(); // 0.49
     }
 
     /// <summary>Selects just this own unit and pans the camera to it (",", "Rausholen").</summary>

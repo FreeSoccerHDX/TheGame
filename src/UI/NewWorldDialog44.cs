@@ -18,8 +18,8 @@ public partial class NewWorldDialog
         row.AddChild(_speed44);
         _nightRest44 = new CheckBox { Name = "NightRest", Text = "Feierabend", ButtonPressed = true, FocusMode = FocusModeEnum.None };
         _nightRest44.AddThemeFontSizeOverride("font_size", 17);
-        _nightRest44.TooltipText = "An: Nachts schlafen die Arbeiter (im Haus oder an Ort und Stelle) und arbeiten morgens weiter.\n"
-            + "Brunnen und Wachen arbeiten auch nachts. Aus: Sie arbeiten rund um die Uhr.";
+        _nightRest44.TooltipText = "An: Von 22 bis 5 Uhr schlafen die Arbeiter (im Haus oder an Ort und Stelle).\n"
+            + "Baustellen, Brunnen und Wachen gehen weiter, ebenso jeder, den du selbst eingesetzt hast.\nAus: Alle arbeiten rund um die Uhr.";
         row.AddChild(_nightRest44);
         return row;
     }

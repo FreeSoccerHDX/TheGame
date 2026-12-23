@@ -178,6 +178,7 @@ public static class Housing45Tests
             long id = a.SpawnWorker(Team, 9, 1);
             a.Handle(Me, new UnitOrderCommand(new List<long> { id }, UnitOrder.Build, 6, 6, null, mill.Id));
             var u = a.Units.Get(id);
+            u.Auto = true; // 0.49: whom the player placed works on at night
             Assert.Near(1, a.RestFactor(u), 1e-9, "no bonus before the night");
             Assert.True(Run(a, 60, () => u.Home == house.Id && u.Activity == UnitActivity.Inside), $"sleeps in the house (far {far})");
             Run(a, 8);

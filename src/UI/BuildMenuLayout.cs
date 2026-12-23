@@ -56,11 +56,20 @@ public partial class BuildMenu
     string LinePayHint(int ok) => ok <= 0 || _selected == null ? null
         : $"{ok} {(WayRules.IsStrip(_selected) ? ok == 1 ? "Feld" : "Felder" : "m")} · {PayRules.PaidText(_selected.Cost, Purse, ok)}";
 
+    /// <summary>The open chest or building window (empty = none; set by Hud).</summary>
+    public Func<Rect2> WindowRect { get; set; }
+    /// <summary>Narrowest room a panel of selected units still fits into (it wraps into two rows).</summary>
+    const float LeastPanelRoom = 560f;
+
     /// <summary>The panels of the selected workers, soldiers and ships stand directly above the open menu and slide down when it closes.</summary>
     void PlaceUnitPanels()
     {
         if (_world == null || !IsInstanceValid(_world) || _world.Units is not { } units || !IsInstanceValid(units)) return;
         var (left, right) = InventoryAnchor.MenuRoom(GetViewportRect().Size, InventoryRect?.Invoke() ?? new Rect2());
+        // 0.49: a chest window that ends just above the menu stands where the panel would: the panel ends beside it.
+        var window = WindowRect?.Invoke() ?? new Rect2();
+        if (window.Size.X > 0 && PanelRect.Size.Y > 0 && window.End.Y > PanelRect.Position.Y - Mathf.Max(units.Panel?.Slide.Taken ?? 0, units.ShipPanel?.Slide.Taken ?? 0)
+            && window.Position.X - InventoryAnchor.Gap - left >= LeastPanelRoom) right = Mathf.Min(right, window.Position.X - InventoryAnchor.Gap);
         units.Panel?.Slide.Set(PanelRect, left, right);
         units.ShipPanel?.Slide.Set(PanelRect, left, right);
     }

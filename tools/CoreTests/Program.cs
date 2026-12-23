@@ -213,6 +213,7 @@ public static class Program
         Site49Tests.Register(Add); // 0.49: sites at once, clearing, refunds, undo, lines
         Housing46Tests.Register(Add); // 0.46: Mietshaus, Wohnblock, electricity as a need, reach of the way to bed
         Windows49Tests.Register(Add); // 0.49: windows and map
+        Workers49Tests.Register(Add); // 0.49: famine recovery, night hours, idle reasons, Stopp, order queue, formations, names
 
         // Quiet by default: "ALLES OK" or only the failed tests. Everything the tests print goes to the log file
         // (GW_CORETESTS_LOG, default %TEMP%/gw_coretests.log).

@@ -20,11 +20,13 @@ public static class SleepRules
     /// <summary>Seconds (play time) between two wake checks of a sleeping worker.</summary>
     public const double CheckSeconds = 3.0;
 
-    // 0.46: how far a worker goes to sleep. The night (Night >= 0.5) lasts about 11.5 game hours (8.5 in summer), at 24 real
-    // minutes a day 690 s (510 s). At UnitRules.Speed (3.4 m/s) and 1.3 times the straight line as real way, 144 m take 55 s:
-    // a tenth of the shortest night, and less than the 75 s of work a day with the +10 % house bonus gains, so the way back
-    // in the morning never costs more than the bed brings. Shorter days shorten the night and so the way; farther away he
-    // rests where he is.
+    /// <summary>0.49: the hours of the Feierabend, the same in every season (before: as long as it was dark, half the day in winter).</summary>
+    public const double RestFromHour = 22, RestToHour = 5;
+
+    // 0.46: how far a worker goes to sleep. The rest lasts 7 game hours, at 24 real minutes a day 420 s. At UnitRules.Speed
+    // (3.4 m/s) and 1.3 times the straight line as real way, 144 m take 55 s: an eighth of the night, and less than the work
+    // the +10 % house bonus gains in a day, so the way back in the morning never costs more than the bed brings. Shorter days
+    // shorten the night and so the way; farther away he rests where he is.
     /// <summary>Metres (straight line) to the house per real minute of a day.</summary>
     public const double HomeMetresPerDayMinute = 6.0;
     public const double MinHomeMetres = 40.0, MaxHomeMetres = 200.0;
@@ -35,7 +37,11 @@ public static class SleepRules
     public const string TextAsleep = "Schläft im Haus";
     public const string TextGoingHome = "Geht nach Hause schlafen";
 
+    /// <summary>It is dark (0 day .. 1 deep night).</summary>
     public static bool IsNight(double night) => night >= NightFrom;
+
+    /// <summary>The workers' night: 22 to 5 o'clock.</summary>
+    public static bool IsRestHour(double hourOfDay) => hourOfDay >= RestFromHour || hourOfDay < RestToHour;
 
     /// <summary>Panel text of a worker with a home (Unit.Home != 0).</summary>
     public static string Text(Unit u) => u?.Activity == UnitActivity.Inside ? TextAsleep : TextGoingHome;

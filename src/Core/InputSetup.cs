@@ -44,6 +44,7 @@ public static class InputSetup
         new("select_idle_workers", "Untätige Arbeiter", GroupActions, new[] { "key:Period" }),
         // 0.36: cycles through all own villagers (also those inside buildings); the camera jumps to each (UnitControl.SelectNextVillager).
         new("select_next_villager", "Nächster Bewohner", GroupActions, new[] { "key:Comma" }),
+        new("unit_stop", "Auswahl: Stopp", GroupActions, new[] { "key:O" }), // 0.49 (UnitControlOrders49.cs)
         // The hero attacks the nearest enemy (a right click on an enemy does that too).
         new("attack_nearest", "Nächsten Gegner angreifen", GroupActions, new[] { "key:F" }),
         new("village_alarm", "Dorfalarm / Entwarnung", GroupActions, new[] { "key:K" }), // 0.49 (also in the raid banner)
