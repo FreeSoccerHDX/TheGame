@@ -972,7 +972,7 @@
     "Dein Held hat kein Essen zum Geben.": "Your hero has no food to give."
   },
   "src/UI/UnitLinks49.cs": {
-    "Klick: {0} auswählen und zeigen": "Click: select and show {0!}"
+    "Klick: {0} auswählen und zeigen": "Click: select and show {0}"
   },
   "src/UI/UnitMindGroup.cs": {
     "Selbstständigkeit": "Independence",

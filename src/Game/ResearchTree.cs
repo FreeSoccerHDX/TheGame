@@ -38,7 +38,7 @@ public sealed class ResearchTreeLayout
 /// </summary>
 public static class ResearchTree
 {
-    public const float NodeWidth = 220, NodeHeight = 70, GapX = 44, GapY = 14, Margin = 8;
+    public const float NodeWidth = 244, NodeHeight = 70, GapX = 20, GapY = 14, Margin = 8;
 
     /// <summary>Lays out <paramref name="items"/> (id + prerequisite ids, in data order); <paramref name="root"/> = optional root id.</summary>
     public static ResearchTreeLayout Build(string root, IReadOnlyList<(string Id, IReadOnlyList<string> Requires)> items)

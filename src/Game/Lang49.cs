@@ -338,7 +338,12 @@ public sealed class LangBook
             int i = Array.IndexOf(f.Names, m.Groups[1].Value);
             if (i < 0) { b.Append(m.Value); continue; }
             if (m.Groups[2].Success) b.Append(values[i]);
-            else if (m.Groups[3].Success) b.Append(IsOne(values[i]) ? m.Groups[3].Value : m.Groups[4].Value);
+            else if (m.Groups[3].Success)
+            {
+                // "3 Eisenbarren, 1" is no count: the text is a list, its items are looked up one by one.
+                if (IsList(values[i])) missing = missing == null ? values[i] : missing + " ¦ " + values[i];
+                b.Append(IsOne(values[i]) ? m.Groups[3].Value : m.Groups[4].Value);
+            }
             else
             {
                 var v = Piece(values[i], depth + 1);
@@ -351,6 +356,7 @@ public sealed class LangBook
     }
 
     static readonly Regex FirstNumber = new(@"\d+(?:[.,]\d+)*", RegexOptions.CultureInvariant);
+    static bool IsList(string value) => value.Contains(", ", StringComparison.Ordinal) || value.Contains(" + ", StringComparison.Ordinal) || value.Contains(" · ", StringComparison.Ordinal);
     static bool IsOne(string value) => FirstNumber.Match(value) is { Success: true, Value: "1" };
 
     // ---- parts ----

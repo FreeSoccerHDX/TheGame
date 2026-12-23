@@ -67,6 +67,7 @@ public static class Lang49Tests
     static void Parts()
     {
         Shows("Cost:\n5 Wood, 3 Stone", "Kosten:\n5 Holz, 3 Stein", "lines and lists");
+        Shows("3 Wood, 1 worker", "3 Holz, 1 Arbeiter", "each amount of a list has its own number");
         Shows("[b]Cost:[/b] [color=#ff0000]12 Wood[/color]", "[b]Kosten:[/b] [color=#ff0000]12 Holz[/color]", "tags");
         Shows("**Cost:** 5 Wood", "**Kosten:** 5 Holz", "wiki marks");
         Shows("Tower is finished. That does not work.", "Turm ist fertig. Das geht nicht.", "two sentences");
