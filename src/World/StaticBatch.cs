@@ -72,6 +72,8 @@ public static class StaticBatch
         public readonly List<Vector3> Normals = new();
         public readonly List<Color> Colors = new();
         public readonly List<int> Indices = new();
+        /// <summary>0.49: some of its parts are glass that glows at night (NightGlass49.cs).</summary>
+        public bool Glass;
     }
 
     /// <summary>Merges the plain parts of <paramref name="model"/> (see the class remarks). Returns the number of parts merged.</summary>
@@ -123,7 +125,8 @@ public static class StaticBatch
                 var index = indexV.VariantType == Variant.Type.Nil ? null : indexV.AsInt32Array();
                 int start = g.Vertices.Count;
                 var colour = mat.AlbedoColor;
-                colour.A = 1f;
+                colour.A = NightGlass.Mark(mat, xf.Origin); // 0.49: windows and lamps glow at night
+                g.Glass |= colour.A < 1f;
                 for (int v = 0; v < verts.Length; v++)
                 {
                     g.Vertices.Add(xf * verts[v]);
@@ -153,7 +156,7 @@ public static class StaticBatch
             arrays[(int)Mesh.ArrayType.Color] = g.Colors.ToArray();
             arrays[(int)Mesh.ArrayType.Index] = g.Indices.ToArray();
             target.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            target.SurfaceSetMaterial(target.GetSurfaceCount() - 1, MaterialFor(look));
+            target.SurfaceSetMaterial(target.GetSurfaceCount() - 1, g.Glass ? NightGlass.For(look.Roughness, look.Metallic, look.Specular) : MaterialFor(look));
         }
 
         foreach (var mi in merged)

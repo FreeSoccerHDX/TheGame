@@ -55,6 +55,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     {
         _view = view;
         _store = store;
+        Residents = view?.Session?.Units; // 0.49: lit windows of inhabited houses
     }
 
     public override void _Ready()
@@ -96,6 +97,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         using (Profiler.Scope("buildings.defense")) UpdateDefense(delta); // 0.14: health bars, arrows, gates, archers (BuildingViewDefense.cs)
         using (Profiler.Scope("buildings.joints")) UpdateWallJoints(); // 0.31: wall segments join their neighbours (BuildingViewWalls.cs)
         using (Profiler.Scope("buildings.paths")) UpdatePathLayer(); // 0.38: path chunks with soft edges (BuildingViewPaths.cs)
+        using (Profiler.Scope("buildings.lights")) UpdateNightLights(delta); // 0.49 (BuildingViewLights49.cs)
         using (Profiler.Scope("buildings.add")) ShowLater(); // 0.40: more buildings of a placed line (BuildingViewSpread40.cs)
         if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ && !_replaceAll)) return;
         bool moved = _view.OriginX != _originX || _view.OriginZ != _originZ || TerrainEditStore.AnyRevision != _placedGround; // also when the ground changed since
@@ -176,6 +178,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         PathsTouched(entry.Building); // 0.38
         _replaceAll = true;
         _levelState.Remove(b.Id);
+        _litShown.Remove(b.Id); // 0.49
         if (_highlighted != null && _highlighted.Id == b.Id) SetHighlight(null, false);
     }
 
@@ -188,6 +191,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         }
         _nodes[b.Id] = (b, entry.Node); // the mirror replaces the object on every upsert
         UpdateSiteModel(b, entry.Node); // 0.11: site progress, finished site → real model
+        _litShown.Remove(b.Id); // 0.49: a new model starts with lit windows
         FoodModels.Refresh(entry.Node, b); // 0.12: crop stage, mill sails
         UpgradeDecor.Refresh(entry.Node, b); // 0.15
         ApplyLod(entry.Node, b); // 0.47
