@@ -321,7 +321,7 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 
 * **Aufträge:** `OrderNoteEvent` (Grund an der angeklickten Stelle) geht nur an den Spieler, der befohlen hat.
 * **Träger:** `transport`-Befehl (schicken, Beruf, Anzahl); Felder `Porter`, `PorterAt`, `PorterOnce` an der Einheit.
-* **Ausrüstung und Bezahlen:** `HeroGearEvent` (Geräusch) und `CostPaidEvent` (Anteile aus Lager und Rucksack) gehen nur an den Auslöser.
+* **Ausrüstung und Bezahlen:** `HeroGearEvent` (Geräusch) und `CostPaidEvent` (Anteile aus Lager und Inventar) gehen nur an den Auslöser.
 * **Pflanzen:** Art und Wachstum stehen in der gepflanzten Pflanze (`kind`, `growth`).
 * **Weite Wege:** rechnet nur der Server; es wird nichts Neues übertragen.
 * **Tests:** `mp_test.ps1 -Only raids,towns,maptypes,workorders,biomes,intelligence,doors`.

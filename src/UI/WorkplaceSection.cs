@@ -137,6 +137,8 @@ public partial class WorkplaceSection : PanelContainer
     /// <summary>0.34: the "Klick: Stapel nehmen" line is shown (only the player's own storage shows it now).</summary>
     public bool FlowHintShown => Visible && _flowHint.Visible;
     public string StatusText => _status.Text;
+    /// <summary>0.49: the status line says that the output is full (the transport part below shows only the advice and the button).</summary>
+    public bool SaysOutputFull => Visible && _status.Text.StartsWith("Ausgang voll");
     public string WorkersText => _workers.Text;
     /// <summary>0.34: the "Mitarbeiten" button is shown (only at the field).</summary>
     public bool WorkButtonShown => _work.Visible;

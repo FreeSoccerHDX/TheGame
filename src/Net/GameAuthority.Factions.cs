@@ -149,12 +149,12 @@ public sealed partial class GameAuthority
                 Annex(netId, s, site, team);
                 break;
             case FactionAction.Trade:
-                Trade(netId, s, site, c.Offer, team);
+                Trade(netId, s, site, c.Offer, team, c.Count);
                 break;
         }
     }
 
-    void Trade(int netId, FactionState s, SettlementSite site, int offer, int team)
+    void Trade(int netId, FactionState s, SettlementSite site, int offer, int team, int count = 1)
     {
         if (FactionRules.TradeRefusal(s, offer, team) is { } why)
         {
@@ -175,18 +175,27 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(FactionRules.TextNoRoom, true));
             return;
         }
-        Village.Take(team, o.Give, o.GiveCount);
-        Village.Add(team, o.Get, get);
+        // 0.49: several times at once, as often as offer, stockpile and room allow (the relation may turn friendly on the way)
+        int given = 0, got = 0;
+        for (int i = 0; i < Math.Max(1, count); i++)
+        {
+            get = FactionRules.GetCount(o, FactionRules.Stance(s, team));
+            if (i > 0 && (FactionRules.TradeRefusal(s, offer, team) != null || Village.Count(team, o.Give) < o.GiveCount || FreeOf(team, o.Get, fresh: true) < get)) break;
+            Village.Take(team, o.Give, o.GiveCount);
+            Village.Add(team, o.Get, get);
+            given += o.GiveCount;
+            got += get;
+            s.Stock[offer]--;
+            s.Trades++;
+            s.Resources += o.Value;
+            FactionRules.ChangeRelation(s, team, o.Relation);
+        }
         SyncVillage(team, o.Give, o.Get);
-        s.Stock[offer]--;
-        s.Trades++;
-        s.Resources += o.Value;
         s.Contacted ??= new List<int>();
         if (!s.Contacted.Contains(team)) s.Contacted.Add(team);
-        FactionRules.ChangeRelation(s, team, o.Relation);
         PublishFaction(s);
-        Sink?.Send(netId, new NoticeEvent($"Handel mit {site.Name}: {FactionRules.Amount(o.Give, o.GiveCount)} gegen {FactionRules.Amount(o.Get, get)}", false));
-        FactionChanged?.Invoke(s.Id, "trade", FormattableString.Invariant($"team {team} offer {offer} {o.Give}x{o.GiveCount} -> {o.Get}x{get} relation {FactionRules.Relation(s, team):0.0}"));
+        Sink?.Send(netId, new NoticeEvent($"Handel mit {site.Name}: {FactionRules.Amount(o.Give, given)} gegen {FactionRules.Amount(o.Get, got)}", false));
+        FactionChanged?.Invoke(s.Id, "trade", FormattableString.Invariant($"team {team} offer {offer} {o.Give}x{given} -> {o.Get}x{got} relation {FactionRules.Relation(s, team):0.0}"));
     }
 
     void DebugFaction(int netId, Player p, DebugFactionCommand d)

@@ -97,7 +97,7 @@ public partial class TowerSection : PanelContainer
         col.AddChild(_repair);
         _repairButton = CraftingStyle.SmallButton("Selbst reparieren", 0, 32, 14);
         _repairButton.Name = "Repair";
-        _repairButton.TooltipText = "Dein Held hämmert am Turm, bis er heil ist\n(Material aus dem Dorflager, der Rest aus deinem Rucksack).";
+        _repairButton.TooltipText = "Dein Held hämmert am Turm, bis er heil ist\n(Material aus dem Dorflager, der Rest aus deinem Inventar).";
         _repairButton.Pressed += () =>
         {
             if (_buildingId != 0) RepairPressed?.Invoke(_buildingId);

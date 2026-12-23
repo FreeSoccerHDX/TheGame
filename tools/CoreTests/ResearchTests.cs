@@ -142,13 +142,13 @@ public static class ResearchTests
         Assert.True(TechRules.PaymentPlan(cost, i => i == Food ? 40 : 10, i => i == Food ? 9 : 100) == null, "short of food: nothing");
         Assert.Equal("25 Holz – Lager 10 + Held 15", TechRules.CostLine(cost[1], 10, 40), "cost line with both sources");
         Assert.Equal("25 Holz – Lager 5 + Held 3 (fehlen 17)", TechRules.CostLine(cost[1], 5, 3), "cost line with a shortfall");
-        Assert.Equal("Es fehlt: 12 Holz (10 im Lager, 3 im Rucksack)", TechRules.MissingCost(cost, i => i == Food ? 50 : 10, i => 3), "missing counts both");
+        Assert.Equal("Es fehlt: 12 Holz (10 im Lager, 3 im Inventar)", TechRules.MissingCost(cost, i => i == Food ? 50 : 10, i => 3), "missing counts both");
 
         a.Village.Add(Team, Food, 50);
         a.Village.Add(Team, Wood, 10);
         inv.Add(Wood, 10);
         a.Handle(Me, new ResearchCommand("tech.baskets")); // 50 food + 25 wood: 10 + 10 is not enough
-        Assert.Equal("Es fehlt: 5 Holz (10 im Lager, 10 im Rucksack)", sink.LastNotice, "short by 5");
+        Assert.Equal("Es fehlt: 5 Holz (10 im Lager, 10 im Inventar)", sink.LastNotice, "short by 5");
         Assert.Equal(0, a.Tech.Of(Team).Queue.Count, "nothing queued");
         Assert.Equal(10, inv.Count(Wood), "nothing taken from the hero");
         Assert.Equal(10, a.VillageCount(Team, Wood), "nothing taken from the stockpile");

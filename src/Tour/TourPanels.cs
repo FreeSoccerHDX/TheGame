@@ -223,7 +223,7 @@ public partial class Main
             await Shot(dir, "panels_fence_paid");
             foreach (var b in _session.Buildings.All.Where(b => b.Def == fence && b.Z == fz).ToList()) placed.Add(b.Id);
             string name = ItemDatabase.NameOf(sticks);
-            GD.Print($"[auto] panels: fence '{pay}', at the mouse '{hint}', {built} segments, store {have} -> {now}, told '{told}' ok={pay == $"3 {name} je Meter · aus Lager: {have} · Rucksack: {bag}" && hint == $"4 m · 12 {name} aus dem Lager" && built == 4 && have - now == 12 && told.Contains($"-12 {name} aus dem Lager")}");
+            GD.Print($"[auto] panels: fence '{pay}', at the mouse '{hint}', {built} segments, store {have} -> {now}, told '{told}' ok={pay == $"3 {name} je Meter · aus Lager: {have} · Inventar: {bag}" && hint == $"4 m · 12 {name} aus dem Lager" && built == 4 && have - now == 12 && told.Contains($"-12 {name} aus dem Lager")}");
 
             // 5) The academy's icons.
             ResearchWindow.Find(_hud)?.OpenFor(WarAcademyRules.WarAcademy);

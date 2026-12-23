@@ -594,15 +594,15 @@ public partial class Main : Node
         else HeroAtBuilding(building, def); // MainVillage.cs
     }
 
-    /// <summary>Opens the building's own window (centred, with the inventory).</summary>
+    /// <summary>Opens the building's own window (0.49: the inventory comes along only where items are moved, InventoryBeside).</summary>
     void OpenBuildingWindow(Building building, BuildingDef def)
     {
         if (OpenVillageBuilding(building, def)) return; // town centre, storehouse, research, troops, work buildings (MainVillage.cs)
         if (PortalUsed(building, def)) return; // 0.37 portal window (MainPortals.cs)
         if (def.StorageSlots > 0 || DefenseRules.IsTower(def) || def.Population > 0 || BuildingUseRules.InfoWindow(def)) // 0.38: Holzfällerhütte (work area); 0.31: the watchtower window (TowerSection); 0.36: houses (who sleeps inside, OccupantsSection)
         {
-            if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
             StationWindow.Find(_hud)?.Close();
+            VillageWindow.Find(_hud)?.Close();
             _hud.Storage.Open(building.Id);
         }
         else if (MachineRules.IsMachine(def)) OpenMachine(building.Id);
@@ -1190,6 +1190,7 @@ public partial class Main : Node
                 else if (WonderWindow.Find(_hud)?.IsOpen == true) WonderWindow.Find(_hud).Close(); // 0.46
                 else if (_hud.Storage.IsOpen) _hud.Storage.Close();
                 else if (_hud.Crafting.IsOpen) _hud.Crafting.Close();
+                else if (VillageWindow.Find(_hud)?.IsOpen == true) VillageWindow.Find(_hud).Close(); // 0.49: may be open without the inventory
                 else if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
                 else if (!CancelHeroOrders()) Pause(); // 0.13: Esc first ends a walk to a far placement (MainConstruction.cs)
                 break;

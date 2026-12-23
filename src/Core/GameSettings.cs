@@ -93,6 +93,8 @@ public sealed class GameSettings
     public bool ShowMapWaypoints { get; set; } = true;
     /// <summary>0.36: an idle hero starts building construction sites within a few metres by himself (MainHeroAutoBuild.cs).</summary>
     public bool HeroAutoBuild { get; set; } = true;
+    /// <summary>0.49: "Alles einlagern" leaves provisions, weapons and the best tools with the hero (HeroKeepRules).</summary>
+    public bool KeepProvisions { get; set; } = true;
 
     /// <summary>
     /// 0.34: mouse sensitivity for turning the camera (middle mouse) and looking around in first person, as a factor:

@@ -92,6 +92,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(RemoveBuildingCommand), "unbuild")]
 [JsonDerivedType(typeof(RuinCommand), "ruin-do")]
 [JsonDerivedType(typeof(StorageTransferCommand), "store")]
+[JsonDerivedType(typeof(StorageBulkCommand), "store-bulk")]
 [JsonDerivedType(typeof(MachineTransferCommand), "machine")]
 [JsonDerivedType(typeof(MachineRecipeCommand), "machine-recipe")]
 [JsonDerivedType(typeof(StationCraftCommand), "st-craft")]
@@ -231,6 +232,13 @@ public sealed record RemoveBuildingCommand(long Id, bool Cancel = false, bool? T
 /// slot FromSlot to inventory slot ToSlot (-1 = anywhere). Count 0 = the whole stack.
 /// </summary>
 public sealed record StorageTransferCommand(long BuildingId, bool IntoStorage, int FromSlot, int ToSlot, int Count) : GameCommand;
+/// <summary>0.49: what a <see cref="StorageBulkCommand"/> does.</summary>
+public enum StorageBulk { TakeAll = 0, PutSame = 1, PutAll = 2, Sort = 3 }
+/// <summary>
+/// 0.49: a whole storage building in reach at once: take everything, put in what lies there already, put in everything
+/// (KeepOwn: provisions, weapons and the best tools stay with the hero, HeroKeepRules) or sort it (GameAuthority.Storage49.cs).
+/// </summary>
+public sealed record StorageBulkCommand(long BuildingId, StorageBulk Action, bool KeepOwn = true) : GameCommand;
 /// <summary>
 /// Move items between the own inventory and a machine in reach (stage 23). Group: MachineSlots
 /// (0 input, 1 fuel, 2 output). IntoMachine: inventory slot FromSlot to group slot ToSlot (-1 = anywhere;
@@ -267,7 +275,7 @@ public sealed record DebugMineCommand(long BuildingId, double Advance) : GameCom
 /// building in reach (town centre, storehouse). Item null/empty = every resource and food item ("Alles einlagern").
 /// 0.32: Slot &gt;= 0 = only this inventory slot (Shift+click: the whole stack, Count 0; Ctrl+click: Count 1).
 /// </summary>
-public sealed record VillageDepositCommand(long BuildingId, string Item = null, int Slot = -1, int Count = 0) : GameCommand;
+public sealed record VillageDepositCommand(long BuildingId, string Item = null, int Slot = -1, int Count = 0, bool KeepOwn = false) : GameCommand; // 0.49 KeepOwn: with everything (no Item, no Slot) provisions and weapons stay with the hero (HeroKeepRules)
 /// <summary>Village (0.11): queue Count units at a training building in reach (cost from the stockpile); Count &lt; 0 cancels that many (refund).</summary>
 public sealed record TrainUnitCommand(long BuildingId, int Count) : GameCommand;
 /// <summary>Village (0.11): the hero works one cycle (VillageRules.HeroWorkPerCycle) on a construction site in reach.</summary>
@@ -743,7 +751,7 @@ public sealed record OreSeenEvent(bool Reset, List<string> Chunks) : GameEvent;
 
 /// <summary>0.17 NPC factions (GameAuthority.Factions.cs): Visit = the hero arrived at settlement Faction (first contact of
 /// the team); Trade = one trade of offer Offer from the team's stockpile. The authority checks reach, stance, stock and room.</summary>
-public sealed record FactionCommand(int Faction, FactionAction Action, int Offer = -1) : GameCommand;
+public sealed record FactionCommand(int Faction, FactionAction Action, int Offer = -1, int Count = 1) : GameCommand; // 0.49 Count: how many times to trade
 /// <summary>0.17 tests (needs AllowDebugCommands): Op "relation" (set the relation of the sender's team to Value), "tick"
 /// (Value S3 ticks at once), "raid" (a raid on the sender's town centre now), "teleport" (sender next to the hall; Faction -1 =
 /// back to the town centre), "reset" (new state for the settlement).</summary>

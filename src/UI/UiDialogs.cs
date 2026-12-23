@@ -52,6 +52,9 @@ public partial class BoundedScroll : ScrollContainer
     /// <summary>0.45: a control in the same row that does not scroll; the area is at least as high.</summary>
     public Control Beside { get; set; }
 
+    /// <summary>0.49: the panel stays below the resource bar.</summary>
+    public bool BelowBar { get; set; }
+
     Control _content;
 
     public BoundedScroll()
@@ -104,7 +107,7 @@ public partial class BoundedScroll : ScrollContainer
         if (FindPanel() is { } panel)
         {
             float rest = Mathf.Max(0, panel.GetCombinedMinimumSize().Y - Mathf.Max(CustomMinimumSize.Y, beside));
-            max = Mathf.Min(max, screenH - 2 * UiDialogs.ScreenRoom - rest);
+            max = Mathf.Min(max, screenH - Mathf.Max(2 * UiDialogs.ScreenRoom, BelowBar ? WindowPlacement.BarBottom(this) + 8 : 0) - rest);
         }
         float h = Mathf.Max(Mathf.Min(want, Mathf.Max(MinHeight, beside)), Mathf.Min(want, max));
         h = Mathf.Ceil(h); // never a fraction too low, that alone would show the bar

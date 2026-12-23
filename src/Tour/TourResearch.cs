@@ -133,7 +133,7 @@ public partial class Main
             bool queued = tech.Of(team).Queue.Any(j => j.Id == TechStoragePits);
             store.Add(team, "item.wood", parked);
             bool heroPaid = queued && inv0 - inv1 > 0 && inv0 - inv1 <= needWood && store.Count(team, VillageRules.Food) <= food0 - needFood + 5;
-            bool lineOk = woodLine == $"Holz | {needWood}" && tooltip.Contains("zuerst aus dem Dorflager") && tooltip.Contains("Rucksack");
+            bool lineOk = woodLine == $"Holz | {needWood}" && tooltip.Contains("zuerst aus dem Dorflager") && tooltip.Contains("Inventar");
             bool tipOk = tooltip.Contains("Dorfzentrum und jedes Lager") && tooltip.Contains("→");
             GD.Print($"[auto] techtree: cost line '{woodLine}', tooltip '{tooltip.Replace('\n', '|')}', queued {queued}, hero paid {inv0 - inv1} wood ok={queued && heroPaid && lineOk && tipOk}");
 

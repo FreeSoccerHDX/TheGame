@@ -96,12 +96,14 @@ public static class TableRules
     /// <summary>
     /// A ready German text as a row: "Arbeiter 1 → 2" → "Arbeiter" | "1 → 2"; "Rüstung +3" → "Rüstung" | "+3";
     /// "+15 % Sammelgeschwindigkeit" → "Sammelgeschwindigkeit" | "+15 %". The tone comes from the numbers and the meaning.
+    /// 0.49: only a value at the end of the text is split off. Numbers inside brackets or in the middle of a sentence stay
+    /// where they are, so a sentence is never torn into two columns.
     /// </summary>
     public static TableRow FromText(string text)
     {
         text = (text ?? "").Trim();
         if (text.Length == 0) return new TableRow("", "");
-        int arrow = text.IndexOf('→');
+        int arrow = OutsideBrackets(text, '→');
         if (arrow > 0)
         {
             int start = FirstNumber(text, 0, arrow);
@@ -123,19 +125,44 @@ public static class TableRules
                 return new TableRow(label, value, ToneOf(label, SignOf(value)));
             }
         }
-        int at = -1;
+        int at = -1, depth = 0;
         for (int i = 1; i < text.Length; i++)
-            if (text[i - 1] == ' ' && (text[i] is '+' or '−' or '×' || (text[i] == '-' && i + 1 < text.Length && char.IsDigit(text[i + 1]))))
+        {
+            if (text[i - 1] == '(') depth++;
+            else if (text[i - 1] == ')') depth--;
+            if (depth == 0 && text[i - 1] == ' ' && (text[i] is '+' or '−' or '×' || (text[i] == '-' && i + 1 < text.Length && char.IsDigit(text[i + 1]))))
             {
                 at = i;
                 break;
             }
-        if (at > 0)
+        }
+        if (at > 0 && IsValue(text[at..]))
         {
             string label = text[..at].Trim().TrimEnd(':').Trim(), value = text[at..].Trim();
             return new TableRow(label, value, ToneOf(label, SignOf(value)));
         }
         return new TableRow(text, "");
+    }
+
+    /// <summary>0.49: index of a character that is not inside round brackets, -1 = none.</summary>
+    static int OutsideBrackets(string s, char c)
+    {
+        int depth = 0;
+        for (int i = 0; i < s.Length; i++)
+        {
+            if (s[i] == '(') depth++;
+            else if (s[i] == ')') depth--;
+            else if (s[i] == c && depth == 0) return i;
+        }
+        return -1;
+    }
+
+    /// <summary>0.49: a signed number with at most a short unit ("+3", "+10 %", "−5 m je Stufe"), not the rest of a sentence.</summary>
+    static bool IsValue(string s)
+    {
+        int cut = s.IndexOf('(');
+        string head = cut >= 0 ? s[..cut] : s; // a remark in brackets may follow
+        return s.Length > 1 && char.IsDigit(s[1]) && !head.Contains(", ") && head.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 4;
     }
 
     /// <summary>+1 / −1 / 0 from a value text ("+3", "−4 %", "×1,2", "×0,8").</summary>
@@ -212,7 +239,7 @@ public static class TableRules
         foreach (var e in tech.Effects ?? new List<TechEffect>())
         {
             var r = FromText(TechRules.EffectText(e));
-            rows.Add(r with { Tone = ToneOf(r.Label, e.Value) });
+            rows.Add(string.IsNullOrEmpty(r.Value) ? r : r with { Tone = ToneOf(r.Label, e.Value) });
         }
         foreach (var line in TechRules.EffectLines(tech).Skip(rows.Count)) rows.Add(new TableRow(line, ""));
         return rows;

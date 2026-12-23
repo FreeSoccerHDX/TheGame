@@ -52,19 +52,21 @@ public partial class VillageWindow
 
     // ---------------------------------------------------------------- tab "Arbeit"
 
-    ScrollContainer BuildWorkPage(out JobsSection jobs, out Label summary, out Label intelligence, out Button rulesButton)
+    ScrollContainer BuildWorkPage(out JobsSection jobs, out Label intelligence, out Button rulesButton)
     {
         var page = new ScrollContainer { Name = "PageWork", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve, MouseFilter = MouseFilterEnum.Pass, Visible = false };
         var col = CraftingStyle.Quiet(UiTheme.VBox(8));
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         page.AddChild(col);
-        col.AddChild(Heading("Arbeitsverteilung"));
+        // 0.49: "Arbeiterregeln" beside the heading: always in view
+        var head = CraftingStyle.Quiet(UiTheme.HBox(10));
+        col.AddChild(head);
+        var heading = Heading("Arbeitsverteilung");
+        heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        head.AddChild(heading);
         jobs = new JobsSection();
         jobs.Chosen += ChoosePriority;
         col.AddChild(jobs);
-        summary = WrapText("JobsSummary", 13, UiTheme.TextDim);
-        col.AddChild(summary);
-
         col.AddChild(BuildPorters());
 
         var row = CraftingStyle.Quiet(UiTheme.HBox(16));
@@ -79,13 +81,13 @@ public partial class VillageWindow
         rulesButton = CraftingStyle.SmallButton("Arbeiterregeln", 150, 30, 14);
         rulesButton.Name = "RulesButton";
         rulesButton.TooltipText = "Wenn-dann-Regeln für die Arbeiter: Vorrang, Mindest- und Höchstzahl, Trupps, Pausen, Alarm.\n" + IntelligenceRules.TextNeedsRules;
-        rulesButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        rulesButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         rulesButton.Pressed += () =>
         {
             _rulesPopup.Toggle();
             _dirty = true;
         };
-        right.AddChild(rulesButton); // above the list: in view however many rules there are
+        head.AddChild(rulesButton);
         right.AddChild(_ruleLines);
         return page;
     }

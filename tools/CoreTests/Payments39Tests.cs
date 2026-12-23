@@ -103,11 +103,11 @@ public static class Payments39Tests
         var cost = Cost((GearRules.Bow, 3), (Wood, 10));
         var short_ = new PaySource(i => i == Wood ? 20 : 0, i => i == GearRules.Bow ? 1 : 0);
         Assert.True(PayRules.Plan(cost, short_) == null && !PayRules.CanPay(cost, short_), "not payable: no plan at all");
-        Assert.Equal("Es fehlt: 2 Bogen (0 im Lager, 1 im Rucksack)", PayRules.Missing(cost, short_), "the user's example");
+        Assert.Equal("Es fehlt: 2 Bogen (0 im Lager, 1 im Inventar)", PayRules.Missing(cost, short_), "the user's example");
         var ok = new PaySource(i => 6, i => 50, i => i == Wood ? 3 : 0);
         var plan = PayRules.Plan(Cost((Wood, 5), (Wood, 7)), ok);
         Assert.Equal(new PayPart(Wood, 12, 3, 6, 3), plan.Single(), "own storage, stockpile, backpack; the same item twice is added up");
-        Assert.Equal("Es fehlt: 41 Holz (6 im Lager, 3 im Gebäude, 50 im Rucksack)", PayRules.Missing(Cost((Wood, 100)), ok), "with the building's storage");
+        Assert.Equal("Es fehlt: 41 Holz (6 im Lager, 3 im Gebäude, 50 im Inventar)", PayRules.Missing(Cost((Wood, 100)), ok), "with the building's storage");
         Assert.Equal(4, PayRules.Times(Cost((Stone, 13)), ok, 9), "56 / 13");
         Assert.True(PayRules.Missing(cost, new PaySource(i => 99, null)) == null, "enough: no message");
         var inv = new Inventory(4);
@@ -161,7 +161,7 @@ public static class Payments39Tests
         foreach (var c in cost.Where(c => c.Item != Wood && c.Item != Stone)) w.A.Village.Add(Team, c.Item, c.Amount);
         w.Inv.Add(Wood, 3);
         Assert.False(w.A.StartUpgrade(Me, mine.Id), "one wood short");
-        Assert.Equal($"Es fehlt: 1 Holz ({wood - 4} im Lager, 3 im Rucksack)", w.S.LastNotice, "notice");
+        Assert.Equal($"Es fehlt: 1 Holz ({wood - 4} im Lager, 3 im Inventar)", w.S.LastNotice, "notice");
         Assert.True(w.Count(Wood) == wood - 4 && w.Inv.Count(Wood) == 3 && w.Count(Stone) == stone + 2, "nothing taken");
         w.Inv.Add(Wood, 6);
         w.S.Events.Clear();
@@ -213,7 +213,7 @@ public static class Payments39Tests
         int wood = w.Count(Wood);
         w.Inv.SetGear(GearRules.Weapon, new ItemStack(GearRules.Bow, 1));
         w.A.Handle(Me, new TrainTroopsCommand(range.Id, MilitaryRules.Archer, 1));
-        Assert.Equal("Es fehlt: 1 Bogen (0 im Lager, 0 im Rucksack)", w.S.LastNotice, "the bow in the weapon slot is not used");
+        Assert.Equal("Es fehlt: 1 Bogen (0 im Lager, 0 im Inventar)", w.S.LastNotice, "the bow in the weapon slot is not used");
         Assert.True(w.Inv.Gear(GearRules.Weapon).Item == GearRules.Bow && w.Count(Wood) == wood, "nothing taken");
         w.Inv.Add(GearRules.Bow, 1);
         w.A.Handle(Me, new TrainTroopsCommand(range.Id, MilitaryRules.Archer, 2));
@@ -253,7 +253,7 @@ public static class Payments39Tests
         var inv = new Inventory(8);
         inv.Add(Wood, 1);
         string text = BuildRules.MissingText(def, inv, w.A.Village.Of(Team));
-        Assert.True(text.Contains("(0 im Lager, 1 im Rucksack)"), "build: " + text);
+        Assert.True(text.Contains("(0 im Lager, 1 im Inventar)"), "build: " + text);
     }
 
     static (World W, Unit U, Building Site) Site(double siteX, string item, int count, double ux = 12, double uz = -4)

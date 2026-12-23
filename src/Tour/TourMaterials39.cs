@@ -106,7 +106,7 @@ public partial class Main
             _session.Actions.Send(new TrainTroopsCommand(range.Id, MilitaryRules.Archer, -1));
             bool refunded = await WaitFor(() => village.Count(team, bow) == 1, 5);
             tw.Close();
-            bool named = tip0.Contains("Es fehlt: 1 Bogen (0 im Lager, 0 im Rucksack)");
+            bool named = tip0.Contains("Es fehlt: 1 Bogen (0 im Lager, 0 im Inventar)");
             GD.Print($"[auto] materials39: archer without a bow disabled {off0} '{tip0.Replace("\n", " | ")}', with one in the backpack enabled {on} '{tip1.Replace("\n", " | ")}', queued {queued}, paid by the backpack (equipped bow kept) {paid}, cancel refunds to the store {refunded} ok={off0 && named && on && queued && paid && refunded}");
 
             // 2) Upgrade of a sawmill: part from the store, the rest handed over by the player.
@@ -137,7 +137,7 @@ public partial class Main
             await Wait(0.4); // (the hero walks there and may hand over the rest too)
             string running = uw.Section.DetailText;
             uw.Close();
-            bool place = text0.Contains($"Es fehlt: {need - 3} ") && text0.Contains("(3 im Lager, 0 im Rucksack)");
+            bool place = text0.Contains($"Es fehlt: {need - 3} ") && text0.Contains("(3 im Lager, 0 im Inventar)");
             GD.Print($"[auto] materials39: sawmill upgrade disabled {upOff} '{text0.Replace("\n", " | ")}', enabled with the backpack {upOn}, started {upStarted}, only the store's part is carried {split} '{running.Replace("\n", " | ")}' ok={upOff && place && upOn && upStarted && split}");
             _session.Actions.Send(new UpgradeBuildingCommand(saw.Id, Cancel: true));
             await Frames(3);

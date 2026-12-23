@@ -14,9 +14,9 @@ public static class TradeGoods
     public const double EscortRadius = 10.0;
 
     public const string TextMissing = "Nicht genug dabei";
-    public const string TextNoRoom = "Kein Platz im Rucksack für";
+    public const string TextNoRoom = "Kein Platz im Inventar für";
     public const string TextGoneFailed = "Handel gescheitert – die Waren sind nicht mehr da";
-    public const string TextSource = "Gehandelt wird nur, was dein Held im Rucksack trägt oder Arbeiter deines Clans in seiner Nähe (bis 10 m) tragen – nicht das Lager.";
+    public const string TextSource = "Gehandelt wird nur, was dein Held im Inventar trägt oder Arbeiter deines Clans in seiner Nähe (bis 10 m) tragen – nicht das Lager.";
 
     /// <summary>Loaded workers of <paramref name="team"/> near the hero, nearest first.</summary>
     public static List<Unit> Escorts(IEnumerable<Unit> units, int team, double x, double z)
@@ -140,12 +140,12 @@ public static class TradeGoods
         return changed;
     }
 
-    /// <summary>"12× Holz (10 Rucksack, 2 Arbeiter)" lines of what the hero has with him (UI).</summary>
+    /// <summary>"12× Holz (10 Inventar, 2 Arbeiter)" lines of what the hero has with him (UI).</summary>
     public static string AvailableText(SortedDictionary<string, (int Hero, int Workers)> available, Func<string, bool> tradeable)
     {
         var parts = available.Where(kv => tradeable(kv.Key) && kv.Value.Hero + kv.Value.Workers > 0)
             .Select(kv => $"{kv.Value.Hero + kv.Value.Workers}× {DiplomacyRules.ItemName(kv.Key)}"
-                          + (kv.Value.Workers > 0 ? $" ({(kv.Value.Hero > 0 ? $"{kv.Value.Hero} Rucksack, " : "")}{kv.Value.Workers} Arbeiter)" : ""))
+                          + (kv.Value.Workers > 0 ? $" ({(kv.Value.Hero > 0 ? $"{kv.Value.Hero} Inventar, " : "")}{kv.Value.Workers} Arbeiter)" : ""))
             .ToList();
         return parts.Count == 0 ? "nichts" : string.Join(", ", parts);
     }

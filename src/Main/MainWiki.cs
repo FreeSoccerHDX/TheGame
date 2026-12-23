@@ -33,12 +33,12 @@ public partial class Main
     {
         if (_session == null) return null;
         string DefOf(long id) => id > 0 ? _session.Buildings.Get(id)?.Def : null;
-        if (VillageWindow.Find(_hud) is { IsOpen: true } v && DefOf(v.BuildingId) is { } a) return (a, v.PanelRect);
-        if (_hud.Storage.IsOpen && DefOf(_hud.Storage.BuildingId) is { } b) return (b, _hud.Storage.PanelRect);
-        if (StationWindow.Find(_hud) is { IsOpen: true } s && DefOf(s.BuildingId) is { } c) return (c, s.PanelRect);
-        if (_hud.GetNodeOrNull<MachineWindow>("Machine") is { IsOpen: true } m && DefOf(m.BuildingId) is { } d) return (d, m.PanelRect);
-        if (TroopWindow.Find(_hud) is { IsOpen: true } t && DefOf(t.BuildingId) is { } e) return (e, t.PanelRect);
-        if (_hud.Build.IsOpen && _hud.Build.Selected is { } sel) return (sel.Id, _hud.Build.PanelRect);
+        if (VillageWindow.Find(_hud) is { IsOpen: true } v && DefOf(v.BuildingId) is { } a) return (a, WikiWindow.SpotOf(v, v.PanelRect));
+        if (_hud.Storage.IsOpen && DefOf(_hud.Storage.BuildingId) is { } b) return (b, WikiWindow.SpotOf(_hud.Storage, _hud.Storage.PanelRect));
+        if (StationWindow.Find(_hud) is { IsOpen: true } s && DefOf(s.BuildingId) is { } c) return (c, WikiWindow.SpotOf(s, s.PanelRect));
+        if (_hud.GetNodeOrNull<MachineWindow>("Machine") is { IsOpen: true } m && DefOf(m.BuildingId) is { } d) return (d, WikiWindow.SpotOf(m, m.PanelRect));
+        if (TroopWindow.Find(_hud) is { IsOpen: true } t && DefOf(t.BuildingId) is { } e) return (e, WikiWindow.SpotOf(t, t.PanelRect));
+        if (_hud.Build.IsOpen && _hud.Build.Selected is { } sel) return (sel.Id, WikiWindow.SpotOf(_hud.Build, _hud.Build.PanelRect));
         return null;
     }
 }

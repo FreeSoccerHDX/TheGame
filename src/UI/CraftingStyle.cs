@@ -68,6 +68,14 @@ internal static class CraftingStyle
         return l;
     }
 
+    /// <summary>0.49: a text of one line that ends in "…" where the room ends (the full text belongs into a tooltip).</summary>
+    public static Label Ellipsis(Label l)
+    {
+        l.ClipText = true;
+        l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        return l;
+    }
+
     public static T Quiet<T>(T c) where T : Control
     {
         c.MouseFilter = Control.MouseFilterEnum.Ignore;

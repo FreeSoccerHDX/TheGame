@@ -65,6 +65,14 @@ public partial class VillageWindow : Control
     /// <summary>0.40: the tab "Ausbauten" (tests).</summary>
     public CollectiveUpgradeTab Upgrades => _pageUpgrades;
     readonly Label _quickHint;
+    readonly InventoryBeside _beside; // 0.49: the inventory opens with the tab "Lager" only
+    readonly CheckBox _keep;
+    /// <summary>0.49: the button "Inventar" and the choice "Proviant und Ausrüstung behalten" (tests).</summary>
+    public Button InventoryButton => _beside.Button;
+    public CheckBox KeepBox => _keep;
+
+    /// <summary>0.49: things go in and out only on the tab "Lager" and only from close by.</summary>
+    void WantInventory() => _beside.Want(_session, _tab == TabStock && !OutOfReach);
     const string QuickHint = "Umschalt+Klick oder Ziehen: ganzen Stapel einlagern · Strg+Klick: ein Stück"; // 0.42: drag and drop too
 
     /// <summary>0.32: the page area has one height on both tabs: the screen height minus the window frame, at most MaxPageHeight.</summary>
@@ -117,6 +125,7 @@ public partial class VillageWindow : Control
         StyleTabs();
         if (_tab != TabWork) _rulesPopup.Close(); // 0.39: a popup belongs to its tab
         if (_tab != TabStock) _historyPopup.Close();
+        if (Visible) WantInventory();
         _dirty = true;
     }
 
@@ -165,7 +174,6 @@ public partial class VillageWindow : Control
     // 0.12 job board: storage capacity line and the priorities per job category (town centre).
     readonly Label _capText;
     readonly JobsSection _jobs; // 0.39: on the tab "Arbeit"
-    readonly Label _jobsSummary;
     double _jobsTimer;
     // 0.17 worker intelligence: level line and the rules window (WorkerRulesPopup.cs).
     readonly Label _intelLine;
@@ -206,8 +214,8 @@ public partial class VillageWindow : Control
     public WorkerRulesPopup Rules => _rulesPopup;
     public Rect2 RulesButtonRect => UiReveal.Rect(_rulesButton); // 0.31: a long stock list may push it out of view
     public string IntelligenceText => _intelLine.Visible ? _intelLine.Text : "";
-    /// <summary>0.17: the short job line under the window (with "(Regel)" where a rule sets the priority).</summary>
-    public string JobsSummaryText => _jobsSummary.Text;
+    /// <summary>0.17: what holds per job category, with "(Regel)" where a rule sets the priority (0.49: in the table's rows; tests).</summary>
+    public string JobsSummaryText => _jobs.EffectiveText;
     /// <summary>Screen rectangles of the buttons (tests).</summary>
     public Rect2 DepositRect => UiReveal.Rect(_deposit); // 0.32: empty on the other tab
     public Rect2 TrainRect => UiReveal.Rect(_train);
@@ -310,6 +318,8 @@ public partial class VillageWindow : Control
         close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
+        _beside = new InventoryBeside(this, header); // 0.49: "Inventar" (InventoryBeside49.cs)
+        header.AddChild(WikiWindow.Spot()); // 0.49: "?" beside ×
         header.AddChild(close);
         col.AddChild(_threatLine = ThreatLine()); // 0.44: "Bedrohung: …" on every tab (VillageWindowThreat44.cs)
 
@@ -401,8 +411,17 @@ public partial class VillageWindow : Control
         stockRight.AddChild(_depositInfo);
         _deposit = AccentButton("Alles einlagern", 180);
         _deposit.Name = "Deposit";
-        _deposit.TooltipText = "Rohstoffe und Nahrung aus deinem Inventar ins Dorflager legen (Werkzeuge und Setzlinge bleiben)";
+        _deposit.TooltipText = TipDeposit;
         _deposit.Pressed += DepositPressed;
+        _keep = new CheckBox { Name = "KeepProvisions", Text = HeroKeepRules.TextOption, FocusMode = FocusModeEnum.None, TooltipText = HeroKeepRules.TextTooltip, ButtonPressed = GameSettings.Current.KeepProvisions };
+        _keep.AddThemeFontSizeOverride("font_size", 13);
+        _keep.Toggled += on =>
+        {
+            GameSettings.Current.KeepProvisions = on;
+            GameSettings.Current.Save();
+            _dirty = true;
+        };
+        stockRight.AddChild(_keep); // 0.49
         stockRight.AddChild(_deposit);
         // 0.32: single stacks from the inventory (InventoryWindow.QuickMove / QuickMoveOne).
         _quickHint = CraftingStyle.Text(QuickHint, 12, UiTheme.AccentHover);
@@ -479,7 +498,7 @@ public partial class VillageWindow : Control
         villageRow.SizeFlagsVertical = SizeFlags.ExpandFill;
         villageRow.AddChild(BuildOverview()); // 0.39: the village at a glance (VillageWindowWork.cs)
         // ---- page "Arbeit" (0.39): priorities, worker intelligence and rules in one place (VillageWindowWork.cs)
-        _pageWork = BuildWorkPage(out _jobs, out _jobsSummary, out _intelLine, out _rulesButton);
+        _pageWork = BuildWorkPage(out _jobs, out _intelLine, out _rulesButton);
         _pages.AddChild(_pageWork);
         _pageUpgrades = new CollectiveUpgradeTab(Send) { Visible = false }; // 0.40 (CollectiveUpgradeTab.cs)
         _pages.AddChild(_pageUpgrades);
@@ -559,7 +578,7 @@ public partial class VillageWindow : Control
         _research.Visible = VillageRules.Trains(def);
         _alarm.Visible = VillageRules.Trains(def);
         if (!VillageRules.Trains(def)) _rulesPopup.Close(); // 0.17
-        _deposit.Visible = _depositInfo.Visible = _quickHint.Visible = VillageRules.IsDropOff(def);
+        _deposit.Visible = _keep.Visible = _depositInfo.Visible = _quickHint.Visible = VillageRules.IsDropOff(def);
         _tabs.Visible = VillageRules.Trains(def); // 0.32: a storehouse has only the stockpile
         _tab = VillageRules.Trains(def) ? _lastTab : TabStock;
         if (_tab == TabPower && !PowerTabUseful()) _tab = TabVillage; // 0.46: remembered from another world
@@ -571,8 +590,9 @@ public partial class VillageWindow : Control
             if (_takeKey != null && !VillageRules.CanWithdraw(_takeKey)) _takeKey = null;
         }
         UpdateReach(b, def); // 0.40
-        HookInventoryWindow();
         Visible = true;
+        if (!same) WantInventory();
+        HookInventoryWindow();
         _dirty = true;
         _rangeCheck = 0.25;
         _baseTrained = -1;
@@ -591,6 +611,7 @@ public partial class VillageWindow : Control
         _historyPopup.Visible = false; // 0.36
         BuildingId = 0;
         UnhookInventoryWindow();
+        _beside.Release();
         AudioManager.Play(Sfx.InventoryClose);
     }
 
@@ -607,7 +628,6 @@ public partial class VillageWindow : Control
         if (inv == _inventoryWindow) return;
         UnhookInventoryWindow();
         _inventoryWindow = inv;
-        if (inv != null) inv.Closed += Close;
     }
 
     void UnhookInventoryWindow()
@@ -617,7 +637,6 @@ public partial class VillageWindow : Control
         if (_inventoryWindow.QuickMoveOne == DepositOne) _inventoryWindow.QuickMoveOne = null;
         if (_inventoryWindow.QuickMoveArea == OverPanel) _inventoryWindow.QuickMoveArea = null;
         if (_inventoryWindow.QuickMove == null) _inventoryWindow.QuickMoveHint = null;
-        _inventoryWindow.Closed -= Close;
         _inventoryWindow = null;
     }
 
@@ -647,6 +666,7 @@ public partial class VillageWindow : Control
         FitPageHeight(); // 0.32
         if (_dirty) Refresh();
         UpdateProgress();
+        _beside.Update();
         Place();
     }
 
@@ -694,7 +714,7 @@ public partial class VillageWindow : Control
         _quickHint.Text = OutOfReach ? RemoteView.TextFar : QuickHint;
         _quickHint.AddThemeColorOverride("font_color", OutOfReach ? UiTheme.Warning : UiTheme.AccentHover);
         _take.TooltipText = OutOfReach ? RemoteView.TipFar : "Die gewählte Menge aus dem Dorflager ins Inventar nehmen";
-        _deposit.TooltipText = OutOfReach ? RemoteView.TipFar : "Rohstoffe und Nahrung aus deinem Inventar ins Dorflager legen (Werkzeuge und Setzlinge bleiben)";
+        _deposit.TooltipText = OutOfReach ? RemoteView.TipFar : TipDeposit;
         _cancel.Disabled = OutOfReach;
         if (!OutOfReach) return;
         _status.Text = RemoteView.TextFar + (_status.Text.Length > 0 ? " · " + _status.Text : "");
@@ -708,6 +728,9 @@ public partial class VillageWindow : Control
         _reason.Text = RemoteView.TextFar;
         _reason.Visible = true;
     }
+
+    static string TipDeposit => "Rohstoffe, Nahrung, Setzlinge, Waffen und überzählige Werkzeuge aus deinem Inventar ins Dorflager legen"
+        + (GameSettings.Current.KeepProvisions ? "\n" + HeroKeepRules.TextTooltip : "");
 
     int Capacity(string key) => _store == null ? int.MaxValue : TechRules.StorageCapacity(_store.All, _session?.Tech, Team, key); // 0.15: with the research bonus
 
@@ -730,7 +753,6 @@ public partial class VillageWindow : Control
             if (u.Team == Team && JobRules.CategoryOf(u, id => BuildingDatabase.Get(_store.Get(id)?.Def)) is { } c) counts[(int)c]++;
         RefreshPorters();
         var parts = new List<string>();
-        var summary = new List<string>();
         var prios = new int[JobRules.CategoryCount];
         for (int i = 0; i < JobRules.CategoryCount; i++)
         {
@@ -738,19 +760,15 @@ public partial class VillageWindow : Control
             int p = JobRules.Priority(table, cat);
             prios[i] = p;
             parts.Add($"{JobRules.NameOf(cat)} {JobRules.PriorityText(p)} {counts[i]}");
-            summary.Add($"{JobRules.NameOf(cat)} {JobRules.PriorityText(p)}");
         }
-        _jobs.ShowState(prios, counts, _session?.Actions != null);
-        // 0.17: a holding rule sets the priority of a category ("Holz Sehr hoch (Regel)"); the level line and the rules window.
+        // 0.17: a holding rule sets the priority of a category; 0.49: "(Regel)" in its row. The level line and the rules window.
         var rules = _village.RulesOf(Team);
         var ov = IntelligenceRules.Overrides(rules, rules?.Level ?? IntelligenceRules.StartLevel);
-        for (int i = 0; i < JobRules.CategoryCount; i++)
-            if (ov[i] >= 0) summary[i] = $"{JobRules.NameOf((JobCategory)i)} {JobRules.PriorityText(ov[i])} (Regel)";
+        _jobs.ShowState(prios, counts, ov, _session?.Actions != null);
         int intelLevel = rules?.Level ?? IntelligenceRules.StartLevel;
         _intelLine.Text = IntelligenceRules.Summary(rules) + "\n" + IntelligenceRules.Description(intelLevel) + (IntelligenceRules.NextText(intelLevel) is { } next ? "\n" + next : "");
         _intelLine.TooltipText = IntelligenceRules.Tooltip(rules); // 0.30: start of the world and the next level
         _rulesPopup.ShowState(rules, _session?.Actions != null);
-        _jobsSummary.Text = "Es gilt: " + string.Join(" · ", summary);
         ShowRuleLines(rules); // 0.39
         JobsText = string.Join(" | ", parts);
     }
@@ -871,7 +889,7 @@ public partial class VillageWindow : Control
         row.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
         row.Disabled = !takeable && key != VillageRules.Food; // 0.31: the Nahrung row folds and unfolds
         row.MouseDefaultCursorShape = takeable || key == VillageRules.Food ? CursorShape.PointingHand : CursorShape.Arrow;
-        row.TooltipText = takeable ? DisplayTexts.WithFoodPerPiece($"{VillageRules.NameOf(key)} auswählen, um es ins Inventar zu nehmen", key) // 0.36
+        row.TooltipText = takeable ? DisplayTexts.WithFoodPerPiece($"{VillageRules.NameOf(key)}\nKlick: zum Entnehmen auswählen · Umschalt+Klick: einen Stapel nehmen", key) // 0.36
             : key == VillageRules.Water ? "Wasser trinkst du am Brunnen (Rechtsklick) oder an Gewässern; Brunnen füllen den Vorrat auf"
             : "Summe aller Lebensmittel in Nahrungspunkten – die einzelnen Lebensmittel kannst du entnehmen";
         row.Pressed += () => SelectTake(key);
@@ -911,10 +929,25 @@ public partial class VillageWindow : Control
             return;
         }
         if (!VillageRules.CanWithdraw(key)) return;
+        if (Input.IsKeyPressed(Key.Shift) && TakeStack(key)) return; // 0.49
         if (_takeKey != key) _takeCount = 1;
         _takeKey = key;
         _dirty = true;
         AudioManager.Play(Sfx.UiClick);
+    }
+
+    /// <summary>0.49: Shift+click on a stockpile row: one stack into the inventory at once. False = from afar, or nothing fits.</summary>
+    internal bool TakeStack(string key)
+    {
+        int n = Math.Min(Math.Min(_village?.Count(Team, key) ?? 0, _inventory?.SpaceFor(key) ?? 0), Math.Max(1, ItemDatabase.StackSizeOf(key)));
+        if (OutOfReach || n <= 0 || _session?.Actions == null || !VillageRules.CanWithdraw(key))
+        {
+            AudioManager.Play(Sfx.Denied);
+            return false;
+        }
+        Send(new VillageWithdrawCommand(BuildingId, key, n));
+        AudioManager.Play(Sfx.UiClick);
+        return true;
     }
 
     void RefreshTake()
@@ -923,7 +956,7 @@ public partial class VillageWindow : Control
         if (!can)
         {
             _takeTitle.Text = "Entnehmen";
-            _takeInfo.Text = "Klicke oben auf einen Rohstoff, um ihn ins Inventar zu nehmen.";
+            _takeInfo.Text = "Klicke links auf einen Rohstoff, um ihn ins Inventar zu nehmen. Umschalt+Klick nimmt gleich einen Stapel.";
             _takeInfo.AddThemeColorOverride("font_color", UiTheme.TextDim); // 0.40: after a look from afar
             _takeAmount.SetMax(0);
             _takeAmount.SetEnabled(false);
@@ -951,13 +984,15 @@ public partial class VillageWindow : Control
         foreach (var item in (_inventory?.ToData() ?? new List<SlotData>()).Where(s => s != null && s.Count > 0).Select(s => s.Item).Distinct())
         {
             if (!VillageRules.CanDeposit(item)) continue;
-            int n = _inventory.Count(item);
+            int n = _inventory.Count(item) - HeroKeepRules.Keep(_inventory, item, GameSettings.Current.KeepProvisions); // 0.49
+            if (n <= 0) continue;
             int per = VillageRules.FoodValue(item);
             parts.Add(VillageRules.IsFood(item) ? $"{n} {ItemDatabase.NameOf(item)} (= {n * per} Nahrung)" : $"{n} {ItemDatabase.NameOf(item)}");
         }
         if (_inventory != null) // 0.13: unused spare tools (the best of each class stays with the hero)
             for (int i = 0; i < _inventory.SlotCount; i++)
-                if (VillageRules.IsSpareTool(_inventory, i)) parts.Add($"1 {ItemDatabase.NameOf(_inventory[i].Item)}");
+                if (VillageRules.IsSpareTool(_inventory, i) && !VillageRules.CanDeposit(_inventory[i].Item)) parts.Add($"1 {ItemDatabase.NameOf(_inventory[i].Item)}");
+        _keep.SetPressedNoSignal(GameSettings.Current.KeepProvisions);
         _depositInfo.Text = parts.Count == 0 ? "Nichts zum Einlagern im Inventar." : "Aus dem Inventar: " + string.Join(", ", parts);
         _deposit.Disabled = parts.Count == 0 || _session?.Actions == null;
     }
@@ -1053,7 +1088,7 @@ public partial class VillageWindow : Control
 
     void DepositPressed()
     {
-        Send(new VillageDepositCommand(BuildingId));
+        Send(new VillageDepositCommand(BuildingId, KeepOwn: GameSettings.Current.KeepProvisions));
         AudioManager.Play(Sfx.UiClick);
     }
 

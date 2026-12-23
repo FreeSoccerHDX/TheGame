@@ -114,7 +114,7 @@ public partial class PortalWindow : Control
         nameRow.AddChild(_rename);
         col.AddChild(_upgrade);
 
-        col.AddChild(Caption("Kosten je Reise, fällig bei der Abreise (Dorflager, dann Rucksack)"));
+        col.AddChild(Caption("Kosten je Reise, fällig bei der Abreise (Dorflager, dann Inventar)"));
         _fee = UiTables.CostRows(Array.Empty<BuildCost>(), null, 14);
         _fee.TooltipText = "Kosten einer Reise des Helden\nNahrung zählt jedes Essen nach seinem Nahrungswert.\nGrün: genug im Dorflager, rot: fehlt (vorhanden/nötig).\nForschung im Dorfzentrum und im Labor macht Reisen billiger.";
         _fee.MouseFilter = MouseFilterEnum.Pass;

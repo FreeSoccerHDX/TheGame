@@ -26,6 +26,8 @@ public partial class TransportSection : PanelContainer, IBuildingWindowSection
     public string StateText => _state.Text;
     public string AdviceText => _advice.Visible ? _advice.Text : "";
     public Button SendButton => _send;
+    /// <summary>0.49: the workplace part above says the same already: only the advice and the button here.</summary>
+    public bool StateAbove { get; set; }
 
     public TransportSection()
     {
@@ -61,7 +63,7 @@ public partial class TransportSection : PanelContainer, IBuildingWindowSection
     /// <summary>Carriers come and go without a change of the building.</summary>
     public override void _Process(double delta)
     {
-        if (_buildingId == 0 || !IsVisibleInTree() || (_timer -= delta) > 0) return;
+        if (_buildingId == 0 || GetParent() is not Control parent || !parent.IsVisibleInTree() || (_timer -= delta) > 0) return;
         _timer = RefreshSeconds;
         if (_session?.Buildings?.Get(_buildingId) is { } b) ShowFor(b, BuildingDatabase.Get(b.Def), _session);
     }
@@ -71,7 +73,11 @@ public partial class TransportSection : PanelContainer, IBuildingWindowSection
         _session = session;
         int team = VillageRules.LocalTeam;
         Visible = building != null && building.Construction == null && TransportRules.Applies(def) && VillageRules.TeamOf(building) == team && session?.Village != null;
-        if (!Visible) return;
+        if (!Visible)
+        {
+            _buildingId = 0;
+            return;
+        }
         _buildingId = building.Id;
         Last = this;
         var rules = session.Village.RulesOf(team);
@@ -91,5 +97,7 @@ public partial class TransportSection : PanelContainer, IBuildingWindowSection
         _advice.Text = bad ? TransportRules.Advice(level, porters, quota, TransportRules.StoreDistance(session.Buildings.All, building)) : "";
         _advice.Visible = _advice.Text.Length > 0;
         _send.Disabled = session.Actions == null;
+        _state.Visible = !StateAbove;
+        Visible = need != TransportNeed.None || carrying > 0; // 0.49: nothing to say or do while everything runs
     }
 }

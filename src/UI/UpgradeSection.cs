@@ -63,7 +63,12 @@ public partial class UpgradeSection : PanelContainer
         _cancel = CraftingStyle.SmallButton("Abbrechen", 0, 32, 14);
         _cancel.Pressed += () => Send(new UpgradeBuildingCommand(_buildingId, Cancel: true));
         row.AddChild(_cancel);
+        _fold = new SectionFold(col, "upgrade"); // 0.49
     }
+
+    readonly SectionFold _fold;
+    /// <summary>0.49: the details fold away; at the highest level only the heading is left (tests).</summary>
+    public SectionFold Fold => _fold;
 
     /// <summary>0.34: "Ausbauen" was pressed for a building (any window): Main lets the hero work on the upgrade.</summary>
     public static event System.Action<long> UpgradeRequested;
@@ -89,7 +94,12 @@ public partial class UpgradeSection : PanelContainer
         _buildingId = Visible ? b.Id : 0;
         if (!Visible) return;
         int level = UpgradeRules.Level(b);
-        _title.Text = $"Ausbau – Stufe {level} / {UpgradeRules.MaxLevelOf(def)}";
+        bool done = b.Upgrade == null && level >= UpgradeRules.MaxLevelOf(def);
+        _title.Text = done ? $"Ausbau – höchste Stufe erreicht ({level} / {UpgradeRules.MaxLevelOf(def)})" : $"Ausbau – Stufe {level} / {UpgradeRules.MaxLevelOf(def)}";
+        _title.AddThemeFontSizeOverride("font_size", done ? 13 : 17); // 0.49: one quiet line when there is nothing left to do
+        _title.AddThemeColorOverride("font_color", done ? UiTheme.TextDim : UiTheme.Text);
+        _title.MouseFilter = done ? MouseFilterEnum.Pass : MouseFilterEnum.Ignore;
+        _fold.Slim = done;
         _bar.Visible = b.Upgrade != null;
         UiTables.Fill(_costs, null);
         UiTables.Fill(_effects, TableRules.UpgradeRows(b, def));
@@ -121,6 +131,7 @@ public partial class UpgradeSection : PanelContainer
                 + (HousingRules.HasLevels(def) ? $"Wohnplätze: {HousingRules.Places(b, def)}" : "") // 0.45
                 + (PortalRules.IsPortal(def) ? $"Reichweite +{UpgradeRules.Tier(b) * PortalRules.RangePerLevel:0} m durch den Ausbau" : "") // 0.42
                 + (DroneRules.IsPort(def) ? $"{DroneRules.Drones(b)} Drohnen · Reichweite {DroneRules.Range(b):0} m" : ""); // 0.46
+            _title.TooltipText = _detailPlain;
             _upgrade.Visible = false;
             return;
         }
@@ -132,9 +143,9 @@ public partial class UpgradeSection : PanelContainer
         _detail.TooltipText = "";
         _detailPlain = $"Stufe {level + 1} bringt:\nKosten ({PayRules.TextSources}): {UpgradeRules.CostText(cost)}"
             + (missing.Length > 0 ? $"\n{missing}" : "");
-        _detail.Text = (missing.Length > 0 ? missing + "\n" : "") + $"Stufe {level + 1} bringt:"; // 0.39: the missing material with its places
+        _detail.Text = $"Stufe {level + 1} bringt:"; // 0.49: what is missing stands red in the cost table and, with its places, in the button's tooltip
         var costRows = TableRules.CostRows(cost, village == null ? null : purse.Have);
-        UiTables.Fill(_costs, new[] { new TableRow("Kosten (Dorflager, dann Rucksack)", "") }.Concat(costRows));
+        UiTables.Fill(_costs, new[] { new TableRow("Kosten (Dorflager, dann Inventar)", "") }.Concat(costRows));
         _upgrade.Visible = true;
         _upgrade.Text = $"Auf Stufe {level + 1} ausbauen";
         string age = HousingRules.AgeProblem(def, level + 1, TechRules.AgeIndex(session?.Tech?.Of(team))); // 0.45
@@ -145,7 +156,7 @@ public partial class UpgradeSection : PanelContainer
         }
         _upgrade.Disabled = missing.Length > 0 || age != null;
         _upgrade.TooltipText = (age != null ? UiTables.Colored(age, RowTone.Bad) + "\n" : "") + (missing.Length > 0 ? UiTables.Colored(missing, RowTone.Bad) + "\n" : "") // 0.36: what is missing, in red; 0.39: and where it lies
-            + "Material aus dem Lager wird reserviert, Träger bringen es zum Gebäude.\nWas du im Rucksack hast, übergibst du sofort.\n" + $"Arbeiter bauen den Ausbau wie eine kleine Baustelle ({UpgradeRules.Seconds(def, level + 1):0} s Arbeit); das Gebäude arbeitet weiter."
+            + "Material aus dem Lager wird reserviert, Träger bringen es zum Gebäude.\nWas du im Inventar hast, übergibst du sofort.\n" + $"Arbeiter bauen den Ausbau wie eine kleine Baustelle ({UpgradeRules.Seconds(def, level + 1):0} s Arbeit); das Gebäude arbeitet weiter."
             + (UpgradeRules.IronBars(def, level + 1) > 0 ? "\nEisenbarren: Minen an eisenhaltigen Hängen fördern Eisenerz,\nder Ofen schmilzt 2 Eisenerz zu 1 Eisenbarren. Dann ins Dorflager bringen." : ""); // 0.34
     }
 

@@ -76,6 +76,7 @@ public partial class MachineWindow : Control
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.Pressed += Close;
+        header.AddChild(WikiWindow.Spot()); // 0.49: "?" beside ×
         header.AddChild(close);
 
         _status = CraftingStyle.Text("", 16, UiTheme.TextDim);

@@ -167,7 +167,7 @@ public sealed partial class GameAuthority
     /// "Alles einlagern" (or a deposit of one tool item): unused tools go into the stockpile, but the
     /// hero keeps his best tool of every class. Adds to the lists of DepositAll.
     /// </summary>
-    void DepositTools(int team, Player p, string only, List<ItemStack> moved, HashSet<string> keys, List<string> full)
+    void DepositTools(int team, Player p, string only, bool keepOwn, List<ItemStack> moved, HashSet<string> keys, List<string> full)
     {
         var inv = p.Inventory;
         for (int i = 0; i < inv.SlotCount; i++)
@@ -177,6 +177,7 @@ public sealed partial class GameAuthority
             var def = ItemDatabase.Get(s.Item);
             if (def == null || !def.IsTool) continue;
             if (only == null && !VillageRules.IsSpareTool(inv, i)) continue; // keeps his working tool
+            if (only == null && HeroKeepRules.Keep(inv, s.Item, keepOwn) >= inv.Count(s.Item)) continue; // 0.49: and one weapon of each kind
             if (FreeOfKey(team, s.Item) < s.Count)
             {
                 full.Add(def.Name);

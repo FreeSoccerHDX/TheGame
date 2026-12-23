@@ -115,6 +115,7 @@ public partial class TroopWindow : Control
         close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
+        header.AddChild(WikiWindow.Spot()); // 0.49: "?" beside ×
         header.AddChild(close);
 
         _population = CraftingStyle.Text("", 14, UiTheme.TextDim);
@@ -337,7 +338,7 @@ public partial class TroopWindow : Control
             _costs[k.Id] = costs;
             if (string.Join(" und ", k.Cost.Where(c => GearRules.IsVillageWeapon(c.Item)).Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}")) is { Length: > 0 } weapons) // 0.34: troops need a weapon from the stockpile
             {
-                var wl = CraftingStyle.Text($"Braucht {weapons} aus dem Dorflager oder deinem Rucksack – die Waffenschmiede fertigt Waffen", 12, UiTheme.TextDim);
+                var wl = CraftingStyle.Text($"Braucht {weapons} aus dem Dorflager oder deinem Inventar – die Waffenschmiede fertigt Waffen", 12, UiTheme.TextDim);
                 wl.Name = "WeaponNeed";
                 wl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 text.AddChild(wl);
