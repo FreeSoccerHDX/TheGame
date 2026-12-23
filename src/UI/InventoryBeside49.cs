@@ -30,6 +30,9 @@ public sealed class InventoryBeside
 
     public Button Button => _button;
 
+    /// <summary>The inventory stands open beside the window.</summary>
+    public bool InventoryOpen => Inventory?.IsOpen == true;
+
     InventoryWindow Inventory => _window.GetParent()?.GetNodeOrNull<InventoryWindow>("Inventory");
 
     /// <summary>The window opened or changed its page: items can be moved here (<paramref name="wanted"/>) or not.</summary>

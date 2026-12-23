@@ -667,6 +667,7 @@ public partial class VillageWindow : Control
         if (_dirty) Refresh();
         UpdateProgress();
         _beside.Update();
+        _quickHint.Visible = _deposit.Visible && (OutOfReach || !_beside.InventoryOpen); // 0.49: the open inventory says the same below its slots
         Place();
     }
 
