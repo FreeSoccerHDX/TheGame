@@ -75,7 +75,7 @@ public sealed partial class GameAuthority
     public bool AddBuildWork(long buildingId, double workSeconds)
     {
         var b = Buildings?.Get(buildingId);
-        if (b?.Construction == null || !(workSeconds > 0) || !double.IsFinite(workSeconds)) return false;
+        if (b?.Construction == null || !(workSeconds > 0) || !double.IsFinite(workSeconds) || SiteRules.Waits(b)) return false; // 0.49: trees and rocks first
         float total = VillageRules.BuildSeconds(BuildingDatabase.Get(b.Def));
         workSeconds *= ModifierFactor(VillageRules.TeamOf(b), TechRules.KeyBuild); // 0.12: "build.speed" (GameAuthority.Tech.cs)
         b.Construction = (float)Math.Min(total, b.Construction.Value + workSeconds);
@@ -85,6 +85,7 @@ public sealed partial class GameAuthority
             return false;
         }
         b.Construction = null;
+        b.FromPack = null; // 0.49: only a site gives back to the backpack
         Buildings.Upsert(b);
         StepUnitsOutOf(b); // fix 0.37: builders who worked from inside the footprint are not walled in
         Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), 0));
@@ -105,7 +106,7 @@ public sealed partial class GameAuthority
     {
         if (b == null || Units == null || b.Level != 0) return;
         var def = BuildingDatabase.Get(b.Def);
-        if (def == null || LevelRules.IsWalkable(b, def) || WalkRules.Passes(WalkRules.TopOf(def), 0f) || FriendlyPasses(b)) return;
+        if (def == null || SiteRules.Waits(b) || LevelRules.IsWalkable(b, def) || WalkRules.Passes(WalkRules.TopOf(def), 0f) || FriendlyPasses(b)) return;
         var foot = b.GetFootprint(def);
         double r = UnitRules.Radius;
         // 0.38: a mine's rock fill (MineBodyRules boxes between the mine and its wall) is solid as well.
@@ -372,6 +373,11 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(TextTooFar, true));
             return;
         }
+        if (SiteRules.Waits(b))
+        {
+            Sink?.Send(netId, new NoticeEvent(string.Format(SiteRules.TextWaitsForClearing, SiteRules.ClearText(b)), true)); // 0.49
+            return;
+        }
         double now = Changes.Now;
         if (_heroBuildAt.TryGetValue(netId, out double last) && now >= last && now - last < VillageRules.HeroCycle * MinStrikeInterval) return;
         _heroBuildAt[netId] = now;
@@ -485,7 +491,7 @@ public sealed partial class GameAuthority
     /// Tear-down: a construction site refunds its whole cost into the team's stockpile (true = refunded
     /// here, the inventory refund is skipped); paid training orders always go back to the stockpile.
     /// </summary>
-    bool RefundToVillage(Building b, BuildingDef def)
+    bool RefundToVillage(Building b, BuildingDef def, IReadOnlyDictionary<string, int> toPack = null)
     {
         int team = VillageRules.TeamOf(b);
         var keys = new List<string>();
@@ -494,7 +500,7 @@ public sealed partial class GameAuthority
         RefundTroops(b, team, keys); // 0.30: queued soldiers (GameAuthority.Military.cs)
         bool site = b.Construction != null;
         if (site)
-            RefundCost(b, team, BuildPriceRules.Refund(b, def), 1, keys); // 0.39: what was paid; 0.40: what has no room lies beside it
+            RefundCost(b, team, Without(BuildPriceRules.Refund(b, def), toPack), 1, keys); // 0.39: what was paid; 0.40: what has no room lies beside it
         if (keys.Count > 0) SyncVillage(team, keys.ToArray());
         SyncPopulation(team, force: false);
         return site;

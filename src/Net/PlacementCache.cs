@@ -24,7 +24,8 @@ public sealed class PlacementCache : IDisposable
     readonly INodeLookup _nodes;
     readonly WorldChanges _changes;
     readonly BuildingStore _buildings;
-    readonly Dictionary<(int, int), Dictionary<Key, string>> _areas = new();
+    /// <summary>0.49: the answer and what was found on the spot (obstacle, trees and rocks to clear).</summary>
+    readonly Dictionary<(int, int), Dictionary<Key, (string Problem, SpotInfo Info)>> _areas = new();
     readonly Dictionary<(int, int), float> _heights = new();
     int _terrain = -1, _answers;
     long _layout = -1;
@@ -91,20 +92,25 @@ public sealed class PlacementCache : IDisposable
     }
 
     /// <summary>The answer of GameAuthority.PlacementProblem for this spot without any players (null = allowed).</summary>
-    public string Problem(BuildingDef def, int x, int z, int rotation, int level)
+    public string Problem(BuildingDef def, int x, int z, int rotation, int level) => Problem(def, x, z, rotation, level, out _);
+
+    /// <summary>0.49: also the obstacle or the trees and rocks a site there clears first (shared: do not change it).</summary>
+    public string Problem(BuildingDef def, int x, int z, int rotation, int level, out SpotInfo info)
     {
         Validate();
         var area = (AreaOf(x), AreaOf(z));
         var key = new Key(def, x, z, rotation, level);
-        if (!_areas.TryGetValue(area, out var answers)) _areas[area] = answers = new Dictionary<Key, string>();
-        if (answers.TryGetValue(key, out string problem))
+        if (!_areas.TryGetValue(area, out var answers)) _areas[area] = answers = new Dictionary<Key, (string, SpotInfo)>();
+        if (answers.TryGetValue(key, out var known))
         {
             Hits++;
-            return problem;
+            info = known.Info;
+            return known.Problem;
         }
         Checks++;
-        problem = GameAuthority.PlacementProblem(def, x, z, rotation, _ground == null ? null : Ground, _nodes, _changes, _buildings, null, level);
-        answers[key] = problem;
+        info = new SpotInfo(SiteRules.MayClear(def));
+        string problem = GameAuthority.PlacementProblem(def, x, z, rotation, _ground == null ? null : Ground, _nodes, _changes, _buildings, null, level, info);
+        answers[key] = (problem, info);
         _answers++;
         return problem;
     }

@@ -1181,6 +1181,11 @@ public partial class Main : Node
             GetViewport().SetInputAsHandled();
             return;
         }
+        if (_state == State.Playing && e.IsActionPressed("build_pick") && _session != null && !_overlay.IsOpen && PickBuildingKey()) // 0.49 (MainDemolish49.cs)
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_state == State.Playing && e.IsActionPressed("toggle_demolish") && _session != null && !_overlay.IsOpen && ToggleDemolishTool()) // 0.39 (MainDemolish.cs)
         {
             GetViewport().SetInputAsHandled();
@@ -1223,7 +1228,7 @@ public partial class Main : Node
                 else if (_hud.Crafting.IsOpen) _hud.Crafting.Close();
                 else if (VillageWindow.Find(_hud)?.IsOpen == true) VillageWindow.Find(_hud).Close(); // 0.49: may be open without the inventory
                 else if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
-                else if (!CancelHeroOrders()) Pause(); // 0.13: Esc first ends a walk to a far placement (MainConstruction.cs)
+                else Pause();
                 break;
             case State.Paused:
                 if (!_options.HandleCancel()) Resume();
@@ -1939,6 +1944,7 @@ public partial class Main : Node
         ("invplace38", TourInventoryPlace38), // 0.38 the inventory stands at the same place for every menu that opens it (TourDialogs38.cs)
         ("materials39", TourMaterials39), // 0.39 payments from store + backpack, builders with full hands (TourMaterials39.cs)
         ("workorders", TourWorkOrders), // orders by hand: hut workers, reasons, fence order, steady windows (TourWorkOrders.cs)
+        ("build49", TourBuild49), // 0.49 building: sites at once, obstacles named, lines, undo, pipette, slim row (TourBuild49.cs)
         ("demolish39", TourDemolish39), // 0.39 demolish tool: Entf, the hero walks to far buildings, marked trees and rocks, workers clear them (TourDemolish39.cs)
         ("economy40", TourEconomy40), // 0.40 goods of a tear-down, steam engine fuels, mine focus, tab "Ausbauten" (TourEconomy40.cs)
         ("harbour40", TourHarbour40), // 0.40 harbour, piers, boarding, helm, ship panel (TourHarbour40.cs)

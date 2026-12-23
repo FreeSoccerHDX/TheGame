@@ -74,15 +74,23 @@ public sealed partial class GameAuthority
             {
                 int n = ClearMarks.CountOf(team);
                 if (n == 0) break;
-                ClearMarks.Clear(team);
-                MarksUpdated(team, $"#{netId} cleared {n} marks of team {team}");
+                var keep = NodesOfSites(team); // 0.49: sites on them wait for the clearing
+                if (keep.Count == 0) ClearMarks.Clear(team);
+                else
+                    foreach (var id in ClearMarks.Of(team).Where(id => !keep.Contains(id)).ToList()) ClearMarks.Remove(team, id);
+                if (ClearMarks.CountOf(team) > 0) Sink?.Send(netId, new NoticeEvent(SiteRules.TextNeededBySite, false));
+                MarksUpdated(team, $"#{netId} cleared {n - ClearMarks.CountOf(team)} marks of team {team}");
                 break;
             }
             case MarkNodesCommand.Unmark:
             {
                 int n = 0;
+                bool needed = false;
+                var keep = NodesOfSites(team); // 0.49
                 foreach (var id in (c.Nodes ?? new List<ResourceId>()).Take(ClearMarkRules.MaxPerRect))
-                    if (ClearMarks.Remove(team, id)) n++;
+                    if (keep.Contains(id)) needed = true;
+                    else if (ClearMarks.Remove(team, id)) n++;
+                if (needed) Sink?.Send(netId, new NoticeEvent(SiteRules.TextNeededBySite, true));
                 if (n > 0) MarksUpdated(team, $"#{netId} unmarked {n} nodes of team {team}, left {ClearMarks.CountOf(team)}");
                 break;
             }
@@ -247,8 +255,8 @@ public sealed partial class GameAuthority
 
     // ---------------------------------------------------------------- job board
 
-    /// <summary>The worker clears marked nodes for the board (a player's order ends that).</summary>
-    static bool Clears(Unit u) => u.Clearing && u.Auto && u.Order == UnitOrder.Gather;
+    /// <summary>The worker clears marked nodes: for the board (a player's order ends that), or 0.49 the ground of the site he was sent to.</summary>
+    bool Clears(Unit u) => u.Clearing && u.Order == UnitOrder.Gather && (u.Auto || Brain(u).SiteAfter != 0);
 
     bool ClearOpen(ClearTarget t, long unit) =>
         JobTime >= t.RetryAt && !(t.FailUnit == unit && JobTime < t.FailUntil);

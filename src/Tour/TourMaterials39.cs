@@ -170,7 +170,7 @@ public partial class Main
             await Shot(dir, "materials39_pile_beside_site");
             bool built2 = await WaitFor(() => store.Get(site2.Id) is { Construction: null }, 120);
             if (pile != null && _session.Piles.Remove(pile.Id)) _authority.Sink?.Broadcast(new PileRemovedEvent(pile.Id));
-            GD.Print(Inv($"[auto] materials39: builder with 10 stone near the store: away {brought} ({way1}; '{status}'), built {built1}; store full: away {put} ({way2}), pile {gap:0.0} m beside the site, on the entrance {door}, built {built2} ok={brought && way1 == "10 store" && built1 && put && way2 == "10 pile" && gap > 0.3 && gap < 4 && !door && built2}"));
+            GD.Print(Inv($"[auto] materials39: builder with 10 stone near the store: away {brought} ({way1}; '{status}'{(brought ? "" : $"; {w1.Order} {w1.Activity} at {w1.X - cx:0.0}, {w1.Z - cz:0.0} '{w1.WaitReason}'")}), built {built1}; store full: away {put} ({way2}), pile {gap:0.0} m beside the site, on the entrance {door}, built {built2} ok={brought && way1 == "10 store" && built1 && put && way2 == "10 pile" && gap > 0.3 && gap < 4 && !door && built2}"));
         }
         finally
         {

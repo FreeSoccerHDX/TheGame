@@ -10,11 +10,11 @@ using Gnomeworks.World;
 namespace Gnomeworks.UI;
 
 // 0.39 the demolish tool ("Abreißen", key Entf):
-// - A click (press and release within DragThreshold pixels) on a building tears it down; beyond the reach it goes to Main
-//   (DemolishDeferred): the hero walks there and starts it. A second click takes it back.
+// - A click (press and release within DragThreshold pixels) on a building tears it down. A second click takes it back.
 // - A click on a tree or a rock marks it for the workers, again = mark off. Dragging draws a rectangle: every tree and rock
 //   in it is marked; if all of them were marked already, the marks go. Umschalt held only removes marks.
-// - A rectangle never touches buildings: those are only torn down by a click on each one.
+// - A rectangle never touches buildings: those are only torn down by a click on each one. 0.49: with Strg it takes walls,
+//   fences, paths and piers, and only those (BuildMenuRemoveLines49.cs).
 // The clan's marks come from the server (ClearMarkSet); counts and "Alle Markierungen aufheben" stand in the tool's row.
 public partial class BuildMenu
 {
@@ -29,7 +29,7 @@ public partial class BuildMenu
     Label _markHelp, _markCount;
     Button _markClear;
     ClearMarkSet _marks;
-    bool _markDown, _markDrag, _markShift, _markOver;
+    bool _markDown, _markDrag, _markShift, _markOver, _markCtrl, _markDouble;
     Vector2 _markFrom;
     double _markScan;
     List<ResourceId> _markInRect = new();
@@ -48,10 +48,6 @@ public partial class BuildMenu
         }
     }
 
-    /// <summary>A click on a building beyond the reach: the hero walks there and tears it down, or no longer does (MainDemolish.cs).</summary>
-    public event Action<Building> DemolishDeferred;
-    /// <summary>The building waits for the hero to come and tear it down (set by Main).</summary>
-    public Func<long, bool> DemolishWaits { get; set; }
     /// <summary>Text of the count line ("" while hidden; tests).</summary>
     public string MarkCountText => _markRow?.IsVisibleInTree() == true ? _markCount.Text : "";
     /// <summary>Screen rectangle of "Alle Markierungen aufheben" (empty while hidden; tests).</summary>
@@ -109,11 +105,11 @@ public partial class BuildMenu
         string label = key.Length > 0 ? $"Abreißen [{key}]" : "Abreißen";
         if (_removeButton.Text != label) _removeButton.Text = label;
         _markHelp.Visible = _markRow.Visible = on;
-        _placeBox.Visible = !on;
+        ShowRows(); // 0.49 (BuildMenuCompact49.cs)
         if (!on) return;
-        _markHelp.Text = "Gebäude: anklicken – ist es weit weg, läuft der Held hin.\n"
+        _markHelp.Text = "Gebäude: anklicken. Nochmal anklicken hält den Abriss an.\n"
+            + "Mauern und Wege: mit Strg anklicken (oder doppelklicken) – die ganze Linie; mit Strg einen Rahmen ziehen – alle darin.\n"
             + "Bäume und Felsen: anklicken oder einen Rahmen ziehen – deine Arbeiter räumen sie weg.\n"
-            + "Gebäude im Rahmen bleiben stehen.\n"
             + "Nochmal anklicken oder Umschalt halten: Markierung aufheben.";
         int n = _marks?.Count ?? 0;
         _markCount.Text = n == 0 ? "Nichts markiert" : $"Markiert: {ClearMarkRules.CountText(_marks.Ids)}" + (n >= ClearMarkRules.MaxPerTeam ? " (mehr geht nicht)" : "");
@@ -128,7 +124,7 @@ public partial class BuildMenu
         if (Current != Mode.Remove) return false;
         if (e.IsActionPressed("select"))
         {
-            BeginMark(ScreenOf(e), ShiftOf(e));
+            BeginMark(ScreenOf(e), ShiftOf(e), CtrlOf(e), e is InputEventMouseButton { DoubleClick: true });
             return true;
         }
         if (e.IsActionReleased("select") && _markDown)
@@ -140,17 +136,21 @@ public partial class BuildMenu
     }
 
     Vector2 ScreenOf(InputEvent e) => e is InputEventMouse m ? m.Position : PointerOverride ?? GetViewport().GetMousePosition();
+    bool CtrlOf(InputEvent e) => CtrlOverride ?? (e is InputEventWithModifiers m ? m.CtrlPressed : Input.IsKeyPressed(Key.Ctrl));
     static bool ShiftOf(InputEvent e) => e is InputEventWithModifiers m ? m.ShiftPressed : Input.IsKeyPressed(Key.Shift);
 
     /// <summary>The button went down at a screen position (tests).</summary>
-    public void BeginMark(Vector2 screen, bool shift = false)
+    public void BeginMark(Vector2 screen, bool shift = false, bool ctrl = false, bool twice = false)
     {
         _pointer = screen;
         _markFrom = screen;
         _markDown = true;
         _markDrag = false;
         _markShift = shift;
+        _markCtrl = ctrl;
+        _markDouble = twice;
         _markInRect.Clear();
+        _linesInRect = new List<Building>();
     }
 
     /// <summary>The button went up: a click, or the rectangle from the start to here (tests).</summary>
@@ -158,34 +158,38 @@ public partial class BuildMenu
     {
         bool drag = _markDrag || screen.DistanceTo(_markFrom) > DragThreshold;
         var from = _markFrom;
+        bool ctrl = _markCtrl, twice = _markDouble;
         CancelMark();
-        if (drag) SendMarks(NodesIn(from, screen), shift);
-        else ClickAt(screen, shift);
+        if (drag && ctrl) RemoveMany(LinesIn(from, screen)); // 0.49
+        else if (drag) SendMarks(NodesIn(from, screen), shift);
+        else ClickAt(screen, shift, ctrl, twice);
     }
 
     void CancelMark()
     {
-        _markDown = _markDrag = false;
+        _markDown = _markDrag = _markCtrl = _markDouble = false;
         if (_markRect != null) _markRect.Visible = false;
     }
 
-    void ClickAt(Vector2 screen, bool shift)
+    void ClickAt(Vector2 screen, bool shift, bool ctrl, bool twice)
     {
-        if (!shift && _world?.Buildings?.Pick(screen) is { } b) RemoveClick(b);
+        if (twice && !shift) // 0.49: the first click took one piece of a wall or path, the second the rest; elsewhere it does nothing
+        {
+            if (_clickedLine is { Count: > 1 } line) RemoveMany(line);
+            _clickedLine = null;
+            return;
+        }
+        _clickedLine = null;
+        if (!shift && _world?.Buildings?.Pick(screen) is { } b)
+        {
+            bool piece = IsPiece(b) && VillageRules.TeamOf(b) == VillageRules.LocalTeam;
+            var all = piece ? DemolishManyRules.LineOf(b, _session.Buildings) : null;
+            if (ctrl && piece) RemoveMany(all);
+            else if (ctrl) AudioManager.Play(Sfx.Denied);
+            else if (RemoveBuilding(b) && piece && b.Demolish == null) _clickedLine = all;
+        }
         else if (_world?.Player?.PickNode(screen) is { } node) SendMarks(new List<ResourceId> { node.Id }, shift);
         else AudioManager.Play(Sfx.Denied);
-    }
-
-    /// <summary>A click on a building: tears it down, or lets the hero walk there first (a running tear-down: stops it).</summary>
-    public void RemoveClick(Building b)
-    {
-        if (b == null || _session?.Actions == null) return;
-        var p = _world?.Player;
-        bool far = p != null && !Remote && !BuildRules.InReach(b.GetFootprint(), p.WorldX, p.WorldZ);
-        if (b.Demolish != null && b.Construction == null) _session.Actions.Send(new RemoveBuildingCommand(b.Id, Cancel: true)); // needs no reach
-        else if (DemolishWaits?.Invoke(b.Id) == true || (far && VillageRules.TeamOf(b) == VillageRules.LocalTeam)) DemolishDeferred?.Invoke(b);
-        else if (far) _session.Actions.Send(new RemoveBuildingCommand(b.Id)); // not ours: the server says why not
-        else RemoveBuilding(b);
     }
 
     /// <summary>Sends what a click or a rectangle over these nodes does (ClearMarkRules.Plan).</summary>
@@ -237,6 +241,7 @@ public partial class BuildMenu
     /// <summary>Every frame in the demolish tool: the rectangle follows the mouse, the nodes in it are counted a few times a second.</summary>
     void TickMarks(double delta)
     {
+        TickRemoveLine(); // 0.49
         if (!_markDown) return;
         if (PointerOverride == null && !Input.IsActionPressed("select") && !Input.IsMouseButtonPressed(MouseButton.Left))
         {
@@ -251,7 +256,8 @@ public partial class BuildMenu
         if (_markScan <= 0)
         {
             _markScan = 0.15;
-            _markInRect = NodesIn(_markFrom, _pointer);
+            if (_markCtrl) _linesInRect = LinesIn(_markFrom, _pointer); // 0.49
+            else _markInRect = NodesIn(_markFrom, _pointer);
         }
         _markShift = shift;
         var (remove, ids) = ClearMarkRules.Plan(_markInRect, Marked, shift);
@@ -268,6 +274,7 @@ public partial class BuildMenu
     string MarkHint()
     {
         if (!_markDrag || Current != Mode.Remove) return null;
+        if (_markCtrl) return _linesInRect.Count == 0 ? "Keine Mauern oder Wege im Rahmen" : AllRunning(_linesInRect) ? $"Abriss anhalten: {DemolishManyRules.CountText(_linesInRect.Count)}" : $"Abreißen: {DemolishManyRules.CountText(_linesInRect.Count)}"; // 0.49
         var (remove, ids) = ClearMarkRules.Plan(_markInRect, Marked, _markShift);
         if (ids.Count == 0) return _markShift ? "Keine Markierung im Rahmen" : "Keine Bäume oder Felsen im Rahmen";
         return (remove ? "Markierung aufheben: " : "Markieren: ") + ClearMarkRules.CountText(ids)

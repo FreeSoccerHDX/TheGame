@@ -52,9 +52,8 @@ public partial class BuildMenu : Control
     bool _hasCell;
     int _cellX, _cellZ;
     string _problem;
-    bool _farSpot;
-    /// <summary>0.15: what else is wrong with a spot beyond the reach (reach ignored; null = nothing).</summary>
-    string _farOther;
+    /// <summary>0.49: what stands on the previewed spot (obstacle, trees and rocks to clear).</summary>
+    SpotInfo _spot;
 
     /// <summary>Current mode (None = only the list is shown).</summary>
     public Mode Current { get; private set; }
@@ -108,26 +107,21 @@ public partial class BuildMenu : Control
 
         var header = CraftingStyle.Quiet(UiTheme.HBox(10));
         col.AddChild(header);
-        header.AddChild(CraftingStyle.Text("Bauen", 22, UiTheme.Text, bold: true));
-        _status = CraftingStyle.Text("", 14, UiTheme.TextDim);
-        _status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _status.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _status.ClipText = true;
-        _status.CustomMinimumSize = new Vector2(200, 0);
-        header.AddChild(_status);
-        var close = UiTheme.Button("×", 30, 30, 20);
-        close.FocusMode = FocusModeEnum.None;
-        close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(1, 1, 1, 0.14f), 6, null, 0, 0, 0));
-        close.AddThemeColorOverride("font_color", UiTheme.TextDim);
-        close.Pressed += Close;
+        _header = header; // 0.49: rows, compact row and "Rückgängig" (BuildMenuCompact49.cs)
+        _title = CraftingStyle.Text("Bauen", 22, UiTheme.Text, bold: true);
+        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        header.AddChild(_title);
+        header.AddChild(_undoButton = UndoButton());
         _removeButton = BuildCard.Toggle("Abreißen", "Gebäude zurückbauen, Material zurück.\nBäume und Felsen für die Arbeiter markieren:\nanklicken oder einen Rahmen ziehen.");
         _removeButton.Pressed += () => SetMode(Current == Mode.Remove ? Mode.None : Mode.Remove);
         _removeButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         header.AddChild(_removeButton);
-        header.AddChild(close);
+        header.AddChild(CloseButton());
+        BuildSlimRow(col); // 0.49
+        _status = CraftingStyle.Text("", 14, UiTheme.TextDim);
+        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart; // 0.49: a line of its own, never cut
+        _status.CustomMinimumSize = new Vector2(200, 0);
+        col.AddChild(_status);
 
         BuildPayLine(col); // what pays for the chosen building (BuildMenuLayout.cs)
 
@@ -162,71 +156,65 @@ public partial class BuildMenu : Control
     readonly Label _hintLabel;
     static readonly StyleBox HintBlocked = UiTheme.Box(new Color(0.32f, 0.05f, 0.05f, 0.9f), 6, new Color(1f, 0.42f, 0.38f, 0.75f), 1, 8, 3);
     static readonly StyleBox HintInfo = UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.88f), 6, new Color(1, 1, 1, 0.14f), 1, 8, 3);
-    /// <summary>0.15: a fine spot beyond the reach (orange, the hero walks there).</summary>
-    static readonly StyleBox HintFar = UiTheme.Box(new Color(0.30f, 0.17f, 0.03f, 0.92f), 6, new Color(1f, 0.68f, 0.25f, 0.8f), 1, 8, 3);
+    /// <summary>A spot that is fine after some work or with a drawback (orange: trees to clear, poor ground).</summary>
+    static readonly StyleBox HintWarn = UiTheme.Box(new Color(0.30f, 0.17f, 0.03f, 0.92f), 6, new Color(1f, 0.68f, 0.25f, 0.8f), 1, 8, 3);
     /// <summary>Text of the hint beside the mouse ("" while hidden; tests).</summary>
     public string CursorHintText => _hintPanel.Visible ? _hintLabel.Text : "";
     /// <summary>The shown hint is a blocking problem (red), not an info (tests).</summary>
     public bool CursorHintBlocked { get; private set; }
-    /// <summary>0.15: the shown hint is the orange "too far, the hero walks there" (tests).</summary>
-    public bool CursorHintFar { get; private set; }
-    /// <summary>0.15: look of the previewed spot: green, orange (too far, the hero walks there) or red (blocked; tests).</summary>
-    public PlacementLook PreviewLook => _farSpot ? PlacementLook.Far : _problem != null ? PlacementLook.Blocked : PlacementLook.Ok;
+    /// <summary>The shown hint is orange: it can be built, but trees or rocks go first or the ground is poor (tests).</summary>
+    public bool CursorHintWarns { get; private set; }
+    /// <summary>0.15: look of the previewed spot: green, orange (trees or rocks are cleared first) or red (blocked; tests).</summary>
+    public PlacementLook PreviewLook => ControlRules.Placement(_problem, ClearsText(_spot)).Look;
     /// <summary>Screen rectangle of the hint beside the mouse (empty while hidden; tests).</summary>
     public Rect2 CursorHintRect => _hintPanel.Visible ? _hintPanel.GetGlobalRect() : new Rect2();
-    /// <summary>Hint text for a free spot beyond the reach.</summary>
-    public const string TextFarHint = ControlRules.TextFarWalk; // 0.15: orange "Zu weit weg – der Held läuft hin"
+
+    /// <summary>"2 Bäume, 1 Felsen" a site there clears first (null = nothing).</summary>
+    static string ClearsText(SpotInfo spot) => spot is { Nodes.Count: > 0 } ? ClearMarkRules.CountText(spot.Nodes) : null;
 
     /// <summary>
-    /// Shows the problem of the previewed spot (red) or the far-spot info (neutral) beside the mouse, offset
-    /// right of the cursor image; hidden without a visible preview, over a control or on an allowed spot.
+    /// Shows beside the mouse why the previewed spot is refused (red), what is cleared first (orange) and what the place
+    /// means for the building, offset right of the cursor image; hidden without a visible preview or over a control. 0.49:
+    /// the same for drawn lines, ramps and levelling (BuildMenuHint49.cs).
     /// </summary>
     void UpdateCursorHint()
     {
         string text = null;
         bool blocked = false, far = false;
-        bool preview = Visible && Current == Mode.Place && _hasCell && !IsPointerOver
-            && _world?.Buildings is { } view && IsInstanceValid(view) && view.GhostVisible;
-        if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null))
+        bool placing = Visible && Current == Mode.Place && !IsPointerOver && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null);
+        bool preview = placing && _hasCell && _world?.Buildings is { } view && IsInstanceValid(view) && view.GhostVisible;
+        var fb = preview ? ControlRules.Placement(_problem, ClearsText(_spot)) : placing ? DrawnHint() : null; // 0.49: lines, ramps, levelling too
+        if (fb != null && fb.Text.Length > 0)
         {
-            // 0.15: too far alone = orange; too far and blocked = red with "Zu weit weg" and the blocker below.
-            var fb = _farSpot ? ControlRules.Placement(true, null)
-                : _problem == null ? null
-                : _problem == BuildRules.TextTooFar ? ControlRules.Placement(true, _farOther, PlacementDeferred != null)
-                : ControlRules.Placement(false, _problem);
-            if (fb != null && fb.Look != PlacementLook.Ok)
-            {
-                text = fb.Text;
-                blocked = fb.Look == PlacementLook.Blocked;
-                far = fb.Look == PlacementLook.Far;
-            }
+            text = fb.Text;
+            blocked = fb.Look == PlacementLook.Blocked;
+            far = fb.Look == PlacementLook.Clear;
         }
-        if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && VeinHere() is { } vein)
+        if (preview && VeinHere() is { } vein)
             text = text == null ? VeinRules.Text(vein.Kind, vein.Share) : $"{text}\n{VeinRules.Text(vein.Kind, vein.Share)}"; // 0.34: the ore (iron or coal) of a mine at this spot, at the cursor
-        if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && DrillHere() is { } drill) text = text == null ? drill : $"{text}\n{drill}"; // 0.46: what a drill brings up there and how fast
-        if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && FishHere() is { } fish) text = text == null ? fish : $"{text}\n{fish}"; // 0.40: what the water there yields
-        if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && PreviewFootprint is { } pf && ExtraHint?.Invoke(_selected, pf) is { } extraHint)
+        if (preview && DrillHere() is { } drill) text = text == null ? drill : $"{text}\n{drill}"; // 0.46: what a drill brings up there and how fast
+        if (preview && FishHere() is { } fish) text = text == null ? fish : $"{text}\n{fish}"; // 0.40: what the water there yields
+        if (preview && PreviewFootprint is { } pf && ExtraHint?.Invoke(_selected, pf) is { } extraHint)
             text = text == null ? extraHint : $"{text}\n{extraHint}"; // 0.42: e.g. how far the other portals are (MainPortals42.cs)
-        text ??= LinePayHint(); // what the drawn line costs and who pays it (BuildMenuLayout.cs)
-        if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && GroundHere(out bool poor) is { } ground) // forester, field, well
+        if (preview && GroundHere(out bool poor) is { } ground) // forester, field, well
         {
             text = text == null ? ground : $"{text}\n{ground}";
             far |= poor && !blocked; // orange: a warning, it can be built
         }
-        text ??= MarkHint(); // 0.39: what the dragged rectangle marks (BuildMenuMarks.cs)
+        text ??= MarkHint() ?? LineRemoveHint(); // 0.39: what the dragged rectangle marks (BuildMenuMarks.cs); 0.49: the whole wall under the mouse
         if (text == null)
         {
-            _hintPanel.Visible = false;
+            _hintPanel.Visible = CursorHintBlocked = CursorHintWarns = false;
             return;
         }
-        if (_hintLabel.Text != text || CursorHintBlocked != blocked || CursorHintFar != far || !_hintPanel.Visible)
+        if (_hintLabel.Text != text || CursorHintBlocked != blocked || CursorHintWarns != far || !_hintPanel.Visible)
         {
             _hintLabel.Text = text;
             _hintLabel.AddThemeColorOverride("font_color", blocked ? new Color(1f, 0.86f, 0.84f) : far ? new Color(1f, 0.9f, 0.74f) : UiTheme.Text);
-            _hintPanel.AddThemeStyleboxOverride("panel", blocked ? HintBlocked : far ? HintFar : HintInfo);
+            _hintPanel.AddThemeStyleboxOverride("panel", blocked ? HintBlocked : far ? HintWarn : HintInfo);
             _hintPanel.Size = Vector2.Zero; // shrink to the new text
             CursorHintBlocked = blocked;
-            CursorHintFar = far;
+            CursorHintWarns = far;
             _hintPanel.Visible = true;
         }
         // The cursor image is GameCursor.SizeFor(factor) window pixels; in UI units that is size / factor.
@@ -235,7 +223,8 @@ public partial class BuildMenu : Control
         Vector2 at = _pointer + new Vector2(cursor * 0.8f, cursor * 0.2f);
         var size = _hintPanel.GetCombinedMinimumSize();
         var screen = GetViewportRect().Size;
-        if (at.X + size.X > screen.X - 4) at.X = _pointer.X - size.X - 8; // flip left at the right edge
+        float edge = InventoryRect?.Invoke() is { Size.X: > 0 } bag && _pointer.X < bag.Position.X && at.Y + size.Y > bag.Position.Y && at.Y < bag.End.Y ? bag.Position.X : screen.X;
+        if (at.X + size.X > edge - 4) at.X = Mathf.Max(4, _pointer.X - size.X - 8); // flip left at the right edge and at the inventory
         at.Y = Mathf.Clamp(at.Y, 4, Mathf.Max(4, screen.Y - size.Y - 4));
         _hintPanel.Position = at;
     }
@@ -258,7 +247,7 @@ public partial class BuildMenu : Control
     public Footprint? PreviewFootprint => Visible && Current == Mode.Place && _hasCell && _selected != null ? Footprint.Of(_selected, _cellX, _cellZ, _rotation) : null;
     /// <summary>0.42: the building type being placed (null = none).</summary>
     public BuildingDef PlacingDef => Visible && Current == Mode.Place ? _selected : null;
-    /// <summary>0.34 "Gedankenlenkung" researched (set by Main): placing and tearing down without the hero's reach.</summary>
+    /// <summary>0.34 "Gedankenlenkung" researched (set by Main): placing and tearing down at any distance.</summary>
     public Func<bool> NoReachLimit { get; set; }
     bool Remote => NoReachLimit?.Invoke() == true;
 
@@ -299,6 +288,7 @@ public partial class BuildMenu : Control
         _inventory = session?.Inventory;
         if (_inventory != null) _inventory.Changed += CostsChanged;
         ResetPreview(); // 0.40
+        _undo.Clear(); // 0.49
         HookActions();
         BuildCards();
     }
@@ -314,6 +304,7 @@ public partial class BuildMenu : Control
         if (_session == null) return;
         if (_cardList.Count != BuildingDatabase.All.Count) BuildCards();
         Visible = true;
+        PickingCards = false; // 0.49: the first digit is a tab
         LayOut();
         if (_selected != null) _level = LevelRules.DefaultLevel(_selected, PlayerLevel);
         RefreshCosts();
@@ -335,6 +326,7 @@ public partial class BuildMenu : Control
     {
         var card = _cardList.FirstOrDefault(c => c.Def.Id == defId);
         if (!IsOpen || card == null) return new Rect2();
+        ShowAllCards(); // 0.49: out of the compact row
         ShowCategory(CategoryOf(card.Def));
         return VariantRect(card) ?? card.GetGlobalRect(); // 0.44: a variant behind its group card: opens the drop-down
     }
@@ -343,7 +335,9 @@ public partial class BuildMenu : Control
     public Rect2 TabRect(string category)
     {
         var tab = _tabList.FirstOrDefault(t => t.Category == category).Button;
-        return IsOpen && tab != null ? tab.GetGlobalRect() : new Rect2();
+        if (!IsOpen || tab == null) return new Rect2();
+        ShowAllCards();
+        return tab.GetGlobalRect();
     }
 
     /// <summary>The categories of the tabs in menu order.</summary>
@@ -369,6 +363,7 @@ public partial class BuildMenu : Control
             return;
         }
         if (_selected != def) _seriesOpen = false; // 0.13: another building type starts a new series
+        if (_selected != def) _lineEnd = null; // 0.49
         _selected = def;
         _rotation = BuildAngle.Normalize(_rotation, def); // 0.36: only gates keep a 45° turn
         _level = LevelRules.DefaultLevel(def, PlayerLevel);
@@ -429,7 +424,13 @@ public partial class BuildMenu : Control
                 player.StopUsing();
             }
         }
-        if (mode != Mode.Place && _world?.Buildings != null && IsInstanceValid(_world.Buildings)) _world.Buildings.HideGhost();
+        if (mode != Mode.Place && _world?.Buildings != null && IsInstanceValid(_world.Buildings))
+        {
+            _world.Buildings.HideGhost();
+            _world.Buildings.HideObstacle(); // 0.49
+        }
+        if (mode != Mode.Place) _lineEnd = null; // 0.49
+        if (mode == Mode.Place) _allCards = false; // 0.49: the compact row (BuildMenuCompact49.cs)
         foreach (var card in _cardList) card.SetActive(mode == Mode.Place && card.Def == _selected);
         BuildCard.SetToggleActive(_removeButton, mode == Mode.Remove);
         if (mode != Mode.Place || !RampRules.IsRamp(_selected)) ClearRamp(); // 0.14 (BuildMenuRamp.cs)
@@ -460,8 +461,7 @@ public partial class BuildMenu : Control
     public string PlaceAt(int x, int z)
     {
         if (_selected == null || _session?.Actions == null) return BuildRules.TextNoRoom;
-        string problem = CheckPlacement(_selected, x, z, _rotation);
-        if (problem == null && HeroStandsIn(_selected, x, z, _rotation, _level)) problem = BuildRules.TextNoRoom; // 0.40: a click lets him walk out first (PlaceClick)
+        string problem = SpotProblem(_selected, x, z, _rotation, false, null, out _);
         if (problem != null)
         {
             AudioManager.Play(Sfx.Denied);
@@ -484,15 +484,6 @@ public partial class BuildMenu : Control
             _series++;
             _seriesOpen = true;
         }
-        // 0.13: a free spot beyond the reach: the hero walks there and places it on arrival (Main, MainConstruction.cs).
-        if (_selected != null && _session?.Actions != null && PlacementDeferred != null && (FarSpotOk(x, z) || HeroSpotOk(x, z)))
-        {
-            PlacementDeferred.Invoke(new PendingPlacement(_selected.Id, x, z, _rotation, _level, _series));
-            DeferredCount++;
-            AudioManager.Play(Sfx.BuildPlace);
-            if (!repeat) SetMode(Mode.None);
-            return null;
-        }
         // Recorded before sending: in single player the authority answers within PlaceAt.
         var entry = (_selected?.Id, x, z, _level, _series, Time.GetTicksMsec());
         if (_selected != null) _clicked.Add(entry);
@@ -500,43 +491,6 @@ public partial class BuildMenu : Control
         if (problem != null) _clicked.Remove(entry);
         if (problem == null && !repeat) SetMode(Mode.None);
         return problem;
-    }
-
-    // ---------------------------------------------------------------- 0.13: placements beyond the reach
-
-    /// <summary>A click on a free spot beyond the reach (0.13): Main lets the hero walk there and place it (<see cref="PlaceDeferred"/>).</summary>
-    public event Action<PendingPlacement> PlacementDeferred;
-
-    /// <summary>Clicks that were deferred until the hero arrives (tests).</summary>
-    public int DeferredCount { get; private set; }
-
-    /// <summary>The chosen building may go there once the hero walks close: too far now, everything else fine.</summary>
-    bool FarSpotOk(int x, int z) =>
-        SpotProblem(_selected, x, z, _rotation) == BuildRules.TextTooFar && SpotProblem(_selected, x, z, _rotation, true, _level) == null;
-
-    /// <summary>0.40: everything is fine, only the hero stands there himself: he walks out first, then it is placed.</summary>
-    bool HeroSpotOk(int x, int z) => HeroStandsIn(_selected, x, z, _rotation, _level) && SpotProblem(_selected, x, z, _rotation) == null;
-
-    bool HeroStandsIn(BuildingDef def, int x, int z, int rotation, int level) =>
-        def != null && _world?.Player is { } p && IsInstanceValid(p) && p.StandsIn(def, Footprint.Of(def, x, z, rotation), level);
-
-    /// <summary>
-    /// The hero arrived at a deferred placement: checks the spot and the costs again and sends the placement
-    /// (it counts as placed by a click of its series, so the hero builds it). Returns null or the reason.
-    /// </summary>
-    public string PlaceDeferred(PendingPlacement pp)
-    {
-        var def = BuildingDatabase.Get(pp?.Def);
-        if (def == null || _session?.Actions == null) return BuildRules.TextNoRoom;
-        string problem = CheckPlacement(def, pp.X, pp.Z, pp.Rotation, false, pp.Level);
-        if (problem != null)
-        {
-            AudioManager.Play(Sfx.Denied);
-            return problem;
-        }
-        _clicked.Add((def.Id, pp.X, pp.Z, pp.Level, pp.Series, Time.GetTicksMsec()));
-        _session.Actions.Send(new PlaceBuildingCommand(def.Id, pp.X, pp.Z, pp.Rotation, pp.Level));
-        return null;
     }
 
     // ---------------------------------------------------------------- 0.13: sites placed by a click
@@ -561,67 +515,70 @@ public partial class BuildMenu : Control
         PlacedByClick?.Invoke(b, series);
     }
 
-    /// <summary>Sends the tear-down of a building in reach (a click beyond the reach: <see cref="RemoveClick"/>).</summary>
+    /// <summary>
+    /// A click with the demolish tool: tears the building down at once (0.49: near the hero or the village, he need not stand
+    /// there), a second click stops a running tear-down. False = too far away, nothing sent (the hover says so).
+    /// </summary>
     public bool RemoveBuilding(Building building)
     {
         if (building == null || _session?.Actions == null) return false;
-        var p = _world?.Player;
-        if (p != null && !Remote && !BuildRules.InReach(building.GetFootprint(), p.WorldX, p.WorldZ)) // 0.34: "Gedankenlenkung"
-        {
-            AudioManager.Play(Sfx.Denied); // 0.34: the orange "Zu weit weg" shows at the mouse (hover tooltip), not down here
-            return false;
-        }
         if (building.Demolish != null && building.Construction == null)
         {
             _session.Actions.Send(new RemoveBuildingCommand(building.Id, Cancel: true)); // 0.34: a second click stops the tear-down
             return true;
         }
+        if (!Reachable(building.GetFootprint()))
+        {
+            AudioManager.Play(Sfx.Denied);
+            return false;
+        }
         _session.Actions.Send(new RemoveBuildingCommand(building.Id));
-        if (building.Construction == null) DemolishRequested?.Invoke(building); // 0.34: the hero starts tearing it down (Main)
+        if (building.Construction != null) return true;
+        NoteDone(new List<long> { building.Id }, true); // 0.49: "Rückgängig" stops it (BuildMenuUndo49.cs)
+        DemolishRequested?.Invoke(building); // 0.34: the hero starts tearing it down (Main)
         return true;
     }
+
+    /// <summary>0.49: near the hero or the village; "Gedankenlenkung" (0.34) reaches everywhere, as in the authority.</summary>
+    bool Reachable(Footprint f) => Remote || _world?.Player is not { } p || !IsInstanceValid(p)
+        || SiteRules.InReach(f, p.WorldX, p.WorldZ, _session.Buildings, VillageRules.LocalTeam);
 
     /// <summary>0.34: a tear-down of a finished building was sent (Main lets the hero work on it once it runs).</summary>
     public event Action<Building> DemolishRequested;
 
     /// <summary>
-    /// The local pre-check of a spot (same rules as the authority with the mirrored state): reach of
-    /// the local player, ground, slope, buildings, resource nodes, the own figure, then the cost.
+    /// A free spot (tests, scripts looking for one): the local check of a click, and nothing to clear on the ground and the
+    /// hero himself not on it either. <paramref name="ignoreReach"/>: any distance; <paramref name="level"/> null = automatic.
     /// </summary>
-    public string CheckPlacement(BuildingDef def, int x, int z, int rotation) => CheckPlacement(def, x, z, rotation, false, null);
+    public string CheckPlacement(BuildingDef def, int x, int z, int rotation, bool ignoreReach = false, int? level = null)
+    {
+        if (SpotProblem(def, x, z, rotation, ignoreReach, level, out var info) is { } problem) return problem;
+        if (ClearsText(info) is { } clears) return string.Format(SiteRules.TextBlockedNode, clears);
+        return _world?.Player is { } p && IsInstanceValid(p) && p.StandsIn(def, Footprint.Of(def, x, z, rotation), level ?? _level) ? SiteRules.TextBlockedFigure : null;
+    }
 
-    /// <summary>
-    /// <see cref="CheckPlacement(BuildingDef, int, int, int)"/>; 0.13: <paramref name="ignoreReach"/> = a spot beyond the reach
-    /// counts (the hero walks there first), <paramref name="level"/> = the level of a deferred placement.
-    /// </summary>
-    public string CheckPlacement(BuildingDef def, int x, int z, int rotation, bool ignoreReach, int? level) =>
-        SpotProblem(def, x, z, rotation, ignoreReach, level, ownHero: true);
-
-    /// <summary>
-    /// 0.40: as <see cref="CheckPlacement(BuildingDef, int, int, int, bool, int?)"/>, but the own hero is not in the way: the
-    /// preview, the click and the wall line let him walk out of the footprint before it is placed.
-    /// </summary>
-    string SpotProblem(BuildingDef def, int x, int z, int rotation, bool ignoreReach = false, int? level = null, bool ownHero = false) =>
-        CheckSpot(def, x, z, rotation, ignoreReach, level, null, ownHero) is { } problem ? problem
+    /// <summary>The local check of a click (the authority's rules with the mirrored state), then the cost; null = it can be placed.</summary>
+    string SpotProblem(BuildingDef def, int x, int z, int rotation, bool ignoreReach, int? level, out SpotInfo info, PlacementCache cache = null) =>
+        CheckSpot(def, x, z, rotation, ignoreReach, level, cache, out info) is { } problem ? problem
         : !BuildRules.CanAfford(def, _session.Inventory, Stock) ? $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory, Stock)}"
         : null;
 
+    internal string CheckSpot(BuildingDef def, int x, int z, int rotation, bool ignoreReach, int? level, PlacementCache cache) =>
+        CheckSpot(def, x, z, rotation, ignoreReach, level, cache, out _);
+
     /// <summary>
-    /// <see cref="CheckPlacement(BuildingDef, int, int, int, bool, int?)"/> without the cost. 0.40: with <paramref name="cache"/>
-    /// the answers for ground, buildings and nodes come from memory while nothing there changed (the preview, BuildMenuPreview40.cs).
+    /// The check without the cost: age, reach (hero or village), ground, slope, buildings, other players' figures. 0.49: trees
+    /// and rocks do not block, <paramref name="info"/> lists them (they are cleared first), and names the obstacle of a refused
+    /// spot; the own hero walks out by himself. 0.40: with <paramref name="cache"/> the answers for ground, buildings and
+    /// nodes come from memory while nothing there changed (the preview, BuildMenuPreview40.cs).
     /// </summary>
-    internal string CheckSpot(BuildingDef def, int x, int z, int rotation, bool ignoreReach, int? level, PlacementCache cache, bool ownHero = false)
+    internal string CheckSpot(BuildingDef def, int x, int z, int rotation, bool ignoreReach, int? level, PlacementCache cache, out SpotInfo info)
     {
-        if (def == null || _session == null || _world == null) return BuildRules.TextNoRoom;
+        info = null;
+        if (def == null || _session == null || _world == null) return SiteRules.TextInvalid;
         if (LockOf?.Invoke(def) is { } locked) return locked; // 0.12: age or tech missing
-        var p = _world.Player;
         var f = Footprint.Of(def, x, z, rotation);
-        if (p != null)
-        {
-            bool remote = Remote; // 0.34: the authority skips both checks too (GameAuthority.ResearchPerks.cs)
-            if (p.Swimming && !remote) return BuildRules.TextWater;
-            if (!ignoreReach && !remote && !BuildRules.InReach(f, p.WorldX, p.WorldZ)) return BuildRules.TextTooFar;
-        }
+        if (!ignoreReach && !Reachable(f)) return BuildRules.TextTooFar;
         var gen = _world.Generator;
         if (_lookup == null || _lookupField != _world.Resources)
         {
@@ -636,13 +593,16 @@ public partial class BuildMenu : Control
         // preview showed such a spot as free and the placement was refused only by the server.
         int lvl = level ?? (def == _selected ? _level : LevelRules.DefaultLevel(def, PlayerLevel));
         if (lvl == 0 && gen?.Caves != null && gen.Caves.BlocksMouth(f.X0, f.Z0, f.X1, f.Z1)) return CaveRules.TextMouthBlocked;
-        // 0.37: the other heroes too (the server refuses a footprint on any player; with the bigger buildings that happens more often).
-        var players = p != null ? new List<(double, double)>() : null;
-        if (p != null && (ownHero || PlacementDeferred == null)) players.Add((p.WorldX, p.WorldZ));
-        if (players != null && _world.Remotes is { } remotes) players.AddRange(remotes.Positions);
-        string problem = cache != null ? cache.Problem(def, x, z, rotation, lvl) ?? GameAuthority.PlayerProblem(def, f, lvl, players) // 0.40
-            : GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup,
-            _session.Changes, _session.Buildings, players, lvl);
+        // 0.37: the other heroes too (the server refuses a footprint on any other player's figure).
+        var players = _world.Remotes is { } remotes ? new List<(double, double)>(remotes.Positions) : null;
+        string problem;
+        if (cache != null) problem = cache.Problem(def, x, z, rotation, lvl, out info) ?? GameAuthority.PlayerProblem(def, f, lvl, players); // 0.40
+        else
+        {
+            info = new SpotInfo(SiteRules.MayClear(def));
+            problem = GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup, _session.Changes, _session.Buildings, players, lvl, info);
+        }
+        if (problem == null && GameAuthority.ReplacesForeign(_session.Buildings, def, f, VillageRules.LocalTeam)) problem = DefenseRules.TextForeign; // 0.49
         problem ??= DrillProblem(def, x, z, rotation); // 0.46 (BuildMenuDrill46.cs)
         problem ??= ShoreProblemOf(def, f, rotation); // 0.40: the harbour faces deep water (BuildMenuWater.cs, remembers its answers)
         if (problem != null) return problem;
@@ -655,6 +615,7 @@ public partial class BuildMenu : Control
     public override void _Input(InputEvent e)
     {
         if (e is InputEventMouse m) _pointer = m.Position;
+        if (UndoKey(e)) return; // 0.49: Strg+Z (BuildMenuUndo49.cs)
         GroupPointerPress(e); // 0.44: a press elsewhere closes the group drop-down
     }
 
@@ -668,6 +629,7 @@ public partial class BuildMenu : Control
         {
             LayOut();
             UpdatePayLine();
+            TickUndo(delta); // 0.49
         }
         PlaceUnitPanels();
         TickGroupDrop(); // 0.44
@@ -703,6 +665,7 @@ public partial class BuildMenu : Control
         {
             view.HideGhost();
             UpdateRampPreview(screen);
+            view.ShowObstacle(_spot, _rampProblem != null); // 0.49
             UpdateStatus();
             return;
         }
@@ -710,6 +673,7 @@ public partial class BuildMenu : Control
         {
             view.HideGhost();
             UpdateLevelPreview(screen);
+            view.ShowObstacle(_spot, _levelProblem != null); // 0.49
             UpdateStatus();
             return;
         }
@@ -722,6 +686,7 @@ public partial class BuildMenu : Control
         if (IsPointerOver || !_world.PickGround(screen, out double wx, out double wz))
         {
             view.HideGhost();
+            view.HideObstacle();
             HideWayLabels(); // 0.37
             return;
         }
@@ -732,12 +697,10 @@ public partial class BuildMenu : Control
         _cellX = x;
         _cellZ = z;
         _hasCell = true;
-        _problem = CheckPreview(_selected, x, z, _rotation, false, _level); // 0.40: from memory (BuildMenuPreview40.cs)
-        _farOther = _problem == BuildRules.TextTooFar ? CheckPreview(_selected, x, z, _rotation, true, _level) : null; // 0.15: shown below "Zu weit weg"
-        _farSpot = _problem == BuildRules.TextTooFar && PlacementDeferred != null && _farOther == null; // 0.13
-        if (_farSpot) _problem = null;
+        _problem = SpotProblem(_selected, x, z, _rotation, false, _level, out _spot, Cache); // 0.40: from memory (BuildMenuPreview40.cs)
         view.WarmSite(_selected); // 0.40
-        view.ShowGhost(_selected, x, z, DoorSide(x, z), _problem == null, _level, _farSpot); // 0.15: orange while the hero must walk there
+        view.ShowGhost(_selected, x, z, DoorSide(x, z), _problem == null, _level, ClearsText(_spot) != null); // orange: trees or rocks are cleared first
+        view.ShowObstacle(_spot, _problem != null); // 0.49 (BuildingViewObstacle49.cs)
         if (LevelRules.IsConnector(_selected) || StairsPreview != null) UpdateStairsInfo(x, z); // 0.37: heights of stairs (BuildMenuWays.cs)
         if (_selected.Id == FoodRules.Fisher) _world.Fishers?.ShowPreview(_selected, x, z, _rotation, _problem == null); // 0.40: its jetty
         UpdateStatus();
@@ -758,6 +721,7 @@ public partial class BuildMenu : Control
         {
             if (RampSelected && CancelRampStart()) return true; // 0.14: first drop the ramp's start point
             if (LevelSelected && CancelLevelStart()) return true; // 0.37
+            if (CancelLine()) return true; // 0.49: first drop the line being drawn
             SetMode(Mode.None);
             return true;
         }
@@ -799,6 +763,7 @@ public partial class BuildMenu : Control
         _inventory = null;
         ResetPreview(); // 0.40
         Marks = null; // 0.39
+        _undo.Clear(); // 0.49
     }
 
     void OnGameEvent(GameEvent e)
@@ -810,6 +775,7 @@ public partial class BuildMenu : Control
                 if (_session?.Buildings.Get(u.Building?.Id ?? 0) != null && _placedSeen.Add(u.Building.Id))
                 {
                     PlacedCount++;
+                    if (_session.Buildings.Get(u.Building.Id).Construction != null) NoteDone(new List<long> { u.Building.Id }, false); // 0.49
                     MatchClicked(_session.Buildings.Get(u.Building.Id)); // 0.13
                     AudioManager.Play(Sfx.BuildPlace);
                     if (Current == Mode.Place && _selected != null && !BuildRules.CanAfford(_selected, _session.Inventory, Stock)) SetMode(Mode.None);
@@ -827,9 +793,9 @@ public partial class BuildMenu : Control
                     }
                 if (fresh == 0) break;
                 PlacedCount += fresh;
+                NoteDone(l.Buildings.Where(b => b?.Construction != null).Select(b => b.Id).ToList(), false); // 0.49: the whole line at once
                 LineSounds++;
-                AudioManager.Play(Sfx.BuildPlace);
-                if (Current == Mode.Place && _selected != null && !BuildRules.CanAfford(_selected, _session.Inventory, Stock)) SetMode(Mode.None);
+                AudioManager.Play(Sfx.BuildPlace); // 0.49: the tool stays chosen until a right click
                 break;
             }
             case TerrainEditEvent te: // 0.14: the hero builds the confirmed ramp site (BuildMenuRamp.cs)
@@ -838,7 +804,7 @@ public partial class BuildMenu : Control
                 break;
             case BuildingRemovedEvent r when r.ByNetId == _actions.LocalNetId && r.ByNetId != 0:
                 RemovedCount++;
-                AudioManager.Play(Sfx.BuildRemove);
+                RemoveSound(); // 0.49: one for many at once
                 break;
         }
     }
@@ -878,7 +844,11 @@ public partial class BuildMenu : Control
         {
             var tab = BuildCard.Tab(TabLabel(category)); // 0.34
             string c = category;
-            tab.Pressed += () => ShowCategory(c);
+            tab.Pressed += () =>
+            {
+                ShowCategory(c);
+                PickingCards = true; // 0.49: the digits choose its cards now
+            };
             _tabs.AddChild(tab);
             _tabList.Add((category, tab));
         }
@@ -904,6 +874,7 @@ public partial class BuildMenu : Control
             if (card.Visible) card.Update(_session?.Inventory, Stock, CardLockText(card.Def)); // 0.40: cards of hidden tabs wait until here; 0.44: "ab Dorf"
         }
         UpdateGroupArrows(); // 0.44
+        UpdateDigits(); // 0.49
         _ageHint.Visible = _cardList.Any(AgeHidden);
         // Lay the cards out right away (tests read card rectangles in the same frame).
         _cardScroll.ScrollVertical = 0;
@@ -963,17 +934,16 @@ public partial class BuildMenu : Control
             case Mode.Place:
                 if (_hasCell && _problem != null)
                 {
-                    text = $"{_selected?.Name}: {_problem}" + (_problem == BuildRules.TextTooFar && _farOther != null ? $" · {_farOther}" : ""); // 0.15
+                    text = $"{_selected?.Name}: {_problem}";
                     warn = true;
                 }
-                else if (_hasCell && _farSpot) text = $"{_selected?.Name} · weit weg: Held läuft hin · Umschalt: mehrere"; // 0.13; 0.42 shorter
                 else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")}{StairsStatus()} · Umschalt: mehrere · {KeyLabel("build_rotate")}: drehen{(BuildAngle.AllowsDiagonal(_selected) ? $" ({BuildAngle.Degrees(_rotation)}°)" : "")} · Rechtsklick: fertig"; // 0.42 shorter
                 if (DrillHere() is { } drill) text = $"{drill} · {text}"; // 0.46
                 if (FishHere(rate: true) is { } fish) text = $"{fish} · {text}"; // 0.40
                 if (_hasCell && VeinHere() is { } vein) text = $"{VeinRules.Text(vein.Kind, vein.Share)} · {text}"; // 0.34: the ore of a mine at this spot
                 break;
             case Mode.Remove:
-                text = DemolishKey is { Length: > 0 } dk ? $"Abreißen und Markieren · Rechtsklick oder {dk}: fertig" : "Abreißen und Markieren · Rechtsklick: fertig"; // 0.39
+                text = DemolishKey is { Length: > 0 } dk ? $"Rechtsklick oder {dk}: fertig" : "Rechtsklick: fertig"; // 0.39
                 break;
             default:
                 text = "Wähle ein Gebäude";

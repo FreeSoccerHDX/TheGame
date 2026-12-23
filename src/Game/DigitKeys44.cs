@@ -25,16 +25,16 @@ public static class DigitKeyRules
 
     /// <summary>
     /// The small line beside the hotbar: what the number keys do now. 0.49: <paramref name="taken"/> = digits a learned
-    /// ability uses; only the others are named ("" = none is left).
+    /// ability uses; only the others are named ("" = none is left); <paramref name="cards"/> = cards the digits pick in the build menu (0 = its tabs).
     /// </summary>
-    public static string Label(DigitKeyMode mode, int slots, Func<int, bool> taken = null)
+    public static string Label(DigitKeyMode mode, int slots, Func<int, bool> taken = null, int cards = 0)
     {
         string keys = Ranges(Enumerable.Range(1, Math.Clamp(slots, 1, MaxDigit)).Where(d => mode != DigitKeyMode.Weapons || taken?.Invoke(d) != true));
         if (keys.Length == 0) return "";
         return mode switch
         {
             DigitKeyMode.Weapons => $"{keys}: Waffe und Werkzeug",
-            DigitKeyMode.BuildCategories => $"{keys}: Baumenü-Reiter",
+            DigitKeyMode.BuildCategories => cards > 0 ? $"{Ranges(Enumerable.Range(1, Math.Clamp(cards, 1, MaxDigit)))}: Gebäude wählen · 0: anderer Reiter" : $"{keys}: Baumenü-Reiter",
             _ => $"{keys}: Truppengruppe wählen · Strg+Ziffer: Auswahl als Gruppe speichern",
         };
     }
@@ -58,6 +58,10 @@ public static class DigitKeyRules
 /// <summary>0.44: the build menu's tabs for the number keys (BuildMenuDigits44.cs; a rebuilt menu only has to keep these).</summary>
 public interface IDigitCategoryMenu
 {
+    /// <summary>0.49: a tab was chosen, the digits pick its cards now.</summary>
+    bool PickingCards { get; }
+    /// <summary>The cards the digits reach then.</summary>
+    IReadOnlyList<string> DigitCards { get; }
     /// <summary>The tabs shown right now, in screen order.</summary>
     IReadOnlyList<string> DigitCategories { get; }
     /// <summary>Shows the tab for key 1–9; false = no tab there.</summary>

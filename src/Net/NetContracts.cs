@@ -90,6 +90,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DrinkCommand), "drink")]
 [JsonDerivedType(typeof(PlaceBuildingCommand), "build")]
 [JsonDerivedType(typeof(RemoveBuildingCommand), "unbuild")]
+[JsonDerivedType(typeof(RemoveBuildingsCommand), "unbuildmany")] // 0.49
 [JsonDerivedType(typeof(RuinCommand), "ruin-do")]
 [JsonDerivedType(typeof(StorageTransferCommand), "store")]
 [JsonDerivedType(typeof(StorageBulkCommand), "store-bulk")]
@@ -227,6 +228,13 @@ public sealed record PlaceBuildingCommand(string Def, int X, int Z, int Rotation
 /// <summary>Rebuilds a ruin at half the price (Rebuild) or clears it away; Id 0 = every ruin of the own team (GameAuthority.Ruins.cs).</summary>
 public sealed record RuinCommand(long Id, bool Rebuild) : GameCommand;
 public sealed record RemoveBuildingCommand(long Id, bool Cancel = false, bool? Timed = null) : GameCommand;
+
+/// <summary>
+/// 0.49: tears many buildings down at once (a wall, a path; at most DemolishManyRules.Max), each by the rules of
+/// <see cref="RemoveBuildingCommand"/>. <paramref name="Undo"/>: only takes back sites nobody has worked on yet.
+/// <paramref name="Cancel"/>: stops their running tear-downs.
+/// </summary>
+public sealed record RemoveBuildingsCommand(List<long> Ids, bool Undo = false, bool? Timed = null, bool Cancel = false) : GameCommand;
 /// <summary>
 /// Move items between the own inventory and a storage building in reach (stage 22). IntoStorage:
 /// from inventory slot FromSlot to storage slot ToSlot (-1 = anywhere it fits); otherwise from storage

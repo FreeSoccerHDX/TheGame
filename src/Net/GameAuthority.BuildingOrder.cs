@@ -130,7 +130,7 @@ public sealed partial class GameAuthority
         Buildings.Near(x, z, UnitRules.NextSiteRadius, _sitesNear);
         foreach (var b in _sitesNear)
         {
-            if (VillageRules.TeamOf(b) != u.Team || (lineOnly && (b.Def != done.Def || b.Construction == null)) || !NextSite(b)) continue;
+            if (VillageRules.TeamOf(b) != u.Team || (lineOnly && (b.Def != done.Def || b.Construction == null)) || !(NextSite(b) || (!u.Auto && SiteRules.Waits(b)))) continue; // 0.49: an ordered builder clears a site's ground himself
             double d = b.GetFootprint().DistanceTo(x, z);
             if (d >= UnitRules.NextSiteRadius) continue;
             d += SiteClaims(b.Id, u) * ClaimPenalty(b);
@@ -179,7 +179,7 @@ public sealed partial class GameAuthority
                 var o = b.GetFootprint();
                 if (o.X0 > f.X1 + 0.6 || f.X0 > o.X1 + 0.6 || o.Z0 > f.Z1 + 0.6 || f.Z0 > o.Z1 + 0.6) continue;
                 seen.Add(b.Id);
-                if (SiteCheck(b)) line.Add(b);
+                if (SiteCheck(b) || SiteRules.Waits(b)) line.Add(b);
             }
         }
         return line;

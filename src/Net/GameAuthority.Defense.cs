@@ -125,7 +125,11 @@ public sealed partial class GameAuthority
     void PlaceLine(int netId, Player p, PlaceWallCommand c)
     {
         var def = BuildingDatabase.Resolve(c.Def); // 0.40: a retired type (building.wall_walk) gives its replacement
-        if (!WayRules.IsLine(def)) return; // 0.37: paths are drawn as lines too (src/Game/Ways.cs)
+        if (!WayRules.IsLine(def)) // 0.37: paths are drawn as lines too (src/Game/Ways.cs)
+        {
+            BuildRejected(netId, SiteRules.TextInvalid);
+            return;
+        }
         int team = TeamOf(netId);
         string locked = BuildingLocked(team, def);
         if (locked != null)
@@ -133,46 +137,47 @@ public sealed partial class GameAuthority
             BuildRejected(netId, locked);
             return;
         }
-        bool remote = NoReachLimit(team); // 0.34 "Gedankenlenkung" (GameAuthority.ResearchPerks.cs)
-        if (p.Swimming && !remote)
-        {
-            BuildRejected(netId, BuildRules.TextWater);
-            return;
-        }
-        var positions = new List<(double, double)>();
-        foreach (var other in _players.Values) positions.Add((other.X, other.Z));
+        var positions = FiguresFor(netId, def); // 0.49: the own hero steps aside
         var ground = GroundAt == null ? null : GridGround; // 0.40: heights on the half-metre grid from memory, the preview asked for them already
         int rotation = Math.Abs(c.X1 - c.X0) >= Math.Abs(c.Z1 - c.Z0) ? 0 : 1;
         int placed = 0, replaced = 0;
         var line = new List<Building>(); // 0.36: the whole line goes out in one event (BuildingsPlacedEvent)
-        bool shortOf = false, far = false;
+        bool clears = SiteFor(def);
+        string missing = null;
+        int cleared = 0, done = -1;
+        var blocked = new LineProblems(); // 0.49: why cells stay empty, told at the end
         var paid = new List<PayPart>(); // of the whole line
         // 0.38: a path line may be wider and fills its diagonal steps (PathLines.Cells); walls stay one cell.
         var cells = WayRules.IsStrip(def) ? PathLines.Cells(c.X0, c.Z0, c.X1, c.Z1, c.Width) : DefenseRules.LineCells(c.X0, c.Z0, c.X1, c.Z1);
         if (PierRules.IsPier(def)) // 0.40: connected to the shore, built outward (GameAuthority.Piers.cs)
         {
+            var drawn = cells;
             cells = PierLine(def, cells, rotation, positions);
-            if (cells.Count == 0)
-            {
-                BuildRejected(netId, PierRules.TextNoShore);
-                return;
-            }
+            foreach (var (cx, cz) in drawn) // 0.49: the pieces that do not join, with their reason
+                if (!cells.Contains((cx, cz)) && !LinePieceThere(Buildings, def, Footprint.Of(def, cx, cz, rotation), team))
+                    blocked.Add(PlacementProblem(def, cx, cz, rotation, ground, Nodes, Changes, Buildings, positions) ?? PierRules.TextNoShore);
         }
         foreach (var (cx, cz) in cells)
         {
+            done++;
             var f = Footprint.Of(def, cx, cz, rotation);
-            if (!remote && !BuildRules.InReach(f, p.X, p.Z, DefenseRules.WallReach - BuildRules.Reach + ReachSlack))
+            if (LinePieceThere(Buildings, def, f, team)) continue; // 0.49: a line drawn on from its end
+            var info = new SpotInfo(clears);
+            string problem = !SiteInReach(netId, p, f) ? BuildRules.TextTooFar
+                : PlacementProblem(def, cx, cz, rotation, ground, Nodes, Changes, Buildings, positions, 0, info)
+                    ?? (ReplacesForeign(def, f, team) ? DefenseRules.TextForeign : null) ?? ClearingProblem(team, info.Nodes);
+            if (problem != null)
             {
-                far = true;
+                blocked.Add(problem);
                 continue;
             }
-            if (PlacementProblem(def, cx, cz, rotation, ground, Nodes, Changes, Buildings, positions) != null || ReplacesForeign(def, f, team)) continue;
             if (!BuildRules.CanAfford(def, p.Inventory, Village?.Of(team)))
             {
-                shortOf = true;
+                missing = PayRules.ShortText(def.Cost, BuildRules.Purse(p.Inventory, Village?.Of(team)), cells.Count - done); // for the rest of the line
                 break;
             }
-            PayRules.Merge(paid, PayBuildCost(team, def, p.Inventory));
+            var part = PayBuildCost(team, def, p.Inventory);
+            PayRules.Merge(paid, part);
             replaced += ReplaceWalls(def, f, team); // 0.31: a stone wall line over a palisade replaces it in place
             var building = new Building
             {
@@ -181,6 +186,9 @@ public sealed partial class GameAuthority
                 Team = team,
                 Construction = SiteFor(def) ? 0f : null,
             };
+            NotePaid(building, part);
+            ClearForSite(building, info.Nodes); // 0.49 (GameAuthority.SiteClear49.cs)
+            cleared += info.Nodes.Count;
             Buildings.Add(building);
             line.Add(building);
             Events?.Publish(new BuildingPlaced(netId, building.Id, building.Def));
@@ -192,16 +200,19 @@ public sealed partial class GameAuthority
             // 0.36: one event for the whole line (one packet, one sound on the placing client), then the sites call workers.
             Sink?.Broadcast(new BuildingsPlacedEvent(line.Select(b => b.Clone()).ToList(), netId));
             foreach (var b in line) TurnTowersAt(b);
+            ClearingStarts(netId, team, cleared);
             OnSitesPlaced(line);
         }
         if (placed > 0) SyncInventory(netId, p);
         TellPaid(netId, paid);
-        if (placed == 0)
-            BuildRejected(netId, shortOf ? $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, p.Inventory, Village?.Of(team))}" : far ? BuildRules.TextTooFar : DefenseRules.TextNoWall);
-        else if (shortOf) BuildRejected(netId, string.Format(DefenseRules.TextWallShort, placed));
+        if (DefenseRules.LineNotice(def, placed, blocked, missing) is { } notice) BuildRejected(netId, notice); // 0.49: nothing stays empty without a word
         WallPlaced?.Invoke(netId, placed);
         if (replaced > 0) WallsReplaced?.Invoke(netId, replaced);
     }
+
+    /// <summary>0.49: the same line piece stands there already (own, finished or a site): nothing to do and no obstacle.</summary>
+    public static bool LinePieceThere(BuildingStore buildings, BuildingDef def, Footprint f, int team) =>
+        buildings.Near(f.CenterX, f.CenterZ, 1).Any(b => b.Def == def.Id && b.Level == 0 && VillageRules.TeamOf(b) == team && b.GetFootprint(def).Overlaps(f));
 
     /// <summary>0.31: lower walls replaced by a placed wall line (player, segments; tests, logs).</summary>
     public event Action<int, int> WallsReplaced;
@@ -210,8 +221,11 @@ public sealed partial class GameAuthority
     public event Action<int, int> WallPlaced;
 
     /// <summary>0.31: the spot holds a defence building of another team that this one would replace (not allowed).</summary>
-    bool ReplacesForeign(BuildingDef def, Footprint f, int team) =>
-        def?.Defense != null && Buildings.Near(f.CenterX, f.CenterZ, f.W + f.D).Any(b => b.Level == 0 && VillageRules.TeamOf(b) != team && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f));
+    bool ReplacesForeign(BuildingDef def, Footprint f, int team) => ReplacesForeign(Buildings, def, f, team);
+
+    /// <summary>The same for the build preview (its mirrored buildings).</summary>
+    public static bool ReplacesForeign(BuildingStore buildings, BuildingDef def, Footprint f, int team) =>
+        def?.Defense != null && buildings.Near(f.CenterX, f.CenterZ, f.W + f.D).Any(b => b.Level == 0 && VillageRules.TeamOf(b) != team && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f));
 
     /// <summary>
     /// A gate (0.31: or a tower, or a wall of a higher tier) goes over defence buildings it replaces

@@ -50,7 +50,7 @@ public sealed partial class GameAuthority
     /// room for its construction site), or null. Shared by the authority and the build preview (mirrored state).
     /// </summary>
     public static string RampProblem(TerrainEdit e, Func<double, double, float> groundAt, INodeLookup nodes, WorldChanges changes,
-        BuildingStore buildings, TerrainEditStore edits)
+        BuildingStore buildings, TerrainEditStore edits, SpotInfo info = null)
     {
         if (e == null || groundAt == null) return BuildRules.TextNoRoom;
         string shape = RampRules.ShapeProblem(e, groundAt, edits, WaterLevel);
@@ -65,11 +65,11 @@ public sealed partial class GameAuthority
             foreach (var b in buildings.All)
             {
                 var f = b.GetFootprint();
-                if (f.Overlaps(site)) return BuildRules.TextNoRoom;
+                if (f.Overlaps(site)) return Blocked(info, b, SiteRules.BlockedBy(BuildingDatabase.Get(b.Def), b));
                 double far = RampRules.DistanceToAxis(e, f.CenterX, f.CenterZ) - Math.Sqrt(f.W * f.W + f.D * f.D) * 0.5;
                 if (far > half + 1) continue;
                 for (double t = 0; t <= len; t += 0.5)
-                    if (f.DistanceTo(e.X0 + ux * t, e.Z0 + uz * t) < half + 0.3) return RampRules.TextBuildings;
+                    if (f.DistanceTo(e.X0 + ux * t, e.Z0 + uz * t) < half + 0.3) return Blocked(info, b, SiteRules.BlockedBy(BuildingDatabase.Get(b.Def), b));
             }
         }
         if (nodes != null)
@@ -80,13 +80,13 @@ public sealed partial class GameAuthority
                 foreach (var (id, facts) in nodes.Near(px, pz, half + 1.5))
                 {
                     if (facts.Def == null || (changes != null && changes.IsDepleted(id))) continue;
-                    if (RampRules.DistanceToAxis(e, facts.X, facts.Z) < half + facts.ReachRadius) return RampRules.TextNature;
+                    if (RampRules.DistanceToAxis(e, facts.X, facts.Z) < half + facts.ReachRadius && NodeInWay(info, id, facts) is { } node) return node;
                 }
             }
             foreach (var (id, facts) in nodes.Near(site.CenterX, site.CenterZ, 2.5))
             {
                 if (facts.Def == null || (changes != null && changes.IsDepleted(id))) continue;
-                if (site.DistanceTo(facts.X, facts.Z) < facts.ReachRadius + BuildRules.Clearance) return BuildRules.TextNoRoom;
+                if (site.DistanceTo(facts.X, facts.Z) < facts.ReachRadius + BuildRules.Clearance && NodeInWay(info, id, facts) is { } node) return node;
             }
         }
         foreach (var (cx, cz) in site.Cells())
@@ -97,9 +97,12 @@ public sealed partial class GameAuthority
     void PlaceRamp(int netId, Player p, PlaceRampCommand c)
     {
         var def = BuildingDatabase.Get(c.Def ?? RampRules.SiteDef); // 0.37: earth or stone ramp
-        if (!RampRules.IsRamp(def)) return;
-        if (Terrain == null || def == null || GroundAt == null) return;
-        if (!double.IsFinite(c.X0) || !double.IsFinite(c.Z0) || !double.IsFinite(c.X1) || !double.IsFinite(c.Z1)) return;
+        if (!RampRules.IsRamp(def) || Terrain == null || GroundAt == null
+            || !double.IsFinite(c.X0) || !double.IsFinite(c.Z0) || !double.IsFinite(c.X1) || !double.IsFinite(c.Z1))
+        {
+            BuildRejected(netId, SiteRules.TextInvalid); // 0.49
+            return;
+        }
         int team = TeamOf(netId);
         string locked = BuildingLocked(team, def);
         if (locked != null)
@@ -107,18 +110,15 @@ public sealed partial class GameAuthority
             BuildRejected(netId, locked);
             return;
         }
-        if (p.Swimming)
-        {
-            BuildRejected(netId, BuildRules.TextWater);
-            return;
-        }
         var edit = RampRules.Make(c.X0, c.Z0, c.X1, c.Z1, GroundAt, def);
-        if (RampRules.DistanceToAxis(edit, p.X, p.Z) > RampRules.Reach + ReachSlack)
+        var (sx, sz) = RampRules.SiteOrigin(edit, def);
+        if (!SiteInReach(netId, p, Footprint.Of(def, sx, sz, 0)))
         {
-            BuildRejected(netId, RampRules.TextTooFar);
+            BuildRejected(netId, BuildRules.TextTooFar);
             return;
         }
-        string problem = RampProblem(edit, GroundAt, Nodes, Changes, Buildings, Terrain);
+        var info = new SpotInfo(true); // 0.49: trees and rocks in the corridor are cleared first
+        string problem = RampProblem(edit, GroundAt, Nodes, Changes, Buildings, Terrain, info) ?? ClearingProblem(team, info.Nodes);
         if (problem != null)
         {
             BuildRejected(netId, problem);
@@ -130,8 +130,8 @@ public sealed partial class GameAuthority
             BuildRejected(netId, $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, p.Inventory, stock)}");
             return;
         }
-        TellPaid(netId, PayBuildCost(team, def, p.Inventory));
-        var (sx, sz) = RampRules.SiteOrigin(edit, def);
+        var paid = PayBuildCost(team, def, p.Inventory);
+        TellPaid(netId, paid);
         var site = new Building
         {
             Def = def.Id,
@@ -141,6 +141,8 @@ public sealed partial class GameAuthority
             Team = team,
             Construction = 0f, // always a site (also in the test modes that place other buildings finished)
         };
+        NotePaid(site, paid);
+        ClearForSite(site, info.Nodes);
         Buildings.Add(site);
         var (cut, fill, stone) = RampRules.Volume(edit, GroundAt);
         edit.Id = site.Id;
@@ -154,6 +156,7 @@ public sealed partial class GameAuthority
         Sink?.Broadcast(new TerrainEditEvent(edit.Clone(), false, netId));
         Events?.Publish(new BuildingPlaced(netId, site.Id, site.Def));
         SyncInventory(netId, p);
+        ClearingStarts(netId, team, info.Nodes.Count);
         OnSitePlaced(site); // nearby idle workers start at once (GameAuthority.BuildingOrder.cs)
     }
 
@@ -203,7 +206,7 @@ public sealed partial class GameAuthority
     /// its soft edge, trees and rocks in it), or null. Shared by the authority and the build preview.
     /// </summary>
     public static string LevelProblem(TerrainEdit e, Func<double, double, float> groundAt, INodeLookup nodes, WorldChanges changes,
-        BuildingStore buildings, TerrainEditStore edits)
+        BuildingStore buildings, TerrainEditStore edits, SpotInfo info = null)
     {
         if (e == null || groundAt == null) return BuildRules.TextNoRoom;
         string shape = LevelToolRules.ShapeProblem(e, groundAt, edits, WaterLevel);
@@ -214,7 +217,7 @@ public sealed partial class GameAuthority
             foreach (var b in buildings.Near((bx0 + bx1) * 0.5, (bz0 + bz1) * 0.5, Math.Max(bx1 - bx0, bz1 - bz0)))
             {
                 var f = b.GetFootprint();
-                if (f.X1 > bx0 && f.X0 < bx1 && f.Z1 > bz0 && f.Z0 < bz1) return LevelToolRules.TextBuildings;
+                if (f.X1 > bx0 && f.X0 < bx1 && f.Z1 > bz0 && f.Z0 < bz1) return Blocked(info, b, SiteRules.BlockedBy(BuildingDatabase.Get(b.Def), b));
             }
         }
         if (nodes != null)
@@ -223,7 +226,7 @@ public sealed partial class GameAuthority
             foreach (var (id, facts) in nodes.Near(cx, cz, r))
             {
                 if (facts.Def == null || (changes != null && changes.IsDepleted(id))) continue;
-                if (facts.X > e.X0 - 0.5 && facts.X < e.X1 + 0.5 && facts.Z > e.Z0 - 0.5 && facts.Z < e.Z1 + 0.5) return LevelToolRules.TextNature;
+                if (facts.X > e.X0 - 0.5 && facts.X < e.X1 + 0.5 && facts.Z > e.Z0 - 0.5 && facts.Z < e.Z1 + 0.5 && NodeInWay(info, id, facts) is { } node) return node;
             }
         }
         return null;
@@ -233,8 +236,12 @@ public sealed partial class GameAuthority
     void LevelGround(int netId, Player p, LevelGroundCommand c)
     {
         var def = BuildingDatabase.Get(WayRules.LevelSite);
-        if (Terrain == null || def == null || GroundAt == null) return;
-        if (!double.IsFinite(c.X0) || !double.IsFinite(c.Z0) || !double.IsFinite(c.X1) || !double.IsFinite(c.Z1) || c.Mode < 0 || c.Mode > 2) return;
+        if (Terrain == null || def == null || GroundAt == null
+            || !double.IsFinite(c.X0) || !double.IsFinite(c.Z0) || !double.IsFinite(c.X1) || !double.IsFinite(c.Z1) || c.Mode < 0 || c.Mode > 2)
+        {
+            BuildRejected(netId, SiteRules.TextInvalid); // 0.49
+            return;
+        }
         int team = TeamOf(netId);
         string locked = BuildingLocked(team, def);
         if (locked != null)
@@ -242,19 +249,15 @@ public sealed partial class GameAuthority
             BuildRejected(netId, locked);
             return;
         }
-        if (p.Swimming)
-        {
-            BuildRejected(netId, BuildRules.TextWater);
-            return;
-        }
         var edit = LevelToolRules.Make(c.X0, c.Z0, c.X1, c.Z1, (LevelToolRules.Mode)c.Mode, GroundAt);
-        double cx = (edit.X0 + edit.X1) * 0.5, cz = (edit.Z0 + edit.Z1) * 0.5;
-        if (Dist(cx, cz, p.X, p.Z) > RampRules.Reach + ReachSlack)
+        var (sx, sz) = LevelToolRules.SiteOrigin(edit, def);
+        if (!SiteInReach(netId, p, Footprint.Of(def, sx, sz, 0)))
         {
-            BuildRejected(netId, RampRules.TextTooFar);
+            BuildRejected(netId, BuildRules.TextTooFar);
             return;
         }
-        string problem = LevelProblem(edit, GroundAt, Nodes, Changes, Buildings, Terrain);
+        var info = new SpotInfo(true); // 0.49
+        string problem = LevelProblem(edit, GroundAt, Nodes, Changes, Buildings, Terrain, info) ?? ClearingProblem(team, info.Nodes);
         if (problem != null)
         {
             BuildRejected(netId, problem);
@@ -266,8 +269,8 @@ public sealed partial class GameAuthority
             BuildRejected(netId, $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, p.Inventory, stock)}");
             return;
         }
-        TellPaid(netId, PayBuildCost(team, def, p.Inventory));
-        var (sx, sz) = LevelToolRules.SiteOrigin(edit, def);
+        var paid = PayBuildCost(team, def, p.Inventory);
+        TellPaid(netId, paid);
         var site = new Building
         {
             Def = def.Id, X = sx, Z = sz,
@@ -275,6 +278,8 @@ public sealed partial class GameAuthority
             Team = team,
             Construction = 0f, // always a site
         };
+        NotePaid(site, paid);
+        ClearForSite(site, info.Nodes);
         Buildings.Add(site);
         var (cut, fill, stone) = RampRules.Volume(edit, GroundAt);
         edit.Id = site.Id;
@@ -289,6 +294,7 @@ public sealed partial class GameAuthority
         Sink?.Broadcast(new TerrainEditEvent(edit.Clone(), false, netId));
         Events?.Publish(new BuildingPlaced(netId, site.Id, site.Def));
         SyncInventory(netId, p);
+        ClearingStarts(netId, team, info.Nodes.Count);
         OnSitePlaced(site);
     }
 

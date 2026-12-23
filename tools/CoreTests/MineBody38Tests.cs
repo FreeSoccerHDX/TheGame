@@ -137,15 +137,15 @@ public static class MineBody38Tests
         var box = MineBodyRules.BoxesOf(mine, def, ground)[0];
         var hut = BuildingDatabase.Get("building.furnace"); // 2×2
         Assert.Equal(null, GameAuthority.PlacementProblem(hut, 20, -20, 0, ground, null, null, new BuildingStore()), "the furnace fits on open flat ground");
-        Assert.Equal(BuildRules.TextNoRoom, GameAuthority.PlacementProblem(hut, box.X0 + 1, box.Z0, 0, ground, null, null, store), $"{hut.Id} on the rock fill");
-        Assert.Equal(BuildRules.TextNoRoom, GameAuthority.PlacementProblem(hut, box.X0 - 1, box.Z0, 0, ground, null, null, store), $"{hut.Id} half on the shoulder fill");
+        Assert.True(SiteRules.IsObstacle(GameAuthority.PlacementProblem(hut, box.X0 + 1, box.Z0, 0, ground, null, null, store)), $"{hut.Id} on the rock fill");
+        Assert.True(SiteRules.IsObstacle(GameAuthority.PlacementProblem(hut, box.X0 - 1, box.Z0, 0, ground, null, null, store)), $"{hut.Id} half on the shoulder fill");
         Assert.Equal(null, GameAuthority.PlacementProblem(hut, box.X0 + 1, f.Z0 - 5, 0, ground, null, null, store), $"{hut.Id} in front of the mine is fine");
         // A new mine whose fill would cover an existing building at the wall foot.
         var store2 = new BuildingStore();
         var g2 = Wall(f, 0, 3);
         var other = store2.Add(new Building { Def = hut.Id, X = f.X0 + 1, Z = f.Z1, Rotation = 0, Team = 1 });
         Assert.True(MineBodyRules.BlocksPlacement(other, hut, def, f, 0, g2), "the new mine's fill covers the building");
-        Assert.Equal(BuildRules.TextNoRoom, GameAuthority.PlacementProblem(def, 0, 0, 0, g2, null, null, store2), "mine refused");
+        Assert.True(SiteRules.IsObstacle(GameAuthority.PlacementProblem(def, 0, 0, 0, g2, null, null, store2)), "mine refused");
     }
 
     static void CacheFollowsEdits()

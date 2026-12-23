@@ -171,7 +171,7 @@ public static class DefenseTests
         Assert.Equal(6, walls.Count, "six segments");
         Assert.True(walls.All(b => b.Z == 20 && b.Rotation == 0 && b.Construction == null), "along x");
         Assert.Equal(1, w.Inv.Count("item.wood"), "wood paid");
-        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text == string.Format(DefenseRules.TextWallShort, 6)), "notice: material for 6");
+        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text.Contains("reicht nur für 6 Felder") && n.Text.Contains("15 ")), "notice: material for 6, 15 wood missing for the other 4");
         // 0.36: the whole line in ONE event (one packet, one sound), no upsert per segment.
         Assert.Equal(0, w.Sink.Events.OfType<BuildingUpsertEvent>().Count(), "no upsert per segment");
         var lineEv = w.Sink.Events.OfType<BuildingsPlacedEvent>().ToList();

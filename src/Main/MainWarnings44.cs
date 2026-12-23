@@ -45,7 +45,7 @@ public partial class Main
         var digits = DigitKeyHint.Ensure(_hud);
         DigitKeyHint.Probe = () => DigitKeyRules.Decide(HeroUnderground, _caveFirstPerson != null && IsInstanceValid(_caveFirstPerson) && _caveFirstPerson.Active,
             _hud?.Build.IsOpen == true);
-        digits.Shown = () => _state == State.Playing && _session != null && !_overlay.IsOpen && _world?.Player != null;
+        digits.Shown = () => _state == State.Playing && _session != null && !_overlay.IsOpen && _world?.Player != null && !(_hud.Build.IsOpen && _hud.Build.Current == BuildMenu.Mode.Remove); // 0.49: no digits in the demolish tool
         digits.Menu = () => _hud.Build;
         digits.Hotbar = () => _hud.GetNodeOrNull<GearHotbar>("GearHotbar");
         digits.Groups = () => _world?.Units?.Groups;

@@ -260,7 +260,7 @@ public static class BuildingTests
         var w = Setup();
         int planks = w.Inv.Count(Planks);
 
-        Place(w, Chest, 30, 10);
+        Place(w, Chest, 130, 10);
         Assert.Equal(BuildRules.TextTooFar, LastNotice(w), "too far");
 
         w.Authority.UpdatePosition(Me, 97, 10, false);
@@ -295,9 +295,9 @@ public static class BuildingTests
         Place(w, Bench, 12, 10, 0); // cells (12,10), (13,10)
         Assert.Equal(1, w.Authority.Buildings.All.Count, "bench placed");
         Place(w, Chest, 13, 10);
-        Assert.Equal(BuildRules.TextNoRoom, LastNotice(w), "overlap with a building");
+        Assert.Equal(SiteRules.BlockedBy(BuildingDatabase.Get(Bench), null), LastNotice(w), "overlap names the building");
         Place(w, Bench, 13, 9, 1); // cells (13,9), (13,10)
-        Assert.Equal(BuildRules.TextNoRoom, LastNotice(w), "rotated overlap");
+        Assert.Equal(SiteRules.BlockedBy(BuildingDatabase.Get(Bench), null), LastNotice(w), "rotated overlap");
         Place(w, Chest, 14, 10);
         Assert.Equal(2, w.Authority.Buildings.All.Count, "touching is fine");
 
@@ -306,7 +306,7 @@ public static class BuildingTests
         w.Nodes.Map[Rock] = new NodeFacts(rock, 8.5, 13.5, 2f, 3, 0f, 1f);
         w.Sink.Clear();
         Place(w, Chest, 8, 13);
-        Assert.Equal(BuildRules.TextNoRoom, LastNotice(w), "present node blocks");
+        Assert.True(SiteRules.IsObstacle(LastNotice(w)), "present node blocks what is finished at once: " + LastNotice(w));
         Place(w, Chest, 8, 15); // 1.5 m from the rock centre, rock radius 1 + clearance: free
         Assert.Equal(3, w.Authority.Buildings.All.Count, "spot beside the rock is free: " + LastNotice(w));
         for (int i = 0; i < 3; i++)
@@ -322,9 +322,9 @@ public static class BuildingTests
         w.Authority.AddPlayer(Other, new Inventory(24), 6.5, 10.5);
         w.Sink.Clear();
         Place(w, Chest, 6, 10);
-        Assert.Equal(BuildRules.TextNoRoom, LastNotice(w), "player on the spot");
+        Assert.Equal(SiteRules.TextBlockedFigure, LastNotice(w), "player on the spot");
         Place(w, Chest, 10, 10); // the placing player itself stands at (10, 10): on the corner
-        Assert.Equal(BuildRules.TextNoRoom, LastNotice(w), "own figure on the spot");
+        Assert.Equal(SiteRules.TextBlockedFigure, LastNotice(w), "own figure on the spot of something finished at once");
     }
 
     static void RemoveRefunds()
@@ -338,12 +338,6 @@ public static class BuildingTests
         w.Authority.AddPlayer(Other, new Inventory(24), 30, 30);
         w.Sink.Clear();
 
-        w.Authority.UpdatePosition(Me, 40, 10, false);
-        w.Authority.Handle(Me, new RemoveBuildingCommand(chest.Id));
-        Assert.Equal(BuildRules.TextTooFar, LastNotice(w), "remove too far");
-        Assert.Equal(1, w.Authority.Buildings.All.Count, "still standing");
-
-        w.Authority.UpdatePosition(Me, 10, 10, false);
         w.Authority.Handle(Me, new RemoveBuildingCommand(chest.Id));
         Assert.Equal(0, w.Authority.Buildings.All.Count, "removed");
         Assert.Equal(planks + 6, w.Inv.Count(Planks), "full refund");

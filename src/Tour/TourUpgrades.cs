@@ -145,6 +145,9 @@ public partial class Main
             bool spinning = SawmillModels.BladeSpinning(node);
             await Shot(dir, "upgrades_sawmill");
             await WaitUntil(() => sawn >= 2 * SawmillRules.PlanksPerUnit && _authority.VillageCount(team, "item.planks") > planks0, 60);
+            if (_authority.VillageCount(team, "item.planks") <= planks0) // why nobody brought them
+                foreach (var u in _authority.Units.All.Where(u => fresh.Contains(u.Id) || (u.Team == team && u.CarryCount > 0)).Take(12))
+                    GD.Print(Inv($"[auto] upgrades: worker #{u.Id} {u.Order} {u.Activity} auto {u.Auto} at {u.X - sf.CenterX:0.0}, {u.Z - sf.CenterZ:0.0} of the sawmill, carries {u.CarryCount} {u.Carry}, delivering {u.Delivering} '{u.WaitReason}'"));
             GD.Print($"[auto] upgrades: sawmill #{saw.Id}: sawyers {_authority.WorkersAt(saw.Id)}, blade turns {spinning}, sawn {sawn} planks, wood in its store {GameAuthority.StoredCount(saw, "item.wood")}, stockpile planks {planks0} -> {_authority.VillageCount(team, "item.planks")} ({SawmillRules.StatusText(saw)}) ok={spinning && sawn >= 2 * SawmillRules.PlanksPerUnit && _authority.VillageCount(team, "item.planks") > planks0}");
 
             // 4) "Ausbau" in the building window: the workers build it to level 2.

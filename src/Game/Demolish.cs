@@ -20,6 +20,10 @@ public static class DemolishRules
     /// <summary>Seconds of work the tear-down needs: half the build time (at least 1 s).</summary>
     public static float Seconds(BuildingDef def) => Math.Max(1f, VillageRules.BuildSeconds(def) / 2f);
 
+    /// <summary>0.49: "6 Bretter, 4 Steine" that come back for this building ("" = nothing).</summary>
+    public static string RefundText(Building b, BuildingDef def) =>
+        def == null ? "" : string.Join(", ", System.Linq.Enumerable.Select(BuildPriceRules.Refund(b, def), c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}"));
+
     /// <summary>True while the building is being torn down.</summary>
     public static bool Running(Building b) => b != null && b.Construction == null && b.Demolish != null;
 

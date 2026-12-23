@@ -13,11 +13,11 @@ public enum RightClickRoute
     Hero,
 }
 
-/// <summary>How a build preview looks (0.15): green = fine, orange = fine but the hero walks there first, red = blocked.</summary>
+/// <summary>How a build preview looks (0.15): green = fine, orange = fine once trees and rocks there are cleared (0.49), red = blocked.</summary>
 public enum PlacementLook
 {
     Ok,
-    Far,
+    Clear,
     Blocked,
 }
 
@@ -30,7 +30,7 @@ public sealed record PlacementFeedback(PlacementLook Look, IReadOnlyList<string>
 
 /// <summary>
 /// Pure rules of the 0.15 controls: who gets a right click (selected units or the hero), the compass's
-/// rotation steps, the look of a placement preview (too far = orange, real blockers = red) and the time
+/// rotation steps, the look of a placement preview (trees and rocks to clear = orange, real blockers = red) and the time
 /// display of a running age advance.
 /// </summary>
 public static class ControlRules
@@ -79,27 +79,14 @@ public static class ControlRules
 
     // ---------------------------------------------------------------- placement feedback
 
-    /// <summary>Hint for a spot that is fine but beyond the reach: the hero walks there and places it.</summary>
-    public const string TextFarWalk = "Zu weit weg – der Held läuft hin";
-
     /// <summary>
-    /// Look of a previewed spot. <paramref name="tooFar"/>: beyond the hero's reach; <paramref name="problem"/>: what
-    /// else is wrong with the spot (null = nothing, reach ignored); <paramref name="canWalk"/>: a far spot can be
-    /// placed after the hero walked there. Too far alone (and walkable) is orange with "Zu weit weg – der Held läuft hin";
-    /// too far and blocked is red with "Zu weit weg" and the blocker below; red only for real blockers.
+    /// Look of a previewed spot: red with <paramref name="problem"/> (what is wrong with it, null = nothing), orange with
+    /// "Wird vorher geräumt: 2 Bäume" when <paramref name="clears"/> names trees or rocks that go first, else green.
     /// </summary>
-    public static PlacementFeedback Placement(bool tooFar, string problem, bool canWalk = true, string farText = BuildRules.TextTooFar)
-    {
-        if (!tooFar)
-            return problem == null
-                ? new PlacementFeedback(PlacementLook.Ok, Array.Empty<string>())
-                : new PlacementFeedback(PlacementLook.Blocked, new[] { problem });
-        if (problem == null)
-            return canWalk
-                ? new PlacementFeedback(PlacementLook.Far, new[] { TextFarWalk })
-                : new PlacementFeedback(PlacementLook.Blocked, new[] { farText });
-        return new PlacementFeedback(PlacementLook.Blocked, problem == farText ? new[] { farText } : new[] { farText, problem });
-    }
+    public static PlacementFeedback Placement(string problem, string clears = null) =>
+        problem != null ? new PlacementFeedback(PlacementLook.Blocked, new[] { problem })
+        : !string.IsNullOrEmpty(clears) ? new PlacementFeedback(PlacementLook.Clear, new[] { string.Format(SiteRules.TextClearsFirst, clears) })
+        : new PlacementFeedback(PlacementLook.Ok, Array.Empty<string>());
 
     // ---------------------------------------------------------------- age advance display
 

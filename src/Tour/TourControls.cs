@@ -170,7 +170,7 @@ public partial class Main
             bool northOk = north < 1f || north > 359f;
             GD.Print(Inv($"[auto] controls: compass click {a90:0.0}° (smooth {smooth}, {mid:0.0}° after 2 frames), Shift {a135:0.0}°, right click north {north:0.0}°, tooltip set {compass?.TooltipText == Compass.Tooltip} ok={compass != null && Math.Abs(a90 - 90) < 1 && Math.Abs(a135 - 135) < 1 && northOk && smooth}"));
 
-            // 3) Placement beyond the reach.
+            // 3) 0.49: a spot far from the hero is as good as one beside him; a blocked one names what is wrong.
             rig.ZoomTo(30f, 58f);
             await Wait(0.6);
             store.Add(team, "item.wood", 200);
@@ -185,24 +185,22 @@ public partial class Main
             foreach (var (dx, dz) in new[] { (-14, 0), (14, 0), (0, -14), (0, 12), (-12, -10), (12, -10) })
             {
                 far = FarFreeCell(lagerDef, px + dx, pz + dz);
-                if (far != null && menu.CheckPlacement(lagerDef, far.Value.X, far.Value.Z, 0) == BuildRules.TextTooFar) break;
-                far = null;
+                if (far != null) break;
             }
-            string farText = "", farHint = "";
-            bool orange = false;
+            string farHint = "?";
+            bool green = false;
             if (far is { } fw)
             {
                 menu.PointerOverride = CellScreen(lagerDef, fw.X, fw.Z, 0);
                 await Wait(0.2);
                 await Frames(2);
                 farHint = menu.CursorHintText;
-                orange = menu.PreviewLook == PlacementLook.Far && _world.Buildings.GhostFarShown && _world.Buildings.GhostOkShown && menu.CursorHintFar && !menu.CursorHintBlocked;
-                farText = farHint;
-                await Shot(dir, "controls_far_orange");
+                green = menu.PreviewLook == PlacementLook.Ok && !_world.Buildings.GhostClearsShown && _world.Buildings.GhostOkShown && !menu.CursorHintBlocked;
+                await Shot(dir, "controls_far_free");
             }
-            GD.Print($"[auto] controls: far free spot {far} orange {orange}, hint '{farHint.Replace("\n", " / ")}' ok={orange && farText == ControlRules.TextFarWalk}");
+            GD.Print($"[auto] controls: far free spot {far} green {green}, hint '{farHint.Replace("\n", " / ")}' ok={green && farHint == ""}");
 
-            // Far and blocked (steep or occupied): red with "Zu weit weg" and the blocker below.
+            // Far and blocked (steep or occupied): red with the reason.
             (int X, int Z)? bad = null;
             string other = null;
             var badCandidates = new List<((int X, int Z) Cell, string Why)>();
@@ -212,9 +210,7 @@ public partial class Main
                 double a = k * Math.PI / 12;
                 int cx = px + (int)Math.Round(Math.Cos(a) * r), cz = pz + (int)Math.Round(Math.Sin(a) * r);
                 if (badCandidates.Any(c => c.Cell == (cx, cz))) continue;
-                if (menu.CheckPlacement(lagerDef, cx, cz, 0) != BuildRules.TextTooFar) continue;
-                var o = menu.CheckPlacement(lagerDef, cx, cz, 0, true, 0);
-                if (o == null || o == BuildRules.TextTooFar) continue;
+                if (menu.CheckPreview(lagerDef, cx, cz, 0, false, 0) is not { } o) continue;
                 var sp = CellScreen(lagerDef, cx, cz, 0);
                 var vr = GetViewport().GetVisibleRect();
                 if (sp.X < 80 || sp.Y < 120 || sp.X > vr.Size.X - 300 || sp.Y > vr.Size.Y - 120) continue;
@@ -240,11 +236,8 @@ public partial class Main
                 blocker = _session.Buildings.All.FirstOrDefault(x => x.Def == lagerDef.Id && x.X == bc.X && x.Z == bc.Z)?.Id ?? 0;
                 _world.TeleportPlayer(p.WorldX + 10, p.WorldZ);
                 await Wait(0.5);
-                if (menu.CheckPlacement(lagerDef, bc.X, bc.Z, 0) == BuildRules.TextTooFar)
-                {
-                    bad = bc;
-                    other = menu.CheckPlacement(lagerDef, bc.X, bc.Z, 0, true, 0);
-                }
+                bad = bc;
+                other = menu.CheckPreview(lagerDef, bc.X, bc.Z, 0, false, 0);
             }
             string badHint = "";
             bool red = false;
@@ -254,11 +247,11 @@ public partial class Main
                 await Wait(0.2);
                 await Frames(2);
                 badHint = menu.CursorHintText;
-                red = menu.PreviewLook == PlacementLook.Blocked && !_world.Buildings.GhostOkShown && !_world.Buildings.GhostFarShown && menu.CursorHintBlocked;
+                red = menu.PreviewLook == PlacementLook.Blocked && !_world.Buildings.GhostOkShown && !_world.Buildings.GhostClearsShown && menu.CursorHintBlocked;
                 await Shot(dir, "controls_far_blocked");
             }
             if (blocker != 0) _authority.AddBuildWork(blocker, 10000); // finish it (a plain storehouse stays in the village)
-            GD.Print($"[auto] controls: far blocked spot {bad} ('{other}'{(blocker != 0 ? ", own site" : "")}) red {red}, hint '{badHint.Replace("\n", " / ")}' ok={red && badHint == $"{BuildRules.TextTooFar}\n{other}"}");
+            GD.Print($"[auto] controls: far blocked spot {bad} ('{other}'{(blocker != 0 ? ", own site" : "")}) red {red}, hint '{badHint.Replace("\n", " / ")}' ok={red && badHint == other}");
             menu.PointerOverride = null;
             menu.Close();
             await Frames(2);

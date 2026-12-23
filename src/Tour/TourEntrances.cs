@@ -106,13 +106,13 @@ public partial class Main
         await WaitFor(() => !InGame || _session.Buildings.All.Any(b => b.Def == VillageRules.House && b.X == s.X && b.Z == s.Z), 10);
         await Wait(1);
         if (!InGame) return;
-        // In a crowded shard world the free house spot may lie beyond the build reach (8 m): walk to the tower's far side first.
+        // To the tower's far side first, so the hero stands beside it.
         var tf = Footprint.Of(BuildingDatabase.Get(DefenseRules.Watchtower), x, z, 0);
-        if (!BuildRules.InReach(tf, p.WorldX, p.WorldZ, -1.5))
+        if (tf.DistanceTo(p.WorldX, p.WorldZ) > 6.5)
         {
             double wx = x + tf.W / 2.0, wz = z + tf.D + 2.5;
             p.WalkTo(wx, wz);
-            await WaitFor(() => !InGame || BuildRules.InReach(tf, p.WorldX, p.WorldZ, -1.5) && Math.Abs(p.WorldX - wx) + Math.Abs(p.WorldZ - wz) < 2, 60);
+            await WaitFor(() => !InGame || tf.DistanceTo(p.WorldX, p.WorldZ) <= 6.5 && Math.Abs(p.WorldX - wx) + Math.Abs(p.WorldZ - wz) < 2, 60);
             if (!InGame) return;
         }
         _session.Actions.Send(new Net.PlaceBuildingCommand(DefenseRules.Watchtower, x, z, 0)); // its door would open into the house

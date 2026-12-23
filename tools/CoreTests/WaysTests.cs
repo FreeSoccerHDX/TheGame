@@ -244,7 +244,7 @@ public static class WaysTests
         // Not next to a building.
         a.Buildings.Add(new Building { Def = WayRules.Path, X = 20, Z = 1, Team = Team });
         a.Handle(Me, new LevelGroundCommand(14, 0, 18, 3, 0));
-        Assert.True(sink.Events.OfType<NoticeEvent>().Any(n => n.Text == LevelToolRules.TextBuildings), "a building at the soft edge refuses");
+        Assert.True(sink.Events.OfType<NoticeEvent>().Any(n => n.Text == SiteRules.BlockedBy(BuildingDatabase.Get(WayRules.Path), null)), "a building at the soft edge refuses");
     }
 
     static void Authority()

@@ -14,10 +14,12 @@ namespace Gnomeworks.World;
 /// </summary>
 public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
 {
-    static readonly Color GhostOk = new(0.35f, 0.95f, 0.45f, 0.42f);
-    static readonly Color GhostBlocked = new(1f, 0.3f, 0.25f, 0.42f);
-    /// <summary>0.15: a fine spot beyond the reach (the hero walks there first).</summary>
-    static readonly Color GhostFar = new(1f, 0.62f, 0.15f, 0.45f);
+    static readonly Color GhostOk = new(0.3f, 0.92f, 0.42f);
+    static readonly Color GhostBlocked = new(1f, 0.24f, 0.18f);
+    /// <summary>Trees and rocks there are cleared first (0.49).</summary>
+    static readonly Color GhostClears = new(1f, 0.62f, 0.15f);
+    /// <summary>0.49: the ghost is the real model in its own colours: how much shows through it, how strong the tint and the ground plate are.</summary>
+    const float GhostThrough = 0.3f, GhostTint = 0.2f, GhostPlate = 0.62f;
     static readonly Color HighlightUse = new(1f, 0.95f, 0.75f, 0.16f);
     static readonly Color HighlightRemove = new(1f, 0.25f, 0.2f, 0.38f);
 
@@ -30,7 +32,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     Node3D _ghost;
     string _ghostDef;
     (BuildingDef, int, int, int, int, bool, bool, long, long, int, long) _ghostState; // 0.40
-    StandardMaterial3D _ghostMaterial;
+    StandardMaterial3D _ghostMaterial, _ghostTint, _ghostEdge;
     MeshInstance3D _highlight;
     StandardMaterial3D _highlightMaterial;
     Building _highlighted;
@@ -42,8 +44,8 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     public bool GhostVisible => _ghost != null && _ghost.Visible;
     /// <summary>Colour state of the preview: true = green (allowed).</summary>
     public bool GhostOkShown { get; private set; }
-    /// <summary>0.15: the preview is orange (allowed, but the hero walks there first).</summary>
-    public bool GhostFarShown { get; private set; }
+    /// <summary>The preview is orange (allowed, trees or rocks are cleared first).</summary>
+    public bool GhostClearsShown { get; private set; }
     /// <summary>0.15: the preview shows an entrance marker (tests).</summary>
     public bool GhostEntranceShown => GhostVisible && _ghost.GetNodeOrNull<Node3D>("Entrance") != null;
     /// <summary>0.15: the node of a placed building (tests), or null.</summary>
@@ -229,8 +231,8 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     /// <summary>Shows the build preview of <paramref name="def"/> at origin cell (x, z) with the rotation; green when <paramref name="ok"/>.</summary>
     public void ShowGhost(BuildingDef def, int x, int z, int rotation, bool ok, int level = 0) => ShowGhost(def, x, z, rotation, ok, level, false);
 
-    /// <summary>0.15: <paramref name="far"/> (with <paramref name="ok"/>) = orange: allowed once the hero walked there.</summary>
-    public void ShowGhost(BuildingDef def, int x, int z, int rotation, bool ok, int level, bool far)
+    /// <summary><paramref name="clears"/> (with <paramref name="ok"/>) = orange: trees or rocks there are cleared first.</summary>
+    public void ShowGhost(BuildingDef def, int x, int z, int rotation, bool ok, int level, bool clears)
     {
         if (def == null)
         {
@@ -243,6 +245,8 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             CullMode = BaseMaterial3D.CullModeEnum.Back,
         };
+        _ghostTint ??= (StandardMaterial3D)_ghostMaterial.Duplicate();
+        _ghostEdge ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         bool diagonal = BuildAngle.Diagonal(rotation) && BuildAngle.AllowsDiagonal(def); // 0.36: a gate at 45°
         string ghostKey = diagonal ? def.Id + "@45" : def.Id;
         bool fresh = _ghost == null || _ghostDef != ghostKey;
@@ -259,6 +263,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             var model = CreateModel(def);
             ApplyGhostMaterial(model);
             _ghost.AddChild(model);
+            if (!diagonal) GhostEdge(def); // 0.49
             // Footprint plate: one flat tile per cell, so the grid snapping is visible (0.36: a 45° gate: the cells
             // along its diagonal, √2 apart in the turned node and turned back onto the grid).
             float step = diagonal ? Mathf.Sqrt2 : 1f;
@@ -279,29 +284,52 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             _ghostDef = ghostKey;
         }
         // 0.40: the same preview as in the last frame: nothing to move or recolour (heights, foundation and wires cost about 1 ms).
-        var state = (def, x, z, rotation, level, ok, far, _view.OriginX, _view.OriginZ, TerrainEditStore.AnyRevision, _store?.LayoutVersion ?? 0);
+        var state = (def, x, z, rotation, level, ok, clears, _view.OriginX, _view.OriginZ, TerrainEditStore.AnyRevision, _store?.LayoutVersion ?? 0);
         if (!fresh && _ghost.Visible && state == _ghostState && PowerView.Ghost != null) return;
         _ghostState = state;
-        _ghostMaterial.AlbedoColor = ok ? (far ? GhostFar : GhostOk) : GhostBlocked;
+        var tint = ok ? (clears ? GhostClears : GhostOk) : GhostBlocked;
+        _ghostMaterial.AlbedoColor = new Color(tint, GhostPlate);
+        _ghostTint.AlbedoColor = new Color(tint, ok && !clears ? GhostTint : GhostTint * 1.8f);
+        _ghostEdge.AlbedoColor = tint;
         GhostOkShown = ok;
-        GhostFarShown = ok && far;
+        GhostClearsShown = ok && clears;
         PlaceBuilding(_ghost, new Building { Def = def.Id, X = x, Z = z, Rotation = rotation, Level = level });
         _ghost.Visible = true;
+        CanopyFade.Ghost = new Vector4(_ghost.Position.X, _ghost.Position.Y + def.Height * 0.4f, _ghost.Position.Z, 0.5f * Mathf.Sqrt(def.SizeX * def.SizeX + def.SizeZ * def.SizeZ) + 0.6f); // 0.49: no crown hides it
         PowerView.Ghost = new Building { Def = def.Id, X = x, Z = z, Rotation = rotation, Level = level }; // stage 24: wire preview
     }
 
     public void HideGhost()
     {
         if (_ghost != null) _ghost.Visible = false;
+        CanopyFade.Ghost = Vector4.Zero;
         PowerView.Ghost = null;
+    }
+
+    /// <summary>0.49: a solid frame around the footprint in the colour of the answer.</summary>
+    void GhostEdge(BuildingDef def)
+    {
+        float w = def.SizeX, d = def.SizeZ;
+        const float t = 0.09f;
+        void Beam(float x, float z, float sx, float sz) => _ghost.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(sx, 0.07f, sz) },
+            MaterialOverride = _ghostEdge,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3(x, 0.05f, z),
+        });
+        Beam(0, -d * 0.5f, w + t, t);
+        Beam(0, d * 0.5f, w + t, t);
+        Beam(-w * 0.5f, 0, t, d + t);
+        Beam(w * 0.5f, 0, t, d + t);
     }
 
     void ApplyGhostMaterial(Node node)
     {
         if (node is GeometryInstance3D g)
         {
-            g.MaterialOverride = _ghostMaterial;
-            g.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            g.Transparency = GhostThrough; // 0.49: its own colours stay
+            g.MaterialOverlay = _ghostTint;
         }
         if (node is Light3D light) light.Visible = false;
         if (node is GpuParticles3D or CpuParticles3D) ((Node3D)node).Visible = false;

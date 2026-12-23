@@ -45,8 +45,6 @@ public static class DefenseRules
 
     /// <summary>Most segments of one dragged wall line.</summary>
     public const int MaxWallSegments = 40;
-    /// <summary>Every segment of a wall line must lie this close to the hero (m).</summary>
-    public const double WallReach = 48;
     /// <summary>A full repair (from 0 to full health) costs this share of the building cost.</summary>
     public const float RepairShare = 0.5f;
     /// <summary>The town centre and platforms never drop below this health (damaged and out of order, not destroyed).</summary>
@@ -65,8 +63,21 @@ public static class DefenseRules
     public const string TextWallHit = "Banditen greifen die Verteidigung an!";
     public const string TextDestroyed = "{0} wurde zerstört";
     public const string TextRepairMissing = "Für die Reparatur fehlt: {0}";
-    public const string TextNoWall = "Keine Palisade gebaut – hier ist kein Platz";
-    public const string TextWallShort = "Material reicht nur für {0} Abschnitte";
+    /// <summary>0.49: a wall or gate over the wall of another clan.</summary>
+    public const string TextForeign = "Im Weg: Mauer eines anderen Clans";
+
+    /// <summary>
+    /// 0.49: the notice after a drawn line of <paramref name="def"/>: what stayed empty and why (null = the whole line stands);
+    /// <paramref name="missing"/> = the material that ran out.
+    /// </summary>
+    public static string LineNotice(BuildingDef def, int placed, LineProblems blocked, string missing)
+    {
+        string name = def?.Name ?? "Linie", why = blocked?.Text();
+        if (missing != null)
+            return placed == 0 ? $"{name}: Es fehlt: {missing}" : placed == 1 ? $"{name}: Das Material reicht nur für 1 Feld – es fehlt: {missing}" : $"{name}: Das Material reicht nur für {placed} Felder – es fehlt: {missing}";
+        if (placed == 0) return why == null ? $"{name}: Hier steht schon alles" : $"{name}: Nichts gebaut – {why}";
+        return why == null ? null : $"{name}: {why}";
+    }
     public const string TextRepair = "Reparieren";
     /// <summary>0.36: below this share of its health a building stops working until it is repaired.</summary>
     public const float WreckedShare = 0.2f;

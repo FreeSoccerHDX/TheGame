@@ -154,7 +154,7 @@ public partial class Main
             CloseWindows49();
             GD.Print(Inv($"[auto] ui34: workbench bar {samples} frames, backwards {back} (worst {worst:0.000}), next units {resets} ok={samples > 30 && back == 0}"));
 
-            // 5) Tearing down too far away: the orange "Zu weit weg" at the mouse (hover), nothing down in the build menu.
+            // 5) Tearing down from 18 m away (0.49: allowed like beside it): the hover says what it brings, no complaint in the build menu.
             _world.TeleportPlayer(fx + 18, fz + 6);
             rig.ZoomTo(30f, 55f);
             rig.SnapToTarget();
@@ -167,11 +167,9 @@ public partial class Main
             ip.PointerOverride = p.AimOverride;
             PointMouseAt(p.AimOverride.Value); // the HUD hides the hover while the real mouse is over a panel (Hud.HoverSuppressed)
             await Wait(0.4);
-            bool farHover = p.HoverBuilding?.Id == bench.Id && p.HoverBlocked && p.HoverDetail.Contains(BuildRules.TextTooFar) && ip.HoverVisible;
+            bool farHover = p.HoverBuilding?.Id == bench.Id && !p.HoverBlocked && p.HoverDetail.Contains("Abreißen") && ip.HoverVisible;
             string farText = p.HoverDetail;
             await Shot(dir, "ui34_demolish_far");
-            bool refused = !menu.RemoveBuilding(bench);
-            await Frames(2);
             bool notBelow = !menu.StatusText.Contains(BuildRules.TextTooFar);
             _world.TeleportPlayer(bf.CenterX + 2.5, bf.CenterZ + 1.5);
             rig.SnapToTarget();
@@ -186,7 +184,7 @@ public partial class Main
             p.AimOverride = null;
             ip.PointerOverride = null;
             bool benchStays = store.Get(bench.Id) != null;
-            GD.Print($"[auto] ui34: demolish far: hover '{farText}' orange {farHover}, click refused {refused}, build menu status '{menu.StatusText}' clean {notBelow}; near: '{p.HoverDetail}' {nearOk}, bench stays {benchStays} ok={farHover && refused && notBelow && nearOk && benchStays}");
+            GD.Print($"[auto] ui34: demolish far: hover '{farText}' free {farHover}, build menu status '{menu.StatusText}' clean {notBelow}; near: '{p.HoverDetail}' {nearOk}, bench stays {benchStays} ok={farHover && notBelow && nearOk && benchStays}");
 
             // 6) Free camera: a walk goes on (also after Z), a click selects the hero, a right click lets him walk.
             _world.TeleportPlayer(fx, fz);

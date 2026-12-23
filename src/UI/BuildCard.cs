@@ -7,7 +7,7 @@ namespace Gnomeworks.UI;
 /// <summary>One building of the build menu: icon, name and cost (missing items in red); a click chooses it.</summary>
 public partial class BuildCard : Button
 {
-    const float Width = 148, Height = 80, IconSize = 40;
+    const float Width = 160, Height = 92, IconSize = 40; // 0.49: the name has a line of its own above icon and cost
     /// <summary>Width of a card (the menu sizes the card row with it).</summary>
     public const float CardWidth = Width;
 
@@ -36,8 +36,18 @@ public partial class BuildCard : Button
         var margin = CraftingStyle.Quiet(UiTheme.Margin(6, 5, 2, 5));
         margin.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(margin);
-        var row = CraftingStyle.Quiet(UiTheme.HBox(4));
-        margin.AddChild(row);
+        var rows = CraftingStyle.Quiet(UiTheme.VBox(2));
+        margin.AddChild(rows);
+        var name = CraftingStyle.Text(def.Name, NameSize(def.Name), UiTheme.Text, bold: true);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        name.CustomMinimumSize = new Vector2(0, 18);
+        var title = CraftingStyle.Quiet(UiTheme.HBox(0));
+        title.AddChild(name);
+        title.AddChild(_arrowRoom);
+        rows.AddChild(title);
+        var row = CraftingStyle.Quiet(UiTheme.HBox(6));
+        rows.AddChild(row);
 
         var back = new Panel { CustomMinimumSize = new Vector2(IconSize, IconSize), MouseFilter = MouseFilterEnum.Ignore };
         back.AddThemeStyleboxOverride("panel", CraftingStyle.IconBack);
@@ -58,14 +68,6 @@ public partial class BuildCard : Button
         var col = CraftingStyle.Quiet(UiTheme.VBox(1));
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(col);
-        var name = CraftingStyle.Text(def.Name, 13, UiTheme.Text, bold: true);
-        name.ClipText = true;
-        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var title = CraftingStyle.Quiet(UiTheme.HBox(0));
-        title.AddChild(name);
-        title.AddChild(_arrowRoom);
-        col.AddChild(title);
         _cost = CraftingStyle.Quiet(UiTheme.VBox(0));
         col.AddChild(_cost);
         AddRoleBadge(def); // 0.15
@@ -161,6 +163,44 @@ public partial class BuildCard : Button
         return b;
     }
 
+    /// <summary>0.49: the largest type (13 to 10) in which the name fits on the card, beside the arrow of a group.</summary>
+    static int NameSize(string name)
+    {
+        var font = UiTheme.Bold;
+        for (int size = 13; size > 10; size--)
+            if (font.GetStringSize(name, HorizontalAlignment.Left, -1, size).X <= Width - 8 - 20) return size;
+        return 10;
+    }
+
+    /// <summary>The name does not fit on the card (tests: none).</summary>
+    public bool NameCut => UiTheme.Bold.GetStringSize(Def.Name, HorizontalAlignment.Left, -1, NameSize(Def.Name)).X > Width - 8 - (_arrowRoom.Visible ? 20 : 0);
+
+    /// <summary>0.49: the small digit that chooses this tab or card (0 = none).</summary>
+    public static void SetNumber(Button b, int n)
+    {
+        var l = b.GetNodeOrNull<Label>("Digit");
+        if (l == null)
+        {
+            if (n == 0) return;
+            l = CraftingStyle.Text("", 11, UiTheme.AccentHover, bold: true);
+            l.Name = "Digit";
+            l.MouseFilter = MouseFilterEnum.Ignore;
+            if (b is BuildCard)
+            {
+                l.SetAnchorsPreset(LayoutPreset.BottomRight);
+                l.GrowHorizontal = GrowDirection.Begin;
+                l.GrowVertical = GrowDirection.Begin;
+                l.OffsetRight = -6;
+                l.OffsetBottom = -3;
+                l.AddThemeFontSizeOverride("font_size", 15);
+            }
+            else l.Position = new Vector2(4, 0);
+            b.AddChild(l);
+        }
+        l.Visible = n > 0;
+        if (n > 0) l.Text = n.ToString();
+    }
+
     /// <summary>A category tab of the menu (same look as a card, smaller).</summary>
     public static Button Tab(string title)
     {
@@ -168,13 +208,16 @@ public partial class BuildCard : Button
         b.AddThemeFontSizeOverride("font_size", 14);
         b.AddThemeColorOverride("font_color", UiTheme.TextDim);
         b.AddThemeColorOverride("font_hover_color", UiTheme.Text);
-        ApplyStyle(b, false);
+        ApplyStyle(b, false, padding: TabPadding);
         return b;
     }
 
+    /// <summary>0.49: room beside the text of a tab.</summary>
+    const float TabPadding = 14;
+
     public static void SetTabActive(Button b, bool active)
     {
-        ApplyStyle(b, active);
+        ApplyStyle(b, active, padding: TabPadding);
         b.AddThemeColorOverride("font_color", active ? UiTheme.Text : UiTheme.TextDim);
     }
 
@@ -184,20 +227,26 @@ public partial class BuildCard : Button
         b.AddThemeColorOverride("font_color", active ? new Color(1f, 0.85f, 0.82f) : UiTheme.Text);
     }
 
-    static void ApplyStyle(Button b, bool active, bool danger = false)
+    static void ApplyStyle(Button b, bool active, bool danger = false, float padding = 0)
     {
+        StyleBoxFlat Pad(StyleBoxFlat box)
+        {
+            if (padding > 0) box.ContentMarginLeft = box.ContentMarginRight = padding;
+            return box;
+        }
         var activeBox = danger
             ? UiTheme.Box(UiTheme.Danger.Darkened(0.35f), 6, UiTheme.Danger, 2, 0, 0)
             : CraftingStyle.RowSelected;
-        b.AddThemeStyleboxOverride("normal", active ? activeBox : CraftingStyle.Row);
-        b.AddThemeStyleboxOverride("hover", active ? activeBox : CraftingStyle.RowHover);
+        activeBox = Pad(activeBox);
+        b.AddThemeStyleboxOverride("normal", active ? activeBox : Pad(CraftingStyle.Row));
+        b.AddThemeStyleboxOverride("hover", active ? activeBox : Pad(CraftingStyle.RowHover));
         b.AddThemeStyleboxOverride("pressed", activeBox);
         b.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
         b.AddThemeStyleboxOverride("disabled", CraftingStyle.Row); // locked cards (0.12)
     }
 
     /// <summary>The building's icon from res://assets/icons/ (raw PNG first, like item icons), else the item placeholder.</summary>
-    internal static Texture2D IconOf(BuildingDef def)
+    public static Texture2D IconOf(BuildingDef def)
     {
         string file = def.Icon ?? "";
         Texture2D tex = Gnomeworks.Core.ModAssets.Icon(def.Id, file); // stage 45: asset packs first

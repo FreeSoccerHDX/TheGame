@@ -92,7 +92,8 @@ public partial class DigitKeyHint : Control
         int slots = mode == DigitKeyMode.Weapons ? GearRules.SlotCount
             : mode == DigitKeyMode.BuildCategories ? Menu?.Invoke()?.DigitCategories.Count ?? 0 : DigitKeyRules.MaxDigit;
         var hotbar = Hotbar?.Invoke();
-        string text = DigitKeyRules.Label(mode, slots, d => hotbar is GearHotbar g && g.AbilityHasKey(Key.Key0 + d));
+        int cards = mode == DigitKeyMode.BuildCategories && Menu?.Invoke() is { PickingCards: true } menu ? menu.DigitCards.Count : 0; // 0.49
+        string text = DigitKeyRules.Label(mode, slots, d => hotbar is GearHotbar g && g.AbilityHasKey(Key.Key0 + d), cards);
         if (_label.Text != text) _label.Text = text;
         bool troops = mode == DigitKeyMode.TroopGroups;
         _box.Visible = text.Length > 0 && (!troops || TroopHintDue());
@@ -167,8 +168,8 @@ public partial class DigitKeyHint : Control
         if (!Visible || e is not InputEventKey { Pressed: true, Echo: false } k || k.CtrlPressed || k.AltPressed || k.ShiftPressed) return;
         if (Mode != DigitKeyMode.BuildCategories || GetViewport()?.GuiGetFocusOwner() is LineEdit or TextEdit) return;
         var key = k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode;
-        if (key < Key.Key1 || key > Key.Key9) return;
-        if (Menu?.Invoke()?.SelectDigitCategory((int)(key - Key.Key1) + 1) == true) CategoryKeys++;
+        if (key < Key.Key0 || key > Key.Key9) return; // 0.49: 0 = back to the tabs
+        if (Menu?.Invoke()?.SelectDigitCategory((int)(key - Key.Key0)) == true) CategoryKeys++;
         GetViewport().SetInputAsHandled(); // a digit without a tab does nothing else either
     }
 }

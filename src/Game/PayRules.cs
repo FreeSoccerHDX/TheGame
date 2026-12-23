@@ -112,6 +112,13 @@ public static class PayRules
         .Where(c => from.Have(c.Item) < c.Amount)
         .Select(c => $"{c.Amount - from.Have(c.Item)} {VillageRules.NameOf(c.Item)} ({from.Places(c.Item)})"));
 
+    /// <summary>0.49: "14 Äste (0 im Lager, 1 im Inventar)": what is missing to pay a cost <paramref name="times"/> times (a drawn line); null = nothing.</summary>
+    public static string ShortText(IEnumerable<BuildCost> cost, PaySource from, int times)
+    {
+        string list = MissingList(Sum(cost).Select(c => new BuildCost { Item = c.Item, Amount = c.Amount * times }), from);
+        return list.Length == 0 ? null : list;
+    }
+
     /// <summary>"Es fehlt: 2 Bogen (0 im Lager, 1 im Inventar)", or null when the cost can be paid.</summary>
     public static string Missing(IEnumerable<BuildCost> cost, PaySource from)
     {

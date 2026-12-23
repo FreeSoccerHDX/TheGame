@@ -20,7 +20,7 @@ public partial class Main
     {
         if (finished == null || _session?.Buildings == null || _state != State.Playing) return;
         if (BuildingDatabase.Get(finished.Def)?.Defense == null) return;
-        if (_autoQueue.Any(e => e.Place != null || (_session.Buildings.Get(e.Site) is { } s && s.Construction != null && s.Id != finished.Id))) return; // a queue goes on anyway
+        if (_autoQueue.Any(e => _session.Buildings.Get(e.Site) is { } s && s.Construction != null && s.Id != finished.Id)) return; // a queue goes on anyway
         var next = WallJoin.LineSites(finished, _session.Buildings.All, VillageRules.LocalTeam).FirstOrDefault();
         if (next == null) return;
         _autoQueue.Clear();

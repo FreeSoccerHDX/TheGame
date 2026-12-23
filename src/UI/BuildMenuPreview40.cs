@@ -74,10 +74,7 @@ public partial class BuildMenu
 
     /// <summary>The answer of <see cref="CheckPlacement(BuildingDef, int, int, int, bool, int?)"/>, ground, buildings and nodes from memory.</summary>
     public string CheckPreview(BuildingDef def, int x, int z, int rotation, bool ignoreReach, int? level)
-    {
-        if (CheckSpot(def, x, z, rotation, ignoreReach, level, Cache) is { } problem) return problem;
-        return BuildRules.CanAfford(def, _session.Inventory, Stock) ? null : $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory, Stock)}";
-    }
+        => SpotProblem(def, x, z, rotation, ignoreReach, level, out _, Cache);
 
     // ---------------------------------------------------------------- wall line
 
@@ -106,10 +103,11 @@ public partial class BuildMenu
     /// <summary>Sets the status line; text and colour only when they change (a new colour lays the label out again).</summary>
     void SetStatus(string text, bool warn)
     {
-        if (_status.Text != text) _status.Text = text;
+        if (_status.Text != text) _status.Text = _slimKeys.Text = text; // 0.49: also in the compact row
         if (_statusWarn == warn) return;
         _statusWarn = warn;
         _status.AddThemeColorOverride("font_color", warn ? UiTheme.Warning : UiTheme.TextDim);
+        _slimKeys.AddThemeColorOverride("font_color", warn ? UiTheme.Warning : UiTheme.TextDim);
     }
 
     // ---------------------------------------------------------------- card costs

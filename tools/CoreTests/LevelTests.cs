@@ -100,7 +100,7 @@ public static class LevelTests
         Assert.Equal(planks - 4, inv.Count("item.planks"), "platform cost");
         var chest = Place(a, Chest, 13, 11, 1);
         Assert.True(chest != null && chest.Level == 1, "chest on the platform");
-        Assert.True(Place(a, "building.workbench", 13, 10, 1, 1) == null && notices.Last() == BuildRules.TextNoRoom, "bench overlapping the chest refused");
+        Assert.True(Place(a, "building.workbench", 13, 10, 1, 1) == null && SiteRules.IsObstacle(notices.Last()), "bench overlapping the chest refused");
         Assert.True(Place(a, "building.workbench", 13, 10, 1) == null && notices.Last() == LevelRules.TextNoSupport, "bench half off the platform refused");
         Assert.True(Place(a, Chest, 12, 10, 2) == null && notices.Last() == LevelRules.TextNoLevel, "level +2 outside the range");
         Assert.True(Place(a, Chest, 12, 10, -1) == null && notices.Last() == LevelRules.TextNoLevel, "level −1 does not exist");
@@ -116,9 +116,9 @@ public static class LevelTests
         Assert.True(below != null, "chest on the ground under the platform: " + notices.LastOrDefault());
         var above = Place(a, Chest, 12, 10, 1);
         Assert.True(above != null, "chest on +1 right above it: " + notices.LastOrDefault());
-        Assert.True(Place(a, Chest, 12, 10, 1) == null && notices.Last() == BuildRules.TextNoRoom, "second chest on +1 at the same cell refused");
-        Assert.True(Place(a, Chest, 12, 10, 0) == null && notices.Last() == BuildRules.TextNoRoom, "second chest on 0 refused");
-        Assert.True(Place(a, Platform, 13, 11, 1) == null && notices.Last() == BuildRules.TextNoRoom, "overlapping platform refused");
+        Assert.True(Place(a, Chest, 12, 10, 1) == null && SiteRules.IsObstacle(notices.Last()), "second chest on +1 at the same cell refused");
+        Assert.True(Place(a, Chest, 12, 10, 0) == null && SiteRules.IsObstacle(notices.Last()), "second chest on 0 refused");
+        Assert.True(Place(a, Platform, 13, 11, 1) == null && SiteRules.IsObstacle(notices.Last()), "overlapping platform refused");
         Assert.True(Place(a, Platform, 14, 10, 1) != null, "neighbouring platform fine");
     }
 
@@ -130,8 +130,8 @@ public static class LevelTests
         Assert.True(Place(a, Stairs, 12, 12, 1) == null && notices.Last() == LevelRules.TextWrongLevel, "stairs only on level 0");
         var stairs = Place(a, Stairs, 12, 12, 0);
         Assert.True(stairs != null, "stairs south of the platform, rising north: " + notices.LastOrDefault());
-        Assert.True(Place(a, Chest, 12, 13, 0) == null && notices.Last() == BuildRules.TextNoRoom, "chest on the stairs refused");
-        Assert.True(Place(a, Platform, 12, 13, 1) == null && notices.Last() == BuildRules.TextNoRoom, "platform over the stairs refused");
+        Assert.True(Place(a, Chest, 12, 13, 0) == null && SiteRules.IsObstacle(notices.Last()), "chest on the stairs refused");
+        Assert.True(Place(a, Platform, 12, 13, 1) == null && SiteRules.IsObstacle(notices.Last()), "platform over the stairs refused");
         // Rotation 3 (front towards −X): stairs east of the platform.
         Assert.True(Place(a, Stairs, 14, 10, 0, 3) != null, "stairs east, rotation 3: " + notices.LastOrDefault());
 

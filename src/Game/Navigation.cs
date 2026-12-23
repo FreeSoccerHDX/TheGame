@@ -895,6 +895,7 @@ public sealed class NavSearch
             if (WalkwayRules.Carries(b, def)) // 0.37: a wall walk blocks the ground and carries walkers on level +1; 0.40: stone gates and towers too
                 foreach (var cell in f.Cells()) _decks.Add(cell);
             if (_w.Passable != null && _w.Passable(b)) continue; // 0.14: an open gate (the ground below its deck stays free)
+            if (SiteRules.Waits(b)) continue; // 0.49: its ground is still being cleared, everybody walks in
             if (LevelRules.IsWalkable(b, def)) // 0.38: a site of stairs or a platform blocks
             {
                 _walk.Add(f);
@@ -938,7 +939,7 @@ public sealed class NavSearch
         {
             if (o.Id == self.Id || o.Level != self.Level || o.GetFootprint().DistanceTo(x, z) >= _w.Radius || _w.Passable?.Invoke(o) == true) continue;
             var def = BuildingDatabase.Get(o.Def);
-            if (!LevelRules.IsWalkable(o, def) && !WalkRules.Passes(WalkRules.TopOf(def), 0f)) return true;
+            if (!SiteRules.Waits(o) && !LevelRules.IsWalkable(o, def) && !WalkRules.Passes(WalkRules.TopOf(def), 0f)) return true;
         }
         return false;
     }

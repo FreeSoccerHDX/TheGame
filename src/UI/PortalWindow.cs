@@ -37,6 +37,8 @@ public partial class PortalWindow : Control
 
     public long PortalId { get; private set; }
     public bool IsOpen => Visible;
+    /// <summary>The portal of the open window (0 = closed).</summary>
+    public long BuildingId => IsOpen ? PortalId : 0;
     /// <summary>Main: where the local hero stands (null = unknown).</summary>
     public Func<(double X, double Z)?> HeroPosition { get; set; }
     /// <summary>Everything the window shows as text (tests, screenshots).</summary>

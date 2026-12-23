@@ -187,7 +187,6 @@ public partial class Main
     /// <summary>Every frame while playing: the hero works on the chosen site until it is finished or the figure leaves.</summary>
     void TickVillage(double delta)
     {
-        TickStepAside(); // 0.40: a wall line waits until the hero has walked off it (MainStepAside.cs)
         TickAutoBuild(); // 0.13: walk to the next own new site and start (MainConstruction.cs)
         TickHeroAutoBuild(delta); // 0.36: an idle hero builds sites close by (MainHeroAutoBuild.cs)
         HookHeroWork(); // 0.13: the hero's work at a field, mill ... (MainHeroWork.cs)

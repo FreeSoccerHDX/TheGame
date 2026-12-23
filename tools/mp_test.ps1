@@ -2905,8 +2905,8 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'waypoints') {
 # ---------------------------------------------------------------- 0.39 demolish tool: marks of the clan, far buildings
 
 # Hilda hosts, Gerd joins. Gerd marks three trees; Hilda sees the same marks, her workers fell them, the marks vanish for
-# both. Hilda marks two, Gerd takes one back; the other one is saved with the host's world. Gerd clicks a campfire beyond
-# his reach: his hero walks there, then the host tears it down.
+# both. Hilda marks two, Gerd takes one back; the other one is saved with the host's world. Gerd clicks a campfire 14 m
+# away: the tear-down starts at once and his hero does it.
 if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'marks39') {
     $kport = Get-FreeUdpPort
     $setKA = Write-Settings 'mka' 'Hilda' 'a0000000000000000000000000000039'
@@ -2926,8 +2926,12 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'marks39') {
             @('mkb', '^\[mp\] marks39: guest: workers ', 'the guest sees the workers on it and the marks vanish'),
             @('mkb', '^\[mp\] marks39: guest sees ', 'the guest sees the host''s marks and takes one back'),
             @('mka', '^\[mp\] marks39: host marked ', 'the host sees that mark go'),
-            @('mkb', '^\[mp\] marks39: guest: far campfire ', 'a building beyond the reach: the guest''s hero walks there and tears it down'),
-            @('mka', '^\[mp\] marks39: host: campfire ', 'the host''s game removes it')
+            @('mkb', '^\[mp\] marks39: guest: far campfire ', 'a building 14 m away: the guest''s click starts it, his hero tears it down'),
+            @('mka', '^\[mp\] marks39: host: campfire ', 'the host''s game removes it'),
+            @('mkb', '^\[mp\] sites49: guest: wall ', '0.49: the guest''s wall from 40 m away: paid sites at once, the gap is named, undo'),
+            @('mka', '^\[mp\] sites49: host: chest ', '0.49: the host gets all wood of the undone wall back'),
+            @('mkb', '^\[mp\] sites49: guest: a piece ', '0.49: a piece on a tree marks it, cancelling ends that'),
+            @('mka', '^\[mp\] sites49: host: site ', '0.49: the host sees the mark of the site come and go')
         )
         foreach ($c in $checks) {
             $l = Get-Line $c[0] $c[1]

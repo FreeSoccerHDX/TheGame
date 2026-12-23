@@ -14,6 +14,9 @@ namespace Gnomeworks.UI;
 /// </summary>
 public partial class VitalsDisplay : Control
 {
+    /// <summary>0.49: the shown panel (UI units; empty while hidden): the slim build row stands beside it.</summary>
+    public Rect2 PanelRect => _panel.IsVisibleInTree() ? _panel.GetGlobalRect() : new Rect2();
+
     const float Left = 20;
     const float Bottom = 64;
     const float BarWidth = 132;

@@ -64,15 +64,14 @@ public partial class Main
             _session.Buildings.Remove(blocker.Id);
             GD.Print($"[auto] buildhint: the hero himself is no obstacle {ownFree}, blocked spot problem '{problem}', hint '{hint}' red {menu.CursorHintBlocked}, beside the cursor {beside} ({rect.Position - pointer}) ok={ownFree && problem != null && hint == problem && menu.CursorHintBlocked && beside}");
 
-            // 2) Far free spot: neutral info; a free spot in reach: no hint.
-            string farHint = "";
-            bool farInfo = false;
+            // 2) A free spot, 13 m away or beside the hero: no hint (0.49: nobody has to stand there).
+            string farHint = "?";
+            bool farGreen = false;
             (int X, int Z)? far = null;
             for (int k = 0; k < 8 && far == null; k++)
             {
                 double a = k * Math.PI / 4;
                 far = FarFreeCell(chestDef, px + (int)Math.Round(Math.Cos(a) * 13), pz + (int)Math.Round(Math.Sin(a) * 9));
-                if (far is { } f && menu.CheckPlacement(chestDef, f.X, f.Z, 0) != BuildRules.TextTooFar) far = null;
             }
             if (far is { } ff)
             {
@@ -80,7 +79,7 @@ public partial class Main
                 await Wait(0.2);
                 await Frames(2);
                 farHint = menu.CursorHintText;
-                farInfo = !menu.CursorHintBlocked && menu.CursorHintFar; // 0.15: orange, not red
+                farGreen = menu.PreviewLook == PlacementLook.Ok;
             }
             string nearHint = "?";
             if (FreeCell(chestDef, px + 2, pz + 2) is { } near)
@@ -90,7 +89,7 @@ public partial class Main
                 await Frames(2);
                 nearHint = menu.CursorHintText;
             }
-            GD.Print($"[auto] buildhint: far spot {far} hint '{farHint}' orange {farInfo}, free spot in reach hint '{nearHint}' ok={farHint == BuildMenu.TextFarHint && farInfo && nearHint == ""}");
+            GD.Print($"[auto] buildhint: far spot {far} hint '{farHint}' green {farGreen}, free spot in reach hint '{nearHint}' ok={farHint == "" && farGreen && nearHint == ""}");
             menu.PointerOverride = null;
             menu.Close();
             await Frames(2);

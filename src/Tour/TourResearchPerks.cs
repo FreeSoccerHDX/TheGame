@@ -95,10 +95,8 @@ public partial class Main
             _authority.VillageDeposit(team, "item.wood", 120);
             _authority.VillageDeposit(team, "item.stone", 30);
             await Wait(0.3);
-            (double X, double Z)? spot = null;
-            foreach (var (ox, oz) in new[] { (40.0, 10.0), (-40.0, -10.0), (10.0, -45.0), (-10.0, 45.0), (70.0, 0.0), (-70.0, 0.0) })
-                if (spot is not { } found || Dist(found.X, found.Z, hx, hz) < BuildRules.Reach + 12) spot = OpenGround(def, hx + ox, hz + oz, 6, 120, noUnits: true);
-            if (spot is not { } g || Dist(g.X, g.Z, hx, hz) < BuildRules.Reach + 12)
+            var spot = GroundOutOfReach(def, hx, hz);
+            if (spot is not { } g)
             {
                 GD.Print($"[auto] perks: no far ground ({spot}) ok=False");
                 return;
@@ -132,7 +130,7 @@ public partial class Main
             var stand = tc == null ? null : OpenGround(def, tc.GetFootprint().CenterX - 30, tc.GetFootprint().CenterZ - 30, 3, 80, noUnits: false);
             if (stand is { } st) _world.TeleportPlayer(st.X, st.Z);
             await Wait(0.5);
-            bool tcFar = tc != null && tc.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) > BuildRules.Reach;
+            bool tcFar = tc != null && tc.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) > 8;
             bool usedTc = tc != null && OpenClickedBuilding(tc);
             await Wait(0.5);
             var village = VillageWindow.Find(_hud);
@@ -146,7 +144,7 @@ public partial class Main
             string upgradeText = "no upgradable test building";
             if (prop != null)
             {
-                bool far = prop.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) > BuildRules.Reach;
+                bool far = prop.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) > 8;
                 bool used = OpenClickedBuilding(prop);
                 await Wait(1.0); // longer than the window's range check (0.3 s)
                 var uw = UpgradeWindow.Find(_hud);
@@ -168,6 +166,8 @@ public partial class Main
             bool removeSent = site != null && _hud.Build.RemoveBuilding(site);
             bool removed = removeSent && await WaitFor(() => _session.Buildings.Get(site.Id) == null, 4);
             await SetPerkForTest(ResearchPerks.MindControl, false);
+            if (prop != null) _session.Buildings.Remove(prop.Id); // an own building there would bring the spot into the village's reach
+            _world.TeleportPlayer(hx, hz);
             await Wait(0.3);
             string farAgain = _hud.Build.CheckPlacement(def, sx, sz, 0);
             GD.Print($"[auto] perks: far tear-down sent={removeSent} removed={removed} without again='{farAgain}' ok={removed && farAgain == BuildRules.TextTooFar}");
@@ -196,11 +196,24 @@ public partial class Main
         }
     }
 
+    /// <summary>0.49: open ground beyond the build reach of the hero at (x, z) and of every own building (null = none found).</summary>
+    (double X, double Z)? GroundOutOfReach(BuildingDef def, double x, double z)
+    {
+        for (int r = 170; r <= 330; r += 80)
+        for (int k = 0; k < 8; k++)
+        {
+            double a = k * Math.PI / 4;
+            if (OpenGround(def, x + Math.Cos(a) * r, z + Math.Sin(a) * r, 6, 50, noUnits: true) is { } g
+                && !SiteRules.InReach(Footprint.Of(def, (int)Math.Floor(g.X), (int)Math.Floor(g.Z), 0), x, z, _session.Buildings, VillageRules.LocalTeam, 10)) return g;
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------- multiplayer
 
     /// <summary>
     /// Multiplayer step "perks" (role a): without "Wetterkunde" her clock has no forecast, with it (DebugTechCommand on the
-    /// server) it has one; without "Gedankenlenkung" the server refuses a building ~40 m away, with it the server places it and
+    /// server) it has one; without "Gedankenlenkung" the server refuses a building far from hero and village, with it the server places it and
     /// lets her tear it down from there. Prints "[mp] perks: …"; the server logs "[perks] debug …". Restores the research.
     /// </summary>
     async Task MpResearchPerks()
@@ -231,24 +244,10 @@ public partial class Main
             await WaitFor(() => !InGame || (_session.Village.Count(team, "item.stone") >= 30 && def.Cost.All(c => _session.Village.Count(team, c.Item) + _session.Inventory.Count(c.Item) >= c.Amount)), 4);
             if (!InGame) return;
             double hx = p.WorldX, hz = p.WorldZ;
-            var spot = OpenGround(def, hx + 40, hz + 10, 6, 100, noUnits: true);
-            // 0.36: the hero may stand among the cliffs at the mines (iron step): other directions too.
-            foreach (var (ox, oz) in new[] { (-40.0, -10.0), (10.0, 40.0), (-10.0, -40.0), (60.0, 60.0), (-60.0, -60.0) })
+            var spot = GroundOutOfReach(def, hx, hz);
+            if (spot is not { } g)
             {
-                if (spot is { } sp0 && Dist(sp0.X, sp0.Z, hx, hz) >= BuildRules.Reach + 12) break;
-                spot = OpenGround(def, hx + ox, hz + oz, 6, 100, noUnits: true);
-            }
-            if ((spot is not { } sp1 || Dist(sp1.X, sp1.Z, hx, hz) < BuildRules.Reach + 12)
-                && _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team) is { } tcb)
-            {
-                var tf = tcb.GetFootprint(); // the open ground around the own town centre, far from the hero at the mines
-                spot = OpenGround(def, tf.CenterX + 20, tf.CenterZ + 20, 6, 100, noUnits: true);
-            }
-            if (spot is null)
-                GD.Print($"[mp] perks-diag: no open ground near ({hx:0}, {hz:0}): '{_hud.Build.CheckPlacement(def, (int)hx + 40, (int)hz + 10, 0, true, 0)}'");
-            if (spot is not { } g || Dist(g.X, g.Z, hx, hz) < BuildRules.Reach + 12)
-            {
-                GD.Print($"[mp] perks: far place no ground ok=False");
+                GD.Print($"[mp] perks: far place no ground near ({hx:0}, {hz:0}) ok=False");
                 return;
             }
             int sx = (int)Math.Floor(g.X), sz = (int)Math.Floor(g.Z);
@@ -269,7 +268,7 @@ public partial class Main
                 if (removed) site = null;
             }
             double far = Dist(g.X, g.Z, p.WorldX, p.WorldZ);
-            GD.Print(Inv($"[mp] perks: far build {far:0} m team={team} refused={refused} placed={placed} removed={removed} ok={refused && placed && removed && far > BuildRules.Reach + 8}"));
+            GD.Print(Inv($"[mp] perks: far build {far:0} m team={team} refused={refused} placed={placed} removed={removed} ok={refused && placed && removed && far > SiteRules.HeroReach}"));
         }
         finally
         {

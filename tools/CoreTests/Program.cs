@@ -210,6 +210,7 @@ public static class Program
         Ui42CTests.Register(Add); // 0.42 (agent C): sawmill wood reserve, little experience for fences, short build menu texts
         Handcarts45Tests.Register(Add); // 0.45: handcarts of the carriers
         Housing45Tests.Register(Add); // 0.45: house levels, needs, house bonus
+        Site49Tests.Register(Add); // 0.49: sites at once, clearing, refunds, undo, lines
         Housing46Tests.Register(Add); // 0.46: Mietshaus, Wohnblock, electricity as a need, reach of the way to bed
         Windows49Tests.Register(Add); // 0.49: windows and map
 
