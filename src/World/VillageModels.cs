@@ -26,7 +26,7 @@ public static partial class VillageModels
     static StandardMaterial3D Stone => Mat(ref _stone, new Color(0.56f, 0.55f, 0.52f));
     static StandardMaterial3D StoneDark => Mat(ref _stoneDark, new Color(0.40f, 0.39f, 0.37f));
     static StandardMaterial3D Dirt => Mat(ref _dirt, new Color(0.46f, 0.38f, 0.28f), 1f);
-    static StandardMaterial3D Glass => Mat(ref _glass, new Color(0.95f, 0.80f, 0.45f), 0.4f);
+    static StandardMaterial3D Glass => _glass ??= new StandardMaterial3D { AlbedoColor = new Color(0.95f, 0.80f, 0.45f), Roughness = 0.4f, ResourceName = NightGlass.WindowMark }; // 0.49: glows at night
 
     /// <summary>Model for a village model id, or null.</summary>
     public static Node3D Create(string id, BuildingDef def, int tier = 0) => id switch

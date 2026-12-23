@@ -46,10 +46,24 @@ def charcoal():
 
 
 def stone_brick():
+    """Three hewn blocks of grey stone, one on top of two."""
     im, d = canvas()
-    d.polygon([(90, 220), (300, 150), (430, 220), (220, 300)], fill=(196, 120, 92, 255), outline=LINE, width=W)
-    d.polygon([(90, 220), (220, 300), (220, 400), (90, 320)], fill=(150, 84, 62, 255), outline=LINE, width=W)
-    d.polygon([(220, 300), (430, 220), (430, 320), (220, 400)], fill=(176, 100, 74, 255), outline=LINE, width=W)
+
+    def block(x, y, w, h, dx, dy, tint):
+        """Front face (x, y, w, h), top and right side going back by (dx, -dy)."""
+        def c(r, g, b):
+            return (r + tint, g + tint, b + tint, 255)
+        d.polygon([(x, y), (x + dx, y - dy), (x + w + dx, y - dy), (x + w, y)], fill=c(188, 188, 184), outline=LINE, width=W)
+        d.polygon([(x + w, y), (x + w + dx, y - dy), (x + w + dx, y + h - dy), (x + w, y + h)], fill=c(98, 100, 106), outline=LINE, width=W)
+        d.polygon([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], fill=c(142, 143, 146), outline=LINE, width=W)
+        # Hewn edge: a light bevel above and left, chisel marks.
+        d.line([(x + 14, y + h - 16), (x + 14, y + 14), (x + w - 14, y + 14)], fill=c(172, 173, 174), width=9)
+        for fx, fy, fl in ((0.30, 0.42, 26), (0.62, 0.66, 32), (0.72, 0.36, 18)):
+            d.line([(x + w * fx, y + h * fy), (x + w * fx + fl, y + h * fy + 8)], fill=c(108, 110, 114), width=8)
+
+    block(48, 300, 176, 120, 62, 50, -4)
+    block(236, 300, 176, 120, 62, 50, 6)
+    block(136, 172, 176, 120, 62, 50, 12)
     return finish(im)
 
 

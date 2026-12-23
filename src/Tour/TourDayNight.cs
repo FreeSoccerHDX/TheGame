@@ -44,19 +44,24 @@ public partial class Main
             float dawn = Light(6.4);
             await Wait(0.5);
             await Shot(dir, "time_dawn");
+            float seenDawn = await OpticsBrightness();
             float noon = Light(12.5);
             await Wait(0.5);
             await Shot(dir, "time_noon");
+            float seenNoon = await OpticsBrightness();
             float dusk = Light(18.1);
             await Wait(0.5);
             await Shot(dir, "time_dusk");
+            float seenDusk = await OpticsBrightness();
             float night = Light(23.5);
             float nightSun = _dayNight.SunEnergy;
             await Wait(0.5);
             await Shot(dir, "time_night");
             string hud = _hud.Clock.Text;
-            bool lightOk = night < noon * 0.5f && dawn < noon && dusk < noon && nightSun > 0.05f && _dayNight.NightFactor > 0.9f;
-            GD.Print(Inv($"[auto] daynight: light dawn={dawn:0.00} noon={noon:0.00} dusk={dusk:0.00} night={night:0.00} (moon {nightSun:0.00}) ok={lightOk}"));
+            // 0.49: at dawn and dusk the sky gives more light (they were darker than midnight), but the sun stands low: what
+            // counts is the picture, not the sum of the energies.
+            bool lightOk = night < noon * 0.5f && seenDawn < seenNoon * 0.9f && seenDusk < seenNoon * 0.9f && nightSun > 0.05f && _dayNight.NightFactor > 0.9f;
+            GD.Print(Inv($"[auto] daynight: light dawn={dawn:0.00} noon={noon:0.00} dusk={dusk:0.00} night={night:0.00} (moon {nightSun:0.00}), picture {seenDawn:0}/{seenNoon:0}/{seenDusk:0} ok={lightOk}"));
             GD.Print($"[auto] daynight: hud '{hud}' ok={hud.Contains("23:30") && hud.StartsWith("Tag ") && hud.Contains("Klar")}");
 
             Light(8.0, WeatherKind.Fog);

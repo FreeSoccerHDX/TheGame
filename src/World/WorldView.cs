@@ -32,6 +32,10 @@ public partial class WorldView : Node3D
     public SelectionHighlight Highlight { get; private set; }
     /// <summary>Other players' figures; null without a session.</summary>
     public RemotePlayerSet Remotes { get; private set; }
+    /// <summary>0.49: grass tufts, flowers and pebbles near the camera; null in the menu.</summary>
+    public MeadowView Meadow { get; private set; }
+    /// <summary>0.49: ripples around figures in the water.</summary>
+    public WaterRings Rings { get; } = new();
     /// <summary>Worker units, their selection and orders (0.11); null without a session.</summary>
     public UnitView Units { get; private set; }
     /// <summary>Boats (0.40); null without a session.</summary>
@@ -81,6 +85,7 @@ public partial class WorldView : Node3D
             Buildings = new BuildingView { Name = "Buildings" };
             Buildings.Init(this, Session.Buildings);
             AddChild(Buildings);
+            AddChild(Meadow = MeadowView.For(this)); // 0.49
             Core.LoadTrace.Mark("buildings view");
             AddChild(PowerView.For(this, Session.Buildings)); // stage 24: wires, lamps, water wheels
             Core.LoadTrace.Mark("power view");
@@ -182,6 +187,7 @@ public partial class WorldView : Node3D
         if (Player != null) Terrain.SetDetailPoint(Player.WorldX, Player.WorldZ);
         var f = Rig.Focus;
         CanopyFade.Update(Rig.Camera, Player?.Position ?? f, Rig.Distance);
+        Rings.Update(this); // 0.49
         _water.Position = new Vector3(Mathf.Round(f.X / RebaseStep) * RebaseStep, 0f, Mathf.Round(f.Z / RebaseStep) * RebaseStep);
     }
 

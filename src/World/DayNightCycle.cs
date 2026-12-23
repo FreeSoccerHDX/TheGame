@@ -77,6 +77,11 @@ public partial class DayNightCycle : Node
     static readonly Color SunLow = new(1f, 0.58f, 0.32f);
     static readonly Color Moon = new(0.6f, 0.7f, 1f);
     static readonly Color NightAmbient = new(0.36f, 0.45f, 0.68f);
+    /// <summary>0.49: ambient light around sunset and sunrise, and how much stronger it is then.</summary>
+    static readonly Color DuskAmbient = new(0.86f, 0.64f, 0.60f);
+    const float DuskBoost = 0.55f;
+    /// <summary>0.49: how dark the sun and moon shadows are (1 = clear sky).</summary>
+    public float ShadowStrength { get; private set; } = 1f;
     /// <summary>0.38: ambient light and haze in caves.</summary>
     static readonly Color CaveAmbient = new(0.56f, 0.53f, 0.5f), CaveFog = new(0.1f, 0.09f, 0.08f);
     const float CaveAmbientEnergy = 0.42f;
@@ -202,7 +207,11 @@ public partial class DayNightCycle : Node
 
         float dayF = Smooth(-0.16f, 0.2f, e);   // 0 night .. 1 day (sky, ambient)
         float duskF = 1f - Smooth(0.02f, 0.3f, Mathf.Abs(e - 0.03f));
+        // 0.49: warm light left in the sky around sunset and sunrise: without it the time between sun and moon was darker
+        // than midnight.
+        float afterglow = Smooth(-0.85f, -0.05f, e) * (1f - Smooth(0.12f, 0.5f, e));
         NightFactor = 1f - dayF;
+        NightGlass.SetNight(1f - Smooth(-0.04f, 0.14f, e - 0.1f * overcast)); // 0.49: windows and lanterns; earlier under dark clouds
 
         // ---- sun and moon (the sun stays a grazing light just after sunset, the moon fades in meanwhile)
         float yaw = DayYaw + (float)((hour - 10.0) * 15.0);
@@ -217,11 +226,15 @@ public partial class DayNightCycle : Node
         (_disc.LightColor, _disc.LightEnergy, _disc.Visible) = (sunColor, sunEnergy, sunEnergy > 0.002f);
         if (_moon != null)
         {
-            float moonPitch = -Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(-e, 0.25f, 1f)));
-            float moonEnergy = 0.4f * Smooth(-0.05f, 0.2f, -e) * (1f - 0.6f * overcast) * (1f - Mathf.Clamp(CaveDim, 0f, 1f));
+            float moonPitch = -Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(-e, 0.45f, 1f)));
+            float moonEnergy = 0.4f * Smooth(-0.14f, 0.12f, -e) * (1f - 0.6f * overcast) * (1f - Mathf.Clamp(CaveDim, 0f, 1f));
             _moon.Update(moonPitch, yaw + 180f, Moon, moonEnergy, (float)dt, jumped);
         }
         // (the shadow range follows the camera every frame in _Process)
+        // 0.49: under clouds the shadows fade: no crisp sun shadows in a thunderstorm.
+        ShadowStrength = 1f - 0.8f * overcast;
+        Soften(_sun, ShadowStrength);
+        Soften(_moon, ShadowStrength);
 
         // ---- sky, ambient and fog colours
         var top = NightTop.Lerp(DayTop, dayF);
@@ -243,9 +256,9 @@ public partial class DayNightCycle : Node
         // 0.38: in a cave the ambient light is a dim warm grey of its own (no blue sky light through the rock), the same by
         // day and night; the torches and the hero's lantern (CaveViewShell.cs) do the rest.
         float cave = Mathf.Clamp(CaveDim, 0f, 1f);
-        _env.AmbientLightSkyContribution = Mathf.Lerp(Mathf.Lerp(0.3f, 1f, dayF), 0f, cave);
-        _env.AmbientLightColor = NightAmbient.Lerp(CaveAmbient, cave);
-        _env.AmbientLightEnergy = Mathf.Lerp(Mathf.Lerp(0.72f, 1f, dayF) * (1f + 0.2f * overcast * dayF), CaveAmbientEnergy, cave)
+        _env.AmbientLightSkyContribution = Mathf.Lerp(Mathf.Lerp(0.3f, 1f, dayF) * (1f - 0.55f * afterglow), 0f, cave);
+        _env.AmbientLightColor = NightAmbient.Lerp(DuskAmbient, afterglow).Lerp(CaveAmbient, cave);
+        _env.AmbientLightEnergy = Mathf.Lerp(Mathf.Lerp(0.64f, 1f, dayF) * (1f + 0.45f * overcast * dayF + DuskBoost * afterglow), CaveAmbientEnergy, cave)
             * (1f + 4f * Flash); // 0.19: lightning
         Flash = Mathf.Max(0f, Flash - (float)dt * 4f);
         _env.FogLightColor = horizon.Lerp(CloudGrey * Mathf.Lerp(0.18f, 1f, dayF), fog * 0.6f).Lerp(CaveFog, cave); // 0.38: dark haze in caves
@@ -315,6 +328,13 @@ public partial class DayNightCycle : Node
         Follow(_sun, shadows, range);
         Follow(_moon, shadows, range);
         if (_env.SsaoEnabled != shadows) _env.SsaoEnabled = shadows;
+    }
+
+    static void Soften(SteppedLight light, float opacity)
+    {
+        if (light == null) return;
+        var (a, b) = light.Lights;
+        if (Mathf.Abs(a.ShadowOpacity - opacity) > 0.004f || Mathf.Abs(b.ShadowOpacity - opacity) > 0.004f) (a.ShadowOpacity, b.ShadowOpacity) = (opacity, opacity);
     }
 
     static void Follow(SteppedLight light, bool shadows, float range)

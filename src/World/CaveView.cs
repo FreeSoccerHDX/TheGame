@@ -146,7 +146,12 @@ public partial class CaveView : Node3D
                     new Vector3(side * (2.2f + k * 0.7f), 0.05f, -0.9f - k * 0.6f - (float)rnd.NextDouble() * 0.4f)));
             }
         }
-        for (int i = 0; i < 2; i++) arch.AddChild(Torch(new Vector3(i == 0 ? -1.75f : 1.75f, 0f, -0.75f), 6f));
+        for (int i = 0; i < 2; i++)
+        {
+            var torch = TorchFire.Create(new Vector3(i == 0 ? -1.75f : 1.75f, 0f, -0.75f), 6f);
+            arch.AddChild(torch);
+            _torches.Add((s.Id, torch));
+        }
         StaticBatch.Bake(arch); // 0.31: boulders and torch sticks as one mesh per look (StaticBatch.cs)
         var label = new Label3D
         {
@@ -198,17 +203,15 @@ public partial class CaveView : Node3D
         // 0.38: the ceiling is part of the rock shell (CaveViewShell.cs, built on a worker thread; UpdateShell adds it).
         ClearShell();
         TorchesShown = s.Layout.Torches.Count;
-        _torchLights.Clear();
         foreach (var (tx, tz) in s.Layout.Torches)
         {
             var (x, z) = s.World(tx, tz);
-            var t = Torch(Vector3.Zero, 11f);
+            var t = TorchFire.Create(Vector3.Zero, 11f, s.Theme?.TorchRgb);
+            _torches.Add((-1, t));
             t.SetMeta("wx", x);
             t.SetMeta("wz", z);
             t.SetMeta("wy", s.FloorHeight(x, z)); // 0.38: gentle floor bumps
             _inside.AddChild(t);
-            foreach (var n in t.GetChildren())
-                if (n is OmniLight3D l) _torchLights.Add((l, _torchLights.Count * 1.9f));
         }
         // The exit: a shaft of daylight and a rope ladder.
         var (ex, ez) = s.ExitPos;
@@ -292,7 +295,6 @@ public partial class CaveView : Node3D
             _chest = null;
             _insideSite = -1;
             TorchesShown = 0;
-            _torchLights.Clear();
             ClearShell();
         }
         foreach (var (id, m) in _mouths)
@@ -300,12 +302,30 @@ public partial class CaveView : Node3D
             var s = _caves.Get(id);
             m.Node.Position = Local(s.EntranceX, s.EntranceZ, Ground(s.EntranceX, s.EntranceZ));
         }
-        FlickerTorches(delta); // 0.49 (CaveFlame49.cs)
         UpdateShell(delta); // 0.38: rock shell, decoration, lantern (CaveViewShell.cs)
         PlaceInside();
         UpdateSlams((float)(delta * UnitView.SimRate)); // 0.49: game time, like the blow itself
         UpdatePending(delta);
         UpdateMouthGlow(); // 0.40 (CaveMouthClicks.cs)
+        FlickerTorches(delta);
+    }
+
+    /// <summary>0.49: burning torches: of a mouth (its id) or inside (-1).</summary>
+    readonly List<(int Mouth, Node3D Torch)> _torches = new();
+    double _fireTime;
+    const float FlickerRange = 90f;
+
+    /// <summary>0.49: the fires in reach of the eye flicker.</summary>
+    void FlickerTorches(double delta)
+    {
+        _fireTime += delta;
+        var eye = _view.Rig?.Camera?.GlobalPosition ?? Vector3.Zero;
+        for (int i = _torches.Count - 1; i >= 0; i--)
+        {
+            var t = _torches[i].Torch;
+            if (!IsInstanceValid(t) || t.IsQueuedForDeletion()) _torches.RemoveAt(i);
+            else if (t.IsInsideTree() && t.GlobalPosition.DistanceSquaredTo(eye) < FlickerRange * FlickerRange) TorchFire.Flicker(t, _fireTime);
+        }
     }
 
     // ---------------------------------------------------------------- boss slams
@@ -455,21 +475,6 @@ public partial class CaveView : Node3D
     {
         Mesh = mesh, MaterialOverride = mat, Position = pos, Rotation = rot ?? Vector3.Zero,
     };
-
-    static Node3D Torch(Vector3 pos, float range)
-    {
-        var t = new Node3D { Position = pos };
-        t.AddChild(Mesh(new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.04f, Height = 1.5f, RadialSegments = 6, Rings = 1 }, Wood(), new Vector3(0f, 0.75f, 0f)));
-        var flame = Mesh(FlameMesh(), Flame(), new Vector3(0f, 1.44f, 0f)); // 0.49 (CaveFlame49.cs)
-        flame.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        t.AddChild(flame);
-        t.AddChild(new OmniLight3D
-        {
-            LightColor = new Color(1f, 0.66f, 0.32f), LightEnergy = TorchEnergy, OmniRange = range, OmniAttenuation = 1.2f, Position = new Vector3(0f, 1.9f, 0f),
-            ShadowEnabled = false,
-        });
-        return t;
-    }
 
     static StandardMaterial3D Rock() => _rock ??= new StandardMaterial3D { AlbedoColor = new Color(0.4f, 0.4f, 0.42f), Roughness = 0.95f }; // 0.31: close to the terrain's rock
     static StandardMaterial3D Hole() => _hole ??= new StandardMaterial3D { AlbedoColor = new Color(0.02f, 0.02f, 0.025f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };

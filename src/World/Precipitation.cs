@@ -66,8 +66,7 @@ void fragment() {
 
     static Shader _rainShader;
     static ShaderMaterial _rainMaterial;
-    static StandardMaterial3D _snowMaterial;
-    static readonly Color SnowColor = new(0.97f, 0.98f, 1f, 0.85f);
+    static ShaderMaterial _snowMaterial;
     static float _light = 1f;
 
     /// <summary>0.33: drops the shared rain shader and materials at exit (Main._ExitTree); a static reference past engine
@@ -86,7 +85,7 @@ void fragment() {
         if (Mathf.Abs(light - _light) < 0.01f) return;
         _light = light;
         _rainMaterial?.SetShaderParameter("light", light);
-        if (_snowMaterial != null) _snowMaterial.AlbedoColor = new Color(SnowColor.R * light, SnowColor.G * light, SnowColor.B * light, SnowColor.A);
+        _snowMaterial?.SetShaderParameter("light", light);
     }
 
     /// <summary>Rain: streaks fall at 22–27 m/s; the whole box emits (a pan never leaves an empty view).</summary>
@@ -137,17 +136,10 @@ void fragment() {
             InitialVelocityMax = 2.6f,
             Gravity = new Vector3(0f, -0.4f, 0f),
         };
-        var mat = new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            AlbedoColor = new Color(SnowColor.R * _light, SnowColor.G * _light, SnowColor.B * _light, SnowColor.A),
-            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
-            BillboardKeepScale = true,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        };
+        var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/snowflake.gdshader") }; // 0.49: soft round flakes
+        mat.SetShaderParameter("light", _light);
         _snowMaterial = mat;
-        var mesh = new QuadMesh { Size = new Vector2(0.09f, 0.09f), Material = mat };
+        var mesh = new QuadMesh { Size = Vector2.One, Material = mat };
         return new GpuParticles3D
         {
             Name = "Snow",
