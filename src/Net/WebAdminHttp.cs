@@ -26,6 +26,9 @@ public sealed class WebRequest
     public string Body { get; init; } = "";
     public string RemoteIp { get; init; } = "";
 
+    /// <summary>"de" or "en": the language the page (Accept-Language) wants the answer in.</summary>
+    public string Language => WebAdminTexts.Language(Header("Accept-Language"));
+
     public string Header(string name) => Headers.TryGetValue(name, out var v) ? v : null;
 
     /// <summary>The JSON body (an empty object when there is none or it is not JSON).</summary>
@@ -384,7 +387,7 @@ public sealed class WebAdminServer : IDisposable
                 if (ip.StartsWith("::ffff:")) ip = ip[7..];
                 var stream = client.GetStream();
                 var request = WebHttp.Read(stream, ip, out int status);
-                var response = request == null ? WebResponse.Error(status, "Ungültige Anfrage.") : Route(request);
+                var response = request == null ? WebResponse.Error(status, WebAdminTexts.Get("en", "srv.badRequest")) : Route(request);
                 var bytes = WebHttp.Serialize(response);
                 stream.Write(bytes, 0, bytes.Length);
                 stream.Flush();
@@ -399,8 +402,9 @@ public sealed class WebAdminServer : IDisposable
     /// <summary>Everything a request can reach. Public for the tests.</summary>
     public WebResponse Route(WebRequest r)
     {
+        string lang = r.Language;
         if (!WebHttp.HostAllowed(r.Header("Host"), LoopbackOnly, Port))
-            return WebResponse.Error(421, "Unbekannter Host-Name. Bitte http://127.0.0.1:" + Port + "/ benutzen.");
+            return WebResponse.Error(421, WebAdminTexts.Get(lang, "srv.host", Port));
         if (r.Method == "GET")
         {
             switch (r.Path)
@@ -409,39 +413,39 @@ public sealed class WebAdminServer : IDisposable
                 case "/index.html":
                     return WebResponse.Text(WebAdminPage.Html, "text/html; charset=utf-8");
                 case "/app.js":
-                    return WebResponse.Text(WebAdminPage.Script, "text/javascript; charset=utf-8");
+                    return WebResponse.Text(WebAdminPage.AppJs, "text/javascript; charset=utf-8");
                 case "/app.css":
                     return WebResponse.Text(WebAdminPage.Style, "text/css; charset=utf-8");
                 case "/favicon.ico":
                     return new WebResponse { Status = 204, ContentType = "image/x-icon" };
             }
         }
-        if (!r.Path.StartsWith("/api/")) return WebResponse.Error(404, "Nicht gefunden.");
-        if (r.Method is not ("GET" or "POST")) return WebResponse.Error(405, "Nur GET und POST.");
+        if (!r.Path.StartsWith("/api/")) return WebResponse.Error(404, WebAdminTexts.Get(lang, "srv.notFound"));
+        if (r.Method is not ("GET" or "POST")) return WebResponse.Error(405, WebAdminTexts.Get(lang, "srv.method"));
         if (r.Method == "POST")
         {
             if (!WebHttp.SameOrigin(r))
             {
                 Audit(r.RemoteIp, $"refused {r.Path}: request from another site");
-                return WebResponse.Error(403, "Anfrage von einer fremden Seite abgelehnt.");
+                return WebResponse.Error(403, WebAdminTexts.Get(lang, "srv.origin"));
             }
-            if (!WebHttp.IsJson(r)) return WebResponse.Error(415, "Nur JSON.");
+            if (!WebHttp.IsJson(r)) return WebResponse.Error(415, WebAdminTexts.Get(lang, "srv.json"));
         }
         var now = Now();
         if (r.Path == "/api/login" && r.Method == "POST") return Login(r, now);
         var session = _auth.Validate(r.Header("Cookie"), now);
-        if (session == null) return WebResponse.Error(401, "Nicht angemeldet.");
+        if (session == null) return WebResponse.Error(401, WebAdminTexts.Get(lang, "srv.noSession"));
         if (r.Path == "/api/session" && r.Method == "GET") return WebResponse.Json(new { ok = true, csrf = session.Csrf, via = session.Via });
         if (r.Method == "POST" && !WebAdminAuth.CheckCsrf(session, r.Header("X-CSRF-Token")))
         {
             Audit(r.RemoteIp, $"refused {r.Path}: missing or wrong CSRF token");
-            return WebResponse.Error(403, "Sicherheitsprüfung fehlgeschlagen (CSRF). Seite neu laden.");
+            return WebResponse.Error(403, WebAdminTexts.Get(lang, "srv.csrf"));
         }
         if (r.Path == "/api/logout" && r.Method == "POST")
         {
             _auth.Logout(session.Id);
             Audit(r.RemoteIp, "logout");
-            var bye = WebResponse.Done("Abgemeldet.");
+            var bye = WebResponse.Done(WebAdminTexts.Get(lang, "srv.loggedOut"));
             bye.Headers.Add(("Set-Cookie", WebAdminAuth.ClearCookie()));
             return bye;
         }
@@ -467,22 +471,22 @@ public sealed class WebAdminServer : IDisposable
             case LoginOutcome.Locked:
             {
                 Audit(r.RemoteIp, $"login refused: locked for {result.RetryAfterSeconds} s after too many failures");
-                var locked = WebResponse.Error(429, $"Zu viele Fehlversuche. Bitte in {result.RetryAfterSeconds} s erneut versuchen.");
+                var locked = WebResponse.Error(429, WebAdminTexts.Get(r.Language, "srv.locked", result.RetryAfterSeconds));
                 locked.Headers.Add(("Retry-After", result.RetryAfterSeconds.ToString(CultureInfo.InvariantCulture)));
                 return locked;
             }
             default:
                 Audit(r.RemoteIp, "login failed: wrong token or password");
-                return WebResponse.Error(401, "Token oder Passwort falsch.");
+                return WebResponse.Error(401, WebAdminTexts.Get(r.Language, "srv.wrongSecret"));
         }
     }
 
     WebResponse OnMainThread(WebRequest r, WebSession session)
     {
-        if (_stopped) return WebResponse.Error(503, "Der Server wird beendet.");
+        if (_stopped) return WebResponse.Error(503, WebAdminTexts.Get(r.Language, "srv.ending"));
         var job = new Job { Request = r, Session = session };
         _jobs.Enqueue(job);
-        if (!job.Done.Task.Wait(MainThreadTimeout)) return WebResponse.Error(503, "Der Server antwortet gerade nicht.");
+        if (!job.Done.Task.Wait(MainThreadTimeout)) return WebResponse.Error(503, WebAdminTexts.Get(r.Language, "srv.busy"));
         return job.Done.Task.Result;
     }
 
@@ -495,12 +499,12 @@ public sealed class WebAdminServer : IDisposable
             WebResponse resp;
             try
             {
-                resp = _handle(job.Request, job.Session) ?? WebResponse.Error(404, "Nicht gefunden.");
+                resp = _handle(job.Request, job.Session) ?? WebResponse.Error(404, WebAdminTexts.Get(job.Request.Language, "srv.notFound"));
             }
             catch (Exception e)
             {
                 Enqueue($"[webadmin] {job.Request.Path} failed: {e.GetType().Name}: {e.Message}");
-                resp = WebResponse.Error(500, "Interner Fehler: " + e.Message);
+                resp = WebResponse.Error(500, WebAdminTexts.Get(job.Request.Language, "srv.internal", e.Message));
             }
             job.Done.TrySetResult(resp);
         }
@@ -550,7 +554,7 @@ public sealed class WebAdminServer : IDisposable
         _stopped = true;
         Listening = false;
         try { _listener?.Stop(); } catch (SocketException) { }
-        while (_jobs.TryDequeue(out var job)) job.Done.TrySetResult(WebResponse.Error(503, "Der Server wird beendet."));
+        while (_jobs.TryDequeue(out var job)) job.Done.TrySetResult(WebResponse.Error(503, WebAdminTexts.Get(job.Request.Language, "srv.ending")));
     }
 
     public void Dispose() => Stop();

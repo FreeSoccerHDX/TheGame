@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Gnomeworks.Net;
 
@@ -20,6 +21,54 @@ public static class WebAdminTests
         add("webadmin: 5 failed logins lock the address (even for the right token), other addresses still work, locks grow", RateLimit);
         add("webadmin: HTTP parsing with size limits; Host and Origin checks", Parsing);
         add("webadmin: real socket – page, login wrong/right, 401 without session, 403 without CSRF or from another site, 421 for a foreign host, audit log", EndToEnd);
+        add("webadmin: German and English have the same texts and placeholders, every key in use exists, no text stands in the code", Languages);
+        add("webadmin: language from Accept-Language; inserted names stay as they are", LanguageChoice);
+    }
+
+    static void Languages()
+    {
+        foreach (var (key, (german, english)) in WebAdminTexts.All)
+        {
+            Assert.True(Regex.IsMatch(key, "^[a-z]+\\.[a-zA-Z]+$"), "key " + key);
+            Assert.False(string.IsNullOrWhiteSpace(german) || string.IsNullOrWhiteSpace(english), key + ": empty text");
+            string Holes(string text) => string.Join(" ", Regex.Matches(text, "\\{[^}]*\\}").Select(m => m.Value).Order(StringComparer.Ordinal));
+            Assert.Equal(Holes(german), Holes(english), key + ": placeholders");
+            Assert.True(Regex.IsMatch(Holes(german), "^(\\{\\d\\} ?)*$"), key + ": only {0}, {1} …");
+            Assert.Equal(german.Count(c => c == '`'), english.Count(c => c == '`'), key + ": code marks");
+            Assert.True(german.Count(c => c == '`') % 2 == 0, key + ": pairs of code marks");
+            Assert.False(Regex.IsMatch(english, "[äöüßÄÖÜ„]") && key != "perms.groupHint", key + ": German left in the English text");
+            Assert.False(german.Contains('<') || english.Contains('<'), key + ": texts are not HTML");
+        }
+
+        using var json = System.Text.Json.JsonDocument.Parse(WebAdminTexts.PageJson());
+        var de = json.RootElement.GetProperty("de").EnumerateObject().Select(t => t.Name).ToList();
+        var en = json.RootElement.GetProperty("en").EnumerateObject().Select(t => t.Name).ToList();
+        Assert.True(de.Count > 100 && de.SequenceEqual(en), "the page gets the same keys in both languages");
+        Assert.False(de.Any(k => k.StartsWith(WebAdminTexts.ServerPrefix)), "answers of the server do not go to the page");
+
+        // Every key named in the code exists, and every text is used somewhere.
+        string root = Path.GetDirectoryName(Program.DataFolder);
+        string server = File.ReadAllText(Path.Combine(root, "src", "Main", "MainWebAdmin.cs")) + File.ReadAllText(Path.Combine(root, "src", "Net", "WebAdminHttp.cs"));
+        string page = WebAdminPage.Html + WebAdminPage.Script;
+        string areas = string.Join("|", WebAdminTexts.All.Keys.Select(k => k.Split('.')[0]).Distinct());
+        var used = Regex.Matches(page + server, "[\"']((?:" + areas + ")\\.[a-zA-Z]+)[\"']").Select(m => m.Groups[1].Value).Where(k => k != "server.json").ToHashSet();
+        Assert.Equal("", string.Join(", ", used.Where(k => !WebAdminTexts.All.ContainsKey(k))), "keys without a text");
+        Assert.Equal("", string.Join(", ", WebAdminTexts.All.Keys.Where(k => !used.Contains(k))), "texts nobody uses");
+        foreach (Match m in Regex.Matches(page, "[\"'](srv\\.[a-zA-Z]+)[\"']")) Assert.True(false, "the page has no text for " + m.Value);
+
+        Assert.False(Regex.IsMatch(page.Replace("Deutsch", ""), "[äöüßÄÖÜ„]"), "a German text stands in the page itself");
+        Assert.False(Regex.IsMatch(server, "(Done|Error)\\((\\d+, )?\\$?\""), "an answer without WebAdminTexts");
+        Assert.True(WebAdminPage.AppJs.Contains("const TEXTS = {\"de\":{") && !WebAdminPage.AppJs.Contains("__TEXTS__"), "app.js carries the texts");
+        Assert.False(WebAdminPage.AppJs.Contains("innerHTML") || WebAdminPage.AppJs.Contains("insertAdjacentHTML") || WebAdminPage.AppJs.Contains("http://") || WebAdminPage.AppJs.Contains("https://"), "text only, nothing from outside");
+    }
+
+    static void LanguageChoice()
+    {
+        foreach (var (header, want) in new[] { (null, "de"), ("", "de"), ("de", "de"), ("de-AT,de;q=0.9,en;q=0.8", "de"), ("en-US,en;q=0.9,de;q=0.8", "en"), ("fr-FR, de;q=0.5", "de"), ("fr", "en"), ("*", "en"), ("deu", "en"), ("<script>", "en") })
+            Assert.Equal(want, WebAdminTexts.Language(header), "Accept-Language: " + header);
+        Assert.Equal("Eine Welt „{1} <b>Holz</b>“ gibt es schon.", WebAdminTexts.Get("de", "srv.worldExists", "{1} <b>Holz</b>", "x"), "a name is inserted untouched");
+        Assert.Equal("There already is a world “Holz”.", WebAdminTexts.Get("en", "srv.worldExists", "Holz"), "English");
+        Assert.Equal("World “{3}” created (2000 × 3000 m, Continent).", WebAdminTexts.Get("en", "srv.worldCreated", "{3}", 2000, 3000, "Continent"), "one pass, numbers plain");
     }
 
     static void Secrets()
@@ -218,8 +267,10 @@ public static class WebAdminTests
         try
         {
             var page = Send(port, "GET", "/");
-            Assert.True(page.Status == 200 && page.Body.Contains("Server-Verwaltung") && page.Head.Contains("Content-Security-Policy"), "page served");
-            Assert.Equal(200, Send(port, "GET", "/app.js").Status, "script served");
+            Assert.True(page.Status == 200 && page.Body.Contains("page.heading") && page.Head.Contains("Content-Security-Policy"), "page served");
+            var script = Send(port, "GET", "/app.js");
+            Assert.True(script.Status == 200 && script.Body.Contains("Server administration") && script.Body.Contains("Server-Verwaltung"), "script served with both languages");
+            Assert.True(Send(port, "GET", "/api/status").Body.Contains("Nicht angemeldet.") && Send(port, "GET", "/api/status", null, null, "Accept-Language: en").Body.Contains("Not logged in."), "answers in the language of the request");
             Assert.Equal(401, Send(port, "GET", "/api/status").Status, "no session: 401");
             Assert.Equal(421, Send(port, "GET", "/", host: "evil.example:" + port).Status, "foreign Host: 421");
             var wrong = Send(port, "POST", "/api/login", "{\"secret\":\"falsch\"}");

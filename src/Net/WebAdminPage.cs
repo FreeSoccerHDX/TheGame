@@ -1,5 +1,6 @@
 namespace Gnomeworks.Net;
 
+// 0.49: German and English (WebAdminTexts49.cs); the texts are part of app.js, the page picks one of them.
 // 0.42: the page of the web administration (one HTML file, a stylesheet and a script; no external files, no CDN).
 // The script builds every element with textContent: player names, chat and log lines never become HTML.
 // The Content-Security-Policy of WebHttp.Serialize allows only these three files.
@@ -12,21 +13,21 @@ public static class WebAdminPage
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Gnomeworks – Server-Verwaltung</title>
+<title>Gnomeworks</title>
 <link rel="stylesheet" href="/app.css">
 <script src="/app.js" defer></script>
 </head>
 <body>
 <header>
-  <h1>Gnomeworks <span>Server-Verwaltung</span></h1>
-  <div id="who"></div>
+  <h1>Gnomeworks <span data-t="page.heading"></span></h1>
+  <div id="right"><div id="who"></div><div id="lang" role="group"></div></div>
 </header>
 <section id="login" hidden>
   <form id="loginForm" class="card narrow">
-    <h2>Anmelden</h2>
-    <p>Admin-Token (steht in <code>server.json</code> unter <code>webAdmin.token</code> und in der Server-Ausgabe beim ersten Start) oder Admin-Passwort.</p>
-    <input id="secret" type="password" autocomplete="current-password" placeholder="Token oder Passwort" required>
-    <button type="submit">Anmelden</button>
+    <h2 data-t="login.title"></h2>
+    <p data-t="login.hint"></p>
+    <input id="secret" type="password" autocomplete="current-password" data-placeholder="login.secret" required>
+    <button type="submit" data-t="login.submit"></button>
     <p id="loginError" class="bad"></p>
   </form>
 </section>
@@ -48,6 +49,10 @@ h1 { font-size: 20px; margin: 0; color: var(--accent); }
 h1 span { color: var(--text); font-weight: normal; }
 h2 { font-size: 17px; margin: 0 0 10px; }
 h3 { font-size: 15px; margin: 14px 0 6px; color: var(--dim); }
+#right { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px; }
+#lang { display: flex; gap: 4px; }
+#lang button { margin: 0; padding: 3px 9px; color: var(--dim); }
+#lang button.on { color: var(--text); border-color: var(--accent); }
 nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); }
 nav button { background: none; border: 1px solid transparent; border-bottom: none; color: var(--dim); border-radius: 6px 6px 0 0; }
 nav button.on { background: var(--card); color: var(--text); border-color: var(--line); }
@@ -90,12 +95,64 @@ let csrf = null;
 let tab = 'status';
 let timer = null;
 let toastTimer = null;
-let cache = {};
+let via = '';
+const TEXTS = __TEXTS__;
+const LANG_KEY = 'gw_lang';
+let lang = pickLanguage();
 
 const TABS = [
-  ['status', 'Übersicht'], ['players', 'Spieler'], ['perms', 'Rechte & Sperren'], ['settings', 'Einstellungen'],
-  ['worlds', 'Welten'], ['backups', 'Sicherungen'], ['log', 'Protokoll'], ['access', 'Zugang'],
+  ['status', 'tab.status'], ['players', 'tab.players'], ['perms', 'tab.perms'], ['settings', 'tab.settings'],
+  ['worlds', 'tab.worlds'], ['backups', 'tab.backups'], ['log', 'tab.log'], ['access', 'tab.access'],
 ];
+
+// The language chosen here (kept in this browser), else the first of the browser's languages we have, else English.
+function pickLanguage() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === 'de' || saved === 'en') return saved;
+  } catch (e) { } // storage switched off
+  for (const l of navigator.languages || [navigator.language]) {
+    const code = String(l).slice(0, 2).toLowerCase();
+    if (code === 'de' || code === 'en') return code;
+  }
+  return 'en';
+}
+
+// A text in the chosen language; {0}, {1} … are replaced in one pass, so names are never read as text of ours.
+function t(key, ...values) {
+  return TEXTS[lang][key].replace(/\{(\d+)\}/g, (hole, i) => i < values.length ? String(values[i]) : hole);
+}
+
+function locale() { return lang === 'de' ? 'de-DE' : 'en-US'; }
+function num(n, digits) { return n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }); }
+function when(utc) { return new Date(utc).toLocaleString(locale()); }
+function heads(...keys) { return el('tr', null, keys.map(k => el('th', { text: k ? t(k) : '' }))); }
+
+// The fixed parts of the page: [data-t] and [data-placeholder] name their text; `…` becomes a code element.
+function showTexts() {
+  document.documentElement.lang = lang;
+  document.title = t('page.title');
+  for (const e of document.querySelectorAll('[data-t]')) {
+    e.textContent = '';
+    t(e.dataset.t).split('`').forEach((part, i) => e.append(i % 2 ? el('code', { text: part }) : part));
+  }
+  for (const e of document.querySelectorAll('[data-placeholder]')) e.placeholder = t(e.dataset.placeholder);
+  const box = document.getElementById('lang');
+  box.textContent = '';
+  box.setAttribute('aria-label', t('page.language'));
+  for (const [code, name] of [['de', 'Deutsch'], ['en', 'English']])
+    box.append(el('button', { type: 'button', lang: code, class: code === lang ? 'on' : '', 'aria-pressed': code === lang ? 'true' : 'false', text: name, onclick: () => setLanguage(code) }));
+}
+
+function setLanguage(code) {
+  if (code === lang) return;
+  lang = code;
+  try { localStorage.setItem(LANG_KEY, code); } catch (e) { }
+  document.getElementById('loginError').textContent = '';
+  document.getElementById('toast').hidden = true;
+  showTexts();
+  if (csrf) showApp();
+}
 
 function el(tag, props, ...kids) {
   const e = document.createElement(tag);
@@ -116,26 +173,27 @@ function el(tag, props, ...kids) {
 }
 
 function toast(text, bad) {
-  const t = document.getElementById('toast');
-  t.textContent = text;
-  t.className = bad ? 'bad' : '';
-  t.hidden = false;
+  const box = document.getElementById('toast');
+  box.textContent = text;
+  box.className = bad ? 'bad' : '';
+  box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 8000 : 4000);
+  toastTimer = setTimeout(() => { box.hidden = true; }, bad ? 8000 : 4000);
 }
 
 async function api(method, path, body) {
-  const opt = { method, credentials: 'same-origin', headers: {} };
+  const opt = { method, credentials: 'same-origin', headers: { 'Accept-Language': lang } };
   if (method === 'POST') {
     opt.headers['Content-Type'] = 'application/json';
     if (csrf) opt.headers['X-CSRF-Token'] = csrf;
     opt.body = JSON.stringify(body || {});
   }
-  const r = await fetch(path, opt);
+  let r;
+  try { r = await fetch(path, opt); } catch (e) { throw new Error(t('all.offline')); }
   let data = {};
   try { data = await r.json(); } catch (e) { data = {}; }
-  if (r.status === 401 && path !== '/api/login') { showLogin(); throw new Error(data.error || 'Nicht angemeldet.'); }
-  if (!r.ok) throw new Error(data.error || ('Fehler ' + r.status));
+  if (r.status === 401 && path !== '/api/login') { showLogin(); throw new Error(data.error || t('login.none')); }
+  if (!r.ok) throw new Error(data.error || t('all.error', r.status));
   return data;
 }
 
@@ -143,7 +201,7 @@ async function act(path, body, question) {
   if (question && !confirm(question)) return null;
   try {
     const d = await api('POST', path, body);
-    toast(d.message || 'Erledigt.', d.ok === false);
+    toast(d.message || t('all.done'), d.ok === false);
     setTimeout(render, 400);
     return d;
   } catch (e) {
@@ -161,19 +219,21 @@ function showLogin() {
   document.getElementById('secret').focus();
 }
 
-function showApp(via) {
+function showApp() {
   document.getElementById('login').hidden = true;
   document.getElementById('app').hidden = false;
   const who = document.getElementById('who');
   who.textContent = '';
-  who.append('Angemeldet (' + via + ') ', el('button', { onclick: logout, text: 'Abmelden' }));
+  who.append(t('login.as', viaText(via)) + ' ', el('button', { onclick: logout, text: t('login.out') }));
   const nav = document.getElementById('tabs');
   nav.textContent = '';
-  for (const [key, label] of TABS) nav.append(el('button', { class: key === tab ? 'on' : '', onclick: () => { tab = key; showApp(via); }, text: label }));
+  for (const [key, label] of TABS) nav.append(el('button', { class: key === tab ? 'on' : '', onclick: () => { tab = key; showApp(); }, text: t(label) }));
   render();
   clearInterval(timer);
   timer = setInterval(() => { if (tab === 'status' || tab === 'players' || tab === 'log') render(true); }, 3000);
 }
+
+function viaText(v) { return v === 'Passwort' ? t('via.password') : v === 'Token' ? t('via.token') : v; }
 
 async function logout() {
   try { await api('POST', '/api/logout', {}); } catch (e) { }
@@ -181,6 +241,7 @@ async function logout() {
 }
 
 async function start() {
+  showTexts();
   document.getElementById('loginForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const box = document.getElementById('secret');
@@ -190,7 +251,8 @@ async function start() {
       const d = await api('POST', '/api/login', { secret: box.value });
       box.value = '';
       csrf = d.csrf;
-      showApp(d.via);
+      via = d.via;
+      showApp();
     } catch (e) {
       err.textContent = e.message;
     }
@@ -198,7 +260,8 @@ async function start() {
   try {
     const s = await api('GET', '/api/session');
     csrf = s.csrf;
-    showApp(s.via);
+    via = s.via;
+    showApp();
   } catch (e) {
     showLogin();
   }
@@ -211,7 +274,7 @@ function fmtTime(sec) {
 }
 
 function fmtBytes(b) {
-  if (b > 1048576) return (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
+  if (b > 1048576) return num(b / 1048576, 1) + ' MB';
   if (b > 1024) return Math.round(b / 1024) + ' KB';
   return b + ' B';
 }
@@ -222,11 +285,13 @@ function field(label, input, hint) { return el('div', null, el('label', { text: 
 
 let renderBusy = false;
 async function render(quiet) {
-  if (renderBusy) return;
+  if (renderBusy) { if (!quiet) setTimeout(render, 100); return; } // a click during the 3 s refresh is not lost
   renderBusy = true;
+  const asked = tab + lang;
   const view = document.getElementById('view');
   try {
     const node = await VIEWS[tab]();
+    if (asked !== tab + lang) return; // another tab or language was chosen meanwhile
     if (quiet && document.activeElement && view.contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON') return; // do not replace a field being typed in
     const scroll = view.querySelector('pre') ? view.querySelector('pre').scrollTop : null;
     view.textContent = '';
@@ -243,28 +308,27 @@ async function render(quiet) {
 const VIEWS = {
   async status() {
     const s = await api('GET', '/api/status');
-    cache.status = s;
-    const say = el('input', { type: 'text', maxlength: 200, placeholder: 'Nachricht an alle Spieler' });
+    const say = el('input', { type: 'text', maxlength: 200, placeholder: t('status.sayHint') });
     return el('div', null,
       s.notes.length ? el('div', { class: 'card warn' }, s.notes.map(n => el('div', { text: n }))) : null,
       el('div', { class: 'grid' },
         el('div', { class: 'card' }, el('h2', { text: s.name }), dl([
-          ['Version', s.version], ['Laufzeit', fmtTime(s.uptime)], ['Port', s.bind + ':' + s.port + ' (UDP)'],
-          ['Spieler', s.players.length + ' / ' + s.maxPlayers], ['Zustand', s.paused ? 'angehalten (niemand da)' : 'läuft']])),
-        el('div', { class: 'card' }, el('h2', { text: 'Welt „' + s.world.name + '“' }), dl([
-          ['Kartentyp', s.world.mapLabel], ['Größe', s.world.width + ' × ' + s.world.height + ' m'], ['Seed', s.world.seedText || String(s.world.seed)],
-          ['Tag / Uhrzeit', 'Tag ' + s.day + ', ' + s.time], ['Einheiten', s.units], ['Gebäude', s.buildings], ['Sicherungen', s.backups]])),
-        el('div', { class: 'card' }, el('h2', { text: 'Leistung' }), dl([
-          ['Tick-Last', s.tickMs.toFixed(2).replace('.', ',') + ' ms im Mittel, ' + s.tickMaxMs.toFixed(1).replace('.', ',') + ' ms höchstens'],
-          ['Ticks/s', s.ticksPerSecond.toFixed(1).replace('.', ',')], ['Bilder/s', s.fps.toFixed(0)],
-          ['Mods', s.mods.length ? s.mods.map(m => m.name + ' ' + m.version).join(', ') : 'keine']]))),
-      el('div', { class: 'card' }, el('h2', { text: 'Aktionen' }),
-        el('div', { class: 'row' }, say, el('button', { class: 'main', text: 'Senden', onclick: async () => { if (say.value.trim()) { await act('/api/say', { text: say.value }); say.value = ''; } } })),
+          [t('all.version'), s.version], [t('status.uptime'), fmtTime(s.uptime)], [t('status.port'), s.bind + ':' + s.port + ' (UDP)'],
+          [t('status.players'), s.players.length + ' / ' + s.maxPlayers], [t('status.state'), s.paused ? t('status.paused') : t('status.running')]])),
+        el('div', { class: 'card' }, el('h2', { text: t('status.world', s.world.name) }), dl([
+          [t('all.mapType'), s.world.mapLabel], [t('all.size'), s.world.width + ' × ' + s.world.height + ' m'], [t('all.seed'), s.world.seedText || String(s.world.seed)],
+          [t('status.dayTime'), t('status.day', s.day, s.time)], [t('status.units'), s.units], [t('status.buildings'), s.buildings], [t('status.backups'), s.backups]])),
+        el('div', { class: 'card' }, el('h2', { text: t('status.load') }), dl([
+          [t('status.tickLoad'), t('status.tickText', num(s.tickMs, 2), num(s.tickMaxMs, 1))],
+          [t('status.ticks'), num(s.ticksPerSecond, 1)], [t('status.fps'), s.fps.toFixed(0)],
+          [t('status.mods'), s.mods.length ? s.mods.map(m => m.name + ' ' + m.version).join(', ') : t('status.noMods')]]))),
+      el('div', { class: 'card' }, el('h2', { text: t('status.actions') }),
+        el('div', { class: 'row' }, say, el('button', { class: 'main', text: t('status.send'), onclick: async () => { if (say.value.trim()) { await act('/api/say', { text: say.value }); say.value = ''; } } })),
         el('div', null,
-          el('button', { text: 'Jetzt speichern', onclick: () => act('/api/save') }),
-          el('button', { text: 'Sicherung anlegen', onclick: () => act('/api/backup') }),
-          el('button', { class: 'danger', text: 'Neustart', onclick: () => act('/api/restart', {}, 'Server neu starten? Alle Spieler werden getrennt, die Welt wird vorher gespeichert.') }),
-          el('button', { class: 'danger', text: 'Server stoppen', onclick: () => act('/api/stop', {}, 'Server beenden? Er startet danach nicht von selbst neu.') }))));
+          el('button', { text: t('status.save'), onclick: () => act('/api/save') }),
+          el('button', { text: t('all.backup'), onclick: () => act('/api/backup') }),
+          el('button', { class: 'danger', text: t('status.restart'), onclick: () => act('/api/restart', {}, t('status.restartAsk')) }),
+          el('button', { class: 'danger', text: t('status.stop'), onclick: () => act('/api/stop', {}, t('status.stopAsk')) }))));
   },
 
   async players() {
@@ -273,45 +337,45 @@ const VIEWS = {
       el('td', { text: p.name }), el('td', { text: '#' + p.netId }), el('td', null, el('code', { text: p.playerId })),
       el('td', { text: p.ping >= 0 ? p.ping + ' ms' : '–' }), el('td', { text: p.role }),
       el('td', null,
-        el('button', { text: 'Kicken', onclick: () => { const r = prompt('Grund für den Kick von ' + p.name + ' (optional):', ''); if (r !== null) act('/api/kick', { netId: p.netId, reason: r }); } }),
-        el('button', { class: 'danger', text: 'Bannen', onclick: () => { const r = prompt('Grund für die Sperre von ' + p.name + ' (optional):', ''); if (r !== null) act('/api/ban', { target: p.playerId, reason: r }); } }),
-        p.admin ? el('button', { text: 'Admin nehmen', onclick: () => act('/api/deop', { target: p.playerId }, p.name + ' die Adminrechte nehmen?') })
-                : el('button', { text: 'Zum Admin machen', onclick: () => act('/api/op', { target: p.playerId }, p.name + ' Adminrechte geben (alle Befehle)?') }))));
-    return el('div', { class: 'card' }, el('h2', { text: 'Verbundene Spieler (' + s.players.length + ' / ' + s.maxPlayers + ')' }),
-      rows.length ? el('table', null, el('tr', null, ['Name', 'Nr.', 'Spieler-Id', 'Ping', 'Rolle', ''].map(h => el('th', { text: h }))), rows)
-                  : el('p', { class: 'hint', text: 'Niemand verbunden.' }));
+        el('button', { text: t('players.kick'), onclick: () => { const r = prompt(t('players.kickAsk', p.name), ''); if (r !== null) act('/api/kick', { netId: p.netId, reason: r }); } }),
+        el('button', { class: 'danger', text: t('players.ban'), onclick: () => { const r = prompt(t('players.banAsk', p.name), ''); if (r !== null) act('/api/ban', { target: p.playerId, reason: r }); } }),
+        p.admin ? el('button', { text: t('all.opTake'), onclick: () => act('/api/deop', { target: p.playerId }, t('players.opTakeAsk', p.name)) })
+                : el('button', { text: t('players.opGive'), onclick: () => act('/api/op', { target: p.playerId }, t('players.opGiveAsk', p.name)) }))));
+    return el('div', { class: 'card' }, el('h2', { text: t('players.title', s.players.length, s.maxPlayers) }),
+      rows.length ? el('table', null, heads('all.name', 'players.number', 'all.playerId', 'players.ping', 'players.role', ''), rows)
+                  : el('p', { class: 'hint', text: t('players.none') }));
   },
 
   async perms() {
     const p = await api('GET', '/api/perms');
-    const banId = el('input', { type: 'text', placeholder: 'Spieler-Id (32 Zeichen) oder Name eines Verbundenen' });
-    const banReason = el('input', { type: 'text', placeholder: 'Grund (optional)' });
-    const opId = el('input', { type: 'text', placeholder: 'Spieler-Id oder Name' });
-    const grantWho = el('input', { type: 'text', placeholder: 'Spieler-Id oder Name' });
-    const grantWhat = el('input', { type: 'text', placeholder: 'Recht (game.command.time) oder @Gruppe' });
+    const banId = el('input', { type: 'text', placeholder: t('perms.banWho') });
+    const banReason = el('input', { type: 'text', placeholder: t('all.reason') });
+    const opId = el('input', { type: 'text', placeholder: t('all.idOrName') });
+    const grantWho = el('input', { type: 'text', placeholder: t('all.idOrName') });
+    const grantWhat = el('input', { type: 'text', placeholder: t('perms.what') });
     return el('div', null,
-      el('div', { class: 'card' }, el('h2', { text: 'Admins und Spielerrechte' }),
-        p.players.length ? el('table', null, el('tr', null, ['Name', 'Spieler-Id', 'Gruppen', 'Eigene Rechte', ''].map(h => el('th', { text: h }))),
+      el('div', { class: 'card' }, el('h2', { text: t('perms.title') }),
+        p.players.length ? el('table', null, heads('all.name', 'all.playerId', 'perms.groups', 'perms.own', ''),
           p.players.map(x => el('tr', null, el('td', { text: x.name || '–' }), el('td', null, el('code', { text: x.playerId })),
             el('td', { text: x.groups.join(', ') || '–' }), el('td', { text: x.permissions.join(', ') || '–' }),
-            el('td', null, x.admin ? el('button', { text: 'Admin nehmen', onclick: () => act('/api/deop', { target: x.playerId }, 'Adminrechte nehmen?') }) : null))))
-          : el('p', { class: 'hint', text: 'Noch niemand eingetragen.' }),
-        el('h3', { text: 'Admin hinzufügen' }), el('div', { class: 'row' }, opId, el('button', { text: 'Admin geben', onclick: () => act('/api/op', { target: opId.value }) })),
-        el('h3', { text: 'Recht oder Gruppe geben / nehmen' }),
+            el('td', null, x.admin ? el('button', { text: t('all.opTake'), onclick: () => act('/api/deop', { target: x.playerId }, t('perms.opTakeAsk')) }) : null))))
+          : el('p', { class: 'hint', text: t('perms.none') }),
+        el('h3', { text: t('perms.addAdmin') }), el('div', { class: 'row' }, opId, el('button', { text: t('perms.opGive'), onclick: () => act('/api/op', { target: opId.value }) })),
+        el('h3', { text: t('perms.change') }),
         el('div', { class: 'row' }, grantWho, grantWhat,
-          el('button', { text: 'Geben', onclick: () => act('/api/grant', { target: grantWho.value, what: grantWhat.value }) }),
-          el('button', { text: 'Nehmen', onclick: () => act('/api/revoke', { target: grantWho.value, what: grantWhat.value }) })),
-        el('h3', { text: 'Gruppen' }),
-        el('table', null, el('tr', null, ['Gruppe', 'erbt von', 'Rechte'].map(h => el('th', { text: h }))),
+          el('button', { text: t('perms.grant'), onclick: () => act('/api/grant', { target: grantWho.value, what: grantWhat.value }) }),
+          el('button', { text: t('perms.revoke'), onclick: () => act('/api/revoke', { target: grantWho.value, what: grantWhat.value }) })),
+        el('h3', { text: t('perms.groups') }),
+        el('table', null, heads('perms.group', 'perms.inherits', 'perms.permissions'),
           p.groups.map(g => el('tr', null, el('td', { text: g.name + (g.title ? ' (' + g.title + ')' : '') }), el('td', { text: g.inherits.join(', ') || '–' }), el('td', { text: g.permissions.join(', ') || '–' })))),
-        el('p', { class: 'hint', text: 'Gruppen selbst ändert man in server.json (docs/SERVER.md, „Rollen, Rechte und Befehle“).' })),
-      el('div', { class: 'card' }, el('h2', { text: 'Gesperrte Spieler' }),
-        p.bans.length ? el('table', null, el('tr', null, ['Name', 'Spieler-Id', 'Grund', 'von', 'seit', ''].map(h => el('th', { text: h }))),
+        el('p', { class: 'hint', text: t('perms.groupHint') })),
+      el('div', { class: 'card' }, el('h2', { text: t('perms.banned') }),
+        p.bans.length ? el('table', null, heads('all.name', 'all.playerId', 'perms.reason', 'perms.by', 'perms.since', ''),
           p.bans.map(b => el('tr', null, el('td', { text: b.name || '–' }), el('td', null, el('code', { text: b.playerId })), el('td', { text: b.reason || '–' }),
-            el('td', { text: b.by }), el('td', { text: new Date(b.utc).toLocaleString('de-DE') }),
-            el('td', null, el('button', { text: 'Entsperren', onclick: () => act('/api/unban', { target: b.playerId }) })))))
-          : el('p', { class: 'hint', text: 'Niemand gesperrt.' }),
-        el('h3', { text: 'Sperren' }), el('div', { class: 'row' }, banId, banReason, el('button', { class: 'danger', text: 'Sperren', onclick: () => act('/api/ban', { target: banId.value, reason: banReason.value }) }))));
+            el('td', { text: b.by }), el('td', { text: when(b.utc) }),
+            el('td', null, el('button', { text: t('all.unban'), onclick: () => act('/api/unban', { target: b.playerId }) })))))
+          : el('p', { class: 'hint', text: t('perms.noBans') }),
+        el('h3', { text: t('perms.ban') }), el('div', { class: 'row' }, banId, banReason, el('button', { class: 'danger', text: t('perms.ban'), onclick: () => act('/api/ban', { target: banId.value, reason: banReason.value }) }))));
   },
 
   async settings() {
@@ -319,18 +383,18 @@ const VIEWS = {
     const f = {
       name: el('input', { type: 'text', value: s.name, maxlength: 80 }),
       motd: el('input', { type: 'text', value: s.motd, maxlength: 200 }),
-      password: el('input', { type: 'password', autocomplete: 'new-password', placeholder: s.passwordSet ? '(gesetzt – leer lassen = unverändert)' : '(kein Passwort)' }),
+      password: el('input', { type: 'password', autocomplete: 'new-password', placeholder: s.passwordSet ? t('settings.passwordSet') : t('settings.passwordNone') }),
       clearPassword: el('input', { type: 'checkbox' }),
       maxPlayers: el('input', { type: 'number', min: 1, max: 64, value: s.maxPlayers }),
       port: el('input', { type: 'number', min: 1, max: 65535, value: s.port }),
-      bind: el('input', { type: 'text', value: s.bind, placeholder: 'leer = alle Adressen' }),
+      bind: el('input', { type: 'text', value: s.bind, placeholder: t('settings.bindHint') }),
       backupMinutes: el('input', { type: 'number', min: 0, step: 'any', value: s.backupMinutes }),
       backupsKept: el('input', { type: 'number', min: 1, max: 1000, value: s.backupsKept }),
       statusLogSeconds: el('input', { type: 'number', min: 0, step: 'any', value: s.statusLogSeconds }),
       pauseWhenEmpty: el('input', { type: 'checkbox', checked: s.pauseWhenEmpty }),
       restoreCorrupt: el('input', { type: 'checkbox', checked: s.restoreCorrupt }),
       pvp: el('input', { type: 'checkbox', checked: s.pvp }),
-      aiVillages: el('select', null, [['world', 'wie in der Welt eingestellt (' + s.aiVillagesWorld + ')'], ['easy', 'Leicht'], ['normal', 'Mittel'], ['hard', 'Schwer']]
+      aiVillages: el('select', null, [['world', t('settings.aiWorld', s.aiVillagesWorld)], ['easy', t('settings.aiEasy')], ['normal', t('settings.aiNormal')], ['hard', t('settings.aiHard')]]
         .map(o => el('option', { value: o[0], text: o[1] }))),
     };
     f.aiVillages.value = s.aiVillages;
@@ -344,36 +408,36 @@ const VIEWS = {
       if (f.clearPassword.checked) body.password = ''; else if (f.password.value) body.password = f.password.value;
       await act('/api/settings', body);
     };
-    return el('div', { class: 'card' }, el('h2', { text: 'Server-Einstellungen (server.json)' }),
-      el('p', { class: 'hint', text: 'Datei: ' + s.configPath }),
+    return el('div', { class: 'card' }, el('h2', { text: t('settings.title') }),
+      el('p', { class: 'hint', text: t('settings.file', s.configPath) }),
       el('div', { class: 'grid' },
         el('div', null,
-          field('Name des Servers', f.name), field('Begrüßung beim Beitritt', f.motd),
-          field('Passwort zum Beitreten', f.password), el('label', { class: 'check' }, f.clearPassword, 'Passwort entfernen'),
-          field('Höchstzahl Spieler', f.maxPlayers, 'gilt nach einem Neustart'),
-          field('UDP-Port', f.port, 'gilt nach einem Neustart'), field('Adresse (bind)', f.bind, 'gilt nach einem Neustart')),
+          field(t('settings.name'), f.name), field(t('settings.motd'), f.motd),
+          field(t('settings.password'), f.password), el('label', { class: 'check' }, f.clearPassword, t('settings.passwordClear')),
+          field(t('settings.maxPlayers'), f.maxPlayers, t('all.afterRestart')),
+          field(t('settings.port'), f.port, t('all.afterRestart')), field(t('settings.bind'), f.bind, t('all.afterRestart'))),
         el('div', null,
-          field('Sicherung alle … Minuten (0 = aus)', f.backupMinutes), field('Automatische Sicherungen behalten', f.backupsKept),
-          field('Statuszeile im Log alle … Sekunden (0 = aus)', f.statusLogSeconds),
-          field('KI-Dörfer: Schwierigkeit', f.aiVillages, 'gilt sofort, auch für bestehende KI-Dörfer'),
-          el('label', { class: 'check' }, f.pauseWhenEmpty, 'Ohne Spieler anhalten'),
-          el('label', { class: 'check' }, f.restoreCorrupt, 'Beschädigte Welt beim Start aus der neuesten Sicherung wiederherstellen'),
-          el('label', { class: 'check' }, f.pvp, 'PvP: Schaden zwischen Clans im Krieg (aktive Welt, sofort)'))),
-      el('p', null, el('button', { class: 'main', text: 'Speichern', onclick: save })),
-      el('p', { class: 'hint', text: 'Name, Passwort, Begrüßung, Sicherungen, Pause, PvP und KI-Dörfer gelten sofort; Port, Adresse und Spielerzahl nach einem Neustart. Kommandozeilen-Schalter (--port=, --world= …) gehen vor.' }));
+          field(t('settings.backupMinutes'), f.backupMinutes), field(t('settings.backupsKept'), f.backupsKept),
+          field(t('settings.statusLog'), f.statusLogSeconds),
+          field(t('settings.ai'), f.aiVillages, t('settings.aiHint')),
+          el('label', { class: 'check' }, f.pauseWhenEmpty, t('settings.pause')),
+          el('label', { class: 'check' }, f.restoreCorrupt, t('settings.restore')),
+          el('label', { class: 'check' }, f.pvp, t('settings.pvp')))),
+      el('p', null, el('button', { class: 'main', text: t('settings.save'), onclick: save })),
+      el('p', { class: 'hint', text: t('settings.hint') }));
   },
 
   async worlds() {
     const w = await api('GET', '/api/worlds');
-    const name = el('input', { type: 'text', maxlength: 60, placeholder: 'Name der neuen Welt' });
-    const seed = el('input', { type: 'text', maxlength: 60, placeholder: 'leer = zufällig' });
+    const name = el('input', { type: 'text', maxlength: 60, placeholder: t('worlds.newName') });
+    const seed = el('input', { type: 'text', maxlength: 60, placeholder: t('worlds.seedHint') });
     const size = el('select', null, w.sizes.map(s => el('option', { value: s.key, text: s.label })));
     size.value = 'medium';
     const width = el('input', { type: 'number', min: 2000, max: 100000, value: 25000 });
     const height = el('input', { type: 'number', min: 2000, max: 100000, value: 25000 });
     const custom = el('div', { class: 'row', hidden: true }, width, height);
     size.addEventListener('change', () => { custom.hidden = size.value !== 'custom'; });
-    const map = el('select', null, w.mapTypes.map(m => el('option', { value: m.key, text: m.label + ' (ab ' + m.minSize + ' m)' })));
+    const map = el('select', null, w.mapTypes.map(m => el('option', { value: m.key, text: t('worlds.minSize', m.label, m.minSize) })));
     const bridges = el('input', { type: 'checkbox', checked: true });
     const enemies = el('select', null, w.enemies.map(m => el('option', { value: m.key, text: m.label })));
     enemies.value = 'normal';
@@ -382,73 +446,76 @@ const VIEWS = {
     const workers = el('select', null, w.workerStarts.map(m => el('option', { value: m.key, text: m.label })));
     const activate = el('input', { type: 'checkbox', checked: true });
     const rows = w.worlds.map(x => el('tr', null,
-      el('td', null, x.name, x.active ? el('span', { class: 'good', text: ' (läuft)' }) : null, x.selected && !x.active ? el('span', { class: 'warn', text: ' (nach Neustart)' }) : null),
+      el('td', null, x.name, x.active ? el('span', { class: 'good', text: ' ' + t('worlds.running') }) : null, x.selected && !x.active ? el('span', { class: 'warn', text: ' ' + t('worlds.next') }) : null),
       el('td', { text: x.mapLabel }), el('td', { text: x.width + ' × ' + x.height }), el('td', { text: x.seedText || String(x.seed) }),
-      el('td', { text: fmtTime(x.playSeconds) }), el('td', { text: x.lastPlayed ? new Date(x.lastPlayed).toLocaleString('de-DE') : '–' }),
-      el('td', null, x.selected ? null : el('button', { text: 'Als aktive Welt wählen', onclick: () => act('/api/worlds/activate', { name: x.name }) }))));
+      el('td', { text: fmtTime(x.playSeconds) }), el('td', { text: x.lastPlayed ? when(x.lastPlayed) : '–' }),
+      el('td', null, x.selected ? null : el('button', { text: t('worlds.choose'), onclick: () => act('/api/worlds/activate', { name: x.name }) }))));
     return el('div', null,
       w.note ? el('div', { class: 'card warn', text: w.note }) : null,
-      el('div', { class: 'card' }, el('h2', { text: 'Welten' }),
-        el('table', null, el('tr', null, ['Name', 'Kartentyp', 'Größe (m)', 'Seed', 'Spielzeit', 'Zuletzt', ''].map(h => el('th', { text: h }))), rows),
-        el('p', { class: 'hint', text: 'Die gewählte Welt lädt der Server beim nächsten Start.' }),
-        el('button', { class: 'danger', text: 'Jetzt neu starten', onclick: () => act('/api/restart', {}, 'Server jetzt neu starten? Alle Spieler werden getrennt.') })),
-      el('div', { class: 'card' }, el('h2', { text: 'Neue Welt anlegen' }),
+      el('div', { class: 'card' }, el('h2', { text: t('worlds.title') }),
+        el('table', null, heads('all.name', 'all.mapType', 'worlds.sizeM', 'all.seed', 'worlds.playTime', 'worlds.last', ''), rows),
+        el('p', { class: 'hint', text: t('worlds.hint') }),
+        el('button', { class: 'danger', text: t('worlds.restart'), onclick: () => act('/api/restart', {}, t('worlds.restartAsk')) })),
+      el('div', { class: 'card' }, el('h2', { text: t('worlds.new') }),
         el('div', { class: 'grid' },
-          el('div', null, field('Name', name), field('Seed', seed), field('Größe', size), custom),
-          el('div', null, field('Kartentyp', map), el('label', { class: 'check' }, bridges, 'Landbrücken (Zwei/Vier Kontinente)'),
-            field('Gegner', enemies), field('Ereignisse', events), field('Arbeiter zu Beginn', workers),
-            el('label', { class: 'check' }, activate, 'Danach als aktive Welt wählen'))),
-        el('p', null, el('button', { class: 'main', text: 'Welt anlegen', onclick: () => act('/api/worlds/create', {
+          el('div', null, field(t('all.name'), name), field(t('all.seed'), seed), field(t('all.size'), size), custom),
+          el('div', null, field(t('all.mapType'), map), el('label', { class: 'check' }, bridges, t('worlds.bridges')),
+            field(t('worlds.enemies'), enemies), field(t('worlds.events'), events), field(t('worlds.workers'), workers),
+            el('label', { class: 'check' }, activate, t('worlds.activate')))),
+        el('p', null, el('button', { class: 'main', text: t('worlds.create'), onclick: () => act('/api/worlds/create', {
           name: name.value, seed: seed.value, size: size.value, width: +width.value, height: +height.value, mapType: map.value,
           landBridges: bridges.checked, enemies: enemies.value, events: events.value, workerStart: +workers.value, activate: activate.checked }) }))));
   },
 
   async backups() {
     const b = await api('GET', '/api/backups');
-    return el('div', { class: 'card' }, el('h2', { text: 'Sicherungen der Welt „' + b.world + '“' }),
-      el('p', null, el('button', { class: 'main', text: 'Sicherung anlegen', onclick: () => act('/api/backup') })),
-      b.backups.length ? el('table', null, el('tr', null, ['Datei', 'Art', 'Zeit', 'Version', 'Größe', ''].map(h => el('th', { text: h }))),
+    return el('div', { class: 'card' }, el('h2', { text: t('backups.title', b.world) }),
+      el('p', null, el('button', { class: 'main', text: t('all.backup'), onclick: () => act('/api/backup') })),
+      b.backups.length ? el('table', null, heads('backups.file', 'backups.kind', 'backups.time', 'all.version', 'all.size', ''),
         b.backups.map(x => el('tr', null, el('td', null, el('code', { text: x.file })), el('td', { text: x.reason }),
-          el('td', { text: new Date(x.utc).toLocaleString('de-DE') }), el('td', { text: x.version || '–' }), el('td', { text: fmtBytes(x.bytes) }),
-          el('td', null, el('button', { class: 'danger', text: 'Wiederherstellen', onclick: () => act('/api/restore', { file: x.file },
-            'Sicherung ' + x.file + ' wiederherstellen? Der aktuelle Stand wird vorher gesichert, der Server startet neu.') })))))
-        : el('p', { class: 'hint', text: 'Noch keine Sicherung.' }));
+          el('td', { text: when(x.utc) }), el('td', { text: x.version || '–' }), el('td', { text: fmtBytes(x.bytes) }),
+          el('td', null, el('button', { class: 'danger', text: t('backups.restore'), onclick: () => act('/api/restore', { file: x.file },
+            t('backups.restoreAsk', x.file)) })))))
+        : el('p', { class: 'hint', text: t('backups.none') }));
   },
 
   async log() {
     const l = await api('GET', '/api/log?lines=400');
-    const cmd = el('input', { type: 'text', maxlength: 200, placeholder: 'Befehl wie in der Server-Konsole, z. B. status, players, time 08:00' });
+    const cmd = el('input', { type: 'text', maxlength: 200, placeholder: t('log.command') });
     const run = async () => { if (!cmd.value.trim()) return; const d = await act('/api/command', { line: cmd.value }); if (d) cmd.value = ''; };
     cmd.addEventListener('keydown', ev => { if (ev.key === 'Enter') run(); });
     return el('div', null,
-      el('div', { class: 'card' }, el('h2', { text: 'Konsole' }), el('div', { class: 'row' }, cmd, el('button', { class: 'main', text: 'Ausführen', onclick: run }))),
-      el('div', { class: 'card' }, el('h2', { text: 'Server-Protokoll (letzte Zeilen)' }), el('pre', { class: 'follow', text: l.lines.join('\n') })),
-      el('div', { class: 'card' }, el('h2', { text: 'Logbuch der Web-Verwaltung' }), el('p', { class: 'hint', text: l.auditPath }), el('pre', { text: l.audit.join('\n') || '–' })));
+      el('div', { class: 'card' }, el('h2', { text: t('log.console') }), el('div', { class: 'row' }, cmd, el('button', { class: 'main', text: t('log.run'), onclick: run }))),
+      el('div', { class: 'card' }, el('h2', { text: t('log.server') }), el('pre', { class: 'follow', text: l.lines.join('\n') })),
+      el('div', { class: 'card' }, el('h2', { text: t('log.audit') }), el('p', { class: 'hint', text: l.auditPath }), el('pre', { text: l.audit.join('\n') || '–' })));
   },
 
   async access() {
     const a = await api('GET', '/api/access');
-    const pw = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'neues Admin-Passwort (mind. 10 Zeichen)' });
+    const pw = el('input', { type: 'password', autocomplete: 'new-password', placeholder: t('access.newPassword') });
     const tokenBox = el('div');
     return el('div', null,
-      el('div', { class: 'card' }, el('h2', { text: 'Zugang zur Web-Verwaltung' }), dl([
-        ['Adresse', a.url], ['Nur dieser Rechner', a.loopbackOnly ? 'ja' : 'nein – über SSH-Tunnel oder HTTPS-Proxy betreiben!'],
-        ['Angemeldet über', a.via], ['Offene Sitzungen', a.sessions], ['Admin-Passwort', a.passwordSet ? 'gesetzt' : 'keins (nur Token)'],
-        ['Sitzung endet nach', a.sessionMinutes + ' min ohne Nutzung']]),
-        el('p', { class: 'hint', text: 'Zugriff von außen nur mit webAdmin.bind bzw. --admin-bind=0.0.0.0 – dann unbedingt per SSH-Tunnel (ssh -L 7780:127.0.0.1:7780 server) oder hinter einem Reverse-Proxy mit HTTPS.' })),
-      el('div', { class: 'card' }, el('h2', { text: 'Admin-Passwort' }),
+      el('div', { class: 'card' }, el('h2', { text: t('access.title') }), dl([
+        [t('access.address'), a.url], [t('access.local'), a.loopbackOnly ? t('access.yes') : t('access.no')],
+        [t('access.via'), viaText(a.via)], [t('access.sessions'), a.sessions], [t('access.password'), a.passwordSet ? t('access.passwordSet') : t('access.passwordNone')],
+        [t('access.ends'), t('access.idle', a.sessionMinutes)]]),
+        el('p', { class: 'hint', text: t('access.hint') })),
+      el('div', { class: 'card' }, el('h2', { text: t('access.password') }),
         el('div', { class: 'row' }, pw,
-          el('button', { class: 'main', text: 'Setzen', onclick: () => act('/api/access/password', { password: pw.value }) }),
-          a.passwordSet ? el('button', { class: 'danger', text: 'Entfernen', onclick: () => act('/api/access/password', { password: '' }, 'Passwort entfernen? Dann geht die Anmeldung nur noch mit dem Token.') }) : null),
-        el('p', { class: 'hint', text: 'Gespeichert wird nur ein Hash (PBKDF2). Andere Sitzungen werden dabei beendet.' })),
-      el('div', { class: 'card' }, el('h2', { text: 'Admin-Token' }),
-        el('button', { class: 'danger', text: 'Neuen Token erzeugen', onclick: async () => {
-          const d = await act('/api/access/token', {}, 'Neuen Token erzeugen? Der alte gilt sofort nicht mehr, andere Sitzungen werden beendet.');
-          if (d && d.token) { tokenBox.textContent = ''; tokenBox.append(el('p', { text: 'Neuer Token (nur jetzt sichtbar, steht auch in server.json):' }), el('p', { class: 'token', text: d.token })); }
+          el('button', { class: 'main', text: t('access.set'), onclick: () => act('/api/access/password', { password: pw.value }) }),
+          a.passwordSet ? el('button', { class: 'danger', text: t('access.remove'), onclick: () => act('/api/access/password', { password: '' }, t('access.removeAsk')) }) : null),
+        el('p', { class: 'hint', text: t('access.hashHint') })),
+      el('div', { class: 'card' }, el('h2', { text: t('access.token') }),
+        el('button', { class: 'danger', text: t('access.newToken'), onclick: async () => {
+          const d = await act('/api/access/token', {}, t('access.newTokenAsk'));
+          if (d && d.token) { tokenBox.textContent = ''; tokenBox.append(el('p', { text: t('access.tokenShown') }), el('p', { class: 'token', text: d.token })); }
         } }), tokenBox));
   },
 };
 
 document.addEventListener('DOMContentLoaded', start);
 """;
+
+    /// <summary>app.js as it is served: the script with the texts of both languages.</summary>
+    public static readonly string AppJs = Script.Replace("__TEXTS__", WebAdminTexts.PageJson());
 }

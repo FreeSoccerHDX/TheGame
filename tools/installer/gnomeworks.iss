@@ -49,8 +49,8 @@ german.Newer=Im Zielordner ist schon die neuere Version %1 installiert. Dieses S
 english.Newer=The folder already holds the newer version %1. This setup contains version %2.%n%nInstall the older version anyway?
 german.Kept=Abgebrochen: Die neuere Version bleibt installiert.
 english.Kept=Cancelled: the newer version stays installed.
-german.GameLanguage=Sprache des Spiels: Deutsch
-english.GameLanguage=Language of the game: German (there is no English version yet)
+german.GameLanguage=Sprache des Spiels: Deutsch oder Englisch. Beim ersten Start gilt die Sprache des Systems, später die Wahl in den Optionen.
+english.GameLanguage=Language of the game: English or German. The first start uses the language of the system, later your choice in the options.
 german.DeleteWorlds=Gnomeworks ist entfernt.%n%nSollen auch deine Welten, Einstellungen, Mods und Sicherungen gelöscht werden? Das lässt sich nicht rückgängig machen.%n%nBei „Nein“ bleibt alles in diesem Ordner:%n%1
 english.DeleteWorlds=Gnomeworks has been removed.%n%nDelete your worlds, settings, mods and backups as well? This cannot be undone.%n%nIf you choose "No", everything stays in this folder:%n%1
 

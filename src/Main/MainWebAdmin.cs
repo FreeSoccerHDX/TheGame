@@ -16,6 +16,7 @@ namespace Gnomeworks;
 // sessions, CSRF and the rate limit are Godot-free (src/Net/WebAdmin*.cs); this file answers the API on the main
 // thread (WebAdminServer.Pump in TickServerAdmin), so every change goes through the same paths as the console:
 // GameAuthority.RunConsole for commands, ServerConfig for server.json, SaveSystem for worlds.
+// 0.49: answers in the language of the page (WebAdminTexts49.cs); console, server log and webadmin.log stay German.
 //   --admin-port=7780 (0 = off), --admin-bind=127.0.0.1 (server.json "webAdmin" otherwise).
 public partial class Main
 {
@@ -115,9 +116,12 @@ public partial class Main
 
     WebResponse HandleWeb(WebRequest r, WebSession session)
     {
-        if (_state != State.Server || _authority == null) return WebResponse.Error(503, "Der Server läuft gerade nicht.");
+        _webLang = r.Language;
+        _webInput = null;
+        if (_state != State.Server || _authority == null) return WebResponse.Error(503, WebText("srv.notRunning"));
         var j = r.Json();
         string ip = r.RemoteIp;
+        if (r.Method == "POST" && j.ValueKind == JsonValueKind.Object) _webInput = j.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.String && p.Name != "password").Select(p => p.Value.GetString()).ToList();
         switch (r.Method + " " + r.Path)
         {
             case "GET /api/status": return WebResponse.Json(WebStatus());
@@ -134,21 +138,21 @@ public partial class Main
             case "POST /api/say":
             {
                 string text = Clean(Str(j, "text"), AdminCommands.MaxChatLength);
-                if (text.Length == 0) return WebResponse.Done("Kein Text.", true);
-                return WebCommand(ip, "say " + text, "Nachricht gesendet.");
+                if (text.Length == 0) return WebResponse.Done(WebText("srv.noText"), true);
+                return WebCommand(ip, "say " + text, "srv.sent");
             }
             case "POST /api/command":
             {
                 string line = Clean(Str(j, "line"), 300).TrimStart('/');
-                if (line.Length == 0) return WebResponse.Done("Kein Befehl.", true);
+                if (line.Length == 0) return WebResponse.Done(WebText("srv.noCommand"), true);
                 if (line.ToLowerInvariant() is "stop" or "quit" or "beenden") return WebStop(ip);
-                return WebCommand(ip, line, "Erledigt.");
+                return WebCommand(ip, line);
             }
             case "POST /api/kick":
             {
                 int netId = Int(j, "netId", -1);
-                if (netId <= NetConst.HostNetId) return WebResponse.Done("Welcher Spieler?", true);
-                return WebCommand(ip, $"kick #{netId} {Clean(Str(j, "reason"), 120)}".TrimEnd(), "");
+                if (netId <= NetConst.HostNetId) return WebResponse.Done(WebText("srv.whichPlayer"), true);
+                return WebCommand(ip, $"kick #{netId} {Clean(Str(j, "reason"), 120)}".TrimEnd());
             }
             case "POST /api/ban":
                 return WebTargetCommand(ip, "ban", Str(j, "target"), Clean(Str(j, "reason"), 120));
@@ -162,16 +166,16 @@ public partial class Main
             case "POST /api/revoke":
             {
                 string what = Clean(Str(j, "what"), 80);
-                if (what.Length == 0 || what.Contains(' ')) return WebResponse.Done("Recht (game.command.time) oder @Gruppe angeben.", true);
+                if (what.Length == 0 || what.Contains(' ')) return WebResponse.Done(WebText("srv.needPermission"), true);
                 return WebTargetCommand(ip, r.Path == "/api/grant" ? "grant" : "revoke", Str(j, "target"), what);
             }
-            case "POST /api/save": return WebCommand(ip, "save", "Speichern läuft – Ergebnis im Protokoll.");
-            case "POST /api/backup": return WebCommand(ip, "backup", "Sicherung läuft – Ergebnis im Protokoll.");
+            case "POST /api/save": return WebCommand(ip, "save", "srv.saving");
+            case "POST /api/backup": return WebCommand(ip, "backup", "srv.backingUp");
             case "POST /api/restore": return WebRestore(ip, Str(j, "file"));
             case "POST /api/restart":
                 _web.Audit(ip, "restart");
                 LaterFromWeb(() => RestartServer("web admin"));
-                return WebResponse.Done("Der Server startet neu. Die Seite verbindet sich gleich wieder.");
+                return WebResponse.Done(WebText("srv.restarting"));
             case "POST /api/stop": return WebStop(ip);
             case "POST /api/settings": return WebSetSettings(ip, j);
             case "POST /api/worlds/create": return WebCreateWorld(ip, j);
@@ -184,10 +188,10 @@ public partial class Main
                 SaveWebConfig();
                 int ended = _web.Auth.LogoutAll(session.Id);
                 _web.Audit(ip, $"new admin token made, other sessions ended: {ended}");
-                return WebResponse.Json(new { ok = true, message = "Neuer Token erzeugt; andere Sitzungen sind beendet.", token = s.Token });
+                return WebResponse.Json(new { ok = true, message = WebText("srv.newToken"), token = s.Token });
             }
             default:
-                return WebResponse.Error(404, "Unbekannte Aktion.");
+                return WebResponse.Error(404, WebText("srv.unknownAction"));
         }
     }
 
@@ -195,11 +199,11 @@ public partial class Main
     {
         _web.Audit(ip, "stop");
         LaterFromWeb(() => _stopRequested = true);
-        return WebResponse.Done("Der Server wird gespeichert und beendet.");
+        return WebResponse.Done(WebText("srv.stopping"));
     }
 
     /// <summary>A console command with server rights; the authority logs it like one typed on stdin.</summary>
-    WebResponse WebCommand(string ip, string line, string emptyReply)
+    WebResponse WebCommand(string ip, string line, string emptyKey = "srv.done")
     {
         // The authority logs "[admin] Server (#0): /cmd -> error: …" or "[admin] refused …": that tells an error from a reply.
         bool error = false;
@@ -208,17 +212,17 @@ public partial class Main
         string reply;
         try { reply = _authority.RunConsole(line); }
         finally { _authority.AdminLog -= Watch; }
-        _web.Audit(ip, $"/{line} -> {(error ? "error: " : "")}{(reply.Length > 0 ? reply : emptyReply)}");
-        return WebResponse.Done(reply.Length > 0 ? reply : emptyReply.Length > 0 ? emptyReply : "Erledigt.", error);
+        _web.Audit(ip, $"/{line} -> {(error ? "error: " : "")}{(reply.Length > 0 ? reply : WebAdminTexts.Get("de", emptyKey))}");
+        return WebResponse.Done(reply.Length > 0 ? WebReply(reply) : WebText(emptyKey), error);
     }
 
     /// <summary>ban/unban/op/deop/grant/revoke with a PlayerId or the name of a connected player.</summary>
     WebResponse WebTargetCommand(string ip, string cmd, string target, string rest)
     {
         target = Clean(target, 64).Replace("\"", "");
-        if (target.Length == 0) return WebResponse.Done("Spieler-Id oder Name angeben.", true);
+        if (target.Length == 0) return WebResponse.Done(WebText("srv.needTarget"), true);
         string quoted = target.Contains(' ') ? $"\"{target}\"" : target;
-        return WebCommand(ip, $"{cmd} {quoted} {rest}".TrimEnd(), "");
+        return WebCommand(ip, $"{cmd} {quoted} {rest}".TrimEnd());
     }
 
     WebResponse WebRestore(string ip, string file)
@@ -226,16 +230,59 @@ public partial class Main
         file = Clean(file, 120);
         var list = _save == null ? new List<BackupInfo>() : WorldBackups.List(_save.FolderPath, false);
         var pick = list.FirstOrDefault(b => b.FileName == file);
-        if (pick == null) return WebResponse.Done($"Keine Sicherung „{file}“.", true);
+        if (pick == null) return WebResponse.Done(WebText("srv.noBackup", file), true);
         var problems = WorldBackups.CheckZip(pick.Path);
-        if (problems.Count > 0) return WebResponse.Done($"Die Sicherung {pick.FileName} ist beschädigt: {problems[0]}", true);
+        if (problems.Count > 0) return WebResponse.Done(WebText("srv.badBackup", pick.FileName, WebReply(problems[0])), true);
         _web.Audit(ip, $"restore {pick.FileName}");
         LaterFromWeb(() =>
         {
             string reply = _authority.RunConsole("restore " + pick.FileName);
             GD.Print($"[console] {reply}");
         });
-        return WebResponse.Done($"Sicherung {pick.FileName} wird wiederhergestellt – der Server startet neu.");
+        return WebResponse.Done(WebText("srv.restoring", pick.FileName));
+    }
+
+    // ---------------------------------------------------------------- language of the answer (0.49)
+
+    /// <summary>"de" or "en" and the texts sent with the request that is being answered (main thread, one after the other).</summary>
+    string _webLang = "de";
+    List<string> _webInput;
+    LangBook _webBook;
+
+    string WebText(string key, params object[] values) => WebAdminTexts.Get(_webLang, key, values);
+
+    /// <summary>The English texts of the game (data/lang/en) for the page; the server itself keeps running in German.</summary>
+    LangBook WebBook()
+    {
+        if (_webBook != null) return _webBook;
+        var book = new LangBook("en");
+        foreach (string file in DirAccess.GetFilesAt(LangService.Folder + "en").Where(f => f.EndsWith(".json", StringComparison.Ordinal)))
+        {
+            using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString($"{LangService.Folder}en/{file}"), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            foreach (var section in doc.RootElement.EnumerateObject().Where(s => s.Value.ValueKind == JsonValueKind.Object))
+                foreach (var text in section.Value.EnumerateObject().Where(t => t.Value.ValueKind == JsonValueKind.String)) book.Add(text.Name, text.Value.GetString());
+        }
+        return _webBook = book;
+    }
+
+    /// <summary>A fixed text of the game (map type, reason of a backup); German while nobody has translated it.</summary>
+    string WebGameText(string german) => _webLang == "de" || string.IsNullOrEmpty(german) ? german : WebBook().Show(german);
+
+    /// <summary>
+    /// The answer of a console command, line by line. A line stays German when a part has no translation, or when it holds a
+    /// name or a typed text that is also a word of the game: a player called "Holz" must not become "Wood".
+    /// </summary>
+    string WebReply(string german)
+    {
+        if (_webLang == "de" || string.IsNullOrEmpty(german)) return german;
+        var book = WebBook();
+        var admin = _authority.Admin;
+        var names = (_server?.Players ?? (IReadOnlyList<PlayerInfo>)Array.Empty<PlayerInfo>()).Select(p => p.Name)
+            .Concat((admin?.Config ?? _serverConfig).Permissions.Players.Values.Select(p => p.Name))
+            .Concat((admin?.Bans.Entries ?? new List<BanEntry>()).SelectMany(b => new[] { b.Name, b.Reason }))
+            .Concat(new[] { _serverConfig.Name, _serverConfig.Motd, _save?.Meta.Name }).Concat(_webInput ?? new List<string>())
+            .Where(n => !string.IsNullOrWhiteSpace(n) && book.Show(n) != n).Distinct().ToList();
+        return string.Join("\n", german.Split('\n').Select(line => book.Gaps(line).Length > 0 || names.Any(n => line.Contains(n, StringComparison.Ordinal)) ? line : book.Show(line)));
     }
 
     // ---------------------------------------------------------------- views
@@ -260,14 +307,14 @@ public partial class Main
         var notes = new List<string>();
         string next = WebNextWorld();
         if (!string.Equals(next, _save?.Meta.Name?.Trim(), StringComparison.OrdinalIgnoreCase))
-            notes.Add($"Nach einem Neustart lädt der Server die Welt „{next}“.");
-        if (_web != null && !_web.LoopbackOnly) notes.Add("Die Web-Verwaltung ist aus dem Netz erreichbar – nur über SSH-Tunnel oder HTTPS-Proxy benutzen.");
+            notes.Add(WebText("srv.nextWorld", next));
+        if (_web != null && !_web.LoopbackOnly) notes.Add(WebText("srv.reachable"));
         var map = MapTypes.Parse(_save?.Config.MapType);
         return new
         {
             name = _serverConfig.Name, version = SaveSystem.GameVersion(), uptime = _serverTime, paused = _serverPaused,
             port = _server?.Port ?? 0, bind = _server?.BindAddress ?? "", maxPlayers = WebMaxPlayers(),
-            world = new { name = _save?.Meta.Name ?? "", seed = _save?.Config.Seed ?? 0, seedText = _save?.Config.SeedText ?? "", width = _save?.Config.Width ?? 0, height = _save?.Config.Height ?? 0, mapType = MapTypes.Key(map), mapLabel = MapTypes.Label(map) },
+            world = new { name = _save?.Meta.Name ?? "", seed = _save?.Config.Seed ?? 0, seedText = _save?.Config.SeedText ?? "", width = _save?.Config.Width ?? 0, height = _save?.Config.Height ?? 0, mapType = MapTypes.Key(map), mapLabel = WebGameText(MapTypes.Label(map)) },
             day = clock?.Day ?? 0, time = clock?.ClockText ?? "", units = _session?.Units?.Count ?? 0, buildings = _session?.Buildings?.All.Count ?? 0,
             backups = _save == null ? 0 : WorldBackups.List(_save.FolderPath, false).Count,
             tickMs = _webFrames.Count > 0 ? ms / _webFrames.Count : 0, tickMaxMs = max, ticksPerSecond = time > 0 ? ticks / time : 0,
@@ -281,9 +328,9 @@ public partial class Main
 
     string WebRole(PlayerInfo p)
     {
-        if (_authority.IsAdmin(p.NetId)) return "Admin";
+        if (_authority.IsAdmin(p.NetId)) return WebText("srv.roleAdmin");
         var groups = _authority.Admin?.Resolve(p.PlayerId).Groups.Where(g => g != PermissionNodes.DefaultGroup).ToList() ?? new List<string>();
-        return groups.Count == 0 ? "Spieler" : string.Join(", ", groups);
+        return groups.Count == 0 ? WebText("srv.rolePlayer") : string.Join(", ", groups);
     }
 
     object WebSettings()
@@ -294,7 +341,7 @@ public partial class Main
             configPath = ServerConfigPath(), name = c.Name, motd = c.Motd, passwordSet = c.Password.Length > 0, maxPlayers = c.MaxPlayers, port = c.Port, bind = c.Bind,
             backupMinutes = c.BackupMinutes, backupsKept = c.BackupsKept, statusLogSeconds = c.StatusLogSeconds, pauseWhenEmpty = c.PauseWhenEmpty,
             restoreCorrupt = c.RestoreCorrupt, pvp = _authority.PvpEnabled,
-            aiVillages = c.AiVillages, aiVillagesWorld = Gnomeworks.Game.AiVillageRules.Name(_save?.Config.AiVillages ?? Gnomeworks.Game.AiVillageRules.DefaultDifficulty),
+            aiVillages = c.AiVillages, aiVillagesWorld = WebGameText(Gnomeworks.Game.AiVillageRules.Name(_save?.Config.AiVillages ?? Gnomeworks.Game.AiVillageRules.DefaultDifficulty)),
         };
     }
 
@@ -316,20 +363,20 @@ public partial class Main
         if (Has(j, "password"))
         {
             string pw = Str(j, "password") ?? "";
-            if (pw.Length > 64) return WebResponse.Done("Das Passwort ist zu lang (höchstens 64 Zeichen).", true);
+            if (pw.Length > 64) return WebResponse.Done(WebText("srv.passwordLong", 64), true);
             Set("password", c.Password, pw, v => c.Password = v);
         }
         if (Has(j, "maxPlayers")) Set("maxPlayers", c.MaxPlayers, Math.Clamp(Int(j, "maxPlayers", c.MaxPlayers), 1, 64), v => c.MaxPlayers = v);
         if (Has(j, "port"))
         {
             int port = Int(j, "port", c.Port);
-            if (port is < 1 or > 65535) return WebResponse.Done("Port zwischen 1 und 65535.", true);
+            if (port is < 1 or > 65535) return WebResponse.Done(WebText("srv.port"), true);
             Set("port", c.Port, port, v => c.Port = v);
         }
         if (Has(j, "bind"))
         {
             string bind = Clean(Str(j, "bind"), 60);
-            if (bind.Length > 0 && bind != "*" && !System.Net.IPAddress.TryParse(bind.Trim('[', ']'), out _)) return WebResponse.Done($"„{bind}“ ist keine IP-Adresse.", true);
+            if (bind.Length > 0 && bind != "*" && !System.Net.IPAddress.TryParse(bind.Trim('[', ']'), out _)) return WebResponse.Done(WebText("srv.noAddress", bind), true);
             Set("bind", c.Bind, bind, v => c.Bind = v);
         }
         if (Has(j, "backupMinutes")) Set("backupMinutes", c.BackupMinutes, Math.Max(0, Num(j, "backupMinutes", c.BackupMinutes)), v => c.BackupMinutes = v);
@@ -342,14 +389,14 @@ public partial class Main
         {
             string ai = Clean(Str(j, "aiVillages"), 20);
             if (ai != Gnomeworks.Game.AiVillageRules.KeyWorld && Gnomeworks.Game.AiVillageRules.FromKey(ai) == null)
-                return WebResponse.Done($"„{ai}“ ist keine Schwierigkeit (easy, normal, hard oder world).", true);
+                return WebResponse.Done(WebText("srv.noDifficulty", ai), true);
             Set("aiVillages", c.AiVillages, Gnomeworks.Game.AiVillageRules.NormalKey(ai), v =>
             {
                 c.AiVillages = v;
                 _authority.SetAiDifficulty(ServerAiDifficulty() ?? _save?.Config.AiVillages ?? Gnomeworks.Game.AiVillageRules.DefaultDifficulty);
             });
         }
-        if (changed.Count == 0) return WebResponse.Done("Nichts geändert.");
+        if (changed.Count == 0) return WebResponse.Done(WebText("srv.unchanged"));
         c.Normalize();
         if (changed.Contains("backupMinutes"))
         {
@@ -360,7 +407,7 @@ public partial class Main
         _web.Audit(ip, "settings: " + string.Join(", ", changed.Select(k => k == "password" ? (c.Password.Length > 0 ? "password set" : "password removed") : $"{k}={WebValue(k)}")));
         var later = changed.Where(k => k is "maxPlayers" or "port" or "bind").ToList();
         GD.Print($"[server] settings changed by the web admin: {string.Join(", ", changed)}");
-        return WebResponse.Done("Gespeichert." + (later.Count > 0 ? " Port, Adresse und Spielerzahl gelten nach einem Neustart." : ""));
+        return WebResponse.Done(WebText(later.Count > 0 ? "srv.savedLater" : "srv.saved"));
     }
 
     string WebValue(string key) => key switch
@@ -411,22 +458,22 @@ public partial class Main
     WebResponse WebSetPassword(string ip, WebSession session, string password)
     {
         password ??= "";
-        if (password.Length > 0 && password.Length < 10) return WebResponse.Done("Das Passwort braucht mindestens 10 Zeichen.", true);
-        if (password.Length > 128) return WebResponse.Done("Das Passwort ist zu lang.", true);
+        if (password.Length > 0 && password.Length < 10) return WebResponse.Done(WebText("srv.passwordShort", 10), true);
+        if (password.Length > 128) return WebResponse.Done(WebText("srv.passwordLong", 128), true);
         _serverConfig.WebAdmin.PasswordHash = password.Length > 0 ? WebSecrets.HashPassword(password) : "";
         _serverConfig.WebAdmin.Password = null;
         SaveWebConfig();
         int ended = _web.Auth.LogoutAll(session.Id);
         _web.Audit(ip, $"admin password {(password.Length > 0 ? "set" : "removed")}, other sessions ended: {ended}");
-        return WebResponse.Done(password.Length > 0 ? "Admin-Passwort gesetzt." : "Admin-Passwort entfernt – Anmeldung nur noch mit dem Token.");
+        return WebResponse.Done(WebText(password.Length > 0 ? "srv.passwordSet" : "srv.passwordRemoved"));
     }
 
     // ---------------------------------------------------------------- worlds and backups
 
-    static readonly (string Key, string Label, int Size)[] WebSizes =
+    static readonly (string Key, string TextKey, int Size)[] WebSizes =
     {
-        ("small", "Klein – 10.000 × 10.000", 10000), ("medium", "Mittel – 25.000 × 25.000", 25000),
-        ("large", "Groß – 50.000 × 50.000", 50000), ("huge", "Riesig – 100.000 × 100.000", 100000), ("custom", "Benutzerdefiniert", 0),
+        ("small", "srv.sizeSmall", 10000), ("medium", "srv.sizeMedium", 25000),
+        ("large", "srv.sizeLarge", 50000), ("huge", "srv.sizeHuge", 100000), ("custom", "srv.sizeCustom", 0),
     };
 
     /// <summary>
@@ -444,7 +491,7 @@ public partial class Main
     {
         string selected = WebNextWorld();
         string note = _args.Get("world") is { Length: > 0 } w && _args.Has("no-restart")
-            ? $"Der Server wurde mit --world={w} gestartet: Nach einem Neustart über das Startskript gilt dieser Schalter, nicht die Auswahl hier." : null;
+            ? WebText("srv.worldSwitch", w) : null;
         return new
         {
             note,
@@ -454,30 +501,30 @@ public partial class Main
                 return new
                 {
                     name = s.Meta.Name, folder = s.FolderName, seed = s.Config.Seed, seedText = s.Config.SeedText, width = s.Config.Width, height = s.Config.Height,
-                    mapLabel = MapTypes.Label(map), playSeconds = s.Meta.PlayTimeSeconds, lastPlayed = s.Meta.LastPlayedUtc,
+                    mapLabel = WebGameText(MapTypes.Label(map)), playSeconds = s.Meta.PlayTimeSeconds, lastPlayed = s.Meta.LastPlayedUtc,
                     active = _save != null && s.FolderPath == _save.FolderPath,
                     selected = string.Equals(s.Meta.Name?.Trim(), selected, StringComparison.OrdinalIgnoreCase),
                 };
             }).ToList(),
-            sizes = WebSizes.Select(s => new { key = s.Key, label = s.Label }).ToList(),
-            mapTypes = MapTypes.All.Select(m => new { key = MapTypes.Key(m), label = MapTypes.Label(m), minSize = MapTypes.MinSize(m) }).ToList(),
-            enemies = EnemyModes.All.Select(m => new { key = EnemyModes.Key(m), label = EnemyModes.Label(m) }).ToList(),
-            events = EventIntensities.All.Select(k => new { key = k, label = EventIntensities.Label(k) }).ToList(),
-            workerStarts = Enumerable.Range(0, 3).Select(l => new { key = l, label = $"Stufe {l}" }).ToList(),
+            sizes = WebSizes.Select(s => new { key = s.Key, label = WebText(s.TextKey) }).ToList(),
+            mapTypes = MapTypes.All.Select(m => new { key = MapTypes.Key(m), label = WebGameText(MapTypes.Label(m)), minSize = MapTypes.MinSize(m) }).ToList(),
+            enemies = EnemyModes.All.Select(m => new { key = EnemyModes.Key(m), label = WebGameText(EnemyModes.Label(m)) }).ToList(),
+            events = EventIntensities.All.Select(k => new { key = k, label = WebGameText(EventIntensities.Label(k)) }).ToList(),
+            workerStarts = Enumerable.Range(0, 3).Select(l => new { key = l, label = WebText("srv.workerLevel", l) }).ToList(),
         };
     }
 
     WebResponse WebCreateWorld(string ip, JsonElement j)
     {
         string name = Clean(Str(j, "name"), 60);
-        if (name.Length == 0) return WebResponse.Done("Name der Welt fehlt.", true);
-        if (SaveSystem.FindWorld(name) != null) return WebResponse.Done($"Eine Welt „{name}“ gibt es schon.", true);
+        if (name.Length == 0) return WebResponse.Done(WebText("srv.noWorldName"), true);
+        if (SaveSystem.FindWorld(name) != null) return WebResponse.Done(WebText("srv.worldExists", name), true);
         string seedText = Clean(Str(j, "seed"), 60);
         if (seedText.Length == 0) seedText = Random.Shared.Next(1, int.MaxValue).ToString(CultureInfo.InvariantCulture);
         string sizeKey = Str(j, "size") ?? "medium";
         int width, height;
         var preset = WebSizes.FirstOrDefault(s => s.Key == sizeKey);
-        if (preset.Key == null) return WebResponse.Done("Unbekannte Größe.", true);
+        if (preset.Key == null) return WebResponse.Done(WebText("srv.unknownSize"), true);
         if (preset.Size > 0) width = height = preset.Size;
         else
         {
@@ -485,7 +532,7 @@ public partial class Main
             height = Math.Clamp(Int(j, "height", 25000), 2000, 100000);
         }
         string mapKey = Str(j, "mapType") ?? "continent";
-        if (!MapTypes.TryParse(mapKey, out _)) return WebResponse.Done($"Unbekannter Kartentyp „{mapKey}“.", true);
+        if (!MapTypes.TryParse(mapKey, out _)) return WebResponse.Done(WebText("srv.unknownMap", mapKey), true);
         var config = new WorldConfig
         {
             Seed = SaveSystem.SeedFromText(seedText), SeedText = seedText, Width = width, Height = height,
@@ -504,20 +551,20 @@ public partial class Main
         }
         GD.Print($"[server] web admin created world '{name}' (seed '{seedText}', {config.Width} x {config.Height}, map {config.MapType}){(activate ? ", active after a restart" : "")}");
         _web.Audit(ip, $"world created: '{name}' seed '{seedText}' {config.Width}x{config.Height} {config.MapType}{(activate ? " (active after restart)" : "")}");
-        return WebResponse.Done($"Welt „{name}“ angelegt ({config.Width} × {config.Height} m, {MapTypes.Label(MapTypes.Parse(config.MapType))})."
-            + (activate ? " Sie wird nach einem Neustart geladen." : ""));
+        return WebResponse.Done(WebText(activate ? "srv.worldCreatedActive" : "srv.worldCreated", name, config.Width, config.Height,
+            WebGameText(MapTypes.Label(MapTypes.Parse(config.MapType)))));
     }
 
     WebResponse WebActivateWorld(string ip, string name)
     {
         var save = SaveSystem.FindWorld(Clean(name, 60));
-        if (save == null) return WebResponse.Done($"Keine Welt „{name}“.", true);
-        if (save.FormatProblem is { } problem) return WebResponse.Done(problem, true); // 0.45: the next start would stop there
+        if (save == null) return WebResponse.Done(WebText("srv.noWorld", name), true);
+        if (save.FormatProblem is { } problem) return WebResponse.Done(WebReply(problem), true); // 0.45: the next start would stop there
         _serverConfig.World = _webNextWorld = save.Meta.Name;
         SaveWebConfig();
         _web.Audit(ip, $"active world: '{save.Meta.Name}' (after restart)");
         GD.Print($"[server] web admin chose world '{save.Meta.Name}' for the next start");
-        return WebResponse.Done($"„{save.Meta.Name}“ wird nach einem Neustart geladen.");
+        return WebResponse.Done(WebText("srv.worldChosen", save.Meta.Name));
     }
 
     object WebBackups() => new
@@ -525,7 +572,7 @@ public partial class Main
         world = _save?.Meta.Name ?? "",
         backups = (_save == null ? new List<BackupInfo>() : WorldBackups.List(_save.FolderPath)).Select(b => new
         {
-            file = b.FileName, reason = b.ReasonText, utc = b.CreatedUtc, version = b.GameVersion, bytes = b.Bytes,
+            file = b.FileName, reason = WebGameText(b.ReasonText), utc = b.CreatedUtc, version = b.GameVersion, bytes = b.Bytes,
         }).ToList(),
     };
 
