@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.47.1; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.48.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -321,6 +321,11 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Simulation:** Raumindex für die Zielsuche, rund 85 % weniger Speicherzuteilung je Tick. Kein eigener Thread: zu viele Stellen lesen den Zustand der Autorität direkt.
 - **KI-Dorf:** Verlassene Clans werden nach der Ruhezeit zu KI-Dörfern (Mitläufer; Leicht/Mittel/Schwer bei „Neue Welt“); Beziehung, Handel, Geschenke, Bündnisse, angekündigte Angriffe, Hilfe für Verbündete.
 - **Nachtrag 0.47.1:** Schwierigkeit der KI-Dörfer in der `server.json` (`aiVillages`) und im Web-Panel, gilt sofort; Gäste sehen Gnome bis 400 m wie der Host.
+
+**0.48 – Neuer Look.** Protokoll bleibt 34, Weltformat 3.
+- **Held gestalten:** Skin-Editor im Hauptmenü mit 18 Kostümen (Zauberer, Wikinger, Pirat, Quietscheente …), Reglern für Nase, Ohren, Mund, Bart, Hände, Füße usw.; alle auf dem Server sehen den Skin.
+- **Held:** der Gnom aus dem Logo als eigenes Modell, trägt das aktuelle Werkzeug in der Hand.
+- **Gebäude und Bäume:** 65 Gebäude und 5 Baumarten neu modelliert, Gebäudesymbole entstehen aus den 3D-Modellen.
 
 ## Reihenfolge der nächsten Schritte
 
