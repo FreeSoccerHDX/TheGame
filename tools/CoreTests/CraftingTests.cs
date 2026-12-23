@@ -196,7 +196,7 @@ public static class CraftingTests
         Assert.Equal(1, free[Sticks], "5 − 2 (axe) − 2 (one pickaxe; the other 4 cannot be made)");
         Assert.Equal(1, free[Stone], "7 − 3 − 3");
         Assert.Equal(0, RecipeRules.MaxUnits(axe, free), "nothing left for another axe");
-        Assert.Equal("1 Äste, 2 Stein", RecipeRules.MissingText(axe, free), "missing text");
+        Assert.Equal("1 Ast, 2 Stein", RecipeRules.MissingText(axe, free), "missing text");
 
         Assert.True(RecipeRules.TakeIngredients(axe, inv), "take one unit");
         Assert.Equal(3, inv.Count(Sticks), "sticks taken");

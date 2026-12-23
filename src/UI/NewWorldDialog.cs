@@ -130,7 +130,7 @@ public partial class NewWorldDialog : Control
         // 0.11: hunger and thirst are a setting of the world (off = the figure never needs food or water).
         _needs = new CheckBox { Name = "Needs", Text = "Hunger und Durst", ButtonPressed = false, FocusMode = FocusModeEnum.None };
         _needs.AddThemeFontSizeOverride("font_size", 17);
-        _needs.TooltipText = "An: Die Figur muss essen und trinken. Aus: Sättigung und Wasser bleiben voll.";
+        _needs.TooltipText = "An: Der Held muss essen und trinken. Aus: Sättigung und Wasser bleiben voll.";
         _needs.Toggled += _ => RefreshDifficulty49();
         AddRow(grid, "Bedürfnisse", _needs);
         AddRow(grid, "Spiel", GameRow44()); // 0.44: Spieltempo, Feierabend (NewWorldDialog44.cs)

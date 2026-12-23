@@ -247,7 +247,7 @@ public static class TownTests
         Assert.Equal(1, a.Buildings.Ruins.All.Count, "the broken house: a ruin");
         Assert.True(a.Village.Count(Team, "item.bread") > bread, "its stores");
         Assert.True(a.SettlementTouching(site.Hall.Footprint) == null, "the ground is free");
-        Assert.True(sink.Notices.Any(n => n.StartsWith($"{site.Name} gehört jetzt euch")), "announced");
+        Assert.True(sink.Notices.Any(n => n.StartsWith($"{site.Name} gehört jetzt deinem Clan")), "announced");
         Run(a, 5, step: 0.1);
         a.Handle(Me, new DebugFactionCommand(site.Id, "tick", 3));
         Assert.True(s.Abandoned && a.Buildings.All.Count > buildings, "stays that way");

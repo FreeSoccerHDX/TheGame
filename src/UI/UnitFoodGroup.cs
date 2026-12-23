@@ -70,7 +70,7 @@ public partial class UnitFoodGroup : VBoxContainer
         if (u == null) return;
         bool has = u.FoodCount > 0 && u.FoodItem != null, hungry = WorkerFoodRules.IsHungry(u);
         HungerText = WorkerFoodRules.HungerText(u);
-        string tip = $"Der Arbeiter ist {HungerText}.\n" + (has ? $"Er hat {u.FoodCount} {ItemDatabase.NameOf(u.FoodItem)} dabei." : "Er hat kein Essen dabei und holt es aus dem Lager.");
+        string tip = $"Der Arbeiter ist {HungerText}.\n" + (has ? $"Er hat {ItemDatabase.Amount(u.FoodItem, u.FoodCount)} dabei." : "Er hat kein Essen dabei und holt es aus dem Lager.");
         if (!canGive) tip += has ? "\nMehr passt nicht hinein, oder dein Held hat kein passendes Essen." : "\nDein Held hat kein Essen zum Geben.";
         _slot.Set(has ? u.FoodItem : null, u.FoodCount, 0, tip, share: WorkerFoodRules.Satiety(u) / 100f);
         _title.AddThemeColorOverride("font_color", hungry ? UiTheme.Warning : UiTheme.AccentHover);

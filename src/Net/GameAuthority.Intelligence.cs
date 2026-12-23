@@ -251,7 +251,7 @@ public sealed partial class GameAuthority
         Commit(team, nd);
         if (changed)
         {
-            Sink?.Broadcast(new NoticeEvent($"Arbeiter-Intelligenz {IntelligenceRules.LevelText(level)}" + ": " + (level > before ? IntelligenceRules.Adds(level) : IntelligenceRules.Description(level)), false));
+            Sink?.Broadcast(new NoticeEvent($"Arbeiter-{IntelligenceRules.LevelText(level)}" + ": " + (level > before ? IntelligenceRules.Adds(level) : IntelligenceRules.Description(level)), false));
             OnTeamLevelChanged(team, before, level); // 0.30: the job board and levels 0-1 (GameAuthority.WorkerMind.cs)
             EvaluateRules(team, 0);
         }

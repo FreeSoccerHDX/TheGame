@@ -189,7 +189,7 @@ public static class ModManagerTests
         }, null, "0.18.0", Base);
         var a = r.Get("a").Messages;
         string all = string.Join("\n", r.Messages);
-        Assert.True(a.Any(m => m.Text.Contains("„recipe.x“ verweist auf unbekannte(n) Gegenstand „item.nope“") && m.Line == 5 && m.File == "data/recipes.json"), "unknown item with line:\n" + all);
+        Assert.True(a.Any(m => m.Text.Contains("„recipe.x“ verweist auf Gegenstand „item.nope“ – nicht gefunden") && m.Line == 5 && m.File == "data/recipes.json"), "unknown item with line:\n" + all);
         Assert.False(a.Any(m => m.Text.Contains("item.mine\" ") || m.Text.Contains("„item.mine“ (")), "own new item is known");
         Assert.True(a.Any(m => m.Severity == ModSeverity.Error && m.Text.Contains("Eintrag Nr. 2 hat kein Pflichtfeld „id“")), "missing id");
         Assert.True(a.Any(m => m.Severity == ModSeverity.Warning && m.Text.Contains("„item.mine“ ohne Pflichtfeld „name“") && m.Line == 2), "missing name with line");

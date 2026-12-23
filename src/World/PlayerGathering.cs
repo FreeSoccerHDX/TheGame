@@ -613,8 +613,9 @@ public partial class PlayerCharacter
             case NoticeEvent { Topic: not null }: // 0.49: told by the warning column (Main.OnWarningEvent)
                 break;
             case NoticeEvent n:
-                if (n.Warning) Warn(n.Text, force: n.Text is CombatRules.TextDefeated or CombatRules.TextDefeatedKept); // 0.14: the defeat is never swallowed by an earlier warning
-                else if (!string.IsNullOrEmpty(n.Text)) Notice?.Invoke(n.Text, false);
+                // 0.49: a server text may name a key ("{key:toggle_diplomacy}"): every player reads his own binding.
+                if (n.Warning) Warn(KeyText.Resolve(n.Text), force: n.Text is CombatRules.TextDefeated or CombatRules.TextDefeatedKept); // 0.14: the defeat is never swallowed by an earlier warning
+                else if (!string.IsNullOrEmpty(n.Text)) Notice?.Invoke(KeyText.Resolve(n.Text), false);
                 break;
             case WorkStoppedEvent w:
                 if (_job != null && _job.Id == w.Node)
@@ -759,7 +760,7 @@ public partial class PlayerCharacter
     {
         if (g.Count <= 0 || string.IsNullOrEmpty(g.Item)) return;
         ItemsGained?.Invoke(g.Item, g.Count);
-        string text = $"+{g.Count} {ItemDatabase.NameOf(g.Item)}";
+        string text = $"+{ItemDatabase.Amount(g.Item, g.Count)}";
         ulong frame = Engine.GetProcessFrames();
         if (g.From is { } from)
         {
@@ -896,7 +897,7 @@ public partial class PlayerCharacter
         foreach (var d in def.PerUnit) Add(d, units);
         foreach (var d in def.OnDepleted) Add(d, 1);
         return string.Join(", ", sums.Take(2).Select(s =>
-            (s.Min == s.Max ? $"{s.Min}" : $"{s.Min}–{s.Max}") + " " + ItemDatabase.NameOf(s.Item)));
+            (s.Min == s.Max ? $"{s.Min}" : $"{s.Min}–{s.Max}") + " " + ItemDatabase.NameFor(s.Item, s.Max)));
     }
 
     /// <summary>0.39: a tree or rock under the mouse in the demolish tool: a click marks it for the workers.</summary>

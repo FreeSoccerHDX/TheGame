@@ -15,7 +15,7 @@ namespace Gnomeworks.UI;
 /// town centre ("Forschung" button of its window: the ages and the general techs), the school, the Kaserne
 /// (button "Forschung" of its troop window) or the laboratory (a click on the building). Only that building's
 /// techs are shown and researched there; the ResearchCommand names the building and the server refuses any
-/// other type. Tabs "Stufe 1 · Siedlung", "Stufe 2 · Dorf" … switch between the ages (the town centre shows
+/// other type. Tabs "I · Siedlung", "II · Dorf" … switch between the ages (the town centre shows
 /// every age with its age card; the other buildings the ages they have techs in). A page shows the techs of
 /// that age as small nodes with lines to what they need and the chosen one in full on the right (area, effects,
 /// cost, time, state with "Erforschen" or "Abbrechen"; the tooltip shows the effect before and after). 0.49: the
@@ -59,7 +59,7 @@ public partial class ResearchWindow : Control, INeedsMouse
     Inventory _inventory;
     string _building = VillageRules.TownCenter;
     long _buildingId; // 0.31: the building the window was opened from (0 = any of the type)
-    int _ageTab = -1; // 0.31: index of the age shown (tabs "Stufe 1", "Stufe 2" …)
+    int _ageTab = -1; // 0.31: index of the age shown (tabs "I", "II" …)
     string _shownKey = "";
     bool _dirty = true;
     // 0.49: what changes with the stock (costs, reasons, buttons) is updated in place; the controls stay the same
@@ -348,7 +348,7 @@ public partial class ResearchWindow : Control, INeedsMouse
     /// <summary>0.44 (tests): the tab of an age is shown grey (the next age, not reached yet).</summary>
     public bool TabGrey(string ageId) => _tabButtons.TryGetValue(ageId, out var b) && IsInstanceValid(b) && b.Modulate.R < 0.9f;
 
-    /// <summary>0.31: the texts of the tabs shown ("Stufe 1 · Siedlung", …).</summary>
+    /// <summary>0.31: the texts of the tabs shown ("I · Siedlung", …).</summary>
     public List<string> TabTexts => _tabButtons.Values.Where(IsInstanceValid).Select(b => b.Text).ToList();
 
     /// <summary>Tooltip of a tech card (0.15: effect before/after) or "" when the card is not shown.</summary>
@@ -473,7 +473,7 @@ public partial class ResearchWindow : Control, INeedsMouse
 
     /// <summary>Short line about what a research building is for (town centre fixed, others: its description).</summary>
     static string BuildingInfo(string def) => def == VillageRules.TownCenter
-        ? "Aufstieg in die nächste Stufe und allgemeine Forschung (Verwaltung, Lager, Grundlagen). Arbeiter-, Kriegs- und Werkstattforschung gibt es in Schule, Kriegsakademie und Labor."
+        ? "Aufstieg ins nächste Zeitalter und allgemeine Forschung (Verwaltung, Lager, Grundlagen). Arbeiter-, Kriegs- und Werkstattforschung gibt es in Schule, Kriegsakademie und Labor."
         : def == WarAcademyRules.WarAcademy // 0.37
             ? "Alle Kriegsforschung: neue Truppenarten, Waffen und Rüstung der Truppen, Wachtürme, Mauern und der Held. Kaserne, Schießstand und Stall bilden nur noch aus."
             : (BuildingDatabase.Get(def)?.Description ?? "") + " Nur hier: die Forschung dieses Gebäudes.";
@@ -561,7 +561,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         var area = new Control { Name = "Tree", MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(layout.Width, layout.Height) };
         if (layout.Nodes.Count == 0)
         {
-            var none = CraftingStyle.Text("Keine Forschung in dieser Stufe.", 13, UiTheme.TextDim);
+            var none = CraftingStyle.Text("Keine Forschung in diesem Zeitalter.", 13, UiTheme.TextDim);
             none.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             return none;
         }
@@ -784,7 +784,7 @@ public partial class ResearchWindow : Control, INeedsMouse
             head.AddThemeStyleboxOverride("panel", UiTheme.Box(c with { A = ages[i].Index <= current ? 0.25f : 0.12f }, 6, c with { A = 0.7f }, 1, 10, 4));
             string state = ages[i].Index == current ? "aktuell" : ages[i].Index < current ? "erreicht" : "noch nicht erreicht";
             head.TooltipText = $"{ages[i].Name}: {state}";
-            var headText = CraftingStyle.Text($"Stufe {ages[i].Index + 1} · {ages[i].Name}", 14, c.Lightened(0.25f), bold: true);
+            var headText = CraftingStyle.Text($"{Roman(ages[i].Index + 1)} · {ages[i].Name}", 14, c.Lightened(0.25f), bold: true);
             CraftingStyle.Ellipsis(headText);
             head.AddChild(headText);
             grid.AddChild(head);
@@ -852,7 +852,7 @@ public partial class ResearchWindow : Control, INeedsMouse
                 int available = techs.Count(x => TechRules.StatusOf(x, now, out _) == TechStatus.Available);
                 int running = now.Queue.Count(j => TechRules.BuildingOf(j.Id) == _building && (techs.Any(x => x.Id == j.Id) || j.Id == a.Id));
                 bool advance = _building == VillageRules.TownCenter && a.Index == current + 1 && TechRules.AgeProblem(a, now, _store?.All, Team) == null;
-                return $"Stufe {a.Index + 1} · {a.Name}" + (running > 0 ? $" ({running} in Arbeit)" : advance ? " · Aufstieg möglich" : available > 0 && HasBuilding(_building) ? $" · {available} neu" : "");
+                return $"{Roman(a.Index + 1)} · {a.Name}" + (running > 0 ? $" ({running} in Arbeit)" : advance ? " · Aufstieg möglich" : available > 0 && HasBuilding(_building) ? $" · {available} neu" : "");
             }
             var b = CraftingStyle.SmallButton(Label(), 0, 30, 14);
             _live.Add(() => { if (IsInstanceValid(b) && Label() is var text && b.Text != text) b.Text = text; });
@@ -864,7 +864,7 @@ public partial class ResearchWindow : Control, INeedsMouse
             b.AddThemeStyleboxOverride("hover", UiTheme.Box(c.Lightened(0.1f), 6, AgeColor(a.Index), selected ? 2 : 1, 12, 3));
             b.AddThemeStyleboxOverride("pressed", UiTheme.Box(c, 6, AgeColor(a.Index), 2, 12, 3));
             if (a.Index > current) b.Modulate = new Color(0.6f, 0.6f, 0.6f, 0.85f); // 0.44: the next age is grey (later ages have no tab)
-            b.TooltipText = a.Index < current ? $"{a.Name}: erreicht" : a.Index == current ? $"{a.Name}: aktuelle Stufe" : $"{a.Name}: ab Zeitalter {Roman(a.Index + 1)}, noch nicht erreicht";
+            b.TooltipText = a.Index < current ? $"{a.Name}: erreicht" : a.Index == current ? $"{a.Name}: aktuelles Zeitalter" : $"{a.Name}: ab Zeitalter {Roman(a.Index + 1)}, noch nicht erreicht";
             int index = a.Index;
             b.Pressed += () =>
             {
@@ -994,7 +994,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         if (tech.WorkerLevel > 0) // 0.36: worker intelligence ladder (fixed order, for every worker of the village)
         {
             lines.Add($"Neu: {IntelligenceRules.Adds(tech.WorkerLevel)}");
-            lines.Add($"Jetzt: {IntelligenceRules.LevelText(TechRules.WorkerLevelOf(t))}");
+            lines.Add($"Jetzt: Arbeiter-{IntelligenceRules.LevelText(TechRules.WorkerLevelOf(t))}");
             if (tech.WorkerLevel > 1 && TechRules.WorkerTech(tech.WorkerLevel - 1) is { } prev) lines.Add($"Feste Reihenfolge: braucht zuerst „{prev.Name}“");
         }
         if (!done && tech.Cost.Count > 0) lines.Add("Kosten kommen zuerst aus dem Dorflager, der Rest aus deinem Inventar.");

@@ -19,7 +19,7 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
 {
     static readonly Color Leader = new(0.56f, 0.71f, 0.94f);
     static readonly string[] ActionKeys = IntelligenceRules.Actions;
-    static readonly string[] ActionNames = { "Vorrang", "mindestens", "höchstens", "Trupp", "pausieren", "weiter betreiben", "Alarm" };
+    static readonly string[] ActionNames = { "Priorität", "mindestens", "höchstens", "Trupp", "pausieren", "weiter betreiben", "Alarm" };
     static readonly string[] CategoryNames = Enumerable.Range(0, JobRules.CategoryCount).Select(c => JobRules.NameOf((JobCategory)c)).ToArray();
 
     readonly Label _level, _levelInfo, _empty;
@@ -89,7 +89,7 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
 
         var add = CraftingStyle.Quiet(UiTheme.HBox(8));
         col.AddChild(add);
-        _addStock = AddButton("AddStock", "+ Vorratsregel", "Wenn Holz < 50, dann Vorrang Holz: Sehr hoch",
+        _addStock = AddButton("AddStock", "+ Vorratsregel", "Wenn Holz < 50, dann Priorität Holz: Sehr hoch",
             () => new WorkerRule { Subject = "item.wood", Below = true, Amount = 50, Action = IntelligenceRules.ActionPriority, Category = "wood", Value = JobRules.VeryHigh });
         _addSquad = AddButton("AddSquad", "+ Trupp", "Wenn Nahrung < 50, dann ein Trupp von 2 Arbeitern für Nahrung",
             () => new WorkerRule { Subject = VillageRules.Food, Below = true, Amount = 50, Action = IntelligenceRules.ActionSquad, Category = "food", Value = 2 });
@@ -165,7 +165,7 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
         _shown = data;
         _enabled = enabled;
         _rules = (data.Rules ?? new List<WorkerRule>()).Where(r => r != null).Select(r => r.Clone()).ToList();
-        _level.Text = $"Arbeiter-Intelligenz {IntelligenceRules.LevelText(level)}" + (data.RuleAlarm ? " · Alarm durch Regel" : "");
+        _level.Text = $"Arbeiter-{IntelligenceRules.LevelText(level)}" + (data.RuleAlarm ? " · Alarm durch Regel" : "");
         _levelInfo.Text = IntelligenceRules.Description(level) + (level < IntelligenceRules.ProgramLevel ? "\n" + IntelligenceRules.TextNeedsRules : "");
         foreach (var c in _rows.GetChildren())
         {

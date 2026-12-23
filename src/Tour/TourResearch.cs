@@ -75,7 +75,7 @@ public partial class Main
             GD.Print($"[auto] techtree: age {TechRules.CurrentAge(tech.Of(team))?.Id}, barracks #{barracks?.Id}, school {_session.Buildings.All.Any(b => b.Def == TechSchool && b.Construction == null)} ok={barracks != null}");
             if (barracks == null) return;
 
-            // 1) The town centre's page (0.31): tabs "Stufe 1 …" per age (real clicks), only its own techs (ages and
+            // 1) The town centre's page (0.31): tabs "I · Siedlung" … per age (real clicks), only its own techs (ages and
             //    general ones, no school/Kaserne/laboratory techs), age cards with 5-minute advances, one fixed size.
             w.Open();
             await Frames(4);
@@ -98,7 +98,7 @@ public partial class Main
             }
             bool onlyTown = shown.Count > 0 && shown.All(id => TechRules.BuildingOf(id) == VillageRules.TownCenter) && shown.Contains(TechStoragePits);
             int ageNow = TechRules.AgeIndex(tech.Of(team));
-            bool tabsOk = tabTexts.Count == Math.Min(TechDatabase.Ages.Count, ageNow + 2) && tabTexts.All(x => x.StartsWith("Stufe ")) && tabAges.All(a => w.TabRect(a.Id).Size.X > 0)
+            bool tabsOk = tabTexts.Count == Math.Min(TechDatabase.Ages.Count, ageNow + 2) && tabTexts[0].StartsWith("I · ") && tabAges.All(a => w.TabRect(a.Id).Size.X > 0)
                 && TechDatabase.Ages.Where(a => a.Index > ageNow + 1).All(a => w.TabRect(a.Id).Size.X == 0);
             bool fixedSize = sizes.All(x => x == sizes[0]);
             GD.Print($"[auto] techtree: town centre page techs {string.Join(",", shown.Distinct())}, tabs {string.Join(" | ", tabTexts)}, size {sizes[0]} fixed {fixedSize}, Dorf card 5 min {fiveMin} ok={onlyTown && fiveMin && tabsOk && fixedSize}");
@@ -160,7 +160,7 @@ public partial class Main
             var schoolB = _session.Buildings.All.FirstOrDefault(b => b.Def == TechSchool && b.Construction == null && VillageRules.TeamOf(b) == team);
             if (schoolB != null) UseBuildingNow(schoolB);
             await Frames(4);
-            bool school = schoolB != null && PageOk(TechSchool) && w.BuildingId == schoolB.Id && w.TabTexts.All(x => x.StartsWith("Stufe "));
+            bool school = schoolB != null && PageOk(TechSchool) && w.BuildingId == schoolB.Id && w.TabTexts.All(x => x.Contains(" · "));
             await Shot(dir, "techtree_school");
             w.OpenFor(Laboratory);
             await Frames(4);

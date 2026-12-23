@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Collections.ObjectModel;
 using System.Text.Json;
 
@@ -279,7 +280,7 @@ public static class RecipeRules
         {
             int have = items != null && items.TryGetValue(i.Item, out int n) ? Math.Max(0, n) : 0;
             int missing = i.Count * Math.Max(1, units) - have;
-            if (missing > 0) parts.Add($"{missing} {ItemDatabase.NameOf(i.Item)}");
+            if (missing > 0) parts.Add($"{ItemDatabase.Amount(i.Item, missing)}");
         }
         return string.Join(", ", parts);
     }
@@ -309,9 +310,17 @@ public static class StationRules
     {
         "campfire" => "Dafür brauchst du ein Lagerfeuer in der Nähe",
         "workbench" => "Dafür brauchst du eine Werkbank in der Nähe",
-        WeaponRules.BenchStation => "Dafür brauchst du eine Waffenwerkbank in der Nähe (Forschung „Waffenhandwerk“ in der Kaserne)", // 0.34
+        WeaponRules.BenchStation => BenchText(), // 0.34; 0.49: research and building from the data
         _ => $"Dafür brauchst du „{Name(station)}“ in der Nähe",
     };
+
+    static string BenchText()
+    {
+        const string need = "Dafür brauchst du eine Waffenwerkbank in der Nähe";
+        var bench = BuildingDatabase.All.FirstOrDefault(b => b.Station == WeaponRules.BenchStation);
+        if (bench?.Requires is not { Count: > 0 } requires || TechDatabase.Get(requires[0]) is not { } tech) return need;
+        return $"Dafür brauchst du eine Waffenwerkbank in der Nähe (Forschung „{tech.Name}“, Gebäude „{BuildingDatabase.Get(TechRules.BuildingOf(tech.Id))?.Name}“)";
+    }
 
     /// <summary>Centre of a building's footprint in world coordinates (rotation 1 and 3 swap the sizes).</summary>
     public static (double X, double Z) Center(Building b, BuildingDef def)

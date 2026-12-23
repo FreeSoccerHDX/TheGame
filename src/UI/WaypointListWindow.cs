@@ -102,7 +102,7 @@ public partial class WaypointListWindow : Control, INeedsMouse
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
         close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
-        close.TooltipText = "Schließen (Esc oder L)";
+        close.TooltipText = KeyText.Resolve("Schließen (Esc oder {key:toggle_waypoint_list})");
         close.Pressed += Close;
         header.AddChild(close);
 
@@ -116,7 +116,7 @@ public partial class WaypointListWindow : Control, INeedsMouse
         _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_empty);
 
-        _hint = CraftingStyle.Text(KeyText.Resolve("Ziel: Kompass und Minikarte zeigen dorthin, bis du ankommst (nochmal klicken = aus).\nUmschalt + Klick auf der Karte ({key:toggle_map}) setzt neue Wegpunkte."), 13, UiTheme.TextDim);
+        _hint = CraftingStyle.Text(KeyText.Resolve("Ziel: Kompass und Minikarte zeigen dorthin, bis du ankommst (nochmal klicken = aus).\nUmschalt+Klick auf der Karte ({key:toggle_map}) setzt neue Wegpunkte."), 13, UiTheme.TextDim);
         _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_hint);
     }
@@ -238,7 +238,7 @@ public partial class WaypointListWindow : Control, INeedsMouse
         row.Delete = UiTheme.Button("Löschen", 74, 30, 14);
         row.Delete.FocusMode = FocusModeEnum.None;
         row.Delete.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        row.Delete.TooltipText = "Löschen\nEntfernt diesen Wegpunkt für alle, die ihn sehen.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten (Abrissmodus).";
+        row.Delete.TooltipText = "Löschen\nEntfernt diesen Wegpunkt für alle, die ihn sehen.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten.";
         ConfirmPanel.Danger(row.Delete);
         row.Delete.Pressed += () => AskDelete(row.Id); // 0.49
         h.AddChild(row.Delete);

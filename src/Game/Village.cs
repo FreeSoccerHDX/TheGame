@@ -114,6 +114,9 @@ public static class VillageRules
     /// <summary>German name of a stockpile key ("Nahrung", "Holz", …).</summary>
     public static string NameOf(string key) => key == Food ? "Nahrung" : key == Water ? "Wasser" : ItemDatabase.NameOf(key);
 
+    /// <summary>0.49: "3 Bretter", "20 Nahrung" (also the pseudo items food and water).</summary>
+    public static string Amount(string key, long n) => key is Food or Water ? $"{Plural.Number(n)} {NameOf(key)}" : ItemDatabase.Amount(key, n);
+
     /// <summary>Item whose icon stands for a stockpile key (Nahrung: the apple).</summary>
     public static string IconItemOf(string key) => key == Food ? "item.apple" : key;
 
@@ -155,7 +158,7 @@ public static class VillageRules
 
     /// <summary>"50 Nahrung" of a training cost.</summary>
     public static string CostText(IEnumerable<BuildCost> cost) =>
-        string.Join(", ", (cost ?? Enumerable.Empty<BuildCost>()).Select(c => $"{c.Amount} {NameOf(c.Item)}"));
+        string.Join(", ", (cost ?? Enumerable.Empty<BuildCost>()).Select(c => $"{VillageRules.Amount(c.Item, c.Amount)}"));
 
     // ---- 0.13: taking items out of the stockpile, drinking at the town centre (GameAuthority.TownCentre.cs)
 
@@ -264,7 +267,7 @@ public static class VillageRules
     {
         var lines = new List<string>();
         foreach (var kv in (items ?? new Dictionary<string, int>()).Where(kv => kv.Value > 0 && IsFood(kv.Key)).OrderByDescending(kv => kv.Value * FoodValue(kv.Key)))
-            lines.Add($"{kv.Value} {ItemDatabase.NameOf(kv.Key)} ({FoodValue(kv.Key)} Nahrung pro Stück)");
+            lines.Add($"{ItemDatabase.Amount(kv.Key, kv.Value)} ({FoodValue(kv.Key)} Nahrung pro Stück)");
         if (items != null && items.TryGetValue(Food, out int rest) && rest > 0) lines.Add($"{rest} Nahrung als Rest");
         return lines.Count == 0 ? "keine Lebensmittel" : string.Join("\n", lines);
     }

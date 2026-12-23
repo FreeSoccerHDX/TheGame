@@ -258,7 +258,7 @@ public sealed partial class GameAuthority
                     int done = amount > 0 ? StockAdd(team, x.Item, amount) : amount < 0 ? -Village.Take(team, x.Item, -amount) : 0;
                     if (done != 0) SyncVillage(team, x.Item);
                     vars["amount"] = Math.Abs(done).ToString(CultureInfo.InvariantCulture);
-                    e.Effects.Add(done >= 0 ? $"+{done} {EventRules.ItemName(x.Item)}" : $"−{-done} {EventRules.ItemName(x.Item)}");
+                    e.Effects.Add(done >= 0 ? $"+{VillageRules.Amount(x.Item, done)}" : $"−{VillageRules.Amount(x.Item, -done)}");
                     break;
                 }
                 case "harvest" when Village != null: // 0.36: a food the workers produce, as whole items ("+8 Brot")
@@ -268,8 +268,8 @@ public sealed partial class GameAuthority
                     int done = StockAdd(team, item, EventRules.HarvestCount(item, x.Amount));
                     if (done != 0) SyncVillage(team, item);
                     vars["amount"] = done.ToString(CultureInfo.InvariantCulture);
-                    vars["item"] = EventRules.ItemName(item);
-                    e.Effects.Add($"+{done} {EventRules.ItemName(item)}");
+                    vars["item"] = ItemDatabase.NameFor(item, done);
+                    e.Effects.Add($"+{VillageRules.Amount(item, done)}");
                     break;
                 }
                 case "buff" when x.Keys is { Count: > 0 } && x.Seconds > 0:

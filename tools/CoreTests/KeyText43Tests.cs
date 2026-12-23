@@ -53,7 +53,7 @@ public static class KeyText43Tests
             KeyText.Describer = Bind;
             Assert.True(MilitaryRules.StanceTip(TroopStance.Defend).EndsWith("Taste V wechselt die Haltung."), "stance tip: " + MilitaryRules.StanceTip(TroopStance.Defend));
             Assert.True(MilitaryRules.HoldTip.StartsWith("Stellung halten (Taste G)"), "hold tip: " + MilitaryRules.HoldTip);
-            Assert.True(MilitaryRules.PatrolTip.Contains("mit Linksklick die Wegpunkte") && MilitaryRules.PatrolTip.Contains("\nRechtsklick oder Enter"), "patrol tip: " + MilitaryRules.PatrolTip);
+            Assert.True(MilitaryRules.PatrolTip.Contains("mit Linksklick die Wegpunkte") && MilitaryRules.PatrolTip.Contains("\nRechtsklick oder Eingabe"), "patrol tip: " + MilitaryRules.PatrolTip);
             KeyText.Describer = a => a == "troop_stance" ? "Num 5" : Bind(a);
             Assert.True(MilitaryRules.StanceTip(TroopStance.Flee).Contains("Taste Num 5 wechselt"), "a rebound key shows up");
         }

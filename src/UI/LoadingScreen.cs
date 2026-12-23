@@ -32,15 +32,15 @@ public partial class LoadingScreen : Control
     static readonly string[] MoreTips =
     {
         "Tipp: Gleicher Seed, gleiche Welt – teile den Seed mit Freunden.",
-        "Tipp: Mit {key:move_sprint} rennt deine Figur, im tiefen Wasser schwimmt sie.",
+        "Tipp: Mit {key:move_sprint} rennt dein Held, im tiefen Wasser schwimmt er.",
         "Tipp: {key:troop_stance} wechselt die Haltung deiner ausgewählten Soldaten: Angreifen, Verteidigen, Fliehen oder Standhaft.",
         "Tipp: {key:attack_nearest} lässt deinen Helden den nächsten Gegner angreifen.",
         "Tipp: Doppelklick auf einen Arbeiter oder Soldaten wählt alle dieser Art auf dem Bildschirm, Umschalt fügt weitere hinzu.",
         "Tipp: In Höhlen läufst du nur mit den Bewegungstasten. Beutel, Truhe und Ausgang benutzt du mit {key:select}, wenn du nah genug bist.",
-        "Tipp: Bäume fällst du mit einer Axt, Felsen baust du mit einer Spitzhacke ab. Gefällte Bäume wachsen nur langsam von selbst nach – ein Förster pflanzt Setzlinge schneller nach.",
+        "Tipp: Bäume fällst du mit einer Axt, Felsen baust du mit einer Spitzhacke ab. Neue Bäume wachsen nur aus Setzlingen – ein Förster pflanzt sie.",
         "Tipp: Tastenbelegung, Lautstärke und Grafik stellst du unter „Optionen“ im Pausen- oder Hauptmenü ein.",
         "Tipp: Umschalt+Rechtsklick hängt ein Ziel an: deine Auswahl geht erst dorthin, wenn sie mit dem laufenden Befehl fertig ist.", // 0.49
-        "Tipp: {key:toggle_inventory} öffnet das Inventar. Ziehe einen Stapel aus dem Fenster, um ihn abzulegen; Rechtsklick teilt einen Stapel.",
+        "Tipp: {key:toggle_inventory} öffnet das Inventar. Ziehe einen Stapel aus dem Fenster, um ihn abzulegen. Rechtsklick isst Essen, andere Stapel teilt er.",
         "Tipp: Mit {key:ping} setzt du ein Signal für deinen Clan an der Maus; hältst du die Taste, wählst du die Art im Auswahlrad.",
     };
 

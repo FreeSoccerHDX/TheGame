@@ -462,7 +462,7 @@ public partial class UnitView
         var reasons = units.Select(u => u.WaitReason).Where(r => !string.IsNullOrEmpty(r)).Distinct().Take(3)
             .Select(r => WaitReasons.Hint(r) is { } h ? $"{r}:\n{h}" : r);
         _panel.SetJobsTooltip(string.Join("\n\n", reasons), units.Select(u => NamedIn(u.WaitReason)).FirstOrDefault(n => n != null && !_selected.Contains(n.Id))); // 0.49: a click shows the gnome the reason names
-        var loads = units.Where(u => u.CarryCount > 0).GroupBy(u => u.Carry).Select(g => $"{g.Sum(u => u.CarryCount)} {ItemDatabase.NameOf(g.Key)}");
+        var loads = units.Where(u => u.CarryCount > 0).GroupBy(u => u.Carry).Select(g => ItemDatabase.Amount(g.Key, g.Sum(u => u.CarryCount)));
         string line = string.Join(" · ", jobs);
         string carry = string.Join(", ", loads);
         if (carry.Length > 0 && units.Count > 1) line += $" · trägt {carry}"; // 0.49: a single one shows it in his slots
@@ -471,7 +471,7 @@ public partial class UnitView
         // 0.17: the team's worker intelligence (skill tree "Führung") and the squads of the selection.
         var rules = _view.Session?.Village?.RulesOf(LocalTeam);
         int level = rules?.Level ?? IntelligenceRules.StartLevel;
-        string intel = $"Intelligenz {IntelligenceRules.LevelText(level)}";
+        string intel = $"Arbeiter-{IntelligenceRules.LevelText(level)}";
         // 0.30: a held worker shows its own level; a selection says how many are held.
         if (units.Count == 1) intel = IntelligenceRules.UnitText(level, units[0].Mind);
         else if (units.Count(u => u.Mind != IntelligenceRules.MindTeam) is var heldCount and > 0) intel += $" · {heldCount} gehalten";

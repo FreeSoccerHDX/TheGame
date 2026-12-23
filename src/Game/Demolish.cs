@@ -22,7 +22,7 @@ public static class DemolishRules
 
     /// <summary>0.49: "6 Bretter, 4 Steine" that come back for this building ("" = nothing).</summary>
     public static string RefundText(Building b, BuildingDef def) =>
-        def == null ? "" : string.Join(", ", System.Linq.Enumerable.Select(BuildPriceRules.Refund(b, def), c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}"));
+        def == null ? "" : string.Join(", ", System.Linq.Enumerable.Select(BuildPriceRules.Refund(b, def), c => $"{ItemDatabase.Amount(c.Item, c.Amount)}"));
 
     /// <summary>True while the building is being torn down.</summary>
     public static bool Running(Building b) => b != null && b.Construction == null && b.Demolish != null;

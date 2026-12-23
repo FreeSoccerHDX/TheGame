@@ -251,7 +251,7 @@ public partial class TroopWindow : Control, INeedsMouse
         int allQueued = VillageRules.Queued(buildings, Team) + MilitaryRules.Queued(buildings, Team);
         int upkeep = _session.Units == null ? 0 : MilitaryRules.Upkeep(_session.Units.All.Where(u => u.Team == Team && MilitaryRules.IsSoldier(u)));
         int food = _session.Village?.Count(Team, VillageRules.Food) ?? 0;
-        string pop = $"Bewohner {workers} / {cap} (davon {soldiers} Soldaten) · Unterhalt {upkeep} Nahrung pro Minute · Nahrung im Lager {food}";
+        string pop = $"Bewohner {workers} / {cap} (davon {Plural.Soldiers(soldiers)}) · Unterhalt {upkeep} Nahrung pro Minute · Nahrung im Lager {food}";
         if (upkeep > food) pop += " · Achtung: die Nahrung reicht nicht für den Unterhalt";
         _population.Text = pop;
         _population.AddThemeColorOverride("font_color", upkeep > food ? UiTheme.Danger : UiTheme.TextDim);
@@ -313,7 +313,7 @@ public partial class TroopWindow : Control, INeedsMouse
         }
         _cancel.Disabled = queued == 0 || OutOfReach;
         if (OutOfReach) _queueText.Text = RemoteView.TextFar + " · " + _queueText.Text;
-        _rally.Text = q?.Rally == true ? $"Sammelpunkt: gesetzt ({q.RallyX:0}, {q.RallyZ:0}) – Fahne in der Welt" : "Sammelpunkt: keiner – neue Truppen bleiben an der Kaserne";
+        _rally.Text = q?.Rally == true ? $"Sammelpunkt: gesetzt ({q.RallyX:0}, {q.RallyZ:0}) – Fahne in der Welt" : "Sammelpunkt: keiner – neue Truppen bleiben am Gebäude";
         if (q?.Rally != true && def.Id == MilitaryRules.ArcheryRange) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben am Schießstand";
         if (q?.Rally != true && def.Id == MilitaryRules.Stable) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben am Stall";
         if (q?.Rally != true && CastleRules.IsCastle(def)) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben an der Burg"; // 0.45
@@ -349,7 +349,7 @@ public partial class TroopWindow : Control, INeedsMouse
             costs.AddThemeConstantOverride("h_separation", 12);
             text.AddChild(costs);
             _costs[k.Id] = costs;
-            if (string.Join(" und ", k.Cost.Where(c => GearRules.IsVillageWeapon(c.Item)).Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}")) is { Length: > 0 } weapons) // 0.34: troops need a weapon from the stockpile
+            if (string.Join(" und ", k.Cost.Where(c => GearRules.IsVillageWeapon(c.Item)).Select(c => $"{ItemDatabase.Amount(c.Item, c.Amount)}")) is { Length: > 0 } weapons) // 0.34: troops need a weapon from the stockpile
             {
                 var wl = CraftingStyle.Text("", 12, UiTheme.TextDim);
                 _weapons[k.Id] = (wl, weapons);

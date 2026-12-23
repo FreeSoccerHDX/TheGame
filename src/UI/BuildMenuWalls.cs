@@ -236,7 +236,7 @@ public partial class BuildMenu
         WallPreviewOk = ok;
         WallPreviewCount = cells.Count;
         // 0.31: every material of the line (stone walls cost stone and planks).
-        string costText = string.Join(", ", _selected.Cost.Where(c => c != null && c.Amount > 0).Select(c => $"{ok * c.Amount} {ItemDatabase.NameOf(c.Item)}"));
+        string costText = string.Join(", ", _selected.Cost.Where(c => c != null && c.Amount > 0).Select(c => $"{ItemDatabase.Amount(c.Item, ok * c.Amount)}"));
         SetStatus(_lineActive
             ? $"{_selected.Name}: {ok} von {cells.Count} Abschnitten · {costText} · loslassen: bauen · Rechtsklick: verwerfen"
             : $"{_selected.Name} · Linksklick halten und ziehen · Rechtsklick: fertig", ok == 0 && _lineActive); // 0.40

@@ -204,8 +204,8 @@ public static class DroneRules
             else if (d.Phase != DronePhase.Docked) carry++;
         int rest = Math.Max(0, all - carry - build - home);
         var parts = new List<string>();
-        if (carry > 0) parts.Add($"{carry} {(carry == 1 ? "trägt" : "tragen")}");
-        if (build > 0) parts.Add($"{build} {(build == 1 ? "baut" : "bauen")}");
+        if (carry > 0) parts.Add(Plural.Text(carry, "{0} trägt", "{0} tragen"));
+        if (build > 0) parts.Add(Plural.Text(build, "{0} baut", "{0} bauen"));
         if (home > 0) parts.Add($"{home} auf dem Rückweg");
         if (rest > 0) parts.Add($"{rest} im Hafen");
         return string.Join(" · ", parts);
@@ -218,6 +218,6 @@ public static class DroneRules
         foreach (var d in b?.Drones ?? new List<Drone>())
             if (d.Phase == DronePhase.Docked && d.Loaded) sums[d.Item] = sums.GetValueOrDefault(d.Item) + d.Count;
         foreach (var p in b?.Parcels ?? new List<DroneParcel>()) sums[p.Item] = sums.GetValueOrDefault(p.Item) + p.Count;
-        return string.Join(", ", sums.Select(s => $"{s.Value} {ItemDatabase.NameOf(s.Key)}"));
+        return string.Join(", ", sums.Select(s => $"{ItemDatabase.Amount(s.Key, s.Value)}"));
     }
 }

@@ -92,12 +92,12 @@ public static class WayRules
 
     public const string TextHelpRamp = "Erdrampe: zwei Klicks – unten den Fuß, oben das Ende. Höchstens 50 % Steigung, bis 60 m lang, 4 m breit.\nGrün = möglich, Gelb = steil, Rot = geht nicht. Ausgegrabenes Gestein kommt als Stein ins Lager.";
     public const string TextHelpPlatform = "Holzplattform: ein Boden eine Ebene (2,6 m) über dem Grund. Darauf kannst du bauen, darunter bleibt Platz.\nHinauf kommst du mit einer Holztreppe, deren oberes Ende an die Plattform stößt.";
-    public const string TextHelpWoodStairs = "Holztreppe: 2,6 m hinauf auf eine Plattform oder eine Steinmauer.\nDas obere Ende (vorne) muss an die Plattform oder die Mauer stoßen. R dreht.";
+    public static string TextHelpWoodStairs => KeyText.Resolve("Holztreppe: 2,6 m hinauf auf eine Plattform oder eine Steinmauer.\nDas obere Ende (vorne) muss an die Plattform oder die Mauer stoßen. {key:build_rotate} dreht.");
     public const string TextHelpPath = "Weg: Linksklick halten und eine Linie ziehen. Wer auf dem Weg geht, ist schneller (+25 %).\nAuch über Hänge, die man begehen kann. 1 Stein pro Meter.";
     public const string TextHelpStoneRamp = "Steinrampe: zwei Klicks – unten den Fuß, oben das Ende. Steiler als die Erdrampe: höchstens 70 % Steigung, 3 m breit.\nKostet Stein und Holz; Grün = möglich, Gelb = steil, Rot = geht nicht.";
-    public const string TextHelpStoneStairs = "Steintreppe: kurz und steil (bis 125 %), 2 × 6 m. Das obere Ende (vorne, R dreht) muss an eine Geländekante,\neine Steinmauer oder eine Plattform stoßen. Die Vorschau zeigt Höhe unten, oben und den Anstieg.";
+    public static string TextHelpStoneStairs => KeyText.Resolve("Steintreppe: kurz und steil (bis 125 %), 2 × 6 m. Das obere Ende (vorne, {key:build_rotate} dreht) muss an eine Geländekante,\neine Steinmauer oder eine Plattform stoßen. Die Vorschau zeigt Höhe unten, oben und den Anstieg.");
     public const string TextHelpWalkway = "Steinmauer: Linksklick halten und eine Linie ziehen. Oben (2,6 m) gehen und stehen Held, Soldaten und Bogenschützen, auch über\nSteintore und durch Steintürme. Hinauf über eine Holz- oder Steintreppe an der Mauer. Ersetzt Palisaden.";
-    public const string TextHelpLevel = "Planieren: zwei Klicks für zwei Ecken (2–32 m). R wechselt: Einebnen / Anheben +1 m / Absenken −1 m.\nHöchstens 2,5 m Unterschied, keine Gebäude in der Fläche. Bäume und Felsen räumen Arbeiter vorher weg. Arbeiter erledigen die Erdarbeit.";
+    public static string TextHelpLevel => KeyText.Resolve("Planieren: zwei Klicks für zwei Ecken (2–32 m). {key:build_rotate} wechselt: Einebnen / Anheben +1 m / Absenken −1 m.\nHöchstens 2,5 m Unterschied, keine Gebäude in der Fläche. Bäume und Felsen räumen Arbeiter vorher weg. Arbeiter erledigen die Erdarbeit.");
 }
 
 /// <summary>0.37: the top of a walkable wall (way kind "walkway").</summary>

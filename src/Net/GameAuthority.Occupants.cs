@@ -86,7 +86,7 @@ public sealed partial class GameAuthority
         _unitsDirty.Add(u.Id);
         FlushUnits();
         SyncInventory(netId, p);
-        Sink?.Send(netId, new NoticeEvent($"Dem Arbeiter gegeben: {n} {ItemDatabase.NameOf(item)} ({WorkerGiveRules.TargetText(item)})", false));
+        Sink?.Send(netId, new NoticeEvent($"Dem Arbeiter gegeben: {ItemDatabase.Amount(item, n)} ({WorkerGiveRules.TargetText(item)})", false));
     }
 
     void KickOut(int netId, KickOutCommand c)

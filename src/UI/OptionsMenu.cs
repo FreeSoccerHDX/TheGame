@@ -288,7 +288,7 @@ public partial class OptionsMenu : Control
                 GameSettings.Current.DetailRange = level;
                 Commit();
             });
-        AddToggle(box, "canopy", "Baumkronen um die Figur ausblenden", "Kronen über der Spielfigur werden durchsichtig, wenn die Kamera nah ist.", (s, on) => s.CanopyFade = on);
+        AddToggle(box, "canopy", "Baumkronen um den Helden ausblenden", "Kronen über dem Helden werden durchsichtig, wenn die Kamera nah ist.", (s, on) => s.CanopyFade = on);
         AddToggle(box, "fps", "FPS anzeigen", "Kleine Bildraten-Anzeige oben rechts.", (s, on) => s.ShowFps = on);
         AddToggle(box, "weather", "Wettereffekte", "Wolken, Nebel, Regen und Regengeräusch. Aus = immer klarer Himmel (nur Optik).", (s, on) => s.WeatherEffects = on);
         AddToggle(box, "reducedeffects", "Weniger Effekte", "Treffer färben den Bildschirmrand nur schwach, der Held zuckt nicht zusammen.", (s, on) => s.ReducedEffects = on); // 0.49
@@ -505,9 +505,9 @@ public partial class OptionsMenu : Control
         _mouseSensText.VerticalAlignment = VerticalAlignment.Center;
         h.AddChild(_mouseSensText);
         h.AddChild(UiTheme.Spacer(10));
-        var sprintLabel = UiTheme.Label("Sprinten", 17, UiTheme.Text);
+        var sprintLabel = UiTheme.Label("Rennen", 17, UiTheme.Text);
         sprintLabel.VerticalAlignment = VerticalAlignment.Center;
-        sprintLabel.TooltipText = "Halten: der Held sprintet, solange die Sprinttaste gedrückt ist.\nUmschalten: einmal drücken – der Held sprintet, wann immer es geht\n(auch nach zu wenig Nahrung oder Wasser wieder von selbst); nochmal drücken schaltet aus.";
+        sprintLabel.TooltipText = "Halten: Der Held rennt, solange die Taste gedrückt ist.\nUmschalten: einmal drücken – der Held rennt, wann immer es geht\n(auch nach zu wenig Nahrung oder Wasser wieder von selbst); nochmal drücken schaltet aus.";
         sprintLabel.MouseFilter = MouseFilterEnum.Stop;
         h.AddChild(sprintLabel);
         var group = new ButtonGroup();

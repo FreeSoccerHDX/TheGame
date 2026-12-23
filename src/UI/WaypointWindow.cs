@@ -91,7 +91,7 @@ public partial class WaypointWindow : Control, INeedsMouse
 
         col.AddChild(Caption("Name"));
         _name = new LineEdit { Name = "NameEdit", PlaceholderText = WaypointRules.DefaultName, MaxLength = WaypointRules.MaxNameLength, CustomMinimumSize = new Vector2(0, 36) };
-        _name.TooltipText = $"Name des Wegpunkts\nHöchstens {WaypointRules.MaxNameLength} Zeichen; erscheint auf Karte, Kompass und über dem Pfosten.\nEnter speichert.";
+        _name.TooltipText = $"Name des Wegpunkts\nHöchstens {WaypointRules.MaxNameLength} Zeichen; erscheint auf Karte, Kompass und über dem Pfosten.\nEingabe speichert.";
         _name.TextSubmitted += _ => Save();
         col.AddChild(_name);
 
@@ -157,7 +157,7 @@ public partial class WaypointWindow : Control, INeedsMouse
         _delete = UiTheme.Button("Löschen", 0, 38, 16);
         _delete.Name = "Delete";
         _delete.FocusMode = FocusModeEnum.None;
-        _delete.TooltipText = "Löschen\nEntfernt diesen Wegpunkt für alle.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten (Abrissmodus).";
+        _delete.TooltipText = "Löschen\nEntfernt diesen Wegpunkt für alle.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten.";
         ConfirmPanel.Danger(_delete);
         _delete.Pressed += AskDelete; // 0.49
         buttons.AddChild(_delete);
@@ -237,7 +237,7 @@ public partial class WaypointWindow : Control, INeedsMouse
         _delete.Visible = Editable && WaypointId != 0 && w?.Building == 0;
         _hint.Text = !Editable ? "Nur der Besitzer kann diesen Wegpunkt ändern – geteilte Wegpunkte auch sein Clan."
             : w?.Building != 0 && w != null ? "Dieser Wegpunkt gehört zum Pfosten: Reißt du ihn ab, verschwindet der Wegpunkt."
-            : KeyText.Resolve("Tipp: Umschalt + Klick auf der Karte ({key:toggle_map}) setzt weitere Wegpunkte, ein Klick auf einen Wegpunkt öffnet ihn.");
+            : KeyText.Resolve("Tipp: Umschalt+Klick auf der Karte ({key:toggle_map}) setzt weitere Wegpunkte, ein Klick auf einen Wegpunkt öffnet ihn.");
         ShowChoices();
         Core.AudioManager.Play(Core.Sfx.InventoryOpen);
     }

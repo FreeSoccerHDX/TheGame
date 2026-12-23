@@ -38,7 +38,7 @@ public partial class Main
         bool shown = wiki.Show("wiki.keys");
         await Frames(2);
         string text = wiki.ShownText;
-        bool wikiOk = shown && !text.Contains("{key:") && !text.Contains("Shift") && text.Contains($"WASD laufen, {sprint} rennen") && text.Contains($"{idle} nächster untätiger")
+        bool wikiOk = shown && !text.Contains("{key:") && !text.Contains("Shift") && text.Contains($"WASD laufen, {sprint} rennen") && text.Contains($"{idle} untätiger Arbeiter")
                       && text.Contains(InputSetup.DescribeAction("ping") + " Signal")
                       && text.Contains($"{InputSetup.DescribeAction("troop_patrol")}/{InputSetup.DescribeAction("troop_hold")}/{stance} Soldaten");
         int unresolved = WikiDatabase.All.Count(e => KeyText.HasPlaceholder(KeyText.Resolve(e.Text)));

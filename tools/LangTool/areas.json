@@ -76,7 +76,7 @@
     "SetShaderParameter", "HasMeta", "SetMeta", "GetMeta", "IsActionPressed", "Has", "Measure", "Track", "NodePath", "StringName", "AddUserSignal", "Connect", "GetEnvironmentVariable", "SetEnvironmentVariable"
   ],
   "skipFields": ["First", "Name", "ThemeTypeVariation", "Code", "FileName"],
-  "words": [
+  "words": [ "Strg+Z", "Umschalt+Linksklick", "Umschalt+Rechtsklick", "Alt+Rechtsklick", "Alt+Eingabe",
     "Pos1", "VSync",
     "abgerissen", "aktiv", "angehalten", "auswählen", "bedienen", "benutzen", "bereit", "bewacht", "bleiben", "bleibt", "deaktiviert", "einige", "erreicht", "feindlich", "feindselig", "fertig", "freundlich", "freundschaftlich",
     "gelernt", "gemischt", "gering", "gesperrt", "hoch", "hungrig", "jetzt", "kalt", "keine", "klar", "kostenlos", "langsam", "leer", "letzte", "mager", "mitgeliefert", "mittel", "misstrauisch", "neutral", "nicht", "nichts",

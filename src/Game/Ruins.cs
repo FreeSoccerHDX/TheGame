@@ -39,7 +39,7 @@ public static class RuinRules
     public const string TextFallen = "{0} niedergebrannt – die Ruine kannst du wieder aufbauen";
     public const string TextRebuild = "Wieder aufbauen", TextClear = "Abräumen", TextRebuildAll = "Alle wieder aufbauen";
     public const string TextTownCentre = "Das Dorfzentrum ist außer Betrieb – sofort reparieren";
-    public const string TextNotOwn = "Diese Ruine gehört einer anderen Fraktion";
+    public const string TextNotOwn = "Diese Ruine gehört einem anderen Clan";
 
     /// <summary>Can enemies destroy this building completely? All but the town centre and platforms (others stand on them).</summary>
     public static bool Falls(BuildingDef def) => def != null && def.Id != VillageRules.TownCenter && !LevelRules.IsPlatform(def) && !WonderRules.Is(def); // 0.46: the wonder loses a section instead

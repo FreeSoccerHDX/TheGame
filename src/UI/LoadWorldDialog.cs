@@ -91,7 +91,7 @@ public partial class LoadWorldDialog : Control
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
             CustomMinimumSize = new Vector2(132, 132),
-            TooltipText = "Umgebung der Spielfigur (2 × 2 km)",
+            TooltipText = "Umgebung deines Helden (2 × 2 km)",
         };
         thumbFrame.AddChild(_thumb);
         _thumbHint = UiTheme.Label("Karte …", 13, UiTheme.TextDim);
@@ -418,7 +418,7 @@ public partial class LoadWorldDialog : Control
     {
         if (_selected < 0) return;
         var s = _rows[_selected].Save;
-        _confirmText.Text = $"„{s.Meta.Name}“ ({s.FolderName}) wird mit allen Spielständen und Backups von der Festplatte entfernt. Das lässt sich nicht rückgängig machen.";
+        _confirmText.Text = $"„{s.Meta.Name}“ ({s.FolderName}) wird mit allen Spielständen und Sicherungen von der Festplatte entfernt. Das lässt sich nicht rückgängig machen.";
         _confirm.Visible = true;
         _confirmCancel.GrabFocus(); // Enter does not delete by accident
     }

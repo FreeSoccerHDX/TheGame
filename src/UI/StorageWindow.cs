@@ -100,7 +100,7 @@ public partial class StorageWindow : Control, INeedsMouse
 
         var header = CraftingStyle.Quiet(UiTheme.HBox(8));
         col.AddChild(header);
-        _title = CraftingStyle.Text("Kiste", 24, UiTheme.Text, bold: true);
+        _title = CraftingStyle.Text("Truhe", 24, UiTheme.Text, bold: true);
         header.AddChild(_title);
         _usage = CraftingStyle.Text("", 14, UiTheme.TextDim);
         _usage.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -204,7 +204,7 @@ public partial class StorageWindow : Control, INeedsMouse
         bool wasOpen = Visible && BuildingId == buildingId;
         if (!wasOpen) _body.ScrollVertical = 0; // 0.40
         BuildingId = buildingId;
-        _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : HousingRules.NameOf(b, def))
+        _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Truhe" : HousingRules.NameOf(b, def))
             + (BuildingUseRules.AcceptsSomePlayerItems(def) || WorkplaceSection.HandlesBuilding(def) || def.StorageSlots <= 0 ? "" : " – Vorrat (nur Entnahme)"); // 0.31: sawmill, steam engine say it in their section // 0.13; 0.15: work buildings say it in their section; 0.16: no storage
         RoleTag.Attach(_title, def); // 0.15: player or village building
         // 0.49: "Spielerlager" says it already; without the tag the build menu keeps its place beside the window.

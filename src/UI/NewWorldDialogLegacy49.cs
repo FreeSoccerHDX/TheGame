@@ -24,7 +24,7 @@ public partial class NewWorldDialog
         _legacy49.ButtonPressed = false;
         _legacy49.Disabled = !open;
         _legacy49.TooltipText = open
-            ? $"Dein Dorf beginnt mit mehr Vorräten: zusätzlich {string.Join(", ", WonderRules.LegacyStock.Select(kv => $"{kv.Value} {VillageRules.NameOf(kv.Key)}"))}."
+            ? $"Dein Dorf beginnt mit mehr Vorräten: zusätzlich {string.Join(", ", WonderRules.LegacyStock.Select(kv => VillageRules.Amount(kv.Key, kv.Value)))}."
             : "Vollende in einer Welt die Weltenuhr. Danach kannst du neue Welten mit einem großen Startlager beginnen.";
     }
 

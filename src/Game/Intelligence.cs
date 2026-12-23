@@ -124,10 +124,10 @@ public static class IntelligenceRules
     {
         <= OrdersLevel => "Arbeiter tun nur, was du befiehlst: ein Ziel einmal, dann warten sie; im Betrieb bleiben sie und arbeiten.",
         RepeatLevel => "Arbeiter wiederholen deinen Befehl in der Umgebung: nächster Baum, nächste Baustelle, dasselbe Feld.",
-        BoardLevel => "Untätige Arbeiter holen sich selbst Arbeit nach deinem Vorrang; Träger laufen, wenn ein Ausgang voll oder Material verbraucht ist.",
+        BoardLevel => "Untätige Arbeiter holen sich selbst Arbeit nach deiner Priorität; Träger laufen, wenn ein Ausgang voll oder Material verbraucht ist.",
         PlanLevel => "Arbeiter denken voraus: Träger laufen schon bei 75 % vollem Ausgang und 25 % Material, Werkzeug wird rechtzeitig getauscht.",
         NetworkLevel => "Das Dorf denkt gemeinsam: Jeden Auftrag übernimmt der freie Arbeiter mit dem kürzesten Weg, auch vom anderen Ende des Dorfes.",
-        _ => "Arbeiter befolgen deine Wenn-dann-Regeln: Vorrang, Mindest- und Höchstzahl, Trupps, Pausen und Alarm.",
+        _ => "Arbeiter befolgen deine Wenn-dann-Regeln: Priorität, Mindest- und Höchstzahl, Trupps, Pausen und Alarm.",
     };
 
     /// <summary>What a level adds to the one before (research, tooltips).</summary>
@@ -135,7 +135,7 @@ public static class IntelligenceRules
     {
         <= OrdersLevel => "",
         RepeatLevel => "Befehle werden in der Umgebung wiederholt",
-        BoardLevel => "Arbeitsverteilung nach Vorrang und Träger für volle Betriebe",
+        BoardLevel => "Arbeitsverteilung nach Priorität und Träger für volle Betriebe",
         PlanLevel => "Träger laufen früher, Werkzeug wird rechtzeitig getauscht",
         NetworkLevel => "Der Arbeiter mit dem kürzesten Weg bekommt den Auftrag, Aufträge reichen doppelt so weit",
         _ => "Wenn-dann-Regeln, Trupps, Pausen und automatischer Alarm",
@@ -170,10 +170,10 @@ public static class IntelligenceRules
     /// <summary>unit panel: the choices of "Selbstständigkeit" (cap, label, tooltip).</summary>
     public static readonly (int Cap, string Label, string Tooltip)[] MindChoices =
     {
-        (-1, "Wie das Dorf", "Der Arbeiter nutzt die volle Arbeiter-Intelligenz des Dorfes."),
-        (OrdersLevel, "Befehle", $"Stufe 0: {Description(OrdersLevel)}\nGut als Reserve, die das Dorf nie verplant."),
-        (RepeatLevel, "Wiederholen", $"Stufe 1: {Description(RepeatLevel)}"),
-        (BoardLevel, "Dorf koordiniert", $"Stufe 2: {Description(BoardLevel)}"),
+        (-1, "Wie das Dorf", "Der Arbeiter arbeitet auf der vollen Arbeiter-Stufe des Dorfes."),
+        (OrdersLevel, "Befehle", $"Arbeiter-Stufe 0: {Description(OrdersLevel)}\nGut als Reserve, die das Dorf nie verplant."),
+        (RepeatLevel, "Wiederholen", $"Arbeiter-Stufe 1: {Description(RepeatLevel)}"),
+        (BoardLevel, "Dorf koordiniert", $"Arbeiter-Stufe 2: {Description(BoardLevel)}"),
     };
 
     /// <summary>"Wie das Dorf" / "Nur Befehle" … for a Unit.Mind value.</summary>
@@ -190,11 +190,11 @@ public static class IntelligenceRules
     {
         if (level >= MaxLevel) return null;
         var tech = TechRules.WorkerTech(level + 1);
-        return $"Nächste Stufe: {LevelText(level + 1)} – {Adds(level + 1)}. Forschung im Dorfzentrum{(tech != null ? $": „{tech.Name}“" : "")}";
+        return $"Danach: {LevelText(level + 1)} – {Adds(level + 1)}. Forschung im Dorfzentrum{(tech != null ? $": „{tech.Name}“" : "")}";
     }
 
     /// <summary>What a player reads shortly after the start while his workers do not look for work themselves.</summary>
-    public static string StartHint(int level) => level >= BoardLevel ? null : $"Deine Arbeiter: {LevelText(level)}. {Description(level)} {NextText(level)}";
+    public static string StartHint(int level) => level >= BoardLevel ? null : $"Deine Arbeiter stehen auf {LevelText(level)}. {Description(level)} {NextText(level)}";
 
     /// <summary>Tooltip of the level line: what the level means and how to reach the next one.</summary>
     public static string Tooltip(WorkerRulesData d)
@@ -206,11 +206,11 @@ public static class IntelligenceRules
         return s;
     }
 
-    /// <summary>"Intelligenz Stufe 2 – Aufgabenwahl" for a worker (with "(gehalten: Nur Befehle)" when held below the team).</summary>
+    /// <summary>"Arbeiter-Stufe 2 – Aufgabenwahl" for a worker (with "(gehalten: Nur Befehle)" when held below the team).</summary>
     public static string UnitText(int teamLevel, byte mind)
     {
         int eff = Effective(teamLevel, mind);
-        string s = $"Intelligenz {LevelText(eff)}";
+        string s = $"Arbeiter-{LevelText(eff)}";
         if (CapOf(mind) >= 0) s += $" (gehalten: {MindText(mind)})";
         return s;
     }
@@ -323,19 +323,19 @@ public static class IntelligenceRules
 
     static string BuildingName(string id) => BuildingDatabase.Get(id)?.Name ?? id;
     static string CategoryName(string key) => JobRules.Parse(key) is { } c ? JobRules.NameOf(c) : key;
-    static string WorkersText(int n) => n == 1 ? "1 Arbeiter" : $"{n} Arbeiter";
+    static string WorkersText(int n) => Plural.Workers(n);
 
-    /// <summary>"Vorrang Holz: Sehr hoch" / "mindestens 3 Arbeiter: Nahrung" / "Mühle pausieren" / "Alarm".</summary>
+    /// <summary>"Priorität Holz: Sehr hoch" / "mindestens 3 Arbeiter: Nahrung" / "Mühle pausieren" / "Alarm".</summary>
     public static string ActionText(WorkerRule r) => r?.Action switch
     {
         null => "",
         ActionAlarm => "Alarm",
         ActionPause => $"{BuildingName(r.Building)} pausieren",
         ActionRun => $"{BuildingName(r.Building)} weiter betreiben",
-        ActionSquad => $"Trupp von {r.Value} Arbeiter{(r.Value == 1 ? "" : "n")}: {CategoryName(r.Category)}",
+        ActionSquad => Plural.Text(r.Value, "Trupp von {0} Arbeiter: {1}", "Trupp von {0} Arbeitern: {1}", CategoryName(r.Category)),
         ActionLeast => $"mindestens {WorkersText(r.Value)}: {CategoryName(r.Category)}",
         ActionMost => $"höchstens {WorkersText(r.Value)}: {CategoryName(r.Category)}",
-        _ => $"Vorrang {CategoryName(r.Category)}: {JobRules.PriorityText(r.Value)}",
+        _ => $"Priorität {CategoryName(r.Category)}: {JobRules.PriorityText(r.Value)}",
     };
 
     /// <summary>"Holz &lt; 20 %" / "Arbeiter bei Holz &lt; 3" / "Jahreszeit ist Winter".</summary>
@@ -353,7 +353,7 @@ public static class IntelligenceRules
         };
     }
 
-    /// <summary>"Wenn Holz &lt; 50, dann Vorrang Holz: Sehr hoch".</summary>
+    /// <summary>"Wenn Holz &lt; 50, dann Priorität Holz: Sehr hoch".</summary>
     public static string Text(WorkerRule r) => r == null ? "" : $"Wenn {ConditionText(r)}, dann {ActionText(r)}";
 
     static IEnumerable<WorkerRule> Holding(WorkerRulesData d, int level)
@@ -405,14 +405,14 @@ public static class IntelligenceRules
     public static string SquadText(WorkerRulesData d, int squad) =>
         SquadCategory(d, squad) is { } c ? $"Trupp {JobRules.NameOf(c)} (Regel {squad})" : null;
 
-    /// <summary>"Intelligenz Stufe 3 – Regeln" plus the active rules ("2 Regeln aktiv").</summary>
+    /// <summary>"Arbeiter-Stufe 3 – Regeln" plus the active rules ("2 Regeln aktiv").</summary>
     public static string Summary(WorkerRulesData d)
     {
         int level = d?.Level ?? StartLevel;
         int rules = d?.Rules?.Count ?? 0, active = d?.Active?.Count ?? 0;
-        string s = $"Arbeiter-Intelligenz {LevelText(level)}";
+        string s = $"Arbeiter-{LevelText(level)}";
         if (level < ProgramLevel) return s;
-        s += rules == 0 ? " · keine Regeln" : $" · {rules} Regel{(rules == 1 ? "" : "n")}, {active} aktiv";
+        s += rules == 0 ? " · keine Regeln" : Plural.Text(rules, " · {0} Regel, {1} aktiv", " · {0} Regeln, {1} aktiv", active);
         if (d?.RuleAlarm == true) s += " · Alarm durch Regel";
         return s;
     }

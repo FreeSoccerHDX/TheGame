@@ -304,7 +304,7 @@ public static class DiplomacyRules
 
     public const string TextNotYours = "Das gehört einem anderen Clan";
     public const string TextPvpOff = "PvP ist auf diesem Server ausgeschaltet";
-    public const string TextNotAtWar = "Ihr seid nicht im Krieg mit dieser Fraktion";
+    public const string TextNotAtWar = "Du bist nicht im Krieg mit diesem Clan";
     public const string TextWarFirst = "Erst Frieden schließen, dann ein Bündnis";
     public const string TextAtWar = "Mit Kriegsgegnern wird nicht gehandelt";
     public const string TextNoName = "Bitte einen Namen für den Clan eingeben";
@@ -393,10 +393,10 @@ public static class DiplomacyRules
         return null;
     }
 
-    /// <summary>"10× Holz, 5× Stein" (or "nichts").</summary>
+    /// <summary>"10 Holz, 5 Bretter" (or "nichts").</summary>
     public static string LinesText(IEnumerable<ItemStack> lines)
     {
-        var list = (lines ?? Enumerable.Empty<ItemStack>()).Select(l => $"{l.Count}× {ItemName(l.Item)}").ToList();
+        var list = (lines ?? Enumerable.Empty<ItemStack>()).Select(l => ItemDatabase.Amount(l.Item, l.Count)).ToList();
         return list.Count == 0 ? "nichts" : string.Join(", ", list);
     }
 

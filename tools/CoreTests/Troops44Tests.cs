@@ -109,10 +109,10 @@ public static class Troops44Tests
         var m = r.Get("knights").Messages;
         string all = string.Join("\n", m);
         Assert.False(m.Any(x => x.Text.Contains("keine bekannte Datendatei")), "troops.json is not ignored:\n" + all);
-        Assert.True(m.Any(x => x.Text.Contains("„troop.lancer“ verweist auf unbekannte(n) Forschung „tech.nope“")), "unknown tech:\n" + all);
-        Assert.True(m.Any(x => x.Text.Contains("„troop.lancer“ verweist auf unbekannte(n) Zeitalter „age.nope“")), "unknown age:\n" + all);
-        Assert.True(m.Any(x => x.Text.Contains("„troop.lancer“ verweist auf unbekannte(n) Gegenstand „item.nope“") && x.Line == 3), "unknown item with line:\n" + all);
-        Assert.True(m.Any(x => x.Text.Contains("„troop.warrior“ verweist auf unbekannte(n) Gebäude „building.nope“")), "unknown building:\n" + all);
+        Assert.True(m.Any(x => x.Text.Contains("„troop.lancer“ verweist auf Forschung „tech.nope“ – nicht gefunden")), "unknown tech:\n" + all);
+        Assert.True(m.Any(x => x.Text.Contains("„troop.lancer“ verweist auf Zeitalter „age.nope“ – nicht gefunden")), "unknown age:\n" + all);
+        Assert.True(m.Any(x => x.Text.Contains("„troop.lancer“ verweist auf Gegenstand „item.nope“ – nicht gefunden") && x.Line == 3), "unknown item with line:\n" + all);
+        Assert.True(m.Any(x => x.Text.Contains("„troop.warrior“ verweist auf Gebäude „building.nope“ – nicht gefunden")), "unknown building:\n" + all);
         Assert.True(m.Any(x => x.Severity == ModSeverity.Info && x.Text.Contains("„troop.warrior“ ersetzt")), "override of a game troop noted:\n" + all);
         Assert.True(m.Any(x => x.Text.Contains("„troop.nameless“ ohne Pflichtfeld „name“")), "missing name:\n" + all);
         Assert.False(m.Any(x => x.Text.Contains("village.food") || x.Text.Contains("building.stable")), "known references pass:\n" + all);

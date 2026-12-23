@@ -445,7 +445,7 @@ public partial class StationWindow : Control, INeedsMouse
         }
         if (_detailIcon.GetChildCount() > 0 && _detailIcon.GetChild(0) is TextureRect t) t.Texture = GameData.Icon(recipe.MainOutput);
         var outputs = new List<string>();
-        foreach (var o in recipe.Outputs) outputs.Add($"{o.Count} {ItemDatabase.NameOf(o.Item)}");
+        foreach (var o in recipe.Outputs) outputs.Add($"{ItemDatabase.Amount(o.Item, o.Count)}");
         _detailName.Text = recipe.DisplayName;
         _detailInfo.Text = $"Ergibt {string.Join(", ", outputs)} · {CraftingStyle.Seconds(recipe.CraftSeconds)} je Stück";
 

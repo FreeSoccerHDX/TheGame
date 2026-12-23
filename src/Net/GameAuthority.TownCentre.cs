@@ -106,7 +106,7 @@ public sealed partial class GameAuthority
         SyncInventory(netId, p);
         SyncVillage(team, c.Item);
         if (added > 0)
-            Sink?.Send(netId, new NoticeEvent($"Entnommen: {added} {ItemDatabase.NameOf(c.Item)}" + (space < Math.Min(c.Count, have) ? " (mehr passt nicht ins Inventar)" : ""), false));
+            Sink?.Send(netId, new NoticeEvent($"Entnommen: {ItemDatabase.Amount(c.Item, added)}" + (space < Math.Min(c.Count, have) ? " (mehr passt nicht ins Inventar)" : ""), false));
     }
 
     void StartTownDrink(int netId, Player p, long buildingId)

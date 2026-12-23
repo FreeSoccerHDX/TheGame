@@ -320,7 +320,7 @@ public partial class ResourceBar : Control
         _popPlaces.Text = $"{UiTheme.Number(workers)}/{UiTheme.Number(cap)}";
         _popPlaces.AddThemeColorOverride("font_color", cap > 0 && workers >= cap ? UiTheme.Warning : UiTheme.Text);
         if (_pop.GetParent() is Control popBox)
-            popBox.TooltipText = $"{workers - soldiers} Arbeiter" + (soldiers > 0 ? $" und {soldiers} Soldaten" : "") + $" – {workers} von {cap} Plätzen belegt.\nHäuser und Dorfzentren geben mehr Platz.";
+            popBox.TooltipText = $"{workers - soldiers} Arbeiter" + (soldiers > 0 ? " und " + Plural.Soldiers(soldiers) : "") + $" – {workers} von {cap} Plätzen belegt.\nHäuser und Dorfzentren geben mehr Platz.";
         Text = string.Join(" · ", parts) + $" · {_pop.Text}";
 
         // 0.13: only what the bar does not show already (no tooltip repeating the bar).

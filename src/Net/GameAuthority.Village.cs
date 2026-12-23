@@ -273,7 +273,7 @@ public sealed partial class GameAuthority
         }
         SyncInventory(netId, p);
         SyncVillage(team, keys.ToArray());
-        Sink?.Send(netId, new NoticeEvent("Eingelagert: " + string.Join(", ", moved.Select(m => $"{m.Count} {ItemDatabase.NameOf(m.Item)}"))
+        Sink?.Send(netId, new NoticeEvent("Eingelagert: " + string.Join(", ", moved.Select(m => $"{ItemDatabase.Amount(m.Item, m.Count)}"))
             + (full.Count > 0 ? $" – Lager voll: {string.Join(", ", full.Distinct())}" : ""), false));
     }
 
@@ -304,7 +304,7 @@ public sealed partial class GameAuthority
         Village.Add(team, s.Item, removed);
         SyncInventory(netId, p);
         SyncVillage(team, s.Item);
-        Sink?.Send(netId, new NoticeEvent($"Eingelagert: {removed} {ItemDatabase.NameOf(s.Item)}"
+        Sink?.Send(netId, new NoticeEvent($"Eingelagert: {ItemDatabase.Amount(s.Item, removed)}"
             + (removed < want ? $" – Lager voll: {VillageRules.NameOf(s.Item)}" : ""), false));
     }
 

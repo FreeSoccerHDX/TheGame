@@ -52,7 +52,7 @@
     {
       "id": "event.wolf_attack",
       "title": "Wolfsangriff!",
-      "text": "Ein Rudel von {count} Wölfen bricht {where} aus dem Wald. Schütze die Arbeiter!",
+      "text": "Wölfe brechen {where} aus dem Wald (Anzahl: {count}). Schütze die Arbeiter!",
       "effects": [{ "type": "spawn", "enemy": "wolf", "count": 4, "distance": 50 }],
       "next": [{ "event": "event.wolf_reward", "delaySeconds": 5, "expireSeconds": 1500 }],
     },
@@ -116,7 +116,7 @@
     {
       "id": "event.bad_harvest",
       "title": "Schlechte Ernte",
-      "text": "Die Dürre hat einen Teil der Vorräte verdorben: {amount} Nahrung sind verloren.",
+      "text": "Die Dürre hat einen Teil der Vorräte verdorben. Verloren: {amount} Nahrung.",
       "effects": [{ "type": "stock", "item": "village.food", "percent": -0.2 }],
       "next": [{ "event": "event.rain_returns", "delaySeconds": 240 }],
     },
@@ -166,7 +166,7 @@
           "text": "Aufnehmen",
           "cost": [{ "item": "village.food", "amount": 30 }],
           "effects": [{ "type": "workers", "count": 3 }],
-          "result": "{count} Flüchtlinge ziehen ins Dorf und arbeiten ab sofort mit.",
+          "result": "Die Flüchtlinge ziehen ins Dorf und arbeiten ab sofort mit (Anzahl: {count}).",
           "next": [{ "event": "event.refugees_thanks", "delaySeconds": 300 }],
         },
         {
@@ -188,7 +188,7 @@
     {
       "id": "event.bandit_scouts",
       "title": "Banditen gesichtet",
-      "text": "Späher melden {count} Banditen {where}. Sie halten direkt auf das Dorf zu!",
+      "text": "Späher melden Banditen {where} (Anzahl: {count}). Sie halten direkt auf das Dorf zu!",
       "random": true,
       "weight": 1,
       "cooldownSeconds": 6000,

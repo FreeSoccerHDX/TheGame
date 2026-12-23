@@ -189,5 +189,5 @@ public static class AiVillageRules
 
     /// <summary>"12 Arbeiter, 4 Soldaten, 2 Türme – Baut Haus".</summary>
     public static string Details(AiVillage v) =>
-        v == null ? "" : $"{v.Workers} Arbeiter, {v.Troops} Soldaten, {v.Towers} Türme{(string.IsNullOrEmpty(v.Goal) ? "" : " – " + v.Goal)}{(v.Alarm ? " – Alarm!" : "")}";
+        v == null ? "" : $"{Plural.Workers(v.Workers)}, {Plural.Soldiers(v.Troops)}, {Plural.Text(v.Towers, "{0} Turm", "{0} Türme")}{(string.IsNullOrEmpty(v.Goal) ? "" : " – " + v.Goal)}{(v.Alarm ? " – Alarm!" : "")}";
 }

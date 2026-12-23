@@ -286,7 +286,7 @@ public partial class PlayerCharacter : Node3D
             Sprinting = sprint && wish != Vector2.Zero;
             float max = Swimming ? (sprint ? SwimFastSpeed : SwimSpeed) : (sprint ? RunSpeed : WalkSpeed);
             max *= _attackPace; // 0.40: swinging on the move, closing in on an enemy (PlayerCombat.cs)
-            max *= VitalsSpeedFactor * HeroMoveFactor; // 0.16: "Laufgeschwindigkeit" (PlayerRunes.cs)
+            max *= VitalsSpeedFactor * HeroMoveFactor; // 0.16: "Lauftempo" (PlayerRunes.cs)
             if (!Swimming && _view != null) max *= _view.Ways.PathFactor(WorldX, WorldZ); // 0.37: faster on paths (Ways.cs)
             if (!Swimming && depth > 0f) max *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp(depth / SwimEnterDepth, 0f, 1f));
             var desired = wish * max;

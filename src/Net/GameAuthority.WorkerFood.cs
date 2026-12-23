@@ -230,7 +230,7 @@ public sealed partial class GameAuthority
             _unitsDirty.Add(u.Id);
             FlushUnits();
             SyncInventory(netId, p);
-            Sink?.Send(netId, new NoticeEvent($"Dem Arbeiter gegeben: {n} {ItemDatabase.NameOf(item)}", false));
+            Sink?.Send(netId, new NoticeEvent($"Dem Arbeiter gegeben: {ItemDatabase.Amount(item, n)}", false));
             return;
         }
         if (u.FoodCount <= 0 || u.FoodItem == null)
@@ -252,6 +252,6 @@ public sealed partial class GameAuthority
         _unitsDirty.Add(u.Id);
         FlushUnits();
         SyncInventory(netId, p);
-        Sink?.Send(netId, new NoticeEvent($"Vom Arbeiter genommen: {moved} {ItemDatabase.NameOf(food)}", false));
+        Sink?.Send(netId, new NoticeEvent($"Vom Arbeiter genommen: {ItemDatabase.Amount(food, moved)}", false));
     }
 }

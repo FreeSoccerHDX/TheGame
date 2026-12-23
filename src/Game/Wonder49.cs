@@ -29,7 +29,7 @@ public static partial class WonderRules
     }
 
     public const string TextRaidName = "angelockt von der Weltenuhr";
-    public const string TextRaidHint = "Gibt es in eurer Welt Überfälle, lockt der Bau bei halber Arbeit einen großen Trupp an. Er wird 3 Minuten vorher angekündigt.";
+    public const string TextRaidHint = "Gibt es in deiner Welt Überfälle, lockt der Bau bei halber Arbeit einen großen Trupp an. Er wird 3 Minuten vorher angekündigt.";
     public const string TextUnlocked = "Neu für dich: das Kostüm „Weltenuhr“ unter „Held gestalten“ und ein großes Startlager für neue Welten.";
 
     /// <summary>What "Erbe der Weltenuhr" adds to the start stock of a clan (WorldConfig.WonderLegacy).</summary>

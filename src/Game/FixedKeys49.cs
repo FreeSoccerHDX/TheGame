@@ -16,15 +16,15 @@ public static class FixedKeys
         ("Mittlere Maustaste ziehen", "Kamera drehen und neigen"),
         ("1–9", "Truppengruppe wählen; in Höhlen: Waffe und Werkzeug; im Baumenü: Reiter und Gebäude"),
         ("0", "Im Baumenü: zurück zu den Reitern"),
-        ("Strg + 1–9", "Auswahl als Truppengruppe speichern"),
-        ("Strg + Z", "Im Baumenü: letzte Baustelle rückgängig"),
-        ("Umschalt + Linksklick", "Einheit zur Auswahl hinzufügen oder herausnehmen"),
+        ("Strg+1–9", "Auswahl als Truppengruppe speichern"),
+        ("Strg+Z", "Im Baumenü: letzte Baustelle rückgängig"),
+        ("Umschalt+Linksklick", "Einheit zur Auswahl hinzufügen oder herausnehmen"),
         ("Doppelklick", "Alle gleichen Einheiten im Bild auswählen"),
-        ("Strg + Rahmen ziehen", "Soldaten und Arbeiter zusammen auswählen"),
-        ("Umschalt + Rechtsklick", "Befehl anhängen: erst nach dem laufenden Auftrag"),
-        ("Alt + Rechtsklick", "Befehl nur an den Helden, auch wenn Einheiten ausgewählt sind"),
+        ("Strg+Rahmen ziehen", "Soldaten und Arbeiter zusammen auswählen"),
+        ("Umschalt+Rechtsklick", "Befehl anhängen: erst nach dem laufenden Auftrag"),
+        ("Alt+Rechtsklick", "Befehl nur an den Helden, auch wenn Einheiten ausgewählt sind"),
         ("Alt halten", "In Höhlen: Mauszeiger frei"),
-        ("Alt + Eingabe", "Vollbild an / aus"),
+        ("Alt+Eingabe", "Vollbild an / aus"),
     };
 
     /// <summary>The binding code ("key:1") is a fixed key; null = it is free to bind, else what it does.</summary>

@@ -142,7 +142,7 @@ public static class IntelligenceTests
         var o = IntelligenceRules.Overrides(d, 4);
         Assert.True(o[(int)JobCategory.Wood] == 1 && o[(int)JobCategory.Stone] == -1 && o[(int)JobCategory.Food] == -1, "the later holding rule wins; free rules set nothing");
         Assert.True(IntelligenceRules.Overrides(d, 3).All(v => v == -1), "below level 4 nothing");
-        Assert.Equal("Wenn Holz < 50, dann Vorrang Holz: Sehr hoch", IntelligenceRules.Text(stock), "rule text");
+        Assert.Equal("Wenn Holz < 50, dann Priorität Holz: Sehr hoch", IntelligenceRules.Text(stock), "rule text");
         // The other conditions and actions.
         WorkerRule C(WorkerRule r) => IntelligenceRules.Clean(r);
         var share = C(new WorkerRule { Subject = Wood, Percent = true, Amount = 250, Action = IntelligenceRules.ActionPause, Building = SmeltRules.Kiln, Category = "wood", Value = 3 });
@@ -175,7 +175,7 @@ public static class IntelligenceTests
         Assert.Equal(3, w.A.IntelligenceOf(Team), "Selbstständig: level 3");
         Assert.Equal(3, w.A.WorkerRulesOf(Team)?.Level ?? 0, "level stored with the village");
         Assert.True(w.Sink.Events.OfType<WorkerRulesEvent>().Any(e => e.Rules.Level == 3), "level sent");
-        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text.StartsWith("Arbeiter-Intelligenz Stufe 3 – Selbstständig")), "level notice");
+        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text.StartsWith("Arbeiter-Stufe 3 – Selbstständig")), "level notice");
         w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule> { Rule(Wood, true, 50, IntelligenceRules.ActionPriority, "wood", 5) }));
         Assert.Equal(0, w.A.WorkerRulesOf(Team).Rules.Count, "refused at level 3 too");
         WorkerResearchTests.Grant(w.A, "tech.workers_coordination");

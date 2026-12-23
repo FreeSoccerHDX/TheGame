@@ -29,8 +29,8 @@ public static class GeneratorRules
 
     public const string TextOn = "Aktiviert";
     public const string TextOff = "Deaktiviert";
-    public const string TextNotOwn = "Das ist nicht euer Generator";
-    public const string TextNoGenerator = "Das ist kein Generator";
+    public const string TextNotOwn = "Das ist nicht dein Stromerzeuger";
+    public const string TextNoGenerator = "Das ist kein Stromerzeuger";
 
     /// <summary>A generator that burns fuel from its storage (Holzgenerator, Dampfmaschine).</summary>
     public static bool IsFuelGenerator(BuildingDef def) => def != null && def.PowerOutput > 0 && def.StorageSlots > 0;

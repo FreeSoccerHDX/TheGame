@@ -46,7 +46,7 @@ public static class SeasonTests
         c.SeasonDays = 0;
         Assert.Equal(SeasonRules.DefaultSeasonDays, c.SeasonDays, "0 = default");
         string tip = SeasonRules.Tooltip(SeasonRules.Winter, 10, 3);
-        Assert.True(tip.StartsWith("Winter: ") && tip.Contains("Noch 2 Tage bis Frühling"), tip);
+        Assert.True(tip.StartsWith("Winter: ") && tip.Contains("Noch 2 Tage bis zum Frühling"), tip);
         Assert.True(SeasonRules.Tooltip(SeasonRules.Summer, 6, 3).Contains("Morgen beginnt der Herbst"), "last day");
     }
 

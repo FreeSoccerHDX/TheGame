@@ -156,7 +156,7 @@ public static class WaterRules
     public const string Category = "Wasser";
 
     public const string TextNoShore = "Muss am Ufer stehen: höchstens {0} m bis zum Wasser";
-    public const string TextTurn = "Die Wasserseite zeigt zum Land – mit R drehen";
+    public static string TextTurn => KeyText.Resolve("Die Wasserseite zeigt zum Land – mit {key:build_rotate} drehen");
     public const string TextShallow = "Das Wasser davor ist zu flach für Boote – such eine steilere Küste";
     public const string TextTooSmall = "Dieses Gewässer ist zu klein";
 
