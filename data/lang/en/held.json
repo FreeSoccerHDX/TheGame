@@ -496,8 +496,9 @@
     "Zu steil (höchstens 70 % Steigung) – länger ziehen": "Too steep (70% slope at most) – drag it longer"
   },
   "src/Game/Towns.cs": {
+    "Eingliedern": "Annex",
     "Die Siedlung wird Teil deines Dorfes: Gebäude, Vorräte und Bewohner gehören dir.\nZerstörte Häuser übernimmst du als Ruinen. Es gibt dann keinen Tribut und keinen Handel mehr.": "The settlement becomes part of your village: buildings, supplies, and villagers are yours.\nYou take over destroyed houses as ruins. There will be no more tribute and no more trade.",
-    "Übernehmen kannst du nur eine Siedlung, die dir unterworfen ist": "You can only take over a settlement that has submitted to you",
+    "Eingliedern kannst du nur eine Siedlung, die dir unterworfen ist": "You can only annex a settlement that has submitted to you",
     "{0} gehört jetzt deinem Clan: {1} Gebäude": "{0} now belongs to your clan: {1} {1|building|buildings}",
     "{0} gehört jetzt deinem Clan: {1} Gebäude, 1 neuer Arbeiter": "{0} now belongs to your clan: {1} {1|building|buildings}, 1 new worker",
     "{0} gehört jetzt deinem Clan: {1} Gebäude, {2} neue Arbeiter": "{0} now belongs to your clan: {1} {1|building|buildings}, {2} new {2|worker|workers}",
@@ -973,6 +974,7 @@
     "an {0}: {1} für {2} (wartet)": "to {0!}: {1} for {2} (waiting)",
     "{0} an {1}: {2} für {3} (wartet)": "{0!} to {1!}: {2} for {3} (waiting)",
     "Zurückziehen": "Withdraw",
+    "Handel mit": "Trade with",
     "{0} ({1} dabei)": "{0} ({1} carried)",
     "(du trägst nichts zum Handeln)": "(you are not carrying anything to trade)",
     "und verlange": "and ask for",
@@ -1108,7 +1110,8 @@
     "Leben {0:0.0} · Sättigung {1:0.0} · Wasser {2:0.0}": "Health {0:0.0} · Food {1:0.0} · Water {2:0.0}",
     "pro Minute: Sättigung −{0:0.00} · Wasser −{1:0.00} · Leben {2:+0.00;−0.00;0}": "per minute: Food −{0:0.00} · Water −{1:0.00} · Health",
     "Rennen {0} · Tempo ×{1:0.0}": "Running {0} · Speed ×{1:0.0}",
-    "möglich": "possible"
+    "möglich": "possible",
+    "nicht möglich": "not possible"
   },
   "src/UI/WaypointListWindow.cs": {
     "Schließen (Esc oder {key:toggle_waypoint_list})": "Close (Esc or {key:toggle_waypoint_list})",

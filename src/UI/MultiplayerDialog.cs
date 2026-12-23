@@ -84,7 +84,7 @@ public partial class MultiplayerDialog : Control
         MouseFilter = MouseFilterEnum.Ignore;
 
         _frame = MenuBrowser.Frame(this, out var content);
-        _count = MenuBrowser.Header(content, "Server", out _);
+        _count = MenuBrowser.Header(content, "Serverliste", out _);
 
         var nameRow = UiTheme.HBox(14);
         var nameLabel = UiTheme.Label("Spielername", 16, UiTheme.TextDim);
@@ -181,7 +181,7 @@ public partial class MultiplayerDialog : Control
         _dAccess = MenuBrowser.Info(grid, "Beitritt");
         _dLast = MenuBrowser.Info(grid, "Zuletzt verbunden");
         _dWorld = MenuBrowser.Info(grid, "Welt");
-        _dPlayers = MenuBrowser.Info(grid, "Spieler");
+        _dPlayers = MenuBrowser.Info(grid, "Spielerzahl");
         _dVersion = MenuBrowser.Info(grid, "Version");
 
         var actions = UiTheme.HBox(10);

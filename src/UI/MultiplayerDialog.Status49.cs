@@ -141,7 +141,7 @@ public partial class MultiplayerDialog
             (ServerAccess.Ask, false) => "Host bestätigt",
             (ServerAccess.List, _) => "nur Zugelassene",
             (_, true) => "mit Passwort",
-            _ => "offen",
+            _ => "offen für alle",
         });
         Set(_dWorld, st.World);
         Set(_dPlayers, PlayersText(st), st.Players >= st.MaxPlayers ? UiTheme.Warning : null);

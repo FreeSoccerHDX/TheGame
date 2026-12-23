@@ -93,7 +93,7 @@ public partial class PlayerList : Control
         var head = UiTheme.HBox(10);
         head.MouseFilter = MouseFilterEnum.Ignore;
         box.AddChild(head);
-        var title = UiTheme.Label("Spieler", 17, UiTheme.Text, bold: true);
+        var title = UiTheme.Label("Spielerliste", 17, UiTheme.Text, bold: true);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(title);
         _count = UiTheme.Label("", 15, UiTheme.TextDim);

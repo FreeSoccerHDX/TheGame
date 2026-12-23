@@ -205,9 +205,9 @@ public static class TownRules
 
     public const string GuardSpear = "guard_spear", GuardBow = "guard_bow";
 
-    public const string TextAnnexButton = "Übernehmen";
+    public const string TextAnnexButton = "Eingliedern";
     public const string TextAnnexTooltip = "Die Siedlung wird Teil deines Dorfes: Gebäude, Vorräte und Bewohner gehören dir.\nZerstörte Häuser übernimmst du als Ruinen. Es gibt dann keinen Tribut und keinen Handel mehr.";
-    public const string TextAnnexNotBeaten = "Übernehmen kannst du nur eine Siedlung, die dir unterworfen ist";
+    public const string TextAnnexNotBeaten = "Eingliedern kannst du nur eine Siedlung, die dir unterworfen ist";
 
     public static string TextAnnexed(string name, int buildings, int people) =>
         $"{name} gehört jetzt deinem Clan: {buildings} Gebäude" + (people == 0 ? "" : people == 1 ? ", 1 neuer Arbeiter" : $", {people} neue Arbeiter");

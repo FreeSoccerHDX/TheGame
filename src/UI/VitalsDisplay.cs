@@ -291,7 +291,7 @@ public partial class VitalsDisplay : Control
             var v = _session.Vitals;
             bool sprint = VitalsRules.CanSprint(v, b);
             float speed = VitalsRules.SpeedFactor(v, b);
-            return string.Format(German, "Rennen {0} · Tempo ×{1:0.0}", sprint ? "möglich" : "gesperrt", speed);
+            return string.Format(German, "Rennen {0} · Tempo ×{1:0.0}", sprint ? "möglich" : "nicht möglich", speed);
         });
     }
 

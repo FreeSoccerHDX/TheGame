@@ -144,7 +144,7 @@ public partial class ChatBox : Control
         var cv = UiTheme.VBox(10);
         _confirm.AddChild(cv);
         cv.AddChild(UiTheme.Label("Link öffnen?", 20, UiTheme.Warning, bold: true));
-        _confirmText = UiTheme.Label("", 15, UiTheme.AccentHover);
+        _confirmText = UiTheme.Label("", 15, UiTheme.AccentHover).Raw(); // 0.49: the address exactly as it is
         _confirmText.AutowrapMode = TextServer.AutowrapMode.Arbitrary; // long URLs break anywhere
         _confirmText.CustomMinimumSize = new Vector2(420, 0);
         cv.AddChild(_confirmText);
@@ -362,7 +362,7 @@ public partial class ChatBox : Control
     {
         Completers.Player => PlayerNames?.Invoke() ?? Enumerable.Empty<string>(),
         Completers.Item => ItemDatabase.All.Select(i => i.Id.StartsWith("item.") ? i.Id[5..] : i.Id).OrderBy(s => s, StringComparer.Ordinal),
-        Completers.Weather => Completers.WeatherKeys,
+        Completers.Weather => L.Translated ? Completers.WeatherKeysEnglish : Completers.WeatherKeys,
         Completers.Time => Completers.Times,
         Completers.Command => _commands.Select(c => c.Name),
         _ => _values.TryGetValue(key, out var v) ? v : Enumerable.Empty<string>(),

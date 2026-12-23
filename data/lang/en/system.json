@@ -1240,6 +1240,7 @@
     "Host bestätigt": "Host confirms",
     "nur Zugelassene": "allowed players only",
     "mit Passwort": "with password",
+    "offen für alle": "open to all",
     "{0} – passt": "{0} – matches",
     "{0} – dein Spiel ist älter": "{0} – your game is older",
     "{0} – der Host muss aktualisieren": "{0} – the host has to update",
@@ -1249,6 +1250,7 @@
   "src/UI/MultiplayerDialog.cs": {
     "Welt": "World",
     "Entfernen": "Remove",
+    "Serverliste": "Servers",
     "So sehen dich die anderen": "This is how others see you",
     "Noch keine Server gespeichert – „Server hinzufügen“ oder „Direkt verbinden“.": "No servers saved yet – “Add server” or “Direct connect”.",
     "leer = Adresse": "empty = address",
@@ -1257,6 +1259,7 @@
     "Jetzt": "Status",
     "Beitritt": "Access",
     "Zuletzt verbunden": "Last connected",
+    "Spielerzahl": "Players",
     "Server entfernen?": "Remove server?",
     "Einmal verbinden, ohne den Server in die Liste aufzunehmen.": "Connect once without adding the server to the list.",
     "z. B. 192.168.0.12": "e.g. 192.168.0.12",
@@ -1273,6 +1276,7 @@
     "„{0}“ ({1}) wird aus der Liste entfernt.": "“{0!}” ({1!}) will be removed from the list."
   },
   "src/UI/PlayerList.cs": {
+    "Spielerliste": "Players",
     "Noch keine Spieler verbunden.": "No players connected yet.",
     "(du)": "(you)",
     "In Clan einladen": "Invite to clan",

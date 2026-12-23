@@ -84,7 +84,7 @@ public partial class WonderSection : PanelContainer, IBuildingWindowSection
         return def.Wonder.Sections.Select((s, i) => new TableRow($"{i + 1}. {s.Name}",
             i < done ? "fertig"
             : i == done && b.Upgrade != null ? UpgradeSupplyRules.AnyMissing(b) ? "Material kommt" : $"im Bau, {(int)(UpgradeRules.Progress(b, def) * 100)} %"
-            : "offen", i < done ? RowTone.Good : RowTone.Neutral)).ToList();
+            : "steht noch aus", i < done ? RowTone.Good : RowTone.Neutral)).ToList();
     }
 
     public void ShowFor(Building b, BuildingDef def, WorldSession session)

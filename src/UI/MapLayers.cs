@@ -123,7 +123,7 @@ public static class MapLayers
         _layers.Add(new MapLayer(Buildings, "Gebäude", true, 20, DrawBuildings, "Gebäude und Baustellen: eigene blau, verbündete, neutrale und feindliche in eigenen Farben"));
         _layers.Add(new MapLayer(Workers, "Arbeiter", true, 30, DrawWorkers, "Arbeiter: eigene blau und hell umrandet"));
         _layers.Add(new MapLayer("ships", "Schiffe", true, 32, DrawShips, "Schiffe: eigene blau und mit ihrem Ziel")); // 0.40
-        _layers.Add(new MapLayer(Players, "Spieler", true, 40, DrawPlayers, "Held und Mitspieler"));
+        _layers.Add(new MapLayer(Players, "Mitspieler", true, 40, DrawPlayers, "Held und Mitspieler"));
         _layers.Add(new MapLayer(Enemies, "Gegner", true, 35, DrawEnemies, "Wölfe und Banditen in der Nähe")); // 0.14
     }
 

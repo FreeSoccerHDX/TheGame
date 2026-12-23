@@ -336,7 +336,7 @@ public partial class Hud : Control
         Add(Pair("cam_rot_left", "cam_rot_right"), "drehen");
         Add(Pair("cam_tilt_up", "cam_tilt_down"), "neigen");
         Add("Mausrad", "zoomen");
-        if (players) Add(Bind("show_players"), "Spieler");
+        if (players) Add(Bind("show_players"), "Spielerliste");
         Add("Esc", "Menü");
         return items;
     }

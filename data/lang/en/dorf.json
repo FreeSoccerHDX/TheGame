@@ -306,7 +306,7 @@
     "verschleiß": "wear",
     "schaden genommen": "damage taken",
     "erhaltener schaden": "damage received",
-    "Sättigung": "Satiety",
+    "Sättigung": "Food",
     "Durst": "Thirst"
   },
   "src/Game/Threat.cs": {
@@ -970,6 +970,7 @@
     "Statistik ansehen": "View statistics",
     "fertig": "finished",
     "im Bau, {0} %": "in progress, {0}%",
+    "steht noch aus": "not started",
     "Wunder vollendet": "Wonder completed",
     "Wunder – {0} von {1} Abschnitten fertig": "Wonder – {0} of {1} sections finished",
     "{0}Bonus für den Clan: {1}.": "{0}Bonus for the clan: {1}.",

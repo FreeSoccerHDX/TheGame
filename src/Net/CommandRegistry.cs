@@ -31,6 +31,7 @@ public static class Completers
     public const string Banned = "banned";
 
     public static readonly string[] WeatherKeys = { "klar", "bewölkt", "nebel", "regen", "gewitter", "schnee", "auto" };
+    public static readonly string[] WeatherKeysEnglish = { "clear", "cloudy", "fog", "rain", "storm", "snow", "auto" }; // 0.49: the server takes both
     public static readonly string[] Times = { "06:00", "08:00", "12:00", "18:00", "21:00", "00:00" };
 }
 
