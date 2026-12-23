@@ -9,4 +9,7 @@ public partial class Main
     /// <summary>The running game for the situation audio; World null = menu (the plain music and nature bed play).</summary>
     internal (WorldView World, WorldSession Session, DayNightCycle DayNight) AudioHandles() =>
         (_state is State.Playing or State.Paused) && _world != null && _session != null ? (_world, _session, _dayNight) : (null, null, null);
+
+    /// <summary>0.49: the world stands still (pause menu alone, speed 0): no working sounds, the music steps back.</summary>
+    internal bool WorldStands49 => _world != null && _state is State.Playing or State.Paused && ViewRate49 <= 0;
 }

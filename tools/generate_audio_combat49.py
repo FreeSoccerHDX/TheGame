@@ -17,7 +17,7 @@ Default output: assets/audio next to this tools folder:
   sfx/spider_death.wav         a hiss and dry legs folding
   sfx/skeleton_death.wav       bones rattle to the ground
   sfx/troll_death.wav          a deep groan and a heavy fall
-Mono 44.1 kHz 16-bit PCM, peak -1 dBFS. Uses the helpers of tools/generate_audio.py and generate_audio_combat.py.
+Mono 44.1 kHz 16-bit PCM, loudness of generate_audio.finish. Uses the helpers of tools/generate_audio.py and generate_audio_combat.py.
 Fixed seeds: the output is byte-identical on every run.
 """
 import math

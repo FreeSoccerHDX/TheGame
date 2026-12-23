@@ -262,7 +262,7 @@ public partial class HerdView : Node3D
         if (t < _nextSound) return;
         _nextSound = t + (sheep ? 7 + _rng.NextDouble() * 9 : 4 + _rng.NextDouble() * 6) * Math.Max(1, 4.0 / Math.Max(1, _animals.Count));
         var a = _animals[_rng.Next(_animals.Count)];
-        if (WorkSounds.TryPlay(sheep ? Sfx.SheepBleat : Sfx.ChickenCluck, 0x5300_0000_0000L ^ _buildingId, a.Root.GlobalPosition, sheep ? -12f : -15f))
+        if (WorkSounds.TryPlay(sheep ? Sfx.SheepBleat : Sfx.ChickenCluck, 0x5300_0000_0000L ^ _buildingId, a.Root.GlobalPosition))
             Sounds++;
     }
 

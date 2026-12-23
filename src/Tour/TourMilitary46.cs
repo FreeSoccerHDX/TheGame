@@ -44,6 +44,9 @@ public partial class Main
         double px = _world.Player.WorldX, pz = _world.Player.WorldZ;
         var placed = new List<long>();
         string owner = GameSettings.Current.PlayerId;
+        var heard = new HashSet<string>(); // 0.49: the late weapons have sounds of their own
+        void OnSound(string id, bool at) => heard.Add(id);
+        AudioManager.Started += OnSound;
         Building Put(string def, int x, int z, int wood = 0)
         {
             var b = new Building { Def = def, X = x, Z = z, Team = team, Owner = owner };
@@ -164,6 +167,8 @@ public partial class Main
         }
         finally
         {
+            AudioManager.Started -= OnSound;
+            GD.Print($"[auto] military46: own sounds of cannon, impact, Tesla flash and drone ok={new[] { Sfx.CannonShot, Sfx.CannonHit, Sfx.TeslaZap, Sfx.DroneShot }.All(heard.Contains)}");
             TroopWindow.Find(_hud)?.Close();
             _authority.ClearEnemies();
             _authority.ClearTroops(team);
