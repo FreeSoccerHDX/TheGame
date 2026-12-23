@@ -630,7 +630,8 @@ Alle Zahlen: Debug-Build, 1600×900, derselbe Rechner, während andere Tests lie
 Shader: beim Zeichnen wurde keine Pipeline übersetzt. Die Zeit ging in das Bauen der Modelle, deren Teile zum Backen von der
 Grafikkarte zurückgelesen wurden. Jetzt rechnet `MeshShapes` die Formen selbst, `ModelStore` baut jede Gebäudeart einmal auf einem
 Nebenthread (ab dem Hauptmenü) und gibt Kopien aus. Längstes Bild beim ersten Zeigen im Mittel 108 → 18 ms, Arten über 50 ms:
-56 → 7, größter Wert 968 (Burg) → 104 ms (Mine).
+56 → 7, größter Wert 968 (Burg) → 104 ms (Mine). Der erste Hammerschlag des Helden (Werkzeug, Staub: `hero.jobs`
+19–37 ms) wird im Hauptmenü oder beim Laden vorbereitet (`HeroWarmUp`), ebenso die erste Sicherung (Erfassung 15–20 ms).
 
 **Laden.** Jeder Schritt steht mit seiner Dauer im Protokoll (`[load] …`, `LoadTrace49.cs`). Längstes stehendes Bild beim ersten
 Laden 1 180–1 320 → 290–300 ms.

@@ -32,6 +32,31 @@ public partial class Main
         if (_warmJobs.Peek()()) _warmJobs.Dequeue();
     }
 
+    bool _heroWarm;
+
+    /// <summary>
+    /// The hero's first moves: the first figure of a session costs 100 ms (compiling, materials), the first blow of the hammer
+    /// 40 ms (tool, dust). This figure is never seen. A world started before the menu came to it does it while loading.
+    /// </summary>
+    IEnumerable<Action> HeroWarmUp()
+    {
+        if (_heroWarm) yield break;
+        CharacterModel figure = null;
+        yield return () => AddChild(figure = new CharacterModel { Visible = false });
+        foreach (string tool in new[] { "hammer", "axe", "pickaxe", "club", "spear", "sword", "bow" })
+            yield return () =>
+            {
+                figure.SetTool(tool);
+                figure.Animate(0.02f, 0f, false, false, 0.5f);
+            };
+        yield return () => SiteDust.Puff(this, new Vector3(0f, -500f, 0f));
+        yield return () =>
+        {
+            figure.QueueFree();
+            _heroWarm = true;
+        };
+    }
+
     /// <summary>Each returns true when it is done; called once a frame until then.</summary>
     Queue<Func<bool>> WarmJobs()
     {
@@ -45,25 +70,12 @@ public partial class Main
             if (status == ResourceLoader.ThreadLoadStatus.Loaded) _warmKept.Add(ResourceLoader.LoadThreadedGet(CharacterModel.ModelPath));
             return true;
         });
-        CharacterModel figure = null;
-        jobs.Enqueue(() => // the first figure of a session costs 100 ms (compiling, materials); this one is never seen
-        {
-            figure = new CharacterModel { Visible = false };
-            AddChild(figure);
-            return true;
-        });
-        foreach (string tool in new[] { "hammer", "axe", "pickaxe", "club", "spear", "sword", "bow" }) // the first hammer in his hand stopped the picture for 20 ms
+        foreach (var job in HeroWarmUp())
             jobs.Enqueue(() =>
             {
-                figure.SetTool(tool);
-                figure.Animate(0.02f, 0f, false, false, 0.5f);
+                job();
                 return true;
             });
-        jobs.Enqueue(() =>
-        {
-            figure.QueueFree();
-            return true;
-        });
         jobs.Enqueue(() => _hud.Build.PrepareCards(5));
         jobs.Enqueue(() =>
         {

@@ -352,7 +352,7 @@ public partial class Main
         view.Player.Notice += (text, warning) => _hud.Feed.Message(text, warning);
         _hud.Inventory.Close();
         long busy = System.Diagnostics.Stopwatch.GetTimestamp();
-        foreach (var (name, bind) in WindowBinds()) // 0.49: in several frames
+        foreach (var (name, bind) in WindowBinds().Concat(HeroWarmUp().Select(job => ("hero", job)))) // 0.49: in several frames
         {
             bind();
             LoadTrace.Mark("window " + name);
