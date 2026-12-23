@@ -58,6 +58,7 @@ public partial class Onboard44 : Control
     public bool KeyBarShown => _keyBar.Visible;
     public string KeyBarText { get; private set; } = "";
     public Rect2 TaskRect => _taskPanel.GetGlobalRect();
+    public Rect2 TipRect => _tipPanel.GetGlobalRect();
     public Rect2 KeyBarRect => _keyBar.GetGlobalRect();
     /// <summary>Screen y below the shown task list and tip (0 = neither shown); the warning column starts under it.</summary>
     public float ColumnBottom => !Visible ? 0 : Mathf.Max(_taskPanel.Visible ? _taskPanel.GetGlobalRect().End.Y : 0, _tipPanel.Visible ? _tipPanel.GetGlobalRect().End.Y : 0);
@@ -106,7 +107,7 @@ public partial class Onboard44 : Control
         _tipTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(_tipTitle);
         var ok = new Button { Text = "OK", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Tipp schließen (Tipps abschalten: Optionen)" };
-        ok.AddThemeFontSizeOverride("font_size", 13);
+        ok.AddThemeFontSizeOverride("font_size", 14);
         ok.Pressed += CloseTip;
         head.AddChild(ok);
         _tipText = UiTheme.Label("", 14, UiTheme.Text);

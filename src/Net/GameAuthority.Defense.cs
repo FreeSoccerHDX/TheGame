@@ -251,24 +251,24 @@ public sealed partial class GameAuthority
         if (dealt <= 0 && !destroyed) return false;
         var f = b.GetFootprint(def);
         SendNear(new BuildingHitEvent(b.Id, byUnit, dealt, destroyed, f.CenterX, f.CenterZ), f.CenterX, f.CenterZ);
-        if (byUnit != 0) DefenseNotice($"hit:{VillageRules.TeamOf(b)}", DefenseRules.TextWallHit, VillageRules.TeamOf(b));
+        if (byUnit != 0) DefenseNotice($"hit:{VillageRules.TeamOf(b)}", DefenseRules.TextWallHit, VillageRules.TeamOf(b), WarningRules.KindAttack, b);
         if (destroyed) DestroyBuilding(b, def);
         else
         {
             MarkBuildingDirty(b);
             if (WonderRules.Is(def) && b.Damage >= cap - 1e-3f) WonderBeaten(b, def); // 0.46: loses a section (GameAuthority.Wonder46.cs)
-            if (def?.Id == VillageRules.TownCenter && DefenseRules.Wrecked(b)) DefenseNotice($"towncentre:{VillageRules.TeamOf(b)}", RuinRules.TextTownCentre, VillageRules.TeamOf(b));
+            if (def?.Id == VillageRules.TownCenter && DefenseRules.Wrecked(b)) DefenseNotice($"towncentre:{VillageRules.TeamOf(b)}", RuinRules.TextTownCentre, VillageRules.TeamOf(b), WarningRules.KindTownCentre, b);
         }
         BuildingHit?.Invoke(b, dealt, destroyed);
         return destroyed;
     }
 
     /// <summary>A notice to the clan, at most every DefenseRules.NoticeInterval seconds per key (0.43: no longer to everybody).</summary>
-    void DefenseNotice(string key, string text, int team)
+    void DefenseNotice(string key, string text, int team, string topic = null, Building at = null)
     {
         if (_defenseNotice.TryGetValue(key, out double last) && _defenseClock - last < DefenseRules.NoticeInterval && _defenseClock >= last) return;
         _defenseNotice[key] = _defenseClock;
-        ClanNotice(team, text);
+        ClanNotice(team, text, topic: topic, x: at?.X, z: at?.Z);
     }
 
     /// <summary>An event to the players within DefenseRules.EventRadius of (x, z).</summary>

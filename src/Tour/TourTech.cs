@@ -168,12 +168,14 @@ public partial class Main
             bool reached = await WaitFor(() => tech.Of(team).Age == AgeVillage, TechDatabase.GetAge(AgeVillage).Seconds + 10);
             await Wait(0.6);
             var banner = _hud.GetNodeOrNull<AgeAnnouncement>("AgeAnnouncement");
-            bool announced = banner != null && banner.Visible && banner.Text.Contains("Dorf");
-            await Shot(dir, "age_up");
-            GD.Print($"[auto] research: button '{ageButton}', advancing {advancing}, reached Dorf {reached}, announcement '{banner?.Text}', bar '{_hud.Resources.AgeText}' ok={ageButton == "Aufsteigen" && advancing && reached && announced && _hud.Resources.AgeText == "Dorf"}");
-            PressKey(Key.Escape);
-            await Frames(3);
+            // 0.49: the research window is open: the announcement waits for it instead of covering it.
+            bool waits = w?.IsOpen == true && banner is { Waiting: true };
+            if (w?.IsOpen == true) PressKey(Key.Escape);
+            await Frames(4);
             bool closed = w == null || !w.IsOpen;
+            bool announced = waits && banner.Visible && banner.Text.Contains("Dorf");
+            await Shot(dir, "age_up");
+            GD.Print($"[auto] research: button '{ageButton}', advancing {advancing}, reached Dorf {reached}, waited for the window {waits}, announcement '{banner?.Text}', bar '{_hud.Resources.AgeText}' ok={ageButton == "Aufsteigen" && advancing && reached && announced && _hud.Resources.AgeText == "Dorf"}");
 
             // 5) The school is available now and can be placed.
             menu.Open();

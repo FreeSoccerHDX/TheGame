@@ -73,7 +73,7 @@ public partial class CaveMinimap : Control
         _view = new View { Map = this, Name = "View", ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_view);
         _title = new Label { Name = "Title", Text = Title, MouseFilter = MouseFilterEnum.Ignore };
-        _title.AddThemeFontSizeOverride("font_size", 12);
+        HudText.Fit(_title, 14);
         _title.AddThemeColorOverride("font_color", new Color(0.85f, 0.8f, 0.7f));
         _title.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.9f));
         _title.AddThemeConstantOverride("outline_size", 4);
@@ -115,14 +115,14 @@ public partial class CaveMinimap : Control
     {
         var hud = GetParent() as Control;
         float size = MinimapRules.Size(hud?.Size.Y ?? GetViewportRect().Size.Y);
-        float top = GameSettings.Current.ShowFps ? HudColumn.Top : HudColumn.CompassBottom + HudColumn.Gap;
+        float top = HudColumn.Top;
         OffsetRight = -20;
         OffsetLeft = -20 - size;
         OffsetTop = top;
         OffsetBottom = top + size;
         _view.Position = Vector2.Zero;
         _view.Size = new Vector2(size, size);
-        HudColumn.ReportMinimap(top + size);
+        HudColumn.ReportMinimap(top + size, size);
     }
 
     /// <summary>Tests: redraw at the next frame.</summary>
@@ -214,16 +214,8 @@ public partial class CaveMinimap : Control
                 DrawnPlayers++;
             }
 
-        // The hero in the middle, north mark, frame.
+        // The hero in the middle, frame (north: the compass at the left).
         DrawArrow(v, centre, MinimapRules.ArrowFacing(hero.Facing, _turn), UiTheme.Warning, 8.5f);
-        var font = ThemeDB.FallbackFont;
-        if (_turn != 0f && font != null)
-        {
-            var (nx, ny) = MinimapRules.OnRim(MathF.Sin(_turn) * 1000f, -MathF.Cos(_turn) * 1000f, size.X, 9f);
-            var at = centre + new Vector2(nx - 4.5f, ny + 5f);
-            v.DrawStringOutline(font, at, "N", HorizontalAlignment.Left, -1, 13, 4, Colors.Black);
-            v.DrawString(font, at, "N", HorizontalAlignment.Left, -1, 13, new Color(0.95f, 0.45f, 0.4f));
-        }
         v.DrawRect(new Rect2(Vector2.Zero, size), new Color(0.9f, 0.75f, 0.5f, 0.35f), false, 1.5f);
     }
 

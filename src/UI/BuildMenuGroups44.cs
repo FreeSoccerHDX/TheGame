@@ -52,7 +52,7 @@ public partial class BuildMenu
     {
         if (GroupKeyOf(card.Def) is not { } key) return;
         var arrow = new Button { Name = "GroupArrow", Text = "▾", FocusMode = FocusModeEnum.None, TooltipText = $"{BuildMenuGroups.GroupOf(card.Def)}: weitere Varianten (oder Rechtsklick)" };
-        arrow.AddThemeFontSizeOverride("font_size", 13);
+        arrow.AddThemeFontSizeOverride("font_size", 14);
         arrow.AddThemeColorOverride("font_color", UiTheme.Text);
         arrow.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.1f, 0.13f, 0.16f, 0.95f), 4, new Color(1, 1, 1, 0.22f), 1, 4, 0));
         arrow.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.2f, 0.26f, 0.3f, 0.95f), 4, new Color(1, 1, 1, 0.4f), 1, 4, 0));

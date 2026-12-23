@@ -46,6 +46,13 @@ public partial class Main
             // 1) The question: card with two answers, the first costs 20 wood.
             actions.Send(new DebugEventCommand("event.wolf_tracks"));
             bool card = await WaitFor(() => panel.ShownTitle == "Wolfsspuren", 5);
+            // 0.49: a new event is one line; the player's click opens the card.
+            await Frames(3);
+            bool line = panel.LineShown && panel.LineText.Contains("Wolfsspuren") && panel.CardRect.Size.X <= 0;
+            await Shot(dir, "events_line");
+            Click(panel.BadgeRect.GetCenter());
+            await Frames(3);
+            card &= line && panel.ShownTitle == "Wolfsspuren" && panel.CardRect.Size.X > 0;
             var q = store.OpenQuestion;
             var choices = panel.ShownChoices;
             rig.ZoomTo(30f, 50f);
@@ -97,7 +104,10 @@ public partial class Main
 
             // 5) Festival: the buff through the modifier pipeline; the Chronik lists the chain and the buff.
             actions.Send(new DebugEventCommand("event.festival"));
-            bool fest = await WaitFor(() => panel.ShownTitle == "Erntefest" && panel.ShownChoices.Count == 2, 5);
+            bool fest = await WaitFor(() => panel.ShownTitle == "Erntefest", 5);
+            panel.Expand();
+            await Frames(2);
+            fest &= panel.ShownChoices.Count == 2;
             panel.PressChoice(0);
             bool buff = await WaitFor(() => store.Buffs.Any(b => b.Label == "Festlaune"), 5);
             double move = _authority.Modifier(VillageRules.DefaultTeam, TechRules.KeyMove);

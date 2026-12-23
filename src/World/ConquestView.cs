@@ -218,7 +218,7 @@ public partial class ConquestView : Node3D
             Position = new Vector3(0f, y0 + 4.6f, 0f), HorizontalAlignment = HorizontalAlignment.Center,
             Text = ruin ? "Zerstörtes Banditenlager" : ConquestRules.CampName(c), Modulate = ruin ? new Color(0.75f, 0.72f, 0.68f) : new Color(1f, 0.5f, 0.42f),
         };
-        root.AddChild(label);
+        root.AddChild(WorldLabel.Limit(label));
         shown.Bar.Root.Position = new Vector3(0f, y0 + 3.7f, 0f);
         root.AddChild(shown.Bar.Root);
     }

@@ -90,7 +90,7 @@ public partial class EntityView : Node3D
             AlphaCut = Label3D.AlphaCutMode.OpaquePrepass,
             Shaded = false,
         };
-        root.AddChild(label);
+        root.AddChild(WorldLabel.Limit(label));
         return root;
     }
 

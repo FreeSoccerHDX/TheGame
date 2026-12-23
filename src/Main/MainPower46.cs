@@ -25,7 +25,7 @@ public partial class Main
     }
 
     /// <summary>TickWarnings44, once a second.</summary>
-    void ScanPowerWarnings46(int team)
+    bool ScanPowerWarnings46(int team)
     {
         double now = TestClock;
         var due = new List<Building>();
@@ -43,7 +43,7 @@ public partial class Main
                 _powerStopped.Remove(id);
                 _powerWarned.Remove(id);
             }
-        if (due.Count == 0) return;
+        if (due.Count == 0) return false;
         var fresh = due.FirstOrDefault(b => !_powerWarned.Contains(b.Id));
         bool raise = fresh != null && now - _powerWarnedAt >= PowerWarnAgain;
         if (raise)
@@ -54,5 +54,6 @@ public partial class Main
         string text = WarningRules.TextPower(due.All(b => b.Power > 0.01f), due.Count, BuildingDatabase.Get(due[0].Def)?.Name);
         var f = (fresh ?? due[0]).GetFootprint();
         Warnings?.Log.Standing(WarningRules.KindPower, text, now, raise, f.CenterX, f.CenterZ, _session?.Clock?.ClockText ?? "");
+        return true;
     }
 }

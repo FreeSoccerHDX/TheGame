@@ -240,7 +240,7 @@ public sealed partial class GameAuthority
             d.AttackTarget = other;
             d.AttackSize = party;
             d.AttackAt = Changes.Now + warning;
-            ClanNotice(other, AiRelationRules.TextAttackWarning(Teams.NameOf(team.Id), party, warning));
+            ClanNotice(other, AiRelationRules.TextAttackWarning(Teams.NameOf(team.Id), party, warning), topic: WarningRules.KindRaid);
             AiVillageChanged?.Invoke(team.Id, "attack-warn", $"{other} {party} in {warning:0}s");
             _aiPublish47 = true;
             return;
@@ -268,7 +268,7 @@ public sealed partial class GameAuthority
         if (AiSendSquad47(team.Id, v, units, goal, "attack", other) is int sent && sent > 0)
         {
             d.Attacks++;
-            ClanNotice(other, AiRelationRules.TextAttack(Teams.NameOf(team.Id), sent));
+            ClanNotice(other, AiRelationRules.TextAttack(Teams.NameOf(team.Id), sent), topic: WarningRules.KindRaid);
             AiVillageChanged?.Invoke(team.Id, "attack", $"{other} {sent}");
         }
     }

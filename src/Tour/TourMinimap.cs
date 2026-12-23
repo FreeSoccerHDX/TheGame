@@ -76,10 +76,12 @@ public partial class Main
             await Frames(3);
             var rect = mm.MapRect;
             var compass = _hud.CompassView.GetGlobalRect();
-            bool below = rect.Position.Y >= compass.End.Y && Mathf.Abs(rect.End.X - compass.End.X) < 2f;
+            // 0.49: the compass left of the map, both below the clock row; the map ends at the common right edge.
+            bool below = compass.End.X <= rect.Position.X && Mathf.Abs(rect.Position.Y - compass.Position.Y) < 12f
+                         && Mathf.Abs(rect.End.X - (_hud.GetGlobalRect().End.X - HudLayoutRules.RightEdge)) < 8f;
             int wps = mm.DrawnWaypoints.Count(added.Contains);
             await Shot(dir, "minimap_north");
-            GD.Print($"[auto] minimap: shown {mm.MapShown} {mm.Side:0} px below the compass {below}, terrain chunks {mm.DrawnChunksReady}, own buildings {mm.DrawnBuildings}, waypoints {wps}/2, enemies {mm.DrawnEnemies} (wolf spawned {wolves.Count > hostile0}) ok={mm.MapShown && below && chunks && mm.DrawnBuildings > 0 && wps == 2 && mm.DrawnEnemies >= 1}");
+            GD.Print($"[auto] minimap: shown {mm.MapShown} {mm.Side:0} px beside the compass at the right edge {below}, terrain chunks {mm.DrawnChunksReady}, own buildings {mm.DrawnBuildings}, waypoints {wps}/2, enemies {mm.DrawnEnemies} (wolf spawned {wolves.Count > hostile0}) ok={mm.MapShown && below && chunks && mm.DrawnBuildings > 0 && wps == 2 && mm.DrawnEnemies >= 1}");
 
             await TourMinimapContent(dir, mm, homeX, homeZ); // 0.33 (N2): forest, rocks, foreign buildings, NPC settlements (TourMinimapContent.cs)
 
@@ -98,6 +100,7 @@ public partial class Main
             _session.Actions.Send(new DebugEventCommand("event.wolf_tracks"));
             var events = EventPanel.Find(_hud);
             await WaitFor(() => events != null && (events.BadgeShown || events.CardRect.Size.X > 0), 5);
+            events?.Expand();
             await WaitFor(() => _world.Units.Panel.IdleButton.Visible, 5);
             _hud.Profiling.SetFrame(true);
             string col = "";
@@ -179,7 +182,7 @@ public partial class Main
             // Key N: off (the column moves up) and on again.
             PressKey(Key.N);
             await Frames(3);
-            bool off = !mm.MapShown && !s.ShowMinimap && HudColumn.ColumnTop <= HudColumn.Top + 0.5f;
+            bool off = !mm.MapShown && !s.ShowMinimap && HudColumn.ColumnTop <= HudColumn.CompassBottom + HudColumn.Gap + 0.5f;
             PressKey(Key.N);
             await Frames(3);
             GD.Print($"[auto] minimap: N hides it {off} (column {HudColumn.ColumnTop:0} when hidden), N shows it {mm.MapShown} ok={off && mm.MapShown && s.ShowMinimap}");

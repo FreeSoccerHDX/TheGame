@@ -4,21 +4,23 @@ using Godot;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// 0.31 (agent U): the right HUD column below the compass and the FPS line, stacked top to bottom without
-/// overlaps at every window size: (0.33) the minimap, "Untätige Arbeiter" (UnitPanel), then the "Ereignisse" button or the event
-/// card (EventPanel), then the profiler overlay. Each part reports where it ends; the next one starts below.
+/// 0.31 (agent U): the right HUD column below the clock, stacked top to bottom without overlaps at every window size:
+/// (0.33) the minimap with the compass (and the FPS line under it) at its left, then the event line or card (EventPanel),
+/// then the profiler overlay. Each part reports where it ends; the next one starts below.
 /// All values are in HUD coordinates (the HUD parts are full-rect children of the HUD at its origin).
-/// 0.33 (agent U): the column stays on the screen: the event card is at most <see cref="EventsMaxHeight"/> high
-/// (it scrolls); the profiler goes below the column when it fits there, else left of the event card, and never
+/// 0.33 (agent U): the column stays on the screen: the event card is at most <see cref="Gnomeworks.Game.HudLayoutRules.CardRoom"/>
+/// high (it scrolls); the profiler goes below the column when it fits there, else left of the event card, and never
 /// runs off the bottom edge (<see cref="ProfilerPlace"/>).
 /// </summary>
 public static class HudColumn
 {
-    /// <summary>First free line below the compass (18..102) and the FPS counter (106..124).</summary>
-    public const float Top = 128;
-    public const float Gap = 6;
-    /// <summary>0.33: bottom of the compass (the minimap starts below it when the FPS line is hidden).</summary>
-    public const float CompassBottom = 102;
+    /// <summary>First free line below the clock row: minimap and compass start here (0.49: follows the clock, HudLayout49.cs).</summary>
+    public static float Top => HudLayout.ClockRowBottom + Gap;
+    public const float Gap = Gnomeworks.Game.HudLayoutRules.Gap;
+    /// <summary>Height of the FPS line under the compass.</summary>
+    const float FpsHeight = 20;
+    /// <summary>0.49: bottom of the compass and its FPS line; without a minimap the column starts below it.</summary>
+    public static float CompassBottom => Top + Gnomeworks.Game.HudLayoutRules.CompassSize + (Gnomeworks.Core.GameSettings.Current.ShowFps ? FpsHeight : 0f);
 
     static float _eventsBottom, _eventsLeft;
     static ulong _eventsFrame;
@@ -28,10 +30,17 @@ public static class HudColumn
     /// 0.33: the minimap (with its target line) reports its bottom whenever it lays out (0 = hidden). The column below
     /// (events, profiler) then starts under it.
     /// </summary>
-    public static void ReportMinimap(float bottom) => _minimapBottom = bottom;
+    public static void ReportMinimap(float bottom, float side = 0)
+    {
+        _minimapBottom = bottom;
+        MapSide = bottom > 0 ? side : 0f;
+    }
 
-    /// <summary>0.33: where the column below the compass (and the minimap) starts.</summary>
-    public static float ColumnTop => _minimapBottom > 0 ? Mathf.Max(Top, _minimapBottom + Gap) : Top;
+    /// <summary>0.49: width of the map shown now (the compass stands left of it); 0 = none, the compass stands at the edge.</summary>
+    public static float MapSide { get; private set; }
+
+    /// <summary>0.33: where the column below the minimap (without one: below the compass) starts.</summary>
+    public static float ColumnTop => Mathf.Max(MapSide > 0 ? Top : CompassBottom + Gap, _minimapBottom > 0 ? _minimapBottom + Gap : 0f);
 
     /// <summary>Where the column's first part ends above the events (0.42: the idle button went into the top bar).</summary>
     public static float IdleBottom => ColumnTop - Gap;
@@ -58,13 +67,6 @@ public static class HudColumn
         }
     }
 
-    /// <summary>Smallest height the event card is cut to (title, a few lines and the buttons).</summary>
-    public const float MinEventsHeight = 170;
-
-    /// <summary>0.33: the highest the event card may be on a screen this high (it scrolls). 0.33 (N2): it stops above the
-    /// pickup feed's newest row (<see cref="Gnomeworks.Game.MinimapContentRules.ColumnBottomReserve"/>).</summary>
-    public static float EventsMaxHeight(float screenHeight) => Gnomeworks.Game.MinimapContentRules.EventsMaxHeight(screenHeight, EventsTop, MinEventsHeight);
-
     static float _profilerBottom;
     static ulong _profilerFrame;
 
@@ -78,7 +80,7 @@ public static class HudColumn
 
     /// <summary>
     /// 0.33 (N2): the lowest point of the right column (minimap, idle button, event button/card, profiler in the column):
-    /// the pickup feed at the bottom right only uses the room below it (<see cref="Gnomeworks.Game.MinimapContentRules.FeedRoom"/>).
+    /// the pickup feed at the bottom right only uses the room below it (<see cref="Gnomeworks.Game.HudLayoutRules.FeedRoom"/>).
     /// </summary>
     public static float ColumnBottom
     {
@@ -104,7 +106,7 @@ public static class HudColumn
     /// </summary>
     public static (float Top, float Right) ProfilerPlace(float height, float screenWidth, float screenHeight)
     {
-        const float right = 20, margin = ProfilerMargin;
+        const float right = Gnomeworks.Game.HudLayoutRules.RightEdge, margin = ProfilerMargin;
         float below = ProfilerTop;
         if (below + height <= screenHeight - Gnomeworks.Game.MinimapContentRules.ColumnBottomReserve) return (below, right); // 0.33 (N2): the feed keeps a row
         bool events = Engine.GetProcessFrames() - _eventsFrame <= 2 && _eventsBottom > 0 && _eventsLeft > 0;

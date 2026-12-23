@@ -44,7 +44,7 @@ public partial class CaveHud : Control
 
     readonly Crosshair _crosshair;
     /// <summary>0.34: in first person the prompt sits higher (the hotbar of tools and weapon is at the bottom centre).</summary>
-    public const float PromptLiftFirstPerson = 228f; // 0.40: above the hotbar (170 lay behind it: the button could not be read)
+    public const float PromptLiftFirstPerson = GearHotbar.Reach + 8f; // above the hotbar and the name of its slot
 
     /// <summary>0.31: a small cross in the middle of the screen (first person: clicks aim there).</summary>
     sealed partial class Crosshair : Control

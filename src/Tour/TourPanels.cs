@@ -125,17 +125,18 @@ public partial class Main
                 GD.Print(Inv($"[auto] panels: {l.Name} visible {view.Size.X:0}x{view.Size.Y:0}: inventory {inv} as high as its content {content}, apart from the menu on every tab {apart}, selection above the menu {above} ({up.End.Y:0} over {wide.Position.Y:0}), soldiers too {soldierAbove}, all on screen {inside}, slides down {down}{worst} ok={content && apart && above && inside && soldierAbove && down}"));
 
                 // A long announcement and a long toast stay inside the screen.
-                var ages = AgeAnnouncement.Show(_hud, "Neues Zeitalter: Gnomen-Hochtechnik", "Neue Gebäude: " + string.Join(", ", BuildingDatabase.All.Take(22).Select(b => b.Name)));
+                var ages = AgeAnnouncement.Show(_hud, "Neues Zeitalter: Gnomen-Hochtechnik", string.Join(", ", BuildingDatabase.All.Take(22).Select(b => b.Name)), BuildingDatabase.All.Take(22).ToList());
                 await Wait(0.3);
                 var banner = ages.PanelRect;
-                bool fits = banner.Size.X <= view.Size.X * BannerText.ScreenShare + 2 && UiScale.Fits(banner, view) && Mathf.Abs(banner.GetCenter().X - view.Size.X * 0.5f) < 2;
+                bool fits = banner.Size.X <= view.Size.X * BannerText.ScreenShare + 2 && UiScale.Fits(banner, view) && Mathf.Abs(banner.GetCenter().X - view.Size.X * 0.5f) < 2
+                            && ages.IconCount == AgeAnnouncement.MaxIcons && ages.MoreIcons == $"+{22 - AgeAnnouncement.MaxIcons}";
                 await Shot(dir, $"panels_{l.Name}_age");
                 double longer = ages.ShownSeconds;
                 // 0.46: the real texts of every age, one after the other, stay inside the frame with the title on one line.
                 var bad = new List<string>();
                 foreach (var age in TechDatabase.Ages.Reverse().Concat(TechDatabase.Ages))
                 {
-                    var shown = AgeAnnouncement.Show(_hud, $"Neues Zeitalter: {age.Name}", age.Description);
+                    var shown = AgeAnnouncement.ShowAge(_hud, age);
                     for (int f = 0; f < 4; f++)
                     {
                         await Frames(1);
@@ -147,7 +148,7 @@ public partial class Main
                 AgeAnnouncement.Show(_hud, "Neues Zeitalter: Dorf", "");
                 await Frames(3);
                 GD.Print(Inv($"[auto] panels: {l.Name} age banner {banner}, shown {longer:0.0} s (short text {ages.ShownSeconds:0.0} s) ok={fits && longer > ages.ShownSeconds + 2}"));
-                ages.Visible = false;
+                ages.Dismiss();
             }
 
             // 2) Combined window, then the build menu: the hero half gives way and comes back.

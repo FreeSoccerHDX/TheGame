@@ -26,7 +26,7 @@ public partial class Main
             mine.Age = id;
             _session.Tech.Raise(team);
             await Frames(3);
-            if (_hud.GetNodeOrNull<Control>("AgeAnnouncement") is { } banner) banner.Visible = false;
+            if (_hud.GetNodeOrNull<AgeAnnouncement>("AgeAnnouncement") is { } banner) banner.Dismiss();
         }
         var made = new Dictionary<string, int>();
         var carried = new Dictionary<string, int>();

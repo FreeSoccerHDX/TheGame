@@ -52,7 +52,7 @@ public partial class Main
             _authority.VillageDeposit(team, "item.wood", 300);
             _authority.VillageDeposit(team, "item.stone", 300);
             await Wait(2);
-            if (_hud.GetNodeOrNull<Control>("AgeAnnouncement") is { } banner) banner.Visible = false; // the "Neues Zeitalter" banner (screenshots)
+            if (_hud.GetNodeOrNull<AgeAnnouncement>("AgeAnnouncement") is { } banner) banner.Dismiss(); // the "Neues Zeitalter" banner (screenshots)
 
             // A near the hero, D (the preview) beside it, C 480–600 m away.
             (double X, double Z)? Spot(double x, double z, double r = 120) => OpenGround(def, x, z, 4, r, noUnits: true);

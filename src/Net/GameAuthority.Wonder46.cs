@@ -102,7 +102,7 @@ public sealed partial class GameAuthority
         }
         ListWonders();
         BroadcastBuilding(b, 0);
-        ClanNotice(team, lost > 0 ? string.Format(WonderRules.TextLost, def.Name, WonderRules.SectionText(def, lost)) : string.Format(WonderRules.TextBeaten, def.Name));
+        ClanNotice(team, lost > 0 ? string.Format(WonderRules.TextLost, def.Name, WonderRules.SectionText(def, lost)) : string.Format(WonderRules.TextBeaten, def.Name), topic: WarningRules.KindDestroyed, x: b.X, z: b.Z);
         WonderFell?.Invoke(b, lost);
     }
 

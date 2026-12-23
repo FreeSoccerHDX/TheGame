@@ -14,7 +14,8 @@ public partial class Main
     /// <summary>
     /// Single-player tour step "warn44" (works alone after workers,village): an own building hit and destroyed, a raid
     /// announced and a worker waiting at a full store each put a line at the top of the warning column (repeated blows
-    /// merge); the history opens (all read) and stays at 30 lines; a click on a line pans the camera to its place.
+    /// merge) – 0.49: the raid only its banner, and the full store's line leaves once it is solved; the history opens (all
+    /// read) and stays at 30 lines; a click on a line pans the camera to its place.
     /// Prints "[auto] warn44: … ok=…".
     /// </summary>
     async Task TourWarn44(string dir)
@@ -41,8 +42,10 @@ public partial class Main
                        && column.HeaderText.Contains("1 neu");
             GD.Print($"[auto] warn44: building hit shows '{column.RowTexts.FirstOrDefault()}' header '{column.HeaderText}', repeated blow merged {column.Log.Entries.Count == 1} ok={hit}");
 
-            // 2) Raid, destroyed building and a worker at a full store come on top, newest first.
-            OnWarningEvent(new RaidWarningEvent(60, home.X + 80, home.Z, "Osten", "kleine Bande"));
+            // 2) Destroyed building and a worker at a full store come on top, newest first; the raid has its banner, no line.
+            _authority.Sink.Broadcast(new RaidWarningEvent(60, home.X + 80, home.Z, "Osten", "kleine Bande"));
+            await Frames(3);
+            bool banner = RaidHud.Find(_hud)?.Showing == true && column.Log.Entries.All(e => e.Kind != WarningRules.KindRaid);
             OnWarningEvent(new BuildingHitEvent(home.Id, 0, 1f, true, home.X, home.Z));
             bool waited = await WaitFor(() =>
             {
@@ -51,16 +54,25 @@ public partial class Main
             }, 4);
             await Frames(3);
             var kinds = column.Log.Entries.Select(e => e.Kind).ToList();
-            bool order = waited && kinds.SequenceEqual(new[] { WarningRules.KindStoreFull, WarningRules.KindDestroyed, WarningRules.KindRaid, WarningRules.KindAttack });
+            bool order = waited && kinds.SequenceEqual(new[] { WarningRules.KindStoreFull, WarningRules.KindDestroyed, WarningRules.KindAttack });
             bool collapsed = column.RowTexts.Count == WarningColumn.CollapsedRows && column.RowTexts[0].Contains(WarningRules.TextStoreFull);
             await Shot(dir, "warn44_column");
-            GD.Print($"[auto] warn44: order [{string.Join(", ", kinds)}], collapsed shows {column.RowTexts.Count} newest, worker state seen {waited} ok={order && collapsed}");
+            GD.Print($"[auto] warn44: order [{string.Join(", ", kinds)}], collapsed shows {column.RowTexts.Count} newest, worker state seen {waited}, raid only as banner {banner} ok={order && collapsed && banner}");
+
+            // The store is emptied: its line goes by itself. The raid is over: read in the history.
+            worker.WaitReason = null;
+            _authority.Sink.Broadcast(new RaidWarningEvent(0, home.X + 80, home.Z, "Osten", "kleine Bande"));
+            long s0 = TestTick;
+            bool solved = await WaitFor(() => column.Log.Entries.All(e => e.Kind != WarningRules.KindStoreFull), WarningRules.SolvedAfter + 4);
+            var raid = column.Log.Entries.FirstOrDefault(e => e.Kind == WarningRules.KindRaid);
+            bool noted = raid is { Read: true } && RaidHud.Find(_hud)?.Showing == false && column.RowTexts.Count == 2;
+            GD.Print($"[auto] warn44: full store solved, line gone {solved} after {TestTick - s0} ticks; raid over, in the history as read {noted} ok={solved && noted}");
 
             // 3) History: opening shows all and marks them read; at most 30 lines.
             column.Toggle();
             await Frames(3);
             bool allRead = column.Log.Unread == 0;
-            bool all = column.Expanded && column.RowTexts.Count == 4 && allRead && !column.HeaderText.Contains("neu");
+            bool all = column.Expanded && column.RowTexts.Count == 3 && allRead && !column.HeaderText.Contains("neu");
             for (int i = 0; i < 40; i++) column.Log.Add("test", $"Testwarnung {i}", TestClock);
             await Frames(3);
             bool capped = column.Log.Entries.Count == WarningLog.MaxEntries && column.RowTexts.Count == WarningLog.MaxEntries
@@ -72,7 +84,7 @@ public partial class Main
             // 4) A click on a line pans the camera there.
             column.Log.Clear();
             double tx = p.WorldX + 45, tz = p.WorldZ - 30;
-            OnWarningEvent(new RaidWarningEvent(60, tx, tz, "Norden", ""));
+            OnWarningEvent(new NoticeEvent("Test", true, WarningRules.KindAttack, tx, tz));
             await Frames(3);
             var rect = column.RowRect(0);
             _world.Rig.ReturnToHero();

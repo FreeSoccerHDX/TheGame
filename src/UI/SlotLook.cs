@@ -13,8 +13,8 @@ public static class SlotLook
 {
     const string IconName = "SlotIcon", CountName = "SlotCount";
 
-    static readonly StyleBoxFlat Empty = UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 6, new Color(1, 1, 1, 0.045f), 1, 0, 0);
-    static readonly StyleBoxFlat Filled = UiTheme.Box(new Color(0.10f, 0.175f, 0.225f), 6, new Color(1, 1, 1, 0.08f), 1, 0, 0);
+    internal static readonly StyleBoxFlat Empty = UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 6, new Color(1, 1, 1, 0.045f), 1, 0, 0);
+    internal static readonly StyleBoxFlat Filled = UiTheme.Box(new Color(0.10f, 0.175f, 0.225f), 6, new Color(1, 1, 1, 0.08f), 1, 0, 0);
     static readonly StyleBoxFlat Hover = UiTheme.Box(new Color(0.15f, 0.28f, 0.36f), 6, UiTheme.AccentHover, 1, 0, 0);
     static readonly StyleBoxFlat Pressed = UiTheme.Box(UiTheme.Accent.Darkened(0.35f), 6, UiTheme.AccentHover, 1, 0, 0);
 

@@ -87,7 +87,7 @@ public partial class Main
             bool strong = full > plain * lv.Health * 0.98f && awake == far.Layout.Spawns.Count + lv.Extra;
             await Wait(0.5);
             await Shot(dir, "caves45_inside");
-            GD.Print(Inv($"[auto] caves45: inside {inside}, text '{said}', boss {full:0} health (level 1: {plain:0}), {awake} monsters (layout {far.Layout.Spawns.Count}) ok={inside && text && strong}"));
+            GD.Print(Inv($"[auto] caves45: inside {inside}, feed '{said}', boss {full:0} health (level 1: {plain:0}), {awake} monsters (layout {far.Layout.Spawns.Count}) ok={inside && text && strong}"));
 
             // The explored chunks of the ore map go into the save.
             string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gw_caves45_" + Guid.NewGuid().ToString("N")[..8]);

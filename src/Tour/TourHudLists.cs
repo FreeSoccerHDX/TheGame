@@ -78,6 +78,7 @@ public partial class Main
             {
                 events.Visible = true;
                 events.Open(_session.WorldEvents?.Log.LastOrDefault()?.Id ?? 0);
+                events.Expand();
                 if (events.ShownLog.Count == 0) events.ToggleLog();
             }
             prof.SetFrame(true);

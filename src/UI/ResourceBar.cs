@@ -41,6 +41,12 @@ public partial class ResourceBar : Control
     /// <summary>0.12: storage capacity of a stockpile key (StorageRules over the session's buildings); null = no limits shown.</summary>
     public Func<string, int> CapacityOf { get; set; }
 
+    /// <summary>0.49: who eats from the stockpile: workers, the soldiers' upkeep and the season's hunger; null = not known.</summary>
+    public Func<(int Workers, int Upkeep, double Hunger)> Eaters { get; set; }
+    /// <summary>0.49: what the number of a bar resource warns about (tests).</summary>
+    public StockAlarm AlarmOf(string key) => _alarms.GetValueOrDefault(key);
+    readonly Dictionary<string, StockAlarm> _alarms = new();
+
     /// <summary>The bar's panel (tests, screenshots).</summary>
     public Rect2 PanelRect => Visible ? _panel.GetGlobalRect() : new Rect2();
     /// <summary>The expanded list is open.</summary>
@@ -105,15 +111,12 @@ public partial class ResourceBar : Control
         _pop.Name = "Population";
         _pop.Visible = false;
         popBox.AddChild(_pop);
-        var workers = HudIcons.Counter(HudIcons.Worker, "0", 22, 16, null);
-        _popWorkers = (Label)workers.GetChild(0);
+        (var workers, _popWorkers) = HudIcons.Counter(HudIcons.Worker, "0", 22, 16, null);
         popBox.AddChild(workers);
-        _popSoldierBox = HudIcons.Counter(HudIcons.Soldier, "0", 22, 16, null);
-        _popSoldiers = (Label)_popSoldierBox.GetChild(0);
+        (_popSoldierBox, _popSoldiers) = HudIcons.Counter(HudIcons.Soldier, "0", 22, 16, null);
         _popSoldierBox.Visible = false;
         popBox.AddChild(_popSoldierBox);
-        var places = HudIcons.Counter(HudIcons.Places, "0/0", 22, 16, null);
-        _popPlaces = (Label)places.GetChild(0);
+        (var places, _popPlaces) = HudIcons.Counter(HudIcons.Places, "0/0", 22, 16, null);
         popBox.AddChild(places);
         _row.AddChild(popBox);
 
@@ -174,7 +177,6 @@ public partial class ResourceBar : Control
         box.AddChild(tex);
         if (withName) box.AddChild(CraftingStyle.Text(VillageRules.NameOf(key), font - 1, UiTheme.TextDim));
         var count = CraftingStyle.Text("0", font, UiTheme.Text, bold: true);
-        count.CustomMinimumSize = new Vector2(withName ? 0 : 56, 0);
         box.AddChild(count);
         parent.AddChild(box);
         return count;
@@ -260,6 +262,9 @@ public partial class ResourceBar : Control
     public static string PopulationText(int workers, int soldiers, int cap) =>
         soldiers > 0 ? $"{Math.Max(0, workers - soldiers)} · Soldaten {soldiers} / {cap}" : $"{workers} / {cap}";
 
+    static readonly Color Missing = new(1f, 0.45f, 0.4f);
+    readonly Dictionary<string, string> _digits = new();
+
     void Refresh()
     {
         _dirty = false;
@@ -269,13 +274,41 @@ public partial class ResourceBar : Control
         foreach (var (key, label) in _counts)
         {
             int n = _store.Count(_team, key); // 0.15: Nahrung = the points of all food items
-            if (key == VillageRules.Food && label.GetParent() is Control foodBox)
-                foodBox.TooltipText = FoodTooltip = $"Nahrung: {UiTheme.Number(n)} (alle Lebensmittel im Dorflager zusammen)\n" + VillageRules.FoodBreakdown(items)
+            // 0.49: red = missing, amber = runs low or the store is full (StockAlarmRules).
+            var alarm = StockAlarm.None;
+            if (key == VillageRules.Food)
+            {
+                double? minutes = Eaters?.Invoke() is { } eat ? StockAlarmRules.FoodMinutes(n, StockAlarmRules.FoodPerMinute(eat.Workers, eat.Upkeep, eat.Hunger)) : null;
+                alarm = StockAlarmRules.Food(minutes);
+                string lasts = StockAlarmRules.FoodText(minutes);
+                FoodTooltip = $"Nahrung: {UiTheme.Number(n)} (alle Lebensmittel im Dorflager zusammen)\n" + (lasts.Length > 0 ? lasts + "\n" : "") + VillageRules.FoodBreakdown(items)
                     + "\nJedes Lebensmittel hat ein eigenes Lagerlimit (Dorfzentrum, Reiter „Lager“)."; // 0.32
+                if (label.GetParent() is Control foodBox && foodBox.TooltipText != FoodTooltip) foodBox.TooltipText = FoodTooltip;
+            }
             int keyCap = CapacityOf?.Invoke(key) ?? int.MaxValue;
             label.Text = keyCap == int.MaxValue ? UiTheme.Number(n) : $"{UiTheme.Number(n)}/{UiTheme.Number(keyCap)}";
-            double fill = StorageRules.Fill(n, keyCap);
-            label.AddThemeColorOverride("font_color", fill >= 1 ? new Color(1f, 0.45f, 0.4f) : fill >= 0.9 ? UiTheme.Warning : UiTheme.Text);
+            if (key == VillageRules.Water) alarm = StockAlarmRules.Water(n);
+            if (alarm == StockAlarm.None) alarm = StockAlarmRules.Fill(n, keyCap);
+            _alarms[key] = alarm;
+            label.AddThemeColorOverride("font_color", alarm switch { StockAlarm.Out => Missing, StockAlarm.None => UiTheme.Text, _ => UiTheme.Warning });
+            if (key != VillageRules.Food && label.GetParent() is Control entry)
+            {
+                string tip = VillageRules.NameOf(key) + (alarm switch
+                {
+                    StockAlarm.Full => ": Das Lager dafür ist voll.",
+                    StockAlarm.Out => ": Das Lager ist leer, am Dorfzentrum kann niemand trinken.",
+                    StockAlarm.Low => ": wird knapp.",
+                    _ => "",
+                });
+                if (entry.TooltipText != tip) entry.TooltipText = tip;
+            }
+            // As wide as the widest number with these digits: the bar does not jitter while the stock moves.
+            string digits = new(label.Text.Select(c => char.IsDigit(c) ? '0' : c).ToArray());
+            if (_digits.GetValueOrDefault(key) != digits)
+            {
+                _digits[key] = digits;
+                label.CustomMinimumSize = new Vector2(BannerText.Natural(label, digits) - 4f, 0);
+            }
             parts.Add(keyCap == int.MaxValue ? $"{VillageRules.NameOf(key)} {n}" : $"{VillageRules.NameOf(key)} {n}/{keyCap}");
         }
         var (workers, cap) = _store.Population(_team);
@@ -332,7 +365,7 @@ public partial class ResourceBar : Control
                 var label = AddEntry(grid, key, 20, 15, withName: true);
                 label.Text = _listTexts[key] = StorageRules.Text(n, keyCap); // 0.32: every food item has its own cap
                 double fill = StorageRules.Fill(n, keyCap);
-                if (fill >= 0.9) label.AddThemeColorOverride("font_color", fill >= 1 ? new Color(1f, 0.45f, 0.4f) : UiTheme.Warning);
+                if (fill >= 1) label.AddThemeColorOverride("font_color", UiTheme.Warning);
                 if (label.GetParent() is Control box)
                 {
                     box.TooltipText = keyCap == int.MaxValue ? $"{VillageRules.NameOf(key)}: {UiTheme.Number(n)}"

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Godot;
+using Gnomeworks.Game;
 
 namespace Gnomeworks.UI;
 
@@ -29,16 +31,25 @@ public static class BannerText
     }
 }
 
-/// <summary>Big centred announcement of a new age: "Neues Zeitalter: Dorf" and what it brings, fades out after a few seconds.</summary>
+/// <summary>
+/// Big centred announcement of a new age: "Neues Zeitalter: Dorf" and the icons of its new buildings; fades out after a few
+/// seconds, a click closes it. 0.49: it never covers an open window or the open event card (it waits until they are closed),
+/// stands below the raid and age banners, and between the columns of the HUD.
+/// </summary>
 public partial class AgeAnnouncement : Control
 {
-    const float SideMargin = 36;
+    const float SideMargin = 36, Highest = 110;
+    /// <summary>0.49: room of the HUD's side columns the banner keeps free (tasks and warnings).</summary>
+    const float SideColumn = 336;
+    const double FadeSeconds = 1.2;
+    public const int MaxIcons = 6;
     /// <summary>Font size of the title; a long name gets a smaller one (0.46) so that it stays on one line inside the frame.</summary>
     const int TitleSize = 42, SmallestTitle = 24, TitleOutline = 10;
 
     readonly PanelContainer _back;
     readonly Label _title, _sub;
-    Tween _tween;
+    readonly HBoxContainer _icons;
+    double _left;
 
     public string Text => _title.Text;
     /// <summary>Screen rectangle of the banner (empty while hidden; tests).</summary>
@@ -62,6 +73,11 @@ public partial class AgeAnnouncement : Control
             return true;
         }
     }
+    /// <summary>0.49: the announcement waits for a window or the event card to close (tests).</summary>
+    public bool Waiting => _left > 0 && !Visible;
+    /// <summary>0.49: icons of new buildings shown, and the text of the rest ("+11"; tests).</summary>
+    public int IconCount { get; private set; }
+    public string MoreIcons { get; private set; } = "";
     public int TitleLines => _title.GetLineCount();
     /// <summary>Seconds the last announcement stands before it fades (tests).</summary>
     public double ShownSeconds { get; private set; }
@@ -70,11 +86,17 @@ public partial class AgeAnnouncement : Control
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
-        _back = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _back = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Klicken: schließen" };
+        _back.GuiInput += e =>
+        {
+            if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+            Dismiss();
+            _back.AcceptEvent();
+        };
         _back.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(0.04f, 0.07f, 0.09f, 0.88f), 12, new Color(1f, 0.86f, 0.52f, 0.5f), 2, (int)SideMargin, 16), 18, 0.45f));
         _back.SetAnchorsPreset(LayoutPreset.CenterTop);
         _back.GrowHorizontal = GrowDirection.Both;
-        _back.OffsetTop = 110;
+        _back.OffsetTop = Highest;
         AddChild(_back);
         var col = CraftingStyle.Quiet(UiTheme.VBox(4));
         _back.AddChild(col);
@@ -86,41 +108,106 @@ public partial class AgeAnnouncement : Control
             l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             col.AddChild(l);
         }
+        _icons = CraftingStyle.Quiet(UiTheme.HBox(8));
+        _icons.Alignment = BoxContainer.AlignmentMode.Center;
+        col.AddChild(_icons);
         Visible = false;
     }
 
+    /// <summary>0.49: the announcement of an age: its new buildings as icons (at most <see cref="MaxIcons"/>, then "+11"), else its description.</summary>
+    public static AgeAnnouncement ShowAge(Control hud, AgeDef age)
+    {
+        var buildings = TechRules.BuildingsOfAge(age);
+        return Show(hud, $"Neues Zeitalter: {age.Name}", buildings.Count == 0 ? age.Description
+            : buildings.Count == 1 ? "Ein neues Gebäude im Baumenü" : $"{buildings.Count} neue Gebäude im Baumenü", buildings);
+    }
+
     /// <summary>Shows the announcement under the HUD (created on first use).</summary>
-    public static AgeAnnouncement Show(Control hud, string title, string subtitle)
+    public static AgeAnnouncement Show(Control hud, string title, string subtitle, IReadOnlyList<BuildingDef> buildings = null)
     {
         var a = hud.GetNodeOrNull<AgeAnnouncement>("AgeAnnouncement");
         if (a == null)
         {
             a = new AgeAnnouncement { Name = "AgeAnnouncement" };
             hud.AddChild(a);
+            HudOrder.BelowWindows(hud, a);
         }
-        a.Play(title, subtitle);
+        a.Play(title, subtitle, buildings);
         return a;
     }
 
-    void Play(string title, string subtitle)
+    void Play(string title, string subtitle, IReadOnlyList<BuildingDef> buildings)
     {
         _title.Text = title;
         _sub.Text = subtitle ?? "";
-        Visible = true;
+        _sub.Visible = _sub.Text.Length > 0;
+        FillIcons(buildings);
         Fit();
-        Modulate = Colors.White;
         ShownSeconds = BannerText.Seconds(4.0, title, subtitle);
-        _tween?.Kill();
-        _tween = CreateTween();
-        _tween.TweenInterval(ShownSeconds);
-        _tween.TweenProperty(this, "modulate:a", 0f, 1.2f);
-        _tween.TweenCallback(Callable.From(() => Visible = false));
+        _left = ShownSeconds + FadeSeconds;
+        Step(0);
     }
 
-    /// <summary>The text wraps at 60 % of the screen; a short one keeps a small banner.</summary>
+    void FillIcons(IReadOnlyList<BuildingDef> buildings)
+    {
+        foreach (var c in _icons.GetChildren())
+        {
+            _icons.RemoveChild(c);
+            c.QueueFree();
+        }
+        int n = buildings?.Count ?? 0;
+        IconCount = Math.Min(n, MaxIcons);
+        MoreIcons = n > MaxIcons ? $"+{n - MaxIcons}" : "";
+        _icons.Visible = n > 0;
+        for (int i = 0; i < IconCount; i++)
+        {
+            var icon = HudIcons.Icon(BuildCard.IconOf(buildings[i]), 48);
+            icon.MouseFilter = MouseFilterEnum.Pass; // the click goes on to the banner
+            icon.TooltipText = buildings[i].Name;
+            _icons.AddChild(icon);
+        }
+        if (n <= MaxIcons) return;
+        var more = CraftingStyle.Text(MoreIcons, 20, UiTheme.TextDim, bold: true);
+        more.MouseFilter = MouseFilterEnum.Pass;
+        var names = new List<string>();
+        for (int i = MaxIcons; i < n; i++) names.Add(buildings[i].Name);
+        more.TooltipText = string.Join("\n", names);
+        _icons.AddChild(more);
+    }
+
+    /// <summary>Closes the announcement (a click on it, tests).</summary>
+    public void Dismiss()
+    {
+        _left = 0;
+        Visible = false;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_left > 0) Step(delta);
+    }
+
+    void Step(double delta)
+    {
+        var hud = GetParent() as Control;
+        float top = Mathf.Max(Highest, Mathf.Max(RaidHud.BottomOf(hud), AgeProgressBanner.BottomOf(hud)) + 8f);
+        if (!Mathf.IsEqualApprox(_back.OffsetTop, top)) _back.OffsetTop = _back.OffsetBottom = top;
+        var size = _back.GetCombinedMinimumSize();
+        size.Y = Mathf.Max(size.Y, 160f);
+        var area = new Rect2((GetViewportRect().Size.X - size.X) * 0.5f, top, size);
+        bool blocked = HudLayout.WindowIn(hud, area) || (EventPanel.Find(hud)?.CardRect ?? new Rect2()).Intersects(area);
+        if (Visible == blocked) Visible = !blocked;
+        if (blocked) return; // the time stands while it waits
+        _left -= delta;
+        Modulate = new Color(1, 1, 1, (float)Math.Clamp(_left / FadeSeconds, 0, 1));
+        if (_left <= 0) Dismiss();
+    }
+
+    /// <summary>The text wraps at 60 % of the screen and between the side columns; a short one keeps a small banner.</summary>
     void Fit()
     {
-        float screen = GetViewportRect().Size.X;
+        float view = GetViewportRect().Size.X;
+        float screen = Mathf.Min(view, (view - 2f * SideColumn) / BannerText.ScreenShare); // ScreenShare of it = the room
         int size = TitleSize;
         _title.AddThemeFontSizeOverride("font_size", size);
         while (size > SmallestTitle && BannerText.Natural(_title, _title.Text) + TitleOutline > screen * BannerText.ScreenShare - 2 * SideMargin)

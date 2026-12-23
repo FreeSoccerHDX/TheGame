@@ -356,8 +356,8 @@ public partial class PingOverlay : Control
                         DrawStringOutline(font, tp, text, HorizontalAlignment.Left, -1, 15, 5, new Color(0, 0, 0, 0.85f * alpha));
                         DrawString(font, tp, text, HorizontalAlignment.Left, -1, 15, col.Lightened(0.35f) with { A = alpha });
                         var dp = p + new Vector2(20f, 15f);
-                        DrawStringOutline(font, dp, dist, HorizontalAlignment.Left, -1, 13, 4, new Color(0, 0, 0, 0.8f * alpha));
-                        DrawString(font, dp, dist, HorizontalAlignment.Left, -1, 13, new Color(1, 1, 1, 0.85f * alpha));
+                        DrawStringOutline(font, dp, dist, HorizontalAlignment.Left, -1, 14, 4, new Color(0, 0, 0, 0.8f * alpha));
+                        DrawString(font, dp, dist, HorizontalAlignment.Left, -1, 14, new Color(1, 1, 1, 0.85f * alpha));
                     }
                     continue;
                 }
@@ -379,8 +379,8 @@ public partial class PingOverlay : Control
                 if (font != null)
                 {
                     var dp = badge + new Vector2(-14f, 28f);
-                    DrawStringOutline(font, dp, dist, HorizontalAlignment.Left, -1, 13, 4, new Color(0, 0, 0, 0.8f * alpha));
-                    DrawString(font, dp, dist, HorizontalAlignment.Left, -1, 13, new Color(1, 1, 1, 0.9f * alpha));
+                    DrawStringOutline(font, dp, dist, HorizontalAlignment.Left, -1, 14, 4, new Color(0, 0, 0, 0.8f * alpha));
+                    DrawString(font, dp, dist, HorizontalAlignment.Left, -1, 14, new Color(1, 1, 1, 0.9f * alpha));
                 }
             }
         DrawnMarkers = markers;

@@ -153,7 +153,7 @@ public partial class CaveView : Node3D
             FontSize = 48, PixelSize = 0.01f, OutlineSize = 10, Position = new Vector3(0f, 5.2f, 0f),
             Modulate = new Color(1f, 0.92f, 0.75f),
         };
-        root.AddChild(label);
+        root.AddChild(WorldLabel.Limit(label));
         _mouths[s.Id] = (root, label);
     }
 
@@ -211,11 +211,11 @@ public partial class CaveView : Node3D
             exit.AddChild(Mesh(new CylinderMesh { TopRadius = 0.04f, BottomRadius = 0.04f, Height = 7f, RadialSegments = 6, Rings = 1 }, Wood(), new Vector3(i == 0 ? -0.3f : 0.3f, 3.5f, 0.6f)));
         for (int i = 0; i < 10; i++)
             exit.AddChild(Mesh(new BoxMesh { Size = new Vector3(0.66f, 0.05f, 0.08f) }, Wood(), new Vector3(0f, 0.4f + i * 0.6f, 0.6f)));
-        exit.AddChild(new Label3D
+        exit.AddChild(WorldLabel.Limit(new Label3D
         {
             Text = "Ausgang", Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = 0.01f, OutlineSize = 8,
             Position = new Vector3(0f, 3.2f, 0f), Modulate = new Color(0.9f, 0.95f, 1f),
-        });
+        }, 0));
         _inside.AddChild(exit);
         // The chest at the back wall of the boss room.
         var (cx, cz) = s.ChestPos;

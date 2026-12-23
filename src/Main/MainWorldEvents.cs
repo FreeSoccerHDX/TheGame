@@ -47,7 +47,7 @@ public partial class Main
     static void OnWorldEventRefused(EventEntry e, int netId, string why) => // 0.33
         GD.Print($"[events] answer of #{netId} to #{e.Id} {e.Event} of team {EventRules.TeamOf(e.Team)} refused: {why}");
 
-    /// <summary>A game started (BindVillage): event card, map layer, feed messages.</summary>
+    /// <summary>A game started (BindVillage): event card, map layer, sounds.</summary>
     void BindWorldEvents()
     {
         if (_eventActions != null) _eventActions.EventReceived -= OnWorldEventMessage;
@@ -63,7 +63,6 @@ public partial class Main
     void OnWorldEventMessage(GameEvent e)
     {
         if (e is not WorldEventEvent { Entry: { } entry } || _hud == null || !EventRules.Of(entry, VillageRules.LocalTeam)) return; // 0.33: own team's
-        if (entry.Chosen < 0) _hud.Feed.Message($"Ereignis: {entry.Title}", entry.Open);
         // 0.36: a short signal for each new event, louder for important ones (bus "UI", volume slider "Oberfläche").
         if (entry.Chosen < 0 && _eventSounded.Add((entry.Id, entry.Time))) // id + time: a reset log reuses ids
         {
@@ -94,7 +93,7 @@ public partial class Main
             c.Canvas.DrawCircle(p, r, col);
             if (font != null) c.Canvas.DrawString(font, p + new Vector2(-3f, 5f), "!", HorizontalAlignment.Left, -1, c.Compact ? 11 : 14, new Color(0.1f, 0.06f, 0.02f));
             if (!c.Compact && font != null)
-                c.Canvas.DrawString(font, p + new Vector2(r + 4f, 5f), e.Title ?? "", HorizontalAlignment.Left, -1, 13, col.Lightened(0.3f));
+                c.Canvas.DrawString(font, p + new Vector2(r + 4f, 5f), e.Title ?? "", HorizontalAlignment.Left, -1, 14, col.Lightened(0.3f));
         }
     }
 }

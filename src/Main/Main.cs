@@ -1911,6 +1911,7 @@ public partial class Main : Node
         ("city47", TourCity47), // 0.47 detail levels of a big town: far gnomes up to 400 m, building parts, graphics presets, no allocations (TourCity47.cs)
         ("crash39", TourCrash39), // 0.39 report and dialog after a crash; a running second instance is none (TourCrash39.cs)
         ("linux42", TourLinux42), // 0.42 display driver option, crash dialog offers X11 after a Wayland crash, steady UI factor (TourLinux42.cs)
+        ("hudlayout49", TourHudLayout49), // 0.49: no part of the HUD overlaps another at three window sizes and two scales (TourHudLayout49.cs)
         ("panels", TourPanels), // inventory, build menu and selection side by side, banners, prices, gear sounds, neighbouring work areas (TourPanels.cs)
         ("shadows", TourShadows), // still camera, running clock: shadows travel without flicker (TourShadows.cs)
         ("facing", TourFacing), // workers look at what they build (TourFacing.cs)

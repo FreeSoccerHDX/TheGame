@@ -31,6 +31,7 @@ public partial class DigitKeyHint : Control
 
     /// <summary>The shown line ("" while hidden; tests).</summary>
     public string Text => Visible ? _label.Text : "";
+    public Rect2 PanelRect => Visible ? _box.GetGlobalRect() : new Rect2();
     /// <summary>Tabs picked by a number key (tests).</summary>
     public int CategoryKeys { get; private set; }
 
@@ -76,7 +77,9 @@ public partial class DigitKeyHint : Control
         if (mode == DigitKeyMode.Weapons && Hotbar?.Invoke() is { Visible: true } bar)
         {
             var r = bar.GetGlobalRect();
-            pos = new Vector2(r.Position.X - size.X - 8f, r.Position.Y + 22f); // left of the slots (the cave prompt is above them)
+            // Left of the slots; on a narrow screen the hero's bars stand there: right of them.
+            float left = r.Position.X - size.X - 8f;
+            pos = new Vector2(left >= HudLayout.BarsRight + 6f ? left : r.End.X + 8f, r.End.Y - size.Y + 4f);
         }
         else if (mode == DigitKeyMode.BuildCategories && MenuRect?.Invoke() is { } m && m.Size.X > 0)
             pos = new Vector2(m.Position.X + 4f, m.Position.Y - size.Y - 3f);

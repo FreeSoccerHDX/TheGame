@@ -70,7 +70,6 @@ public partial class Main
     {
         var bar = GameSpeedBar.Ensure(_hud);
         bar.Playing = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
-        bar.Beside = () => _hud.Clock.Visible ? _hud.Clock.GetGlobalRect() : null;
         bar.Chosen += speed => SetGameSpeed(speed);
         bar.Stepped += dir =>
         {

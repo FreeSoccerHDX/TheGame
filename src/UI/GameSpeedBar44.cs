@@ -5,7 +5,7 @@ using Gnomeworks.Game;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// 0.44 (agent G): small game speed display below the clock: "‖ 1× 2× 3×", the current step highlighted. Clicks and
+/// 0.44 (agent G): small game speed display left of the clock (one row, placed by HudLayout49.cs): "‖ 1× 2× 3×", the current step highlighted. Clicks and
 /// the keys "speed_pause", "speed_down", "speed_up" choose a step (Main decides whether it may change: alone only).
 /// Hidden where the speed is no option (a guest, a world with "Spieltempo" off).
 /// </summary>
@@ -17,8 +17,6 @@ public partial class GameSpeedBar : PanelContainer
     public event Action<int> Stepped;
     /// <summary>The keys work now (playing, no overlay).</summary>
     public Func<bool> Playing { get; set; }
-    /// <summary>Where the clock stands (the bar sits below it); null = top right.</summary>
-    public Func<Rect2?> Beside { get; set; }
 
     readonly Button[] _buttons = new Button[GameSpeedRules.Steps.Length];
     int _shown = -1;
@@ -44,7 +42,7 @@ public partial class GameSpeedBar : PanelContainer
             int step = GameSpeedRules.Steps[i];
             var b = new Button { Name = "Speed" + step, Text = step == 0 ? "‖" : GameSpeedRules.Label(step), FocusMode = FocusModeEnum.None, ToggleMode = true };
             b.CustomMinimumSize = new Vector2(27, 22);
-            b.AddThemeFontSizeOverride("font_size", 12);
+            HudText.Fit(b, 14);
             b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent, 5, null, 0, 6, 2)); // the current step
             b.AddThemeColorOverride("font_pressed_color", UiTheme.Text);
             foreach (var s in new[] { "normal", "disabled", "focus" }) b.AddThemeStyleboxOverride(s, new StyleBoxEmpty());
@@ -81,9 +79,6 @@ public partial class GameSpeedBar : PanelContainer
                     : KeyText.Resolve($"Spieltempo {GameSpeedRules.Label(GameSpeedRules.Steps[i])} ({{key:speed_down}} langsamer, {{key:speed_up}} schneller)");
             }
         }
-        if (Beside?.Invoke() is { } clock && clock.Size.X > 0)
-            Position = new Vector2(clock.Position.X - Size.X - 4, clock.End.Y + 4); // under the top bar, left of the minimap
-        else Position = new Vector2(GetParentAreaSize().X - Size.X - 240, 46);
     }
 
     public override void _UnhandledKeyInput(InputEvent e)

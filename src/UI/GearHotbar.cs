@@ -12,10 +12,17 @@ namespace Gnomeworks.UI;
 /// hero works or fights). The hero's actions pick the fitting slot by themselves (an attack the weapon, chopping the axe,
 /// mining the pickaxe – the server always uses the matching gear), so the hand shows what is used. Client only: the
 /// selection is no shared state. Child "GearHotbar" of the HUD.
+/// 0.49: the slots look like those of the inventory (SlotLook), stand just above the key bar, and only the selected one is
+/// named, in full above them.
 /// </summary>
 public partial class GearHotbar : Control
 {
     const float Slot = 66f, Gap = 8f;
+    /// <summary>Room for the name of the selected item above the slots, and for the key bar below them.</summary>
+    const float NameHeight = 28f, BelowSlots = 46f;
+    /// <summary>0.49: how high the hotbar reaches from the screen's lower edge (the cave prompt stands above it).</summary>
+    public const float Reach = BelowSlots + Slot + NameHeight;
+    static readonly StyleBoxFlat Chosen = UiTheme.Box(new Color(0.15f, 0.28f, 0.36f), 6, UiTheme.Warning, 2, 0, 0);
 
     WorldView _world;
     WorldSession _session;
@@ -80,8 +87,8 @@ public partial class GearHotbar : Control
         }
         if (!on) return;
         float w = GearRules.SlotCount * Slot + (GearRules.SlotCount - 1) * Gap;
-        Size = new Vector2(w, Slot + 22f);
-        Position = new Vector2((GetParentAreaSize().X - w) * 0.5f, GetParentAreaSize().Y - Slot - 150f); // above the cave prompt and the key hint line
+        Size = new Vector2(w, NameHeight + Slot);
+        Position = new Vector2(Mathf.Round((GetParentAreaSize().X - w) * 0.5f), GetParentAreaSize().Y - Reach);
         AutoSelect();
         UpdateHand((float)delta);
         QueueRedraw();
@@ -189,17 +196,17 @@ public partial class GearHotbar : Control
     {
         var inv = _session?.Inventory;
         if (inv == null) return;
-        var font = ThemeDB.FallbackFont;
+        var font = UiTheme.Bold;
+        const int keySize = 14, countSize = 17;
         for (int i = 0; i < GearRules.SlotCount; i++)
         {
-            var origin = new Vector2(i * (Slot + Gap), 0f);
+            var origin = new Vector2(i * (Slot + Gap), NameHeight);
             var rect = new Rect2(origin, new Vector2(Slot, Slot));
             bool sel = i == _selected;
-            DrawRect(rect, sel ? new Color(0.16f, 0.22f, 0.27f, 0.92f) : new Color(0.06f, 0.08f, 0.1f, 0.78f));
-            DrawRect(rect, sel ? UiTheme.Warning : new Color(1f, 1f, 1f, 0.25f), false, sel ? 3f : 1.5f);
             var s = inv.Gear(i);
+            DrawStyleBox(sel ? Chosen : s.IsEmpty ? SlotLook.Empty : SlotLook.Filled, rect);
             if (!s.IsEmpty && GameData.Icon(s.Item) is { } tex)
-                DrawTextureRect(tex, new Rect2(origin + new Vector2(8f, 6f), new Vector2(Slot - 16f, Slot - 16f)), false);
+                DrawTextureRect(tex, new Rect2(origin + new Vector2(8f, 8f), new Vector2(Slot - 16f, Slot - 16f)), false);
             if (!s.IsEmpty)
             {
                 DrawSetTransform(origin, 0f, Vector2.One);
@@ -207,12 +214,22 @@ public partial class GearHotbar : Control
                 DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
             }
             if (!AbilityHasKey(Key.Key1 + i)) // 0.40: the key belongs to a learned ability
-                DrawString(font, origin + new Vector2(5f, 15f), (i + 1).ToString(), HorizontalAlignment.Left, -1, 13, new Color(1f, 1f, 1f, 0.85f));
+                Outlined(font, origin + new Vector2(6f, 17f), (i + 1).ToString(), HorizontalAlignment.Left, -1, keySize, UiTheme.TextDim);
             if (i == GearRules.Weapon && GearRules.IsRanged(ItemDatabase.Get(s.Item)))
-                DrawString(font, origin + new Vector2(0f, Slot - 8f), inv.Count(GearRules.Arrows).ToString(), HorizontalAlignment.Right, Slot - 5f, 13, inv.Count(GearRules.Arrows) == 0 ? UiTheme.Danger : UiTheme.Warning); // 0.40: red 0 = none left
-            string label = s.IsEmpty ? GearRules.SlotName(i) : ItemDatabase.NameOf(s.Item);
-            DrawString(font, origin + new Vector2(0f, Slot + 16f), label, HorizontalAlignment.Center, Slot, 12, sel ? UiTheme.Text : UiTheme.TextDim);
+                Outlined(font, origin + new Vector2(0f, Slot - 7f), inv.Count(GearRules.Arrows).ToString(), HorizontalAlignment.Right, Slot - 6f, countSize, inv.Count(GearRules.Arrows) == 0 ? UiTheme.Danger.Lightened(0.25f) : UiTheme.Text); // 0.40: red 0 = none left
         }
+        Outlined(font, new Vector2(-NameRoom, NameHeight - 9f), SelectedName, HorizontalAlignment.Center, Size.X + 2f * NameRoom, countSize, UiTheme.Text);
+    }
+
+    const float NameRoom = 120f;
+
+    /// <summary>0.49: name of the selected slot, as written above the slots ("Axt: leer" without a tool).</summary>
+    public string SelectedName => _session?.Inventory?.Gear(_selected) is not { } s ? "" : s.IsEmpty ? $"{GearRules.SlotName(_selected)}: leer" : ItemDatabase.NameOf(s.Item);
+
+    void Outlined(Font font, Vector2 at, string text, HorizontalAlignment align, float width, int size, Color color)
+    {
+        DrawStringOutline(font, at, text, align, width, size, 6, new Color(0f, 0f, 0f, 0.85f));
+        DrawString(font, at, text, align, width, size, color);
     }
 
     public override void _ExitTree()

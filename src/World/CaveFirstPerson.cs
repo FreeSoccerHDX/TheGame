@@ -15,19 +15,15 @@ namespace Gnomeworks.World;
 /// </summary>
 public partial class CaveFirstPerson : Node
 {
-    public const string TextEnter = "Ich-Perspektive: Bewegungstasten = laufen, Maus = umsehen, Linksklick = angreifen, in Reichweite benutzen und aufheben, Alt = Mauszeiger frei";
     /// <summary>Look speed in radians per pixel at MouseSensitivity 1.0 (0.34: 80 % of the 0.31 speed).</summary>
     public const float BaseLookSensitivity = 0.0032f * 0.8f;
 
     WorldView _view;
     CaveView _caves;
     bool _captured, _aimSet;
-    int _lastCave = -1;
 
     /// <summary>Main: a window or menu needs the mouse (no capture then).</summary>
     public Func<bool> UiBlocking { get; set; }
-    /// <summary>A short message for the player (feed).</summary>
-    public Action<string, bool> Notice { get; set; }
     /// <summary>True while the first-person view is on (tests, HUD, the hotbar).</summary>
     public bool Active { get; private set; }
     /// <summary>Scripted runs (tour, MP tests): no mouse capture and the script aims itself (no crosshair aim override).</summary>
@@ -97,11 +93,6 @@ public partial class CaveFirstPerson : Node
             return;
         }
         int cave = _caves.HeroCave;
-        if (cave != _lastCave)
-        {
-            if (cave >= 0 && _lastCave < 0) Notice?.Invoke(TextEnter, false);
-            _lastCave = cave;
-        }
         bool want = cave >= 0 && !p.Downed;
         if (want != Active)
         {

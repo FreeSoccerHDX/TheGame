@@ -82,12 +82,14 @@ public partial class Compass : Control
         }
         var dir = new Vector2(Mathf.Sin(a), -Mathf.Cos(a));
         var side = new Vector2(-dir.Y, dir.X);
-        DrawColoredPolygon(new[] { c + dir * (r - 16), c + side * 6, c - side * 6 }, new Color(0.86f, 0.3f, 0.27f));
-        DrawColoredPolygon(new[] { c - dir * (r - 16), c - side * 6, c + side * 6 }, new Color(0.85f, 0.88f, 0.9f));
+        float needle = r * 0.58f, half = r * 0.15f; // 0.49: follows the size
+        DrawColoredPolygon(new[] { c + dir * needle, c + side * half, c - side * half }, new Color(0.86f, 0.3f, 0.27f));
+        DrawColoredPolygon(new[] { c - dir * needle, c - side * half, c + side * half }, new Color(0.85f, 0.88f, 0.9f));
         DrawWaypointMarks(c, r, a); // 0.32
         DrawTarget(c, r, a); // 0.33
-        var labelPos = c + dir * (r - 8) + new Vector2(-4.5f, 5f);
-        DrawString(ThemeDB.FallbackFont, labelPos, "N", HorizontalAlignment.Left, -1, 13, UiTheme.Text);
+        var labelPos = c + dir * (r - 8) + new Vector2(-5f, 5f);
+        DrawStringOutline(UiTheme.Bold, labelPos, "N", HorizontalAlignment.Left, -1, 14, 4, new Color(0f, 0f, 0f, 0.8f));
+        DrawString(UiTheme.Bold, labelPos, "N", HorizontalAlignment.Left, -1, 14, UiTheme.Text);
     }
 
     /// <summary>0.33: the target as a bright pointer on the rim (outlined in the warning colour), drawn over the dots.</summary>
