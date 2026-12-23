@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Gnomeworks.Core;
 using Gnomeworks.Game;
 
 namespace Gnomeworks.World;
@@ -174,7 +175,7 @@ public partial class WaypointLabels : Node3D
                 AddChild(WorldLabel.Limit(label, 0)); // hidden by its distance to the focus (Range)
                 _labels[w.Id] = label;
             }
-            label.Text = w.Name;
+            label.Raw().Text = w.Name;
         }
         foreach (var id in new List<long>(_labels.Keys))
         {

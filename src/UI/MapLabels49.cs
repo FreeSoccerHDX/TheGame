@@ -32,7 +32,7 @@ public sealed class MapLabels
     public void Add(Font font, string text, Vector2 at, float radius, Color color, int priority)
     {
         if (font == null || string.IsNullOrEmpty(text)) return;
-        var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, FontSize);
+        var size = font.GetStringSize(L.T(text), HorizontalAlignment.Left, -1, FontSize);
         _spots.Add(new MapLabelRules.Spot(at.X, at.Y, radius, size.X + 10f, size.Y + 2f, priority));
         _names.Add((text, color));
     }
@@ -58,6 +58,6 @@ public sealed class MapLabels
         var rect = new Rect2(b.X, b.Y, b.W, b.H);
         canvas.DrawRect(rect, new Color(0.03f, 0.05f, 0.07f, hovered ? 0.95f : 0.72f));
         if (hovered) canvas.DrawRect(rect, _names[i].Color with { A = 0.9f }, false, 1f);
-        canvas.DrawString(font, new Vector2(b.X + 5f, b.Y + 1f + font.GetAscent(FontSize)), _names[i].Text, HorizontalAlignment.Left, -1, FontSize, _names[i].Color);
+        canvas.DrawString(font, new Vector2(b.X + 5f, b.Y + 1f + font.GetAscent(FontSize)), L.T(_names[i].Text), HorizontalAlignment.Left, -1, FontSize, _names[i].Color);
     }
 }

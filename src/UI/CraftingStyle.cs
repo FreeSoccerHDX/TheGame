@@ -81,7 +81,7 @@ internal static class CraftingStyle
         l.Draw += () =>
         {
             if (l.TooltipText != own) return; // set by the window itself
-            bool cut = l.GetThemeFont("font").GetStringSize(l.Text, HorizontalAlignment.Left, -1, l.GetThemeFontSize("font_size")).X > l.Size.X + 0.5f;
+            bool cut = l.GetThemeFont("font").GetStringSize(L.T(l.Text), HorizontalAlignment.Left, -1, l.GetThemeFontSize("font_size")).X > l.Size.X + 0.5f;
             if (cut)
                 for (var (n, up) = (l.GetParent() as Control, 0); n != null && up < 5; n = n.GetParent() as Control, up++)
                     if (n.TooltipText.Length > 0) cut = false;

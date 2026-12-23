@@ -66,6 +66,9 @@ public sealed class GameSettings
         UiVolume = Of("uiVolume", UiVolume, 1f, 1f);
     }
 
+    /// <summary>0.49: language of the game ("de", "en"; Core.LangService); null = not chosen yet: the one of the system.</summary>
+    public string Language { get; set; }
+
     /// <summary>Borderless fullscreen; 0.49: the start of a new player (Core/WindowKeeper49.cs), F11 and Alt+Enter switch it.</summary>
     public bool Fullscreen { get; set; } = true;
     /// <summary>0.49: the monitor of the window, 0 = first; -1 = where the system opens it.</summary>

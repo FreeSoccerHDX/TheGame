@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Godot;
+using Gnomeworks.Game;
 using Gnomeworks.Core;
 
 namespace Gnomeworks.UI;
@@ -72,7 +73,7 @@ public partial class LoadWorldDialog : Control
         dc.SizeFlagsVertical = SizeFlags.ExpandFill;
         _detailContent = dc;
         d.AddChild(dc);
-        _dName = UiTheme.Label("", 23, UiTheme.Text, bold: true);
+        _dName = UiTheme.Label("", 23, UiTheme.Text, bold: true).Raw();
         _dName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _dName.ClipText = true;
         dc.AddChild(_dName);
@@ -251,6 +252,7 @@ public partial class LoadWorldDialog : Control
         string title = TitleOf(save);
         string detail = save.Unreadable ?? (save.FormatProblem != null ? $"{Game.WorldFormat.Title} · " : "") + $"{Game.MapTypes.Label(Game.MapTypes.Parse(c.MapType))} · Seed {c.SeedText} · {UiTheme.Number(c.Width)} × {UiTheme.Number(c.Height)} · Spielzeit {MenuBrowser.PlayTime(save.Meta.PlayTimeSeconds)}";
         var row = MenuBrowser.Row(title, MenuBrowser.When(save.Meta.LastPlayedUtc), detail, out var titleLabel, out _);
+        titleLabel.Raw();
         row.Name = "World_" + index;
         row.TooltipText = save.FolderName;
         row.FocusEntered += () => Select(index);
@@ -274,7 +276,7 @@ public partial class LoadWorldDialog : Control
     }
 
     /// <summary>0.49: a damaged world says so in the list.</summary>
-    static string TitleOf(SaveInfo save) => save.Meta.Name + (save.Unreadable != null ? " – beschädigt" : save.Recovered ? " – beschädigt, Sicherung vorhanden" : "");
+    static string TitleOf(SaveInfo save) => save.Meta.Name + L.T(save.Unreadable != null ? " – beschädigt" : save.Recovered ? " – beschädigt, Sicherung vorhanden" : "");
 
     void Select(int index)
     {

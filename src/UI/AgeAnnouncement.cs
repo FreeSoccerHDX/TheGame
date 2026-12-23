@@ -16,7 +16,7 @@ public static class BannerText
 
     /// <summary>Width of the longest line of a text on one line each.</summary>
     public static float Natural(Label label, string text) =>
-        Mathf.Ceil(label.GetThemeFont("font").GetMultilineStringSize(text ?? "", HorizontalAlignment.Left, -1, label.GetThemeFontSize("font_size")).X) + 4f;
+        Mathf.Ceil(label.GetThemeFont("font").GetMultilineStringSize(L.T(text ?? ""), HorizontalAlignment.Left, -1, label.GetThemeFontSize("font_size")).X) + 4f;
 
     /// <summary>Width of a wrapping label: its text, at most <see cref="ScreenShare"/> of the screen less <paramref name="margins"/>.</summary>
     public static float Width(Label label, string text, float screen, float margins = 0f) =>
@@ -67,7 +67,7 @@ public partial class AgeAnnouncement : Control
                 var r = l.GetGlobalRect();
                 var font = l.GetThemeFont("font");
                 int size = l.GetThemeFontSize("font_size");
-                var text = font.GetMultilineStringSize(l.Text, HorizontalAlignment.Left, r.Size.X, size);
+                var text = font.GetMultilineStringSize(L.T(l.Text), HorizontalAlignment.Left, r.Size.X, size);
                 if (text.X > frame.Size.X - SideMargin || r.Position.Y < frame.Position.Y || r.Position.Y + text.Y > frame.End.Y || r.Position.X < frame.Position.X || r.End.X > frame.End.X) return false;
             }
             return true;

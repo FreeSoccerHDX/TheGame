@@ -1,0 +1,12 @@
+<Project>
+  <!-- The C# parser of the installed .NET SDK (offline; also used by tools/CoreTests). -->
+  <PropertyGroup>
+    <RoslynFolder>$(NetCoreRoot)</RoslynFolder>
+    <RoslynFolder Condition="'$(RoslynFolder)' == ''">$(DOTNET_HOST_PATH)\..\</RoslynFolder>
+    <RoslynFolder>$(RoslynFolder)\sdk\$(NETCoreSdkVersion)\Roslyn\bincore\</RoslynFolder>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis"><HintPath>$(RoslynFolder)Microsoft.CodeAnalysis.dll</HintPath></Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp"><HintPath>$(RoslynFolder)Microsoft.CodeAnalysis.CSharp.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

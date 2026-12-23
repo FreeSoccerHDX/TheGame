@@ -259,7 +259,7 @@ public partial class UnitView
     {
         float scale = l.PixelSize * cam.GetViewport().GetVisibleRect().Size.Y * 0.5f / Mathf.Tan(Mathf.DegToRad(cam.Fov) * 0.5f);
         var font = l.Font ?? ThemeDB.FallbackFont;
-        var size = font.GetStringSize(l.Text, HorizontalAlignment.Left, -1, l.FontSize) * scale + new Vector2(8f, 6f);
+        var size = font.GetStringSize(L.T(l.Text), HorizontalAlignment.Left, -1, l.FontSize) * scale + new Vector2(8f, 6f);
         return new Rect2(cam.UnprojectPosition(l.GlobalPosition) - size * 0.5f, size);
     }
 }

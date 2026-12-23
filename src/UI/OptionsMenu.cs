@@ -299,6 +299,7 @@ public partial class OptionsMenu : Control
     Control BuildGame()
     {
         var page = Page(out var box);
+        AddLanguage49(box);
         var labels = GameSettings.AutosaveChoices.Select(m => m == 0 ? "Aus" : $"{m} Min.").ToArray();
         _autosave = AddChoice(box, "Automatisch speichern", "Speichert die Welt im Hintergrund in diesem Abstand. Über das Pausenmenü und beim Beenden wird immer gespeichert.",
             labels, index =>
@@ -849,7 +850,7 @@ public partial class OptionsMenu : Control
             string label = info?.Label ?? r.Action, group = info?.Group ?? "";
             if (q.Length > 1) return Contains(label, q) || Contains(group, q);
             // One letter: only word starts, so "E" does not list every action with an e.
-            return WordStart(label, q) || WordStart(group, q);
+            return WordStart(L.T(label), q) || WordStart(L.T(group), q);
         }
 
         int shown = 0;
@@ -890,7 +891,7 @@ public partial class OptionsMenu : Control
         return (_keySearchInfo.Text, visible);
     }
 
-    static bool Contains(string text, string q) => text.Contains(q, StringComparison.CurrentCultureIgnoreCase);
+    static bool Contains(string text, string q) => L.T(text).Contains(q, StringComparison.CurrentCultureIgnoreCase);
 
     static bool WordStart(string text, string q) =>
         text.Split(new[] { ' ', '/', '-', '(' }, StringSplitOptions.RemoveEmptyEntries)

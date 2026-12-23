@@ -13,7 +13,10 @@
     <!-- 0.42: like the game (Gnomeworks.csproj): no ICU, German formats from Game/GermanFormat.cs. -->
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <!-- 0.49: the check of the English version reads the sources with the C# parser of the SDK. -->
+  <Import Project="..\LangTool\Roslyn.props" />
   <ItemGroup>
+    <Compile Include="..\LangTool\Lang*.cs" LinkBase="LangTool" />
     <Compile Include="..\..\src\Game\*.cs" Exclude="..\..\src\Game\GameData.cs" LinkBase="Game" />
     <Compile Include="..\..\src\World\Noise.cs" Link="World\Noise.cs" />
     <!-- 0.13: terrain shape tests (the generator is Godot-free). -->

@@ -323,7 +323,7 @@ public partial class EventPanel : Control, INeedsMouse
             _badge.Text = text;
             _lineMost = most;
             _badge.TooltipText = open ? "Das Dorf muss sich entscheiden. Klicken: Antworten zeigen" : live ? "Klicken: lesen, was geschah" : "Letzte Ereignisse und Chronik";
-            float natural = _badge.GetThemeFont("font").GetStringSize(text, HorizontalAlignment.Left, -1, _badge.GetThemeFontSize("font_size")).X + 32;
+            float natural = _badge.GetThemeFont("font").GetStringSize(L.T(text), HorizontalAlignment.Left, -1, _badge.GetThemeFontSize("font_size")).X + 32;
             _badge.CustomMinimumSize = new Vector2(Mathf.Min(Mathf.Ceil(natural), most), 34); // a trimming button has no width of its own
         }
         if (_questionStyle == open) return;

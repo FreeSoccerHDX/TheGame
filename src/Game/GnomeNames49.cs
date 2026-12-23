@@ -17,6 +17,9 @@ public static class GnomeNames
         "Odo", "Olga", "Oskar", "Pippa", "Poldi", "Quirin", "Ragna", "Rolf", "Rosalie", "Selma", "Tilda", "Tjark", "Ulf", "Veit", "Wanda", "Zita",
     };
 
+    /// <summary>The same in every language.</summary>
+    public static IReadOnlyList<string> FirstNames => First;
+
     static readonly string[] Last =
     {
         "Moosbart", "Kieselstein", "Wurzelbein", "Pilzhut", "Funkenfels", "Tannengrün", "Bachlauf", "Eichelfass", "Hammerschlag", "Laubfrosch", "Mohnkorn", "Nussknacker", "Rübenzahl", "Silberzopf", "Torfstecher", "Unterholz",

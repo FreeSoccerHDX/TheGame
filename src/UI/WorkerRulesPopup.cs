@@ -269,7 +269,7 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
             row.AddChild(cat);
             if (r.Action != IntelligenceRules.ActionPriority)
             {
-                var size = new SpinBox { Name = $"Value_{index}", MinValue = r.Action == IntelligenceRules.ActionSquad ? 1 : 0, MaxValue = r.Action == IntelligenceRules.ActionSquad ? IntelligenceRules.MaxSquad : IntelligenceRules.MaxWorkers, Step = 1, Rounded = true, Value = r.Value, Suffix = "Arbeiter", CustomMinimumSize = new Vector2(130, 0), Editable = _enabled };
+                var size = new SpinBox { Name = $"Value_{index}", MinValue = r.Action == IntelligenceRules.ActionSquad ? 1 : 0, MaxValue = r.Action == IntelligenceRules.ActionSquad ? IntelligenceRules.MaxSquad : IntelligenceRules.MaxWorkers, Step = 1, Rounded = true, Value = r.Value, CustomMinimumSize = new Vector2(130, 0), Editable = _enabled }.Unit("Arbeiter");
                 size.ValueChanged += v => Edit(index, x => x.Value = (int)v);
                 row.AddChild(size);
             }

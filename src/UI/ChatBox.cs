@@ -317,7 +317,7 @@ public partial class ChatBox : Control
     {
         var font = label.GetThemeFont("bold_font"); // never narrower than what is drawn
         float w = 0f;
-        foreach (var row in ((l.Kind is ChatKind.Player ? l.Name + ": " : l.Kind is ChatKind.Clan or ChatKind.Whisper ? $"[{ChannelTag(l.Kind)}] {l.Name}: " : l.Kind is ChatKind.Server or ChatKind.Motd ? $"[{(string.IsNullOrEmpty(l.Name) ? "Server" : l.Name)}] " : "") + l.Text).Split('\n'))
+        foreach (var row in ((l.Kind is ChatKind.Player ? l.Name + ": " : l.Kind is ChatKind.Clan or ChatKind.Whisper ? $"[{L.T(ChannelTag(l.Kind))}] {l.Name}: " : l.Kind is ChatKind.Server or ChatKind.Motd ? $"[{(string.IsNullOrEmpty(l.Name) ? "Server" : l.Name)}] " : "") + TextOf(l)).Split('\n'))
             w = Mathf.Max(w, font.GetStringSize(row, HorizontalAlignment.Left, -1, 16).X);
         return Mathf.Min(_wrap - 24, Mathf.Ceil(w) + 8f);
     }
@@ -650,7 +650,7 @@ public partial class ChatBox : Control
                 // Rich parts react to the mouse only while the chat line is open (the game keeps the mouse otherwise).
                 MouseFilter = open && l.Parts != null ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore,
                 MetaUnderlined = false,
-            };
+            }.Raw(); // 0.49: Format translates what the game says, never what players write
             label.AddThemeFontSizeOverride("normal_font_size", 16);
             label.AddThemeFontSizeOverride("bold_font_size", 16);
             label.AddThemeFontSizeOverride("italics_font_size", 16);
@@ -718,7 +718,7 @@ public partial class ChatBox : Control
             return;
         }
         // Multi-line, at most ~46 characters per line (no screen-wide single lines).
-        _tooltipText.Text = Wrap(text, 46);
+        _tooltipText.Raw().Text = Wrap(L.T(text), 46);
         _tooltip.Visible = true;
         _tooltip.Size = Vector2.Zero;
         _tooltip.ResetSize();
@@ -843,13 +843,13 @@ public partial class ChatBox : Control
         string prefix = l.Kind switch
         {
             ChatKind.Player => $"[b][color=#{UiTheme.AccentHover.ToHtml(false)}]{Escape(l.Name)}:[/color][/b] ",
-            ChatKind.Clan or ChatKind.Whisper => $"[color=#{kindColour}][lb]{ChannelTag(l.Kind)}] [b]{Escape(l.Name)}:[/b][/color] ", // 0.49
+            ChatKind.Clan or ChatKind.Whisper => $"[color=#{kindColour}][lb]{L.T(ChannelTag(l.Kind))}] [b]{Escape(l.Name)}:[/b][/color] ", // 0.49
             ChatKind.Server or ChatKind.Motd => $"[color=#{kindColour}][b][lb]{(l.FromNetId == 0 ? (string.IsNullOrEmpty(l.Name) ? "Server" : Escape(l.Name)) : "Server")}][/b][/color] ",
             _ => "",
         };
         if (l.Parts == null)
         {
-            string text = Escape(l.Text);
+            string text = Escape(TextOf(l));
             return l.Kind == ChatKind.Player ? prefix + text : $"{prefix}[color=#{kindColour}]{text}[/color]";
         }
         var sb = new System.Text.StringBuilder(prefix);
@@ -859,7 +859,7 @@ public partial class ChatBox : Control
             bool active = p.Click != ChatClick.None || p.Hover != null;
             var colour = p.Color != null ? new Color(p.Color) : new Color(kindColour);
             if (i == hover) colour = colour.Lightened(0.35f);
-            string body = Escape(p.Text);
+            string body = Escape(Written(l) ? p.Text : L.T(p.Text));
             if (p.Bold) body = $"[b]{body}[/b]";
             if (p.Italic) body = $"[i]{body}[/i]";
             if (p.Click != ChatClick.None) body = $"[u]{body}[/u]";
@@ -870,6 +870,11 @@ public partial class ChatBox : Control
         }
         return sb.ToString();
     }
+
+    /// <summary>0.49: a line somebody wrote (a player, the owner of the server): shown as written.</summary>
+    static bool Written(Line l) => l.Kind is ChatKind.Player or ChatKind.Clan or ChatKind.Whisper or ChatKind.Motd;
+
+    static string TextOf(Line l) => Written(l) ? l.Text : L.T(l.Text);
 
     static string Escape(string text) => (text ?? "").Replace("[", "[lb]");
 }

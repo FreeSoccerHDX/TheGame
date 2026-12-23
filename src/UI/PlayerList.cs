@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Gnomeworks.Game;
+using Gnomeworks.Core;
 using Gnomeworks.Net;
 
 namespace Gnomeworks.UI;
@@ -194,7 +196,7 @@ public partial class PlayerList : Control
             row.Swatch.BgColor = new Color(r, g, b);
             bool me = p.NetId == local;
             string name = string.IsNullOrWhiteSpace(p.Name) ? $"Spieler {p.NetId}" : p.Name;
-            row.Name.Text = me ? $"{name} (du)" : name;
+            row.Name.Raw().Text = me ? name + L.T(" (du)") : name;
             row.Name.AddThemeColorOverride("font_color", me ? Colors.White : UiTheme.Text);
             row.Box.AddThemeStyleboxOverride("panel", me ? OwnRowStyle : RowStyle);
             row.HostBadge.Visible = p.NetId == NetConst.HostNetId;

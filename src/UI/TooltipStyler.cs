@@ -1,4 +1,5 @@
 using Godot;
+using Gnomeworks.Core;
 using Gnomeworks.Game;
 
 namespace Gnomeworks.UI;
@@ -33,6 +34,11 @@ public static class TooltipStyler
         if (label.ThemeTypeVariation != "TooltipLabel") return;
         string text = label.Text;
         if (string.IsNullOrEmpty(text)) return;
+        if (L.Translated) // 0.49: translated here, because the line breaks added below would hide the text from the dictionary
+        {
+            if (label.CanAutoTranslate()) text = L.T(text);
+            label.Raw().Text = text;
+        }
         var font = label.GetThemeFont("font");
         int size = label.GetThemeFontSize("font_size");
         if (font == null) return;
