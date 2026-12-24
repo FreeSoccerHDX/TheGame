@@ -51,21 +51,28 @@ public partial class Main
             float H(int x, int z) => TileBuilder.SurfaceHeight(gen, x, z);
             bool Level(int x, int z, float most) => Math.Abs(H(x, z) - H(x + 6, z)) < most && Math.Abs(H(x, z) - H(x, z + 6)) < most && Span(x, z, 7) < most;
             (double X, double Z)? open = null;
+            // The plain of the start is level; where the hero was left there may be none for hundreds of metres.
+            var tc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter)?.GetFootprint();
+            double fromX = tc?.CenterX ?? p.WorldX, fromZ = tc?.CenterZ ?? p.WorldZ;
             foreach (float most in new[] { 0.001f, 0.003f, 0.005f }) // the most level one there is
-                open ??= GroundWhere(lager, p.WorldX, p.WorldZ, 12, 900, (x, z) => H(x, z) > 1.5f && Level(x, z, most));
+                open ??= GroundWhere(lager, fromX, fromZ, 12, 900, (x, z) => H(x, z) > 1.5f && Level(x, z, most));
             if (open == null)
             {
-                GD.Print("[auto] zfight: no level open ground (5 mm) within 900 m ok=False");
+                float least = float.MaxValue;
+                for (int r = 0; r <= 300; r += 12)
+                    for (int k = 0; k < 16; k++)
+                        least = Math.Min(least, Span((int)(fromX + r * Math.Cos(k * Math.PI / 8)), (int)(fromZ + r * Math.Sin(k * Math.PI / 8)), 7));
+                GD.Print(Inv($"[auto] zfight: no level open ground (5 mm) within 900 m of ({fromX:0}, {fromZ:0}), least span there {least:0.0000} m ok=False"));
                 return;
             }
             int ox = (int)Math.Floor(open.Value.X), oz = (int)Math.Floor(open.Value.Z);
-            // A slope for the second pass: 0.5–1.4 m over 8 m.
+            // A slope for the second pass: 0.5–0.8 m over 8 m (0.49: no steeper than the game lets anybody build).
             (int X, int Z) slope = (ox, oz);
             for (int r = 8; r < 600 && slope == (ox, oz); r += 6)
                 for (int k = 0; k < 48 && slope == (ox, oz); k++)
                 {
                     int x = ox + (int)(r * Math.Cos(k * Math.PI / 24)), z = oz + (int)(r * Math.Sin(k * Math.PI / 24));
-                    if (TileBuilder.SurfaceHeight(gen, x, z) > 1.5f && Span(x, z, 4) is > 0.6f and < 1.4f) slope = (x, z);
+                    if (TileBuilder.SurfaceHeight(gen, x, z) > 1.5f && Span(x, z, 4) is > 0.5f and < BuildRules.MaxSlope) slope = (x, z);
                 }
             // The edge of a level place: a third of the footprint or more at the highest ground, the rest falling off.
             (int X, int Z)? edge = null;
