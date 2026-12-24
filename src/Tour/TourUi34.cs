@@ -318,7 +318,9 @@ public partial class Main
             var events = EventPanel.Find(_hud);
             if (events != null)
             {
-                foreach (var id in new[] { "event.merchant", "event.festival", "event.rain_returns" })
+                // A full Chronik of its own (eight lines): in a fresh village the card with three events fits and never scrolls.
+                _session.Actions.Send(new DebugEventCommand(null, "reset"));
+                foreach (var id in Enumerable.Repeat("event.rain_returns", 6).Concat(new[] { "event.merchant", "event.festival", "event.rain_returns" }))
                 {
                     _session.Actions.Send(new DebugEventCommand(id));
                     await Wait(0.2);
@@ -333,7 +335,7 @@ public partial class Main
                 bool allApart = true;
                 var notes = new List<string>();
                 bool anyBar = false;
-                foreach (var size in new[] { new Vector2I(1280, 720), new Vector2I(1600, 900), new Vector2I(1280, 600) })
+                foreach (var size in new[] { new Vector2I(1280, 720), new Vector2I(1600, 900), new Vector2I(1280, 520) })
                 {
                     window.Size = size;
                     await Wait(0.8);

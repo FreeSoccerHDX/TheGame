@@ -67,7 +67,13 @@ public partial class Main
                 return b;
             }
             Building pasture = null, coop = null;
-            var starts = new List<(double X, double Z)> { (p.WorldX + 10, p.WorldZ + 6) };
+            // On open ground near the town centre: where the step before left the hero (after "mine" a dense forest) the henwife
+            // did not get to the coop between the trees, and nobody collected eggs.
+            var home = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team)?.GetFootprint();
+            double nearX = home?.CenterX ?? p.WorldX, nearZ = home?.CenterZ ?? p.WorldZ;
+            var starts = new List<(double X, double Z)>();
+            if (OpenGround(BuildingDatabase.Get(HerdRules.Pasture), nearX + 24, nearZ + 6, 12, 240, noUnits: true) is { } wide) starts.Add((wide.X, wide.Z));
+            starts.Add((p.WorldX + 10, p.WorldZ + 6));
             if (FindPlace(h => h > 1.5f && h < 8f, near: (p.WorldX, p.WorldZ)) is { } flat) starts.Add(flat);
             foreach (var (sx, sz) in starts)
             {
@@ -109,7 +115,10 @@ public partial class Main
             Unit HerderAt(Building b) => _authority.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == b.Id);
             var shepherd = HerderAt(pasture);
             var henwife = HerderAt(coop);
-            GD.Print($"[auto] animals: herders employed: pasture #{shepherd?.Id}, coop #{henwife?.Id} ok={shepherd != null && henwife != null}");
+            // Employed is not enough: they must have arrived (WorkersAt), or the herd below waits for somebody on his way.
+            bool atWork = _authority.WorkersAt(pasture.Id) > 0 && _authority.WorkersAt(coop.Id) > 0;
+            string Where(Unit u, Building b) => u == null ? "nobody" : Inv($"#{u.Id} {Dist(u.X, u.Z, b.GetFootprint().CenterX, b.GetFootprint().CenterZ):0} m away, {u.Activity}, resting {u.Resting}, '{UnitRules.JobText(u)}'");
+            GD.Print($"[auto] animals: herders at work: pasture {Where(shepherd, pasture)}, coop {Where(henwife, coop)} ok={shepherd != null && henwife != null && atWork}");
             if (shepherd == null || henwife == null) return;
 
             // 3) A full herd plus one (surplus) and wool / eggs ready: the herders shear, collect and slaughter.
@@ -129,7 +138,11 @@ public partial class Main
             bool countMatch = true, someWalk = false, someStand = false;
             ulong t0 = SimMsec();
             bool shot = false;
-            while ((SimMsec() - t0) / 1000.0 < 28)
+            int Made(Building b, string item) => produced.Where(e => e.Building == b.Id && e.Item == item).Sum(e => e.Count);
+            // Until the herders have done all of it, not for a fixed time; at least 8 s, so that the animals are seen walking and grazing.
+            bool Done() => someWalk && someStand && Made(pasture, HerdRules.Wool) >= 3 && Made(coop, HerdRules.Egg) >= 2 && ph.Count <= HerdRules.Sheep.Capacity
+                && GameAuthority.StoredCount(pasture, HerdRules.Meat) - meat0 >= HerdRules.Sheep.MeatPerAnimal && tasks.Contains("Schafe scheren") && tasks.Contains("Eier einsammeln");
+            while ((SimMsec() - t0) / 1000.0 is var s && s < 90 && (s < 8 || !Done()))
             {
                 foreach (var u in new[] { shepherd, henwife })
                     if (HerdRules.TaskText(u.Want) is { } text) tasks.Add(text);
@@ -152,6 +165,7 @@ public partial class Main
             int meat = GameAuthority.StoredCount(pasture, HerdRules.Meat) - meat0;
             int wool = produced.Where(e => e.Building == pasture.Id && e.Item == HerdRules.Wool).Sum(e => e.Count);
             int eggs = produced.Where(e => e.Building == coop.Id && e.Item == HerdRules.Egg).Sum(e => e.Count);
+            if (!Done()) GD.Print($"[auto] animals: after 90 s: shepherd {Where(shepherd, pasture)}, henwife {Where(henwife, coop)}");
             GD.Print($"[auto] animals: sheep drawn {pView?.AnimalCount} (herd {ph.Count}), walking and grazing {someWalk}/{someStand}, tasks ({string.Join(", ", tasks)}), wool {wool}, eggs {eggs}, surplus slaughtered: meat {meat} ({ph.Slaughtered} sheep), {_authority.FoodStatus(pasture)} ok={pView != null && countMatch && someWalk && someStand && wool >= 3 && eggs >= 2 && meat == HerdRules.Sheep.MeatPerAnimal && ph.Count == HerdRules.Sheep.Capacity && tasks.Contains("Schafe scheren") && tasks.Contains("Eier einsammeln")}");
 
             // 4) The coop close up.
