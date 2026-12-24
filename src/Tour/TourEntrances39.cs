@@ -312,7 +312,9 @@ public partial class Main
     /// Schießstand lets its archer out at the gate; a turned Lager and a turned Werkzeugmacher: a worker without an axe makes
     /// the toolmaker fetch material at the Lager's front, work hidden inside and carry the tool to the Lager.
     /// </summary>
-    async Task MpEntrances39()
+    Task MpEntrances39() => MpInRoom49("entrances39", 16, MpEntrances39Here);
+
+    async Task MpEntrances39Here()
     {
         long archer = 0, cutter = 0;
         try
@@ -379,6 +381,8 @@ public partial class Main
             _session.Actions.Send(new JobPriorityCommand("craft", JobRules.MaxPriority)); // 0.43: the toolmaker is "Handwerk"
             Bare();
             _session.Actions.Send(new DebugSpawnWorkersCommand(1, sf.CenterX + 2, sf.Z0 - 2.5));
+            Unit Maker() => _session.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == shop.Id);
+            await WaitFor(() => !InGame || Maker() != null, 30); // 0.49: before the carrier comes, or the job board may send him into the shop
             // A third worker carries for the shop (sent again and again: the store may be too far for the village's own carriers).
             await Wait(1);
             known = _session.Units.All.Select(u => u.Id).ToHashSet();
@@ -386,11 +390,29 @@ public partial class Main
             await WaitFor(() => !InGame || _session.Units.All.Any(u => !known.Contains(u.Id) && u.Kind == UnitRules.Worker), 10);
             long porter = _session.Units.All.FirstOrDefault(u => !known.Contains(u.Id) && u.Kind == UnitRules.Worker)?.Id ?? 0;
             void SendPorter() => _session.Actions.Send(new TransportCommand(TransportCommand.Send, shop.Id, new List<long> { porter }));
-            Unit Maker() => _session.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == shop.Id);
             long maker = 0;
             string carry = null, made = null;
             bool fetched = false, hidden = false, doorOk = true, storeOk = true, done = false;
             int steps = 0;
+            var wrong = new List<string>();
+            // 0.49 (M2 of 2026-12-23): the change of the load comes with the place where it happened. Looked at once a frame, a loaded
+            // PC showed the carrier metres on ("shop door False, store front False" while everything was right).
+            void OnPorter(Unit u)
+            {
+                if (u.Id != porter || done || u.Carry == carry) return;
+                // The load changed: material taken or a tool handed in at the Lager, material brought in or a tool taken at the shop.
+                bool tool = ToolMakingRules.IsWorkerTool(u.Carry ?? carry);
+                var at = (u.Carry != null) == tool ? shop : _session.Buildings.All.Where(b => VillageRules.IsDropOff(BuildingDatabase.Get(b.Def))).OrderBy(b => b.GetFootprint().DistanceTo(u.X, u.Z)).FirstOrDefault();
+                bool front = AtFront39(at, u.X, u.Z, 3.5); // the mirror is a moment behind
+                if (!front) wrong.Add(Inv($"{carry ?? "-"}>{u.Carry ?? "-"} at ({u.X:0.0}, {u.Z:0.0}), {at?.Def} #{at?.Id} at ({at?.X}, {at?.Z}) r{at?.Rotation}"));
+                if (at == shop) doorOk &= front;
+                else storeOk &= front;
+                if (u.Carry is "item.wood" or "item.stone") fetched = true;
+                if (tool && u.Carry != null) made = u.Carry;
+                if (tool && u.Carry == null) done = true;
+                carry = u.Carry;
+            }
+            _session.Units.Changed += OnPorter;
             await WaitFor(() =>
             {
                 if (!InGame) return true;
@@ -400,24 +422,13 @@ public partial class Main
                 // earlier steps): the player puts him back, then he waits there.
                 if (steps % 300 == 0 && maker != 0 && Maker() == null) _session.Actions.Send(new UnitOrderCommand(new List<long> { maker }, UnitOrder.Work, shop.X, shop.Z, Target: shop.Id));
                 if (steps % 300 == 0 && _session.Units.Get(porter) is { Order: not UnitOrder.Carry, CarryCount: 0 } && porter != maker) SendPorter();
-                if (maker == 0 || _session.Units.Get(porter) is not { } u) return false;
-                if (u.Carry != carry)
-                {
-                    // The load changed: material taken or a tool handed in at the Lager, material brought in or a tool taken at the shop.
-                    bool tool = ToolMakingRules.IsWorkerTool(u.Carry ?? carry);
-                    var at = (u.Carry != null) == tool ? shop : _session.Buildings.All.Where(b => VillageRules.IsDropOff(BuildingDatabase.Get(b.Def))).OrderBy(b => b.GetFootprint().DistanceTo(u.X, u.Z)).FirstOrDefault();
-                    bool front = AtFront39(at, u.X, u.Z, 3.5); // the mirror is a moment behind
-                    if (at == shop) doorOk &= front;
-                    else storeOk &= front;
-                    if (u.Carry is "item.wood" or "item.stone") fetched = true;
-                    if (tool && u.Carry != null) made = u.Carry;
-                    if (tool && u.Carry == null) done = true;
-                    carry = u.Carry;
-                }
+                if (maker == 0) return false;
                 hidden |= _session.Units.Get(maker)?.Activity == UnitActivity.Inside && _session.Buildings.Get(shop.Id)?.Food?.Working == true;
                 return done;
             }, 240);
+            _session.Units.Changed -= OnPorter;
             if (!InGame) return;
+            foreach (string w in wrong) GD.Print($"[mp] entrances39-front: {w}");
             if (!done) PrintUnits47("entrances39", maker, porter, cutter);
             GD.Print($"[mp] entrances39: turned Schießstand #{range.Id}: queued {queued}, archer trained {trained} at the gate {gate} ({where}); turned Werkzeugmacher #{shop.Id}: toolmaker #{maker}, carrier #{porter} fetched {fetched}, works inside {hidden}, brought {made ?? "-"} to the store {done}, shop door {doorOk}, store front {storeOk} ok={queued && trained && gate && fetched && hidden && done && doorOk && storeOk}");
         }

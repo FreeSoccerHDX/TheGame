@@ -434,7 +434,9 @@ function Test-CraftVitals([string]$group, [string]$name, [string]$label) {
     Add-Result $group "$label sees food and water fall (server values)" $decayOk "$decay"
     $eat = Get-Line $name '^\[mp\] eat:'
     Add-Result $group "$label eats and food rises" ([bool]("$eat" -match 'ok=True')) "$eat"
-    return (Get-Line $name '^\[mp\] drink:')
+    $drink = Get-Line $name '^\[mp\] drink:'
+    Add-Result $group "$label drinks from water through the rules" ([bool]("$drink" -match 'ok=True')) "$drink" # 0.49: every client itself, not only one of two
+    return $drink
 }
 
 # Building, stations and storage of one client (log lines of Main.MpBuilding / Main.MpStations).

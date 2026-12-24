@@ -233,7 +233,9 @@ public partial class Main
     /// refused, a click makes the hero repair it until it works again; then a diagonal Flechtzaun line (the existing wall
     /// line command) and a 45° gate through the build menu over it (rotation 4 arrives through the server).
     /// </summary>
-    async Task MpBuildings36()
+    Task MpBuildings36() => MpInRoom49("buildings36", 10, MpBuildings36Here);
+
+    async Task MpBuildings36Here()
     {
         try
         {

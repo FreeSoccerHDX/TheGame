@@ -427,15 +427,23 @@ public partial class Main
             menu.Select(lagerDef.Id);
             await Frames(2);
             (int X, int Z)? s2 = null;
-            foreach (var (dx, dz) in new[] { (-4, -6), (5, -2), (-6, 5), (6, 6) })
+            ulong t0 = SimMsec();
+            int hx = (int)Math.Floor(p.WorldX), hz = (int)Math.Floor(p.WorldZ);
+            var spots2 = new[] { (-4, -6), (5, -2), (-6, 5), (6, 6) }.Select(o => FreeCell(lagerDef, hx + o.Item1, hz + o.Item2))
+                .Append(FreeCellAround(lagerDef, hx, hz, 16)).Where(o => o != null).Distinct().ToList();
+            foreach (var cell2 in spots2)
             {
                 // 0.47 (r47c): FreeCell also gives a cell the hero stands in himself, PlaceAt refuses it: then the next one.
-                s2 = FreeCell(lagerDef, (int)Math.Floor(p.WorldX) + dx, (int)Math.Floor(p.WorldZ) + dz);
-                if (s2 is { } cell2 && menu.PlaceAt(cell2.X, cell2.Z) == null) break;
-                s2 = null;
+                // 0.49: the server can refuse it too (Ben or a worker just walked onto it, "Hier ist kein Platz"): then the next one.
+                menu.Select(lagerDef.Id);
+                await Frames(1);
+                if (menu.PlaceAt(cell2.Value.X, cell2.Value.Z) != null) continue;
+                s2 = cell2;
+                int n1 = notices.Count;
+                t0 = SimMsec();
+                await WaitFor(() => !InGame || Found(lagerDef, s2) != null || notices.Count > n1, 5);
+                if (Found(lagerDef, s2) != null) break;
             }
-            ulong t0 = SimMsec();
-            await WaitFor(() => !InGame || Found(lagerDef, s2) != null, 5);
             menu.Close();
             var site2 = Found(lagerDef, s2);
             bool dispatched = site2 != null && await WaitFor(() => !InGame || _session.Units.All.Any(u => u.Order == UnitOrder.Build && u.Target == site2.Id), 2.5);
