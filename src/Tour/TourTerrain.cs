@@ -216,7 +216,9 @@ public partial class Main
     IEnumerable<(double SX, double SZ, double TX, double TZ, NavSearch Nav)> Cliffs(WorldGenerator gen, double x, double z)
     {
         var p = _world.Player;
-        var nav = new NavWorld { Ground = p.GroundAt, MaxGrade = PlayerCharacter.MaxGrade };
+        // With the trees and rocks as the server knows them everywhere: on the bare ground a passage full of trees counted as
+        // open, and hero and worker went a long way round the mountain.
+        var nav = new NavWorld { Ground = p.GroundAt, MaxGrade = PlayerCharacter.MaxGrade, Natural = _authority.ObstacleAt, Radius = PlayerCharacter.Radius };
         var rnd = new Random(13);
         for (int i = 0; i < 20000; i++)
         {
@@ -240,37 +242,17 @@ public partial class Main
         var p = _world.Player;
         (double SX, double SZ, double TX, double TZ, NavSearch Nav)? open = null, closed = null;
         var heroNav = new NavWorld { Ground = p.GroundAt, MaxGrade = PlayerCharacter.MaxGrade };
-        int tried = 0, full = 0;
-        // The search above knows only the ground. With the trees and rocks there (loaded around the hero) the passage must still
-        // be open, or he and the worker go a long way round the mountain.
-        async Task<bool> PassageFree(double sx, double sz, double tx, double tz, double length)
-        {
-            _world.TeleportPlayer(sx, sz);
-            await Frames(3);
-            await WaitUntil(() => _world.Terrain.IsSettled, 20);
-            p.WalkTo(tx, tz);
-            await WaitFor(() => p.PathPoints.Count > 0 || !p.HasTarget, 5);
-            double way = 0, ax = sx, az = sz;
-            foreach (var q in p.PathPoints)
-            {
-                way += Dist(ax, az, q.X, q.Z);
-                (ax, az) = (q.X, q.Z);
-            }
-            p.ClearTarget();
-            bool free = way > 0 && way < length + 15 && Dist(ax, az, tx, tz) < 2;
-            if (!free) full++;
-            return free;
-        }
+        int tried = 0;
         foreach (var c in Cliffs(gen, x, z))
         {
-            if (open == null && c.Nav.Status == NavStatus.Found && c.Nav.Length < 90 && full < 12 && await PassageFree(c.SX, c.SZ, c.TX, c.TZ, c.Nav.Length)) open = c;
+            if (open == null && c.Nav.Status == NavStatus.Found && c.Nav.Length < 90) open = c;
             // 0.40: the hero searches much farther than units: only a cliff he finds no way round either.
             if (closed == null && c.Nav.Status == NavStatus.Partial && tried++ < 8 && NavSearch.RunHero(heroNav, c.SX, c.SZ, p.GroundAt(c.SX, c.SZ), 0, false, c.TX, c.TZ).Status == NavStatus.Partial) closed = c;
             if (open != null && closed != null) break;
         }
         if (open is not { } o)
         {
-            GD.Print($"[auto] terrain: no cliff with a passage found nearby ({full} passages full of trees or rocks) ok=False");
+            GD.Print("[auto] terrain: no cliff with a passage found nearby ok=False");
             return;
         }
         // The hero walks up through the passage.
