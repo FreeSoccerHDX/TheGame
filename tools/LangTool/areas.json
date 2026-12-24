@@ -64,7 +64,7 @@
   ],
   // Test code, load test, web admin page, debug tools, names of gnomes, data tables.
   "noTexts": [
-    "src/Tour/*", "src/Net/LoadBench.cs", "src/Net/WebAdmin*", "src/Main/MainWebAdmin.cs", "src/Main/WebLogSink.cs", "src/Main/MainServerStats.cs", "src/UI/ProfilerOverlay.cs", "src/UI/RenderStats.cs",
+    "src/Tour/*", "src/Main/MpReady49.cs", "src/Net/LoadBench.cs", "src/Net/WebAdmin*", "src/Main/MainWebAdmin.cs", "src/Main/WebLogSink.cs", "src/Main/MainServerStats.cs", "src/UI/ProfilerOverlay.cs", "src/UI/RenderStats.cs",
     "src/UI/DebugPanel.cs", "src/Game/Profiler.cs", "src/Game/GermanFormat.cs", "src/Game/Lang49.cs", "src/Game/TestSwitches49.cs", "src/World/ZFightScan.cs",
     "src/World/*Models*.cs", "src/World/Look48*.cs", "src/Core/ReleaseAssets.cs", "src/Core/CmdArgs.cs", "src/Core/LoadTrace49.cs", "src/Core/LangService49.cs",
     "data/balancing.json", "data/entities.json.bak"
