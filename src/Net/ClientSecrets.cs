@@ -128,7 +128,7 @@ public sealed partial class ClientSecrets
             string tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json), new UTF8Encoding(false));
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            File.Move(tmp, FilePath, overwrite: true);
+            Gnomeworks.Game.SaveWriter.Commit(tmp, FilePath); // retries while something else reads the old file
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

@@ -244,7 +244,7 @@ public static partial class ModLoader
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
             string tmp = path + ".tmp";
             File.WriteAllText(tmp, s.ToJson());
-            File.Move(tmp, path, overwrite: true);
+            SaveWriter.Commit(tmp, path); // retries while something else reads the old file
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {

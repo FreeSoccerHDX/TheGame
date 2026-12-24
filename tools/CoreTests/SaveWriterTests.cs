@@ -18,6 +18,7 @@ public static class SaveWriterTests
         add("async save: waiting for the writer (load) sees the finished files; a pending file is readable meanwhile", LoadWaitsForWrite);
         add("async save: a job (backup zip) queued after a save runs after the write", JobAfterWrite);
         add("async save: the sync Save of each store writes the same bytes as its capture", SyncSameAsCapture);
+        add("save files: a file another program reads for a moment is replaced once it lets go", BusyFileIsReplaced);
     }
 
     /// <summary>
@@ -43,6 +44,22 @@ public static class SaveWriterTests
         string dir = Path.Combine(Program.TempRoot, "async_" + name + "_" + Guid.NewGuid().ToString("N")[..6]);
         Directory.CreateDirectory(dir);
         return dir;
+    }
+
+    static void BusyFileIsReplaced()
+    {
+        string path = Path.Combine(NewFolder("busy"), "mods.json"), tmp = path + ".tmp";
+        File.WriteAllText(path, "old");
+        File.WriteAllText(tmp, "new");
+        var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        int waits = 0;
+        try
+        {
+            SaveWriter.Commit(tmp, path, attempt => { waits++; if (attempt == 2) reader.Dispose(); });
+        }
+        finally { reader.Dispose(); }
+        Assert.True(File.ReadAllText(path) == "new" && !File.Exists(tmp), "the new content is there");
+        if (OperatingSystem.IsWindows()) Assert.True(waits == 3, $"three failed tries before, was {waits}"); // elsewhere an open file can be replaced
     }
 
     static void SnapshotConsistent()

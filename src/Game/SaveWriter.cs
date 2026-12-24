@@ -377,7 +377,7 @@ public sealed class SaveWriter
     }
 
     /// <summary>Moves the validated temp file over the target (a few retries: a reader may hold the old file for a moment).</summary>
-    public static void Commit(string tmp, string path)
+    public static void Commit(string tmp, string path, Action<int> pause = null)
     {
         for (int attempt = 0; ; attempt++)
         {
@@ -386,9 +386,10 @@ public sealed class SaveWriter
                 File.Move(tmp, path, overwrite: true);
                 return;
             }
-            catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && attempt < 4)
+            catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && attempt < 8)
             {
-                Thread.Sleep(15 * (attempt + 1));
+                if (pause != null) pause(attempt); // tests
+                else Thread.Sleep(15 * (attempt + 1)); // together about half a second
             }
         }
     }

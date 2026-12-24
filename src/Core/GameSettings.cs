@@ -350,7 +350,7 @@ public sealed class GameSettings
             // Validate before replacing the old file.
             if (JsonSerializer.Deserialize<GameSettings>(File.ReadAllText(tmp), ReadOptions) == null)
                 throw new JsonException("written file does not read back");
-            File.Move(tmp, FilePath, overwrite: true);
+            SaveWriter.Commit(tmp, FilePath); // retries while something else reads the old file
             GD.Print($"[settings] saved {FilePath}");
         }
         catch (Exception e)
