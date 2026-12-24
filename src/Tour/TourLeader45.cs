@@ -134,9 +134,8 @@ public partial class Main
     {
         try
         {
-            await WaitFor(() => !InGame || dir.Players.Count >= 2, 100);
-            if (!InGame) return;
-            await Wait(3);
+            // 0.49: the host's first order was over before the guest had loaded his world (r46a, 20261223_002033).
+            if (!await MpMeet49("leader45", dir)) return;
             int other = dir.Players.FirstOrDefault(pl => pl.NetId != dir.LocalNetId)?.NetId ?? -1;
             if (role == "l5a") await MpLeader45Host(dir, other);
             else await MpLeader45Guest(other);

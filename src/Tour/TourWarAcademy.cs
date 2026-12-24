@@ -207,10 +207,14 @@ public partial class Main
             _session.Actions.EventReceived += OnEvent;
             try
             {
-                _session.Actions.Send(new DebugTroopsCommand("age", "age.village"));
+                // The academy's own age and the one the tech needs: not left to an earlier step.
+                var tech = TechDatabase.Get(Fletching);
+                string age = TechDatabase.AgeIndex(tech.Age) > TechDatabase.AgeIndex("age.village") ? tech.Age : "age.village";
+                _session.Actions.Send(new DebugTroopsCommand("age", age));
+                foreach (string need in tech.Requires) _session.Actions.Send(new DebugTroopsCommand("unlock", need));
                 foreach (var c in adef.Cost)
                     if (_session.Inventory.Count(c.Item) < c.Amount) _session.Actions.Send(new DebugHeroItemsCommand(c.Item, c.Amount - _session.Inventory.Count(c.Item)));
-                await WaitFor(() => !InGame || adef.Cost.All(c => _session.Inventory.Count(c.Item) >= c.Amount) && TechRules.AgeIndex(_session.Tech.Of(team)) >= 1, 8);
+                await WaitFor(() => !InGame || adef.Cost.All(c => _session.Inventory.Count(c.Item) >= c.Amount) && TechRules.AgeIndex(_session.Tech.Of(team)) >= TechDatabase.AgeIndex(age), 8);
                 if (!InGame) return;
                 var before = _session.Buildings.All.Where(b => b.Def == adef.Id).Select(b => b.Id).ToHashSet();
                 var academy = await MpPlace(adef); // null also when the cost came from the village stockpile, not the bag
@@ -228,7 +232,8 @@ public partial class Main
                 await WaitFor(() => !InGame || (barracks = _session.Buildings.All.FirstOrDefault(b => b.Def == MilitaryRules.Barracks && b.X == kx && b.Z == kz)) != null, 8);
                 foreach (var (item, n) in new[] { ("item.wood", 150), ("item.stone", 80) })
                     _session.Actions.Send(new DebugGrantCommand(item, n));
-                await Wait(0.8);
+                foreach (var c in tech.Cost) _session.Actions.Send(new DebugGrantCommand(c.Item, c.Amount));
+                await WaitFor(() => !InGame || tech.Cost.All(c => _session.Village.Count(team, c.Item) >= c.Amount), 8);
                 if (!InGame || barracks == null)
                 {
                     GD.Print("[mp] academy: Kaserne missing ok=False");
@@ -247,7 +252,7 @@ public partial class Main
                     await Wait(0.6);
                 }
                 bool researched = await WaitFor(() => !InGame || _session.Tech.Of(team).Has(Fletching), 10);
-                GD.Print($"[mp] academy: placed #{academy.Id} finished {finished}, Kaserne #{barracks.Id} refused {refused} not queued {notQueued}, queued at the academy {queued}, researched {researched} ok={finished && refused && notQueued && queued && researched}");
+                GD.Print($"[mp] academy: placed #{academy.Id} finished {finished}, Kaserne #{barracks.Id} refused {refused} not queued {notQueued}, queued at the academy {queued}, researched {researched} (age {_session.Tech.Of(team).Age}, last notice: {notices.LastOrDefault()}) ok={finished && refused && notQueued && queued && researched}");
             }
             finally
             {

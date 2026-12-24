@@ -234,44 +234,67 @@ public partial class Main
         }
         _session.Actions.EventReceived += OnEvent;
         double hx = p.WorldX, hz = p.WorldZ, ux = hx, uz = hz, sx = hx, sz = hz;
-        float dist0 = rig.TargetDistance, pitch0 = rig.TargetPitch;
+        float dist0 = rig.TargetDistance, pitch0 = rig.TargetPitch, edgePan = rig.EdgePanMargin;
+        rig.EdgePanMargin = 0f; // the mouse of an earlier step may rest at a window edge
         try
         {
             rig.SetFreeMode(false);
-            _session.Actions.Send(new DebugSpawnEnemyCommand(null, hx, hz, 0));
+            _session.Actions.Send(new DebugSpawnEnemyCommand(null, hx, hz, -40)); // not the bandit of the step "combat", which a later player must get
             (ux, uz) = FlatWalkTarget(hx, hz, 260, 2.2);
             double len = Dist(ux, uz, hx, hz), dx = (ux - hx) / len, dz = (uz - hz) / len;
             var known = _session.Units.All.Select(u => u.Id).ToHashSet();
             _session.Actions.Send(new DebugSpawnWorkersCommand(3, ux, uz));
-            await Wait(1.0);
+            await WaitFor(() => !InGame || _session.Units.All.Count(u => !known.Contains(u.Id) && u.Kind == UnitRules.Worker) >= 3, 10);
             if (!InGame) return;
             var ids = _session.Units.All.Where(u => !known.Contains(u.Id) && u.Kind == UnitRules.Worker).Select(u => u.Id).ToList();
             // They walk to and fro the whole time.
             _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Move, ux + dx * 25, uz + dz * 25));
             async Task<(int Changes, double Mean)> Watch(double seconds, int enough = int.MaxValue)
             {
-                var last = new Dictionary<long, (double, double)>();
-                var times = new List<double>();
-                ulong t0 = SimMsec();
-                while (InGame && (SimMsec() - t0) / 1000.0 < seconds && times.Count < enough)
+                // 0.49 (20261223_081858): counted in the server's position messages by their tick, not once per frame of this
+                // client: with one frame a second the five messages in it counted as one.
+                var ticks = new List<long>();
+                (double, double)? last = ids.Count > 0 && _session.Units.Get(ids[0]) is { } first ? (first.X, first.Z) : null;
+                void OnPoses(GameEvent e)
                 {
-                    await Frames(1);
-                    foreach (long id in ids)
+                    var poses = e is UnitPosesEvent up ? UnitPoseCodec.Decode(up.Data) : (e as UnitMovesEvent)?.Poses;
+                    if (poses == null || ids.Count == 0) return;
+                    foreach (var pose in poses)
                     {
-                        var u = _session.Units.Get(id);
-                        if (u == null) continue;
-                        if (last.TryGetValue(id, out var l) && (l.Item1 != u.X || l.Item2 != u.Z) && id == ids[0]) times.Add(SimMsec() / 1000.0);
-                        last[id] = (u.X, u.Z);
+                        if (pose.Id != ids[0]) continue;
+                        if (last is { } l && (l.Item1 != pose.X || l.Item2 != pose.Z) && (ticks.Count == 0 || e.Tick > ticks[^1])) ticks.Add(e.Tick);
+                        last = (pose.X, pose.Z);
                     }
                 }
-                return (times.Count, times.Count >= 2 ? (times[^1] - times[0]) / (times.Count - 1) : double.NaN);
+                _session.Actions.EventReceived += OnPoses;
+                await WaitFor(() => !InGame || ticks.Count >= enough, seconds);
+                if (_session != null) _session.Actions.EventReceived -= OnPoses;
+                return (ticks.Count, ticks.Count >= 2 ? (ticks[^1] - ticks[0]) * GameAuthority.TickSeconds / (ticks.Count - 1) : double.NaN);
             }
+            // The far units come once a second: counted from their first step on (the order takes a moment to reach them).
+            var (setOut, _) = await Watch(10, 1);
             var (before, _) = await Watch(2.5);
             if (!InGame) return;
             rig.SetFreeMode(true);
             float yaw = (float)Math.Atan2(-dx, -dz);
             rig.SetView(new Vector3((float)(hx + dx * 185 - _world.OriginX), 0f, (float)(hz + dz * 185 - _world.OriginZ)), yaw, 50f, 85f);
-            await Wait(1.0);
+            // 0.49: measured only once the server has the new camera point (its answer names it).
+            double camX = hx + dx * 185, camZ = hz + dz * 185;
+            bool CameraThere()
+            {
+                var w = notice?[GameAuthority.CameraNotice.Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                return w is { Length: >= 2 } && double.TryParse(w[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double nx)
+                    && double.TryParse(w[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double nz) && Dist(nx, nz, camX, camZ) < 30;
+            }
+            bool camThere = false;
+            for (int i = 0; i < 10 && InGame && !camThere; i++)
+            {
+                notice = null;
+                _session.Actions.Send(new DebugInterestCommand("camera-info", 0, 0));
+                await WaitFor(() => !InGame || notice != null, 2);
+                camThere = CameraThere();
+                if (!camThere) await Wait(0.5);
+            }
             _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Move, ux - dx * 10, uz - dz * 10));
             var (after, mean) = await Watch(6.0, 12); // 0.42: up to 6 s (a busy server starts late), the rate is what counts
             if (!InGame) return;
@@ -279,8 +302,8 @@ public partial class Main
             _session.Actions.Send(new DebugInterestCommand("camera-info", 0, 0));
             await WaitFor(() => !InGame || notice != null, 4);
             string camInfo = notice;
-            okSee = ids.Count == 3 && before is >= 1 and <= 4 && after >= 8 && mean < 0.45 && camInfo != null && camInfo.EndsWith(" Hero");
-            see = Inv($"3 workers {len:0} m from the hero: position updates {before} in 2.5 s with the camera at the hero, {after} in up to 6 s with the free camera 185 m out (mean {mean:0.00} s), server: {camInfo}");
+            okSee = ids.Count == 3 && camThere && before is >= 1 and <= 4 && after >= 8 && mean < 0.45 && camInfo != null && camInfo.EndsWith(" Hero");
+            see = Inv($"3 workers {len:0} m from the hero: set out {setOut == 1}, position updates {before} in 2.5 s with the camera at the hero, {after} in up to 6 s with the free camera 185 m out (mean {mean:0.00} s), server: {camInfo}");
 
             // Spying: a forged camera point 600 m away at two bandits (no own buildings or units there) is pulled back.
             rig.SetFreeMode(false);
@@ -331,6 +354,7 @@ public partial class Main
                 _session.Actions.Send(new DebugSpawnEnemyCommand(null, sx, sz, 0));
                 rig.SetFreeMode(false);
                 rig.ZoomTo(dist0, pitch0);
+                rig.EdgePanMargin = edgePan;
                 await Wait(0.5);
                 GD.Print($"[mp] camview-see: {see} ok={okSee}");
                 GD.Print($"[mp] camview-spy: {spy} ok={okSpy}");

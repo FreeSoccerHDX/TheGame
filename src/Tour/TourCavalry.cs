@@ -480,8 +480,7 @@ public partial class Main
         _session.Actions.EventReceived += OnEvent;
         try
         {
-            await WaitFor(() => dir.Players.Count >= 2 || !InGame, 60);
-            if (!InGame) return;
+            if (!await MpMeet49("siege", dir)) return; // 0.49
             var p = _world.Player;
             const int team = VillageRules.DefaultTeam;
             List<Unit> Mine(string kind) => _session.Units.All.Where(u => u.Kind == kind && u.Team == team).OrderBy(u => u.Id).ToList();

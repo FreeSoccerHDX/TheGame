@@ -241,16 +241,19 @@ public partial class Main
         const int team = VillageRules.DefaultTeam;
         bool a = role == "twa";
         bool warned = false, taken = false;
+        long ruinSeen = 0; // 0.49 (r47b): from the server's messages, the ruin stands only a few seconds
+        bool ruinGone = false;
         void OnEvent(GameEvent e)
         {
             warned |= e is RaidWarningEvent;
             taken |= e is NoticeEvent n && n.Text.Contains("gehört jetzt deinem Clan");
+            if (e is RuinEvent { Ruin: not null } r) ruinSeen = r.Ruin.Id;
+            else if (e is RuinEvent g && ruinSeen != 0 && g.Id == ruinSeen) ruinGone = true;
         }
         _session.Actions.EventReceived += OnEvent;
         try
         {
-            await WaitFor(() => dir.Players.Count >= 2 || !InGame, 60);
-            if (!InGame) return;
+            if (!await MpMeet49("towns", dir)) return; // 0.49: the raid was called while Bodo still loaded his world
             var p = _world.Player;
             var site = _world.Generator?.Factions?.Sites.Where(s => _session.Factions.Get(s.Id) is { Abandoned: false }).OrderBy(s => Dist(s.X, s.Z, p.WorldX, p.WorldZ)).FirstOrDefault();
             if (site == null)
@@ -278,13 +281,13 @@ public partial class Main
                 if (_session.Buildings.All.Where(b => b.Def == VillageRules.House).OrderByDescending(b => b.Id).FirstOrDefault() is { } h)
                     _session.Actions.Send(new DebugDamageBuildingCommand(h.Id, 1e6f));
             }
-            bool ruin = await WaitFor(() => !InGame || ruins.All.Count == 1, 30);
+            bool ruin = await WaitFor(() => !InGame || ruinSeen != 0 && (ruinGone || ruins.All.Any(r => r.Id == ruinSeen)), 30);
             if (a)
             {
                 await Wait(4); // Bodo sees it
                 foreach (var r in ruins.All.ToList()) _session.Actions.Send(new RuinCommand(r.Id, false));
             }
-            bool cleared = await WaitFor(() => !InGame || ruin && ruins.All.Count == 0, 30);
+            bool cleared = await WaitFor(() => !InGame || ruin && ruinGone && ruins.All.All(r => r.Id != ruinSeen), 30);
             GD.Print($"[mp] towns: ruin seen {ruin}, cleared {cleared} ok={ruin && cleared}");
             if (a)
             {

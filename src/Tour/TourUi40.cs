@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Gnomeworks.Core;
 using Gnomeworks.Game;
 using Gnomeworks.Net;
 using Gnomeworks.UI;
@@ -352,6 +353,32 @@ public partial class Main
     string RoleTagText() => BuildingRoleRules.Label(BuildingDatabase.Get(_session.Buildings.Get(_hud.Storage.BuildingId)?.Def)) ?? "";
 
     /// <summary>
+    /// A screen point on the visible part of a building that a left click means the building with (no unit, no pile, no
+    /// other building in front of it); null with what covers the last one tried.
+    /// </summary>
+    Vector2? FreePointOn(Building b, out string why)
+    {
+        why = "outside the view";
+        var f = b.GetFootprint();
+        var cam = _world.Rig.Camera;
+        var view = GetViewport().GetVisibleRect();
+        foreach (float up in new[] { 1.2f, 2.2f, 0.6f })
+        foreach (var (u, v) in new[] { (0.5, 0.5), (0.35, 0.5), (0.65, 0.5), (0.5, 0.35), (0.5, 0.65), (0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75) })
+        {
+            double x = f.X0 + (f.X1 - f.X0) * u, z = f.Z0 + (f.Z1 - f.Z0) * v;
+            var world = new Vector3((float)(x - _world.OriginX), _world.Player.GroundAt(x, z) + up, (float)(z - _world.OriginZ));
+            if (cam.IsPositionBehind(world)) continue;
+            var at = cam.UnprojectPosition(world);
+            if (!view.HasPoint(at)) continue;
+            if (_world.Units?.PickUnit(at) is { } unit) why = $"unit #{unit.Id} {unit.Kind} in front";
+            else if (_world.Player.PickPile(at) is { } pile) why = $"pile #{pile.Id} in front";
+            else if (_world.Player.PickBuilding(at) is var hit && hit?.Id != b.Id) why = $"hits building #{hit?.Id ?? 0} {hit?.Def}";
+            else return at;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// MP step "ui40" (role a): with "Gedankenlenkung" the client opens her far town centre by a click in the free camera
     /// (village window), taking out, putting in and the far chest are refused by the server ("Zu weit entfernt"), the work
     /// distribution works; a worker taken out of a house leaves the open window's list at once and stays out although the
@@ -367,6 +394,11 @@ public partial class Main
         double hx = p.WorldX, hz = p.WorldZ;
         var jobs0 = new Dictionary<string, int>(_session.Village.JobsOf(team) ?? new Dictionary<string, int>());
         Building chest = null;
+        // The mouse of an earlier step may rest at a window edge: it would pan the free camera away from the house.
+        float edgePan = rig.EdgePanMargin;
+        rig.EdgePanMargin = 0f;
+        // Without a screen the window is 64 x 64: whatever the HUD shows covers the house and takes the click.
+        var layout0 = (Size: GetWindow().Size, Scale: GameSettings.Current.UiScale, Name: "before");
         try
         {
             var tc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team && b.Construction == null);
@@ -405,23 +437,43 @@ public partial class Main
             if (!InGame) return;
             bool walked = Away();
             await Wait(1.5); // the server follows the hero
+            await SetLayout38((new Vector2I(1280, 720), 1, "720p"));
             rig.SetFreeMode(true);
             rig.Focus = new Vector3((float)(tf.CenterX - _world.OriginX), p.GroundAt(tf.CenterX, tf.CenterZ), (float)(tf.CenterZ - _world.OriginZ));
             rig.ZoomTo(28, 58);
+            var mouse = GetViewport().GetMousePosition();
+            var size = GetViewport().GetVisibleRect().Size;
+            GD.Print(Inv($"[mp] ui40: window was {layout0.Size.X} x {layout0.Size.Y}, mouse at ({mouse.X:0}, {mouse.Y:0}) of {size.X:0} x {size.Y:0}, window focused {DisplayServer.WindowIsFocused()}, edge pan margin {edgePan:0} px off for the step"));
             await Wait(1.5);
-            // 0.43 fix: up to three clicks; under load the camera may still glide (frame-smoothed) when the first one lands
-            // beside the town centre (r43c: nothing opened).
-            string open = "";
+            // 0.49 (r43c, r471a: three clicks on the middle opened nothing): she clicks a part of the house in view that no
+            // worker or pile covers (they take the click, as in the game), once the camera stands still.
+            if (_hud.Build.IsOpen) _hud.Build.Close();
+            string open = "", clicks = "";
             for (int tries = 0; tries < 3 && InGame && open != "village"; tries++)
             {
-                if (tries > 0)
+                if (tries > 0) CloseBuildingWindows();
+                Vector2? at = null;
+                string why = "";
+                Vector2 seen = new(-1e6f, 0);
+                await WaitFor(() =>
                 {
-                    CloseBuildingWindows();
-                    await Wait(1.0);
+                    if (!InGame) return true;
+                    var now = rig.Camera.UnprojectPosition(new Vector3((float)(tf.CenterX - _world.OriginX), p.GroundAt(tf.CenterX, tf.CenterZ), (float)(tf.CenterZ - _world.OriginZ)));
+                    bool still = now.DistanceTo(seen) < 0.5f;
+                    seen = now;
+                    if (!still) why = "camera moving";
+                    return still && (at = FreePointOn(tc, out why)) != null;
+                }, 10);
+                if (!InGame) return;
+                if (at is not { } point)
+                {
+                    clicks += $" no free point ({why}; camera {Dist(rig.Focus.X + _world.OriginX, rig.Focus.Z + _world.OriginZ, tf.CenterX, tf.CenterZ):0} m from the house, free {rig.FreeMode}, first person {rig.FirstPerson});";
+                    continue;
                 }
-                Click(rig.Camera.UnprojectPosition(new Vector3((float)(tf.CenterX - _world.OriginX), p.GroundAt(tf.CenterX, tf.CenterZ) + 1.2f, (float)(tf.CenterZ - _world.OriginZ))));
-                await Wait(0.8);
+                Click(point);
+                await WaitFor(() => !InGame || OpenBuildingWindows() == "village", 3);
                 open = OpenBuildingWindows();
+                if (open != "village") clicks += Inv($" click at ({point.X:0}, {point.Y:0}) opened '{open}', control under the mouse '{GetViewport().GuiGetHoveredControl()?.GetPath()}', selected {_world.Units.Selected.Count}, build mode {p.InBuildMode};");
             }
             var vw = VillageWindow.Find(_hud);
             bool look = open == "village" && vw.OutOfReach && !vw.TakeEnabled;
@@ -440,7 +492,7 @@ public partial class Main
             int prio = JobRules.Priority(_session.Village.JobsOf(team), JobCategory.Stone), want = prio == 2 ? 1 : 2;
             a.Send(new JobPriorityCommand("stone", want));
             bool jobs = await WaitFor(() => !InGame || JobRules.Priority(_session.Village.JobsOf(team), JobCategory.Stone) == want, 5);
-            GD.Print($"[mp] ui40: far town centre by a click in the free camera '{open}', look-only {look}, hero walked away {walked}; server refused {far} of 3, nothing moved {same} (wood {bag} -> {_session.Inventory.Count("item.wood")}, stone {stone} -> {_session.Inventory.Count("item.stone")}, chest {_session.Buildings.Get(chest?.Id ?? 0)?.Storage?.Sum(s => s.Count)}); work distribution set {jobs} ok={look && walked && far == 3 && same && jobs && chest != null}");
+            GD.Print($"[mp] ui40: far town centre by a click in the free camera '{open}'{clicks}, look-only {look}, hero walked away {walked}; server refused {far} of 3, nothing moved {same} (wood {bag} -> {_session.Inventory.Count("item.wood")}, stone {stone} -> {_session.Inventory.Count("item.stone")}, chest {_session.Buildings.Get(chest?.Id ?? 0)?.Storage?.Sum(s => s.Count)}); work distribution set {jobs} ok={look && walked && far == 3 && same && jobs && chest != null}");
             a.Send(new JobPriorityCommand("stone", prio));
             CloseBuildingWindows();
             rig.SetFreeMode(false);
@@ -488,6 +540,8 @@ public partial class Main
             {
                 CloseBuildingWindows();
                 rig.SetFreeMode(false);
+                rig.EdgePanMargin = edgePan;
+                await SetLayout38(layout0);
                 await SetPerkForTest(ResearchPerks.MindControl, mind0);
                 if (chest != null) a.Send(new RemoveBuildingCommand(chest.Id));
                 await Wait(0.5);
