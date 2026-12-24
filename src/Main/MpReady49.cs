@@ -73,6 +73,11 @@ public partial class Main
             last = now;
         }
         GD.Print($"[mp] started after {(last - start) / 1000.0:0} s");
+        // --mp-join-when=FILE: ready, but connects only once the file exists (the new game after a crash: the server must
+        // still hold the old connection, however long a game takes to start). The hour only ends a game whose script died.
+        if (_args.Get("mp-join-when") is not { Length: > 0 } file) return;
+        start = Time.GetTicksMsec();
+        while (!System.IO.File.Exists(file) && Time.GetTicksMsec() - start < 3_600_000) await Frames(1);
     }
 
     /// <summary>True once <see cref="MpPartner"/> gave up: the steps do not wait for the second player again.</summary>

@@ -22,7 +22,7 @@ public partial class Main
     {
         await Frames(3);
 #if !GW_PLAYER
-        if (_args.Has("mp-test")) await MpCalmStart(); // MpReady49.cs
+        if (_args.Has("mp-test")) await MpCalmStart(); // MpReady49.cs, with --mp-join-when
 #endif
         string name = _args.Get("name") ?? GameSettings.Current.PlayerName;
         GD.Print($"[mp] auto-join {target} as '{name}' (player id {GameSettings.Current.PlayerId})");
