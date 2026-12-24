@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Gnomeworks.Core;
 using Gnomeworks.Game;
 using Gnomeworks.Net;
 using Gnomeworks.UI;
@@ -396,6 +397,8 @@ public partial class Main
         // The mouse of an earlier step may rest at a window edge: it would pan the free camera away from the house.
         float edgePan = rig.EdgePanMargin;
         rig.EdgePanMargin = 0f;
+        // Without a screen the window is 64 x 64: whatever the HUD shows covers the house and takes the click.
+        var layout0 = (Size: GetWindow().Size, Scale: GameSettings.Current.UiScale, Name: "before");
         try
         {
             var tc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team && b.Construction == null);
@@ -434,12 +437,13 @@ public partial class Main
             if (!InGame) return;
             bool walked = Away();
             await Wait(1.5); // the server follows the hero
+            await SetLayout38((new Vector2I(1280, 720), 1, "720p"));
             rig.SetFreeMode(true);
             rig.Focus = new Vector3((float)(tf.CenterX - _world.OriginX), p.GroundAt(tf.CenterX, tf.CenterZ), (float)(tf.CenterZ - _world.OriginZ));
             rig.ZoomTo(28, 58);
             var mouse = GetViewport().GetMousePosition();
             var size = GetViewport().GetVisibleRect().Size;
-            GD.Print(Inv($"[mp] ui40: mouse at ({mouse.X:0}, {mouse.Y:0}) of {size.X:0} x {size.Y:0}, window focused {DisplayServer.WindowIsFocused()}, edge pan margin {edgePan:0} px off for the step"));
+            GD.Print(Inv($"[mp] ui40: window was {layout0.Size.X} x {layout0.Size.Y}, mouse at ({mouse.X:0}, {mouse.Y:0}) of {size.X:0} x {size.Y:0}, window focused {DisplayServer.WindowIsFocused()}, edge pan margin {edgePan:0} px off for the step"));
             await Wait(1.5);
             // 0.49 (r43c, r471a: three clicks on the middle opened nothing): she clicks a part of the house in view that no
             // worker or pile covers (they take the click, as in the game), once the camera stands still.
@@ -469,7 +473,7 @@ public partial class Main
                 Click(point);
                 await WaitFor(() => !InGame || OpenBuildingWindows() == "village", 3);
                 open = OpenBuildingWindows();
-                if (open != "village") clicks += Inv($" click at ({point.X:0}, {point.Y:0}) opened '{open}', selected {_world.Units.Selected.Count}, build mode {p.InBuildMode};");
+                if (open != "village") clicks += Inv($" click at ({point.X:0}, {point.Y:0}) opened '{open}', control under the mouse '{GetViewport().GuiGetHoveredControl()?.GetPath()}', selected {_world.Units.Selected.Count}, build mode {p.InBuildMode};");
             }
             var vw = VillageWindow.Find(_hud);
             bool look = open == "village" && vw.OutOfReach && !vw.TakeEnabled;
@@ -537,6 +541,7 @@ public partial class Main
                 CloseBuildingWindows();
                 rig.SetFreeMode(false);
                 rig.EdgePanMargin = edgePan;
+                await SetLayout38(layout0);
                 await SetPerkForTest(ResearchPerks.MindControl, mind0);
                 if (chest != null) a.Send(new RemoveBuildingCommand(chest.Id));
                 await Wait(0.5);
