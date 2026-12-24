@@ -348,6 +348,8 @@ function Start-TestProc([string]$kind, [string]$keys, [string]$copy, [string]$r,
 # The core tests; $build = $false reuses the assemblies the first start built.
 function Start-CoreProc([string]$logName, [bool]$build) {
     $env:GW_CORETESTS_LOG = Join-Path $LogDir ($logName + '_full.log')
+    # Beside the shards one process is enough; the rerun has the machine to itself: three parts take minutes instead of about 12.
+    $env:CORETESTS_SHARDS = $(if ($build) { '1' } else { '3' })
     $a = 'run ' + $(if ($build) { '' } else { '--no-build ' }) + '--project ' + (Q (Join-Path $Project 'tools\CoreTests'))
     $p = Start-Process -FilePath 'dotnet' -ArgumentList $a -RedirectStandardOutput (Join-Path $LogDir "$logName.log") -RedirectStandardError (Join-Path $LogDir "$logName.err.log") -PassThru -NoNewWindow
     $null = $p.Handle

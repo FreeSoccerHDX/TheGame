@@ -406,9 +406,9 @@ public static class DiplomacyRules
 /// <summary>What a clan member wants to do: play with the clan's things, or manage the clan (0.30 ranks).</summary>
 public enum ClanRight
 {
-    /// <summary>Use buildings and their windows, build, order workers, train, deposit, chests, stations, hero work.</summary>
+    /// <summary>Use buildings and their windows, build, order and train workers, deposit, chests, stations, hero work.</summary>
     Use = 0,
-    /// <summary>Demolish, upgrade, research, job priorities, worker rules, stock withdrawals, trade, diplomacy, members.</summary>
+    /// <summary>Demolish, upgrade, research, train soldiers, job priorities, worker rules, stock withdrawals, trade, diplomacy, members.</summary>
     Manage = 1,
 }
 
