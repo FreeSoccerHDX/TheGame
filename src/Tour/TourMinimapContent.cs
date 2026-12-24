@@ -33,6 +33,13 @@ public partial class Main
         // A felled tree: gone from its chunk after the next re-bake (≤ RefreshSeconds), back when the node is reset (workers of
         // earlier steps may fell others meanwhile: fewer / more is enough).
         var tree = FindStandingTree(p.WorldX, p.WorldZ, 25, mm.Side * mpp * 0.4);
+        if (tree == null && FindStandingTree(p.WorldX, p.WorldZ, 25, 600) is { } far) // none on the minimap: the hero goes to one
+        {
+            _world.TeleportPlayer(far.X - 30, far.Z);
+            _world.Rig.SnapToTarget();
+            await Wait(0.5);
+            tree = FindStandingTree(p.WorldX, p.WorldZ, 25, mm.Side * mpp * 0.4);
+        }
         if (tree is { } t && nodes != null)
         {
             await WaitFor(() => nodes.CountAt(t.X, t.Z, mpp).Trees >= 0, 10);
@@ -50,7 +57,7 @@ public partial class Main
             bool back = await WaitFor(() => nodes.CountAt(t.X, t.Z, mpp).Trees > after && nodes.Rebakes > rebakes1, 8);
             GD.Print($"[auto] minimap: tree {id} felled {felled}: chunk trees {before} -> {after} after {took:0.0} s (re-bake at most every {MinimapContentRules.RefreshSeconds:0.#} s) {gone}, reset -> {nodes.CountAt(t.X, t.Z, mpp).Trees} {back} ok={felled && gone && back}");
         }
-        else GD.Print("[auto] minimap: no standing tree near the hero – felling check skipped ok=True");
+        else GD.Print($"[auto] minimap: felling not checked, standing tree on the minimap {tree != null}, map of trees {nodes != null} ok=False");
 
         // A building of another team (a clan) beside the own ones: team colour, counted as foreign.
         const int otherTeam = 7;
@@ -71,7 +78,7 @@ public partial class Main
                 await Shot(dir, "minimap_foreign");
                 GD.Print($"[auto] minimap: foreign building #{foreign?.Id} of team {otherTeam} drawn {drawn} (foreign {mm.DrawnForeignBuildings}, teams [{string.Join(",", mm.DrawnForeignTeams)}]) own still {mm.DrawnBuildings} ok={drawn && mm.DrawnBuildings > 0 && !mm.DrawnForeignTeams.Contains(VillageRules.LocalTeam)}");
             }
-            else GD.Print("[auto] minimap: no free ground for the foreign building – check skipped ok=True");
+            else GD.Print("[auto] minimap: foreign building not checked, no free ground within 90 m ok=False");
         }
         finally
         {
@@ -106,7 +113,7 @@ public partial class Main
                 await Wait(0.5);
             }
         }
-        else GD.Print("[auto] minimap: no NPC settlement in this world – check skipped ok=True");
+        else GD.Print("[auto] minimap: settlement not checked, no inhabited NPC settlement in this world ok=False");
     }
 
     /// <summary>
@@ -131,7 +138,7 @@ public partial class Main
         var tree = FindStandingTree(p.WorldX, p.WorldZ, 15, mm.Side * mpp * 0.4);
         if (!InGame || nodes == null || tree is not { } t)
         {
-            GD.Print($"[mp] mm: forest and rocks baked {baked}, no standing tree near Bodo – felling skipped ok={baked}");
+            GD.Print($"[mp] mm: forest and rocks baked {baked}, felling not checked, standing tree near Bodo {tree != null}, in game {InGame} ok=False");
             return;
         }
         await WaitFor(() => !InGame || nodes.CountAt(t.X, t.Z, mpp).Trees >= 0, 10);

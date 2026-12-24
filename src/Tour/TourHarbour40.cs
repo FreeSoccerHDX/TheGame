@@ -241,7 +241,7 @@ public partial class Main
             // 7) Map and minimap know the ship.
             var mini = Minimap.Find(_hud);
             await Wait(0.6);
-            GD.Print($"[auto] harbour40: minimap ships {mini?.DrawnShips} ok={mini == null || !MinimapVisible(mini) || mini.DrawnShips >= 1}");
+            GD.Print($"[auto] harbour40: minimap shown {mini != null && MinimapVisible(mini)}, ships {mini?.DrawnShips} ok={mini != null && MinimapVisible(mini) && mini.DrawnShips >= 1}");
         }
         finally
         {
