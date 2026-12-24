@@ -55,6 +55,9 @@ public partial class Main
             await WaitFor(() => VillageWindow.Find(_hud) is { IsOpen: true }, 5);
             var w = VillageWindow.Find(_hud);
             await WaitFor(() => watch.Received > 0 && w?.ThreatText.Length > 0, 15);
+            // 0.49: the line is sent every few seconds; after a step that changed the clan's strength (the soldiers of "military"
+            // are gone) the window first shows the old one. It must follow the server.
+            await WaitFor(() => w?.ThreatText == _authority.ThreatStatusText(team), 10);
             string line = w == null ? "" : await ThreatOnAllTabs(w);
             string server = _authority.ThreatStatusText(team);
             bool shown = line.StartsWith("Bedrohung: ") && line == server;

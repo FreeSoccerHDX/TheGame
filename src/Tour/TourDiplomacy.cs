@@ -184,6 +184,9 @@ public partial class Main
         _session.Actions.EventReceived += OnEvent;
         var win = DiplomacyWindow.Ensure(_hud, _session);
         var players0 = win.Players;
+        // 0.49: room in the hero's bag: the trade needs his 6 wood and a place for the 8 stone (a full bag refused it).
+        var bag = MakeBagRoom49(_session.Inventory, 4);
+        int bt = 0;
         try
         {
             double bx = p.WorldX + 150, bz = p.WorldZ + 150;
@@ -195,7 +198,7 @@ public partial class Main
                 new(Bot, "tour-diplomacy-bot", "Berta", 3),
             };
             _authority.Handle(Bot, new DiplomacyCommand("found", Name: "Testbund"));
-            int bt = _authority.TeamOf(Bot);
+            bt = _authority.TeamOf(Bot);
             var btc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == bt);
             bool own1 = VillageRules.LocalTeam == VillageRules.DefaultTeam;
             GD.Print($"[auto] diplomacy: scripted player founded team {bt} '{teams.NameOf(bt)}' town centre {(btc == null ? "-" : $"#{btc.Id}")}, local team stays {VillageRules.LocalTeam} ok={bt >= 2 && btc != null && own1}");
@@ -239,8 +242,12 @@ public partial class Main
         finally
         {
             _session.Actions.EventReceived -= OnEvent;
+            win.Close();
             win.Players = players0;
             _authority.RemovePlayer(Bot);
+            // 0.49: nothing of the scripted clan stays: bandits near its town centre would raid that one (and pause, nobody is online).
+            if (bt >= 2 && bt != VillageRules.LocalTeam) RemoveTourWalls(_session.Buildings.All.Where(b => VillageRules.TeamOf(b) == bt).Select(b => b.Id).ToList());
+            GiveBack49(_session.Inventory, bag);
         }
     }
 }

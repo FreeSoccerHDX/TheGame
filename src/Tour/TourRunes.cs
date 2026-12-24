@@ -39,13 +39,14 @@ public partial class Main
         }
         var runes = _session.Runes;
         double dropScale = _authority.RuneDropScale;
+        // 0.49: room for the runes and for everything the slain bandit drops: one free slot filled up with his other loot, then
+        // the rune stayed on the ground and no slot could be emptied any more (the next step ran with the runes, too).
+        var bag = MakeBagRoom49(inv, 8);
         try
         {
-            // 0) Empty slots, room in the inventory, three runes from the debug grant.
+            // 0) Empty slots, three runes from the debug grant.
             for (int i = 0; i < RuneRules.SlotCount; i++) _session.Actions.Send(new UnsocketRuneCommand(i));
             foreach (var r in RuneDatabase.All) inv.Remove(r.Item, inv.Count(r.Item));
-            for (int i = 0; i < inv.SlotCount && inv.SpaceFor(RuneStrength) < 10; i++)
-                if (!inv[i].IsEmpty && ItemDatabase.Get(inv[i].Item)?.IsTool != true && ItemDatabase.Get(inv[i].Item)?.Damage <= 0) inv.TakeSlot(i);
             _session.Actions.Send(new DebugRuneCommand(RuneStrength));
             _session.Actions.Send(new DebugRuneCommand(RuneStrength));
             _session.Actions.Send(new DebugRuneCommand(RuneHaste));
@@ -129,7 +130,7 @@ public partial class Main
             int had = dropped == null ? 0 : inv.Count(dropped);
             if (pile != null) p.StartPickup(pile);
             bool picked = pile != null && await WaitFor(() => dropped != null && inv.Count(dropped) > had, 15);
-            GD.Print($"[auto] runes: bandit #{bandit} killed {killed}, dropped {dropped ?? "-"}, picked up {picked} ok={killed && dropped != null && picked}");
+            GD.Print($"[auto] runes: bandit #{bandit} killed {killed}, dropped {dropped ?? "-"}, picked up {picked} (free bag slots {Enumerable.Range(0, inv.SlotCount).Count(i => inv[i].IsEmpty)}, hero {(pile == null ? -1 : Dist(p.WorldX, p.WorldZ, pile.X, pile.Z)):0.0} m from the pile) ok={killed && dropped != null && picked}");
 
             // 5) "Herausnehmen" puts a rune back into the inventory.
             w.Open();
@@ -148,6 +149,8 @@ public partial class Main
             w.Close();
             CloseWindows49();
             for (int i = 0; i < RuneRules.SlotCount; i++) _session.Actions.Send(new UnsocketRuneCommand(i)); // later steps run without runes
+            foreach (var r in RuneDatabase.All) inv.Remove(r.Item, inv.Count(r.Item));
+            GiveBack49(inv, bag);
         }
     }
 
