@@ -13,13 +13,15 @@
      prerequisites to a shard if a step ever needs a step from farther back.
   3. Multiplayer shards: the -Only keys of tools/mp_test.ps1 ($script:GroupKeys) are spread over the shards (longest
      first). Keys that share a check group or an own server (crafting+vitals, building+stations, events+clanevents,
-     cavalry+siege+raids) stay together. Each shard gets its own run folder and its own port range (-PortBase, 20 ports
+     cavalry+siege+raids) stay together. The first shard makes all connection checks (mp_test.ps1 -Connection full), the
+     others run with -Connection short (only the shared worlds their keys need). Each shard gets its own run folder and its own port range (-PortBase, 20 ports
      per shard, port 8765 is never used).
   4. All shards run at once.
   5. Reruns (0.49): when all shards are finished, every red key runs once more, alone, in the existing worker copies:
      a tour key as "workers,village,<key>" in a fresh world, an mp key with its own mp_test.ps1 run, the core tests as a
      whole. Failures that belong to no key (connection checks, exceptions, a shard without a result) rerun the keys of
-     their shard; steps that never ran because their shard died are run now. Red again = real failure. Green alone =
+     their shard, for a red connection check with -Connection full, all other mp reruns are short; steps and mp checks that
+     never ran because their shard or a game died are run now. Red again = real failure. Green alone =
      "wackelig" (flaky): listed with its first line and added to <WorkRoot>\flaky.json. A log that does not add up
      (failed count and failed lines differ) is a real failure. With too many red keys, or when most shards died,
      nothing is rerun: then something basic is broken.
@@ -124,7 +126,10 @@ $Inv = [Globalization.CultureInfo]::InvariantCulture
 # Steps are written to run with "workers,village" in front (docs/TESTING.md); add an entry here if one does not.
 $TourNeeds = @{ }
 $TourLoadSec = 45    # menu, new world, settle (every tour shard)
-$MpBaseSec = 240     # connection checks, Anna's minimum 150 s, host + Dora (every multiplayer shard)
+# Shared worlds of a multiplayer shard (0.49, measured: 277 s with -Connection full, 109 s short, each with "doors" = 35 s).
+$MpServerSec = 75    # Anna's server, Ben, Carl
+$MpHostSec = 95      # the host and Dora
+$MpRejoinSec = 70    # Ben's rejoins, the second "Anna"
 
 $mainCs = Get-Content (Join-Path $Project 'src\Main\Main.cs') -Raw -Encoding UTF8
 $i0 = $mainCs.IndexOf('TourSteps() => new()')
@@ -140,6 +145,21 @@ $mpText = Get-Content (Join-Path $Project 'tools\mp_test.ps1') -Raw -Encoding UT
 $gk = [regex]::Match($mpText, '\$script:GroupKeys = @\{(.*?)\}\r?\n', 'Singleline').Groups[1].Value
 $mpGroups = @([regex]::Matches($gk, "=\s*@\(([^)]*)\)") | ForEach-Object { , @([regex]::Matches($_.Groups[1].Value, "'([a-z0-9_]+)'") | ForEach-Object { $_.Groups[1].Value }) })
 $mpGroupKeys = @{ }; foreach ($m in [regex]::Matches($gk, "'([^']+)'\s*=\s*@\(([^)]*)\)")) { $mpGroupKeys[$m.Groups[1].Value] = @([regex]::Matches($m.Groups[2].Value, "'([a-z0-9_]+)'") | ForEach-Object { $_.Groups[1].Value }) } # check group -> keys
+# Which shared worlds a key needs with -Connection short (the same lists decide it in mp_test.ps1).
+function Read-MpList([string]$pattern) {
+    $m = [regex]::Match($mpText, $pattern + '[^@]*@\(([^)]*)\)', 'Singleline')
+    if (-not $m.Success) { throw "could not read $pattern from tools/mp_test.ps1" }
+    return @([regex]::Matches($m.Groups[1].Value, "'([a-z0-9_]+)'") | ForEach-Object { $_.Groups[1].Value })
+}
+$mpOwnWorld = Read-MpList '\$script:OwnWorldKeys ='; $mpServerOnly = Read-MpList '\$script:ServerOnlyKeys ='
+$mpRejoin = Read-MpList '\$script:RunRejoin = -not \$script:Short -or @\(\$sharedKeys \| Where-Object \{'
+function MpBase([string[]]$keys, [bool]$full) {
+    $shared = @($keys | Where-Object { $mpOwnWorld -notcontains $_ }); $c = 0
+    if ($full -or $shared.Count) { $c += $MpServerSec }
+    if ($full -or @($shared | Where-Object { $mpServerOnly -notcontains $_ }).Count) { $c += $MpHostSec }
+    if ($full -or @($shared | Where-Object { $mpRejoin -contains $_ }).Count) { $c += $MpRejoinSec }
+    return $c
+}
 $mpKeys = @($mpGroups | ForEach-Object { $_ } | Select-Object -Unique)
 if ($mpKeys.Count -lt 10) { throw 'could not read $script:GroupKeys from tools/mp_test.ps1' }
 # Keys that must stay in one shard: same check group, same own server, or one runs the other.
@@ -234,7 +254,7 @@ if ($TourShards -gt 0) {
     foreach ($b in $blocks) {
         $n++
         $keys = Complete-TourShard @($b | ForEach-Object { $_ })
-        $tourShardList += [pscustomobject]@{ Name = "T$n"; Kind = 'tour'; Keys = ($keys -join ','); Est = (TourCost $keys) }
+        $tourShardList += [pscustomobject]@{ Name = "T$n"; Kind = 'tour'; Keys = ($keys -join ','); Est = (TourCost $keys); Connection = '' }
     }
 }
 
@@ -262,17 +282,24 @@ if ($MpShards -gt 0) {
         foreach ($x in $atom) { $seen[$x] = $true }
         $atoms.Add($atom)
     }
-    $bins = @(1..([Math]::Min($MpShards, $atoms.Count)) | ForEach-Object { [pscustomobject]@{ Keys = @(); Sec = [double]$MpBaseSec } })
+    # The first shard makes all connection checks (-Connection full), the others only what their keys need: the cost of a
+    # shard depends on its keys, so each key goes where the shard ends up shortest.
+    $bins = @(1..([Math]::Min($MpShards, $atoms.Count)) | ForEach-Object { [pscustomobject]@{ Keys = @(); Full = ($_ -eq 1); Sec = 0.0 } })
+    $left = $atoms.Count
     foreach ($a in ($atoms | Sort-Object { - (($_ | ForEach-Object { MpSec $_ }) | Measure-Object -Sum).Sum })) {
-        $bin = $bins | Sort-Object Sec | Select-Object -First 1
-        $bin.Keys += $a
-        foreach ($x in $a) { $bin.Sec += (MpSec $x) }
+        $empty = @($bins | Where-Object { $_.Keys.Count -eq 0 })
+        $best = $null; $bestSec = 0.0
+        foreach ($b in $(if ($left -le $empty.Count) { $empty } else { $bins })) { # no shard may stay without a key
+            $sec = (MpBase ($b.Keys + $a) $b.Full) + (($b.Keys + $a | ForEach-Object { MpSec $_ }) | Measure-Object -Sum).Sum
+            if (-not $best -or $sec -lt $bestSec) { $best = $b; $bestSec = $sec }
+        }
+        $best.Keys += $a; $best.Sec = $bestSec; $left--
     }
     $n = 0
     foreach ($b in $bins) {
         $n++
         $keys = @($mpKeys | Where-Object { $b.Keys -contains $_ })
-        $mpShardList += [pscustomobject]@{ Name = "M$n"; Kind = 'mp'; Keys = ($keys -join ','); Est = $b.Sec }
+        $mpShardList += [pscustomobject]@{ Name = "M$n"; Kind = 'mp'; Keys = ($keys -join ','); Est = $b.Sec; Connection = $(if ($b.Full) { 'full' } else { 'short' }) }
     }
 }
 
@@ -281,11 +308,13 @@ if ($RetryOf) {
     # The shards of that run, from the last line of its summary.
     $oldSummary = @(Get-Content (Join-Path $WorkDir 'summary.txt') -Encoding UTF8)
     if ("$($oldSummary | Where-Object { $_ -match '^total ' } | Select-Object -Last 1)" -notmatch '; shards: (.+); logs ') { throw "-RetryOf: no shard list in $WorkDir\summary.txt" }
-    $shards = @($Matches[1] -split ' \| ' | ForEach-Object { $nk = $_ -split '=', 2; [pscustomobject]@{ Name = $nk[0]; Kind = $(if ($nk[0] -like 'T*') { 'tour' } else { 'mp' }); Keys = $nk[1]; Est = 0 } })
+    $shards = @($Matches[1] -split ' \| ' | ForEach-Object { $nk = $_ -split '=', 2; [pscustomobject]@{ Name = $nk[0]; Kind = $(if ($nk[0] -like 'T*') { 'tour' } else { 'mp' }); Keys = $nk[1]; Est = 0; Connection = $(if ($nk[0] -like 'T*') { '' } else { 'full' }) } })
+    # Which shard made all connection checks (runs before 0.49: every one).
+    foreach ($l in $oldSummary) { if ($l -match '^connection checks: ') { foreach ($s in $shards) { if ($l -match "\b$($s.Name) (full|short)\b") { $s.Connection = $Matches[1] } } } }
 }
 if ($shards.Count -eq 0) { throw 'nothing to run' }
 Write-Info ("project {0}`nwork    {1}" -f $Project, $WorkDir)
-foreach ($s in $shards) { Write-Info ("  {0,-3} ~{1,4:0} s  {2}" -f $s.Name, $s.Est, $s.Keys) }
+foreach ($s in $shards) { Write-Info ("  {0,-3} ~{1,4:0} s  {2}{3}" -f $s.Name, $s.Est, $(if ($s.Connection) { "[$($s.Connection)] " }), $s.Keys) }
 if ($DryRun -and -not $RetryOf) { return }
 
 # ---------------------------------------------------------------- build once, copy per shard
@@ -328,7 +357,7 @@ if ($RetryOf) {
 
 function Q([string]$a) { if ($a -match '\s') { return '"' + $a + '"' } return $a }
 # Starts one tour or mp_test process in a worker copy with an empty run folder.
-function Start-TestProc([string]$kind, [string]$keys, [string]$copy, [string]$r, [int]$port, [string]$out) {
+function Start-TestProc([string]$kind, [string]$keys, [string]$copy, [string]$r, [int]$port, [string]$out, [string]$connection) {
     $err = $out -replace '\.log$', '.err.log'
     if (Test-Path $r) { Remove-Item $r -Recurse -Force }
     if ($kind -eq 'tour') {
@@ -339,7 +368,7 @@ function Start-TestProc([string]$kind, [string]$keys, [string]$copy, [string]$r,
         $p = Start-Process -FilePath $Godot -ArgumentList ($a -join ' ') -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -NoNewWindow
     } else {
         $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Q (Join-Path $copy 'tools\mp_test.ps1')), '-RunDir', (Q $r), '-Strict',
-            '-Only', $keys, '-PortBase', $port, '-NetTimeoutMs', $NetTimeoutMs, '-Godot', (Q $Godot))
+            '-Only', $keys, '-PortBase', $port, '-NetTimeoutMs', $NetTimeoutMs, '-Connection', $connection, '-Godot', (Q $Godot))
         $p = Start-Process -FilePath 'powershell' -ArgumentList ($a -join ' ') -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -NoNewWindow
     }
     $null = $p.Handle
@@ -383,7 +412,7 @@ if ($RetryOf) {
         $out = Join-Path $LogDir "$($s.Name).log"
         $r = Join-Path $copy $(if ($s.Kind -eq 'tour') { 'run_tour' } else { 'mprun' })
         if ($s.Kind -eq 'mp') { $mpIndex++ }
-        $p = Start-TestProc $s.Kind $s.Keys $copy $r ($PortBase + 20 * $mpIndex) $out
+        $p = Start-TestProc $s.Kind $s.Keys $copy $r ($PortBase + 20 * $mpIndex) $out $s.Connection
         $running.Add([pscustomobject]@{ Shard = $s; Proc = $p; Out = $out; Run = $r; Started = Get-Date; Minutes = 0.0; TimedOut = $false })
     }
     Write-Info ("{0:mm\:ss} started {1} shards, logs {2}" -f ((Get-Date) - $t0), $shards.Count, $LogDir)
@@ -419,7 +448,7 @@ function New-Result([string]$kind, [string]$keys, [bool]$timedOut) {
         Ok = @{ }          # tour: step -> passed checks; mp: group -> passed checks (results.txt)
         Total = @{ }       # the same with the failed ones
         Passed = @()       # mp: "[group] name: detail" of the passed checks (results.txt)
-        Started = @(); Missing = @(); Last = ''; Exceptions = @(); Problems = @(); Times = '' }
+        Started = @(); Missing = @(); Last = ''; Exceptions = @(); Problems = @(); Times = ''; Connection = '' }
 }
 function Add-Count($table, [string]$k, [int]$n) { if ($table.ContainsKey($k)) { $table[$k] += $n } else { $table[$k] = $n } }
 
@@ -481,11 +510,15 @@ function Read-MpResult([string]$log, [string]$keys, [bool]$timedOut, [string]$ru
     $res.Red = @(foreach ($l in $text) {
         if ($l -cnotmatch '^FAIL ') { continue }
         if ($l -cmatch '^FAIL \[([^\]]+)\] (.*)$') {
-            $g = $Matches[1]; $rest = $Matches[2]; $cut = $rest.IndexOf(': [mp]'); if ($cut -lt 0) { $cut = $rest.IndexOf(': ') }
-            [pscustomobject]@{ Target = $g; Name = "[$g] " + $(if ($cut -gt 0) { $rest.Substring(0, $cut) } else { $rest.TrimEnd(':', ' ') }); Line = $l }
-        } else { [pscustomobject]@{ Target = ''; Name = ''; Line = $l } }
+            $g = $Matches[1]; $rest = $Matches[2]
+            # One line for all checks of a group that did not run because a game was missing.
+            if ($rest -cmatch '^(\d+) checks not run because ') { [pscustomobject]@{ Target = $g; Name = ''; Line = $l; N = [int]$Matches[1]; NotRun = $true }; continue }
+            $cut = $rest.IndexOf(': [mp]'); if ($cut -lt 0) { $cut = $rest.IndexOf(': ') }
+            [pscustomobject]@{ Target = $g; Name = "[$g] " + $(if ($cut -gt 0) { $rest.Substring(0, $cut) } else { $rest.TrimEnd(':', ' ') }); Line = $l; N = 1; NotRun = $false }
+        } else { [pscustomobject]@{ Target = ''; Name = ''; Line = $l; N = 1; NotRun = $false } }
     })
-    if ($sum -and $res.Red.Count -ne $res.Failed) { $res.Problems += "mp_test zaehlt $($res.Failed) gescheiterte Pruefungen, im Log stehen $($res.Red.Count)" }
+    $listed = [int]($res.Red | Measure-Object N -Sum).Sum
+    if ($sum -and $listed -ne $res.Failed) { $res.Problems += "mp_test zaehlt $($res.Failed) gescheiterte Pruefungen, im Log stehen $listed" }
     if ($sum -and $timedOut) { $res.Problems += 'nach der Zusammenfassung nicht beendet (Zeitgrenze)' }
     elseif ($sum -and $res.Failed -eq 0 -and $null -ne $exit -and $exit -ne 0) { $res.Problems += "keine gescheiterte Pruefung, aber Exitcode $exit" }
     # results.txt of the run: which checks passed.
@@ -550,14 +583,15 @@ function Get-Before([string]$kind, [string]$shardKeys, [string]$key) {
     return ($k[0..($at - 1)] -join ',')
 }
 # What: red (failed check), exception, abort (shard ended in this step), noresult (mp shard without summary), notrun (steps
-# behind an abort). Whole: the unit reruns more than one key, so its other results are first results, not extras.
-function Add-Finding([string]$kind, [string]$what, [string]$key, [string]$runKeys, [string]$shard, [string]$line, $first, [bool]$whole, $item) {
+# behind an abort), blocked (mp checks of a key that did not run because a game was missing). Whole: the unit reruns more than one key, so its other results are first results, not extras.
+function Add-Finding([string]$kind, [string]$what, [string]$key, [string]$runKeys, [string]$shard, [string]$line, $first, [bool]$whole, $item, [string]$connection) {
     $u = $units | Where-Object { $_.Kind -eq $kind -and $_.Keys -eq $runKeys } | Select-Object -First 1
     if (-not $u) {
-        $u = [pscustomobject]@{ Name = ('R{0:00}' -f ($units.Count + 1)); Kind = $kind; Keys = $runKeys; Whole = $false; Findings = (New-Object System.Collections.Generic.List[object]); Result = $null; Minutes = 0.0; Read = $false }
+        $u = [pscustomobject]@{ Name = ('R{0:00}' -f ($units.Count + 1)); Kind = $kind; Keys = $runKeys; Connection = $(if ($kind -eq 'mp') { 'short' } else { '' }); Whole = $false; Findings = (New-Object System.Collections.Generic.List[object]); Result = $null; Minutes = 0.0; Read = $false }
         $units.Add($u)
     }
     if ($whole) { $u.Whole = $true }
+    if ($connection -eq 'full' -and -not $u.Read) { $u.Connection = 'full' } # a red connection check only runs again with all of them
     $u.Findings.Add([pscustomobject]@{ What = $what; Key = $key; Shard = $shard; Line = $line; First = $first; Before = (Get-Before $kind $first.Keys $key); Item = $item })
 }
 # Turns the result of a shard (or of a rerun with several keys, $from) into findings. Nothing red may be left out here.
@@ -585,13 +619,21 @@ function Add-Findings([string]$shard, $res, $from) {
             }
         }
     } elseif ($res.Kind -eq 'mp') {
+        # Checks that did not run: once the keys of the shard when the connection part is red too, else only their own keys.
+        $blocked = @($res.Red | Where-Object { $_.NotRun -and (Get-MpRetryKeys $_.Target $res.Keys) })
+        $blockedKeys = $res.Keys
+        if (-not @($res.Red | Where-Object { $_.Target -and -not (Get-MpRetryKeys $_.Target $res.Keys) }).Count) {
+            $bk = @($blocked | ForEach-Object { Split-Keys (Get-MpRetryKeys $_.Target $res.Keys) }); $blockedKeys = @(Split-Keys $res.Keys | Where-Object { $bk -contains $_ }) -join ','
+        }
         foreach ($i in $res.Red) {
             if (-not $i.Target) { $real.Add("[$shard] $($i.Line)"); continue }
             $k = Get-MpRetryKeys $i.Target $res.Keys
-            if ($k) { Add-Finding 'mp' 'red' $i.Target $k $shard $i.Line $res $false $i }
-            else { Add-Finding 'mp' 'red' $i.Target $res.Keys $shard $i.Line $res $true $i }
+            if ($k -and $i.NotRun) {
+                if ($from) { $real.Add("[$shard] auch im Nachlauf: $($i.Line)") } else { Add-Finding 'mp' 'blocked' $i.Target $blockedKeys $shard $i.Line $res $true $i }
+            } elseif ($k) { Add-Finding 'mp' 'red' $i.Target $k $shard $i.Line $res $false $i }
+            else { Add-Finding 'mp' 'red' $i.Target $res.Keys $shard $i.Line $res $true $i 'full' }
         }
-        if (-not $res.Done) { Add-Finding 'mp' 'noresult' "ohne Ergebnis($shard)" $res.Keys $shard ('mp_test.ps1 ohne Zusammenfassung' + $(if ($res.TimedOut) { ' (Zeitgrenze)' } else { '' }) + $(if ($res.Last) { ": $($res.Last)" } else { '' })) $res $true $null }
+        if (-not $res.Done) { Add-Finding 'mp' 'noresult' "ohne Ergebnis($shard)" $res.Keys $shard ('mp_test.ps1 ohne Zusammenfassung' + $(if ($res.TimedOut) { ' (Zeitgrenze)' } else { '' }) + $(if ($res.Last) { ": $($res.Last)" } else { '' })) $res $true $null $res.Connection }
     } else {
         foreach ($i in $res.Red) { Add-Finding 'core' 'red' $i.Target '' $shard $i.Line $res $false $i }
     }
@@ -621,7 +663,7 @@ function Get-Reasons($u, $f) {
     } else {
         $same = @($r.Passed | Where-Object { $_.StartsWith($f.Item.Name + ':', [StringComparison]::Ordinal) }).Count
         # Some checks have another name when they fail ("...: no line"): then the group must have as many passed checks as it had checks.
-        if (-not $same -and $ok -lt [Math]::Max(1, [int]$f.First.Total[$f.Key])) { return @("die Pruefung lief im Nachlauf nicht ($ok gruene in [$($f.Key)])") }
+        if (-not $same -and $ok -lt [Math]::Max([int]$f.Item.N, [int]$f.First.Total[$f.Key])) { return @("die Pruefung lief im Nachlauf nicht ($ok gruene in [$($f.Key)])") }
     }
     return @()
 }
@@ -634,6 +676,7 @@ $rows = foreach ($r in $running) {
         $note = @(); if (-not $res.Done) { $note += "no [auto] done (in $($res.Last))" }; if ($res.Exceptions.Count) { $note += "$($res.Exceptions.Count) exception lines" }
     } else {
         $res = Read-MpResult $r.Out $s.Keys $r.TimedOut $r.Run $(if ($r.Proc) { $r.Proc.ExitCode } else { $null })
+        $res.Connection = $s.Connection
         if (-not $res.Done) { $res.Last = (@(Read-Text ($r.Out -replace '\.log$', '.err.log') | Where-Object { $_.Trim() } | Select-Object -First 4) -join ' ') }
         $note = @(); if (-not $res.Done) { $note += 'no summary line' }
     }
@@ -664,10 +707,11 @@ function Read-UnitResult($u, [bool]$timedOut, $exit) {
     if ($u.Kind -eq 'tour') { $u.Result = Read-TourResult $log $u.Keys $timedOut }
     elseif ($u.Kind -eq 'mp') {
         $u.Result = Read-MpResult $log $u.Keys $timedOut (Join-Path $WorkDir "retry\$($u.Name)") $exit
+        $u.Result.Connection = $u.Connection
         if (-not $u.Result.Done) { $u.Result.Last = (@(Read-Text ($log -replace '\.log$', '.err.log') | Where-Object { $_.Trim() } | Select-Object -First 2) -join ' ') }
     } else { $u.Result = Read-CoreResult $log $exit; $u.Result.TimedOut = $timedOut }
 }
-function Get-UnitTitle($u) { return $(if ($u.Kind -eq 'core') { 'CoreTests' } else { "$($u.Kind) $($u.Keys)" }) }
+function Get-UnitTitle($u) { return $(if ($u.Kind -eq 'core') { 'CoreTests' } else { "$($u.Kind) $(if ($u.Connection -eq 'full') { '[full] ' })$($u.Keys)" }) }
 # Runs the units, at most $RetryParallel at a time; every place has its own worker copy and port range.
 function Invoke-Units($todo) {
     $copyList = @($shards | ForEach-Object { $copies[$_.Name] } | Where-Object { Test-Path (Join-Path $_ 'project.godot') })
@@ -693,7 +737,7 @@ function Invoke-Units($todo) {
             if (-not $next) { continue }
             Write-Info ("{0:mm\:ss} {1} alone: {2}" -f ((Get-Date) - $t0), $next.Name, (Get-UnitTitle $next))
             if ($next.Kind -eq 'core') { $p.Proc = Start-CoreProc $next.Name (-not $coreBuilt) }
-            else { $p.Proc = Start-TestProc $next.Kind $next.Keys $copyList[$p.Nr - 1] (Join-Path $WorkDir "retry\$($next.Name)") ($PortBase + 20 * ($mpIndex + $p.Nr)) (Join-Path $LogDir "$($next.Name).log") }
+            else { $p.Proc = Start-TestProc $next.Kind $next.Keys $copyList[$p.Nr - 1] (Join-Path $WorkDir "retry\$($next.Name)") ($PortBase + 20 * ($mpIndex + $p.Nr)) (Join-Path $LogDir "$($next.Name).log") $next.Connection }
             $p.Started = Get-Date; $p.Unit = $next
         }
         if (@($places | Where-Object { $_.Unit }).Count -eq 0) { break }
@@ -721,7 +765,7 @@ if ($units.Count -and -not $skip) {
             $u.Read = $true
             if (-not $u.Result) { continue }
             # Red checks beside the ones this rerun was for.
-            $own = @($u.Findings | Where-Object { $_.What -ne 'notrun' } | ForEach-Object { $_.Key })
+            $own = @($u.Findings | Where-Object { @('notrun', 'blocked') -notcontains $_.What } | ForEach-Object { $_.Key })
             if ($u.Whole) {
                 $new = $u.Result.PSObject.Copy(); $new.Problems = @(); $new.Red = @($u.Result.Red | Where-Object { $own -notcontains $_.Target })
                 # Problems and exceptions already make its own findings red (Get-Reasons).
@@ -745,6 +789,15 @@ foreach ($u in $units) {
             continue
         }
         if ($f.What -eq 'notrun') { $caughtUp += "[$($f.Shard)] $($f.Line) -> nachgeholt in $($u.Name)"; continue }
+        if ($f.What -eq 'blocked') {
+            # Red or missing again: that is a finding of its own (Add-Findings). Else the group must really have been checked now.
+            if (-not $u.Result.Done -or @($u.Result.Red | Where-Object { $_.Target -eq $f.Key }).Count) { continue }
+            if ([int]$u.Result.Ok[$f.Key] -lt [Math]::Max([int]$f.Item.N, [int]$f.First.Total[$f.Key])) { $unitRed = $true; $real.Add("[$($f.Shard)] $($f.Line)"); $real.Add("    im Nachlauf $($u.Name) nur $([int]$u.Result.Ok[$f.Key]) gruene Pruefungen in [$($f.Key)]"); continue }
+            $caughtUp += "[$($f.Shard)] $($f.Line) -> nachgeholt in $($u.Name)"
+            # The missing game itself is the flaky thing; without a line about it the group is.
+            if (-not @($units | ForEach-Object { $_.Findings } | Where-Object { $_.Shard -eq $f.Shard -and $_.What -ne 'blocked' }).Count) { $flaky.Add([pscustomobject]@{ Kind = 'mp'; Key = $f.Key; Shard = $f.Shard; Before = $f.Before; Line = $f.Line; Extra = $false }) }
+            continue
+        }
         $why = @(Get-Reasons $u $f)
         if ($why.Count) { $unitRed = $true; $real.Add("[$($f.Shard)] $($f.Line)"); $real.Add("    allein wieder rot ($($u.Name)): $($why[0])$(if ($why.Count -gt 1) { " (+$($why.Count - 1))" })") }
         else { $flaky.Add([pscustomobject]@{ Kind = $u.Kind; Key = $f.Key; Shard = $f.Shard; Before = $f.Before; Line = $f.Line; Extra = $false }) }
@@ -777,7 +830,7 @@ function Update-FlakyList {
 if ($flakyKeys.Count) { Update-FlakyList }
 
 $exitCode = if ($real.Count -or $open) { 1 } elseif ($flakyKeys.Count) { 2 } else { 0 }
-if (@($rows | Where-Object { $_.Result -ne 'PASS' }).Count -and $exitCode -eq 0 -and -not $open -and -not $caughtUp.Count) { $exitCode = 1; $real.Add('ein Teil ist rot, aber nichts davon wurde ausgewertet') }
+if (@($rows | Where-Object { $_.Result -ne 'PASS' }).Count -and $exitCode -eq 0 -and -not $open) { $exitCode = 1; $real.Add('ein Teil ist rot, aber nichts davon wurde ausgewertet') }
 
 # ---------------------------------------------------------------- summary
 
@@ -795,7 +848,8 @@ function Add-Wrapped([string]$l) {
 $report.Add(($rows | Format-Table Shard, Result, Checks, Failed, Min, Note -AutoSize | Out-String -Width 200).TrimEnd())
 $tr = @($rows | Where-Object { $_.Shard -like 'T*' }); $mr = @($rows | Where-Object { $_.Shard -like 'M*' })
 if ($tr.Count) { $report.Add(("tour: {0} checks, {1} failed in {2} shards" -f ($tr | Measure-Object Checks -Sum).Sum, ($tr | Measure-Object Failed -Sum).Sum, $tr.Count)) }
-if ($mr.Count) { $report.Add(("mp:   {0} checks, {1} failed in {2} shards (connection/sync checks repeat per shard)" -f ($mr | Measure-Object Checks -Sum).Sum, ($mr | Measure-Object Failed -Sum).Sum, $mr.Count)) }
+if ($mr.Count) { $report.Add(("mp:   {0} checks, {1} failed in {2} shards (connection checks: all in one shard, the others only what their keys need)" -f ($mr | Measure-Object Checks -Sum).Sum, ($mr | Measure-Object Failed -Sum).Sum, $mr.Count)) }
+if ($mr.Count) { $report.Add('connection checks: ' + (@($shards | Where-Object { $_.Kind -eq 'mp' } | ForEach-Object { "$($_.Name) $($_.Connection)" }) -join ', ')) }
 $report.Add("core: $coreText")
 if ($retryRows.Count) { $report.Add('reruns (each red key once, alone):'); $report.Add(($retryRows | Format-Table Rerun, Result, Checks, Failed, Min, What -AutoSize | Out-String -Width 300).Trim("`r", "`n")) }
 foreach ($l in $caughtUp) { Add-Wrapped $l }
