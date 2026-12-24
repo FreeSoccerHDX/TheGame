@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.48.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.49.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -326,6 +326,12 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Held gestalten:** Skin-Editor im Hauptmenü mit 18 Kostümen (Zauberer, Wikinger, Pirat, Quietscheente …), Reglern für Nase, Ohren, Mund, Bart, Hände, Füße usw.; alle auf dem Server sehen den Skin.
 - **Held:** der Gnom aus dem Logo als eigenes Modell, trägt das aktuelle Werkzeug in der Hand.
 - **Gebäude und Bäume:** 65 Gebäude und 5 Baumarten neu modelliert, Gebäudesymbole entstehen aus den 3D-Modellen.
+
+**0.49 – Rundum besser.** Prüfung von 0.48 mit 178 Punkten und ihre Umsetzung, Protokoll 35, Weltformat 3 (Welten aus 0.47 und 0.48 laden weiter).
+- **Sprache:** Deutsch und Englisch, je Spieler, auch auf Servern; Übersetzungen für Mods; `tools/LangTool` prüft, dass kein Text fehlt.
+- **Spiel:** Der Held schlägt zurück und weicht aus, Höhlen werden erst entdeckt, kürzere Nacht, schnellerer Dorfstart, Weltenuhr mit Überfällen und Belohnung.
+- **Mehrspieler:** Das Dorf gehört dem Host und seinem Clan, Spieler-Identität mit geheimem Schlüssel, Spiele im selben Netz, Wiederverbinden.
+- **Auslieferung:** neuer Installer für Windows, ein Installationsskript für Linux, geprüfte Updates mit Warnung vor unverträglichen Welten, Fehlerbericht ohne persönliche Angaben.
 
 ## Reihenfolge der nächsten Schritte
 

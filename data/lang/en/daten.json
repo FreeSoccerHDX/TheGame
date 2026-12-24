@@ -1071,7 +1071,7 @@
     "wird abgerissen ({0} %)": "being demolished ({0}%)",
     "Bau abbrechen": "Cancel construction",
     "zurück: {0}": "returned: {0}",
-    "{0} s Arbeit, dann zurück: {1}": "{0} s of work, then returned: {1}",
+    "{0} s Arbeit, dann zurück: {1}": "{0} s of work, returns {1}",
     "{0} s Arbeit": "{0} s of work"
   }
 }
