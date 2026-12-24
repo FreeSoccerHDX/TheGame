@@ -1666,12 +1666,13 @@ public partial class Main : Node
                 await Wait(0.25);
             }
             if (InGame) FinalReport(dir);
-            else GD.Print("[mp] connection lost before the end of the test");
+            else GD.Print($"[mp] connection lost before the end of the test ({_lostReason ?? "left"})");
             await Wait(0.3);
         }
         catch (Exception e)
         {
-            GD.PushError($"[mp] failed: {e}");
+            if (!InGame && _lostReason != null) GD.Print($"[mp] connection lost before the end of the test ({_lostReason})"); // not the null it left behind
+            else GD.PushError($"[mp] failed: {e}");
             exitCode = 1;
         }
         _mpDone = true;

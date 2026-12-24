@@ -183,7 +183,7 @@ public partial class Main
                 await Shot(dir, "defense_hero_down");
                 bool up = await WaitFor(() => p.Respawns > respawns0, 10);
                 await WaitFor(() => upTick >= 0, 3);
-                _session.Actions.EventReceived -= OnDown;
+                Unwatch(OnDown);
                 long layTicks = downTick >= 0 && upTick >= 0 ? upTick - downTick : -1;
                 double lay = layTicks * GameAuthority.TickSeconds;
                 await Wait(0.3);
@@ -552,7 +552,7 @@ public partial class Main
             ClearWolves();
             _session.Actions.Send(new AlarmCommand(false));
         }
-        _session.Actions.EventReceived -= OnArrow;
+        Unwatch(OnArrow);
         if (!InGame) return;
         Building hurt = walls.FirstOrDefault(), broken = walls.LastOrDefault();
         bool damaged = false, destroyed = false;
@@ -590,7 +590,7 @@ public partial class Main
         }, 14);
         // the respawn (to him) and the stand-up event (to all) are two messages: the second may come a frame later
         await WaitFor(() => !InGame || upTick >= 0, 3);
-        _session.Actions.EventReceived -= OnDown;
+        Unwatch(OnDown);
         long layTicks = downTick >= 0 && upTick >= 0 ? upTick - downTick : -1;
         ClearWolves();
         await Wait(1.5);

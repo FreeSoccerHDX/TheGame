@@ -142,7 +142,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] leader45: failed {e.Message} ok=False");
+            GD.Print($"[mp] leader45: failed {MpWhy(e)} ok=False");
         }
         finally
         {

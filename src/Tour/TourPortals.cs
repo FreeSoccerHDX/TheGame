@@ -278,7 +278,7 @@ public partial class Main
         bool stopped = await WaitFor(() => ids.All(id => _session.Units.Get(id) is { PortalTrip: 0, Order: not UnitOrder.Move }), 3);
         bool notAtB = ids.All(id => _session.Units.Get(id) is { } u && pbf.DistanceTo(u.X, u.Z) > 50);
         int told = notices.Count(n => n.StartsWith(PortalRules.TextHomeGone));
-        _session.Actions.EventReceived -= OnNotice;
+        Unwatch(OnNotice);
         GD.Print($"[auto] portals: workers on the way ({status}) {walking}; Heimportal destroyed: B gone {_session.Buildings.Get(bId) == null}, they stop {stopped} (not through {notAtB}), notices {told} ok={walking && status.Contains(PortalRules.TextUnitTrip) && _session.Buildings.Get(bId) == null && stopped && notAtB && told == 1}");
 
         // 4) Two workers on their way to C (Heimportal A) when the world is saved and loaded again.
@@ -391,7 +391,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
         }
     }
 
@@ -530,7 +530,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] portals: failed {e.Message} ok=False");
+            GD.Print($"[mp] portals: failed {MpWhy(e)} ok=False");
         }
         finally
         {

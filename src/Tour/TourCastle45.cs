@@ -187,7 +187,7 @@ public partial class Main
             Click(Screen(f.CenterX, f.CenterZ, 1.5f), MouseButton.Right);
             bool order = await WaitFor(() => cat.Order == UnitOrder.Build && cat.Target == tower.Id, 3);
             bool flies = await WaitFor(() => view.StonesSeen > seen0 && atThrow != null, 20);
-            _session.Actions.EventReceived -= OnStone;
+            Unwatch(OnStone);
             bool early = atThrow is > 0f;
             await Wait(0.5);
             await Shot(dir, "castle45_stone");
@@ -251,7 +251,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] castle45: failed {e.Message} ok=False");
+            GD.Print($"[mp] castle45: failed {MpWhy(e)} ok=False");
         }
         finally
         {
@@ -333,7 +333,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
         }
         double late = (hitAt - leftAt) * GameAuthority.TickSeconds;
         bool flies = view.StonesSeen > 0 && leftAt >= 0 && Math.Abs(late - flight) <= 0.15;

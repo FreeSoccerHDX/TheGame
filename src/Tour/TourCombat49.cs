@@ -127,7 +127,7 @@ public partial class Main
         await WaitFor(() => { heal(); return bites >= 2; }, 20);
         bool passive = bites >= 2 && p.DefendsStarted == own0 && !p.IsAttacking;
         GameSettings.Current.HeroFightsBack = setting;
-        _session.Actions.EventReceived -= OnEvent;
+        Unwatch(OnEvent);
         p.DefendAllowed = false;
         GD.Print($"[auto] combat49: an order goes first {walked}; setting off: bitten {bites}x and stands {passive} ok={walked && passive}");
     }

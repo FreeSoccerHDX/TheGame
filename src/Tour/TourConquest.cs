@@ -231,7 +231,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             hud?.Close();
             units?.Select(Array.Empty<long>());
             _authority.ClearTroops(team);
@@ -388,11 +388,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] conquest: failed {e.Message} ok=False");
+            GD.Print($"[mp] conquest: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _conquestDone = true;
         }
     }

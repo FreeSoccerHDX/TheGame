@@ -199,7 +199,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             menu.PointerOverride = null;
             menu.Close();
             p.AimOverride = null;
@@ -338,7 +338,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             menu.Close();
             if (InGame)
             {
@@ -393,7 +393,7 @@ public partial class Main
         void OnNotice(GameEvent e) { if (e is NoticeEvent n) notes.Add(n.Text); }
         _session.Actions.EventReceived += OnNotice;
         try { return await MpPlaceSent(def, s, before, notes); }
-        finally { _session.Actions.EventReceived -= OnNotice; }
+        finally { Unwatch(OnNotice); }
     }
 
     async Task<Building> MpPlaceSent(BuildingDef def, (int X, int Z) s, Dictionary<string, int> before, List<string> notes)

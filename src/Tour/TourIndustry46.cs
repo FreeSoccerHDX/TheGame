@@ -198,7 +198,7 @@ public partial class Main
             _session.Actions.EventReceived += OnNotice;
             _session.Actions.Send(new BuildingSettingsCommand(id, Product: IndustryRules46.Coil));
             await WaitFor(() => !InGame || refused != null, 8);
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
             bool stayed = B()?.Product == null;
             _session.Actions.Send(new BuildingSettingsCommand(id, Product: IndustryRules46.Steel));
             bool set = await WaitFor(() => !InGame || B()?.Product == IndustryRules46.Steel, 8);
@@ -235,7 +235,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] factory46: failed {e.Message} ok=False");
+            GD.Print($"[mp] factory46: failed {MpWhy(e)} ok=False");
         }
         finally
         {

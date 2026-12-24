@@ -162,7 +162,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] sizes37: failed {e.Message} ok=False");
+            GD.Print($"[mp] sizes37: failed {MpWhy(e)} ok=False");
         }
     }
 }

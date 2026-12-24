@@ -170,7 +170,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             window.Size = size0;
             TroopWindow.Find(_hud)?.Close();
             ResearchWindow.Find(_hud)?.Close();
@@ -256,12 +256,12 @@ public partial class Main
             }
             finally
             {
-                _session.Actions.EventReceived -= OnEvent;
+                Unwatch(OnEvent);
             }
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] academy: failed {e.Message} ok=False");
+            GD.Print($"[mp] academy: failed {MpWhy(e)} ok=False");
         }
     }
 }

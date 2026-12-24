@@ -231,7 +231,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
             if (_hud.Storage.IsOpen) _hud.Storage.Close();
             CloseWindows49();
             if (p.IsHeroWorking) p.EndHeroWork();

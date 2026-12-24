@@ -28,7 +28,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] balance49: failed {e.Message} ok=False");
+            GD.Print($"[mp] balance49: failed {MpWhy(e)} ok=False");
         }
         finally
         {

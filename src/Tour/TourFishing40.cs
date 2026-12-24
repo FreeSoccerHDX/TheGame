@@ -354,7 +354,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] fisher40: failed {e.Message} ok=False");
+            GD.Print($"[mp] fisher40: failed {MpWhy(e)} ok=False");
         }
         finally
         {

@@ -362,11 +362,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] military: failed {e.Message} ok=False");
+            GD.Print($"[mp] military: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _milDone = true;
         }
     }

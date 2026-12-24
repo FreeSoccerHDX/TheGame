@@ -246,12 +246,12 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] wonder46: failed {e.Message} ok=False");
+            GD.Print($"[mp] wonder46: failed {MpWhy(e)} ok=False");
         }
         finally
         {
             _wonder46Done = true;
-            if (_session?.Actions != null) _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
         }
     }
 

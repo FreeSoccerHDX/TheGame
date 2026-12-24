@@ -235,7 +235,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _authority.SetJobPriorities(team, prios0);
             foreach (var id in cleanup)
                 if (_session.Buildings.Get(id) is { } b)
@@ -456,7 +456,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             if (InGame)
             {
                 GD.Print($"[mp] construction: {result} ok={ok}");

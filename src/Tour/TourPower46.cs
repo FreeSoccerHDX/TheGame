@@ -285,7 +285,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] power46: failed {e.Message} ok=False");
+            GD.Print($"[mp] power46: failed {MpWhy(e)} ok=False");
         }
         finally
         {

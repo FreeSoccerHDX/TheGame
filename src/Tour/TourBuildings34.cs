@@ -306,7 +306,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] buildings34: failed {e.Message} ok=False");
+            GD.Print($"[mp] buildings34: failed {MpWhy(e)} ok=False");
         }
     }
 }

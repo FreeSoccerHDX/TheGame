@@ -231,7 +231,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _authority.NeedsEnabled = _session.NeedsEnabled = needs0;
             if (window.Size != oldSize)
             {
@@ -330,7 +330,7 @@ public partial class Main
             v.Changed += OnVitals;
             bool full = await WaitFor(() => !InGame || (!tcDrinking && v.Water >= PlayerVitals.Max - 0.6f), 15);
             v.Changed -= OnVitals;
-            _session.Actions.EventReceived -= OnDrink;
+            Unwatch(OnDrink);
             if (!InGame) return;
             double secs = (SimMsec() - t0) / 1000.0;
             int steps = seen.Count(x => x > 41f && x < PlayerVitals.Max - 1f);
@@ -468,7 +468,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
         }
         return (hint && _session.Vitals.Water <= water0 + 0.5f, buttonOff);
     }

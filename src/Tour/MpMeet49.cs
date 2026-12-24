@@ -46,7 +46,7 @@ public partial class Main
         }
         finally
         {
-            if (_session != null) _session.Actions.EventReceived -= OnChat;
+            Unwatch(OnChat);
         }
         GD.Print($"[mp] {step}: met the other player {heard} after {said} calls, players {string.Join(", ", dir.Players.Select(p => p.Name))}");
         return heard;

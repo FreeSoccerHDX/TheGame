@@ -264,7 +264,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] workorders: failed {e.Message} ok=False");
+            GD.Print($"[mp] workorders: failed {MpWhy(e)} ok=False");
         }
     }
 }

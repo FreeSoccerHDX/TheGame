@@ -295,7 +295,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] materials39: failed {e.Message} ok=False");
+            GD.Print($"[mp] materials39: failed {MpWhy(e)} ok=False");
         }
     }
 }

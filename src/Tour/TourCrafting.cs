@@ -138,7 +138,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             win.Close();
             CloseWindows49();
             GD.Print($"[auto] craft window closed: {!win.IsOpen} ok={!win.IsOpen}");
@@ -195,8 +195,8 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
-            _hud.Crafting.Close();
+            Unwatch(OnEvent);
+            if (InGame) _hud.Crafting.Close();
         }
     }
 

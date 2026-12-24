@@ -304,11 +304,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] towns: failed {e.Message} ok=False");
+            GD.Print($"[mp] towns: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _townsDone = true;
         }
     }

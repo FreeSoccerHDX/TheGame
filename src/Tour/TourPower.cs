@@ -141,7 +141,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] power: failed {e.Message} ok=False");
+            GD.Print($"[mp] power: failed {MpWhy(e)} ok=False");
         }
     }
 

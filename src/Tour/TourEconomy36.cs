@@ -272,7 +272,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] economy36: failed {e.Message}");
+            GD.Print($"[mp] economy36: failed {MpWhy(e)}");
         }
     }
 }

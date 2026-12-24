@@ -112,7 +112,7 @@ public partial class Main
                 _session.Actions.Send(new HitEnemyCommand(wolf));
             }
             await Frames(2);
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             float hitAmount = hits.FirstOrDefault()?.Amount ?? -1;
             float expectedHit = (float)_authority.HeroValue(me, HeroStats.Damage, weapon).Total;
             _authority.ClearEnemies(p.WorldX, p.WorldZ, 30, CombatRules.Wolf);

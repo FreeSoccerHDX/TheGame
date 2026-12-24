@@ -170,7 +170,7 @@ public partial class Main
                 await Frames(2);
                 await Shot(dir, $"caves49_{t.Id}_boss");
             }
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
             GD.Print($"[auto] caves49: theme {t.Id}: {site.Name}, inside {inside}, guardian {boss?.Kind} at him {there}, '{string.Join(" | ", notices)}' ok={inside && there && awake && kind}");
         }
         GD.Print($"[auto] caves49: {seen} of {themes.Count} themes in this world ok={seen >= 2}");

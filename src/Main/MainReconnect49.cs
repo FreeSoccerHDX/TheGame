@@ -25,9 +25,13 @@ public partial class Main
     /// <summary>A broken connection is being tried again.</summary>
     bool Retrying => _retryNo >= 0;
 
+    /// <summary>How the last connection ended ("lost: …", "kicked: …"); for the scripted steps (MpWhy).</summary>
+    string _lostReason;
+
     void OnConnectionLost(string reason)
     {
         string kind = _client?.EndKind;
+        _lostReason = $"{kind ?? "lost"}: {reason}";
         if (_lastJoin != null && _client?.Password is { } typed) _lastJoin = _lastJoin with { Password = typed };
         DropClient();
         EnterMenu();

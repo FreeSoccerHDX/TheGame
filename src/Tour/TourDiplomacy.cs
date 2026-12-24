@@ -154,7 +154,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _dipDone = true;
         }
     }
@@ -241,7 +241,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             win.Close();
             win.Players = players0;
             _authority.RemovePlayer(Bot);
