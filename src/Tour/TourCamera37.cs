@@ -239,7 +239,7 @@ public partial class Main
         try
         {
             rig.SetFreeMode(false);
-            _session.Actions.Send(new DebugSpawnEnemyCommand(null, hx, hz, 0));
+            _session.Actions.Send(new DebugSpawnEnemyCommand(null, hx, hz, -40)); // not the bandit of the step "combat", which a later player must get
             (ux, uz) = FlatWalkTarget(hx, hz, 260, 2.2);
             double len = Dist(ux, uz, hx, hz), dx = (ux - hx) / len, dz = (uz - hz) / len;
             var known = _session.Units.All.Select(u => u.Id).ToHashSet();
