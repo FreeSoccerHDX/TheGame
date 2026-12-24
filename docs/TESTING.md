@@ -62,6 +62,12 @@ alles sofort grün war. `-NoRetry` schaltet ab, `-RetryOf <Tag>` holt Nachläufe
 den Plan. Bei über 25 nötigen Nachläufen oder wenn die meisten Teile abbrachen, gibt es keinen Nachlauf: Dann ist etwas
 Grundlegendes kaputt.
 
+**Fremde CPU-Last (0.49):** Die Tests laufen mit Priorität BelowNormal und verhungern, wenn andere Programme die CPU füllen (Spiele
+standen bis zu 515 s still). Vor dem Lauf und vor den Nachläufen wartet das Skript deshalb, bis Programme mit normaler Priorität
+eine Minute lang unter 40 % der CPU belegen (`-OtherCpu 40`, 0 = nicht warten), höchstens 60 Minuten (`-OtherWaitMinutes`), dann
+startet es mit Warnung. Die Zusammenfassung nennt die fremde Last während des Laufs; bei „WARNUNG“ rote Prüfungen erst bei freiem PC
+wiederholen, bevor man im Code sucht.
+
 **Verbindungsprüfungen (0.49):** Nur der erste Mehrspieler-Teil macht alle (`mp_test.ps1 -Connection full`), die anderen laufen mit
 `short` und starten nur die Welten, die ihre Schlüssel brauchen. Ist eine Verbindungsprüfung rot, laufen alle Schlüssel dieses Teils
 mit `full` nach. „N checks not run because …“ heißt: Ein Spiel fehlte; diese Schlüssel laufen gemeinsam nach.

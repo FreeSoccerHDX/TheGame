@@ -53,6 +53,11 @@
 .PARAMETER CpuShare    Share of the logical CPU cores the run may use (default 0.75). The script pins itself to that many
                        cores and runs at BelowNormal priority; every Godot, dotnet and mp_test process it starts inherits
                        both, so the PC stays usable (about 70-80 % load). 1 = all cores.
+.PARAMETER OtherCpu    Before the build and before the reruns: wait until programs outside the tests (everything that does not run
+                       at BelowNormal or Idle priority) use less than this percentage of the CPU for a minute (default 40;
+                       0 = do not wait). The tests run at BelowNormal and starve beside them: games stood still for minutes
+                       and healthy checks turned red.
+.PARAMETER OtherWaitMinutes  Longest such wait (default 60); then the run starts anyway, with a warning.
 .PARAMETER DryRun      Only print the shards.
 .PARAMETER NoRetry     No reruns: every red check is a failure (exit 1).
 .PARAMETER RetryParallel  Reruns at the same time (default 3, at most one per worker copy).
@@ -84,6 +89,8 @@ param(
     [int]$TimeoutMinutes = 45,
     [int]$NetTimeoutMs = 60000,
     [double]$CpuShare = 0.75,
+    [int]$OtherCpu = 40,
+    [int]$OtherWaitMinutes = 60,
     [switch]$DryRun,
     [switch]$SkipCore,
     [switch]$ShowAll,
@@ -326,6 +333,46 @@ Write-Info ("project {0}`nwork    {1}" -f $Project, $WorkDir)
 foreach ($s in $shards) { Write-Info ("  {0,-3} ~{1,4:0} s  {2}{3}" -f $s.Name, $s.Est, $(if ($s.Connection) { "[$($s.Connection)] " }), $s.Keys) }
 if ($DryRun -and -not $RetryOf) { return }
 
+# ---------------------------------------------------------------- CPU load of other programs
+
+if (-not ('GwCpu' -as [type])) {
+    Add-Type 'using System.Runtime.InteropServices; public static class GwCpu { [DllImport("kernel32.dll")] public static extern bool GetSystemTimes(out long idle, out long kernel, out long user); }'
+}
+$script:cpuLast = $null
+# CPU use since the last call in percent of the machine, without processes at BelowNormal or Idle priority (tests, also
+# those of other runs). $null at the first call. Processes that ended in between count as others: measure in short steps.
+function Measure-OtherCpu {
+    $idle = [long]0; $kernel = [long]0; $user = [long]0
+    if (-not [GwCpu]::GetSystemTimes([ref]$idle, [ref]$kernel, [ref]$user)) { return $null }
+    $low = @{ }
+    foreach ($p in [System.Diagnostics.Process]::GetProcesses()) {
+        # Id 0 is the idle process; protected system processes refuse the question and count as others.
+        try { if ($p.Id -ne 0 -and @('BelowNormal', 'Idle') -contains "$($p.PriorityClass)") { $low["$($p.Id) $($p.StartTime.Ticks)"] = $p.TotalProcessorTime.Ticks } } catch { } finally { $p.Dispose() }
+    }
+    $old = $script:cpuLast; $script:cpuLast = [pscustomobject]@{ Idle = $idle; All = ($kernel + $user); Low = $low } # kernel contains idle
+    if (-not $old -or $script:cpuLast.All -le $old.All) { return $null }
+    $lowTicks = [long]0
+    foreach ($k in $low.Keys) { $lowTicks += $low[$k] - $(if ($old.Low.ContainsKey($k)) { $old.Low[$k] } else { 0 }) }
+    $all = $script:cpuLast.All - $old.All
+    return [Math]::Max(0.0, [Math]::Min(100.0, 100.0 * ($all - ($idle - $old.Idle) - $lowTicks) / $all))
+}
+function Wait-OtherCpu([string]$before) {
+    if ($OtherCpu -le 0) { return }
+    $since = Get-Date; $calm = 0; $told = $false
+    $null = Measure-OtherCpu
+    while ($calm -lt 6) {
+        Start-Sleep -Seconds 10
+        $now = Measure-OtherCpu
+        if ($null -eq $now -or $now -lt $OtherCpu) { $calm++; continue }
+        $calm = 0
+        if (-not $told) { $told = $true; Write-Host ("Andere Programme belegen {0:0} % der CPU: warte vor {1}, bis es unter {2} % sind (hoechstens {3} min)" -f $now, $before, $OtherCpu, $OtherWaitMinutes) }
+        if (((Get-Date) - $since).TotalMinutes -ge $OtherWaitMinutes) { Write-Host ("WARNUNG: andere Programme belegen weiter {0:0} % der CPU, Start trotzdem; rote Pruefungen sind dann wenig wert" -f $now); return }
+    }
+    if ($told) { Write-Host ("CPU wieder frei nach {0:0} min" -f ((Get-Date) - $since).TotalMinutes) }
+}
+$otherLoad = New-Object System.Collections.Generic.List[double] # one value per 5 s while the shards run
+if (-not $RetryOf) { Wait-OtherCpu 'dem Testlauf' }
+
 # ---------------------------------------------------------------- build once, copy per shard
 
 $t0 = Get-Date
@@ -429,6 +476,7 @@ if ($RetryOf) {
     $queue = New-Object System.Collections.Generic.List[object]
     foreach ($r in @($running | Where-Object { $_.Shard.Kind -eq 'tour' }) + @($running | Where-Object { $_.Shard.Kind -eq 'mp' } | Sort-Object { - $_.Shard.Est })) { $queue.Add($r) }
     $pending = New-Object System.Collections.Generic.List[object]
+    $null = Measure-OtherCpu
     while ($queue.Count -gt 0 -or $pending.Count -gt 0) {
         while ($queue.Count -gt 0) {
             $r = $queue[0]; $used = 0
@@ -441,6 +489,7 @@ if ($RetryOf) {
             Write-Info ("{0:mm\:ss} started {1}, log {2}" -f ((Get-Date) - $t0), $r.Shard.Name, $r.Out)
         }
         Start-Sleep -Seconds 5
+        $now = Measure-OtherCpu; if ($null -ne $now) { $otherLoad.Add($now) }
         foreach ($r in $pending.ToArray()) {
             $age = ((Get-Date) - $r.Started).TotalMinutes
             if (-not $r.Proc.HasExited -and $age -gt $TimeoutMinutes) {
@@ -778,7 +827,7 @@ if ($units.Count -and -not $skip) {
         $todo = @($units | Where-Object { -not $_.Read })
         if ($todo.Count -eq 0) { break }
         if ($DryRun) { foreach ($u in $todo) { if (Test-Path (Join-Path $LogDir "$($u.Name).log")) { Read-UnitResult $u $false $null } } }
-        else { Invoke-Units $todo }
+        else { Wait-OtherCpu 'dem Nachlauf'; Invoke-Units $todo }
         foreach ($u in $todo) {
             $u.Read = $true
             if (-not $u.Result) { continue }
@@ -876,6 +925,13 @@ $startCrashes = @(Get-ChildItem $LogDir -Filter '*.log' | Where-Object { $_.Name
 foreach ($l in $startCrashes) { Add-Wrapped $l }
 foreach ($l in $caughtUp) { Add-Wrapped $l }
 if ($skip) { $report.Add($skip) }
+$loadText = ''
+if ($otherLoad.Count) {
+    $busy = 100.0 * @($otherLoad | Where-Object { $_ -ge 40 }).Count / $otherLoad.Count
+    $loadText = "andere Programme: im Mittel {0:0} % der CPU, {1:0} % der Zeit ueber 40 %" -f ($otherLoad | Measure-Object -Average).Average, $busy
+    if ($busy -ge 10) { $loadText = "WARNUNG: $loadText; die Tests liefen gebremst, rote Pruefungen koennen daher kommen" }
+    $report.Add($loadText)
+}
 $flakyHead = "WACKELIG: $($flakyKeys.Count) Schluessel rot im Volltest, allein gruen. Das ist KEIN sauberer Durchlauf (Exit 2)."
 if ($flakyKeys.Count) {
     $report.Add($(if ($real.Count) { $flakyHead -replace ' \(Exit 2\)', '' } else { $flakyHead }))
@@ -894,6 +950,7 @@ else {
     # Only what failed, one line each, cut at 300 characters (whole lines: summary.txt).
     function Write-Cut([string]$l) { Write-Host $(if ($l.Length -gt 300) { $l.Substring(0, 300) + ' ...' } else { $l }) }
     if ($skip) { Write-Host $skip }
+    if ($loadText -like 'WARNUNG*') { Write-Host $loadText }
     foreach ($w in @($rows | Where-Object { $_.Note })) { Write-Host ("[{0}] {1}" -f $w.Shard, $w.Note) }
     foreach ($l in $caughtUp) { Write-Cut $l }
     foreach ($l in ($real | Select-Object -First 80)) { Write-Cut $l }
