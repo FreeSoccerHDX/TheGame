@@ -254,7 +254,7 @@ public partial class Main
                 // 0.49 (20261223_081858): counted in the server's position messages by their tick, not once per frame of this
                 // client: with one frame a second the five messages in it counted as one.
                 var ticks = new List<long>();
-                (double, double)? last = null;
+                (double, double)? last = ids.Count > 0 && _session.Units.Get(ids[0]) is { } first ? (first.X, first.Z) : null;
                 void OnPoses(GameEvent e)
                 {
                     var poses = e is UnitPosesEvent up ? UnitPoseCodec.Decode(up.Data) : (e as UnitMovesEvent)?.Poses;
@@ -271,6 +271,8 @@ public partial class Main
                 if (_session != null) _session.Actions.EventReceived -= OnPoses;
                 return (ticks.Count, ticks.Count >= 2 ? (ticks[^1] - ticks[0]) * GameAuthority.TickSeconds / (ticks.Count - 1) : double.NaN);
             }
+            // The far units come once a second: counted from their first step on (the order takes a moment to reach them).
+            var (setOut, _) = await Watch(10, 1);
             var (before, _) = await Watch(2.5);
             if (!InGame) return;
             rig.SetFreeMode(true);
@@ -301,7 +303,7 @@ public partial class Main
             await WaitFor(() => !InGame || notice != null, 4);
             string camInfo = notice;
             okSee = ids.Count == 3 && camThere && before is >= 1 and <= 4 && after >= 8 && mean < 0.45 && camInfo != null && camInfo.EndsWith(" Hero");
-            see = Inv($"3 workers {len:0} m from the hero: position updates {before} in 2.5 s with the camera at the hero, {after} in up to 6 s with the free camera 185 m out (mean {mean:0.00} s), server: {camInfo}");
+            see = Inv($"3 workers {len:0} m from the hero: set out {setOut == 1}, position updates {before} in 2.5 s with the camera at the hero, {after} in up to 6 s with the free camera 185 m out (mean {mean:0.00} s), server: {camInfo}");
 
             // Spying: a forged camera point 600 m away at two bandits (no own buildings or units there) is pulled back.
             rig.SetFreeMode(false);
