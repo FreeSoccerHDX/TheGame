@@ -144,6 +144,7 @@ public partial class Main
         var jobs0 = _authority.Village?.JobsOf(team) is { } j ? new Dictionary<string, int>(j) : null;
         var mode0 = _authority.EnemyMode;
         _session.Actions.EventReceived += OnEvent;
+        var bag = MakeBagRoom49(inv, 8); // 0.49: room for the bow's material and the arrows
         try
         {
             var tf = tc.GetFootprint();
@@ -370,6 +371,7 @@ public partial class Main
             StationWindow.Find(_hud)?.Close();
             CharacterWindow.Find(_hud)?.Close();
             foreach (long id in placed) _authority.Buildings.Remove(id);
+            GiveBack49(inv, bag);
         }
         GD.Print("[auto] weapons: done");
     }

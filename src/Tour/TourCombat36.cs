@@ -37,6 +37,7 @@ public partial class Main
         var spawned = new List<long>();
         var rig = _world.Rig;
         var v = _authority.VitalsOf(me);
+        var bag = MakeBagRoom49(inv, 4); // 0.49: a full bag takes no arrows, and the bow does not shoot
         void Heal() => v?.Set(Math.Max(v.Food, 80), Math.Max(v.Water, 80), 100);
         try
         {
@@ -290,6 +291,7 @@ public partial class Main
             RemoveTourWalls(placed);
             _authority.EnemyMode = mode0;
             _authority.Handle(me, new DebugGearCommand(GearRules.Weapon, weapon0));
+            GiveBack49(inv, bag);
             Heal();
         }
         GD.Print("[auto] combat36: done");
