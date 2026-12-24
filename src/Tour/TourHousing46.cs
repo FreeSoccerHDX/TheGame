@@ -261,7 +261,7 @@ public partial class Main
                     a.AddUpgradeWork(house, 1000);
                 }
                 GD.Print($"[mp] housing46: host upgrade ordered by the guest {ordered}, level {UpgradeRules.Level(house)} ok={ordered && UpgradeRules.Level(house) == 2}");
-                await Wait(6); // the guest looks at the unmet need
+                await MpMeet49("housing46 need", dir); // the guest has looked at the unmet need
                 PowerFor46(house);
                 await WaitFor(() => !InGame || HousingRules.HasPower(house), 10);
                 var u = a.Units.Get(a.SpawnWorker(team, f.CenterX, f.Z0 - 2));
@@ -283,7 +283,8 @@ public partial class Main
                 var def = BuildingDatabase.Get(HousingRules.Tenement);
                 long id = Of(HousingRules.Tenement).Id;
                 Building House() => _session.Buildings.Get(id);
-                await Wait(1);
+                // 0.49: the capacity comes with a message of its own, after the houses: read before it, "+10" was counted from the old one.
+                await WaitFor(() => !InGame || _session.Village.Population(team).Capacity == VillageRules.Capacity(_session.Buildings.All, team), 30);
                 int cap0 = _session.Village.Population(team).Capacity;
                 _session.Actions.Send(new UpgradeBuildingCommand(id));
                 bool up = await WaitFor(() => !InGame || UpgradeRules.Level(House()) == 2, 60);
@@ -293,6 +294,7 @@ public partial class Main
                 GD.Print($"[mp] housing46: guest upgrade {up}, {HousingRules.Places(House(), def)} places, capacity +10 {cap}, look {tier} ok={up && cap && tier == 1 && InGame}");
                 string Needs() => string.Join(",", HousingRules.Needs(House(), def, _session.Buildings.All, _session.Village).Select(n => n.Met));
                 string before = Needs();
+                await MpMeet49("housing46 need", dir); // now the host brings the power
                 bool met = await WaitFor(() => !InGame || Needs() == "True,True,True", 60);
                 GD.Print($"[mp] housing46: guest needs '{before}' -> '{Needs()}' ok={before == "True,True,False" && met && InGame}");
                 bool rested = await WaitFor(() => !InGame || _session.Units.All.Any(u => HousingRules.IsRested(u, _session.Clock.Day)), 150);

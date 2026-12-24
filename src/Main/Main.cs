@@ -1444,7 +1444,9 @@ public partial class Main : Node
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
             if (role == "a") _ = WatchRemoteJumps(dir); // 0.10 (TourJump.cs)
-            if (InGame && MpRuns("caves38")) MpCaveHash38(); // 0.38: the same cave mesh in every process (TourCaves38.cs)
+            // 0.38: the same cave mesh in every process (TourCaves38.cs). 0.49: only in the games mp_test compares. It stops the main
+            // thread: on a full PC a guest of a pair stood for over a minute here and lost the server.
+            if ((role is "a" or "b" or "host" or "walk") && InGame && MpRuns("caves38")) MpCaveHash38();
 
             if (role is "a" or "b" or "host" or "walk")
             {
