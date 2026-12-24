@@ -99,7 +99,7 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
   behauptet, bekommt weder Schlüssel noch Beweis. So bleibt der Held auch an einer neuen Adresse derselbe.
 * Wird die Adresse eines Listeneintrags geändert, geht der Schlüssel mit (`ClientSecrets.MoveAddress`).
 * Kommt jemand unter einem bekannten Namen mit anderer Kennung, sagt es ihm das Spiel (`ServerSession.NameKnown`). Der
-  Host gibt ihm den früheren Helden mit `/zuordnen <Name>` zurück.
+  Host gibt ihm den früheren Helden mit `/identity <name>` zurück.
 * Passt etwas nicht, entscheidet `JoinFit` (Version, Protokoll, Weltgenerator, Prüfsumme der Grunddaten ohne Wiki und
   Aufgaben) und sagt, wer aktualisieren muss. Serverliste und Beitritt benutzen dieselbe Regel.
 * Im selben Netz: Die Serverliste ruft per UDP-Broadcast auf Port 7776 (`LanFinder49.cs`), offene Welten antworten mit

@@ -6,16 +6,16 @@ using Gnomeworks.Game;
 namespace Gnomeworks.Net;
 
 // 0.31 script API for chat commands and rich chat (docs/MODDING.md "Chat-Befehle"):
-//   game.register_command({ name = "tanz", description = "…", usage = "/tanz [Stil]", aliases = {"dance"},
-//                           permission = "mymod.command.tanz", public = true,
+//   game.register_command({ name = "dance", description = "…", usage = "/dance [style]", aliases = {"d"},
+//                           permission = "mymod.command.dance", public = true,
 //                           args = { { name = "Stil", options = {"wild", "ruhig"}, optional = true } } },
 //                         function(player, args) … return "Antwort" end)
-//     Registers /tanz for the mod. The permission must start with "<modid>." (default "<modid>.command.<name>");
+//     Registers /dance for the mod. The permission must start with "<modid>." (default "<modid>.command.<name>");
 //     public = true lets every player use it unless a group denies it. The handler gets the player table
 //     { id = netId, name = "Udo" } and the argument list; a returned text is the reply (error with a second value true).
 //   game.chat(parts [, player]) sends a line to everybody or one net id: parts is a text or a list of part tables
 //     { text = "…", color = "#e8c860" | "gold", bold = true, italic = true, hover = "…",
-//       click = "url" | "run" | "suggest" | "copy", value = "https://…" | "/hilfe" | "…" }.
+//       click = "url" | "run" | "suggest" | "copy", value = "https://…" | "/help" | "…" }.
 //     Scripts cannot make "run as server" parts.
 public sealed partial class GameAuthority
 {

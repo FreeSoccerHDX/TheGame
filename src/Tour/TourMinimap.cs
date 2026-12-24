@@ -256,7 +256,7 @@ public partial class Main
     }
 
     /// <summary>
-    /// Tour step "wplist": the waypoint list by key L, by "/wegpunkt" and from the map; nearest first, another player's
+    /// Tour step "wplist": the waypoint list by key L, by "/waypoint" and from the map; nearest first, another player's
     /// public waypoint only to look at, his private one absent; "Ziel" (compass + minimap), editing from the list, deleting
     /// an own one, arriving clears the target; the switch "Wegpunkte" is saved; a built post's pennant takes the colour.
     /// </summary>
@@ -314,11 +314,11 @@ public partial class Main
             await Shot(dir, "wplist_window");
             GD.Print($"[auto] wplist: L opens {list.IsOpen}: '{list.ShownText}' order {order}, rights as the server's rule (other's shared: co-op may change it, own deletable) {rights}, other's private absent {W("Fremd Geheim") == null} ok={list.IsOpen && order && rights && W("Fremd Geheim") == null}");
 
-            // L closes; "/wegpunkt" in the chat opens; the map button opens.
+            // L closes; "/waypoint" in the chat opens; the map button opens.
             PressKey(Key.L);
             await Frames(2);
             bool closed = !list.IsOpen;
-            _chat.Send("/wegpunkt");
+            _chat.Send("/waypoint");
             await Frames(3);
             bool byChat = list.IsOpen;
             list.Close();
@@ -332,7 +332,7 @@ public partial class Main
             list.Close();
             map.Close();
             await Frames(2);
-            GD.Print($"[auto] wplist: L closes {closed}, '/wegpunkt' opens {byChat}, map button opens {byMap} ok={closed && byChat && byMap}");
+            GD.Print($"[auto] wplist: L closes {closed}, '/waypoint' opens {byChat}, map button opens {byMap} ok={closed && byChat && byMap}");
 
             // "Ziel": compass and minimap point there.
             list.Open();
@@ -434,7 +434,7 @@ public partial class Main
     /// MP group "minimap" (dedicated server): Mira (mma) builds two posts – "Turm Offen" (Alle, Blau) and "Geheimposten" (Nur
     /// ich, Rot) – and sets "Ferne Quelle" (Alle, far) and "Mein Versteck" (Nur ich). Bodo (mmb) joins later next to her:
     /// the public pennant shows blue, the private one neutral; his minimap shows Mira and only the shared waypoints;
-    /// "/wegpunkt" opens his list with exactly the shared ones (nearest first, nothing to delete), "Ziel" works; when Mira
+    /// "/waypoint" opens his list with exactly the shared ones (nearest first, nothing to delete), "Ziel" works; when Mira
     /// jumps 900 m away she is no longer on his minimap.
     /// </summary>
     async Task MpMinimap(string role, IPlayerDirectory dir)
@@ -519,9 +519,9 @@ public partial class Main
 
                 await MpMinimapContent(mm, p); // 0.33 (N2): Mira's clan buildings, forest and rocks (TourMinimapContent.cs)
 
-                // The list by "/wegpunkt": the shared ones, nearest first, nothing to delete; "Ziel".
+                // The list by "/waypoint": the shared ones, nearest first, nothing to delete; "Ziel".
                 var list = WaypointListWindow.Find(_hud);
-                _chat.Send("/wegpunkt");
+                _chat.Send("/waypoint");
                 await WaitFor(() => !InGame || list?.IsOpen == true, 5);
                 list?.Refresh();
                 string names = string.Join(",", list?.Entries.Select(e => e.Waypoint.Name) ?? Array.Empty<string>());

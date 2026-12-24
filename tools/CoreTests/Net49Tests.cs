@@ -16,7 +16,7 @@ public static class Net49Tests
     {
         add("net 0.49: a server known by its id is the same at a new address: proof instead of the key", KnownServerAtNewAddress);
         add("net 0.49: editing the address of a list entry keeps the key", MovedAddress);
-        add("net 0.49: the same name under another identity is noticed; /zuordnen gives the earlier hero back", Assign);
+        add("net 0.49: the same name under another identity is noticed; /identity gives the earlier hero back", Assign);
         add("net 0.49: versions: older, newer and different base data get their own text", Versions);
         add("net 0.49: access 'ask' and 'list', temporary ban of an address, settings survive a restart", Access);
         add("net 0.49: clan chat reaches only the clan, a whisper only one player", Channels);

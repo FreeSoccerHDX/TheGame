@@ -162,7 +162,7 @@ public static class Program
         LateMilitary46Tests.Register(Add); // 0.46: Kanonenturm, Teslaturm, Kampfdrohne, late raids, steam at night
         Castle45Tests.Register(Add); // 0.45: Armbrustschützen, Ritter, Katapult, Burg
         ConquestTests.Register(Add); // 0.34: camp and settlement sieges, surrender, tribute
-        ChatCommandTests.Register(Add); // 0.31: permissions, command registry, completion, /hilfe pages, rich chat
+        ChatCommandTests.Register(Add); // 0.31: permissions, command registry, completion, /help pages, rich chat
         WallTests.Register(Add); // 0.31: wall joints, the hero's line building, stone defence, upgrade costs by age, ramp site
         WeatherRampTests.Register(Add); // 0.31: gradual weather (staged ramps, event storms, clients follow)
         BuildingWindowTests.Register(Add); // 0.31: building windows, watchtower crew, soldiers apart, stock categories, tooltip wrap

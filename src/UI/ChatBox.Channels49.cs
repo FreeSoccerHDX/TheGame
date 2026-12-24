@@ -6,7 +6,7 @@ using Gnomeworks.Net;
 
 namespace Gnomeworks.UI;
 
-// 0.49 chat: a switch "Alle / Clan" left of the line (also Tab in a plain line), whispers ("/w Name Text"), and while the
+// 0.49 chat: a switch "Alle / Clan" left of the line (also Tab in a plain line), whispers ("/w name text"), and while the
 // line is open the whole history in a scroll area (wheel, bar) instead of the last twelve lines.
 public partial class ChatBox
 {
@@ -61,7 +61,7 @@ public partial class ChatBox
         _channel.Name = "Channel";
         _channel.FocusMode = FocusModeEnum.None;
         _channel.Visible = false;
-        _channel.TooltipText = "Wer deine Nachricht liest: alle oder nur dein Clan.\nTab wechselt auch. „/w Name Text“ flüstert einem Spieler.";
+        _channel.TooltipText = "Wer deine Nachricht liest: alle oder nur dein Clan.\nTab wechselt auch. „/w name text“ flüstert einem Spieler.";
         _channel.Pressed += ToggleChannel;
         row.AddChild(_channel);
         row.AddChild(_input);

@@ -230,6 +230,7 @@ public sealed class LangBook
             var inner = Piece(core, depth);
             return new(s[..from] + inner.Text + s[(from + core.Length)..], inner.Missing);
         }
+        if (s[0] == '/' && Command.IsMatch(s)) return new(s, null);
         if (Exact(s) is { } exact) return new(exact, null);
         if (depth >= MaxDepth) return new(s, s);
         var best = ByFormat(s, depth);
@@ -362,6 +363,8 @@ public sealed class LangBook
     // ---- parts ----
 
     static readonly Regex Tag = new(@"\[/?[a-z_]+(?:[= ][^\]]*)?\]|\*\*", RegexOptions.CultureInvariant);
+    /// <summary>"/give &lt;player&gt; [amount]": chat commands are English in every language.</summary>
+    static readonly Regex Command = new(@"^/[a-z?]+(?: (?:--ip|[a-z]+|<[^<>]*>|\[[^\[\]]*\]))*$", RegexOptions.CultureInvariant);
     static readonly Regex Sentence = new(@"(?<=\p{L}{3}[.!?…]|[)“""%][.!?…]|[!?…]) (?=[\p{Lu}„\d{(])", RegexOptions.CultureInvariant);
     static readonly string[] Separators = { " · ", " | ", " → ", " – ", "; ", "  ", "] ", ": ", ", ", " + ", " / ", " × ", "× " };
 
@@ -408,22 +411,23 @@ public sealed class LangBook
     /// </summary>
     Shown? AroundKnown(string s, int depth)
     {
-        int length = 0, from = 0, cuts = 0;
+        int length = 0, from = 0, gap = 0, cuts = 0;
         string english = null;
         void Cut(int at, int width)
         {
             if (at <= 0 || at + width >= s.Length || ++cuts > MaxCuts) return;
-            if (at > length && Exact(s[..at]) is { } head) (length, from, english) = (at, 0, head);
+            if (at > length && Exact(s[..at]) is { } head) (length, from, gap, english) = (at, 0, width, head);
             int tail = s.Length - at - width;
-            if (tail > length && Exact(s[(at + width)..]) is { } end) (length, from, english) = (tail, at + width, end);
+            if (tail > length && Exact(s[(at + width)..]) is { } end) (length, from, gap, english) = (tail, at + width, width, end);
         }
         for (int i = s.IndexOf('\n'); i >= 0; i = s.IndexOf('\n', i + 1)) Cut(i, 1);
         if (s.IndexOf('\n') < 0) foreach (Match m in Sentence.Matches(s)) Cut(m.Index, 1);
         if (s.IndexOf('\n') < 0) foreach (string sep in Separators) // lines first: a cut inside a line would tear it apart
             for (int i = s.IndexOf(sep, StringComparison.Ordinal); i >= 0; i = s.IndexOf(sep, i + 1, StringComparison.Ordinal)) Cut(i, sep.Length);
         if (english == null) return null;
-        var rest = Piece(from == 0 ? s[length..] : s[..from], depth);
-        return new(from == 0 ? english + rest.Text : rest.Text + english, rest.Missing);
+        // Without the separator: ": Im Weg: Truhe" would not fit "Im Weg: {0}".
+        var rest = Piece(from == 0 ? s[(length + gap)..] : s[..(from - gap)], depth);
+        return new(from == 0 ? english + s[length..(length + gap)] + rest.Text : rest.Text + s[(from - gap)..from] + english, rest.Missing);
     }
 
     Shown Around(string s, string open, string close, int depth)

@@ -409,20 +409,20 @@ Handeln (jede Aktion wird geprüft; eine falsche Angabe ist ein Fehler und schal
 
 ### Chat-Befehle
 
-Befehle eines Skripts erscheinen in `/hilfe` und in der Tab-Vervollständigung aller, die sie benutzen dürfen. Der Server prüft das
+Befehle eines Skripts erscheinen in `/help` und in der Tab-Vervollständigung aller, die sie benutzen dürfen. Der Server prüft das
 Recht, bevor die Funktion läuft:
 
 ```lua
 game.register_command({
-  name = "tanz", aliases = { "dance" },
-  usage = "/tanz [Stil]", description = "Lässt dich tanzen",
-  permission = "tanzmod.command.tanz", -- ohne Angabe: <modid>.command.<name>
+  name = "dance", aliases = { "jig" },
+  usage = "/dance [style]", description = "Lässt dich tanzen",
+  permission = "dancemod.command.dance", -- ohne Angabe: <modid>.command.<name>
   public = true,                       -- alle dürfen (außer eine Gruppe verbietet es); false = nur mit dem Recht
-  args = { { name = "Stil", options = { "wild", "ruhig" }, optional = true } },
+  args = { { name = "style", options = { "wild", "calm" }, optional = true } },
   -- statt options auch completer: "player", "item", "weather", "time", "command"
 }, function(player, args)              -- player = { id = <net id>, name = "Udo" }, args = Liste der Wörter
   game.chat({ { text = player.name .. " tanzt ", color = "gold" },
-              { text = args[1] or "normal", bold = true, hover = "Stil", click = "suggest", value = "/tanz wild" } })
+              { text = args[1] or "normal", bold = true, hover = "Stil", click = "suggest", value = "/dance wild" } })
   return "Du tanzt."                   -- Antwort; return text, true = Fehlermeldung
 end)
 ```
@@ -430,7 +430,7 @@ end)
 Teile einer Chatzeile: `text`, `color` (`#rrggbb` oder gold, rot, grün, blau, gelb, orange, grau, weiß, türkis, lila), `bold`, `italic`,
 `hover` (Text beim Zeigen) und `click` mit `value`: `"url"` (nur http/https; vor dem Öffnen wird gefragt), `"run"` (führt `/…` mit den
 Rechten der klickenden Person aus), `"suggest"` (schreibt den Text in die Chatzeile), `"copy"` (Zwischenablage). Rechte
-vergibt `server.json` wie die des Spiels (`tanzmod.*`, siehe [SERVER.md](SERVER.md)).
+vergibt `server.json` wie die des Spiels (`dancemod.*`, siehe [SERVER.md](SERVER.md)).
 
 ### Grenzen und Fehler
 

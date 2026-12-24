@@ -8,7 +8,7 @@ namespace Gnomeworks.Net;
 // permission node it needs and completers for its arguments. The game registers its own commands
 // (GameAuthority.Commands.cs); mods register theirs through the script API (game.register_command) or
 // CommandRegistry.Register from C#. The authority sends every player the commands it may use (CommandListEvent);
-// the chat line completes from that list (ChatCompletion), /hilfe pages through it (HelpPages). Godot-free.
+// the chat line completes from that list (ChatCompletion), /help pages through it (HelpPages). Godot-free.
 
 /// <summary>Completer keys the client resolves itself (players, items, weather) or gets from the server (Values).</summary>
 public static class Completers
@@ -17,7 +17,7 @@ public static class Completers
     public const string Player = "player";
     /// <summary>Item ids without "item." ("bread").</summary>
     public const string Item = "item";
-    /// <summary>Weather keys (klar, regen, …, auto).</summary>
+    /// <summary>Weather keys (clear, rain, …, auto).</summary>
     public const string Weather = "weather";
     /// <summary>Times of day (06:00 …).</summary>
     public const string Time = "time";
@@ -30,8 +30,7 @@ public static class Completers
     /// <summary>Banned players (server list).</summary>
     public const string Banned = "banned";
 
-    public static readonly string[] WeatherKeys = { "klar", "bewölkt", "nebel", "regen", "gewitter", "schnee", "auto" };
-    public static readonly string[] WeatherKeysEnglish = { "clear", "cloudy", "fog", "rain", "storm", "snow", "auto" }; // 0.49: the server takes both
+    public static readonly string[] WeatherKeys = { "clear", "cloudy", "fog", "rain", "storm", "snow", "auto" };
     public static readonly string[] Times = { "06:00", "08:00", "12:00", "18:00", "21:00", "00:00" };
 }
 
@@ -57,11 +56,11 @@ public sealed class CommandSpec
     /// <summary>Lower-case name without "/".</summary>
     public string Name { get; init; }
     public IReadOnlyList<string> Aliases { get; init; } = Array.Empty<string>();
-    /// <summary>"/kick &lt;Spieler&gt; [Grund]".</summary>
+    /// <summary>"/kick &lt;player&gt; [reason]".</summary>
     public string Usage { get; init; }
-    /// <summary>Short German description (one line in /hilfe).</summary>
+    /// <summary>Short German description (one line in /help).</summary>
     public string Description { get; init; }
-    /// <summary>Longer German help (/hilfe &lt;befehl&gt;); empty = the description.</summary>
+    /// <summary>Longer German help (/help &lt;command&gt;); empty = the description.</summary>
     public string Details { get; init; } = "";
     /// <summary>Permission node ("game.command.kick", "mymod.command.dance").</summary>
     public string Permission { get; init; }
@@ -79,7 +78,7 @@ public sealed class CommandSpec
     public CommandInfo Info() => new(Name, Aliases.ToList(), Usage, Description, Args.ToList(), Owner);
 }
 
-/// <summary>A command as the client sees it (CommandListEvent): enough for completion and /hilfe.</summary>
+/// <summary>A command as the client sees it (CommandListEvent): enough for completion and /help.</summary>
 public sealed record CommandInfo(string Name, List<string> Aliases, string Usage, string Description, List<CommandArg> Args, string Owner = "game");
 
 /// <summary>All commands of a world (authority side).</summary>
@@ -201,7 +200,7 @@ public static class ChatCompletion
         string word = lastSpace < 0 ? line[1..] : line[(lastSpace + 1)..];
         if (lastSpace < 0)
         {
-            // Command names first, then aliases ("/hil" → /hilfe).
+            // Command names first, then aliases ("/wp" → /waypoint).
             foreach (var c in commands.OrderBy(c => c.Name, StringComparer.Ordinal))
             {
                 if (c.Name.StartsWith(word, StringComparison.OrdinalIgnoreCase))
@@ -234,7 +233,7 @@ public static class ChatCompletion
             .Take(MaxSuggestions).ToList();
     }
 
-    /// <summary>The usage hint for the line ("/kick &lt;Spieler&gt; [Grund]"), or null.</summary>
+    /// <summary>The usage hint for the line ("/kick &lt;player&gt; [reason]"), or null.</summary>
     public static CommandInfo Current(string line, IReadOnlyList<CommandInfo> commands)
     {
         if (string.IsNullOrEmpty(line) || !line.StartsWith("/") || !line.Contains(' ')) return null;
@@ -250,7 +249,7 @@ public static class ChatCompletion
     }
 }
 
-/// <summary>/hilfe: one command per line, pages with clickable "« Zurück" / "Weiter »", and the details of one command.</summary>
+/// <summary>/help: one command per line, pages with clickable "« Zurück" / "Weiter »", and the details of one command.</summary>
 public static class HelpPages
 {
     public const int PerPage = 8;
@@ -258,14 +257,14 @@ public static class HelpPages
     public static int PageCount(int commands) => Math.Max(1, (commands + PerPage - 1) / PerPage);
 
     /// <summary>The lines of page <paramref name="page"/> (1-based, clamped): header, one line per command, footer.</summary>
-    public static List<List<ChatPart>> Page(IReadOnlyList<CommandSpec> commands, int page, string helpCommand = "hilfe")
+    public static List<List<ChatPart>> Page(IReadOnlyList<CommandSpec> commands, int page, string helpCommand = "help")
     {
         int pages = PageCount(commands.Count);
         page = Math.Clamp(page, 1, pages);
         var lines = new List<List<ChatPart>>
         {
             new ChatBuilder().Text($"Befehle – Seite {page}/{pages}", "#e8c860", bold: true)
-                .Text($" · /{helpCommand} <Befehl> erklärt einen", "#9aa4aa").Build(),
+                .Text($" · /{helpCommand} <command> erklärt einen", "#9aa4aa").Build(),
         };
         foreach (var c in commands.Skip((page - 1) * PerPage).Take(PerPage))
         {

@@ -20,7 +20,7 @@ public partial class Main
     /// Tour step "waypoints": builds a marker post from the build menu ("Wege"), uses it (window, screenshot), names it
     /// "Lager Nord" with the camp symbol and "Alle"; sets a private one from the map (Umschalt + Klick) and opens it with a
     /// click on the map (screenshot of the map); compass dots and the names in the world (screenshot); a scripted second
-    /// player sees only the shared one; the layer switch hides everything; "/wegpunkt liste"; clean-up.
+    /// player sees only the shared one; the layer switch hides everything; "/waypoint list"; clean-up.
     /// </summary>
     async Task TourWaypoints(string dir)
     {
@@ -144,11 +144,11 @@ public partial class Main
             await Wait(0.4);
             GD.Print($"[auto] waypoints: switch off hides compass dots {dotsOff} and names {namesOff}, on again {labels?.ShownCount} ok={dotsOff == 0 && namesOff == 0 && labels?.ShownCount >= 2}");
 
-            // 7) Chat: "/wegpunkt liste".
-            _session.Actions.Send(new ChatCommand("/wegpunkt liste"));
+            // 7) Chat: "/waypoint list".
+            _session.Actions.Send(new ChatCommand("/waypoint list"));
             await Frames(3);
             string list = chats.LastOrDefault() ?? "";
-            GD.Print($"[auto] waypoints: /wegpunkt liste '{list.Replace('\n', ' ')}' ok={list.Contains("Wegpunkte (2)") && list.Contains("Lager Nord") && list.Contains("Erzader")}");
+            GD.Print($"[auto] waypoints: /waypoint list '{list.Replace('\n', ' ')}' ok={list.Contains("Wegpunkte (2)") && list.Contains("Lager Nord") && list.Contains("Erzader")}");
 
             // 8) Clean-up: delete the map one, demolish the post: both gone.
             _session.Actions.Send(new WaypointCommand("remove", mapId));

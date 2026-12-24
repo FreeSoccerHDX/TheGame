@@ -114,7 +114,7 @@ public sealed class PlayerIdentities
     }
 
     /// <summary>
-    /// "/zuordnen": who joins as <paramref name="current"/> is <paramref name="old"/> from now on (hero, clan, rights). The
+    /// "/identity": who joins as <paramref name="current"/> is <paramref name="old"/> from now on (hero, clan, rights). The
     /// old key no longer opens it. Null = done, else the German problem.
     /// </summary>
     public string Assign(string current, string old)

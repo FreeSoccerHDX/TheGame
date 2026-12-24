@@ -202,7 +202,7 @@ public static class SeasonTests
         Assert.Equal(WeatherZone.Dry, c.ZoneAt(1000, 0), "zone east");
         Assert.Equal(c.WeatherIn(WeatherZone.Cold), c.WeatherAt(-500, 7), "weather at a place = its zone");
         Assert.Equal(c.WeatherIn(WeatherZone.Temperate), c.Weather, "home weather");
-        Assert.Equal(WeatherKind.Snow, WeatherSchedule.Parse("Schnee"), "parse German");
+        Assert.Equal(WeatherKind.Snow, WeatherSchedule.Parse("snow"), "parse");
         Assert.Equal("Schnee", WeatherSchedule.Name(WeatherKind.Snow), "name");
     }
 

@@ -14,7 +14,7 @@ namespace Gnomeworks.UI;
 /// symbol, name, sharing, owner, distance and direction. Per row: "Ziel" (the compass and the minimap point there; again =
 /// off), "Bearbeiten" / "Ansehen" (the 0.32 window "Wegpunkt") and "Löschen" for waypoints set on the map that the player
 /// may change (built ones go with their post). Opened with "toggle_waypoint_list" (L), the button "Wegpunkte-Liste" in
-/// the map (M) or "/wegpunkt" in the chat. Rules: <see cref="WaypointListRules"/>. Created by Main.BindMinimap as child
+/// the map (M) or "/waypoint" in the chat. Rules: <see cref="WaypointListRules"/>. Created by Main.BindMinimap as child
 /// "WaypointList" of the HUD.
 /// </summary>
 public partial class WaypointListWindow : Control, INeedsMouse

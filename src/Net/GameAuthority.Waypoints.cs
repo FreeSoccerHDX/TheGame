@@ -19,7 +19,7 @@ namespace Gnomeworks.Net;
 //   now and sends one WaypointsEvent to that player only (Full on the first send of a connection = join/rejoin).
 //   It runs after every waypoint change, after team changes (TeamStore.Changed: join, leave, kick, alliances) and when
 //   a player connects; "Nur ich" never reaches anybody but the owner.
-// - Chat: "/wegpunkt liste" and "/wegpunkt hier [Name]" (public; permission game.command.waypoint).
+// - Chat: "/waypoint list" and "/waypoint here [name]" (public; permission game.command.waypoint).
 public sealed partial class GameAuthority
 {
     /// <summary>Waypoints of the world (the session's store on a host; saved as entities/waypoints.json).</summary>
@@ -293,17 +293,17 @@ public sealed partial class GameAuthority
 
     // ---------------------------------------------------------------- chat command
 
-    /// <summary>"/wegpunkt liste | hier [Name]" for every player (registered with the built-in commands).</summary>
+    /// <summary>"/waypoint list | here [name]" for every player (registered with the built-in commands).</summary>
     CommandSpec WaypointChatCommand() => new()
     {
         Name = "waypoint",
-        Aliases = new[] { "wegpunkt", "wp" },
-        Usage = "/wegpunkt <liste|hier|fenster> [Name]",
+        Aliases = new[] { "wp" },
+        Usage = "/waypoint <list|here|window> [name]",
         Description = "Eigene und geteilte Wegpunkte auflisten oder hier einen setzen",
-        Details = "/wegpunkt fenster (oder /wegpunkt allein) – öffnet die Wegpunkte-Liste (auch Taste {key:toggle_waypoint_list}).\n/wegpunkt liste – alle Wegpunkte, die du sehen darfst, mit Entfernung und Richtung.\n/wegpunkt hier [Name] – setzt an deinem Standort einen Wegpunkt (nur für dich; Teilen im Fenster auf der Karte).",
+        Details = "/waypoint window (oder nur /waypoint) – öffnet die Wegpunkte-Liste (auch Taste {key:toggle_waypoint_list}).\n/waypoint list – alle Wegpunkte, die du sehen darfst, mit Entfernung und Richtung.\n/waypoint here [name] – setzt an deinem Standort einen Wegpunkt (nur für dich; Teilen im Fenster auf der Karte).",
         Permission = "game.command.waypoint",
         Public = true,
-        Args = new[] { new CommandArg("liste|hier", Options: new List<string> { "liste", "hier", "fenster" }), new CommandArg("Name", Optional: true, Rest: true) },
+        Args = new[] { new CommandArg("list|here|window", Options: new List<string> { "list", "here", "window" }), new CommandArg("name", Optional: true, Rest: true) },
         Handler = RunWaypointChat,
     };
 
@@ -312,18 +312,18 @@ public sealed partial class GameAuthority
         int netId = ctx.NetId;
         if (!_players.TryGetValue(netId, out var p)) return ("Nur für Spieler in der Welt.", true);
         Waypoints ??= new WaypointStore();
-        string sub = ctx.Args.Count > 0 ? ctx.Args[0].ToLowerInvariant() : "liste";
-        if (sub is "hier" or "here" or "setzen")
+        string sub = ctx.Args.Count > 0 ? ctx.Args[0].ToLowerInvariant() : "list";
+        if (sub is "here")
         {
             string name = string.Join(' ', ctx.Args.Skip(1));
             int before = Waypoints.Count;
             WaypointAct(netId, p, new WaypointCommand("add", X: p.X, Z: p.Z, Name: name));
             return Waypoints.Count > before ? ("", false) : (WaypointRules.TextLimit, true);
         }
-        if (sub is "fenster" or "window") // 0.33: the game opens the list itself (Main.ChatLocalCommand); a console gets a hint
-            return ("Die Wegpunkte-Liste öffnet sich im Spiel: Taste {key:toggle_waypoint_list}, „/wegpunkt“ allein oder „Wegpunkte-Liste“ in der Karte ({key:toggle_map}).", false);
-        if (sub is not ("liste" or "list" or "l"))
-            return ("Benutzung: /wegpunkt liste, /wegpunkt fenster oder /wegpunkt hier [Name]", true);
+        if (sub is "window") // 0.33: the game opens the list itself (Main.ChatLocalCommand); a console gets a hint
+            return ("Die Wegpunkte-Liste öffnet sich im Spiel: Taste {key:toggle_waypoint_list}, „/waypoint“ allein oder „Wegpunkte-Liste“ in der Karte ({key:toggle_map}).", false);
+        if (sub is not "list")
+            return ("Benutzung: /waypoint list, /waypoint window oder /waypoint here [name]", true);
         var list = Waypoints.All.Where(w => CanSeeWaypoint(netId, w))
             .Select(w => (W: w, D: Math.Sqrt((w.X - p.X) * (w.X - p.X) + (w.Z - p.Z) * (w.Z - p.Z))))
             .OrderBy(x => x.D).ToList();

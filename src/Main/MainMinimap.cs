@@ -9,7 +9,7 @@ namespace Gnomeworks;
 // 0.33 corner minimap and the waypoint list in the game flow (rules: src/Game/MinimapRules.cs).
 // The minimap (Minimap.cs) reads only what this game knows: the session's buildings and units (a client: its interest
 // areas), the other players it has states of, and the player's waypoint view (filled by the server by the sharing rule).
-// The waypoint list (WaypointListWindow.cs) opens with L, from the map and with "/wegpunkt"; "Ziel" sets a local compass
+// The waypoint list (WaypointListWindow.cs) opens with L, from the map and with "/waypoint"; "Ziel" sets a local compass
 // target (not shared, not saved: a view choice of this player). The switch "Wegpunkte" is kept in the settings
 // (ShowMapWaypoints) and follows the options menu.
 public partial class Main
@@ -136,12 +136,12 @@ public partial class Main
         return (w.X - p.WorldX, w.Z - p.WorldZ, WaypointIcons.ColorOf(w.Color));
     }
 
-    /// <summary>"/wegpunkt" (or /wp, /waypoint) alone or with "fenster" opens the list here; everything else goes to the server.</summary>
+    /// <summary>"/waypoint" (or /wp) alone or with "fenster" opens the list here; everything else goes to the server.</summary>
     bool ChatLocalCommand(string text)
     {
         var parts = (text ?? "").Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0 || parts[0] is not ("/wegpunkt" or "/wp" or "/waypoint")) return false;
-        if (parts.Length > 1 && parts[1] is not ("fenster" or "window")) return false;
+        if (parts.Length == 0 || parts[0] is not ("/waypoint" or "/wp")) return false;
+        if (parts.Length > 1 && parts[1] is not "window") return false;
         var list = WaypointListWindow.Find(_hud);
         if (list == null || _state != State.Playing) return false;
         list.Open();

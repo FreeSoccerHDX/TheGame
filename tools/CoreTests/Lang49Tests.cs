@@ -41,7 +41,7 @@ public static class Lang49Tests
         A("Klicke „{0}“ an", "Click “{0}”");
         A("Nur Befehle: ein Ziel, dann warten sie; sonst nichts.", "Orders only: one target, then they wait.");
         A("{0} s warten · Klick: {1} bauen", "wait {0} s · Click: build {1}"); A("fällen", "chop");
-        A("{0}lager", "{0} storage");
+        A("{0}lager", "{0} storage"); A("Lager ist voll: {0}", "Storage is full: {0}");
         return b;
     }
 
@@ -85,6 +85,8 @@ public static class Lang49Tests
         Shows("Tower is missing:", "Turm fehlt:", "a format with other punctuation");
         Shows("Träger und Lager", "Träger und Lager", "no half sentences");
         Shows("  Wood ", "  Holz ", "spaces stay");
+        Shows("/give <Holz> [Stein] – Cost", "/give <Holz> [Stein] – Kosten", "a chat command stays as it is");
+        Shows("Tower: Storage is full: Wood", "Turm: Lager ist voll: Holz", "a format after a known start and a colon"); // was "Tower: Lager ist voll: Wood"
     }
 
     static void Numbers()

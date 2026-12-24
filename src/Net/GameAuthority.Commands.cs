@@ -11,7 +11,7 @@ namespace Gnomeworks.Net;
 //  * Permissions: PermissionsOf(netId) – console and the owner of a single-player/host world have "*"; everybody else
 //    gets the groups and nodes of server.json (ServerAdmin.Resolve); without a server.json the default groups apply.
 //  * Every player gets the commands it may use and its own permission patterns (CommandListEvent) on join and whenever
-//    rights or commands change; the chat line completes and /hilfe lists only these. The server checks every command.
+//    rights or commands change; the chat line completes and /help lists only these. The server checks every command.
 //  * Rich chat: SendChat (ChatEvent with Parts). RunAsServer parts (ServerRunPart) are only made when the sender may run
 //    the command; the click token works for the recipients only, for ServerRunSeconds.
 public sealed partial class GameAuthority
@@ -39,7 +39,7 @@ public sealed partial class GameAuthority
             if (_commands != null) return _commands;
             _commands = new CommandRegistry();
             foreach (var c in AdminCommands.BuiltIns()) _commands.Register(c);
-            _commands.Register(WaypointChatCommand()); // 0.32 "/wegpunkt" (GameAuthority.Waypoints.cs)
+            _commands.Register(WaypointChatCommand()); // 0.32 "/waypoint" (GameAuthority.Waypoints.cs)
             _commands.Changed += SendCommandLists;
             return _commands;
         }
@@ -160,7 +160,7 @@ public sealed partial class GameAuthority
 
     // ---------------------------------------------------------------- built-in commands of 0.31
 
-    /// <summary>/hilfe [Seite|Befehl]: pages of the commands the sender may use, or the details of one.</summary>
+    /// <summary>/help [page|command]: pages of the commands the sender may use, or the details of one.</summary>
     (string Reply, bool Error) HelpCommand(int netId, IReadOnlyList<string> t, bool asServer)
     {
         var set = asServer ? PermissionSet.Everything : PermissionsOf(netId);
@@ -175,7 +175,7 @@ public sealed partial class GameAuthority
         if (arg.Length > 0 && !int.TryParse(arg, out _))
         {
             var c = Commands.Find(arg);
-            if (c == null || !CommandRegistry.May(set, c)) return ($"Einen Befehl „{arg}“ gibt es für dich nicht. /hilfe zeigt alle.", true);
+            if (c == null || !CommandRegistry.May(set, c)) return ($"Einen Befehl „{arg}“ gibt es für dich nicht. /help zeigt alle.", true);
             SendChat(netId, HelpPages.Details(c));
             return ("", false);
         }
@@ -267,7 +267,7 @@ public sealed partial class GameAuthority
     /// <summary>/give &lt;Spieler&gt; &lt;Gegenstand&gt; [Menge]: into the target's team stockpile (clamped to its capacity).</summary>
     (string Reply, bool Error) GiveCommand(IReadOnlyList<string> t, IReadOnlyList<PlayerInfo> players)
     {
-        if (t.Count < 3) return ("/give <Spieler> <Gegenstand> [Menge]", true);
+        if (t.Count < 3) return ("/give <player> <item> [amount]", true);
         var (target, problem) = AdminCommands.FindPlayer(players, t[1]);
         if (target == null) return (problem, true);
         string key = t[2].Contains('.') ? t[2] : t[2] == "food" ? VillageRules.Food : t[2] == "water" ? VillageRules.Water : "item." + t[2];

@@ -145,7 +145,7 @@ public partial class Main
             {
                 string line = Clean(Str(j, "line"), 300).TrimStart('/');
                 if (line.Length == 0) return WebResponse.Done(WebText("srv.noCommand"), true);
-                if (line.ToLowerInvariant() is "stop" or "quit" or "beenden") return WebStop(ip);
+                if (line.ToLowerInvariant() is "stop" or "quit") return WebStop(ip);
                 return WebCommand(ip, line);
             }
             case "POST /api/kick":

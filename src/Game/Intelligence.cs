@@ -194,7 +194,7 @@ public static class IntelligenceRules
     }
 
     /// <summary>What a player reads shortly after the start while his workers do not look for work themselves.</summary>
-    public static string StartHint(int level) => level >= BoardLevel ? null : $"Deine Arbeiter stehen auf {LevelText(level)}. {Description(level)} {NextText(level)}";
+    public static string StartHint(int level) => level >= BoardLevel ? null : $"Deine Arbeiter stehen auf {LevelText(level)}.\n{Description(level)}\n{NextText(level)}";
 
     /// <summary>Tooltip of the level line: what the level means and how to reach the next one.</summary>
     public static string Tooltip(WorkerRulesData d)

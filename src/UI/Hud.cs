@@ -85,9 +85,10 @@ public partial class Hud : Control
 
         var hint = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
         hint.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.7f), 8, null, 0, 14, 7));
-        hint.SetAnchorsPreset(LayoutPreset.CenterBottom);
-        hint.GrowHorizontal = GrowDirection.Both;
+        hint.SetAnchorsPreset(LayoutPreset.BottomWide); // 0.49: wraps; one line ran out of the window on both sides
         hint.GrowVertical = GrowDirection.Begin;
+        hint.OffsetLeft = 16;
+        hint.OffsetRight = -16;
         hint.OffsetBottom = -16;
         hint.Visible = false; // 0.36: the key bar only with the debug window (F2) open
         _hintBar = hint;
@@ -97,7 +98,8 @@ public partial class Hud : Control
         {
             BbcodeEnabled = true,
             FitContent = true,
-            AutowrapMode = TextServer.AutowrapMode.Off,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            HorizontalAlignment = HorizontalAlignment.Center,
             ScrollActive = false,
             MouseFilter = MouseFilterEnum.Ignore,
         };
