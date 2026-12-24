@@ -233,7 +233,7 @@ public partial class Main
                 await Frames(3);
                 GD.Print($"[auto] minimap: outside the cave shown {outside}, inside {inside} hidden {none}, outside again {mm.MapShown} ok={outside && inside && none && mm.MapShown}");
             }
-            else GD.Print("[auto] minimap: no cave in this world – underground check skipped ok=True");
+            else GD.Print($"[auto] minimap: underground not checked, cave {site != null}, cave display {hud != null} ok=False");
         }
         catch (Exception e)
         {

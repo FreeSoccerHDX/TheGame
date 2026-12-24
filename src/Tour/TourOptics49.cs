@@ -378,7 +378,11 @@ public partial class Main
 
     async Task OpticsSwim(string dir)
     {
-        if (FindPlace(h => h > -3.5f && h < -2.2f) is not { } s) return;
+        if (FindPlace(h => h > -3.5f && h < -2.2f) is not { } s)
+        {
+            GD.Print("[auto] optics49: swimming not checked, no water 2.2 to 3.5 m deep found ok=False");
+            return;
+        }
         _world.TeleportPlayer(s.X, s.Z);
         await OpticsView(7f, 40f);
         await Wait(1);
@@ -418,7 +422,11 @@ public partial class Main
         var p = _world.Player;
         var rig = _world.Rig;
         var site = NearestMouth(out _, out _);
-        if (site == null) return;
+        if (site == null)
+        {
+            GD.Print("[auto] optics49: cave not checked, no cave in this world ok=False");
+            return;
+        }
         int id = site.Id;
         _session.Actions.Send(new DebugCaveCommand(id, "reset"));
         _session.Actions.Send(new DebugCaveCommand(id, "teleport"));

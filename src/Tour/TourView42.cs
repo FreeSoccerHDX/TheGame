@@ -166,7 +166,7 @@ public partial class Main
     {
         if (_dayNight == null)
         {
-            GD.Print("[auto] view42: shadows skipped (no day/night) ok=True");
+            GD.Print("[auto] view42: shadows not checked, no day/night in this world ok=False");
             return;
         }
         rig.ZoomTo(14f, 50f);
