@@ -1369,10 +1369,10 @@ public partial class Main : Node
         int exitCode = 0;
         try
         {
-            await WaitFor(() => _state == State.Playing || (_client == null && _net != NetMode.Host) || _lastJoinError != null, 90);
+            string stuck = await WaitInWorld(() => (_client == null && _net != NetMode.Host) || _lastJoinError != null); // MpReady49.cs
             if (_state != State.Playing)
             {
-                GD.Print($"[mp] join failed: {_lastJoinError ?? "timeout"}");
+                GD.Print($"[mp] join failed: {_lastJoinError ?? stuck ?? "connection lost while loading"}");
                 await Frames(2);
                 GetTree().Quit(role == "reject" && _lastJoinError != null ? 0 : 1);
                 return;
@@ -1573,6 +1573,7 @@ public partial class Main : Node
         if (role == "a" && InGame && MpRuns("interest")) await MpInterest(); // 0.20 interest management (TourInterest.cs); last: the hero jumps far away and back
                 if (role == "a" && InGame && MpRuns("farsim")) await MpFarSim(); // 0.30 stage 28: far machines (TourFarSim.cs); the hero jumps far away and back
             }
+            if (MpPairRoles.Contains(role) && await MpPartner(dir)) joined = Time.GetTicksMsec(); // 0.49 (MpReady49.cs)
             if (role is "admin" or "user" && InGame) await MpAdmin(role, dir, Left); // 0.19 admin commands (TourAdmin.cs)
             if (role is "dipa" or "dipb" && InGame) await MpDiplomacy(role, dir); // 0.19 player factions and diplomacy (TourDiplomacy.cs)
             if (role is "clana" or "clanb" && InGame) await MpClan(role, dir); // 0.30 clans: members control everything (TourClan.cs)
@@ -1617,7 +1618,7 @@ public partial class Main : Node
             {
                 double up = (Time.GetTicksMsec() - joined) / 1000.0;
                 otherSeen |= dir.Players.Count >= 2;
-                if (role == "a" && up > 150) break;
+                if (role == "a" && (up > 150 || up > 30 && otherSeen && dir.Players.Count < 2 && _args.Has("mp-short"))) break; // 0.49: mp_test -Connection short
                 if (role == "walk" && up > 30) break;
                 if (role is "admin" or "user") break; // 0.19: done after MpAdmin
                 if (role is "dipa" or "dipb" && _dipDone) break; // 0.19
