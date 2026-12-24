@@ -186,7 +186,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             TroopWindow.Find(_hud)?.Close();
             ResearchWindow.Find(_hud)?.Close();
             _authority.ClearEnemies();
@@ -447,7 +447,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _authority.WarbandSent -= OnSent;
             _authority.ClearEnemies();
             _authority.EnemyMode = mode0;
@@ -480,8 +480,7 @@ public partial class Main
         _session.Actions.EventReceived += OnEvent;
         try
         {
-            await WaitFor(() => dir.Players.Count >= 2 || !InGame, 60);
-            if (!InGame) return;
+            if (!await MpMeet49("siege", dir)) return; // 0.49
             var p = _world.Player;
             const int team = VillageRules.DefaultTeam;
             List<Unit> Mine(string kind) => _session.Units.All.Where(u => u.Kind == kind && u.Team == team).OrderBy(u => u.Id).ToList();
@@ -627,11 +626,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] siege: failed {e.Message} ok=False");
+            GD.Print($"[mp] siege: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _siegeDone = true;
         }
     }

@@ -239,25 +239,35 @@ public partial class Main
         if (!at) return;
 
         var o = FactionDatabase.Archetype(site.Archetype).Offers[0];
-        _session.Actions.Send(new DebugGrantCommand(o.Give, o.GiveCount * 2));
-        _session.Actions.Send(new DebugFactionCommand(id, "tick", 1)); // stock back up
-        await WaitFor(() => !InGame || _session.Village.Count(team, o.Give) >= o.GiveCount, 6);
-        await Wait(0.5);
+        // 0.49 (20261223_081858): the stock is read from the server's stock messages. The trade sends one with both goods in
+        // it; what workers deliver meanwhile comes in messages of its own. The start values count only once the grant and the
+        // day of the settlement have arrived (before, a grant that came late hid the price: wood 15 -> 25).
+        int giveNow = _session.Village.Count(team, o.Give), getNow = _session.Village.Count(team, o.Get);
+        bool granted = false, swapped = false;
+        string swap = "none";
+        void OnStock(GameEvent e)
+        {
+            if (e is not VillageEvent v || v.Team != team || v.Items == null) return;
+            bool hasGive = v.Items.TryGetValue(o.Give, out int gv), hasGet = v.Items.TryGetValue(o.Get, out int tv);
+            if (hasGive && gv > giveNow) granted = true;
+            if (hasGive && hasGet && gv == giveNow - o.GiveCount && tv > getNow)
+            {
+                swapped = true;
+                swap = $"{o.Give} {giveNow}->{gv} {o.Get} {getNow}->{tv}";
+            }
+            if (hasGive) giveNow = gv;
+            if (hasGet) getNow = tv;
+        }
+        _session.Actions.EventReceived += OnStock;
+        try
+        {
+            await MpFactionTrade(hud, site, o, team, () => granted && giveNow >= o.GiveCount, () => swapped, () => swap);
+        }
+        finally
+        {
+            Unwatch(OnStock);
+        }
         if (!InGame) return;
-        var s = _session.Factions.Get(id);
-        int trades0 = s.Trades, give0 = _session.Village.Count(team, o.Give), get0 = _session.Village.Count(team, o.Get);
-        double r0 = FactionRules.Relation(s, team);
-        hud.Open(id);
-        await Frames(2);
-        hud.Trade(0);
-        bool traded = await WaitFor(() => !InGame || _session.Factions.Get(id)?.Trades == trades0 + 1, 8);
-        if (!InGame) return;
-        await Wait(1.0);
-        s = _session.Factions.Get(id);
-        double r1 = FactionRules.Relation(s, team);
-        int give1 = _session.Village.Count(team, o.Give), get1 = _session.Village.Count(team, o.Get);
-        hud.Close();
-        GD.Print(Inv($"[mp] factions: trade #{id} trades={s.Trades} relation={r1:0.0} (was {r0:0.0}) {o.Give} {give0}->{give1} {o.Get} {get0}->{get1} ok={traded && r1 > r0 && give1 <= give0 - o.GiveCount && get1 > get0}"));
 
         _session.Actions.Send(new DebugFactionCommand(-1, "teleport"));
         var tc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && b.Construction == null);
@@ -265,6 +275,29 @@ public partial class Main
         if (!InGame) return;
         await Wait(1.0);
         GD.Print(Inv($"[mp] factions: home={home} at ({p.WorldX:0}, {p.WorldZ:0}) level={p.Level} ok={home && p.Level == 0}"));
+    }
+
+    /// <summary>The trade of MpFactions: grant and settlement stock first, then one offer through the window.</summary>
+    async Task MpFactionTrade(FactionHud hud, SettlementSite site, FactionOffer o, int team, Func<bool> granted, Func<bool> swapped, Func<string> swap)
+    {
+        int id = site.Id;
+        long ticks0 = _session.Factions.Get(id)?.Ticks ?? 0;
+        _session.Actions.Send(new DebugGrantCommand(o.Give, o.GiveCount * 2));
+        _session.Actions.Send(new DebugFactionCommand(id, "tick", 1)); // stock back up
+        bool ready = await WaitFor(() => !InGame || granted() && (_session.Factions.Get(id)?.Ticks ?? 0) > ticks0, 10);
+        if (!InGame) return;
+        var s = _session.Factions.Get(id);
+        int trades0 = s.Trades;
+        double r0 = FactionRules.Relation(s, team);
+        hud.Open(id);
+        await Frames(2);
+        hud.Trade(0);
+        bool traded = await WaitFor(() => !InGame || _session.Factions.Get(id)?.Trades == trades0 + 1 && swapped(), 8);
+        if (!InGame) return;
+        s = _session.Factions.Get(id);
+        double r1 = FactionRules.Relation(s, team);
+        hud.Close();
+        GD.Print(Inv($"[mp] factions: trade #{id} trades={s.Trades} relation={r1:0.0} (was {r0:0.0}) goods arrived={ready} paid by the trade: {swap()} ok={ready && traded && r1 > r0}"));
     }
 
     /// <summary>Every multiplayer role: the factions with the snapshot ("[mp] faction= …") and changes ("[mp] faction~ …").</summary>

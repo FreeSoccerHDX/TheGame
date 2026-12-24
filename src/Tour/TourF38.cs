@@ -467,7 +467,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _world.TeleportPlayer(hx, hz);
             await Frames(3);
         }
@@ -476,7 +476,7 @@ public partial class Main
     // ---------------------------------------------------------------- multiplayer
 
     /// <summary>
-    /// A free spot for a debug-placed building in rings up to 14 cells around (x, z). Unlike FreeCell it skips the build
+    /// A free spot for a debug-placed building in rings up to 40 cells (0.49, was 14) around (x, z). Unlike FreeCell it skips the build
     /// menu's age/tech lock and reach (the debug op places any building) and searches farther (crowded MP worlds).
     /// </summary>
     /// 0.44: <paramref name="front"/> metres before its front (−Z, where LookAtFront38 looks from) stay free too.
@@ -487,9 +487,10 @@ public partial class Main
         var players = new List<(double X, double Z)>();
         if (_world.Player is { } p) players.Add((p.WorldX, p.WorldZ));
         if (_world.Remotes is { } remotes) players.AddRange(remotes.Positions);
-        for (int r = 0; r <= 14; r++)
-        for (int dz = -r; dz <= r; dz++)
-        for (int dx = -r; dx <= r; dx++)
+        // 0.49: no spot within 14 cells (a village grown by earlier steps): on to 40 cells, every second one.
+        for (int r = 0; r <= 40; r += r < 14 ? 1 : 2)
+        for (int dz = -r; dz <= r; dz += r <= 14 ? 1 : 2)
+        for (int dx = -r; dx <= r; dx += r <= 14 ? 1 : 2)
         {
             if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != r) continue;
             var f = Footprint.Of(def, x + dx, z + dz, 0);
@@ -504,27 +505,6 @@ public partial class Main
                     _session.Changes, _session.Buildings, players) == null) return (x + dx, z + dz);
         }
         return null;
-    }
-
-    /// <summary>
-    /// 0.46: a point <paramref name="dist"/> m from (x, z) with dry land 20 m around it (eight directions tried, east first).
-    /// Steps that jump away for room of their own must not land in the sea: after portals42 the hero may stand at a coast.
-    /// </summary>
-    (double X, double Z) DryJump46(double x, double z, double dist)
-    {
-        var gen = _world.Generator;
-        if (gen == null) return (x + dist, z);
-        for (int k = 0; k < 8; k++)
-        {
-            double a = k * Math.PI / 4, tx = x + Math.Cos(a) * dist, tz = z + Math.Sin(a) * dist;
-            if (!gen.InBounds(tx - 40, tz - 40) || !gen.InBounds(tx + 40, tz + 40)) continue;
-            bool dry = true;
-            for (int dz = -20; dz <= 20 && dry; dz += 4)
-            for (int dx = -20; dx <= 20 && dry; dx += 4)
-                dry = gen.Height(tx + dx, tz + dz) > GameAuthority.WaterLevel + BuildRules.LandMargin;
-            if (dry) return (tx, tz);
-        }
-        return (x + dist, z);
     }
 
     /// <summary>0.46: MP steps that moved the hero far away send her back (the server teleports) and wait until she is there,
@@ -591,7 +571,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] hut38: failed {e.Message} ok=False");
+            GD.Print($"[mp] hut38: failed {MpWhy(e)} ok=False");
         }
     }
 
@@ -656,7 +636,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] smith38: failed {e.Message} ok=False");
+            GD.Print($"[mp] smith38: failed {MpWhy(e)} ok=False");
         }
     }
 }

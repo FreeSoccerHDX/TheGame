@@ -176,7 +176,7 @@ public partial class Main
                 int sx = (int)Math.Floor(site.X + site.Radius + 20), sz = (int)Math.Floor(site.Z);
                 near = menu.CheckPlacement(def, sx, sz, 0, true, 0);
             }
-            GD.Print($"[auto] portals: preview near '{site?.Name ?? "-"}': {near ?? "free"} ok={site == null || near?.StartsWith("Zu nah") == true}");
+            GD.Print($"[auto] portals: preview near '{site?.Name ?? "-"}': {near ?? "free"} ok={site != null && near?.StartsWith("Zu nah") == true}");
 
             // 6) A bandit next to B attacks it (the hero is at A, far away).
             float dmg0 = pb.Damage;
@@ -237,7 +237,7 @@ public partial class Main
 
         // 2) Raiders of an NPC faction: neutral leave B alone, hostile attack it.
         var faction = _session.Factions?.All.FirstOrDefault(f => !f.Abandoned);
-        if (faction == null) GD.Print("[auto] portals: no NPC faction in this world, raider check skipped ok=True");
+        if (faction == null) GD.Print("[auto] portals: raider not checked, no inhabited NPC faction in this world ok=False");
         else
         {
             double rel0 = FactionRules.Relation(faction, team);
@@ -278,7 +278,7 @@ public partial class Main
         bool stopped = await WaitFor(() => ids.All(id => _session.Units.Get(id) is { PortalTrip: 0, Order: not UnitOrder.Move }), 3);
         bool notAtB = ids.All(id => _session.Units.Get(id) is { } u && pbf.DistanceTo(u.X, u.Z) > 50);
         int told = notices.Count(n => n.StartsWith(PortalRules.TextHomeGone));
-        _session.Actions.EventReceived -= OnNotice;
+        Unwatch(OnNotice);
         GD.Print($"[auto] portals: workers on the way ({status}) {walking}; Heimportal destroyed: B gone {_session.Buildings.Get(bId) == null}, they stop {stopped} (not through {notAtB}), notices {told} ok={walking && status.Contains(PortalRules.TextUnitTrip) && _session.Buildings.Get(bId) == null && stopped && notAtB && told == 1}");
 
         // 4) Two workers on their way to C (Heimportal A) when the world is saved and loaded again.
@@ -347,7 +347,7 @@ public partial class Main
             if (!InGame) return;
             GD.Print(Invariant($"[mp] portals: a wolf attacks the portal {wolf} (damage {d0:0} -> {_session.Buildings.Get(bId)?.Damage ?? -1:0}) ok={wolf}"));
             var faction = _session.Factions?.All.FirstOrDefault(f => !f.Abandoned);
-            if (faction == null) GD.Print("[mp] portals: raider check skipped (no NPC faction) ok=True");
+            if (faction == null) GD.Print("[mp] portals: raider not checked, no inhabited NPC faction in this world ok=False");
             else
             {
                 double rel0 = FactionRules.Relation(faction, myTeam);
@@ -391,7 +391,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
         }
     }
 
@@ -530,7 +530,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] portals: failed {e.Message} ok=False");
+            GD.Print($"[mp] portals: failed {MpWhy(e)} ok=False");
         }
         finally
         {

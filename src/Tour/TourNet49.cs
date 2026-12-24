@@ -254,7 +254,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] rights49: {role} failed {e.GetType().Name} {e.Message} ok=False");
+            GD.Print($"[mp] rights49: {role} failed {e.GetType().Name} {MpWhy(e)} ok=False");
         }
         finally
         {

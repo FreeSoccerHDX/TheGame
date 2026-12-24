@@ -1369,10 +1369,10 @@ public partial class Main : Node
         int exitCode = 0;
         try
         {
-            await WaitFor(() => _state == State.Playing || (_client == null && _net != NetMode.Host) || _lastJoinError != null, 90);
+            string stuck = await WaitInWorld(() => (_client == null && _net != NetMode.Host) || _lastJoinError != null); // MpReady49.cs
             if (_state != State.Playing)
             {
-                GD.Print($"[mp] join failed: {_lastJoinError ?? "timeout"}");
+                GD.Print($"[mp] join failed: {_lastJoinError ?? stuck ?? "connection lost while loading"}");
                 await Frames(2);
                 GetTree().Quit(role == "reject" && _lastJoinError != null ? 0 : 1);
                 return;
@@ -1444,7 +1444,9 @@ public partial class Main : Node
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
             if (role == "a") _ = WatchRemoteJumps(dir); // 0.10 (TourJump.cs)
-            if (InGame && MpRuns("caves38")) MpCaveHash38(); // 0.38: the same cave mesh in every process (TourCaves38.cs)
+            // 0.38: the same cave mesh in every process (TourCaves38.cs). 0.49: only in the games mp_test compares. It stops the main
+            // thread: on a full PC a guest of a pair stood for over a minute here and lost the server.
+            if ((role is "a" or "b" or "host" or "walk") && InGame && MpRuns("caves38")) MpCaveHash38();
 
             if (role is "a" or "b" or "host" or "walk")
             {
@@ -1455,8 +1457,8 @@ public partial class Main : Node
                 // "host") waits until the newcomer walks (it does so once it is in game and logging); the newcomer only
                 // waits for the first player's position.
                 if (other)
-                    await WaitFor(() => !InGame || SeenRemotes(dir).Any(r => role is "a" or "host" ? r.Moved > 1.0 : r.State.Seq > 0 || r.Info.NetId == NetConst.HostNetId),
-                        Math.Min(60, Math.Max(1, Left() - 5)));
+                    if (role is "a" or "host") await MpNewcomerWalks(dir); // 0.49: as long as he loads, not 60 s (MpReady49.cs)
+                    else await WaitFor(() => !InGame || SeenRemotes(dir).Any(r => r.State.Seq > 0 || r.Info.NetId == NetConst.HostNetId), Math.Min(60, Math.Max(1, Left() - 5)));
                 await Wait(1.5);
                 // 0.49: all servers of a test run share one identities.json, so "Dora" of the diplomacy test makes this Dora a known name:
                 // the window about it is right and takes the keys until OK. A player presses it, so does the test.
@@ -1476,8 +1478,10 @@ public partial class Main : Node
                 {
                     await MpGather();
                     await MpDrop();
+                    if (other) await MpMeet49("drop", dir, 600); // 0.49: now Ben may look for the pile
                 }
-                if (role == "b" && InGame) await MpPickup(Left() - 8);
+                // 0.49: Anna gathers first; on a busy PC she dropped after Ben's own 70 s were over. He waits for her word, not for the clock.
+                if (role == "b" && InGame) await MpPickup(other && await MpMeet49("drop", dir, 600) ? 30 : Left() - 8);
                 if ((role is "a" or "walk") && InGame && MpRuns("crafting")) await MpCrafting();
                 if ((role is "a" or "walk") && InGame && MpRuns("vitals")) await MpVitals();
                 if ((role is "a" or "walk") && InGame && MpRuns("building")) await MpBuilding();
@@ -1573,6 +1577,7 @@ public partial class Main : Node
         if (role == "a" && InGame && MpRuns("interest")) await MpInterest(); // 0.20 interest management (TourInterest.cs); last: the hero jumps far away and back
                 if (role == "a" && InGame && MpRuns("farsim")) await MpFarSim(); // 0.30 stage 28: far machines (TourFarSim.cs); the hero jumps far away and back
             }
+            if (MpPairRoles.Contains(role) && await MpPartner(dir)) joined = Time.GetTicksMsec(); // 0.49 (MpReady49.cs)
             if (role is "admin" or "user" && InGame) await MpAdmin(role, dir, Left); // 0.19 admin commands (TourAdmin.cs)
             if (role is "dipa" or "dipb" && InGame) await MpDiplomacy(role, dir); // 0.19 player factions and diplomacy (TourDiplomacy.cs)
             if (role is "clana" or "clanb" && InGame) await MpClan(role, dir); // 0.30 clans: members control everything (TourClan.cs)
@@ -1613,11 +1618,12 @@ public partial class Main : Node
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
             bool otherSeen = false;
+            await MpHold(); // 0.49: Anna stays until the script has the answers that need her (MpReady49.cs)
             while (InGame && Left() > 1.5)
             {
                 double up = (Time.GetTicksMsec() - joined) / 1000.0;
                 otherSeen |= dir.Players.Count >= 2;
-                if (role == "a" && up > 150) break;
+                if (role == "a" && (up > 150 || up > 30 && _args.Has("mp-hold"))) break; // 0.49: MpHold has waited already
                 if (role == "walk" && up > 30) break;
                 if (role is "admin" or "user") break; // 0.19: done after MpAdmin
                 if (role is "dipa" or "dipb" && _dipDone) break; // 0.19
@@ -1660,12 +1666,13 @@ public partial class Main : Node
                 await Wait(0.25);
             }
             if (InGame) FinalReport(dir);
-            else GD.Print("[mp] connection lost before the end of the test");
+            else GD.Print($"[mp] connection lost before the end of the test ({_lostReason ?? "left"})");
             await Wait(0.3);
         }
         catch (Exception e)
         {
-            GD.PushError($"[mp] failed: {e}");
+            if (!InGame && _lostReason != null) GD.Print($"[mp] connection lost before the end of the test ({_lostReason})"); // not the null it left behind
+            else GD.PushError($"[mp] failed: {e}");
             exitCode = 1;
         }
         _mpDone = true;
@@ -2079,7 +2086,8 @@ public partial class Main : Node
             {
                 // Focused run (--tour-only): only the steps a change touched; the full tour runs before a release.
                 foreach (var (key, step) in TourSteps())
-                    if (TourOnly().Contains(key)) { GD.Print($"[auto] step {key}"); TourHealthStep(key); await step(dir); }
+                    if (TourOnly().Contains(key)) await RunTourStep(key, step, dir); // the same start for every step (TourReset49.cs)
+                await PrepareTourStep(null, dir);
                 TourHealthStep("end");
                 PrintTourHealth();
                 GD.Print("[auto] done");
@@ -2171,7 +2179,8 @@ public partial class Main : Node
             var gathered = await GatherTest(dir);
             await DebugWindowTest(dir);
             foreach (var (key, step) in TourSteps()) // all feature steps in order (TourSteps); with "intro" in --tour-only the listed ones
-                if (TourOnly().Count == 0 || TourOnly().Contains(key)) { GD.Print($"[auto] step {key}"); TourHealthStep(key); await step(dir); }
+                if (TourOnly().Count == 0 || TourOnly().Contains(key)) await RunTourStep(key, step, dir);
+            await PrepareTourStep(null, dir);
             TourHealthStep("outro");
 
             Pause();

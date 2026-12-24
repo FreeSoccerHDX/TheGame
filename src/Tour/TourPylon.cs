@@ -47,8 +47,9 @@ public partial class Main
             var tc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && b.Construction == null && VillageRules.TeamOf(b) == team);
             var tcf = tc?.GetFootprint();
             // a 30 m long free strip (west → east): generator, pylon, 19 m, pylon, lamp; a second lamp 12 m off
-            var open = (tcf is { } cf ? OpenGround(lampDef, cf.CenterX - 26, cf.CenterZ + 22, 16, 90, noUnits: true) : null)
-                       ?? OpenGround(lampDef, p.WorldX - 30, p.WorldZ + 20, 16, 160, noUnits: true);
+            // 0.49: no other power building within a pylon's reach (20 m) of it: poles and lamps of earlier steps joined the network
+            // ("Verbunden mit 3 Gebäuden").
+            var open = GroundWhere(lampDef, tcf?.CenterX - 26 ?? p.WorldX - 30, tcf?.CenterZ + 22 ?? p.WorldZ + 20, 16, 260, (x, z) => NoPowerNear(x, z, 42));
             if (open is not { } o)
             {
                 GD.Print("[auto] pylon: no open ground ok=False");

@@ -303,7 +303,7 @@ public partial class Main
             PressKey(Key.F4);
             bool nobody = await WaitFor(() => notices.Any(t => t.Contains(SkillRules.TextAbilityNoEnemy)), 2);
             bool free = used.Count == used0 && _authority.AbilityCooldown(me, AbilityDef.Whirl) <= 0;
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
             GD.Print($"[auto] cavefight40: ability messages: cooldown {cooling}, no enemy {nobody}, nothing used up {free} ok={cooling && nobody && free}");
             GD.Print(Inv($"[auto] cavefight40: abilities: learned {learned}, at the boss {there}, first person {_caveFirstPerson.Active}, F3 Kampfschrei {cry}, F4 Wirbelschlag {whirl}, troll hurt {hurt} ok={learned && there && cry && whirl && hurt}"));
         }
@@ -438,7 +438,7 @@ public partial class Main
                     await Frames(2);
                     aim(new Vector3((float)(e.X - _world.OriginX), site.Floor + 1.0f, (float)(e.Z - _world.OriginZ)));
                     string shown = hud.AttackShown, pose = _world.Units.EnemyModelOf(boss.Id)?.Special ?? "";
-                    await WaitFor(() => t.Progress >= 0.45f || t.Landed, 3);
+                    await WaitFor(() => hud.AttackFill >= 0.45f || t.Landed, 3); // the bar itself: it is drawn a frame after the progress
                     float fill = hud.AttackFill;
                     if (!dodge) await Shot(dir, $"cavefight40_{(sweep ? "sweep" : "slam")}");
                     int n = landed.Count;
@@ -679,7 +679,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             if (InGame)
             {
                 _session.Actions.Send(new DebugVitalsCommand(100, 100, 100));

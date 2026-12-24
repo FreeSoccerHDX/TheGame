@@ -64,6 +64,7 @@ public partial class Main
         try
         {
             CloseAll();
+            _authority.ClearEnemies(); // a raid of an earlier step would come for the hero
             for (int i = 0; i < 2; i++) spawned.Add(_authority.SpawnWorker(team, p.WorldX + 2 + i, p.WorldZ + 2));
             if (_authority.SpawnSoldier(team, MilitaryRules.Archer, p.WorldX - 2, p.WorldZ + 2) is { } soldier) spawned.Add(soldier.Id);
             await WaitFor(() => spawned.All(id => _session.Units.Get(id) != null), 5);
@@ -183,6 +184,7 @@ public partial class Main
             // 3) Sounds of the own gear: one per change.
             AudioManager.Started += OnSound;
             _session.Actions.Send(new DebugGearCommand(GearRules.Weapon, null));
+            MakeRoomInBag(2); // the cap, and what he wore on his head: earlier steps may leave the bag full
             _session.Actions.Send(new DebugHeroItemsCommand("item.hide_cap", 1));
             await WaitFor(() => _session.Inventory.Count("item.hide_cap") > 0, 3);
             sounds.Clear();

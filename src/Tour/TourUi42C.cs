@@ -246,7 +246,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] ui42c: exception {e.Message} ok=False");
+            GD.Print($"[mp] ui42c: exception {MpWhy(e)} ok=False");
         }
     }
 }

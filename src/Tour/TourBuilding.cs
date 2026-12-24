@@ -199,7 +199,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             menu.PointerOverride = null;
             menu.Close();
             p.AimOverride = null;
@@ -338,7 +338,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             menu.Close();
             if (InGame)
             {
@@ -377,6 +377,12 @@ public partial class Main
                 spot ??= FreeCell(def, (int)Math.Floor(p.WorldX) + 2, (int)Math.Floor(p.WorldZ));
             }
         }
+        if (spot == null) // 0.49: nothing within 48 m, or the way there was blocked: free ground of its own
+        {
+            await MpGoToRoom49("place " + def.Id, 8);
+            if (!InGame) return null;
+            spot = FreeCell(def, (int)Math.Floor(p.WorldX) + 2, (int)Math.Floor(p.WorldZ));
+        }
         if (spot is not { } s)
         {
             GD.Print($"[mp] build: no free spot for {def.Id} near ({p.WorldX:0.0}, {p.WorldZ:0.0})");
@@ -387,7 +393,7 @@ public partial class Main
         void OnNotice(GameEvent e) { if (e is NoticeEvent n) notes.Add(n.Text); }
         _session.Actions.EventReceived += OnNotice;
         try { return await MpPlaceSent(def, s, before, notes); }
-        finally { _session.Actions.EventReceived -= OnNotice; }
+        finally { Unwatch(OnNotice); }
     }
 
     async Task<Building> MpPlaceSent(BuildingDef def, (int X, int Z) s, Dictionary<string, int> before, List<string> notes)

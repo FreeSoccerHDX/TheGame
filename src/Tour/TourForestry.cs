@@ -493,7 +493,7 @@ public partial class Main
                 sent = _hud.Inventory.ConsumeSlot(slot);
                 heroPlanted = await WaitFor(() => !InGame || Hero() != null, 6);
             }
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
             var hero = Hero();
             CloseWindows49();
 

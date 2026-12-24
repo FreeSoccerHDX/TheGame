@@ -495,7 +495,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] economy40: failed {e.Message} ok=False");
+            GD.Print($"[mp] economy40: failed {MpWhy(e)} ok=False");
         }
     }
 }

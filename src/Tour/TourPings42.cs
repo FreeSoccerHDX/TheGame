@@ -195,8 +195,9 @@ public partial class Main
             // 2) The mouse in first person: an event question frees it, closing the card takes it again.
             bool captureBefore = _caveFirstPerson.WantsCapture;
             if (!captureBefore) GD.Print($"[auto] cavegate42: no capture: blocker '{CaveUiBlocker()}', alt {Input.IsKeyPressed(Key.Alt)}, view input {_world.InputEnabled}");
-            var entry = _authority.FireEvent("event.wolf_tracks", 0, VillageRules.LocalTeam);
             var panel = EventPanel.Find(_hud);
+            if (panel != null) panel.CapturedTest = () => _caveFirstPerson.WantsCapture;
+            var entry = _authority.FireEvent("event.wolf_tracks", 0, VillageRules.LocalTeam);
             bool freed = await WaitFor(() => panel?.NeedsMouse == true && !_caveFirstPerson.WantsCapture, 3);
             await Shot(dir, "cavegate42_event_mouse");
             for (int i = 0; i < 3 && panel != null && panel.CloseRect.Size.X > 0; i++)
@@ -205,6 +206,7 @@ public partial class Main
                 await Frames(3);
             }
             bool again = await WaitFor(() => _caveFirstPerson.WantsCapture, 3);
+            if (panel != null) panel.CapturedTest = null;
             GD.Print($"[auto] cavegate42: mouse in first person: captured {captureBefore}, event question '{entry?.Id}' frees it {freed}, closed: captured again {again} ok={captureBefore && entry != null && freed && again}");
 
             // 3) The exit: in, off again (cancel), in and stand (out).

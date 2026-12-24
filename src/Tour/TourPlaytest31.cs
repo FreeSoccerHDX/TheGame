@@ -106,7 +106,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
             _world.TeleportPlayer(homeX, homeZ);
             rig.SnapToTarget();
         }
@@ -141,11 +141,12 @@ public partial class Main
             var huds = new System.Collections.Generic.List<string>(); // 0.33: the clock text at each step
             for (int s = 0; s <= 90; s += 30)
             {
-                if (s > 0) clock.Advance(30);
+                // To s seconds exactly: the ramp goes on by itself during the pictures (seconds on a slow machine).
+                if (s > clock.RampSeconds) clock.Advance(s - clock.RampSeconds);
+                var m = clock.Weather.Mix;
                 _authority.BroadcastClock();
                 _dayNight.Refresh();
                 await Wait(0.7);
-                var m = clock.Weather.Mix;
                 mixes.Add(m);
                 await Shot(dir, $"storm_ramp_{s:000}s");
                 huds.Add(_hud.Clock.Text);
@@ -165,7 +166,7 @@ public partial class Main
             SetTourTime(14.0, WeatherKind.Clear);
             _session.Actions.Send(new DebugSeasonCommand("weather-ramp", Weather: WeatherKind.Storm));
             await Frames(2);
-            clock.Advance(68);
+            clock.Advance(Math.Max(0, 68 - clock.RampSeconds));
             int rumbles0 = _seasonLook?.Rumbles ?? 0;
             float mid = clock.Weather.Mix.Storm;
             bool rumbled = await WaitFor(() => (_seasonLook?.Rumbles ?? 0) > rumbles0, 25);
@@ -324,7 +325,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
             _authority.NeedsEnabled = _session.NeedsEnabled = needs0;
         }
         GD.Print("[auto] welldrink: done");

@@ -45,6 +45,7 @@ public partial class Main
         if (_hud.Storage.IsOpen) _hud.Storage.Close();
         if (menu.IsOpen) menu.Close();
         _authority.SetJobPriorities(team, JobRules.OffPriorities);
+        var bag0 = EmptyPackOfGoods(_session.Inventory); // 0.49: room for the grain and the material the hero brings himself
         try
         {
             _authority.VillageDeposit(team, "item.wood", 300);
@@ -264,6 +265,7 @@ public partial class Main
             foreach (var b in placed)
                 if (_session.Buildings.Get(b.Id) != null) menu.RemoveBuilding(b);
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
+            _session.Inventory.LoadData(bag0);
             await Frames(3);
         }
     }
@@ -304,7 +306,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] buildings34: failed {e.Message} ok=False");
+            GD.Print($"[mp] buildings34: failed {MpWhy(e)} ok=False");
         }
     }
 }

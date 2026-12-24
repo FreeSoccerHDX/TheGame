@@ -278,7 +278,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnWideNotice;
+            Unwatch(OnWideNotice);
             _camReportsPaused = false;
             rig.EdgePanMargin = edge0;
             if (InGame)

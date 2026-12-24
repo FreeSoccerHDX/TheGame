@@ -66,6 +66,7 @@ public partial class Main
                 GD.Print("[auto] cavefp: reach: no room at the exit ok=False");
                 return;
             }
+            MakeRoomInBag(1); // for the flint: with a bag full of earlier steps' things he cannot pick it up
             // 1) The exit from far: hint, no walk, still inside.
             _world.TeleportPlayer(far.Value.X, far.Value.Z);
             await Frames(3);
@@ -100,7 +101,7 @@ public partial class Main
             await Look(ex, ez, 2f);
             Click(centre);
             bool left = await WaitFor(() => !p.InCave, 4);
-            GD.Print(Invariant($"[auto] cavefp: reach: exit at {Dist(far.Value.X, far.Value.Z, ex, ez):0.0} m only a hint {exitFar} ({exitNote}), pile far only a hint {pileFar}, pile at {dist:0.0} m taken {taken} without a step {stood}, exit in reach leaves {left} ok={exitFar && pileFar && taken && stood && left}"));
+            GD.Print(Invariant($"[auto] cavefp: reach: exit at {Dist(far.Value.X, far.Value.Z, ex, ez):0.0} m only a hint {exitFar} ({exitNote}), pile far only a hint {pileFar}, pile at {dist:0.0} m taken {taken} (flint {have0} -> {_session.Inventory.Count("item.flint")}) without a step {stood}, exit in reach leaves {left} ok={exitFar && pileFar && taken && stood && left}"));
             if (left)
             {
                 await Wait(0.7);

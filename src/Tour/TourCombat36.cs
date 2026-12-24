@@ -37,6 +37,7 @@ public partial class Main
         var spawned = new List<long>();
         var rig = _world.Rig;
         var v = _authority.VitalsOf(me);
+        var bag = MakeBagRoom49(inv, 4); // 0.49: a full bag takes no arrows, and the bow does not shoot
         void Heal() => v?.Set(Math.Max(v.Food, 80), Math.Max(v.Water, 80), 100);
         try
         {
@@ -138,7 +139,7 @@ public partial class Main
             string shotAt = _authority.Units.Get(w3) is { } w3u ? Inv($"hero ({p.WorldX:0.0}, {p.WorldZ:0.0}) wolf ({w3u.X:0.0}, {w3u.Z:0.0})") : "no wolf";
             _session.Actions.Send(new HitEnemyCommand(w3));
             await WaitFor(() => hitAt >= 0, 3);
-            _session.Actions.EventReceived -= OnArrow;
+            Unwatch(OnArrow);
             double flight = ProjectileRules.FlightSeconds(arrowDist);
             bool timed = arrowAt >= 0 && hitAt >= 0 && TicksMatch(hitAt - arrowAt, flight);
             await Wait(1.5);
@@ -208,7 +209,7 @@ public partial class Main
                 PinWolf();
                 return archerArrows > 0;
             }, 8);
-            _session.Actions.EventReceived -= OnArcher;
+            Unwatch(OnArcher);
             GD.Print("[auto] combat36: wall test " + diag);
             GD.Print(Inv($"[auto] combat36: wall between – archer held {archerHeld}, hero bow blocked {heroBlocked}; wall gone – archer shoots {shootsFree} ok={archerHeld && heroBlocked && shootsFree}"));
             foreach (long id in spawned) if (_authority.Units.Get(id) != null) _authority.RemoveUnit(id);
@@ -259,7 +260,9 @@ public partial class Main
             rig.SnapToTarget();
             await Wait(0.3);
             int unstuck0 = _authority.RamsUnstuck;
-            long ramId = _authority.SpawnEnemy(WarbandRules.BanditRam, Math.Floor(ox) + 0.5, rz + 0.5, ox, oz + 40);
+            // 0.49: its home is the own town centre: a raider without a raid behind it goes for the town centre nearest to its home,
+            // and the one of a clan nobody plays (left by an earlier step 150 m away) makes it pause and walk home instead.
+            long ramId = _authority.SpawnEnemy(WarbandRules.BanditRam, Math.Floor(ox) + 0.5, rz + 0.5, tc == null ? ox : tf.CenterX, tc == null ? oz + 40 : tf.Z1 + 3);
             spawned.Add(ramId);
             if (_authority.Units.Get(ramId) is { } ram)
             {
@@ -272,6 +275,11 @@ public partial class Main
             await Wait(0.6);
             await Shot(dir, "combat36_ram_out");
             GD.Print(Inv($"[auto] combat36: ram in the wall pushed out {out_} to ({r?.X:0.0}, {r?.Z:0.0}), outside every wall {outside} ok={out_ && outside}"));
+            if (!out_)
+            {
+                var near = _session.Buildings.All.Where(b => b.Def == VillageRules.TownCenter).OrderBy(b => r == null ? 0 : b.GetFootprint().DistanceTo(r.AnchorX, r.AnchorZ)).FirstOrDefault();
+                GD.Print(Inv($"[auto] combat36: ram order {r?.Order} {r?.Activity}, home ({r?.AnchorX:0}, {r?.AnchorZ:0}), town centre nearest to it #{near?.Id} of clan {near?.Team} (played {near != null && _authority.ClanOnline(VillageRules.TeamOf(near))}), mode {_authority.EnemyMode}"));
+            }
         }
         catch (Exception e)
         {
@@ -283,6 +291,7 @@ public partial class Main
             RemoveTourWalls(placed);
             _authority.EnemyMode = mode0;
             _authority.Handle(me, new DebugGearCommand(GearRules.Weapon, weapon0));
+            GiveBack49(inv, bag);
             Heal();
         }
         GD.Print("[auto] combat36: done");
@@ -364,13 +373,16 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] combat36: failed {e.Message} ok=False");
+            GD.Print($"[mp] combat36: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
-            _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX, p.WorldZ, 0));
-            _session.Actions.Send(new DebugGearCommand(GearRules.Weapon, weapon0));
+            Unwatch(OnEvent);
+            if (InGame)
+            {
+                _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX, p.WorldZ, 0));
+                _session.Actions.Send(new DebugGearCommand(GearRules.Weapon, weapon0));
+            }
         }
     }
 }

@@ -45,6 +45,9 @@ public partial class Main
         }
         var g = _session.Progress;
         int team = VillageRules.DefaultTeam;
+        // 0.49: room for the clothing, and no runes from an earlier step (they add to the damage checked below).
+        var bag = MakeBagRoom49(inv, 6);
+        for (int i = 0; i < RuneRules.SlotCount; i++) _session.Actions.Send(new UnsocketRuneCommand(i));
         try
         {
             // 0) A fresh hero; a slain wolf gives 12 experience (shown in the HUD).
@@ -145,7 +148,7 @@ public partial class Main
             _authority.UpdatePosition(me, p.WorldX, p.WorldZ, false);
             PressKey(Key.F4);
             bool whirl = await WaitFor(() => hits.Select(h => h.Target).Distinct().Count() >= 2, 3);
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             float expectedHit = (float)(_authority.HeroDamage(me, CombatRules.HeroWeapon(inv).Damage) * 1.5);
             bool whirlOk = whirl && hits.All(h => Math.Abs(h.Amount - expectedHit) < 1e-3) && _authority.AbilityCooldown(me, AbilityDef.Whirl) > 10;
             _authority.ClearEnemies(p.WorldX, p.WorldZ, 30, CombatRules.Wolf);
@@ -171,6 +174,7 @@ public partial class Main
             CloseWindows49();
             await ResetHeroProgress(); // later steps run with a fresh hero
             foreach (var item in new[] { EquipCap, EquipVest }) if (inv.Count(item) > 0) _session.Actions.Send(new DebugHeroItemsCommand(item, -inv.Count(item)));
+            GiveBack49(inv, bag);
         }
     }
 

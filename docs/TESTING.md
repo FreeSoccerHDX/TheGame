@@ -2,10 +2,10 @@
 
 | Was | Befehl | Dauer |
 |---|---|---|
-| Core-Tests | `dotnet run --project tools/CoreTests` | ~1 min |
+| Core-Tests | `$env:CORETESTS_SHARDS=3; dotnet run --project tools/CoreTests` | ~6 min neben anderen Läufen, in einem Stück ~12 min |
 | Rundgang gezielt | `<godot> --path . -- --shots=run\shots --saves=run\saves --settings=run\settings.json --tour-only=workers,village,<key>` | 2–5 min |
 | Mehrspieler gezielt | `powershell -File tools\mp_test.ps1 -RunDir <neuer Ordner> -Strict -Only <keys>` | 4–6 min |
-| **Volltest parallel** (vor einem Release) | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Project <Staging-Kopie> -Tag <name>` | ~15 min (0.34 gemessen: 15,3 min) |
+| **Volltest parallel** (vor einem Release) | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Project <Staging-Kopie> -Tag <name>` | 35–45 min (0.48/0.49) |
 | Gezielt, parallel | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Only <tour keys> -MpOnly <mp keys>` | wie der längste Teil |
 
 `<godot>` = `%LOCALAPPDATA%\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`.
@@ -14,6 +14,29 @@ Teil der Figur schwebt (alle Kostüme, jede Form mit kleinsten und größten Reg
 `--skin-out=<ordner>` (ohne `--headless`) macht Bilder des Editors.
 Tour-Schlüssel: `Main.TourSteps()` (src/Main/Main.cs) plus `intro` (Laufen/Abbauen am Anfang und Speichern/Laden am Ende
 des Volltests). Mehrspieler-Schlüssel: `$script:GroupKeys` in tools/mp_test.ps1.
+
+## Wie oft testen? (0.49)
+
+1. **Nach einer Änderung** nur die betroffenen Tests, siehe „Welche Tests braucht eine Änderung?“.
+2. **Vor einem Release genau ein Volltest.** Danach laufen nur noch die Schlüssel, die rot waren oder deren Code geändert wurde.
+   Ein zweiter Volltest nur nach einer größeren Änderung (`affected_tests.ps1` meldet „VOLLTEST EMPFOHLEN“).
+3. **Wacklig ist ein Fehler im Test.** Allein grün heißt nicht erledigt: Ursache suchen (fremder Zustand, feste Wartezeit, Rundung,
+   halb geladene Welt) und beheben. Grenzen nicht ohne Beleg lockern.
+4. Regeln und Zahlen gehören in die Core-Tests. Rundgang und Mehrspieler prüfen, was nur mit Bild, Welt oder Verbindung sichtbar ist.
+
+## Welche Tests braucht eine Änderung? (0.49)
+
+`powershell -NoProfile -ExecutionPolicy Bypass -File tools\affected_tests.ps1 -Base <commit>` nennt Core-Tests, Rundgang- und
+Mehrspieler-Schlüssel und die fertige Befehlszeile für `test_parallel.ps1` (ohne `-Base`: seit dem letzten Tag). Es startet nichts.
+
+- `-WorkTree` zählt nicht committete und neue Dateien mit, `-Files` zeigt die Gründe je Datei, `-Json` ist für Skripte,
+  `-Base abc~1 -Head abc` prüft einen alten Commit.
+- „VOLLTEST EMPFOHLEN“: Kerndatei, Helfer vieler Schritte oder über 40 % aller Schlüssel betroffen. „UNBEKANNT“: Datei in
+  `tools/test_map.json` eintragen.
+- Neue Funktion oder neuer Schlüssel: Dateimuster und Schlüssel in `tools/test_map.json` ergänzen, dann `-Check` (Exit 1, wenn ein
+  Schlüssel fehlt oder nicht existiert; nennt auch Dateien ohne Eintrag).
+- Die Auswahl ersetzt den Volltest vor einem Release nicht. Wird ein Fehler erst im Volltest gefunden, den fehlenden Schlüssel in der
+  Karte nachtragen.
 
 ## tools/test_parallel.ps1 (0.34)
 
@@ -24,11 +47,22 @@ Ersetzt den sequenziellen Volltest (ein Rundgang-Prozess mit ~90 Schritten + `mp
    Sekunden je Schritt in `tools/test_times.json`. T1 ist genau der Anfang des Volltests (`intro`, alle Schritte vor
    `workers`, `workers`, `village`, …); jeder andere Teil beginnt mit `workers,village` und läuft dann seinen Block.
    Ein Schritt läuft also immer nach den Schritten, die im Volltest direkt vor ihm kamen (außer denen anderer Blöcke).
+   Jeder Schritt nach `village` lädt seit 0.49 vorher eine frische Welt, siehe „Frische Welt je Schritt“.
 3. **Mehrspieler:** die `-Only`-Schlüssel werden auf die Teile verteilt (längste zuerst); Schlüssel einer Prüfgruppe
    oder eines eigenen Servers bleiben zusammen (crafting+vitals, building+stations, events+clanevents,
    cavalry+siege+raids). Jeder Teil hat einen eigenen Laufordner und eigene Ports (`-PortBase`, 20 je Teil; 8765 nie).
 4. Alle Teile laufen gleichzeitig; am Ende eine Zusammenfassung (auch in `<WorkDir>\summary.txt`): je Teil Prüfungen,
    Fehler, Minuten, dann jede `ok=False`- und `FAIL`-Zeile und Ausnahmen, Gesamtzeit. Exit-Code 0 nur ohne Fehler.
+
+**Nachlauf (0.49):** Rote Schlüssel laufen am Ende automatisch einmal allein. Wieder rot = echter Fehler (Exit 1). Allein grün =
+„WACKELIG“ (Exit 2): kein sauberer Durchlauf, Ursache beheben; Wiederholungen zählt `%TEMP%\gw_ptest\flaky.json`. Exit 0 nur, wenn
+alles sofort grün war. `-NoRetry` schaltet ab, `-RetryOf <Tag>` holt Nachläufe eines fertigen Laufs nach, mit `-DryRun` zeigt es nur
+den Plan. Bei über 25 nötigen Nachläufen oder wenn die meisten Teile abbrachen, gibt es keinen Nachlauf: Dann ist etwas
+Grundlegendes kaputt.
+
+**Verbindungsprüfungen (0.49):** Nur der erste Mehrspieler-Teil macht alle (`mp_test.ps1 -Connection full`), die anderen laufen mit
+`short` und starten nur die Welten, die ihre Schlüssel brauchen. Ist eine Verbindungsprüfung rot, laufen alle Schlüssel dieses Teils
+mit `full` nach. „N checks not run because …“ heißt: Ein Spiel fehlte; diese Schlüssel laufen gemeinsam nach.
 
 Parameter: `-TourShards 5 -MpShards 5` (0 = Teil weglassen), `-WorkRoot` (Standard `%TEMP%\gw_ptest`; nicht im
 Projektordner, sonst übersetzt `dotnet build` die Kopien mit), `-NetTimeoutMs 60000` (ENet-Zeitlimit der
@@ -64,16 +98,30 @@ Im Code und in `data/` stehen die Texte auf Deutsch; `data/lang/en/*.json` enth�
 - `--lang=en --lang-report=<datei>` schreibt bei jedem Bild einer Tour auf, wo noch Deutsch steht oder ein englischer Text abgeschnitten ist.
 - Selbst gezeichneter oder gemessener Text braucht `L.T(…)`, ein Control mit einem Spielernamen `.Raw()`.
 
+## Frische Welt je Schritt (0.49)
+
+Vor jedem Rundgang-Schritt werden Fenster, Dialoge, Baumodus, Tasten, Einstellungen, Fenstergröße, Tempo und Testschalter
+zurückgesetzt (`src/Tour/TourReset49.cs`). Was ein Schritt offen ließ, steht als `[auto] leak: <Schritt> left …` im Protokoll.
+Jeder Schritt nach `village` lädt außerdem den Spielstand, der direkt nach `village` entstand (3–5 s, unter Last bis 11 s).
+
+`--tour-fresh=all` (Standard) | `none` (nur aufräumen) | `<keys>` | `off` (wie vor 0.49; zeigt, ob ein Schritt nur wegen seines
+Vorgängers scheitert).
+
 ## Regeln für neue Schritte
 
 - Ein Tour-Schritt muss mit `--tour-only=workers,village,<key>` allein laufen **und** nach allen anderen Schritten.
-  Braucht er doch einen früheren Schritt, trägt man das in `$TourNeeds` in tools/test_parallel.ps1 ein
-  (`'<key>' = 'tech,jobs'`); der Teil führt die Schritte dann mit aus.
+  Was er braucht (Platz in der Tasche, Zutaten, Lager, freie Baufläche, Arbeiter), stellt er selbst her: Von Schritten nach
+  `village` bleibt nichts übrig. `$TourNeeds` in tools/test_parallel.ps1 wirkt deshalb nur für Schritte bis `village`.
+- Fehlt eine Voraussetzung, meldet die Prüfung `ok=False` mit Grund. Nie still überspringen, nie eine Ergebniszeile ohne `ok=`.
+- Auf Ereignisse und Zustände warten, nicht auf Sekunden; Dauern in Spieltakten vergleichen (`(now + 180) - now` ist nicht immer 180).
 - Neue Schritte erscheinen automatisch in der Einteilung (geschätzt mit 20 s, bis `-SaveTimes` echte Zeiten speichert;
   siehe „Schrittzeiten pflegen“).
-- Ein Mehrspieler-Schritt muss mit `-Only <key>` allein laufen (Verbindungs-/Sync-Prüfungen laufen in jedem Teil mit,
-  die Summe der Prüfungen ist deshalb größer als im sequenziellen Lauf).
+- Ein Mehrspieler-Schritt muss mit `-Only <key>` allein laufen (auch mit
+  `-Connection short`).
 - Wartezeiten in Prüfungen großzügig wählen: im Volltest laufen ~25 Godot-Prozesse gleichzeitig.
+- Mehrspieler-Starts enden bei Bereitschaft, Prozessende oder 180 s ohne Lebenszeichen, nicht nach fester Zeit. Jeder Testserver hat
+  einen eigenen Config-Ordner. Kann eine Gruppe nicht starten, steht dort `FAIL [x] N checks not run because …`.
+- `mp_test.ps1 -Connection short` lässt Verbindungsprüfungen weg, die die `-Only`-Schlüssel nicht brauchen (Standard `full`).
 - Keine Prüfung darf an echter Zeit oder FPS hängen: Dauer mit `TestClock`/`TestTick` messen, Raten je Tick oder je Bildzeit,
   Rechenkosten als CPU-Zeit (Core-Tests) oder als billigster von mehreren Messwerten. FPS nur ins Log schreiben.
 - Arbeiterstufe: neue Welten beginnen auf Stufe 0. `--shots`, `--mp-test` und eine nackte `GameAuthority` (Core-Tests, Benchmarks)

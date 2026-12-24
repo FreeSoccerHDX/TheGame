@@ -544,7 +544,7 @@ public partial class OptionsMenu : Control
         var label = UiTheme.Label(a.Label, 17, UiTheme.Text);
         label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         label.VerticalAlignment = VerticalAlignment.Center;
-        CraftingStyle.Ellipsis(label);
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart; // 0.49: a long name (English) takes a second line instead of being cut
         h.AddChild(label);
 
         var entry = new BindingRow { Action = a.Name, Slots = new Button[InputSetup.SlotsPerAction], Row = row };
@@ -553,6 +553,7 @@ public partial class OptionsMenu : Control
             int s = slot;
             var b = UiTheme.Button("", SlotWidth, 36, 16);
             b.ClipText = true;
+            b.SizeFlagsVertical = SizeFlags.ShrinkCenter; // as high as in the other rows beside a name on two lines
             b.Pressed += () => BeginCapture(a.Name, s);
             b.GuiInput += e =>
             {
@@ -566,6 +567,7 @@ public partial class OptionsMenu : Control
             entry.Slots[slot] = b;
         }
         entry.Reset = UiTheme.Button("Standard", ResetWidth, 36, 15);
+        entry.Reset.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         entry.Reset.Pressed += () => ResetRow(a.Name);
         h.AddChild(entry.Reset);
         _bindings[a.Name] = entry;
@@ -890,6 +892,10 @@ public partial class OptionsMenu : Control
         var visible = _bindings.Values.Where(r => r.Row.Visible).Select(r => InputSetup.LabelOf(r.Action)).ToList();
         return (_keySearchInfo.Text, visible);
     }
+
+    /// <summary>Test hook: the row of an action in the key list, its name and its key buttons.</summary>
+    internal (Control Row, Label Name, Button[] Keys) KeyRow(string action) =>
+        _bindings.TryGetValue(action, out var r) ? (r.Row, r.Row.GetChild(0).GetChild<Label>(0), r.Slots) : default;
 
     static bool Contains(string text, string q) => L.T(text).Contains(q, StringComparison.CurrentCultureIgnoreCase);
 

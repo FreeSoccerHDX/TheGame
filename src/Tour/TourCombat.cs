@@ -185,6 +185,55 @@ public partial class Main
     }
 
     /// <summary>
+    /// Where the step "combat" leaves its bandit: on land 140 m from the town centre (later steps clear
+    /// <see cref="GameAuthority.DebugClearRadius"/> m around the village, a player joining there sees
+    /// <see cref="UnitLod.InterestRadius"/> m), away from the hero, own units and buildings; else 45 m from the hero.
+    /// </summary>
+    (double X, double Z) BanditPlace(double awayX, double awayZ)
+    {
+        var p = _world.Player;
+        int team = VillageRules.LocalTeam;
+        var tc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team && b.Construction == null);
+        double cx = tc?.X ?? p.WorldX, cz = tc?.Z ?? p.WorldZ, a0 = Math.Atan2(awayZ, awayX);
+        for (int k = 0; k < 16; k++)
+        {
+            double a = a0 + (k % 2 == 0 ? k / 2 : -(k + 1) / 2) * Math.PI / 8, x = cx + Math.Cos(a) * 140, z = cz + Math.Sin(a) * 140;
+            if (p.GroundAt(x, z) < 0.5f || Dist(x, z, p.WorldX, p.WorldZ) is < 45 or > 170) continue;
+            if (_session.Units.All.Any(u => u.Team == team && Dist(x, z, u.X, u.Z) < 45)) continue;
+            if (_session.Buildings.All.Any(b => Dist(x, z, b.X, b.Z) < 30)) continue;
+            return (x, z);
+        }
+        return (p.WorldX + awayX * 45, p.WorldZ + awayZ * 45);
+    }
+
+    /// <summary>
+    /// Level ground without buildings, trees and rocks (12 x 12 m) for a fight, at least 35 m from the own workers, as near to
+    /// (x, z) as possible and rather in the direction away from them; null if there is none within 150 m.
+    /// </summary>
+    (double X, double Z)? FightGround(double x, double z, double awayX, double awayZ)
+    {
+        var def = BuildingDatabase.Get("building.chest"); // one cell: the check of ground, slope, buildings and nodes
+        var workers = _session.Units.All.Where(u => u.Kind == UnitRules.Worker).Select(u => (u.X, u.Z)).ToList();
+        double a0 = Math.Atan2(awayZ, awayX);
+        for (double r = 0; r <= 150; r += 6)
+        {
+            int n = r == 0 ? 1 : Math.Max(8, (int)(2 * Math.PI * r / 8));
+            for (int i = 0; i < n; i++)
+            {
+                double a = a0 + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 2 * Math.PI / n; // both sides of the direction in turn
+                double cx = x + r * Math.Cos(a), cz = z + r * Math.Sin(a);
+                if (workers.Any(w => Dist(w.X, w.Z, cx, cz) < 35)) continue;
+                bool ok = true;
+                for (int dz = -6; dz <= 6 && ok; dz += 2)
+                for (int dx = -6; dx <= 6 && ok; dx += 2)
+                    ok = _hud.Build.CheckSpot(def, (int)Math.Floor(cx) + dx, (int)Math.Floor(cz) + dz, 0, true, 0, null, out var spot) == null && spot is not { Nodes.Count: > 0 };
+                if (ok) return (Math.Floor(cx) + 0.5, Math.Floor(cz) + 0.5);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Multiplayer step "combat" (roles a and walk): a debug wolf next to the hero, the hero fights it until it
     /// dies (hits through HitEnemyCommand, damage and death decided by the authority), then a bandit is left
     /// 40 m away for players joining later. Prints "[mp] combat: …" lines; observers log "[mp] enemy…" lines.
@@ -202,10 +251,20 @@ public partial class Main
             double ax = p.WorldX - cx, az = p.WorldZ - cz, al = Math.Sqrt(ax * ax + az * az);
             if (al < 1) (ax, az, al) = (1, 0, 1);
             (awayX, awayZ) = (ax / al, az / al);
-            double need = Math.Max(0, 35 - al);
-            if (need > 0) await WalkBy(ax / al * need, az / al * need, 20);
-            if (!InGame) return;
         }
+        // 0.49 (20261223_002033): on open ground. Behind a fence of an earlier step the wolf found no way to the hero, gave up and
+        // healed after each of her 59 blows.
+        var ground = FightGround(p.WorldX, p.WorldZ, awayX, awayZ);
+        if (ground is { } open)
+        {
+            p.WalkTo(open.X, open.Z);
+            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, open.X, open.Z) < 1.5, 60);
+            if (!InGame) return;
+            if (p.HasTarget) p.ClearTarget();
+            await Wait(0.5); // the server follows the hero
+        }
+        double offGround = ground is { } at ? Dist(p.WorldX, p.WorldZ, at.X, at.Z) : double.NaN;
+        GD.Print(Inv($"[mp] combat: fight ground found={ground != null}, {offGround:0.0} m beside it at ({p.WorldX:0.0}, {p.WorldZ:0.0})"));
         var known = store.All.Select(u => u.Id).ToHashSet();
         _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX + awayX * 4, p.WorldZ + awayZ * 4, 1));
         Unit wolf = null;
@@ -221,22 +280,26 @@ public partial class Main
         GD.Print(Inv($"[mp] combat: wolf #{id} arrived health={CombatRules.Health(wolf):0}/{max:0} ok=True"));
         var weapon = CombatRules.HeroWeapon(_session.Inventory);
         float lowest = max;
+        double wolfAt = -1;
         bool dead = await WaitFor(() =>
         {
             if (!InGame) return true;
             var u = store.Get(id);
             if (u == null) return true;
             lowest = Math.Min(lowest, CombatRules.Health(u));
+            wolfAt = Dist(u.X, u.Z, p.WorldX, p.WorldZ);
             if (!p.IsAttacking) p.StartAttack(id); // walking or a lost target ends an attack: start again
             return false;
         }, 60);
         p.StopAttack();
         if (!InGame) return;
         bool gone = store.Get(id) == null;
-        GD.Print(Inv($"[mp] combat: hero killed wolf #{id} with {weapon.Item ?? "fists"} hits={p.HitsSent} lowest={lowest:0}/{max:0} hero-health={_session.Vitals.Health:0} ok={dead && gone && lowest < max}"));
-        // A bandit stays for players joining later (far enough not to notice anybody at the spawn).
+        GD.Print(Inv($"[mp] combat: hero killed wolf #{id} with {weapon.Item ?? "fists"} hits={p.HitsSent} lowest={lowest:0}/{max:0} hero-health={_session.Vitals.Health:0} wolf last {wolfAt:0.0} m off ok={dead && gone && lowest < max}"));
+        // A bandit stays for players joining later (far enough not to notice anybody at the spawn, and not to be taken away by a
+        // later step that clears the enemies around the village).
         known = store.All.Select(u => u.Id).ToHashSet();
-        _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Bandit, p.WorldX + awayX * 45, p.WorldZ + awayZ * 45, 1));
+        var (banditX, banditZ) = BanditPlace(awayX, awayZ);
+        _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Bandit, banditX, banditZ, 1));
         Unit bandit = null;
         await WaitFor(() => !InGame || (bandit = store.All.FirstOrDefault(u => !known.Contains(u.Id) && u.Kind == CombatRules.Bandit)) != null, 10);
         if (!InGame) return;
@@ -265,7 +328,7 @@ public partial class Main
         _session.Actions.EventReceived += OnStrike;
         _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, fx + awayX * 2.5, fz + awayZ * 2.5, 6));
         bool fell = await WaitFor(() => !InGame || p.Respawns > r0, 45);
-        _session.Actions.EventReceived -= OnStrike;
+        Unwatch(OnStrike);
         {
             float windup = CombatRules.WindupSeconds(EnemyDatabase.Get(CombatRules.Wolf));
             bool timed = gaps.Count > 0 && gaps.All(g => TicksMatch(g, windup));

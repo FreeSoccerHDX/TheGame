@@ -303,12 +303,12 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] portals42: failed {e.Message} ok=False");
+            GD.Print($"[mp] portals42: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            PortalWindow.Find(_hud)?.Close();
-            if (_hud.Build.IsOpen) _hud.Build.Close();
+            if (InGame) PortalWindow.Find(_hud)?.Close();
+            if (InGame && _hud.Build.IsOpen) _hud.Build.Close();
             foreach (long id in placed)
                 if (InGame && _session.Buildings.Get(id) != null) _session.Actions.Send(new RemoveBuildingCommand(id));
             await Wait(1);

@@ -305,7 +305,7 @@ public partial class Main
         }
         finally
         {
-            if (_session != null) _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
         }
     }
 

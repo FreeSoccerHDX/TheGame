@@ -172,9 +172,11 @@ public partial class Main
         _authority.AddUpgradeWork(b, WonderRules.Seconds(def, 2) * 0.2);
         bool called = await WaitFor(() => _authority.RaidOf(team) is { Announced: true, Source: WonderRules.RaidSource } && RaidHud.Find(_hud)?.Showing == true, 15);
         double ahead = _authority.RaidOf(team).ArrivesAt - _authority.Changes.Now;
+        // Whole ticks: seen in the tick of the announcement, (now + 180) - now is now and then 180.0000000000001.
+        bool inTime = TicksOf(ahead) > TicksOf(WonderRules.RaidWarnSeconds - 20) && TicksOf(ahead) <= TicksOf(WonderRules.RaidWarnSeconds);
         await Wait(0.5);
         await Shot(dir, "balance49_wonder_raid");
-        GD.Print(Inv($"[auto] balance49: wonder: hint {hint}, quiet before half {quiet}, raid announced {called} {ahead:0} s ahead '{RaidHud.Find(_hud)?.Text}' ok={hint && quiet && called && ahead is > 160 and <= 180}"));
+        GD.Print(Inv($"[auto] balance49: wonder: hint {hint}, quiet before half {quiet}, raid announced {called} {ahead:0.00} s ahead '{RaidHud.Find(_hud)?.Text}' ok={hint && quiet && called && inTime}"));
         _authority.ClearRaiders();
         // Its end: the profile gets the reward, the closing window names it.
         GameSettings.Current.WonderFinished = false;

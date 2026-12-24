@@ -275,37 +275,50 @@ public partial class Main
             // Find a sawmill spot with an engine 10 m east and a pole between them that reaches both.
             int bx = (int)Math.Floor(p.WorldX), bz = (int)Math.Floor(p.WorldZ);
             (int X, int Z)? sawSpot = null, engSpot = null, poleSpot = null;
-            // Sawmill spots by distance; the engine 8 m beside it; a pole near the middle that reaches both (all in reach).
-            var sawCells = new List<(int X, int Z)>();
-            for (int dz = -9; dz <= 9; dz++)
-            for (int dx = -9; dx <= 9; dx++) sawCells.Add((bx + dx, bz + dz));
-            sawCells.Sort((c1, c2) => ((c1.X - bx) * (c1.X - bx) + (c1.Z - bz) * (c1.Z - bz)).CompareTo((c2.X - bx) * (c2.X - bx) + (c2.Z - bz) * (c2.Z - bz)));
-            foreach (var (sx, sz) in sawCells)
+            void Search()
             {
-                // 0.37: not right next to the hero (the 5×5 sawmill's nearest spot touched him; the server, with his position a
-                // moment older, then found him inside the footprint: "Hier ist kein Platz").
-                bool ClearOfHero(BuildingDef d, int x, int z) => Footprint.Of(d, x, z, 0).DistanceTo(p.WorldX, p.WorldZ) >= 1.5;
-                if (!ClearOfHero(sawDef, sx, sz) || menu.CheckPlacement(sawDef, sx, sz, 0) != null) continue;
-                foreach (var (ex, ez) in new[] { (sx + 8, sz), (sx - 8, sz), (sx, sz + 7) })
+                // Sawmill spots by distance; the engine 8 m beside it; a pole near the middle that reaches both (all in reach).
+                var sawCells = new List<(int X, int Z)>();
+                for (int dz = -9; dz <= 9; dz++)
+                for (int dx = -9; dx <= 9; dx++) sawCells.Add((bx + dx, bz + dz));
+                sawCells.Sort((c1, c2) => ((c1.X - bx) * (c1.X - bx) + (c1.Z - bz) * (c1.Z - bz)).CompareTo((c2.X - bx) * (c2.X - bx) + (c2.Z - bz) * (c2.Z - bz)));
+                foreach (var (sx, sz) in sawCells)
                 {
-                    if (!ClearOfHero(steamDef, ex, ez) || menu.CheckPlacement(steamDef, ex, ez, 0) != null) continue;
-                    var saw0 = new Building { Id = 1, Def = sawDef.Id, X = sx, Z = sz };
-                    var eng0 = new Building { Id = 2, Def = steamDef.Id, X = ex, Z = ez };
-                    int mx = (sx + 1 + ex + 1) / 2, mz = (sz + 1 + ez + 1) / 2;
-                    for (int qz = mz - 2; qz <= mz + 2 && poleSpot == null; qz++)
-                    for (int qx = mx - 2; qx <= mx + 2 && poleSpot == null; qx++)
+                    // 0.37: not right next to the hero (the 5×5 sawmill's nearest spot touched him; the server, with his position a
+                    // moment older, then found him inside the footprint: "Hier ist kein Platz").
+                    bool ClearOfHero(BuildingDef d, int x, int z) => Footprint.Of(d, x, z, 0).DistanceTo(p.WorldX, p.WorldZ) >= 1.5;
+                    if (!ClearOfHero(sawDef, sx, sz) || menu.CheckPlacement(sawDef, sx, sz, 0) != null) continue;
+                    foreach (var (ex, ez) in new[] { (sx + 8, sz), (sx - 8, sz), (sx, sz + 7) })
                     {
-                        var pole0 = new Building { Id = 3, Def = poleDef.Id, X = qx, Z = qz };
-                        if (saw0.GetFootprint(sawDef).Contains(qx + 0.5, qz + 0.5) || eng0.GetFootprint(steamDef).Contains(qx + 0.5, qz + 0.5)) continue;
-                        if (PowerRules.Networks(new[] { saw0, eng0, pole0 }).Count != 1 || menu.CheckPlacement(poleDef, qx, qz, 0) != null) continue;
-                        poleSpot = (qx, qz);
+                        if (!ClearOfHero(steamDef, ex, ez) || menu.CheckPlacement(steamDef, ex, ez, 0) != null) continue;
+                        var saw0 = new Building { Id = 1, Def = sawDef.Id, X = sx, Z = sz };
+                        var eng0 = new Building { Id = 2, Def = steamDef.Id, X = ex, Z = ez };
+                        int mx = (sx + 1 + ex + 1) / 2, mz = (sz + 1 + ez + 1) / 2;
+                        for (int qz = mz - 2; qz <= mz + 2 && poleSpot == null; qz++)
+                        for (int qx = mx - 2; qx <= mx + 2 && poleSpot == null; qx++)
+                        {
+                            var pole0 = new Building { Id = 3, Def = poleDef.Id, X = qx, Z = qz };
+                            if (saw0.GetFootprint(sawDef).Contains(qx + 0.5, qz + 0.5) || eng0.GetFootprint(steamDef).Contains(qx + 0.5, qz + 0.5)) continue;
+                            if (PowerRules.Networks(new[] { saw0, eng0, pole0 }).Count != 1 || menu.CheckPlacement(poleDef, qx, qz, 0) != null) continue;
+                            poleSpot = (qx, qz);
+                        }
+                        if (poleSpot == null) continue;
+                        sawSpot = (sx, sz);
+                        engSpot = (ex, ez);
+                        break;
                     }
-                    if (poleSpot == null) continue;
-                    sawSpot = (sx, sz);
-                    engSpot = (ex, ez);
-                    break;
+                    if (sawSpot != null) break;
                 }
-                if (sawSpot != null) break;
+            }
+            Search();
+            // 0.49 (r46a): the steps before leave the ground around the hero crowded: he goes to open ground first.
+            if (sawSpot == null && OpenGround(sawDef, p.WorldX, p.WorldZ, 9, 160, noUnits: true) is { } open)
+            {
+                p.WalkTo(open.X, open.Z);
+                await WaitFor(() => !InGame || !p.HasTarget, 90);
+                if (!InGame) return;
+                (bx, bz) = ((int)Math.Floor(p.WorldX), (int)Math.Floor(p.WorldZ));
+                Search();
             }
             if (sawSpot is not { } ss || engSpot is not { } es || poleSpot is not { } ps)
             {
@@ -316,6 +329,7 @@ public partial class Main
             {
                 menu.Open();
                 menu.Select(def.Id);
+                menu.SetRotation(0); // 0.49: as the spot was checked; a cliff mine of an earlier step leaves its turn set
                 await Frames(2);
                 string problem = menu.PlaceAt(at.X, at.Z);
                 Building Found() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == at.X && b.Z == at.Z);
@@ -342,7 +356,20 @@ public partial class Main
                 return;
             }
             var sf = saw.GetFootprint();
-            _session.Actions.Send(new DebugSpawnWorkersCommand(4, sf.CenterX, sf.Z0 - 2.5));
+            await MpStoreNear(saw); // 0.49: 150 m from the village (after terrain35) nobody carried the logs
+            if (!InGame) return;
+            // 0.49 (r46e): the sawmill of the step "upgrades" took two of the four workers and the engine 30 of the 40 logs: this
+            // sawmill stood still. Hands for the other workshops too, and the store does not run out of wood meanwhile.
+            int others = _session.Buildings.All.Where(b => b.Id != saw.Id && b.Id != engine.Id && b.Construction == null && VillageRules.TeamOf(b) == team && BuildingDatabase.Get(b.Def) is { } d && JobRules.CategoryOf(d) == JobCategory.Craft)
+                .Sum(b => UpgradeRules.WorkerSlots(b, BuildingDatabase.Get(b.Def)));
+            _session.Actions.Send(new DebugSpawnWorkersCommand(4 + Math.Min(8, others), sf.CenterX, sf.Z0 - 2.5));
+            double nextWood = 0;
+            void KeepWood()
+            {
+                if (TestClock < nextWood || store.Count(team, "item.wood") >= 60) return;
+                nextWood = TestClock + 5;
+                _session.Actions.Send(new DebugGrantCommand("item.wood", 40));
+            }
             // 0.37: wood one below transport (it also staffs the sawmill, so not 0): on "Hoch" for both every free worker went
             // felling and no one carried the logs from the stockpile to the engine and the sawmill.
             _session.Actions.Send(new JobPriorityCommand("wood", JobRules.MaxPriority - 1));
@@ -352,7 +379,12 @@ public partial class Main
             // 0.46: the generator of the step "generator" may still burn its log in the same network: its power counts too.
             float Others() => (PowerInfo.Graph(_session.Buildings.All).NetworkIds(saw.Id) ?? Array.Empty<long>()).Where(id => id != engine.Id)
                 .Select(M).Where(b => b?.Power > 0.01f && BuildingDatabase.Get(b.Def)?.PowerOutput > 0).Sum(b => GeneratorRules.Output(b, BuildingDatabase.Get(b.Def)));
-            bool running = await WaitFor(() => !InGame || (M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && M(saw.Id)?.Food?.Working == true), 180); // 0.34: 180 s (workers bring the logs; slower under parallel test load)
+            bool running = await WaitFor(() =>
+            {
+                if (!InGame) return true;
+                KeepWood();
+                return M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && M(saw.Id)?.Food?.Working == true;
+            }, 180); // 0.34: 180 s (workers bring the logs; slower under parallel test load)
             if (!InGame) return;
             string net = PowerInfo.NetworkLine(M(saw.Id), _session.Buildings.All);
             ok = running && M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && net.Contains($"Erzeugung {steamDef.PowerOutput + Others():0} kW");

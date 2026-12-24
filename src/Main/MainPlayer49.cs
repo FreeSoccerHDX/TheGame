@@ -21,6 +21,9 @@ public partial class Main
     async Task AutoJoin(string target)
     {
         await Frames(3);
+#if !GW_PLAYER
+        if (_args.Has("mp-test")) await MpCalmStart(); // MpReady49.cs, with --mp-join-when
+#endif
         string name = _args.Get("name") ?? GameSettings.Current.PlayerName;
         GD.Print($"[mp] auto-join {target} as '{name}' (player id {GameSettings.Current.PlayerId})");
         _menu.ShowMultiplayer(); // 0.13: the server list is a page of the menu
@@ -41,7 +44,7 @@ public partial class Main
         var save = SaveSystem.FindWorld(name);
         if (save != null) LoadWorld(save);
         else CreateWorld(new NewWorldRequest(name, _args.Get("seed") ?? "4242", 10000, 10000, Needs: true)); // hunger/thirst on like a dedicated server (0.11)
-        await WaitFor(() => _state == State.Playing, 90);
+        if (await WaitInWorld(() => false) is { } stuck) GD.Print($"[mp] {stuck}"); // MpReady49.cs
         bool ok = _state == State.Playing && OpenToNetwork(port, _args.Get("bind"));
         GD.Print($"[mp] host open on port {port}: {ok}");
         if (!ok)

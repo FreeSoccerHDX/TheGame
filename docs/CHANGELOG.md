@@ -25,8 +25,8 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 - **Steinplatte und Steinbank** gehören jetzt fest zum Spiel. Die Beispiel-Mods liegen nur noch im Quellpaket.
 - **Über das Spiel:** Nutzungsbedingungen und die Lizenzen aller Bestandteile stehen im Hauptmenü.
 - **Aufgeräumt:** Alte Downloads und Sicherungen des Updaters verschwinden von selbst, der Deinstaller fragt nach deinen Welten, das Debug-Fenster (F2) ist aus, bis du es in den Optionen einschaltest.
-
 - **Klarere Texte:** Mengen stimmen („1 Ast“, „3 Äste“), überall heißt dasselbe gleich, und die Hilfe zeigt deine eigenen Tasten. Fehlt eine Werkstatt, steht dabei, was du dafür brauchst.
+- **Behoben:** Nach dem Wechsel in eine andere Welt baut der Held wieder selbst mit und Rückgängig geht. Der Hafen dreht sich von selbst auf eine bebaubare Seite. Lange Namen in der Tastenliste werden umgebrochen statt abgeschnitten.
 
 ## 0.48
 

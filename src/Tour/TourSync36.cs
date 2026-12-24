@@ -97,7 +97,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             if (InGame)
             {
                 // Clean up: the line and the bandit (only this one: the bandit of the step "combat" stays for a later player).

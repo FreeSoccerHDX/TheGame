@@ -122,6 +122,8 @@ public static class Program
         DiplomacyTests.Register(Add); // 0.19: player factions, ownership, stances, trade, PvP setting
         ClanTests.Register(Add); // 0.30: clans - members control everything like the leader, invitations, requests, ranks
         Rights49Tests.Register(Add); // 0.49: the host's clan, guests, land around foreign town centres
+        MpRules49Rights.Register(Add); // 0.49: test rebuild – rights of every command between clans, over the message codec
+        MpRules49Sync.Register(Add); // 0.49: test rebuild – one acts, mates, strangers and late joiners know the same
         Net49Tests.Register(Add); // 0.49: known servers, access, versions, chat channels
         Clan43Tests.Register(Add); // 0.43: start stock only for the first clan, founding wait, resting abandoned clans
         AiVillage47Tests.Register(Add); // 0.47: AI villages from abandoned clans (package D)
@@ -224,6 +226,7 @@ public static class Program
         Lang49Tests.Register(Add); // 0.49: English version (Lang49.cs, tools/LangTool, data/lang/en)
         Controls49Tests.Register(Add); // 0.49: keys, UI size, window, background, map colours
         Workers49Tests.Register(Add); // 0.49: famine recovery, night hours, idle reasons, Stopp, order queue, formations, names
+        TourRules49Tests.Register(Add); // 0.49: numbers and fights that only slow tour steps proved
 
         // Quiet by default: "ALLES OK" or only the failed tests. Everything the tests print goes to the log file
         // (GW_CORETESTS_LOG, default %TEMP%/gw_coretests.log).

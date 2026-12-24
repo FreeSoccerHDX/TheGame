@@ -144,6 +144,19 @@ public partial class Main
                     _options.ShowSection(i);
                     await Screen("options" + i, _options);
                 }
+                // The longest name of the key list on two lines: the row grows with it, its keys stay in the middle, the neighbours below it.
+                var (row, name, keys) = _options.KeyRow("toggle_character");
+                int at = row.GetIndex();
+                var next = row.GetParent().GetChildOrNull<Control>(at + 1);
+                var above = row.GetParent().GetChildOrNull<Control>(at - 1);
+                UiReveal.Rect(next ?? row);
+                await Frames(3);
+                Rect2 r = row.GetGlobalRect(), n = name.GetGlobalRect();
+                bool whole = name.GetVisibleLineCount() == name.GetLineCount() && name.GetMinimumSize().Y <= n.Size.Y + 0.5f && r.Encloses(n);
+                bool middle = keys.All(k => Mathf.Abs(k.GetGlobalRect().GetCenter().Y - r.GetCenter().Y) < 1.5f && r.Encloses(k.GetGlobalRect()) && k.Size.Y <= k.GetCombinedMinimumSize().Y + 0.5f);
+                bool apart = (next == null || next.GetGlobalRect().Position.Y >= r.End.Y) && (above == null || above.GetGlobalRect().End.Y <= r.Position.Y);
+                GD.Print(Inv($"[auto] lang49: key list at {l.Name}: '{name.Atr(name.Text)}' on {name.GetLineCount()} lines, row {r.Size.Y:0} high, name whole {whole}, keys ({keys[0].Size.Y:0} high) in the middle {middle}, no overlap with the rows beside it {apart} ok={whole && middle && apart}"));
+                await Shot(dir, $"lang49_keyrow_{l.Name}");
                 _options.Close();
                 _pause.Visible = true;
                 await Screen("pause", _pause);

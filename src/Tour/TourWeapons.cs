@@ -144,6 +144,7 @@ public partial class Main
         var jobs0 = _authority.Village?.JobsOf(team) is { } j ? new Dictionary<string, int>(j) : null;
         var mode0 = _authority.EnemyMode;
         _session.Actions.EventReceived += OnEvent;
+        var bag = MakeBagRoom49(inv, 8); // 0.49: room for the bow's material and the arrows
         try
         {
             var tf = tc.GetFootprint();
@@ -262,7 +263,7 @@ public partial class Main
                 return false;
             }, 15);
             _authority.HeroShot -= OnShot;
-            _session.Actions.EventReceived -= OnArrow;
+            Unwatch(OnArrow);
             int used = a0 - inv.Count(GearRules.Arrows);
             GD.Print(Inv($"[auto] weapons: bow against a wolf: fell {fell}, shots {shots}, arrows used {used}, arrow events {arrowEvents}, bow wear {inv.Gear(GearRules.Weapon).Wear} ok={fell && shots > 0 && used == shots && arrowEvents >= shots}"));
             _authority.EnemyMode = mode0;
@@ -364,12 +365,13 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _authority.EnemyMode = mode0;
             if (jobs0 != null) _authority.SetJobPriorities(team, jobs0);
             StationWindow.Find(_hud)?.Close();
             CharacterWindow.Find(_hud)?.Close();
             foreach (long id in placed) _authority.Buildings.Remove(id);
+            GiveBack49(inv, bag);
         }
         GD.Print("[auto] weapons: done");
     }
@@ -607,11 +609,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] weapons: failed {e.Message} ok=False");
+            GD.Print($"[mp] weapons: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
         }
     }
 }

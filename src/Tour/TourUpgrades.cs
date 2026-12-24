@@ -46,6 +46,7 @@ public partial class Main
         {
             _authority.VillageDeposit(team, "item.wood", 200);
             _authority.VillageDeposit(team, "item.stone", 120);
+            StockAt("item.planks", 40, room: 60); // 0.49: room for the new planks (a full stockpile stayed at 168 -> 168)
             async Task<Building> Place(BuildingDef def, int x, int z)
             {
                 var f = Footprint.Of(def, x, z, 0);
@@ -53,6 +54,7 @@ public partial class Main
                 await Frames(2);
                 menu.Open();
                 menu.Select(def.Id);
+                menu.SetRotation(0); // 0.49: the menu keeps the turn of the last building; after the walls the doors were at the side
                 await Frames(2);
                 menu.PlaceAt(x, z);
                 await Frames(3);
@@ -65,7 +67,8 @@ public partial class Main
                 rig.Camera.UnprojectPosition(new Vector3((float)(x - _world.OriginX), _world.Generator.Height(x, z), (float)(z - _world.OriginZ)));
 
             // 1) A house on open ground; the storehouse preview on its door cells is refused, beside them allowed.
-            var open = OpenGround(sawDef, p.WorldX + 14, p.WorldZ + 4, 9, 160, noUnits: true);
+            // 0.49: 15 m each way: the storehouse on the door reaches 10 m from the middle, beyond the ground looked at before.
+            var open = OpenGround(sawDef, p.WorldX + 14, p.WorldZ + 4, 15, 300, noUnits: true);
             if (open is not { } o)
             {
                 GD.Print("[auto] upgrades: no open ground ok=False");
@@ -87,6 +90,7 @@ public partial class Main
             await Wait(0.6);
             menu.Open();
             menu.Select(lagerDef.Id);
+            menu.SetRotation(0);
             await Frames(2);
             // The storehouse centred one cell in front of the door: its footprint covers the door cells.
             // 0.37: the 4×4 Lager reaches the door cell from the front (its back row on the door cells, not on the house).
@@ -129,9 +133,12 @@ public partial class Main
             var sf = saw.GetFootprint();
             var fresh = new List<long>();
             for (int i = 0; i < 5; i++) fresh.Add(_authority.SpawnWorker(team, sf.X0 - 1.5, sf.Z0 + i * 1.2));
+            // 0.49: nobody fells trees: with the same priority all free workers went for wood and the finished planks stayed in the
+            // sawmill ("Ausgang voll", stockpile 168 -> 168). The stockpile has the logs.
+            StockAt("item.wood", 200, room: 40);
             _authority.SetJobPriorities(team, new Dictionary<string, int>
             {
-                ["wood"] = JobRules.MaxPriority, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = JobRules.MaxPriority, ["craft"] = JobRules.MaxPriority,
+                ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = JobRules.MaxPriority, ["craft"] = JobRules.MaxPriority,
             });
             int planks0 = _authority.VillageCount(team, "item.planks");
             Unit Sawyer() => _authority.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == saw.Id && u.Activity == UnitActivity.Work);
@@ -176,9 +183,14 @@ public partial class Main
             _hud.Storage.Close();
             CloseWindows49();
             bool scaffold = UpgradeDecor.ScaffoldShown(node);
+            // 0.49: the workers' work is looked at. The hero stood at the sawmill and hammered the upgrade up alone when he was quicker
+            // ("workers built it False, level 2"); and nobody fells trees now: the stock has the wood, the third place stayed empty.
+            CancelAutoBuild();
+            p.ClearTarget();
+            _world.TeleportPlayer(sf.X1 + 22, sf.Z0 - 6);
             _authority.SetJobPriorities(team, new Dictionary<string, int>
             {
-                ["wood"] = JobRules.MaxPriority, ["stone"] = 0, ["food"] = 0, ["build"] = JobRules.MaxPriority, ["transport"] = JobRules.MaxPriority, ["craft"] = JobRules.MaxPriority,
+                ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = JobRules.MaxPriority, ["transport"] = JobRules.MaxPriority, ["craft"] = JobRules.MaxPriority,
             });
             bool builders = false;
             await WaitUntil(() =>
@@ -186,6 +198,9 @@ public partial class Main
                 builders |= _authority.Units.All.Any(u => u.Order == UnitOrder.Build && u.Target == saw.Id);
                 return UpgradeRules.Level(saw) >= 2;
             }, 60);
+            if (UpgradeRules.Level(saw) < 2) // why nobody built it
+                foreach (var u in _authority.Units.All.Where(u => u.Team == team).Take(16))
+                    GD.Print(Inv($"[auto] upgrades: worker #{u.Id} {u.Order} target {u.Target} {u.Activity} auto {u.Auto} at {u.X - sf.CenterX:0.0}, {u.Z - sf.CenterZ:0.0} of the sawmill, carries {u.CarryCount} {u.Carry} '{u.WaitReason}'; missing {string.Join(" ", (saw.UpgradeMissing ?? new Dictionary<string, int>()).Select(kv => $"{kv.Key}={kv.Value}"))}"));
             GD.Print($"[auto] upgrades: window '{title}' / '{detail.Replace('\n', '|')}', button {canPress}; started {started} (paid {paid} wood), running '{running.Split('\n')[0]}', scaffold {scaffold}, workers built it {builders}, level {UpgradeRules.Level(saw)} ok={title == "Ausbau – Stufe 1 / 3" && canPress && started && paid <= UpgradeRules.Cost(sawDef, 2)[0].Amount && paid >= UpgradeRules.Cost(sawDef, 2)[0].Amount - 4 && scaffold && builders && UpgradeRules.Level(saw) == 2}");
             await WaitUntil(() => _authority.Units.All.Count(u => u.Order == UnitOrder.Work && u.Target == saw.Id) >= UpgradeRules.WorkerSlots(saw, sawDef), 40);
             int employed = _authority.Units.All.Count(u => u.Order == UnitOrder.Work && u.Target == saw.Id);

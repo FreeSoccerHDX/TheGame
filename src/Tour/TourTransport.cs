@@ -47,8 +47,11 @@ public partial class Main
             _session.Actions.Send(new TransportCommand(TransportCommand.Count, Value: -1));
             var def = BuildingDatabase.Get(FoodRules.Mill);
             var tf = tc.GetFootprint();
-            var at = OpenGround(def, tf.CenterX + 18, tf.CenterZ + 16, 6, 240, noUnits: true) ?? OpenGround(def, tf.CenterX + 18, tf.CenterZ + 16, 4, 260);
-            var mill = at is { } o ? await Place38(FoodRules.Mill, (int)Math.Floor(o.X) - 1, (int)Math.Floor(o.Z) - 1, placed) : null;
+            // The camera stands 14 m in front of the mill (north): it goes to the south end of a free patch, or a house of an
+            // earlier step stands between them and takes the click.
+            const int half = 12;
+            var mill = OpenGround(def, tf.CenterX + 18, tf.CenterZ + 16, half, 400, noUnits: true) is { } o
+                ? await Place38(FoodRules.Mill, (int)Math.Floor(o.X) - 1, (int)Math.Floor(o.Z) + half - 6, placed) : null;
             if (mill == null)
             {
                 GD.Print("[auto] transport: no mill ok=False");
@@ -78,7 +81,7 @@ public partial class Main
             await Frames(3);
             await Shot(dir, "transport_window");
             bool ok1 = warned && click.Opened && sec?.BuildingId == id && state.Contains("Ausgang voll") && advice.Length > 0;
-            GD.Print($"[auto] transport: notice '{notice}', window '{state}' / '{advice}' ok={ok1}");
+            GD.Print($"[auto] transport: notice '{notice}', mill picked {click.Picked}, window open {click.Opened} (#{sec?.BuildingId ?? 0} of #{id}) '{state}' / '{advice}' ok={ok1}");
 
             // 2) "Träger schicken": one worker empties the mill and is free again.
             int stock0 = store.Count(team, FoodRules.Bread);
@@ -129,7 +132,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
             window?.Close();
             _hud.Storage.Close();
             CloseWindows49();

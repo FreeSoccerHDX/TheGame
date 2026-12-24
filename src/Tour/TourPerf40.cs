@@ -66,10 +66,19 @@ public partial class Main
             menu.BeginWallLine(ox - 12, oz);
             menu.PointerOverride = _world.Rig.Camera.UnprojectPosition(new Vector3((float)(ox + 11.5 - _world.OriginX), gen.Height(ox + 11.5, oz + 0.5), (float)(oz + 0.5 - _world.OriginZ)));
             await Frames(10);
-            int checks0 = cache.Checks, hits0 = cache.Hits;
-            await Frames(30);
+            // A worker of an earlier step who finishes a site changes the layout: then one new check of the line is right. Look at
+            // 30 frames in which nothing was built or torn down.
+            int checks0 = 0, hits0 = 0, looks = 0;
+            (int, long) layout;
+            do
+            {
+                layout = cache.Revision;
+                (checks0, hits0) = (cache.Checks, cache.Hits);
+                await Frames(30);
+            }
+            while (cache.Revision != layout && ++looks < 20);
             bool rested = ReferenceEquals(menu.Cache, cache) && cache.Checks == checks0 && cache.Hits > hits0;
-            GD.Print($"[auto] perf40: line in the hand, pointer at rest for 30 frames: {cache.Checks - checks0} checks, {cache.Hits - hits0} from memory ok={rested}");
+            GD.Print($"[auto] perf40: line in the hand, pointer at rest for 30 frames: {cache.Checks - checks0} checks, {cache.Hits - hits0} from memory (building went on {looks}x) ok={rested}");
             // What the real check allows (a tree may stand between the points OpenGround looked at).
             int expected = Enumerable.Range(ox - 12, 24).Count(x => GameAuthority.PlacementProblem(def, x, oz, 0, (hx, hz) => gen.Height(hx, hz), _authority.Nodes, _session.Changes, _session.Buildings, new[] { (p.WorldX, p.WorldZ) }) == null);
             var before = _session.Buildings.All.Select(b => b.Id).ToHashSet();
@@ -191,7 +200,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] piles40: failed {e.Message} ok=False");
+            GD.Print($"[mp] piles40: failed {MpWhy(e)} ok=False");
         }
     }
 }

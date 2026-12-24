@@ -424,7 +424,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] windows49: failed {e.Message} ok=False");
+            GD.Print($"[mp] windows49: failed {MpWhy(e)} ok=False");
         }
         finally
         {

@@ -632,7 +632,7 @@ public sealed partial class GameAuthority
     Func<double, double, float> _unitNavGround;
 
     /// <summary>True if a circle touches a present tree trunk or rock (NavWorld.Natural of the units).</summary>
-    bool ObstacleAt(double x, double z, float rad)
+    internal bool ObstacleAt(double x, double z, float rad)
     {
         if (Caves != null && Caves.WallAt(x, z, rad)) return true; // 0.16: cave walls (GameAuthority.Caves.cs)
         if (Settlements != null && SettlementBuildingAt(x, z, rad)) return true; // 0.18: NPC settlement buildings (GameAuthority.Factions.cs)

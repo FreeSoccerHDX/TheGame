@@ -253,7 +253,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
             window?.Close();
             CloseWindows49();
             _authority.ClearRaiders();
@@ -323,7 +323,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             if (InGame) await SetPerkForTest(StockHistoryRules.Tech, had);
             if (InGame) GD.Print($"[mp] playtest36h: {result} ok={ok}");
         }

@@ -38,11 +38,11 @@ public partial class Main
         {
             _authority.VillageDeposit(team, "item.wood", 300);
             _authority.VillageDeposit(team, "item.stone", 150);
-            _authority.VillageDeposit(team, "item.planks", 100);
+            StockAt("item.planks", 100, room: 60);
             _authority.VillageDeposit(team, "item.sticks", 20);
             var millDef = BuildingDatabase.Get(FoodRules.Mill);
             var tf = tc.GetFootprint();
-            var open = OpenGround(millDef, tf.CenterX + 14, tf.Z0 - 14, half: 11, noUnits: true);
+            var open = OpenGround(millDef, tf.CenterX + 14, tf.Z0 - 14, half: 11, maxR: 300, noUnits: true);
             _world.TeleportPlayer(open?.X ?? tf.CenterX + 14, open?.Z ?? tf.Z0 - 14);
             rig.RotateTo(0f);
             rig.ZoomTo(16f, 50f);
@@ -114,6 +114,13 @@ public partial class Main
             if (saw == null)
             {
                 GD.Print("[auto] buildingwindows: no room for the sawmill ok=False");
+                return;
+            }
+            // 0.49: a store beside it. In a long tour the free ground is far from the village and the carriers were still on their way
+            // with the first wood when the 60 s for the saw were over.
+            if (await Put(VillageRules.Storehouse, 0, 6) == null)
+            {
+                GD.Print("[auto] buildingwindows: no room for the storehouse ok=False");
                 return;
             }
             _authority.SetJobPriorities(team, new Dictionary<string, int> { ["transport"] = JobRules.VeryHigh, ["wood"] = JobRules.VeryHigh, ["craft"] = JobRules.VeryHigh });

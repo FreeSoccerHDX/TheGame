@@ -35,7 +35,12 @@ public partial class Main
         }
         try
         {
-            var slope = FindSlope(p.WorldX + 30, p.WorldZ - 40);
+            // 0.49: a slope where every one of the buildings finds uneven ground. The first slope near the hero could be so small that
+            // the campfire only had level ground left (depth 0.00).
+            Dictionary<string, (int X, int Z)> spots = null;
+            foreach (var d in defs) // the check below also asks for the price
+                foreach (var c in d.Cost) inv.Add(c.Item, c.Amount);
+            var slope = FindSlope(p.WorldX + 30, p.WorldZ - 40, (x, z) => (spots = SlopeSpots(defs, x, z)) != null);
             if (slope is not { } s)
             {
                 GD.Print("[auto] foundation: no slope found ok=False");
@@ -44,35 +49,15 @@ public partial class Main
             _world.TeleportPlayer(s.X + 0.5, s.Z + 4.5);
             _world.Rig.ZoomTo(11f, 38f);
             _world.Rig.SnapToTarget();
-            foreach (var d in defs)
-                foreach (var c in d.Cost) inv.Add(c.Item, c.Amount);
             await Wait(0.6);
 
             menu.Open();
             var placed = new List<Building>();
-            var taken = new List<Footprint>();
             foreach (var def in defs)
             {
                 menu.Select(def.Id);
                 menu.RotateTo(0); // 0.44: bounded
-                (int X, int Z)? spot = null;
-                float bestSpan = 0f;
-                for (int dz = -4; dz <= 2; dz++)
-                for (int dx = -6; dx <= 6; dx++)
-                {
-                    int x = s.X + dx, z = s.Z + dz;
-                    var f = Footprint.Of(def, x, z, 0);
-                    if (taken.Any(t => t.Overlaps(f)) || f.Contains(p.WorldX, p.WorldZ)) continue;
-                    var (lo, hi) = Foundations.GroundSpan(f, p.GroundAt);
-                    if (hi - lo <= bestSpan || menu.CheckPlacement(def, x, z, 0) != null) continue;
-                    bestSpan = hi - lo;
-                    spot = (x, z);
-                }
-                if (spot is not { } sp)
-                {
-                    GD.Print($"[auto] foundation: no spot for {def.Id} ok=False");
-                    continue;
-                }
+                var sp = spots[def.Id];
                 string problem = menu.PlaceAt(sp.X, sp.Z);
                 await WaitFor(() => store.All.Any(b => b.Def == def.Id && b.X == sp.X && b.Z == sp.Z), 3);
                 var b = store.All.FirstOrDefault(b => b.Def == def.Id && b.X == sp.X && b.Z == sp.Z);
@@ -82,7 +67,6 @@ public partial class Main
                     continue;
                 }
                 placed.Add(b);
-                taken.Add(b.GetFootprint(def));
             }
             menu.SetMode(Gnomeworks.UI.BuildMenu.Mode.None);
             menu.Close();
@@ -113,7 +97,7 @@ public partial class Main
             for (int dx = -6; dx <= 6; dx++)
             {
                 var f = Footprint.Of(chest, s.X + dx, s.Z + 2, 0);
-                if (taken.Any(t => t.Overlaps(f))) continue;
+                if (placed.Any(b => b.GetFootprint().Overlaps(f))) continue;
                 var (lo, hi) = Foundations.GroundSpan(f, p.GroundAt);
                 if (hi - lo > gSpan)
                 {
@@ -137,7 +121,7 @@ public partial class Main
     }
 
     /// <summary>A place near (x, z) where the ground rises 0.25–0.38 m per metre over about 8 m (buildable but clearly sloped), or null.</summary>
-    (int X, int Z)? FindSlope(double x, double z)
+    (int X, int Z)? FindSlope(double x, double z, Func<int, int, bool> fits)
     {
         var gen = _world.Generator;
         for (double r = 0; r <= 600; r += 6)
@@ -153,9 +137,38 @@ public partial class Main
                 float g = Mathf.Sqrt(gx * gx + gz * gz);
                 if (g < 0.22f || g > 0.36f) continue;
                 if (_world.Resources.Near(px, pz, 8).Count > 0) continue;
-                return (px, pz);
+                if (fits(px, pz)) return (px, pz);
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// The most uneven free cells around the slope (sx, sz) for each building, none on another or where the hero will stand
+    /// (sx + 0.5, sz + 4.5); null when one of them finds only ground that is level within 5 cm.
+    /// </summary>
+    Dictionary<string, (int X, int Z)> SlopeSpots(List<BuildingDef> defs, int sx, int sz)
+    {
+        var spots = new Dictionary<string, (int X, int Z)>();
+        var taken = new List<Footprint>();
+        foreach (var def in defs)
+        {
+            (int X, int Z)? spot = null;
+            float bestSpan = 0.05f;
+            for (int dz = -4; dz <= 2; dz++)
+            for (int dx = -6; dx <= 6; dx++)
+            {
+                var f = Footprint.Of(def, sx + dx, sz + dz, 0);
+                if (taken.Any(t => t.Overlaps(f)) || f.Contains(sx + 0.5, sz + 4.5)) continue;
+                var (lo, hi) = Foundations.GroundSpan(f, _world.Player.GroundAt);
+                if (hi - lo <= bestSpan || _hud.Build.CheckPlacement(def, sx + dx, sz + dz, 0, true) != null) continue;
+                bestSpan = hi - lo;
+                spot = (sx + dx, sz + dz);
+            }
+            if (spot is not { } sp) return null;
+            spots[def.Id] = sp;
+            taken.Add(Footprint.Of(def, sp.X, sp.Z, 0));
+        }
+        return spots;
     }
 }

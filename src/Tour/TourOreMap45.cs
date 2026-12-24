@@ -124,11 +124,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] oremap45: failed {e.Message} ok=False");
+            GD.Print($"[mp] oremap45: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _oreMap45Done = true;
         }
     }

@@ -353,7 +353,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] windows36: failed {e.Message} ok=False");
+            GD.Print($"[mp] windows36: failed {MpWhy(e)} ok=False");
         }
     }
 }

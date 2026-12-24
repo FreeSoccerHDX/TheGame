@@ -90,7 +90,9 @@ public partial class Main
     }
 
     /// <summary>MP step "doors": the guest's tower beside a house and a fence drawn past it; her mirror shows the turns. "[mp] doors: … ok=…".</summary>
-    async Task MpDoors()
+    Task MpDoors() => MpInRoom49("doors", 12, MpDoorsHere); // 0.49: beside the full village there was no room for house, tower and fence
+
+    async Task MpDoorsHere()
     {
         var p = _world.Player;
         var hd = BuildingDatabase.Get(VillageRules.House);

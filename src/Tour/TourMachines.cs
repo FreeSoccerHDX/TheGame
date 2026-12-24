@@ -165,8 +165,8 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.PushError($"[mp] machines failed: {e}");
-            GD.Print($"[mp] machine: failed ok=False {e.Message}");
+            MpFail("machines", e);
+            GD.Print($"[mp] machine: failed ok=False {MpWhy(e)}");
         }
     }
 }

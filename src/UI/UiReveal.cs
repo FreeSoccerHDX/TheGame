@@ -14,10 +14,10 @@ public static class UiReveal
         {
             if (n is not ScrollContainer scroll) continue;
             if (scroll.GetGlobalRect().Encloses(rect)) continue;
-            int v0 = scroll.ScrollVertical, h0 = scroll.ScrollHorizontal;
             scroll.EnsureControlVisible(c);
-            // the children move by the scroll change on the next layout pass: shift the rectangle by it right away
-            rect.Position += new Vector2(h0 - scroll.ScrollHorizontal, v0 - scroll.ScrollVertical);
+            // 0.49: the children move now, not on the next layout pass: a click in this frame would still find them at the old place.
+            scroll.Notification((int)Container.NotificationSortChildren);
+            rect = c.GetGlobalRect();
         }
         return rect;
     }

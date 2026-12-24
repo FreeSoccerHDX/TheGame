@@ -203,11 +203,26 @@ public partial class Main
         string result = "no start";
         bool ok = false;
         long uid = 0;
+        var parked = new List<(string Id, int N)>();
         try
         {
+            // 0.49: ready pickaxes of earlier steps out of the store (back at the end), the cost before the search for a spot
+            // (the build menu's check asks for it too).
+            parked = ItemDatabase.All.Where(d => d.ToolClass == "pickaxe" && stock.Count(team, d.Id) > 0).Select(d => (d.Id, stock.Count(team, d.Id))).ToList();
+            foreach (var (item, n) in parked) _session.Actions.Send(new DebugGrantCommand(item, -n));
+            var def = BuildingDatabase.Get(ToolMakingRules.Toolmaker);
+            foreach (var (item, need) in new[] { ("item.wood", 30), ("item.stone", 20) })
+                if (stock.Count(team, item) < need)
+                {
+                    _session.Actions.Send(new DebugGrantCommand(item, need - stock.Count(team, item)));
+                    await WaitFor(() => !InGame || stock.Count(team, item) >= need, 5);
+                }
+            await WaitFor(() => !InGame || parked.All(x => stock.Count(team, x.Id) == 0), 5);
+            if (!InGame) return;
             // 0.37: earlier groups of the shard (pylon) can leave the hero where no rock is near: then a rock near the own
             // town centre (the later groups build next to the hero, so not too far from the stockpile), last a wider search.
-            bool Rock(ResourceNode n) => !n.IsTree && !_session.Changes.IsDepleted(n.Id);
+            // 0.49: only a rock with room for the workshop beside it (a rock in the middle of the village had none).
+            bool Rock(ResourceNode n) => !n.IsTree && !_session.Changes.IsDepleted(n.Id) && FarFreeCell(def, (int)Math.Floor(n.X) + 4, (int)Math.Floor(n.Z) - 1) != null;
             var tc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && b.Construction == null && VillageRules.TeamOf(b) == team);
             var tcf = tc?.GetFootprint();
             var rock = FindNode(p.WorldX, p.WorldZ, Rock, 90)
@@ -215,7 +230,7 @@ public partial class Main
                        ?? FindNode(p.WorldX, p.WorldZ, Rock, 180);
             if (rock == null)
             {
-                result = "no rock within 180 m";
+                result = "no rock with room beside it within 180 m";
                 return;
             }
             var ready = ItemDatabase.All.Where(d => d.ToolClass == "pickaxe" && stock.Count(team, d.Id) > 0).Select(d => d.Id).ToList();
@@ -224,15 +239,10 @@ public partial class Main
                 result = $"ready pickaxes in the stockpile ({string.Join(",", ready)})";
                 return;
             }
-            var def = BuildingDatabase.Get(ToolMakingRules.Toolmaker);
-            foreach (var (item, need) in new[] { ("item.wood", 30), ("item.stone", 20) })
-                if (stock.Count(team, item) < need)
-                {
-                    _session.Actions.Send(new DebugGrantCommand(item, need - stock.Count(team, item)));
-                    await WaitFor(() => !InGame || stock.Count(team, item) >= need, 5);
-                }
             p.WalkTo(rock.X + 4, rock.Z + 4.5);
             await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, rock.X + 4, rock.Z + 4.5) < 1.5, Math.Max(25, Dist(p.WorldX, p.WorldZ, rock.X, rock.Z) / 3 + 10));
+            if (!InGame) return;
+            if (Dist(p.WorldX, p.WorldZ, rock.X + 4, rock.Z + 4.5) >= 6) await MpTeleportBack46(rock.X + 4, rock.Z + 4.5); // 0.49: walls and houses of earlier steps in the way
             if (!InGame) return;
             var ws = await PlaceToolmakerNear(rock.X + 4, rock.Z + 2);
             if (ws == null)
@@ -288,6 +298,7 @@ public partial class Main
             {
                 GD.Print($"[mp] toolmaking: {result} ok={ok}");
                 if (uid > 0) _session.Actions.Send(new UnitOrderCommand(new List<long> { uid }, UnitOrder.Idle, p.WorldX, p.WorldZ));
+                foreach (var (item, n) in parked) _session.Actions.Send(new DebugGrantCommand(item, n));
             }
         }
     }

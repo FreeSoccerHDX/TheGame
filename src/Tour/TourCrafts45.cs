@@ -248,8 +248,16 @@ public partial class Main
             string workers = Workplace45()?.WorkersText ?? "";
             await Shot(dir, "shoptools45_window");
             _hud.Storage.Close();
+            // Work for him: with full planks or without wood the sawyers wait for the carriers, whom the workers of earlier steps
+            // keep busy, and an idle hammer does not wear.
+            if (_session.Buildings.Get(id) is { } at)
+            {
+                EmptyIntoStore(at);
+                _authority.InsertInto(at, SmeltRules.Wood, 20);
+            }
             bool wears = await WaitFor(() => (_session.Units.Get(sawyer)?.Wear3 ?? 0) > wear0, 40);
-            GD.Print($"[auto] shoptools45: window '{workers.Replace("\n", " / ")}', the hammer wears {wears} ok={wears && workers.Contains("Werkzeug: ")}");
+            string doing = wears || _session.Units.Get(sawyer) is not { } idle ? "" : $" ({UnitRules.JobText(idle)}, {idle.Activity}, wood {GameAuthority.StoredCount(_session.Buildings.Get(id), SmeltRules.Wood)}, planks {GameAuthority.StoredCount(_session.Buildings.Get(id), "item.planks")}, {_session.Clock.ToSync().Hours:0.0} h)";
+            GD.Print($"[auto] shoptools45: window '{workers.Replace("\n", " / ")}', the hammer wears {wears}{doing} ok={wears && workers.Contains("Werkzeug: ")}");
             shown &= await OpenNear45(shop.Id);
             await Shot(dir, "shoptools45_toolmaker");
             GD.Print($"[auto] shoptools45: both windows open {shown} ok={shown}");
@@ -279,7 +287,9 @@ public partial class Main
     /// burn bricks for the stockpile and one takes the hammer out of the stock. MpWatchSmelt39 logs the settings at the others.
     /// Prints "[mp] brickworks45: … ok=…".
     /// </summary>
-    async Task MpBrickworks45()
+    Task MpBrickworks45() => MpInRoom49("brickworks45", 14, MpBrickworks45Here);
+
+    async Task MpBrickworks45Here()
     {
         try
         {
@@ -313,7 +323,9 @@ public partial class Main
             _session.Actions.Send(new DebugGrantCommand(CraftRules45.Brick, -20)); // room in the store
             _session.Actions.Send(new DebugGrantCommand(CraftRules45.Stone, 30));
             _session.Actions.Send(new DebugGrantCommand(SmeltRules.Sticks, 20));
-            _session.Actions.Send(new DebugGrantCommand(ShopToolRules.StoneHammer, 1));
+            // 0.49: enough for every workshop: the only one went to the smelter of an earlier step (mine, smelt39), whose worker stood nearer.
+            const int hammers = 8;
+            _session.Actions.Send(new DebugGrantCommand(ShopToolRules.StoneHammer, hammers));
             await Wait(1);
             int had = _session.Village.Count(team, CraftRules45.Brick);
             _session.Actions.Send(new DebugSpawnWorkersCommand(3, f.CenterX, f.Z0 - 3));
@@ -334,10 +346,11 @@ public partial class Main
             if (!made || !hammer) PrintUnits47("brickworks45", _session.Units.All.Where(u => u.Order == UnitOrder.Work).Select(u => u.Id).ToArray());
             GD.Print(Invariant($"[mp] brickworks45: kiln #{id}: fuel order back {set}, burns inside {inside} with {burnt ?? "-"}, hammer in the hand {hammer}, bricks {had} -> {_session.Village.Count(team, CraftRules45.Brick)} ok={set && inside && hammer && burnt == SmeltRules.Sticks && made}"));
             _session.Actions.Send(new JobPriorityCommand("craft", 0));
+            _session.Actions.Send(new DebugGrantCommand(ShopToolRules.StoneHammer, -hammers)); // the unused ones
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] brickworks45: failed {e.Message} ok=False");
+            GD.Print($"[mp] brickworks45: failed {MpWhy(e)} ok=False");
         }
     }
 }

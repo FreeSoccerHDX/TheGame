@@ -245,7 +245,7 @@ public partial class Main
                     a.AddUpgradeWork(house, 1000);
                 }
                 GD.Print($"[mp] housing45: host upgrade ordered by the guest {ordered}, level {UpgradeRules.Level(house)} ok={ordered && UpgradeRules.Level(house) == 2}");
-                await Wait(6); // the guest looks at the unmet need
+                await MpMeet49("housing45 need", dir); // the guest has looked at the unmet need
                 SpawnNow45(VillageRules.Well, f.CenterX + 14, f.CenterZ + 14, null);
                 var lf = lh.GetFootprint();
                 var u = a.Units.Get(a.SpawnWorker(team, lf.CenterX, lf.Z0 - 2));
@@ -264,6 +264,8 @@ public partial class Main
                 await WaitFor(() => !InGame || Of(VillageRules.House) != null && Of(HousingRules.Longhouse) != null && _session.Village.Count(team, "item.wood") >= 25, 60);
                 var house = Of(VillageRules.House);
                 var def = BuildingDatabase.Get(VillageRules.House);
+                // 0.49: the capacity comes with a message of its own, after the houses: read before it, "+2" was counted from the old one.
+                await WaitFor(() => !InGame || _session.Village.Population(team).Capacity == VillageRules.Capacity(_session.Buildings.All, team), 30);
                 int cap0 = _session.Village.Population(team).Capacity;
                 _session.Actions.Send(new UpgradeBuildingCommand(house.Id));
                 bool up = await WaitFor(() => !InGame || UpgradeRules.Level(_session.Buildings.Get(house.Id)) == 2, 60);
@@ -275,6 +277,7 @@ public partial class Main
                 var ldef = BuildingDatabase.Get(HousingRules.Longhouse);
                 string Needs() => string.Join(",", HousingRules.Needs(lh, ldef, _session.Buildings.All, _session.Village).Select(n => n.Met));
                 string before = Needs();
+                await MpMeet49("housing45 need", dir); // now the host builds the well
                 bool met = await WaitFor(() => !InGame || Needs() == "True,True", 60);
                 GD.Print($"[mp] housing45: guest needs '{before}' -> '{Needs()}' ok={before == "True,False" && met && InGame}");
                 bool rested = await WaitFor(() => !InGame || _session.Units.All.Any(u => HousingRules.IsRested(u, _session.Clock.Day)), 150);
@@ -285,7 +288,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] housing45: failed {e.Message} ok=False");
+            GD.Print($"[mp] housing45: failed {MpWhy(e)} ok=False");
         }
         finally
         {

@@ -33,20 +33,18 @@ public partial class Main
         _session.Actions.EventReceived += OnEvent;
         try
         {
-            await WaitFor(() => !InGame || dir.Players.Count >= 2, 100);
-            if (!InGame) return;
-            await Wait(2);
+            if (!await MpMeet49("combat43", dir)) return; // 0.49
             int other = dir.Players.FirstOrDefault(pl => pl.NetId != dir.LocalNetId)?.NetId ?? -1;
             if (host) await MpCombat43Host(dir, other, notices);
             else await MpCombat43Guest(notices, warnings);
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] combat43: failed {e.Message} ok=False");
+            GD.Print($"[mp] combat43: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _combat43Done = true;
         }
     }

@@ -231,7 +231,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             hud?.Close();
             units?.Select(Array.Empty<long>());
             _authority.ClearTroops(team);
@@ -298,8 +298,7 @@ public partial class Main
         const int team = VillageRules.DefaultTeam;
         try
         {
-            await WaitFor(() => dir.Players.Count >= 2 || !InGame, 60);
-            if (!InGame) return;
+            if (!await MpMeet49("conquest", dir)) return; // 0.49: both must be in, Bodo counts the blows on the camp
             var p = _world.Player;
             var sites = _world.Generator?.Factions;
             var site = sites?.Sites.Where(s => _session.Factions.Get(s.Id) is { Abandoned: false }).OrderBy(s => Dist(s.X, s.Z, p.WorldX, p.WorldZ)).FirstOrDefault();
@@ -389,11 +388,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] conquest: failed {e.Message} ok=False");
+            GD.Print($"[mp] conquest: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _conquestDone = true;
         }
     }

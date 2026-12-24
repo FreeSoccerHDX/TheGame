@@ -45,7 +45,10 @@ public partial class BuildMenu
         return _shoreKnown[key] = (problem, hint);
     }
 
-    /// <summary>Preview at (wx, wz): turns a harbour to the water when its present side does not work but another one does.</summary>
+    /// <summary>
+    /// Preview at (wx, wz): turns a harbour to the water when its present side does not work but another one does. On a slanting
+    /// coast two sides may look at the water; the turned footprint (6 x 5) may then stand in it: a side with good ground wins.
+    /// </summary>
     void TurnToWater(double wx, double wz)
     {
         if (!HarbourRules.IsHarbour(_selected)) return;
@@ -56,6 +59,17 @@ public partial class BuildMenu
         }
         var now = At(_rotation);
         if (now.Problem == null || now.Hint < 0) return;
-        if (At(now.Hint).Problem == null) _rotation = now.Hint;
+        int best = -1;
+        for (int i = 0; i < 4; i++)
+        {
+            int r = (now.Hint + i) % 4; // the side nearest to navigable water first
+            if (r == _rotation || At(r).Problem != null) continue;
+            if (best < 0) best = r;
+            var (x, z) = Footprint.OriginFor(_selected, r, wx, wz);
+            if (CheckSpot(_selected, x, z, r, false, _level, Cache) != null) continue; // the ground, not the cost
+            best = r;
+            break;
+        }
+        if (best >= 0) _rotation = best;
     }
 }

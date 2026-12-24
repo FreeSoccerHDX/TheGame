@@ -190,7 +190,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _clanDone = true;
         }
     }
@@ -289,7 +289,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             win.Players = players0;
             if (VillageRules.LocalTeam != VillageRules.DefaultTeam) _session.Actions.Send(new DiplomacyCommand("leave"));
             _authority.RemovePlayer(Bot);

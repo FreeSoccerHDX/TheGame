@@ -167,7 +167,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             window.Close();
             map.Close();
             _authority.RemovePlayer(Bot);
@@ -220,7 +220,7 @@ public partial class Main
                 GD.Print($"[mp] wp: placed post #{post?.Id} team {team} waypoints {string.Join(", ", _wpView.All.Select(w => $"'{w.Name}'/{WaypointRules.ShareKey(w.Share)}"))} ok={post != null && got && all3 && team >= 2}");
 
                 // Kurt joins later; invite him into the clan.
-                await WaitFor(() => !InGame || dir.Players.Count >= 2, 90);
+                if (!await MpMeet49("waypoints", dir)) return; // 0.49: listed is not enough, he may still load
                 var other = dir.Players.FirstOrDefault(pl => pl.NetId != dir.LocalNetId);
                 if (!InGame || other == null) return;
                 await Wait(4); // Kurt checks what he got at the join first
@@ -235,7 +235,7 @@ public partial class Main
             }
             else
             {
-                await WaitFor(() => !InGame || dir.Players.Count >= 2, 30);
+                if (!await MpMeet49("waypoints", dir)) return;
                 if (!InGame) return;
                 // At the join, far away, without walking: exactly the public one.
                 bool seen = await WaitFor(() => !InGame || (Named("Lager Nord") != null && Named("Fernturm") != null), 10);
@@ -274,7 +274,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _wpDone = true;
         }
     }
