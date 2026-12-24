@@ -185,6 +185,11 @@ public partial class Main
         tree = FindNode(u.X, u.Z, n => Standing(n) && n.Scale > 0.8f && Dist(n.X, n.Z, p.WorldX, p.WorldZ) < 60, 60) ?? tree;
         _session.Actions.Send(new DebugInterestCommand("reset", tree.X, tree.Z, Node: tree.Id));
         await WaitFor(() => !InGame || !_session.Changes.TryGet(tree.Id, out _), 10);
+        // 0.49: axes of earlier steps out of the store, so that the granted one is the one he takes (they come back at the end).
+        var parked = ItemDatabase.All.Where(d => d.ToolClass == "axe" && _session.Village.Count(team, d.Id) > 0).Select(d => (d.Id, N: _session.Village.Count(team, d.Id))).ToList();
+        foreach (var (axeId, n) in parked) _session.Actions.Send(new DebugGrantCommand(axeId, -n));
+        await WaitFor(() => !InGame || parked.All(x => _session.Village.Count(team, x.Id) == 0), 10);
+        if (!InGame) return;
         int flint0 = _session.Village.Count(team, TourFlintAxe);
         _session.Actions.Send(new DebugGrantCommand(TourFlintAxe, 1));
         _session.Actions.Send(new DebugWearCommand(u.Id, 0, TourStoneAxe, ToolWear.Max(TourStoneAxe) - 2));
@@ -211,6 +216,7 @@ public partial class Main
         // (Fetching) or while unloading at the drop-off (GameAuthority.ToolsAtDropOff) – both are the game's way.
         GD.Print(Inv($"[mp] tools: worker #{u.Id} tree={tree.Id} worn={worn} broke={sawBare} fetched={fetched} via={(sawFetching ? "trip" : "drop-off")} tool0={u.Tool0 ?? "-"} wear0={u.Wear0} stock={flint0 + 1}->{_session.Village.Count(team, TourFlintAxe)} ok={worn && fetched && sawBare && wearing && _session.Village.Count(team, TourFlintAxe) == flint0}"));
         _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Idle, u.X, u.Z));
+        foreach (var (axeId, n) in parked) _session.Actions.Send(new DebugGrantCommand(axeId, n));
 
         // The hero's own axe: one strike left, then real strikes break it.
         var inv = _session.Inventory;

@@ -279,7 +279,9 @@ public partial class Main
     /// burn bricks for the stockpile and one takes the hammer out of the stock. MpWatchSmelt39 logs the settings at the others.
     /// Prints "[mp] brickworks45: … ok=…".
     /// </summary>
-    async Task MpBrickworks45()
+    Task MpBrickworks45() => MpInRoom49("brickworks45", 14, MpBrickworks45Here);
+
+    async Task MpBrickworks45Here()
     {
         try
         {

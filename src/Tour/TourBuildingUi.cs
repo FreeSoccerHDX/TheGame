@@ -282,7 +282,9 @@ public partial class Main
     /// go from the inventory into a forester and one comes back out (others see the forester's storage).
     /// Prints "[mp] buildingui-window: …", "[mp] buildingui-mill: …", "[mp] buildingui-forester: …".
     /// </summary>
-    async Task MpBuildingUi()
+    Task MpBuildingUi() => MpInRoom49("buildingui", 14, MpBuildingUiHere);
+
+    async Task MpBuildingUiHere()
     {
         var p = _world.Player;
         var store = _session.Village;
@@ -393,7 +395,8 @@ public partial class Main
             mill = $"mill #{m.Id} miller #{millerId} inside {inside} bread baked {baked} grain left {grainLeft} came out {out_}";
 
             // 3) Saplings into a forester and one back out.
-            var forester = _session.Buildings.All.FirstOrDefault(b => b.Def == foDef.Id && b.Construction == null && VillageRules.TeamOf(b) == team);
+            var forester = _session.Buildings.All.FirstOrDefault(b => b.Def == foDef.Id && b.Construction == null && VillageRules.TeamOf(b) == team
+                && b.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) < 40); // 0.49: not the one of "forestry" in the village far behind
             if (forester == null)
             {
                 // 0.43 fix: the cost again, right before the placement. With "Transport" on for the mill the carriers fill

@@ -510,6 +510,13 @@ public partial class Main
                 if (InGame && p.IsGathering) p.StopGathering();
             }
         }
+        // 0.49: no tree or rock left near the village, or the time was too short: the rest is given (gathering has checks of its own).
+        foreach (var (item, want) in new[] { ("item.wood", woodNeed), ("item.stone", stoneNeed) })
+            if (InGame && inv.Count(item) < want)
+            {
+                _session.Actions.Send(new DebugHeroItemsCommand(item, want - inv.Count(item)));
+                await WaitFor(() => !InGame || inv.Count(item) >= want, 6);
+            }
         async Task Craft(string recipeId, string item, int want, int perUnit)
         {
             int missing = want - inv.Count(item);

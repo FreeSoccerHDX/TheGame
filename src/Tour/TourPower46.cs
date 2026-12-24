@@ -224,9 +224,11 @@ public partial class Main
     /// here), a pole and a cold Kraftwerk: the client sees it stand still (sign, warning, cause). Coal and stokers: it is
     /// supplied, the overview counts the same numbers; switched off: it stops again. Prints "[mp] power46: … ok=…".
     /// </summary>
-    async Task MpPower46()
+    /// 0.49: at least 90 m away: a net of its own, the engines of "generator" and "industry" near the village would supply the bench.
+    Task MpPower46() => MpInRoom49("power46", 16, MpPower46Here, minR: 90);
+
+    async Task MpPower46Here()
     {
-        double homeX = double.NaN, homeZ = 0;
         try
         {
             var actions = _session.Actions;
@@ -243,12 +245,6 @@ public partial class Main
             }
             foreach (var job in new[] { "transport", "build", "wood", "stone", "food" }) actions.Send(new JobPriorityCommand(job, 0));
             actions.Send(new JobPriorityCommand("craft", JobRules.MaxPriority));
-            // A net of its own: the engines of the steps "generator" and "industry" near the village would supply the bench.
-            (homeX, homeZ) = (p.WorldX, p.WorldZ);
-            var (jx, jz) = DryJump46(homeX, homeZ, 90); // not into the sea when the hero stands at a coast
-            actions.Send(new DebugInterestCommand("teleport", jx, jz));
-            await WaitFor(() => !InGame || Math.Abs(p.WorldX - homeX) + Math.Abs(p.WorldZ - homeZ) > 60, 10);
-            await Wait(2); // terrain and nodes of the new place
             var plant = await Put(PowerRules.PowerPlant, (int)Math.Floor(p.WorldX) + 10, (int)Math.Floor(p.WorldZ) + 8, 3, 3);
             var f = plant?.GetFootprint() ?? default;
             var pole = plant == null ? null : await Put(PowerRules.Pole, (int)f.X0 - 2, (int)f.CenterZ);
@@ -278,6 +274,12 @@ public partial class Main
             actions.Send(new SetGeneratorCommand(plant.Id, true));
             bool again = await WaitFor(() => !InGame || PowerNeedRules.Powered(B(), def), 20);
             GD.Print($"[mp] power46: #{bench.Id} stands still {stopped} ({cause}), Kraftwerk #{plant.Id} supplies it {on}, overview {(net == null ? "-" : PowerOverview.Numbers(net))}, off stops it {off}, on again {again} ok={stopped && cause == PowerProblem.NoSupply && on && numbers && off && again}");
+            // 0.49 (M5 of 2026-12-23): the job board had sent the stokers; with "Handwerk" off they left, the Kraftwerk went cold with 27
+            // coal in it and the late joiner saw no power. Sent by the player they stay.
+            var stokers = _session.Units.All.Where(u => u.Order == UnitOrder.Work && u.Target == plant.Id).Select(u => u.Id).ToList();
+            if (stokers.Count > 0) actions.Send(new UnitOrderCommand(stokers, UnitOrder.Build, f.CenterX, f.CenterZ, null, plant.Id));
+            bool stay = await WaitFor(() => !InGame || stokers.Count > 0 && stokers.All(id => _session.Units.Get(id) is { Auto: false, Order: UnitOrder.Work } u && u.Target == plant.Id), 10);
+            if (InGame && !stay) PrintUnits47("power46", stokers.ToArray());
             actions.Send(new JobPriorityCommand("craft", 0));
             // The bench and its requirement on the server stay: a player who joins later must see it powered.
         }
@@ -288,7 +290,6 @@ public partial class Main
         finally
         {
             PowerNeedRules.SetForTest(MpPowerDef, 0);
-            await MpTeleportBack46(homeX, homeZ);
         }
     }
 }

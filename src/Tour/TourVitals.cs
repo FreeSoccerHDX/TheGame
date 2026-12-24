@@ -177,13 +177,30 @@ public partial class Main
         GD.Print(Inv($"[mp] vitals decay: food {a:0.00} -> {v.Food:0.00}, water {c:0.00} -> {v.Water:0.00} in {(SimMsec() - t0) / 1000.0:0.0} s"));
         GD.Print(Inv($"[mp] vitals health={v.Health:0.00}"));
 
+        bool jumped = false;
         // Drink, part 1: walk to the nearest water (a sip needs a little thirst: wait for it first).
         var water = FindWater(p.WorldX, p.WorldZ, 150);
+        // 0.49: Anna's start place has no water within 150 m, so only Dora ever drank (and nobody when the host's game failed):
+        // the server puts the hero on the shore of the nearest water, the last 12 m he walks.
+        if (water == null || Dist(p.WorldX, p.WorldZ, water.Value.X, water.Value.Z) / 3.0 > Budget() - 6)
+        {
+            water ??= FindWater(p.WorldX, p.WorldZ, 3000, 12);
+            if (water is { } far)
+            {
+                var shore = Shore(far.X, far.Z, 12);
+                _session.Actions.Send(new DebugInterestCommand("teleport", shore.X, shore.Z));
+                await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, shore.X, shore.Z) < 4, 10);
+                await Wait(1.5); // terrain of the new place
+                if (!InGame) return;
+                jumped = true;
+                water = FindWater(p.WorldX, p.WorldZ, 60);
+            }
+        }
         string skipped = null;
         bool started = false;
         float water0 = v.Water;
         (double X, double Z) target = default;
-        if (water is not { } w) skipped = "no water within 150 m";
+        if (water is not { } w) skipped = "no water within 3000 m";
         else
         {
             target = w;
@@ -236,6 +253,11 @@ public partial class Main
         GD.Print(Inv($"[mp] drink: water {water0:0.00} -> {v.Water:0.00} ok={drank} ({Dist(p.WorldX, p.WorldZ, target.X, target.Z):0.0} m from the point, sips {p.DrinkCount})"));
         // 0.13: back to where the step began; the later steps need trees and free building land,
         // which the shore of the (now larger) pond lacks.
+        if (jumped)
+        {
+            await MpTeleportBack46(home.X, home.Z);
+            return;
+        }
         p.WalkTo(home.X, home.Z);
         await WaitFor(() => !InGame || !p.HasTarget, 45);
     }
@@ -298,13 +320,13 @@ public partial class Main
         return null;
     }
 
-    /// <summary>Nearest point with water at least 0.3 m deep around (x, z) within <paramref name="radius"/> metres (3 m steps), or null.</summary>
-    (double X, double Z)? FindWater(double x, double z, double radius)
+    /// <summary>Nearest point with water at least 0.3 m deep around (x, z) within <paramref name="radius"/> metres (steps of 3 m), or null.</summary>
+    (double X, double Z)? FindWater(double x, double z, double radius, double step = 3)
     {
         var gen = _world.Generator;
-        for (double r = 0; r <= radius; r += 3)
+        for (double r = 0; r <= radius; r += step)
         {
-            int n = Math.Max(1, (int)(Math.PI * 2 * r / 3));
+            int n = Math.Max(1, (int)(Math.PI * 2 * r / step));
             for (int i = 0; i < n; i++)
             {
                 double a = i * Math.PI * 2 / n, px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r;
