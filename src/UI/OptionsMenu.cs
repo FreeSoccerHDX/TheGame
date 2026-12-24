@@ -544,7 +544,7 @@ public partial class OptionsMenu : Control
         var label = UiTheme.Label(a.Label, 17, UiTheme.Text);
         label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         label.VerticalAlignment = VerticalAlignment.Center;
-        CraftingStyle.Ellipsis(label);
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart; // 0.49: a long name (English) takes a second line instead of being cut
         h.AddChild(label);
 
         var entry = new BindingRow { Action = a.Name, Slots = new Button[InputSetup.SlotsPerAction], Row = row };
