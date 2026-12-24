@@ -14,6 +14,9 @@ public static class NetTimeouts
     public static readonly int MaxMs = Read();
     public static int MinMs => MaxMs;
 
+    /// <summary>A limit of the join steps: as given for players, at least the raised ENet timeout in test runs.</summary>
+    public static double Step(double seconds) => MaxMs > 12000 ? Math.Max(seconds, MaxMs / 1000.0) : seconds;
+
     static int Read()
     {
         string text = Environment.GetEnvironmentVariable("GW_NET_TIMEOUT_MS");

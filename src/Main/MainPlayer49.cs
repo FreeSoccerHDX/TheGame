@@ -21,6 +21,9 @@ public partial class Main
     async Task AutoJoin(string target)
     {
         await Frames(3);
+#if !GW_PLAYER
+        if (_args.Has("mp-test")) await MpCalmStart(); // MpReady49.cs
+#endif
         string name = _args.Get("name") ?? GameSettings.Current.PlayerName;
         GD.Print($"[mp] auto-join {target} as '{name}' (player id {GameSettings.Current.PlayerId})");
         _menu.ShowMultiplayer(); // 0.13: the server list is a page of the menu
