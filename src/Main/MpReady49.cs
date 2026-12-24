@@ -56,6 +56,25 @@ public partial class Main
         "o5b", "hc5b",
     };
 
+    /// <summary>
+    /// A scripted guest connects once the game has started, as a player does: after 30 frames in a row under a second. On a
+    /// busy PC a guest connected in frame 13 and then stood still for 53 s, the host stalled too: the host never listed the
+    /// connection, the guest took itself for connected and waited for a world nobody would send. (ENet drops a half-open
+    /// connection silently; a host that stands still for 35 s after its answer does it every time.)
+    /// </summary>
+    async Task MpCalmStart()
+    {
+        ulong start = Time.GetTicksMsec(), last = start;
+        for (int calm = 0; calm < 30 && last - start < 300_000;)
+        {
+            await Frames(1);
+            ulong now = Time.GetTicksMsec();
+            calm = now - last < 1000 ? calm + 1 : 0;
+            last = now;
+        }
+        GD.Print($"[mp] started after {(last - start) / 1000.0:0} s");
+    }
+
     /// <summary>True once <see cref="MpPartner"/> gave up: the steps do not wait for the second player again.</summary>
     bool _mpAlone;
 

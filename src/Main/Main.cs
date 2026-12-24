@@ -1478,8 +1478,10 @@ public partial class Main : Node
                 {
                     await MpGather();
                     await MpDrop();
+                    if (other) await MpMeet49("drop", dir, 600); // 0.49: now Ben may look for the pile
                 }
-                if (role == "b" && InGame) await MpPickup(Left() - 8);
+                // 0.49: Anna gathers first; on a busy PC she dropped after Ben's own 70 s were over. He waits for her word, not for the clock.
+                if (role == "b" && InGame) await MpPickup(other && await MpMeet49("drop", dir, 600) ? 30 : Left() - 8);
                 if ((role is "a" or "walk") && InGame && MpRuns("crafting")) await MpCrafting();
                 if ((role is "a" or "walk") && InGame && MpRuns("vitals")) await MpVitals();
                 if ((role is "a" or "walk") && InGame && MpRuns("building")) await MpBuilding();

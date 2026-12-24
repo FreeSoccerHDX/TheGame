@@ -32,7 +32,7 @@ public partial class NetClient
     /// <summary>Seconds of silence after which the connection counts as lost.</summary>
     public static double SilenceLimit => NetTimeouts.MaxMs / 1000.0;
 
-    double StepTimeout => State == Phase.Handshake && _helloSent ? WorldTimeout : ConnectTimeout;
+    double StepTimeout => State == Phase.Handshake && _helloSent ? NetTimeouts.Step(WorldTimeout) : NetTimeouts.Step(ConnectTimeout);
 
     /// <summary>What the connecting screen says about the current step.</summary>
     public string StepText => State switch
