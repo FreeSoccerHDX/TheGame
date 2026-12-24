@@ -335,7 +335,7 @@ $script:WrongList = @{}
 # game; the others are listed as "not run" with the reason, one line per group. All of them count as failed.
 $script:ReadLast = @()
 $script:Told = @{}
-$script:Lost = @{} # games whose connection broke: checks that still got their line keep it
+$script:Lost = @{} # games whose connection broke: checks that still got their line keep it, with the reason
 $script:NotRun = New-Object System.Collections.Generic.List[object]
 function Get-Blocker {
     $bad = @($script:ReadLast | Where-Object { $script:Trouble.ContainsKey($_) })
@@ -357,7 +357,10 @@ function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
     if ($script:OnlyKeys.Count -gt 0 -and $script:GroupKeys.ContainsKey($group) -and -not ($script:GroupKeys[$group] | Where-Object { $script:OnlyKeys -contains $_ })) { return }
     if (-not $ok) {
         $who = Get-Blocker
-        if ($who -and $script:Lost[$who] -and "$detail" -match 'ok=False') { $who = $null }
+        if ($who -and $script:Lost[$who] -and "$detail" -match 'ok=False') { # the step still wrote its line, perhaps because the server no longer answered
+            $detail = "$detail | $who $($script:Trouble[$who] -replace '; last lines: .*$', '')"
+            $who = $null
+        }
         if ($who -and ($script:Told[$who] -or -not $script:Trouble[$who])) {
             $why = if ($script:Trouble[$who]) { "$who $($script:Trouble[$who])" } else { "$who was not started" }
             $script:NotRun.Add([pscustomobject]@{ Group = $group; Why = $why })
