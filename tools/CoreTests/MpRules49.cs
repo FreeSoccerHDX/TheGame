@@ -168,7 +168,14 @@ sealed class MpWorld49 : IEventSink
         return Enumerable.Range(0, inv.SlotCount).First(i => inv[i].Item == item);
     }
 
-    public void Stock(int team, string item, int count) => A.Village.Set(team, item, count);
+    /// <summary>Sets a stock and tells the clients like GameAuthority.SyncVillage.</summary>
+    public void Stock(int team, string item, int count)
+    {
+        A.Village.Set(team, item, count);
+        var items = VillageRules.ExpandKeys(new[] { item }).Distinct().ToDictionary(k => k, k => A.Village.RawCount(team, k));
+        var (workers, capacity) = A.Village.Population(team);
+        Broadcast(new VillageEvent(team, items, workers, capacity) { Soldiers = A.Village.Soldiers(team) });
+    }
 
     public void Learn(int team, params string[] techs)
     {

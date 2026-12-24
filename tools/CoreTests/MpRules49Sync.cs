@@ -40,7 +40,7 @@ public static class MpRules49Sync
     // ---------------------------------------------------------------- comparing client and server
 
     /// <summary>Numbers with a fraction run on between two updates (progress, burn time); what they stand for is compared, not their value.</summary>
-    static string Coarse(object o) => Regex.Replace(Text(o), @"-?\d+\.\d+(E[-+]?\d+)?|-?\d+E[-+]?\d+", "~");
+    static string Coarse(object o) => Regex.Replace(Text(o), @"-?\d+\.\d+(E[-+]?\d+)?|-?\d+E[-+]?\d+|(?<=""(Growth|Grass|Product|Progress)"":)-?\d+(?=[,}])", "~");
 
     static List<string> State(BuildingStore buildings, UnitStore units, VillageStore village, TechStore tech, TeamStore teams, TerrainEditStore terrain, WorldEventStore events, PileStore piles)
     {
@@ -103,6 +103,7 @@ public static class MpRules49Sync
         foreach (string i in new[] { Wood, Stone, Planks })
             Assert.Equal(400 - CostOf("building.storehouse", i), w.A.VillageCount(w.Clan, i), i + " paid from the clan's store");
         AllKnow(w, "site placed");
+        w.Go(Ben, 33.5, 10.5); // the hammer reaches only a few metres
         w.Do(Ben, new HeroBuildCommand(site.Id));
         // BuildSeconds is the time of one hero without bonus; the hero works a second per command.
         for (int i = 0; i < 4 * BuildingDatabase.Get(site.Def).BuildSeconds && site.Construction != null; i++)
@@ -159,6 +160,7 @@ public static class MpRules49Sync
         w.Do(Ben, new RemoveBuildingCommand(b.Id));
         Assert.True(b.Demolish != null && Total() == 400, "tear-down begun, nothing given back yet");
         AllKnow(w, "tear-down runs");
+        w.Go(Ben, 33.5, 10.5);
         w.Do(Anna, new RemoveBuildingCommand(b.Id, Cancel: true));
         Assert.True(b.Demolish == null, "Anna stops it");
         AllKnow(w, "tear-down stopped");
@@ -459,9 +461,9 @@ public static class MpRules49Sync
         Assert.True(w.RunUntil(() => w.A.Units.All.Any(u => u.Kind == kind.Id), 300), "trained");
         var s = w.A.Units.All.Single(u => u.Kind == kind.Id);
         Assert.Equal(1, w.Clients[Ben].Village.Soldiers(w.Clan), "Ben's bar counts him");
-        w.Do(Carl, new TroopCommand(new List<long> { s.Id }, "hold", Value: 1));
+        w.Do(Carl, new TroopCommand(new List<long> { s.Id }, "hold", Value: 0));
         Assert.False(s.Holding, "a stranger's order is refused");
-        w.Do(Ben, new TroopCommand(new List<long> { s.Id }, "hold", Value: 1));
+        w.Do(Ben, new TroopCommand(new List<long> { s.Id }, "hold", Value: 0));
         Assert.True(s.Holding, "the clan mate's works");
         AllKnow(w, "hold");
         w.Do(Ben, new UnitOrderCommand(new List<long> { s.Id }, UnitOrder.Move, 50, 30));

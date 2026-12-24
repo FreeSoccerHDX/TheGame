@@ -188,6 +188,8 @@ public static class MpRules49Rights
         Use("troops", "send a soldier", (w, _) => new UnitOrderCommand(new List<long> { Soldier(w) }, UnitOrder.Move, 50, 50)),
         Use("troops", "stance of a soldier", (w, _) => new TroopCommand(new List<long> { Soldier(w) }, "stance", Value: 1)),
         Use("troops", "patrol of a soldier", (w, _) => new TroopCommand(new List<long> { Soldier(w) }, "patrol", 60, 60)),
+        Use("troops", "a soldier holds his place", (w, _) => new TroopCommand(new List<long> { Soldier(w) }, "hold")),
+        Manage("troops", "rally point of a barracks", (w, _) => new TroopCommand(null, "rally", 40, 30, Target: w.Place("building.barracks", 32, 10, w.Clan).Id)),
         Manage("troops", "train soldiers", (w, _) =>
         {
             Rich(w);
@@ -294,7 +296,7 @@ public static class MpRules49Rights
         [typeof(MoveSlotCommand)] = "own inventory", [typeof(SplitSlotCommand)] = "own inventory", [typeof(SortInventoryCommand)] = "own inventory",
         [typeof(DropSlotCommand)] = "own inventory", [typeof(CraftCommand)] = "own hands", [typeof(CancelCraftCommand)] = "own hands",
         [typeof(ConsumeSlotCommand)] = "own inventory", [typeof(DrinkCommand)] = "own hero", [typeof(PlantSaplingCommand)] = "own inventory",
-        [typeof(SocketRuneCommand)] = "own hero", [typeof(UnsocketRuneCommand)] = "own hero", [typeof(LearnSkillCommand)] = "own hero",
+        [typeof(SocketRuneCommand)] = "own hero", [typeof(UnsocketRuneCommand)] = "own hero", [typeof(LearnSkillCommand)] = "own hero", [typeof(ResetSkillsCommand)] = "own hero (HeroSkillTests)",
         [typeof(EquipCommand)] = "own hero", [typeof(UnequipCommand)] = "own hero", [typeof(UnequipGearCommand)] = "own hero",
         [typeof(UseAbilityCommand)] = "own hero", [typeof(HeroDodgeCommand)] = "own hero (combat49)", [typeof(HeroOrderCommand)] = "own clan's soldiers near (leader45)",
         [typeof(ChatCommand)] = "chat (admin, chatcmd, net 0.49)", [typeof(ChatClickCommand)] = "chat link (chatcmd)", [typeof(CaveCommand)] = "own hero",
