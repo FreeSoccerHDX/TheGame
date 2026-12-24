@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Threading.Tasks;
+using Godot;
+using Gnomeworks.Net;
+
+namespace Gnomeworks;
+
+// 0.49 (test rework): scripted joins and hosts wait for their world by its progress, not by a time. Before, 90 s of the
+// test clock had to do; while a guest loads, that clock is the server's, so on a busy PC the guest gave up ("join failed:
+// timeout") while its ground was still being built, and every check after it was red.
+public partial class Main
+{
+    /// <summary>Seconds without any progress of the loading bar after which loading counts as stuck.</summary>
+    const double LoadStuckSeconds = 180;
+
+    /// <summary>
+    /// Waits until the world runs. Null: it runs, or <paramref name="ended"/> came first; otherwise where loading stopped.
+    /// A frame counts as one second at most: a main thread that stood still for a minute has not waited in vain.
+    /// </summary>
+    async Task<string> WaitInWorld(Func<bool> ended)
+    {
+        double still = 0, bar = -1;
+        bool preparing = PreparingWorld;
+        ulong last = Time.GetTicksMsec();
+        while (_state != State.Playing && !ended())
+        {
+            await Frames(1);
+            ulong now = Time.GetTicksMsec();
+            still += Math.Min(1.0, (now - last) / 1000.0);
+            last = now;
+            if (_loading.Progress != bar || PreparingWorld != preparing)
+            {
+                (bar, preparing, still) = (_loading.Progress, PreparingWorld, 0);
+            }
+            if (still > LoadStuckSeconds)
+                return string.Create(CultureInfo.InvariantCulture, $"loading stuck at {bar:P0} for {still:0} s (state {_state})");
+        }
+        return null;
+    }
+
+#if !GW_PLAYER
+    /// <summary>Roles of mp_test.ps1 whose steps begin by waiting for the second player.</summary>
+    static readonly HashSet<string> MpPairRoles = new()
+    {
+        "dipa", "dipb", "clana", "clanb", "c43a", "c43b", "a47a", "a47b", "a47r1", "a47r2", "mila", "milb", "sga", "sgb", "cqa", "cqb",
+        "twa", "twb", "eva", "evb", "mka", "pga", "cga", "k49a", "j9a", "k9a", "c4a", "h4a", "l5a", "ho5a", "ho6a", "w49a", "u9a", "m6a",
+        "c5a", "w6a", "dr6a", "d6a", "o5a", "hc5a",
+    };
+
+    /// <summary>
+    /// Waits for the second player before the steps' own (short) waits begin, so that a guest whose game starts slowly
+    /// takes nothing off their time. True when he came; after ten minutes the steps run alone and say what is missing.
+    /// </summary>
+    async Task<bool> MpPartner(IPlayerDirectory dir)
+    {
+        ulong start = Time.GetTicksMsec();
+        while (InGame && dir.Players.Count < 2 && Time.GetTicksMsec() - start < 600_000) await Frames(1);
+        bool came = dir.Players.Count >= 2;
+        GD.Print($"[mp] partner {(came ? "came" : "did not come")} after {(Time.GetTicksMsec() - start) / 1000} s");
+        return came;
+    }
+#endif
+}
