@@ -381,10 +381,12 @@ public partial class Main
                 await Frames(3);
                 one &= GameSpeedNow == 1;
                 GD.Print($"[mp] speed44: host with a guest ({dir.Players.Count} players, joined {joined}): speed {GameSpeedNow}x, 2x refused {refused} ok={joined && one && refused}");
+                if (!await MpMeet49("speed44", dir)) return; // 0.49: he may still load; the host stays until he has looked
                 await WaitFor(() => !InGame || dir.Players.Count < 2, 60);
             }
             else
             {
+                if (!await MpMeet49("speed44", dir)) return;
                 await Wait(3);
                 var bar = _hud?.GetNodeOrNull<GameSpeedBar>("GameSpeedBar");
                 bool hidden = bar == null || !bar.Visible;
