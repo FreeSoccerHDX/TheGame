@@ -24,6 +24,29 @@ public partial class Main
         return _world.Rig.Camera.UnprojectPosition(new Vector3((float)(f.CenterX - _world.OriginX), lo + h * 0.5f, (float)(f.CenterZ - _world.OriginZ)));
     }
 
+    /// <summary>
+    /// The middle of the building's body on the screen, or the next point on it where a click meets the building and no unit or
+    /// pile; null = all covered. <paramref name="cover"/> names what covers the middle ("" = nothing).
+    /// </summary>
+    Vector2? FreeBodyPoint49(Building b, out string cover)
+    {
+        cover = "";
+        var p = _world.Player;
+        var f = b.GetFootprint();
+        float lo = Mathf.Max(p.GroundAt(f.CenterX, f.CenterZ), 0f), h = BuildingDatabase.Get(b.Def)?.Height ?? 1f;
+        if (_world.Buildings.PickBoxOf(b.Id, out var min, out var max)) (lo, h) = (min.Y, Math.Min(max.Y - min.Y, h + 0.35f));
+        foreach (float up in new[] { 0.5f, 0.75f, 0.25f })
+        foreach (var (dx, dz) in new[] { (0.0, 0.0), (-0.3, 0.0), (0.3, 0.0), (0.0, -0.3), (0.0, 0.3) })
+        {
+            var at = _world.Rig.Camera.UnprojectPosition(new Vector3((float)(f.CenterX + dx * f.W - _world.OriginX), lo + h * up, (float)(f.CenterZ + dz * f.D - _world.OriginZ)));
+            string over = _world.Units.PickClicked(at) is { } u ? $"unit #{u.Id} {u.Kind} {u.Order}" : p.PickPile(at) is { } pile ? $"pile #{pile.Id}"
+                : p.PickBuilding(at) is not { } hit ? "no building" : hit.Id != b.Id ? $"{hit.Def} #{hit.Id}" : null;
+            if (over == null) return at;
+            if (cover == "") cover = over;
+        }
+        return null;
+    }
+
     /// <summary>The building's window at once (no walk, no reach); one without a window now is used by the hero.</summary>
     void UseBuildingNow(Building b)
     {
@@ -46,7 +69,13 @@ public partial class Main
         _world.Rig.SnapToTarget();
         await Frames(3);
         int before = p.BuildingUseCount;
-        _world.Units.LeftClick(BodyScreen(b));
+        // 0.49 (MP step hut38): a worker or a pile before the wall takes the click (right so in the game): click beside it, as a player does.
+        Vector2? free = null;
+        string cover = "";
+        await WaitFor(() => !InGame || (free = FreeBodyPoint49(b, out cover)) != null, 10);
+        if (!InGame) return false;
+        if (cover != "") GD.Print($"[click] {b.Def} #{b.Id}: {cover} covers its middle, {(free == null ? "no free point on it" : "clicked beside")}");
+        _world.Units.LeftClick(free ?? BodyScreen(b));
         await Frames(2);
         return CanOpenHere(b) && p.BuildingUseCount == before && !p.HasTarget;
     }
