@@ -327,7 +327,7 @@ public partial class PingOverlay : Control
         var cam = w != null && IsInstanceValid(w) ? w.Rig?.Camera : null;
         var size = GetViewportRect().Size;
         var font = ThemeDB.FallbackFont;
-        if (cam != null && w.Player != null)
+        if (cam != null && cam.IsInsideTree() && w.Player != null) // not while the world is being closed
             foreach (var a in _pings)
             {
                 if (ShowAt?.Invoke(a.X, a.Z) == false) continue;
