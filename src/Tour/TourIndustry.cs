@@ -329,6 +329,7 @@ public partial class Main
             {
                 menu.Open();
                 menu.Select(def.Id);
+                menu.SetRotation(0); // 0.49: as the spot was checked; a cliff mine of an earlier step leaves its turn set
                 await Frames(2);
                 string problem = menu.PlaceAt(at.X, at.Z);
                 Building Found() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == at.X && b.Z == at.Z);
@@ -355,6 +356,8 @@ public partial class Main
                 return;
             }
             var sf = saw.GetFootprint();
+            await MpStoreNear(saw); // 0.49: 150 m from the village (after terrain35) nobody carried the logs
+            if (!InGame) return;
             // 0.49 (r46e): the sawmill of the step "upgrades" took two of the four workers and the engine 30 of the 40 logs: this
             // sawmill stood still. Hands for the other workshops too, and the store does not run out of wood meanwhile.
             int others = _session.Buildings.All.Where(b => b.Id != saw.Id && b.Id != engine.Id && b.Construction == null && VillageRules.TeamOf(b) == team && BuildingDatabase.Get(b.Def) is { } d && JobRules.CategoryOf(d) == JobCategory.Craft)

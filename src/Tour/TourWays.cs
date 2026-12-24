@@ -272,7 +272,11 @@ public partial class Main
                 if (RowOk(cz)) { wz = cz; rowFound = true; }
             }
         }
-        if (!rowFound) hx = baseX;
+        if (!rowFound)
+        {
+            hx = baseX;
+            GD.Print(Inv($"[mp] ways: no free level row within 72 m of ({p.WorldX:0}, {p.WorldZ:0}), trying ({hx}, {wz})")); // 0.49: the reason of what fails below
+        }
         if (Dist(p.WorldX, p.WorldZ, hx - 3.5, wz + 7.5) > 1.5) // the free row lies elsewhere: the hero walks over first (reach, 0.38: and off the line)
         {
             p.WalkTo(hx - 3.5, wz + 7.5);

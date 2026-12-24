@@ -85,6 +85,7 @@ public partial class Main
         var menu = _hud.Build;
         string result = "no cliff";
         bool ok = false;
+        double homeX = p.WorldX, homeZ = p.WorldZ;
         try
         {
             foreach (var cost in def.Cost)
@@ -172,7 +173,15 @@ public partial class Main
         finally
         {
             if (_hud?.Build != null) _hud.Build.PointerOverride = null;
-            if (InGame) GD.Print($"[mp] terrain35: {result} ok={ok}");
+            if (InGame)
+            {
+                GD.Print($"[mp] terrain35: {result} ok={ok}");
+                // 0.49: back where he came from. The cliff can be 150 m away on uneven ground: the steps after this one found no
+                // room for a wall with stairs there ("ways") and no store near enough ("industry").
+                _session.Actions.Send(new DebugInterestCommand("teleport", homeX, homeZ));
+                await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, homeX, homeZ) < 3, 10);
+                await Wait(2);
+            }
         }
     }
 }
