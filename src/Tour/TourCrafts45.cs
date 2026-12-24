@@ -248,8 +248,16 @@ public partial class Main
             string workers = Workplace45()?.WorkersText ?? "";
             await Shot(dir, "shoptools45_window");
             _hud.Storage.Close();
+            // Work for him: with full planks or without wood the sawyers wait for the carriers, whom the workers of earlier steps
+            // keep busy, and an idle hammer does not wear.
+            if (_session.Buildings.Get(id) is { } at)
+            {
+                EmptyIntoStore(at);
+                _authority.InsertInto(at, SmeltRules.Wood, 20);
+            }
             bool wears = await WaitFor(() => (_session.Units.Get(sawyer)?.Wear3 ?? 0) > wear0, 40);
-            GD.Print($"[auto] shoptools45: window '{workers.Replace("\n", " / ")}', the hammer wears {wears} ok={wears && workers.Contains("Werkzeug: ")}");
+            string doing = wears || _session.Units.Get(sawyer) is not { } idle ? "" : $" ({UnitRules.JobText(idle)}, {idle.Activity}, wood {GameAuthority.StoredCount(_session.Buildings.Get(id), SmeltRules.Wood)}, planks {GameAuthority.StoredCount(_session.Buildings.Get(id), "item.planks")}, {_session.Clock.ToSync().Hours:0.0} h)";
+            GD.Print($"[auto] shoptools45: window '{workers.Replace("\n", " / ")}', the hammer wears {wears}{doing} ok={wears && workers.Contains("Werkzeug: ")}");
             shown &= await OpenNear45(shop.Id);
             await Shot(dir, "shoptools45_toolmaker");
             GD.Print($"[auto] shoptools45: both windows open {shown} ok={shown}");

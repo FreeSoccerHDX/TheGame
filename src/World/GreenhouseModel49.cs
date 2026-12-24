@@ -30,7 +30,7 @@ public static partial class IndustryModels46
         foreach (float s in new[] { -1f, 1f })
         {
             Box(root, 0.24f, foot, depth + 0.24f, SmeltModels.Stone, s * half, 0.1f + foot / 2, mid);
-            Box(root, 1.75f, foot, 0.24f, SmeltModels.Stone, s * (half - 1f), 0.1f + foot / 2 - 0.004f, front);
+            Box(root, 1.745f, foot, 0.24f, SmeltModels.Stone, s * (half - 0.9975f), 0.1f + foot / 2 - 0.004f, front);
         }
         Box(root, half * 2 - 0.2f, foot, 0.24f, SmeltModels.Stone, 0, 0.1f + foot / 2 - 0.004f, back);
 

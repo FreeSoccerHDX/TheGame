@@ -438,7 +438,7 @@ public partial class Main
                     await Frames(2);
                     aim(new Vector3((float)(e.X - _world.OriginX), site.Floor + 1.0f, (float)(e.Z - _world.OriginZ)));
                     string shown = hud.AttackShown, pose = _world.Units.EnemyModelOf(boss.Id)?.Special ?? "";
-                    await WaitFor(() => t.Progress >= 0.45f || t.Landed, 3);
+                    await WaitFor(() => hud.AttackFill >= 0.45f || t.Landed, 3); // the bar itself: it is drawn a frame after the progress
                     float fill = hud.AttackFill;
                     if (!dodge) await Shot(dir, $"cavefight40_{(sweep ? "sweep" : "slam")}");
                     int n = landed.Count;

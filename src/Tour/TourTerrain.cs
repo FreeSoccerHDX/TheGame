@@ -31,7 +31,10 @@ public partial class Main
         }
         try
         {
-            double hx = p.WorldX, hz = p.WorldZ;
+            // Everything is searched around the town centre, not around the hero: where the step before left him must not
+            // choose another mountain.
+            var home = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == VillageRules.DefaultTeam);
+            double hx = home?.GetFootprint().CenterX ?? p.WorldX, hz = home?.GetFootprint().CenterZ ?? p.WorldZ;
 
             // Lowland around the start.
             double low = BuildableShare(gen, hx, hz, 150, 0f, 60f, out int lowN); // 0.35: the start flat may sit on a higher level
@@ -213,7 +216,9 @@ public partial class Main
     IEnumerable<(double SX, double SZ, double TX, double TZ, NavSearch Nav)> Cliffs(WorldGenerator gen, double x, double z)
     {
         var p = _world.Player;
-        var nav = new NavWorld { Ground = p.GroundAt, MaxGrade = PlayerCharacter.MaxGrade };
+        // With the trees and rocks as the server knows them everywhere: on the bare ground a passage full of trees counted as
+        // open, and hero and worker went a long way round the mountain.
+        var nav = new NavWorld { Ground = p.GroundAt, MaxGrade = PlayerCharacter.MaxGrade, Natural = _authority.ObstacleAt, Radius = PlayerCharacter.Radius };
         var rnd = new Random(13);
         for (int i = 0; i < 20000; i++)
         {
