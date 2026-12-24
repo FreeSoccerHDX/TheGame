@@ -1455,8 +1455,8 @@ public partial class Main : Node
                 // "host") waits until the newcomer walks (it does so once it is in game and logging); the newcomer only
                 // waits for the first player's position.
                 if (other)
-                    await WaitFor(() => !InGame || SeenRemotes(dir).Any(r => role is "a" or "host" ? r.Moved > 1.0 : r.State.Seq > 0 || r.Info.NetId == NetConst.HostNetId),
-                        Math.Min(60, Math.Max(1, Left() - 5)));
+                    if (role is "a" or "host") await MpNewcomerWalks(dir); // 0.49: as long as he loads, not 60 s (MpReady49.cs)
+                    else await WaitFor(() => !InGame || SeenRemotes(dir).Any(r => r.State.Seq > 0 || r.Info.NetId == NetConst.HostNetId), Math.Min(60, Math.Max(1, Left() - 5)));
                 await Wait(1.5);
                 // 0.49: all servers of a test run share one identities.json, so "Dora" of the diplomacy test makes this Dora a known name:
                 // the window about it is right and takes the keys until OK. A player presses it, so does the test.
@@ -1614,11 +1614,12 @@ public partial class Main : Node
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
             bool otherSeen = false;
+            await MpHold(); // 0.49: Anna stays until the script has the answers that need her (MpReady49.cs)
             while (InGame && Left() > 1.5)
             {
                 double up = (Time.GetTicksMsec() - joined) / 1000.0;
                 otherSeen |= dir.Players.Count >= 2;
-                if (role == "a" && (up > 150 || up > 30 && otherSeen && dir.Players.Count < 2 && _args.Has("mp-short"))) break; // 0.49: mp_test -Connection short
+                if (role == "a" && (up > 150 || up > 30 && _args.Has("mp-hold"))) break; // 0.49: MpHold has waited already
                 if (role == "walk" && up > 30) break;
                 if (role is "admin" or "user") break; // 0.19: done after MpAdmin
                 if (role is "dipa" or "dipb" && _dipDone) break; // 0.19
