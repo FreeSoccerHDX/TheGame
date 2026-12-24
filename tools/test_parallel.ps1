@@ -15,8 +15,17 @@
      first). Keys that share a check group or an own server (crafting+vitals, building+stations, events+clanevents,
      cavalry+siege+raids) stay together. Each shard gets its own run folder and its own port range (-PortBase, 20 ports
      per shard, port 8765 is never used).
-  4. All shards run at once; at the end one summary: per shard checks/failures/minutes, every ok=False / FAIL line,
-     exception lines of the tour, total time. Exit code 0 only when every shard passed.
+  4. All shards run at once.
+  5. Reruns (0.49): when all shards are finished, every red key runs once more, alone, in the existing worker copies:
+     a tour key as "workers,village,<key>" in a fresh world, an mp key with its own mp_test.ps1 run, the core tests as a
+     whole. Failures that belong to no key (connection checks, exceptions, a shard without a result) rerun the keys of
+     their shard; steps that never ran because their shard died are run now. Red again = real failure. Green alone =
+     "wackelig" (flaky): listed with its first line and added to <WorkRoot>\flaky.json. A log that does not add up
+     (failed count and failed lines differ) is a real failure. With too many red keys, or when most shards died,
+     nothing is rerun: then something basic is broken.
+  6. One summary: per shard and rerun checks/failures/minutes, every red line, total time.
+
+  Exit code: 0 = everything green the first time, 1 = real failure, 2 = only flaky keys (no clean pass).
 
   Focused (small changes): -Only <tour keys> and/or -MpOnly <mp keys>. Only those run (tour keys get "workers,village"
   in front when they come after the village step), still split over up to -TourShards / -MpShards processes.
@@ -39,6 +48,12 @@
                        cores and runs at BelowNormal priority; every Godot, dotnet and mp_test process it starts inherits
                        both, so the PC stays usable (about 70-80 % load). 1 = all cores.
 .PARAMETER DryRun      Only print the shards.
+.PARAMETER NoRetry     No reruns: every red check is a failure (exit 1).
+.PARAMETER RetryParallel  Reruns at the same time (default 3, at most one per worker copy).
+.PARAMETER RetryMaxKeys   With more reruns than this for red keys nothing is rerun (default 25).
+.PARAMETER RetryOf     Tag or folder of a finished run: read its logs again and do its reruns now (after -NoRetry or an
+                       interrupted run); no build, no shards. With -DryRun only print what would be rerun and, where the
+                       rerun logs (logs\R01.log ...) exist, the decision; writes nothing.
 .PARAMETER SkipCore    Do not run tools/CoreTests (they run beside the shards by default).
 .PARAMETER ShowAll     Print progress and the whole summary. Default: only "ALLES OK" or the failed checks; the details are
                        in <WorkDir>\summary.txt and <WorkDir>\logs.
@@ -65,6 +80,10 @@ param(
     [switch]$DryRun,
     [switch]$SkipCore,
     [switch]$ShowAll,
+    [switch]$NoRetry,
+    [int]$RetryParallel = 3,
+    [int]$RetryMaxKeys = 25,
+    [string]$RetryOf = '',
     [string]$Godot = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
 )
 
@@ -84,11 +103,17 @@ if (-not (Test-Path (Join-Path $Project 'project.godot'))) { throw "no project.g
 if (-not (Test-Path $Godot)) { throw "Godot not found: $Godot" }
 if (-not $Tag) { $Tag = Get-Date -Format 'yyyyMMdd_HHmmss' }
 if (-not $WorkRoot) { $WorkRoot = Join-Path ([IO.Path]::GetTempPath()) 'gw_ptest' }
+if ($RetryOf) {
+    $dir = if (Test-Path (Join-Path $RetryOf 'logs')) { $RetryOf } else { Join-Path $WorkRoot $RetryOf }
+    if (-not (Test-Path (Join-Path $dir 'summary.txt'))) { throw "-RetryOf: no summary.txt in $dir" }
+    $dir = (Resolve-Path $dir).Path.TrimEnd([char]92); $WorkRoot = Split-Path -Parent $dir; $Tag = Split-Path -Leaf $dir
+    $TourShards = 0; $MpShards = 0 # its shards are read from the summary
+}
 New-Item -ItemType Directory -Force $WorkRoot | Out-Null
 $WorkRoot = (Resolve-Path $WorkRoot).Path
 # Not inside the project: dotnet build compiles every .cs file below the project folder, the copies' too.
 if (($WorkRoot.TrimEnd([char]92) + [char]92).StartsWith($Project.TrimEnd([char]92) + [char]92, [StringComparison]::OrdinalIgnoreCase)) { throw "-WorkRoot $WorkRoot lies inside the project $Project (dotnet build would compile the copies): choose a folder outside" }
-New-Item -ItemType File -Force (Join-Path $WorkRoot '.gdignore') | Out-Null
+if (-not $RetryOf) { New-Item -ItemType File -Force (Join-Path $WorkRoot '.gdignore') | Out-Null }
 $WorkDir = Join-Path $WorkRoot $Tag
 $LogDir = Join-Path $WorkDir 'logs'
 $Inv = [Globalization.CultureInfo]::InvariantCulture
@@ -107,12 +132,14 @@ if ($i0 -lt 0) { throw 'TourSteps() not found in src/Main/Main.cs' }
 $body = $mainCs.Substring($i0, $mainCs.IndexOf('};', $i0) - $i0)
 $tourKeys = @([regex]::Matches($body, '\("([a-z0-9]+)",\s*Tour') | ForEach-Object { $_.Groups[1].Value })
 $tourIndex = @{ }; for ($q = 0; $q -lt $tourKeys.Count; $q++) { $tourIndex[$tourKeys[$q]] = $q }
+$tourMethods = @{ }; foreach ($m in [regex]::Matches($body, '\("([a-z0-9]+)",\s*(Tour\w+)')) { $tourMethods[$m.Groups[2].Value] = $m.Groups[1].Value } # step method -> key
 $iWorkers = [array]::IndexOf($tourKeys, 'workers'); $iVillage = [array]::IndexOf($tourKeys, 'village')
 if ($iWorkers -lt 0 -or $iVillage -lt 0) { throw 'tour keys workers/village not found' }
 
 $mpText = Get-Content (Join-Path $Project 'tools\mp_test.ps1') -Raw -Encoding UTF8
 $gk = [regex]::Match($mpText, '\$script:GroupKeys = @\{(.*?)\}\r?\n', 'Singleline').Groups[1].Value
 $mpGroups = @([regex]::Matches($gk, "=\s*@\(([^)]*)\)") | ForEach-Object { , @([regex]::Matches($_.Groups[1].Value, "'([a-z0-9_]+)'") | ForEach-Object { $_.Groups[1].Value }) })
+$mpGroupKeys = @{ }; foreach ($m in [regex]::Matches($gk, "'([^']+)'\s*=\s*@\(([^)]*)\)")) { $mpGroupKeys[$m.Groups[1].Value] = @([regex]::Matches($m.Groups[2].Value, "'([a-z0-9_]+)'") | ForEach-Object { $_.Groups[1].Value }) } # check group -> keys
 $mpKeys = @($mpGroups | ForEach-Object { $_ } | Select-Object -Unique)
 if ($mpKeys.Count -lt 10) { throw 'could not read $script:GroupKeys from tools/mp_test.ps1' }
 # Keys that must stay in one shard: same check group, same own server, or one runs the other.
@@ -250,10 +277,16 @@ if ($MpShards -gt 0) {
 }
 
 $shards = @($tourShardList) + @($mpShardList)
+if ($RetryOf) {
+    # The shards of that run, from the last line of its summary.
+    $oldSummary = @(Get-Content (Join-Path $WorkDir 'summary.txt') -Encoding UTF8)
+    if ("$($oldSummary | Where-Object { $_ -match '^total ' } | Select-Object -Last 1)" -notmatch '; shards: (.+); logs ') { throw "-RetryOf: no shard list in $WorkDir\summary.txt" }
+    $shards = @($Matches[1] -split ' \| ' | ForEach-Object { $nk = $_ -split '=', 2; [pscustomobject]@{ Name = $nk[0]; Kind = $(if ($nk[0] -like 'T*') { 'tour' } else { 'mp' }); Keys = $nk[1]; Est = 0 } })
+}
 if ($shards.Count -eq 0) { throw 'nothing to run' }
 Write-Info ("project {0}`nwork    {1}" -f $Project, $WorkDir)
 foreach ($s in $shards) { Write-Info ("  {0,-3} ~{1,4:0} s  {2}" -f $s.Name, $s.Est, $s.Keys) }
-if ($DryRun) { return }
+if ($DryRun -and -not $RetryOf) { return }
 
 # ---------------------------------------------------------------- build once, copy per shard
 
@@ -262,7 +295,9 @@ New-Item -ItemType Directory -Force $LogDir | Out-Null
 $copies = @{ }
 $i = 0
 foreach ($s in $shards) { $i++; $copies[$s.Name] = Join-Path $WorkDir ('w{0:00}' -f $i) }
-if (-not $SkipBuild) {
+if ($RetryOf) {
+    if (-not $DryRun -and -not $NoRetry) { foreach ($s in $shards) { if (-not (Test-Path (Join-Path $copies[$s.Name] 'project.godot'))) { throw "no copy $($copies[$s.Name]): the reruns need the worker copies of that run" } } }
+} elseif (-not $SkipBuild) {
     Write-Info "build + import $Project"
     Push-Location $Project
     try {
@@ -292,135 +327,505 @@ if (-not $SkipBuild) {
 # ---------------------------------------------------------------- run all shards at once
 
 function Q([string]$a) { if ($a -match '\s') { return '"' + $a + '"' } return $a }
-$running = New-Object System.Collections.Generic.List[object]
-$mpIndex = 0
-foreach ($s in $shards) {
-    $copy = $copies[$s.Name]
-    $out = Join-Path $LogDir "$($s.Name).log"
-    $err = Join-Path $LogDir "$($s.Name).err.log"
-    if ($s.Kind -eq 'tour') {
-        $r = Join-Path $copy 'run_tour'
-        if (Test-Path $r) { Remove-Item $r -Recurse -Force }
+# Starts one tour or mp_test process in a worker copy with an empty run folder.
+function Start-TestProc([string]$kind, [string]$keys, [string]$copy, [string]$r, [int]$port, [string]$out) {
+    $err = $out -replace '\.log$', '.err.log'
+    if (Test-Path $r) { Remove-Item $r -Recurse -Force }
+    if ($kind -eq 'tour') {
         New-Item -ItemType Directory -Force (Join-Path $r 'shots'), (Join-Path $r 'saves') | Out-Null
         Set-Content (Join-Path $r 'settings.json') '{}'
         New-Item -ItemType File -Force (Join-Path $r '.gdignore') | Out-Null
-        $a = @('--path', (Q $copy), '--', (Q "--shots=$r\shots"), (Q "--saves=$r\saves"), (Q "--settings=$r\settings.json"), "--tour-only=$($s.Keys)")
+        $a = @('--path', (Q $copy), '--', (Q "--shots=$r\shots"), (Q "--saves=$r\saves"), (Q "--settings=$r\settings.json"), "--tour-only=$keys")
         $p = Start-Process -FilePath $Godot -ArgumentList ($a -join ' ') -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -NoNewWindow
     } else {
-        $r = Join-Path $copy 'mprun'
-        if (Test-Path $r) { Remove-Item $r -Recurse -Force }
-        $mpIndex++
         $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Q (Join-Path $copy 'tools\mp_test.ps1')), '-RunDir', (Q $r), '-Strict',
-            '-Only', $s.Keys, '-PortBase', ($PortBase + 20 * $mpIndex), '-NetTimeoutMs', $NetTimeoutMs, '-Godot', (Q $Godot))
+            '-Only', $keys, '-PortBase', $port, '-NetTimeoutMs', $NetTimeoutMs, '-Godot', (Q $Godot))
         $p = Start-Process -FilePath 'powershell' -ArgumentList ($a -join ' ') -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -NoNewWindow
     }
     $null = $p.Handle
-    $running.Add([pscustomobject]@{ Shard = $s; Proc = $p; Out = $out; Started = Get-Date; Minutes = 0.0; TimedOut = $false })
+    return $p
 }
-Write-Info ("{0:mm\:ss} started {1} shards, logs {2}" -f ((Get-Date) - $t0), $shards.Count, $LogDir)
+# The core tests; $build = $false reuses the assemblies the first start built.
+function Start-CoreProc([string]$logName, [bool]$build) {
+    $env:GW_CORETESTS_LOG = Join-Path $LogDir ($logName + '_full.log')
+    $a = 'run ' + $(if ($build) { '' } else { '--no-build ' }) + '--project ' + (Q (Join-Path $Project 'tools\CoreTests'))
+    $p = Start-Process -FilePath 'dotnet' -ArgumentList $a -RedirectStandardOutput (Join-Path $LogDir "$logName.log") -RedirectStandardError (Join-Path $LogDir "$logName.err.log") -PassThru -NoNewWindow
+    $null = $p.Handle
+    return $p
+}
+function Stop-Tree([int]$id) { $ErrorActionPreference = 'Continue'; & taskkill /T /F /PID $id 2>&1 | Out-Null }
+function Get-Commit {
+    $ErrorActionPreference = 'Continue' # a project folder without git is fine
+    $c = "$(& git -C $Project rev-parse --short HEAD 2>$null)".Trim()
+    if ($c -and (& git -C $Project status --porcelain --untracked-files=no -- . ':!*.import' 2>$null)) { $c += '+' } # + = uncommitted changes
+    return $c
+}
+$Commit = Get-Commit
 
-# The core tests run beside the shards.
+$running = New-Object System.Collections.Generic.List[object]
+$mpIndex = 0
 $core = $null
-if (-not $SkipCore) {
-    $coreOut = Join-Path $LogDir 'core.log'
-    $env:GW_CORETESTS_LOG = Join-Path $LogDir 'core_full.log'
-    $core = Start-Process -FilePath 'dotnet' -ArgumentList ('run --project ' + (Q (Join-Path $Project 'tools\CoreTests'))) -RedirectStandardOutput $coreOut -RedirectStandardError (Join-Path $LogDir 'core.err.log') -PassThru -NoNewWindow
-    $null = $core.Handle
-}
+if ($RetryOf) {
+    # Evaluate the logs of a finished run again; nothing is started here.
+    foreach ($s in $shards) {
+        $row = "$($oldSummary | Where-Object { $_ -match ('^\s*' + $s.Name + '\s+(PASS|FAIL)\s') } | Select-Object -First 1)"
+        $min = 0.0; if ($row -match '\s(PASS|FAIL)\s+\d+\s+\d+\s+([0-9.,]+)') { $min = [double]::Parse(($Matches[2] -replace ',', '.'), $Inv) }
+        if ($s.Kind -eq 'mp') { $mpIndex++ }
+        $running.Add([pscustomobject]@{ Shard = $s; Proc = $null; Out = (Join-Path $LogDir "$($s.Name).log"); Run = (Join-Path $copies[$s.Name] 'mprun'); Started = $t0; Minutes = $min; TimedOut = ($row -match 'timed out') })
+    }
+} else {
+    # Logs of an earlier run with the same -Tag (-SkipBuild) must not count for this one.
+    Get-ChildItem $LogDir -Filter 'R*.log' | Remove-Item -Force
+    foreach ($s in $shards) {
+        $copy = $copies[$s.Name]
+        $out = Join-Path $LogDir "$($s.Name).log"
+        $r = Join-Path $copy $(if ($s.Kind -eq 'tour') { 'run_tour' } else { 'mprun' })
+        if ($s.Kind -eq 'mp') { $mpIndex++ }
+        $p = Start-TestProc $s.Kind $s.Keys $copy $r ($PortBase + 20 * $mpIndex) $out
+        $running.Add([pscustomobject]@{ Shard = $s; Proc = $p; Out = $out; Run = $r; Started = Get-Date; Minutes = 0.0; TimedOut = $false })
+    }
+    Write-Info ("{0:mm\:ss} started {1} shards, logs {2}" -f ((Get-Date) - $t0), $shards.Count, $LogDir)
 
-$pending = New-Object System.Collections.Generic.List[object]; foreach ($r in $running.ToArray()) { $pending.Add($r) }
-while ($pending.Count -gt 0) {
-    Start-Sleep -Seconds 5
-    foreach ($r in $pending.ToArray()) {
-        $age = ((Get-Date) - $r.Started).TotalMinutes
-        if (-not $r.Proc.HasExited -and $age -gt $TimeoutMinutes) {
-            Write-Info ("{0:mm\:ss} {1} still running after {2} min: stopped" -f ((Get-Date) - $t0), $r.Shard.Name, $TimeoutMinutes)
-            & taskkill /T /F /PID $r.Proc.Id 2>&1 | Out-Null
-            $r.TimedOut = $true
-        }
-        if ($r.Proc.HasExited -or $r.TimedOut) {
-            $r.Minutes = [Math]::Round($age, 1)
-            $pending.Remove($r) | Out-Null
-            Write-Info ("{0:mm\:ss} {1} finished after {2} min" -f ((Get-Date) - $t0), $r.Shard.Name, $r.Minutes)
+    # The core tests run beside the shards.
+    if (-not $SkipCore) { $core = Start-CoreProc 'core' $true }
+
+    $pending = New-Object System.Collections.Generic.List[object]; foreach ($r in $running.ToArray()) { $pending.Add($r) }
+    while ($pending.Count -gt 0) {
+        Start-Sleep -Seconds 5
+        foreach ($r in $pending.ToArray()) {
+            $age = ((Get-Date) - $r.Started).TotalMinutes
+            if (-not $r.Proc.HasExited -and $age -gt $TimeoutMinutes) {
+                Write-Info ("{0:mm\:ss} {1} still running after {2} min: stopped" -f ((Get-Date) - $t0), $r.Shard.Name, $TimeoutMinutes)
+                Stop-Tree $r.Proc.Id
+                $r.TimedOut = $true
+            }
+            if ($r.Proc.HasExited -or $r.TimedOut) {
+                $r.Minutes = [Math]::Round($age, 1)
+                $pending.Remove($r) | Out-Null
+                Write-Info ("{0:mm\:ss} {1} finished after {2} min" -f ((Get-Date) - $t0), $r.Shard.Name, $r.Minutes)
+            }
         }
     }
 }
+
+# ---------------------------------------------------------------- read the logs
+
+function Read-Text([string]$path) { if (Test-Path $path) { return @(Get-Content $path -Encoding UTF8) } return @() }
+function New-Result([string]$kind, [string]$keys, [bool]$timedOut) {
+    return [pscustomobject]@{ Kind = $kind; Keys = $keys; TimedOut = $timedOut; Done = $false; Checks = 0; Failed = 0
+        Red = @()          # failed checks: Target (tour step, mp check group, core test group), Name, Line
+        Ok = @{ }          # tour: step -> passed checks; mp: group -> passed checks (results.txt)
+        Total = @{ }       # the same with the failed ones
+        Passed = @()       # mp: "[group] name: detail" of the passed checks (results.txt)
+        Started = @(); Missing = @(); Last = ''; Exceptions = @(); Problems = @(); Times = '' }
+}
+function Add-Count($table, [string]$k, [int]$n) { if ($table.ContainsKey($k)) { $table[$k] += $n } else { $table[$k] = $n } }
+
+function Read-TourResult([string]$log, [string]$keys, [bool]$timedOut) {
+    $res = New-Result 'tour' $keys $timedOut
+    $text = @(Read-Text $log); $want = Split-Keys $keys
+    $cur = if ($want -contains 'intro') { 'intro' } else { 'start' }
+    $started = New-Object System.Collections.Generic.List[string]
+    $walk = New-Object System.Collections.Generic.List[object]; $listed = New-Object System.Collections.Generic.List[object]
+    $health = $null; $n = $text.Count
+    for ($q = 0; $q -lt $n; $q++) {
+        $l = $text[$q]
+        if (-not $l.StartsWith('[auto]')) { continue }
+        if ($l -match '^\[auto\] step ([a-z0-9]+)\s*$') { $cur = $Matches[1]; $started.Add($cur); continue }
+        if ($l -match '^\[auto\] done') { $res.Done = $true; continue }
+        if ($l -match '^\[auto\] tour time: ') { $res.Times = $l; continue }
+        if ($l -match '^\[auto\] tour health: failed in ([^:]+): (.*)$') { $listed.Add([pscustomobject]@{ Target = $Matches[1]; Name = ''; Line = "$($Matches[1]): $($Matches[2])" }); continue }
+        if ($l -match '^\[auto\] tour health: \d+ steps, (\d+) checks, (\d+) failed') { if (-not $health) { $health = $l; $res.Checks = [int]$Matches[1]; $res.Failed = [int]$Matches[2] }; continue }
+        # Some messages span several lines (the next "[" starts a new one); the last ok= counts (TourHealth.cs).
+        $msg = $l; while ($q + 1 -lt $n -and $text[$q + 1] -ne '' -and -not $text[$q + 1].StartsWith('[')) { $q++; $msg += ' ' + $text[$q].Trim() }
+        if ($msg -cmatch '.*\bok=(True|False)\b') { $walk.Add([pscustomobject]@{ Target = $cur; Name = ''; Line = "${cur}: $msg"; Ok = ($Matches[1] -ceq 'True') }) }
+    }
+    $res.Started = $started.ToArray(); $res.Last = $cur
+    $res.Missing = @($want | Where-Object { $_ -ne 'intro' -and -not $started.Contains($_) })
+    if ($health) {
+        $res.Red = $listed.ToArray()
+        if ($health -match '\| per step: (.*)$') {
+            foreach ($m in [regex]::Matches($Matches[1], '(\S+)=(\d+)/(\d+)')) { Add-Count $res.Ok $m.Groups[1].Value ([int]$m.Groups[2].Value); Add-Count $res.Total $m.Groups[1].Value ([int]$m.Groups[3].Value) }
+        }
+        if ($res.Red.Count -ne $res.Failed) { $res.Problems += "tour health zaehlt $($res.Failed) gescheiterte Pruefungen, im Log stehen $($res.Red.Count)" }
+    } else {
+        $res.Red = @($walk | Where-Object { -not $_.Ok }); $res.Checks = $walk.Count; $res.Failed = $res.Red.Count
+        foreach ($w in $walk) { Add-Count $res.Total $w.Target 1; Add-Count $res.Ok $w.Target ([int]$w.Ok) }
+        if ($res.Done) { $res.Problems += '"[auto] done" ohne "tour health"' }
+    }
+    if ($res.Done -and $res.Missing.Count) { $res.Problems += "fertig, aber diese Schritte liefen nicht: $($res.Missing -join ',')" }
+    if ($res.Done -and $timedOut) { $res.Problems += 'nach "[auto] done" nicht beendet (Zeitgrenze)' }
+    # Exceptions, with the step when its method (Main.TourSteps) stands in the stack below.
+    $all = $text + @(Read-Text ($log -replace '\.log$', '.err.log'))
+    $ex = New-Object System.Collections.Generic.List[object]
+    for ($q = 0; $q -lt $all.Count; $q++) {
+        if ($all[$q] -notmatch 'Unhandled exception|^\s*System\.[A-Za-z.]*Exception|\[auto\] failed') { continue }
+        $line = $all[$q].Trim(); $step = ''
+        for ($w = $q; $w -lt [Math]::Min($all.Count, $q + 60) -and -not $step; $w++) {
+            if ($w -gt $q -and $all[$w] -match 'Unhandled exception|^\s*System\.[A-Za-z.]*Exception|\[auto\] failed') { break }
+            foreach ($m in [regex]::Matches($all[$w], '\bMain\.<?(Tour\w+)')) { if ($tourMethods.ContainsKey($m.Groups[1].Value)) { $step = $tourMethods[$m.Groups[1].Value]; break } }
+        }
+        $ex.Add([pscustomobject]@{ Target = $step; Line = $line })
+    }
+    $res.Exceptions = $ex.ToArray()
+    return $res
+}
+
+function Read-MpResult([string]$log, [string]$keys, [bool]$timedOut, [string]$run, $exit) {
+    $res = New-Result 'mp' $keys $timedOut
+    $text = @(Read-Text $log)
+    $sum = $text | Where-Object { $_ -match '(\d+) checks, (\d+) failed; needs-rules checks failed: (\d+)' } | Select-Object -Last 1
+    if ($sum) { $null = $sum -match '(\d+) checks, (\d+) failed'; $res.Checks = [int]$Matches[1]; $res.Failed = [int]$Matches[2]; $res.Done = $true }
+    $res.Red = @(foreach ($l in $text) {
+        if ($l -cnotmatch '^FAIL ') { continue }
+        if ($l -cmatch '^FAIL \[([^\]]+)\] (.*)$') {
+            $g = $Matches[1]; $rest = $Matches[2]; $cut = $rest.IndexOf(': [mp]'); if ($cut -lt 0) { $cut = $rest.IndexOf(': ') }
+            [pscustomobject]@{ Target = $g; Name = "[$g] " + $(if ($cut -gt 0) { $rest.Substring(0, $cut) } else { $rest.TrimEnd(':', ' ') }); Line = $l }
+        } else { [pscustomobject]@{ Target = ''; Name = ''; Line = $l } }
+    })
+    if ($sum -and $res.Red.Count -ne $res.Failed) { $res.Problems += "mp_test zaehlt $($res.Failed) gescheiterte Pruefungen, im Log stehen $($res.Red.Count)" }
+    if ($sum -and $timedOut) { $res.Problems += 'nach der Zusammenfassung nicht beendet (Zeitgrenze)' }
+    elseif ($sum -and $res.Failed -eq 0 -and $null -ne $exit -and $exit -ne 0) { $res.Problems += "keine gescheiterte Pruefung, aber Exitcode $exit" }
+    # results.txt of the run: which checks passed.
+    if ($sum -and $run) {
+        $pass = New-Object System.Collections.Generic.List[string]
+        foreach ($l in @(Read-Text (Join-Path $run 'results.txt'))) {
+            if ($l -cmatch '^(PASS|FAIL) \[([^\]]+)\]') { Add-Count $res.Total $Matches[2] 1; if ($Matches[1] -ceq 'PASS') { Add-Count $res.Ok $Matches[2] 1; $pass.Add($l.Substring(5)) } }
+        }
+        $res.Passed = $pass.ToArray()
+    }
+    return $res
+}
+
+function Read-CoreResult([string]$log, $exit) {
+    $res = New-Result 'core' '' $false
+    $lines = @(Read-Text $log | Where-Object { $_.Trim() })
+    $res.Last = "$($lines | Select-Object -Last 1)"
+    $counted = 0; $bad = $false
+    foreach ($l in $lines) {
+        if ($l -match '^(\d+) von (\d+) Core-Tests gescheitert') { $counted += [int]$Matches[1]; $res.Checks += [int]$Matches[2]; $bad = $true }
+        elseif ($l -match '^ALLES OK \((\d+) Core-Tests\)') { $res.Checks += [int]$Matches[1]; $res.Done = $true }
+    }
+    if ($bad) { $res.Done = $true }
+    $res.Red = @($lines | Where-Object { $_ -cmatch '^FAIL ' } | ForEach-Object { [pscustomobject]@{ Target = (($_ -replace '^FAIL ', '') -replace ':.*$', ''); Name = ''; Line = $_ } })
+    $res.Failed = $res.Red.Count
+    if ($bad -and $counted -ne $res.Failed) { $res.Problems += "Core-Tests zaehlen $counted gescheiterte, im Log stehen $($res.Failed)" }
+    # No result line (build error, crash): one entry with the last lines.
+    $isRed = if ($null -ne $exit) { $exit -ne 0 } else { $res.Last -notmatch '^ALLES OK \(' }
+    if ($isRed -and $res.Failed -eq 0) { $res.Done = $false; $res.Failed = 1; $res.Red = @([pscustomobject]@{ Target = 'core'; Name = ''; Line = "$($lines | Select-Object -Last 3)" }) }
+    return $res
+}
+
+# ---------------------------------------------------------------- reruns: what failed, what to run for it
+
+$units = New-Object System.Collections.Generic.List[object]   # one rerun each
+$real = New-Object System.Collections.Generic.List[string]    # lines that make the run red
+$flaky = New-Object System.Collections.Generic.List[object]   # red once, green alone
+$measured = @{ }
+
+# Keys of the lone rerun of a tour step ('' = unknown step).
+function Get-TourRetryKeys([string]$step) {
+    if ($step -eq 'intro' -or $step -eq 'outro') { return 'intro' }
+    if ($step -eq 'start') { return 'workers' }
+    if (-not $tourIndex.ContainsKey($step)) { return '' }
+    if ($step -eq 'village') { return 'workers,village' }
+    # Steps before "workers" build on each other (building -> stations -> levels ...): with the ones before.
+    if ($tourIndex[$step] -lt $iWorkers) { return ((Complete-TourShard $tourKeys[0..$tourIndex[$step]]) -join ',') }
+    return ((Complete-TourShard @($step)) -join ',')
+}
+# Keys of the lone rerun of an mp check group ('' = connection, sync, log checks: they belong to no key).
+function Get-MpRetryKeys([string]$group, [string]$shardKeys) {
+    if (-not $mpGroupKeys.ContainsKey($group)) { return '' }
+    $k = @($mpGroupKeys[$group]) + @($mpGroupKeys.Values | Where-Object { $_.Count -gt 1 -and @($_ | Where-Object { $mpGroupKeys[$group] -contains $_ }).Count } | ForEach-Object { $_ })
+    return (@(Split-Keys $shardKeys | Where-Object { $k -contains $_ }) -join ',')
+}
+# Before: the keys that ran before the red one in its shard.
+function Get-Before([string]$kind, [string]$shardKeys, [string]$key) {
+    if ($kind -ne 'tour') { return $shardKeys }
+    $k = Split-Keys $shardKeys; $at = [array]::IndexOf($k, $key)
+    if ($key -eq 'start' -or $key -eq 'intro' -or $at -eq 0) { return '' }
+    if ($at -lt 0) { return $shardKeys }
+    return ($k[0..($at - 1)] -join ',')
+}
+# What: red (failed check), exception, abort (shard ended in this step), noresult (mp shard without summary), notrun (steps
+# behind an abort). Whole: the unit reruns more than one key, so its other results are first results, not extras.
+function Add-Finding([string]$kind, [string]$what, [string]$key, [string]$runKeys, [string]$shard, [string]$line, $first, [bool]$whole, $item) {
+    $u = $units | Where-Object { $_.Kind -eq $kind -and $_.Keys -eq $runKeys } | Select-Object -First 1
+    if (-not $u) {
+        $u = [pscustomobject]@{ Name = ('R{0:00}' -f ($units.Count + 1)); Kind = $kind; Keys = $runKeys; Whole = $false; Findings = (New-Object System.Collections.Generic.List[object]); Result = $null; Minutes = 0.0; Read = $false }
+        $units.Add($u)
+    }
+    if ($whole) { $u.Whole = $true }
+    $u.Findings.Add([pscustomobject]@{ What = $what; Key = $key; Shard = $shard; Line = $line; First = $first; Before = (Get-Before $kind $first.Keys $key); Item = $item })
+}
+# Turns the result of a shard (or of a rerun with several keys, $from) into findings. Nothing red may be left out here.
+function Add-Findings([string]$shard, $res, $from) {
+    foreach ($p in $res.Problems) { $real.Add("[$shard] $p") }
+    if ($res.Kind -eq 'tour') {
+        foreach ($i in $res.Red) {
+            $k = Get-TourRetryKeys $i.Target
+            if ($k) { Add-Finding 'tour' 'red' $i.Target $k $shard $i.Line $res $false $i } else { $real.Add("[$shard] kein bekannter Schritt: $($i.Line)") }
+        }
+        if (-not $res.Done) {
+            $why = if ($res.TimedOut) { 'Zeitgrenze' } elseif ($res.Exceptions.Count) { $res.Exceptions[0].Line } else { 'kein "[auto] done"' }
+            $k = Get-TourRetryKeys $res.Last
+            if ($k) { Add-Finding 'tour' 'abort' $res.Last $k $shard "Abbruch in $($res.Last): $why" $res $false $null } else { $real.Add("[$shard] Abbruch in $($res.Last): $why") }
+            $rest = @($res.Missing); if ((Split-Keys $res.Keys) -contains 'intro') { $rest = @('intro') + $rest } # the end of the full tour never ran either
+            if ($rest.Count) {
+                $line = "nicht gelaufen (Abbruch in $($res.Last)): $($rest -join ',')"
+                if ($from) { $real.Add("[$shard] auch im Nachlauf $line") } else { Add-Finding 'tour' 'notrun' '' ((Complete-TourShard $rest) -join ',') $shard $line $res $true $null }
+            }
+        } else {
+            foreach ($e in $res.Exceptions) {
+                $k = if ($e.Target) { Get-TourRetryKeys $e.Target } else { '' }
+                if ($k) { Add-Finding 'tour' 'exception' $e.Target $k $shard "exception in $($e.Target): $($e.Line)" $res $false $null }
+                else { Add-Finding 'tour' 'exception' "exception($shard)" $res.Keys $shard "exception: $($e.Line)" $res $true $null }
+            }
+        }
+    } elseif ($res.Kind -eq 'mp') {
+        foreach ($i in $res.Red) {
+            if (-not $i.Target) { $real.Add("[$shard] $($i.Line)"); continue }
+            $k = Get-MpRetryKeys $i.Target $res.Keys
+            if ($k) { Add-Finding 'mp' 'red' $i.Target $k $shard $i.Line $res $false $i }
+            else { Add-Finding 'mp' 'red' $i.Target $res.Keys $shard $i.Line $res $true $i }
+        }
+        if (-not $res.Done) { Add-Finding 'mp' 'noresult' "ohne Ergebnis($shard)" $res.Keys $shard ('mp_test.ps1 ohne Zusammenfassung' + $(if ($res.TimedOut) { ' (Zeitgrenze)' } else { '' }) + $(if ($res.Last) { ": $($res.Last)" } else { '' })) $res $true $null }
+    } else {
+        foreach ($i in $res.Red) { Add-Finding 'core' 'red' $i.Target '' $shard $i.Line $res $false $i }
+    }
+}
+
+# Why a rerun does not clear its findings (nothing = green alone). Green needs proof: the red check really ran and passed.
+function Get-Reasons($u, $f) {
+    $r = $u.Result
+    if ($f.What -eq 'notrun') { return @() } # its results became findings of their own (Add-Findings)
+    $why = @($r.Problems)
+    if ($r.TimedOut) { $why += "Zeitgrenze ($($r.Last))" } elseif (-not $r.Done) { $why += "kein Ergebnis ($($r.Last))" }
+    foreach ($e in $r.Exceptions) { $why += "exception: $($e.Line)" }
+    if ($u.Kind -eq 'core') {
+        foreach ($i in $r.Red) { if ($i.Target -eq $f.Key -or $f.Key -eq 'core') { $why += $i.Line } }
+        if ($r.Checks -lt $f.First.Checks) { $why += "nur $($r.Checks) statt $($f.First.Checks) Core-Tests" }
+        return $why
+    }
+    if ($f.What -eq 'noresult' -or $f.Key -like 'exception(*') { return $why }
+    foreach ($i in $r.Red) { if ($i.Target -eq $f.Key) { $why += $i.Line } }
+    if ($why.Count) { return $why }
+    $ok = [int]$r.Ok[$f.Key]
+    if ($u.Kind -eq 'tour') {
+        if ($r.Started -notcontains $f.Key -and @('start', 'intro', 'outro') -notcontains $f.Key) { return @('der Schritt lief im Nachlauf nicht') }
+        # A step that gives up early prints fewer checks: that proves nothing.
+        $need = [Math]::Max([int]$f.First.Ok[$f.Key], [int]($f.What -eq 'red'))
+        if ($ok -lt $need) { return @("im Nachlauf nur $ok gruene Pruefungen, im Volltest $need") }
+    } else {
+        $same = @($r.Passed | Where-Object { $_.StartsWith($f.Item.Name + ':', [StringComparison]::Ordinal) }).Count
+        # Some checks have another name when they fail ("...: no line"): then the group must have as many passed checks as it had checks.
+        if (-not $same -and $ok -lt [Math]::Max(1, [int]$f.First.Total[$f.Key])) { return @("die Pruefung lief im Nachlauf nicht ($ok gruene in [$($f.Key)])") }
+    }
+    return @()
+}
+
+$rows = foreach ($r in $running) {
+    $s = $r.Shard
+    if ($s.Kind -eq 'tour') {
+        $res = Read-TourResult $r.Out $s.Keys $r.TimedOut
+        foreach ($m in [regex]::Matches(($res.Times -replace '^.*tour time: ', ''), '([a-z0-9]+)=([0-9.]+)')) { $measured[$m.Groups[1].Value] = [double]::Parse($m.Groups[2].Value, $Inv) }
+        $note = @(); if (-not $res.Done) { $note += "no [auto] done (in $($res.Last))" }; if ($res.Exceptions.Count) { $note += "$($res.Exceptions.Count) exception lines" }
+    } else {
+        $res = Read-MpResult $r.Out $s.Keys $r.TimedOut $r.Run $(if ($r.Proc) { $r.Proc.ExitCode } else { $null })
+        if (-not $res.Done) { $res.Last = (@(Read-Text ($r.Out -replace '\.log$', '.err.log') | Where-Object { $_.Trim() } | Select-Object -First 4) -join ' ') }
+        $note = @(); if (-not $res.Done) { $note += 'no summary line' }
+    }
+    if ($r.TimedOut) { $note += 'timed out' }
+    $before = $real.Count + ($units | ForEach-Object { $_.Findings.Count } | Measure-Object -Sum).Sum
+    Add-Findings $s.Name $res $null
+    $found = $real.Count + ($units | ForEach-Object { $_.Findings.Count } | Measure-Object -Sum).Sum - $before
+    $pass = $res.Done -and $res.Failed -eq 0 -and $res.Exceptions.Count -eq 0 -and $res.Problems.Count -eq 0 -and -not $r.TimedOut
+    if (-not $pass -and $found -eq 0) { $real.Add("[$($s.Name)] gescheitert ohne zuordenbare Zeile, siehe $($r.Out)") }
+    [pscustomobject]@{ Shard = $s.Name; Result = $(if ($pass) { 'PASS' } else { 'FAIL' }); Checks = $res.Checks; Failed = $res.Failed; Min = $r.Minutes; Note = ($note -join ', '); Keys = $s.Keys; Dead = (-not $res.Done) }
+}
+$coreText = 'nicht gelaufen'; $coreBuilt = $false
+$coreExit = $null; $coreLog = Join-Path $LogDir 'core.log'
+if ($core) {
+    if (-not $core.WaitForExit($TimeoutMinutes * 60000)) { Stop-Tree $core.Id; $null = $core.WaitForExit(10000) }
+    $coreExit = $core.ExitCode
+}
+if ($core -or ($RetryOf -and -not $SkipCore -and (Test-Path $coreLog))) {
+    $res = Read-CoreResult $coreLog $coreExit
+    $coreText = $res.Last; $coreBuilt = $res.Done -and -not $RetryOf
+    Add-Findings 'core' $res $null
+}
+
+# ---------------------------------------------------------------- reruns: each red key once, alone
+
+function Read-UnitResult($u, [bool]$timedOut, $exit) {
+    $log = Join-Path $LogDir "$($u.Name).log"
+    if ($u.Kind -eq 'tour') { $u.Result = Read-TourResult $log $u.Keys $timedOut }
+    elseif ($u.Kind -eq 'mp') {
+        $u.Result = Read-MpResult $log $u.Keys $timedOut (Join-Path $WorkDir "retry\$($u.Name)") $exit
+        if (-not $u.Result.Done) { $u.Result.Last = (@(Read-Text ($log -replace '\.log$', '.err.log') | Where-Object { $_.Trim() } | Select-Object -First 2) -join ' ') }
+    } else { $u.Result = Read-CoreResult $log $exit; $u.Result.TimedOut = $timedOut }
+}
+function Get-UnitTitle($u) { return $(if ($u.Kind -eq 'core') { 'CoreTests' } else { "$($u.Kind) $($u.Keys)" }) }
+# Runs the units, at most $RetryParallel at a time; every place has its own worker copy and port range.
+function Invoke-Units($todo) {
+    $copyList = @($shards | ForEach-Object { $copies[$_.Name] } | Where-Object { Test-Path (Join-Path $_ 'project.godot') })
+    if ($copyList.Count -eq 0 -and @($todo | Where-Object { $_.Kind -ne 'core' }).Count) { throw "no worker copies in $WorkDir" }
+    $queue = New-Object System.Collections.Generic.Queue[object]
+    foreach ($u in $todo) { if ($u.Kind -ne 'core') { $queue.Enqueue($u) } }
+    # The core tests have time limits of their own: last, with nothing beside them.
+    $coreUnits = @($todo | Where-Object { $_.Kind -eq 'core' })
+    $places = @(1..([Math]::Max(1, [Math]::Min($RetryParallel, $copyList.Count))) | ForEach-Object { [pscustomobject]@{ Nr = $_; Unit = $null; Proc = $null; Started = $null } })
+    while ($true) {
+        foreach ($p in $places) {
+            if ($p.Unit) {
+                $age = ((Get-Date) - $p.Started).TotalMinutes; $late = $false
+                if (-not $p.Proc.HasExited) { if ($age -le $TimeoutMinutes) { continue }; Stop-Tree $p.Proc.Id; $null = $p.Proc.WaitForExit(10000); $late = $true }
+                $p.Unit.Minutes = [Math]::Round($age, 1)
+                Read-UnitResult $p.Unit $late $(if ($late) { $null } else { $p.Proc.ExitCode })
+                Write-Info ("{0:mm\:ss} {1} finished after {2} min" -f ((Get-Date) - $t0), $p.Unit.Name, $p.Unit.Minutes)
+                $p.Unit = $null
+            }
+            $busy = @($places | Where-Object { $_.Unit }).Count
+            $next = $null
+            if ($queue.Count) { $next = $queue.Dequeue() } elseif ($busy -eq 0 -and $coreUnits.Count) { $next = $coreUnits[0]; $coreUnits = @() }
+            if (-not $next) { continue }
+            Write-Info ("{0:mm\:ss} {1} alone: {2}" -f ((Get-Date) - $t0), $next.Name, (Get-UnitTitle $next))
+            if ($next.Kind -eq 'core') { $p.Proc = Start-CoreProc $next.Name (-not $coreBuilt) }
+            else { $p.Proc = Start-TestProc $next.Kind $next.Keys $copyList[$p.Nr - 1] (Join-Path $WorkDir "retry\$($next.Name)") ($PortBase + 20 * ($mpIndex + $p.Nr)) (Join-Path $LogDir "$($next.Name).log") }
+            $p.Started = Get-Date; $p.Unit = $next
+        }
+        if (@($places | Where-Object { $_.Unit }).Count -eq 0) { break }
+        Start-Sleep -Seconds 2
+    }
+}
+
+$redUnits = @($units | Where-Object { @($_.Findings | Where-Object { $_.What -ne 'notrun' }).Count })
+$dead = @($rows | Where-Object { $_.Dead }).Count
+$skip = ''; $broken = $false
+if ($units.Count) {
+    if ($NoRetry) { $skip = 'kein Nachlauf (-NoRetry)' }
+    elseif ($redUnits.Count -gt $RetryMaxKeys) { $broken = $true; $skip = "kein Nachlauf: $($redUnits.Count) rote Schluessel (Grenze $RetryMaxKeys)" }
+    elseif ($dead -ge 2 -and $dead * 2 -gt @($rows).Count) { $broken = $true; $skip = "kein Nachlauf: $dead von $(@($rows).Count) Teilen brachen ab" }
+    if ($broken) { $skip += '. Hier ist etwas Grundlegendes kaputt: erst das beheben.' }
+}
+if ($units.Count -and -not $skip) {
+    if (-not $DryRun -and (Test-Path (Join-Path $WorkDir 'retry'))) { Remove-Item (Join-Path $WorkDir 'retry') -Recurse -Force }
+    while ($true) {
+        $todo = @($units | Where-Object { -not $_.Read })
+        if ($todo.Count -eq 0) { break }
+        if ($DryRun) { foreach ($u in $todo) { if (Test-Path (Join-Path $LogDir "$($u.Name).log")) { Read-UnitResult $u $false $null } } }
+        else { Invoke-Units $todo }
+        foreach ($u in $todo) {
+            $u.Read = $true
+            if (-not $u.Result) { continue }
+            # Red checks beside the ones this rerun was for.
+            $own = @($u.Findings | Where-Object { $_.What -ne 'notrun' } | ForEach-Object { $_.Key })
+            if ($u.Whole) {
+                $new = $u.Result.PSObject.Copy(); $new.Problems = @(); $new.Red = @($u.Result.Red | Where-Object { $own -notcontains $_.Target })
+                # Problems and exceptions already make its own findings red (Get-Reasons).
+                if ($own.Count) { $new.Exceptions = @() } else { foreach ($x in $u.Result.Problems) { $real.Add("[$($u.Name)] $x") } }
+                Add-Findings $u.Name $new $u
+            } else {
+                foreach ($i in $u.Result.Red) { if ($own -notcontains $i.Target) { $flaky.Add([pscustomobject]@{ Kind = $u.Kind; Key = $i.Target; Shard = $u.Name; Before = (Get-Before $u.Kind $u.Keys $i.Target); Line = "(nur im Nachlauf von $($own -join ',')) $($i.Line)"; Extra = $true }) } }
+            }
+        }
+    }
+}
+
+# ---------------------------------------------------------------- decision
+
+$open = 0; $retryRows = @(); $caughtUp = @()
+foreach ($u in $units) {
+    $unitRed = $false
+    foreach ($f in $u.Findings) {
+        if (-not $u.Result) {
+            if ($DryRun -and -not $skip) { $open++ } else { $real.Add("[$($f.Shard)] $($f.Line)") }
+            continue
+        }
+        if ($f.What -eq 'notrun') { $caughtUp += "[$($f.Shard)] $($f.Line) -> nachgeholt in $($u.Name)"; continue }
+        $why = @(Get-Reasons $u $f)
+        if ($why.Count) { $unitRed = $true; $real.Add("[$($f.Shard)] $($f.Line)"); $real.Add("    allein wieder rot ($($u.Name)): $($why[0])$(if ($why.Count -gt 1) { " (+$($why.Count - 1))" })") }
+        else { $flaky.Add([pscustomobject]@{ Kind = $u.Kind; Key = $f.Key; Shard = $f.Shard; Before = $f.Before; Line = $f.Line; Extra = $false }) }
+    }
+    if ($u.Result) { $retryRows += [pscustomobject]@{ Rerun = $u.Name; Result = $(if ($unitRed) { 'RED AGAIN' } elseif ($u.Result.Failed -or -not $u.Result.Done) { 'SEE BELOW' } else { 'GREEN' }); Checks = $u.Result.Checks; Failed = $u.Result.Failed; Min = $u.Minutes; What = (Get-UnitTitle $u) } }
+}
+# A check that is also red for good, or that a finding already lists, is no extra.
+$known = @($flaky | Where-Object { -not $_.Extra } | ForEach-Object { "$($_.Kind) $($_.Key)" }) + @($units | ForEach-Object { $k = $_.Kind; $_.Findings | ForEach-Object { "$k $($_.Key)" } })
+$flakyKeys = @($flaky | Where-Object { -not $_.Extra -or $known -notcontains "$($_.Kind) $($_.Key)" } | Group-Object { "$($_.Kind) $($_.Key)" } | ForEach-Object {
+    [pscustomobject]@{ Kind = $_.Group[0].Kind; Key = $_.Group[0].Key; Shard = $_.Group[0].Shard; Before = $_.Group[0].Before; Lines = @($_.Group | ForEach-Object { $_.Line }); Count = 1 } })
+
+# <WorkRoot>\flaky.json: every flaky key of every run (one entry per run and key), so repeats show.
+function Update-FlakyList {
+    $file = Join-Path $WorkRoot 'flaky.json'
+    $mutex = New-Object System.Threading.Mutex($false, 'Local\gw_flaky_json'); $held = $false
+    try {
+        try { $held = $mutex.WaitOne(30000) } catch [System.Threading.AbandonedMutexException] { $held = $true }
+        $list = @()
+        if (Test-Path $file) {
+            try { $j = [IO.File]::ReadAllText($file) | ConvertFrom-Json; $list = @($j | Where-Object { $_ }) }
+            catch { Write-Host "flaky.json war unlesbar, umbenannt"; if (-not $DryRun) { Move-Item $file ($file + '.' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.bad') } }
+        }
+        foreach ($k in $flakyKeys) {
+            $k.Count = 1 + @($list | Where-Object { $_.kind -eq $k.Kind -and $_.key -eq $k.Key }).Count
+            $list += [pscustomobject][ordered]@{ key = $k.Key; kind = $k.Kind; count = $k.Count; date = (Get-Date -Format 'yyyy-MM-dd HH:mm'); commit = $Commit; tag = $Tag; shard = $k.Shard; before = $k.Before; line = $k.Lines[0]; more = @($k.Lines | Select-Object -Skip 1) }
+        }
+        if (-not $DryRun -and $flakyKeys.Count) { [IO.File]::WriteAllText($file, (ConvertTo-Json -InputObject @($list) -Depth 4)) }
+    } finally { if ($held) { $mutex.ReleaseMutex() }; $mutex.Dispose() }
+}
+if ($flakyKeys.Count) { Update-FlakyList }
+
+$exitCode = if ($real.Count -or $open) { 1 } elseif ($flakyKeys.Count) { 2 } else { 0 }
+if (@($rows | Where-Object { $_.Result -ne 'PASS' }).Count -and $exitCode -eq 0 -and -not $open -and -not $caughtUp.Count) { $exitCode = 1; $real.Add('ein Teil ist rot, aber nichts davon wurde ausgewertet') }
 
 # ---------------------------------------------------------------- summary
 
-function Read-Text([string]$path) { if (Test-Path $path) { return @(Get-Content $path -Encoding UTF8) } return @() }
-$failLines = New-Object System.Collections.Generic.List[string]
-$measured = @{ }
-$allOk = $true
-$coreText = 'nicht gelaufen'
-if ($core) {
-    if (-not $core.WaitForExit($TimeoutMinutes * 60000)) { & taskkill /T /F /PID $core.Id 2>&1 | Out-Null }
-    $coreLines = @(Read-Text $coreOut | Where-Object { $_.Trim() })
-    $coreText = "$($coreLines | Select-Object -Last 1)"
-    if ($core.ExitCode -ne 0) {
-        $allOk = $false
-        $cf = @($coreLines | Where-Object { $_ -match '^FAIL ' })
-        foreach ($l in $cf) { $failLines.Add("[core] $l") }
-        if (-not $cf.Count) { $failLines.Add("[core] $($coreLines | Select-Object -Last 3)") }
-    }
-}
-$rows = foreach ($r in $running) {
-    $s = $r.Shard
-    $text = Read-Text $r.Out
-    if ($s.Kind -eq 'tour') {
-        $health = $text | Where-Object { $_ -match '^\[auto\] tour health: (\d+) steps, (\d+) checks, (\d+) failed' } | Select-Object -First 1
-        if ($health) { $null = $health -match '(\d+) checks, (\d+) failed'; $checks = [int]$Matches[1]; $failed = [int]$Matches[2] }
-        else { $checks = @($text | Where-Object { $_ -match '^\[auto\].*ok=(True|False)' }).Count; $failed = @($text | Where-Object { $_ -match '^\[auto\].*ok=False' }).Count }
-        $done = [bool]($text | Where-Object { $_ -match '^\[auto\] done' })
-        $exc = @($text + (Read-Text ($r.Out -replace '\.log$', '.err.log')) | Where-Object { $_ -match 'Unhandled exception|^\s*System\.[A-Za-z.]*Exception|\[auto\] failed' })
-        $fl = @($text | Where-Object { $_ -match '^\[auto\] tour health: failed in ' } | ForEach-Object { $_ -replace '^\[auto\] tour health: failed in ', '' })
-        if (-not $health) { $fl = @($text | Where-Object { $_ -match '^\[auto\].*ok=False' }) }
-        foreach ($l in $fl) { $failLines.Add("[$($s.Name)] $l") }
-        foreach ($l in ($exc | Select-Object -First 5)) { $failLines.Add("[$($s.Name)] exception: $l") }
-        $tt = $text | Where-Object { $_ -match '^\[auto\] tour time: ' } | Select-Object -Last 1
-        if ($tt) { foreach ($m in [regex]::Matches($tt, '([a-z0-9]+)=([0-9.]+)')) { $measured[$m.Groups[1].Value] = [double]::Parse($m.Groups[2].Value, $Inv) } }
-        $pass = $done -and $failed -eq 0 -and $exc.Count -eq 0 -and -not $r.TimedOut
-        $note = @(); if (-not $done) { $note += 'no [auto] done' }; if ($exc.Count) { $note += "$($exc.Count) exception lines" }; if ($r.TimedOut) { $note += 'timed out' }
-    } else {
-        $sum = $text | Where-Object { $_ -match '(\d+) checks, (\d+) failed; needs-rules checks failed: (\d+)' } | Select-Object -Last 1
-        if ($sum) { $null = $sum -match '(\d+) checks, (\d+) failed'; $checks = [int]$Matches[1]; $failed = [int]$Matches[2] } else { $checks = 0; $failed = 0 }
-        foreach ($l in @($text | Where-Object { $_ -match '^FAIL ' })) { $failLines.Add("[$($s.Name)] $l") }
-        $pass = [bool]$sum -and $failed -eq 0 -and -not $r.TimedOut -and $r.Proc.ExitCode -eq 0
-        $note = @(); if (-not $sum) { $note += 'no summary line' }; if ($r.TimedOut) { $note += 'timed out' }
-        if (-not $sum) { foreach ($l in @(Read-Text ($r.Out -replace '\.log$', '.err.log') | Where-Object { $_.Trim() } | Select-Object -First 4)) { $failLines.Add("[$($s.Name)] mp_test.ps1 stopped: $l") } }
-    }
-    if (-not $pass) { $allOk = $false }
-    [pscustomobject]@{ Shard = $s.Name; Result = $(if ($pass) { 'PASS' } else { 'FAIL' }); Checks = $checks; Failed = $failed; Min = $r.Minutes; Note = ($note -join ', '); Keys = $s.Keys }
-}
-
 $report = New-Object System.Collections.Generic.List[string]
+# Whole lines, wrapped at 150 characters (continuation lines indented), so nothing is cut off.
+function Add-Wrapped([string]$l) {
+    $rest = $l; $first = $true
+    while ($rest.Length -gt 0) {
+        $n = [Math]::Min(150, $rest.Length)
+        if ($n -lt $rest.Length) { $sp = $rest.LastIndexOf(' ', $n - 1, $n); if ($sp -gt 60) { $n = $sp + 1 } }
+        $report.Add($(if ($first) { '  ' } else { '      ' }) + $rest.Substring(0, $n).TrimEnd())
+        $rest = $rest.Substring($n); $first = $false
+    }
+}
 $report.Add(($rows | Format-Table Shard, Result, Checks, Failed, Min, Note -AutoSize | Out-String -Width 200).TrimEnd())
 $tr = @($rows | Where-Object { $_.Shard -like 'T*' }); $mr = @($rows | Where-Object { $_.Shard -like 'M*' })
 if ($tr.Count) { $report.Add(("tour: {0} checks, {1} failed in {2} shards" -f ($tr | Measure-Object Checks -Sum).Sum, ($tr | Measure-Object Failed -Sum).Sum, $tr.Count)) }
 if ($mr.Count) { $report.Add(("mp:   {0} checks, {1} failed in {2} shards (connection/sync checks repeat per shard)" -f ($mr | Measure-Object Checks -Sum).Sum, ($mr | Measure-Object Failed -Sum).Sum, $mr.Count)) }
-if ($failLines.Count) {
-    $report.Add('failed lines:')
-    # Whole lines, wrapped at 150 characters (continuation lines indented), so nothing is cut off.
-    foreach ($l in $failLines) {
-        $rest = $l; $first = $true
-        while ($rest.Length -gt 0) {
-            $n = [Math]::Min(150, $rest.Length)
-            if ($n -lt $rest.Length) { $sp = $rest.LastIndexOf(' ', $n - 1, $n); if ($sp -gt 60) { $n = $sp + 1 } }
-            $report.Add($(if ($first) { '  ' } else { '      ' }) + $rest.Substring(0, $n).TrimEnd())
-            $rest = $rest.Substring($n); $first = $false
-        }
-    }
+$report.Add("core: $coreText")
+if ($retryRows.Count) { $report.Add('reruns (each red key once, alone):'); $report.Add(($retryRows | Format-Table Rerun, Result, Checks, Failed, Min, What -AutoSize | Out-String -Width 300).Trim("`r", "`n")) }
+foreach ($l in $caughtUp) { Add-Wrapped $l }
+if ($skip) { $report.Add($skip) }
+$flakyHead = "WACKELIG: $($flakyKeys.Count) Schluessel rot im Volltest, allein gruen. Das ist KEIN sauberer Durchlauf (Exit 2)."
+if ($flakyKeys.Count) {
+    $report.Add($(if ($real.Count) { $flakyHead -replace ' \(Exit 2\)', '' } else { $flakyHead }))
+    foreach ($k in $flakyKeys) { Add-Wrapped ("[{0}] {1} {2}, {3}. Mal, davor: {4}" -f $k.Shard, $k.Kind, $k.Key, $k.Count, $(if ($k.Before) { $k.Before } else { '-' })); foreach ($l in $k.Lines) { Add-Wrapped "    $l" } }
 }
-$report.Add(("total {0:0.0} min (wall), {1}; shards: {2}; logs {3}" -f ((Get-Date) - $t0).TotalMinutes, $(if ($allOk) { 'ALL PASSED' } else { 'FAILURES' }), (($rows | ForEach-Object { "$($_.Shard)=$($_.Keys)" }) -join ' | '), $LogDir))
-if ($ShowAll) { $report | ForEach-Object { Write-Host $_ } }
-elseif ($allOk) { Write-Host ("ALLES OK ({0} Pruefungen, {1}, {2:0} min)" -f ($rows | Measure-Object Checks -Sum).Sum, $coreText, ((Get-Date) - $t0).TotalMinutes) }
+if ($real.Count) { $report.Add('failed lines:'); foreach ($l in $real) { Add-Wrapped $l } }
+$report.Add(("total {0:0.0} min (wall), {1}; shards: {2}; logs {3}" -f ((Get-Date) - $t0).TotalMinutes, $(if ($exitCode -eq 1) { 'FAILURES' } elseif ($exitCode -eq 2) { 'FLAKY' } else { 'ALL PASSED' }), (($rows | ForEach-Object { "$($_.Shard)=$($_.Keys)" }) -join ' | '), $LogDir))
+if ($DryRun) {
+    foreach ($u in $units) { Write-Host ("{0} {1}: {2}" -f $u.Name, (Get-UnitTitle $u), (@($u.Findings | ForEach-Object { "$($_.Shard) $($_.What) $($_.Key)" } | Select-Object -Unique) -join '; ')) }
+    Write-Host ("Nachlaeufe {0}, {1} Befunde noch ohne Nachlauf-Log; Exit {2}" -f $units.Count, $open, $(if ($open -and -not $real.Count) { 'offen' } else { $exitCode }))
+}
+if ($ShowAll -or $DryRun) { $report | ForEach-Object { Write-Host $_ } }
+elseif ($exitCode -eq 0 -and $caughtUp.Count -eq 0) { Write-Host ("ALLES OK ({0} Pruefungen, {1}, {2:0} min)" -f ($rows | Measure-Object Checks -Sum).Sum, $coreText, ((Get-Date) - $t0).TotalMinutes) }
 else {
     # Only what failed, one line each, cut at 300 characters (whole lines: summary.txt).
+    function Write-Cut([string]$l) { Write-Host $(if ($l.Length -gt 300) { $l.Substring(0, 300) + ' ...' } else { $l }) }
+    if ($skip) { Write-Host $skip }
     foreach ($w in @($rows | Where-Object { $_.Note })) { Write-Host ("[{0}] {1}" -f $w.Shard, $w.Note) }
-    foreach ($l in ($failLines | Select-Object -First 80)) { Write-Host $(if ($l.Length -gt 300) { $l.Substring(0, 300) + ' ...' } else { $l }) }
-    if ($failLines.Count -gt 80) { Write-Host "... und $($failLines.Count - 80) weitere" }
-    Write-Host ("{0} gescheitert; Details: {1}" -f $failLines.Count, (Join-Path $WorkDir 'summary.txt'))
+    foreach ($l in $caughtUp) { Write-Cut $l }
+    foreach ($l in ($real | Select-Object -First 80)) { Write-Cut $l }
+    if ($real.Count -gt 80) { Write-Host "... und $($real.Count - 80) weitere" }
+    if ($flakyKeys.Count) {
+        Write-Host $(if ($real.Count) { $flakyHead -replace ' \(Exit 2\)', '' } else { $flakyHead })
+        foreach ($k in $flakyKeys) { Write-Cut ("  [{0}] {1} {2}, {3}. Mal: {4}{5}" -f $k.Shard, $k.Kind, $k.Key, $k.Count, $k.Lines[0], $(if ($k.Lines.Count -gt 1) { " (+$($k.Lines.Count - 1))" })) }
+    }
+    Write-Host ("{0} Zeilen rot, {1} Schluessel wackelig; Details: {2}" -f $real.Count, $flakyKeys.Count, (Join-Path $WorkDir 'summary.txt'))
 }
+if ($DryRun) { exit $exitCode }
 [IO.File]::WriteAllLines((Join-Path $WorkDir 'summary.txt'), $report)
 
 # Measured step times (balance of the next run): <WorkDir>\tour_times.json, with -SaveTimes also tools\test_times.json.
@@ -434,5 +839,4 @@ if ($measured.Count -gt 0) {
     [IO.File]::WriteAllText((Join-Path $WorkDir 'tour_times.json'), $json + "`n")
     if ($SaveTimes) { [IO.File]::WriteAllText($timesFile, $json + "`n"); Write-Info "step times saved to $timesFile" }
 }
-if (-not $allOk) { exit 1 }
-exit 0
+exit $exitCode
