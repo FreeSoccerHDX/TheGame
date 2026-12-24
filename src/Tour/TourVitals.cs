@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Gnomeworks.Game;
@@ -60,6 +61,11 @@ public partial class Main
         await Wait(2.0);
         bool floor = Math.Abs(v.Health - Balancing.Current.HealthMinimum) < 1e-3f && VitalsRules.IsWeakened(v, Balancing.Current);
         await Shot(dir, "21f2_leben_geschwaecht");
+        // 0.49: away from the town centre, which heals its heroes much faster (HealAtHome49): this is the ordinary regeneration.
+        var tc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter);
+        for (double off = 0; tc != null && off <= 400 && tc.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) <= GameAuthority.HomeHealRadius + 5; off += 50)
+            if (FindFlat(x0 + 50 + off, z0) is { } away) _world.TeleportPlayer(away.X, away.Z);
+        await Wait(1.0); // the check for the town centre runs twice a second
         v.Set(90f, 90f, 50f);
         await Wait(2.0);
         float gained = v.Health - 50f;
