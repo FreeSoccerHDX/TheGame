@@ -35,8 +35,10 @@ public partial class Main
         var placed = new List<Building>();
         var window = GetWindow();
         var oldSize = window.Size;
+        List<SlotData> bag0 = null;
         try
         {
+            bag0 = EmptyPackOfGoods(inv); // 0.49: with a full backpack the three logs of the check found no room
             // Costs: the hero pays (the placement check wants them first); the stockpile gets them too for sites.
             int team0 = VillageRules.DefaultTeam;
             foreach (var c in genDef.Cost.Concat(poleDef.Cost).Concat(lampDef.Cost))
@@ -48,8 +50,8 @@ public partial class Main
             var tc = _session.Buildings.All.Where(b => b.Def == VillageRules.TownCenter && b.Construction == null && VillageRules.TeamOf(b) == VillageRules.DefaultTeam)
                 .OrderBy(b => (b.X - p.WorldX) * (b.X - p.WorldX) + (b.Z - p.WorldZ) * (b.Z - p.WorldZ)).FirstOrDefault();
             var tcf = tc?.GetFootprint();
-            var open = (tcf is { } cf ? OpenGround(genDef, cf.CenterX + 20, cf.CenterZ - 16, 5, 70, noUnits: true) : null)
-                       ?? OpenGround(genDef, p.WorldX + 30, p.WorldZ - 20, 5, 160, noUnits: true);
+            // 0.49: away from other power buildings, so the network holds only this generator, its pole and its lamp.
+            var open = GroundWhere(genDef, tcf?.CenterX + 20 ?? p.WorldX + 30, tcf?.CenterZ - 16 ?? p.WorldZ - 20, 5, 260, (x, z) => NoPowerNear(x, z, 30));
             if (open is not { } o)
             {
                 double qx = tcf?.CenterX + 20 ?? p.WorldX + 30, qz = tcf?.CenterZ - 16 ?? p.WorldZ - 20;
@@ -173,6 +175,7 @@ public partial class Main
             _hud.Storage.Close();
             CloseWindows49();
             foreach (var b in placed) _authority.Buildings.Remove(b.Id); // leave the ground as it was
+            if (bag0 != null) inv.LoadData(bag0);
         }
     }
 

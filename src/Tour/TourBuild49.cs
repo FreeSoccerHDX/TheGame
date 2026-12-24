@@ -40,6 +40,7 @@ public partial class Main
         var window = GetWindow();
         var size0 = window.Size;
         string wallet0 = null;
+        List<SlotData> bag0 = null;
         try
         {
             menu.Close();
@@ -51,7 +52,10 @@ public partial class Main
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
             _authority.ClearEnemies();
             _authority.ConstructionSites = _ => true;
-            foreach (var item in new[] { wood, "item.planks", "item.stone" }) _authority.VillageDeposit(team, item, 300);
+            // 0.49: with room left. The store of a long tour was overfull: what "Rückgängig" gives back then lies beside the site as
+            // a pile and the count of the stockpile stayed the same ("wood back 0 + 0").
+            foreach (var item in new[] { wood, "item.planks", "item.stone" }) StockAt(item, 300, room: 60);
+            bag0 = EmptyPackOfGoods(_session.Inventory); // the hero fells the trees on the site: his backpack takes the wood
 
             var lager = BuildingDatabase.Get(VillageRules.Storehouse);
             var chestDef = BuildingDatabase.Get("building.chest");
@@ -127,9 +131,15 @@ public partial class Main
             GD.Print($"[auto] build49: chest in the way: hint '{menu.CursorHintText.Replace("\n", " / ")}', framed {framed} ok={says && framed}");
 
             // 3) A storehouse on trees: a site at once, paid; the hero clears its ground, then builds.
-            int planted = _authority.DebugPlantGrownTrees(ox + 1, oz - 6, 2, 4, 3);
+            int planted = 0, tx = ox + 1, tz = oz - 6;
+            foreach (var (dx, dz) in new[] { (1, -6), (6, -6), (-4, -8), (6, 8), (-4, 8), (0, -10) }) // 0.49: a piece where trees may stand
+            {
+                if (planted > 0) break;
+                (tx, tz) = (ox + dx, oz + dz);
+                planted = _authority.DebugPlantGrownTrees(tx, tz, 2, 4, 3);
+            }
             await Wait(0.6);
-            var tree = _authority.Nodes.Near(ox + 1, oz - 6, 5).Where(n => n.Id.Kind == ResourceKind.Tree && !_authority.Changes.IsDepleted(n.Id)).Select(n => n.Facts).FirstOrDefault();
+            var tree = _authority.Nodes.Near(tx, tz, 5).Where(n => n.Id.Kind == ResourceKind.Tree && !_authority.Changes.IsDepleted(n.Id)).Select(n => n.Facts).FirstOrDefault();
             int lx = (int)Math.Floor(tree.X) - 1, lz = (int)Math.Floor(tree.Z) - 1;
             await Point(lager, lx, lz);
             string clears = menu.CursorHintText;
@@ -271,6 +281,7 @@ public partial class Main
                 store.Remove(b.Id);
                 _authority.Sink?.Broadcast(new BuildingRemovedEvent(b.Id, 0));
             }
+            if (bag0 != null) _session.Inventory.LoadData(bag0);
             await Frames(2);
         }
     }

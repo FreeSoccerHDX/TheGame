@@ -36,6 +36,8 @@ public partial class Main
             var lookup = _world.Resources != null ? new ResourceFieldLookup(_world.Resources) : null;
             bool Clear(double x, double z)
             {
+                // 0.49: nor a mine or another building of an earlier step at that foot.
+                if (_session.Buildings.All.Any(b => b.GetFootprint().DistanceTo(x, z) < 9)) return false;
                 if (lookup == null) return true;
                 foreach (var (id, facts) in lookup.Near(x, z, 7))
                     if (facts.Def != null && !_session.Changes.IsDepleted(id)) return false;
