@@ -151,6 +151,11 @@ public partial class Main
             CloseWindows49();
 
             // 6) Saplings into the forester and back out (from the hero's inventory).
+            // 0.49: nobody works there meanwhile: a worker planted the saplings before one was taken back ("no matching element").
+            _session.Actions.Send(new SetCrewCommand(forester.Id, 0));
+            bool empty = await WaitFor(() => !_session.Units.All.Any(u => u.Order == UnitOrder.Work && u.Target == forester.Id), 5);
+            int Conifers() => GameAuthority.StoredCount(_session.Buildings.Get(forester.Id), ForestryRules.SaplingConifer);
+            int conifers0 = Conifers();
             var inv = _authority.InventoryOf(NetConst.HostNetId);
             inv.Add(ForestryRules.SaplingConifer, 3);
             inv.Add("item.wood", 2);
@@ -161,16 +166,16 @@ public partial class Main
             int SlotOf(string item) => Enumerable.Range(0, _session.Inventory.SlotCount).FirstOrDefault(i => _session.Inventory[i].Item == item);
             bool accepts = _hud.Storage.AcceptsItems;
             bool put = _hud.Storage.PutFromInventory(SlotOf(ForestryRules.SaplingConifer));
-            bool inFo = await WaitFor(() => _session.Inventory.Count(ForestryRules.SaplingConifer) == 0 && GameAuthority.StoredCount(_session.Buildings.Get(forester.Id), ForestryRules.SaplingConifer) > 0, 3); // its worker may plant some at once
+            bool inFo = await WaitFor(() => _session.Inventory.Count(ForestryRules.SaplingConifer) == 0 && Conifers() == conifers0 + 3, 3);
             notices.Clear();
             _hud.Storage.PutFromInventory(SlotOf("item.wood"));
             bool refused = await WaitFor(() => notices.Contains(BuildingUseRules.TextOnlySaplings), 3);
             await Wait(0.3);
             await Shot(dir, "buildingui_forester");
-            var fs = _session.Buildings.Get(forester.Id).Storage.First(s => s.Item == ForestryRules.SaplingConifer);
-            _hud.Storage.TakeSlot(fs.Slot, 1);
+            var fs = _session.Buildings.Get(forester.Id)?.Storage?.FirstOrDefault(s => s.Item == ForestryRules.SaplingConifer);
+            if (fs != null) _hud.Storage.TakeSlot(fs.Slot, 1);
             bool back = await WaitFor(() => _session.Inventory.Count(ForestryRules.SaplingConifer) == 1, 3);
-            GD.Print($"[auto] buildingui: forester window {foWindow} accepts saplings {accepts} put {put && inFo}, wood refused {refused}, one taken back {back} ok={foWindow && accepts && put && inFo && refused && back}");
+            GD.Print($"[auto] buildingui: forester window {foWindow} accepts saplings {accepts} put {put && inFo}, wood refused {refused}, one taken back {back} (nobody planting {empty}, stored {conifers0} -> {Conifers()}) ok={foWindow && accepts && put && inFo && refused && back && empty}");
             _hud.Storage.Close();
             CloseWindows49();
 
@@ -421,6 +426,9 @@ public partial class Main
                 return;
             }
             long fid = forester.Id;
+            _session.Actions.Send(new SetCrewCommand(fid, 0)); // 0.49: its builders stay as foresters and would plant the saplings during the check
+            await WaitFor(() => !InGame || !_session.Units.All.Any(u => u.Order == UnitOrder.Work && u.Target == fid), 8);
+            if (!InGame) return;
             int Stored() => GameAuthority.StoredCount(_session?.Buildings.Get(fid), ForestryRules.SaplingBroadleaf); // null once the world is closed
             int stored0 = Stored();
             var inv = _session.Inventory;
