@@ -41,24 +41,30 @@ public partial class Main
         try
         {
             var lager = BuildingDatabase.Get(VillageRules.Storehouse);
-            var open = OpenGround(lager, p.WorldX, p.WorldZ, 12, 200, noUnits: true) ?? OpenGround(lager, p.WorldX, p.WorldZ, 6, 300);
-            if (open == null)
-            {
-                GD.Print("[auto] zfight: no open ground ok=False");
-                return;
-            }
-            int ox = (int)Math.Floor(open.Value.X), oz = (int)Math.Floor(open.Value.Z);
             float Span(int x, int z, int half)
             {
                 var (lo, hi) = Foundations.GroundSpan(new Footprint(x - half, z - half, 2 * half, 2 * half), (gx, gz) => TileBuilder.SurfaceHeight(gen, gx, gz));
                 return hi - lo;
             }
+            // 0.49: the first pass needs really level ground. Where the hero stood after other steps the free place could fall by a
+            // few centimetres: neighbouring pieces then stood at different heights and met in one plane by chance, as on the slope.
+            float H(int x, int z) => TileBuilder.SurfaceHeight(gen, x, z);
+            bool Level(int x, int z, float most) => Math.Abs(H(x, z) - H(x + 6, z)) < most && Math.Abs(H(x, z) - H(x, z + 6)) < most && Span(x, z, 7) < most;
+            (double X, double Z)? open = null;
+            foreach (float most in new[] { 0.001f, 0.003f, 0.005f }) // the most level one there is
+                open ??= GroundWhere(lager, p.WorldX, p.WorldZ, 12, 900, (x, z) => H(x, z) > 1.5f && Level(x, z, most));
+            if (open == null)
+            {
+                GD.Print("[auto] zfight: no level open ground (5 mm) within 900 m ok=False");
+                return;
+            }
+            int ox = (int)Math.Floor(open.Value.X), oz = (int)Math.Floor(open.Value.Z);
             // A slope for the second pass: 0.5–1.4 m over 8 m.
             (int X, int Z) slope = (ox, oz);
-            for (int r = 8; r < 240 && slope == (ox, oz); r += 6)
-                for (int k = 0; k < 16 && slope == (ox, oz); k++)
+            for (int r = 8; r < 600 && slope == (ox, oz); r += 6)
+                for (int k = 0; k < 48 && slope == (ox, oz); k++)
                 {
-                    int x = ox + (int)(r * Math.Cos(k * Math.PI / 8)), z = oz + (int)(r * Math.Sin(k * Math.PI / 8));
+                    int x = ox + (int)(r * Math.Cos(k * Math.PI / 24)), z = oz + (int)(r * Math.Sin(k * Math.PI / 24));
                     if (TileBuilder.SurfaceHeight(gen, x, z) > 1.5f && Span(x, z, 4) is > 0.6f and < 1.4f) slope = (x, z);
                 }
             // The edge of a level place: a third of the footprint or more at the highest ground, the rest falling off.
@@ -84,7 +90,12 @@ public partial class Main
                     if (IsEdge(x, z)) edge = (x, z);
                 }
             GD.Print(Inv($"[auto] zfight: edge of a level place {(edge is { } ep ? $"({ep.X}, {ep.Z})" : "none")}"));
-            GD.Print(Inv($"[auto] zfight: flat place ({ox}, {oz}) span {Span(ox, oz, 4):0.00} m, slope ({slope.X}, {slope.Z}) span {Span(slope.X, slope.Z, 4):0.00} m"));
+            if (slope == (ox, oz)) // 0.49: said aloud, the second pass silently ran on the level place
+            {
+                GD.Print("[auto] zfight: no slope within 600 m of the level place ok=False");
+                return;
+            }
+            GD.Print(Inv($"[auto] zfight: flat place ({ox}, {oz}) span {Span(ox, oz, 7):0.0000} m, slope ({slope.X}, {slope.Z}) span {Span(slope.X, slope.Z, 4):0.00} m"));
 
             var scenes = new List<ZScene>();
             foreach (var def in BuildingDatabase.All)
