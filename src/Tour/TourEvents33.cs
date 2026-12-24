@@ -205,8 +205,7 @@ public partial class Main
         _session.Actions.EventReceived += OnEvent;
         try
         {
-            await WaitFor(() => dir.Players.Count >= 2 || !InGame, 60);
-            if (!InGame) return;
+            if (!await MpMeet49("clanevents", dir)) return; // 0.49
             var store = _session.WorldEvents;
             var village = _session.Village;
             var act = _session.Actions;

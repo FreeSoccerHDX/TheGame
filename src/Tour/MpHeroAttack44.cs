@@ -31,9 +31,7 @@ public partial class Main
         _session.Actions.EventReceived += OnEvent;
         try
         {
-            await WaitFor(() => !InGame || dir.Players.Count >= 2, 100);
-            if (!InGame) return;
-            await Wait(2);
+            if (!await MpMeet49("heroattack44", dir)) return; // 0.49
             int other = dir.Players.FirstOrDefault(pl => pl.NetId != dir.LocalNetId)?.NetId ?? -1;
             if (host) await MpHeroAttack44Host(dir, other, notices);
             else await MpHeroAttack44Guest();
