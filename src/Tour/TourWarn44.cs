@@ -67,7 +67,7 @@ public partial class Main
             worker.WaitReason = null;
             _authority.Sink.Broadcast(new RaidWarningEvent(0, home.X + 80, home.Z, "Osten", "kleine Bande"));
             long s0 = TestTick;
-            bool solved = await WaitFor(() => column.Log.Entries.All(e => e.Kind != WarningRules.KindStoreFull), WarningRules.SolvedAfter + 4);
+            bool solved = await WaitFor(() => { StoreRoom44(stock); return column.Log.Entries.All(e => e.Kind != WarningRules.KindStoreFull); }, WarningRules.SolvedAfter + 4);
             var raid = column.Log.Entries.FirstOrDefault(e => e.Kind == WarningRules.KindRaid);
             bool noted = raid is { Read: true } && RaidHud.Find(_hud)?.Showing == false && column.RowTexts.Count == 2;
             GD.Print($"[auto] warn44: full store solved, line gone {solved} after {TestTick - s0} ticks; raid over, in the history as read {noted} ok={solved && noted}");
@@ -120,17 +120,23 @@ public partial class Main
     {
         int team = VillageRules.LocalTeam;
         var taken = new System.Collections.Generic.List<(string, int)>();
-        foreach (var (item, _) in _authority.Village.Of(team).ToList())
+        if (_authority.VillageCount(team, VillageRules.Food) < 100) _authority.Village.Add(team, VillageRules.Food, 100);
+        if (!await WaitFor(() => { StoreRoom44(taken); return _warnReasons.Count == 0; }, 20))
+            GD.Print($"[auto] warn44: workers still wait: {string.Join(", ", _warnReasons.Select(r => _session.Units.Get(r.Key) is { } u ? $"#{u.Id} '{u.WaitReason}' {u.Order} {u.Activity} resting {u.Resting}, carries {u.CarryCount} {u.Carry} (room {(u.Carry == null ? 0 : _authority.StorageFree(team, u.Carry))})" : $"#{r.Key} gone"))}");
+        return taken;
+    }
+
+    /// <summary>Takes goods out of every store kind with less than 100 free (the workers go on filling it while a step runs).</summary>
+    void StoreRoom44(System.Collections.Generic.List<(string, int)> taken)
+    {
+        int team = VillageRules.LocalTeam;
+        foreach (var (item, count) in _authority.Village.Of(team).ToList())
         {
             int free = _authority.StorageFree(team, item);
-            if (free >= 100 || ItemDatabase.Get(item) == null) continue;
-            int took = _authority.Village.Take(team, item, 100 - free);
+            if (free >= 100 || (item == VillageRules.Food && count < 300)) continue;
+            int took = _authority.Village.Take(team, item, 200 - free);
             if (took > 0) taken.Add((item, took));
         }
-        if (_authority.VillageCount(team, VillageRules.Food) < 100) _authority.Village.Add(team, VillageRules.Food, 100);
-        if (!await WaitFor(() => _warnReasons.Count == 0, 20))
-            GD.Print($"[auto] warn44: workers still wait: {string.Join(", ", _warnReasons.Select(r => $"#{r.Key} {r.Value} ({_session.Units.Get(r.Key)?.Order})"))}");
-        return taken;
     }
 
     /// <summary>

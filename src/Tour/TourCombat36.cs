@@ -259,7 +259,9 @@ public partial class Main
             rig.SnapToTarget();
             await Wait(0.3);
             int unstuck0 = _authority.RamsUnstuck;
-            long ramId = _authority.SpawnEnemy(WarbandRules.BanditRam, Math.Floor(ox) + 0.5, rz + 0.5, ox, oz + 40);
+            // 0.49: its home is the own town centre: a raider without a raid behind it goes for the town centre nearest to its home,
+            // and the one of a clan nobody plays (left by an earlier step 150 m away) makes it pause and walk home instead.
+            long ramId = _authority.SpawnEnemy(WarbandRules.BanditRam, Math.Floor(ox) + 0.5, rz + 0.5, tc == null ? ox : tf.CenterX, tc == null ? oz + 40 : tf.Z1 + 3);
             spawned.Add(ramId);
             if (_authority.Units.Get(ramId) is { } ram)
             {
@@ -272,6 +274,11 @@ public partial class Main
             await Wait(0.6);
             await Shot(dir, "combat36_ram_out");
             GD.Print(Inv($"[auto] combat36: ram in the wall pushed out {out_} to ({r?.X:0.0}, {r?.Z:0.0}), outside every wall {outside} ok={out_ && outside}"));
+            if (!out_)
+            {
+                var near = _session.Buildings.All.Where(b => b.Def == VillageRules.TownCenter).OrderBy(b => r == null ? 0 : b.GetFootprint().DistanceTo(r.AnchorX, r.AnchorZ)).FirstOrDefault();
+                GD.Print(Inv($"[auto] combat36: ram order {r?.Order} {r?.Activity}, home ({r?.AnchorX:0}, {r?.AnchorZ:0}), town centre nearest to it #{near?.Id} of clan {near?.Team} (played {near != null && _authority.ClanOnline(VillageRules.TeamOf(near))}), mode {_authority.EnemyMode}"));
+            }
         }
         catch (Exception e)
         {
