@@ -121,7 +121,8 @@ public partial class Main
         int team = VillageRules.LocalTeam;
         var taken = new System.Collections.Generic.List<(string, int)>();
         if (_authority.VillageCount(team, VillageRules.Food) < 100) _authority.Village.Add(team, VillageRules.Food, 100);
-        if (!await WaitFor(() => { StoreRoom44(taken); return _warnReasons.Count == 0; }, 20))
+        // A worker resting at a full store looks at it again only when his rest is over (JobRules: up to RestMaxSeconds).
+        if (!await WaitFor(() => { StoreRoom44(taken); return _warnReasons.Count == 0; }, JobRules.RestMaxSeconds + 5))
             GD.Print($"[auto] warn44: workers still wait: {string.Join(", ", _warnReasons.Select(r => _session.Units.Get(r.Key) is { } u ? $"#{u.Id} '{u.WaitReason}' {u.Order} {u.Activity} resting {u.Resting}, carries {u.CarryCount} {u.Carry} (room {(u.Carry == null ? 0 : _authority.StorageFree(team, u.Carry))})" : $"#{r.Key} gone"))}");
         return taken;
     }
