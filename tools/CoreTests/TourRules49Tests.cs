@@ -286,7 +286,7 @@ public static class TourRules49Tests
             a.Handle(Me, new UseAbilityCommand(AbilityDef.WarCry));
             float before = near.Damage;
             a.Handle(Me, new UseAbilityCommand(AbilityDef.Whirl));
-            Assert.True(near.Damage - before > plain, "harder with the Kampfschrei");
+            Assert.Near(plain * 1.25, near.Damage - before, plain * 0.01, "25 % harder with the Kampfschrei");
             Run(a, 29);
             Assert.True(a.WarCryActive(Me), "29 s: still on");
             Run(a, 1.2);
