@@ -70,7 +70,11 @@ public partial class Main
         if (tc != null) GD.Print($"[village] town centre #{tc.Id} placed at ({tc.X}, {tc.Z}) near the spawn ({sx:0}, {sz:0})");
         GD.Print($"[village] stockpile {VillageText(session.Village, team)}; hunger/thirst {(session.NeedsEnabled ? "on" : "off")}; "
             + $"construction sites {(testSites ? "village buildings only (test)" : "all buildings")}");
-        if (_args.Has("debug-commands")) LogVillageStates(session.Village, team);
+        if (_args.Has("debug-commands"))
+        {
+            LogVillageStates(session.Village, team);
+            authority.HeroBlow = text => GD.Print("[combat] blow of " + text);
+        }
     }
 
     /// <summary>
