@@ -1141,7 +1141,7 @@ function Test-Doors([string]$name, [string]$label) {
 # Hero movement (0.40, Main.MpHeroMove40): a way round a building from right beside it, a palisade line over the hero, a
 # wolf running away, a jump off a wall walk; the server never sets the hero back.
 function Test-HeroMove40([string]$name, [string]$label) {
-    foreach ($part in @(@('path', 'walks round a building from right beside its wall'), @('stand', 'steps out of a palisade line drawn over her, no gap'),
+    foreach ($part in @(@('path', 'walks round a building from right beside its wall'), @('stand', 'steps out of a wall line drawn over her, no gap'),
             @('chase', 'hits and kills a wolf that runs away'), @('jump', 'is held at the edge of a wall walk and jumps over it'))) {
         $s = Get-Line $name "^\[mp\] heromove40 $($part[0]): "
         Add-Result 'heromove40' "$label $($part[1]), without a correction by the server (0.40)" ([bool]("$s" -match 'ok=True')) "$s"

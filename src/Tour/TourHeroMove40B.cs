@@ -198,11 +198,12 @@ public partial class Main
             GD.Print(Invariant($"[mp] heromove40 path: from {f.DistanceTo(sx, sz):0.00} m beside the wall to the other side: {w}, {miss:0.0} m from the target, corrections {Fixes() - c0} ok={miss < 0.6 && w.Stuck <= 1 && Fixes() == c0}"));
             if (!InGame) return;
 
-            // 2) A chest and a palisade line on the spot he stands on.
+            // 2) A wall line on the spot he stands on. 0.49: of stone, whose segments are sites on the test server as every
+            // building is in the game: a site is placed at once around the hero who draws it, he steps out to build it. A palisade
+            // stands finished there at once and is refused under him ("Im Weg: ein Held"), which the game never does.
             c0 = Fixes();
-            foreach (var item in new[] { "item.wood", "item.planks", "item.stone" })
-                for (int i = 0; i < 2; i++)
-                    _session.Actions.Send(new DebugGrantCommand(item, 50));
+            var wallDef = BuildingDatabase.Get(DefenseRules.StoneWall);
+            foreach (var c in wallDef.Cost) _session.Actions.Send(new DebugGrantCommand(c.Item, c.Amount * 6));
             var menu = _hud.Build;
             var line = BuildingDatabase.Get(DefenseRules.Palisade);
             // A free strip around him.
@@ -214,7 +215,7 @@ public partial class Main
                 bool ok = true;
                 for (int k = -3; k <= 3 && ok; k++)
                 for (int m = -1; m <= 1 && ok; m++)
-                    ok = menu.CheckPlacement(line, x + k, z + m, 0, true, 0) is var why && (why == null || why.StartsWith(BuildRules.TextMissing));
+                    ok = menu.CheckPlacement(wallDef, x + k, z + m, 0, true, 0) is var why && (why == null || why.StartsWith(BuildRules.TextMissing) || why == SiteRules.TextBlockedFigure);
                 if (ok) strip = (x, z);
             }
             if (strip is not { } o)
@@ -227,14 +228,17 @@ public partial class Main
             await Wait(0.5);
             if (!InGame) return;
             menu.Open();
-            menu.Select(DefenseRules.Palisade);
+            menu.Select(DefenseRules.StoneWall);
             await Frames(2);
-            List<Building> Line() => _session.Buildings.All.Where(q => q.Def == DefenseRules.Palisade && q.Z == o.Z && Math.Abs(q.X - o.X) <= 2).ToList();
+            List<Building> Line() => _session.Buildings.All.Where(q => q.Def == DefenseRules.StoneWall && q.Z == o.Z && Math.Abs(q.X - o.X) <= 2).ToList();
             double start = Dist(p.WorldX, p.WorldZ, o.X + 0.5, o.Z + 0.5);
             menu.BeginWallLine(o.X - 2, o.Z);
             menu.EndWallLine(o.X + 2, o.Z);
-            w = await Watch40(() => Line().Count > 0, 10);
-            double from = Line().Select(q => q.GetFootprint().DistanceTo(p.WorldX, p.WorldZ)).DefaultIfEmpty(0).Min();
+            double From() => Line().Select(q => q.GetFootprint().DistanceTo(p.WorldX, p.WorldZ)).DefaultIfEmpty(0).Min();
+            int Begun() => Line().Count(q => q.Construction is null or > 0);
+            w = await Watch40(() => Line().Count == 5 && Begun() > 0 && From() > 0.28, 30);
+            double from = From();
+            int begun = Begun();
             await Wait(1);
             if (!InGame) return;
             menu.SetMode(BuildMenu.Mode.None);
@@ -242,7 +246,9 @@ public partial class Main
             CancelAutoBuild();
             StopHeroBuild();
             p.StopUsing();
-            GD.Print(Invariant($"[mp] heromove40 stand: palisade line over him ({start:0.00} m from its middle): {Line().Count} of 5 segments, he was {from:0.00} m beside it, {w}, corrections {Fixes() - c0} ok={Line().Count == 5 && from > 0.28 && w.MaxStep < 0.45 && Fixes() == c0}"));
+            GD.Print(Invariant($"[mp] heromove40 stand: wall line over him ({start:0.00} m from its middle): {Line().Count} of 5 segments, he builds it ({begun} begun) from {from:0.00} m beside it, {w}, corrections {Fixes() - c0} ok={Line().Count == 5 && begun > 0 && from > 0.28 && w.MaxStep < 0.45 && Fixes() == c0}"));
+
+            foreach (var q in Line()) _session.Actions.Send(new RemoveBuildingCommand(q.Id));
 
             // 3) A wolf that runs away.
             c0 = Fixes();
@@ -287,7 +293,6 @@ public partial class Main
             // 4) Off a wall walk: up the stairs, with a jump over its edge.
             c0 = Fixes();
             (int X, int Z)? room = null;
-            var wallDef = BuildingDatabase.Get(DefenseRules.StoneWall);
             for (int i = 0; i < 600 && room == null; i++)
             {
                 double a = i * 2.4, r = 2 + i * 0.05;
