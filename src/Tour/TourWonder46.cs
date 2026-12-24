@@ -190,7 +190,7 @@ public partial class Main
             await Shot(dir, "wonder46_beaten");
             bool blocked = !PlayerCharacter.HasWindow(b, def); // a wrecked building only takes repairs
             b.Damage = 0;
-            blocked &= await OpenIt(b) && WonderSection.Last is { } w2 && w2.StartButton.Visible && w2.SectionsText.Contains("5. Leuchtender Kern: offen");
+            blocked &= await OpenIt(b) && WonderSection.Last is { } w2 && w2.StartButton.Visible && w2.SectionsText.Contains("5. Leuchtender Kern: steht noch aus");
             await Shot(dir, "wonder46_beaten_window");
             await CloseAll();
             GD.Print($"[auto] wonder46: beaten: one section lost {lost}, repair, then the section again {blocked} ok={lost && blocked}");
