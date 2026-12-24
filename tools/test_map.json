@@ -150,7 +150,7 @@
     { "name": "Server: Verwaltung und Zugang", "tour": "backups,net49", "mp": "admin,admin_web,join42,guard43,ident43",
       "files": ["*Admin*.cs", "WebLogSink.cs", "ServerDataDir.cs", "MainServer*.cs", "MainSignals.cs", "ConnectionGuard.cs", "NetServer.Guard.cs", "PlayerIdentities.cs", "ClientSecrets.cs", "JoinPassword.cs", "MainJoin42.cs"] },
     { "name": "Verbinden, Serverliste, Mitspieler", "tour": "net49,menus", "mp": "join42,ident43,rights49,interest",
-      "files": ["Multiplayer*.cs", "HostDialog49.cs", "MainHost49.cs", "MainPlayer49.cs", "MainReconnect49.cs", "Connection*.cs", "ClientServers49.cs", "JoinAddress.cs", "LanFinder49.cs", "ServerProbe49.cs", "ServerStatus49.cs", "PlayerList.cs", "NetClient.Join49.cs", "NetServer.Join49.cs"] },
+      "files": ["Multiplayer*.cs", "HostDialog49.cs", "MainHost49.cs", "MainPlayer49.cs", "MpReady49.cs", "MainReconnect49.cs", "Connection*.cs", "ClientServers49.cs", "JoinAddress.cs", "LanFinder49.cs", "ServerProbe49.cs", "ServerStatus49.cs", "PlayerList.cs", "NetClient.Join49.cs", "NetServer.Join49.cs"] },
     { "name": "Netz: Umkreis und Abgleich", "tour": "camview,farsim", "mp": "interest,syncfix,camview,farsim,widecam",
       "files": ["NetInterest.cs", "GameAuthority.Interest.cs", "UnitSync.cs", "Remote*.cs"] },
     { "name": "Leistung und Anzeige der Leistung", "tour": "profiler,perf,perf40,city47,display36", "mp": "", "files": ["Profiler*.cs", "GameAuthority.Profiler.cs", "RenderStats.cs", "GraphicsQuality4?.cs", "BuildingViewLod47.cs", "DebugPanel.cs"] },
