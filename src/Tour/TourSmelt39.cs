@@ -268,6 +268,21 @@ public partial class Main
     }
 
     /// <summary>
+    /// A storehouse beside a workshop when the village's stores are far (0.43: in shard M2 Anna stood 180 m from the store after the
+    /// earlier steps; one carrier needed two minutes a trip, or none went: "Das Lager ist zu weit weg").
+    /// </summary>
+    async Task MpStoreNear(Building shop)
+    {
+        var f = shop.GetFootprint();
+        var lager = BuildingDatabase.Get(VillageRules.Storehouse);
+        bool near = _session.Buildings.All.Any(b => (b.Def == VillageRules.Storehouse || b.Def == VillageRules.TownCenter) && b.Construction == null
+            && VillageRules.TeamOf(b) == VillageRules.TeamOf(shop) && b.GetFootprint().DistanceTo(f.CenterX, f.CenterZ) < 40);
+        if (near || lager == null || Spot38(lager, f.X0 - lager.SizeX - 2, f.Z0) is not { } s) return;
+        _session.Actions.Send(new DebugTroopsCommand("building", lager.Id, s.X, s.Z));
+        await WaitFor(() => !InGame || _session.Buildings.All.Any(b => b.Def == lager.Id && b.X == s.X && b.Z == s.Z), 8);
+    }
+
+    /// <summary>
     /// Multiplayer step "smelt39" (role "a"): a smelter (debug building), the client moves the sticks to the top, switches
     /// coal off and sets the reserve 75; a worker fetches ore and sticks and bars come to the stockpile. Other clients log
     /// the changed order (MpWatchSmelt39). Prints "[mp] smelt39: … ok=…".
@@ -302,18 +317,7 @@ public partial class Main
                 return;
             }
             long id = smelter.Id;
-            // 0.43 fix: a storehouse beside the smelter when the village's stores are far. In shard M2 Anna stood 180 m
-            // from the store after the earlier steps: one carrier needed two minutes a trip (ore, sticks, bars), longer
-            // than the waits.
-            var sf0 = smelter.GetFootprint();
-            var lagerDef = BuildingDatabase.Get(VillageRules.Storehouse);
-            bool storeNear = _session.Buildings.All.Any(b => (b.Def == VillageRules.Storehouse || b.Def == VillageRules.TownCenter) && b.Construction == null
-                && VillageRules.TeamOf(b) == VillageRules.TeamOf(smelter) && b.GetFootprint().DistanceTo(sf0.CenterX, sf0.CenterZ) < 40);
-            if (!storeNear && lagerDef != null && Spot38(lagerDef, sf0.X0 - lagerDef.SizeX - 2, sf0.Z0) is { } ls)
-            {
-                _session.Actions.Send(new DebugTroopsCommand("building", lagerDef.Id, ls.X, ls.Z));
-                await WaitFor(() => !InGame || _session.Buildings.All.Any(b => b.Def == lagerDef.Id && b.X == ls.X && b.Z == ls.Z), 8);
-            }
+            await MpStoreNear(smelter);
             _session.Actions.Send(new BuildingSettingsCommand(id, Fuel: SmeltRules.Sticks, FuelMove: -3));
             _session.Actions.Send(new BuildingSettingsCommand(id, Toggle: SmeltRules.Coal, Off: true));
             _session.Actions.Send(new BuildingSettingsCommand(id, WoodReserve: 75));

@@ -160,6 +160,9 @@ public sealed partial class GameAuthority
         return ids.Count;
     }
 
+    /// <summary>0.49 test servers: every blow a hero reports, with the distance and the time it is judged by (Main logs it).</summary>
+    public Action<string> HeroBlow;
+
     /// <summary>The hero's swing hit an enemy: reach (weapon + slack) and rate (MinHitInterval of the swing) are checked.</summary>
     void HeroHit(int netId, Player p, long unitId)
     {
@@ -168,6 +171,11 @@ public sealed partial class GameAuthority
         var w = CombatRules.HeroWeapon(p.Inventory);
         double reach = PlayerRadius + w.Reach + CombatRules.RadiusOf(u) + ReachSlack;
         if (u.Activity == UnitActivity.Walk) reach += ChaseRules.MovingLead; // 0.40: the hero sees a running enemy where it was a moment ago
+        if (HeroBlow != null)
+        {
+            double since = _lastHit.TryGetValue(netId, out double before) ? Changes.Now - before : -1;
+            HeroBlow(System.FormattableString.Invariant($"#{netId} on #{unitId}: {Distance(p, u.X, u.Z):0.00} m (reach {reach:0.00}), {since:0.00} s after the last (least {CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed):0.00}), target at ({u.X:0.0}, {u.Z:0.0}) {u.Activity}"));
+        }
         if (Distance(p, u.X, u.Z) > reach) return; // out of reach (latency): ignored, the next swing tries again
         double now = Changes.Now;
         if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return; // 0.16: "Angriffstempo"

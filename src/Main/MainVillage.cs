@@ -70,6 +70,30 @@ public partial class Main
         if (tc != null) GD.Print($"[village] town centre #{tc.Id} placed at ({tc.X}, {tc.Z}) near the spawn ({sx:0}, {sz:0})");
         GD.Print($"[village] stockpile {VillageText(session.Village, team)}; hunger/thirst {(session.NeedsEnabled ? "on" : "off")}; "
             + $"construction sites {(testSites ? "village buildings only (test)" : "all buildings")}");
+        if (_args.Has("debug-commands"))
+        {
+            LogVillageStates(session.Village, team);
+            authority.HeroBlow = text => GD.Print("[combat] blow of " + text);
+        }
+    }
+
+    /// <summary>
+    /// Test servers: every state of the stockpile as "[village] now team=1 …". tools/mp_test.ps1 looks up what a client saw in this
+    /// list: workers go on after a client left, so the state a later joiner gets is a later one, but never one the server did not have.
+    /// </summary>
+    static void LogVillageStates(VillageStore store, int team)
+    {
+        string last = null;
+        void Log(int changed)
+        {
+            if (changed != team) return;
+            string now = VillageText(store, team);
+            if (now == last) return;
+            last = now;
+            GD.Print("[village] now " + now);
+        }
+        store.Changed += Log;
+        Log(team);
     }
 
     /// <summary>"team=1 item.wood=12 village.food=100 workers=0 cap=5" (logs, tools/mp_test.ps1).</summary>
