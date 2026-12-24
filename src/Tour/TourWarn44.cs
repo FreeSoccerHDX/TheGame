@@ -23,12 +23,16 @@ public partial class Main
         var column = Warnings;
         var p = _world?.Player;
         var home = _session?.Buildings.All.Where(b => b.Team == VillageRules.LocalTeam).OrderBy(b => Dist(b.X, b.Z, p?.WorldX ?? 0, p?.WorldZ ?? 0)).FirstOrDefault();
-        var worker = _session?.Units.All.FirstOrDefault(u => u.Team == VillageRules.LocalTeam && !MilitaryRules.IsSoldier(u));
+        // 0.49: an own worker on a long walk: an idle one gets his own reason ("Keine Arbeit") anew every step, over the one set here.
+        long walker = home == null || p == null || _authority == null ? 0 : _authority.SpawnWorker(VillageRules.LocalTeam, p.WorldX + 1.5, p.WorldZ + 1.5);
+        var worker = _session?.Units.Get(walker);
         if (column == null || p == null || home == null || worker == null)
         {
             GD.Print($"[auto] warn44: setup column {column != null}, building {home != null}, worker {worker != null} ok=False");
             return;
         }
+        var stock = await CalmWorkers44();
+        _authority.Handle(NetConst.HostNetId, new UnitOrderCommand(new System.Collections.Generic.List<long> { walker }, UnitOrder.Move, p.WorldX + 60, p.WorldZ));
         column.Log.Clear();
         if (column.Expanded) column.Toggle();
         try
@@ -100,10 +104,33 @@ public partial class Main
         finally
         {
             worker.WaitReason = null;
+            if (_authority.Units.Get(walker) != null) _authority.RemoveUnit(walker);
+            foreach (var (item, count) in stock) _authority.Village.Add(VillageRules.LocalTeam, item, count);
             _world.Rig.ReturnToHero();
             column.Log.Clear();
             if (column.Expanded) column.Toggle();
         }
+    }
+
+    /// <summary>
+    /// 0.49: no own worker waits at a full store or hungers, so the only lines in the column are the ones a step makes: takes
+    /// goods out of full stores (returned: to put back), gives food, and waits until the scan of the wait reasons found none.
+    /// </summary>
+    async Task<System.Collections.Generic.List<(string Item, int Count)>> CalmWorkers44()
+    {
+        int team = VillageRules.LocalTeam;
+        var taken = new System.Collections.Generic.List<(string, int)>();
+        foreach (var (item, _) in _authority.Village.Of(team).ToList())
+        {
+            int free = _authority.StorageFree(team, item);
+            if (free >= 100 || ItemDatabase.Get(item) == null) continue;
+            int took = _authority.Village.Take(team, item, 100 - free);
+            if (took > 0) taken.Add((item, took));
+        }
+        if (_authority.VillageCount(team, VillageRules.Food) < 100) _authority.Village.Add(team, VillageRules.Food, 100);
+        if (!await WaitFor(() => _warnReasons.Count == 0, 20))
+            GD.Print($"[auto] warn44: workers still wait: {string.Join(", ", _warnReasons.Select(r => $"#{r.Key} {r.Value} ({_session.Units.Get(r.Key)?.Order})"))}");
+        return taken;
     }
 
     /// <summary>

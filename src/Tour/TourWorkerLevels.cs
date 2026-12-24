@@ -40,6 +40,7 @@ public partial class Main
         var autoBefore = _session.Units.All.Where(u => u.Team == team && u.Auto).Select(u => (u.Id, u.Order)).ToList();
         var ids = new List<long>();
         VillageWindow window = null;
+        long depot = 0;
         var rig = _world.Rig;
         _authority.DropOffOverride = null;
         _authority.DepositOverride = null;
@@ -74,6 +75,16 @@ public partial class Main
             var tf = tc.GetFootprint();
             var spot = OpenGround(BuildingDatabase.Get(VillageRules.House), tf.CenterX + 12, tf.Z0 + tf.D + 10, half: 3, maxR: 60, noUnits: true);
             double px = spot?.X ?? tf.CenterX + 12, pz = spot?.Z ?? tf.Z0 + tf.D + 10;
+            // 0.49: an own store beside the piles. The free spot may lie 60 m from the town centre (crowded village), and at five
+            // trips for one pile the walk alone decided whether the worker finished in time.
+            var storeDef = BuildingDatabase.Get(VillageRules.Storehouse);
+            foreach (var (dx, dz) in new[] { (2, -8), (-3, -8), (7, -8), (10, -3), (-9, -3), (2, -11), (12, -8), (-9, -9), (2, 9), (10, 6) })
+            {
+                int sx = (int)Math.Floor(px) + dx, sz = (int)Math.Floor(pz) + dz;
+                if (_hud.Build.CheckPlacement(storeDef, sx, sz, 0, true, 0) != null) continue;
+                depot = _session.Buildings.Add(new Building { Def = storeDef.Id, X = sx, Z = sz, Team = team, Owner = Gnomeworks.Core.GameSettings.Current.PlayerId }).Id;
+                break;
+            }
             _world.TeleportPlayer(px - 3, pz + 5);
             rig.ZoomTo(20f, 50f);
             rig.SnapToTarget();
@@ -98,6 +109,7 @@ public partial class Main
             bool stays = w.Order == UnitOrder.Idle;
             bool ok2 = held && panel0.Contains("Stufe 0 – Befehle (gehalten: Befehle)") && state0 == "Selbstständigkeit: Befehle" && once && stays && left == 0;
             GD.Print($"[auto] workerlevels: held by click {held}, panel '{panel0}', '{state0}', the pile cleared then waits {once}, still idle {stays}, {left} wood left on the pile ok={ok2}");
+            if (!ok2) GD.Print(Inv($"[auto] workerlevels: worker {w.Order} #{w.Target} carries {w.CarryCount}, waits '{w.WaitReason}', {Dist(w.X, w.Z, px, pz):0.0} m from the pile, store #{depot}, town centre {tf.DistanceTo(px, pz):0.0} m, room for wood {_authority.StorageFree(team, Wood)}"));
 
             // 3) "Wiederholen": after the pile the next one nearby.
             var repRect = units.Panel.Mind.ButtonOf(IntelligenceRules.RepeatLevel)?.GetGlobalRect() ?? new Rect2();
@@ -159,6 +171,7 @@ public partial class Main
             CloseWindows49();
             cw.Close();
             units.Select(null);
+            if (depot != 0) RemoveTourWalls(new[] { depot });
             _authority.WorkerStart = start0;
             await ResetHeroProgress(); // later steps run with a fresh hero (level 2)
             await SetWorkerTechs(0); // 0.36
