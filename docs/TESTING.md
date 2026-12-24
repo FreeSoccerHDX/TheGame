@@ -57,8 +57,12 @@ Ersetzt den sequenziellen Volltest (ein Rundgang-Prozess mit ~90 Schritten + `mp
 **Nachlauf (0.49):** Rote Schlüssel laufen am Ende automatisch einmal allein. Wieder rot = echter Fehler (Exit 1). Allein grün =
 „WACKELIG“ (Exit 2): kein sauberer Durchlauf, Ursache beheben; Wiederholungen zählt `%TEMP%\gw_ptest\flaky.json`. Exit 0 nur, wenn
 alles sofort grün war. `-NoRetry` schaltet ab, `-RetryOf <Tag>` holt Nachläufe eines fertigen Laufs nach, mit `-DryRun` zeigt es nur
-den Plan. Bei über 25 roten Schlüsseln oder wenn die meisten Teile abbrachen, gibt es keinen Nachlauf: Dann ist etwas
+den Plan. Bei über 25 nötigen Nachläufen oder wenn die meisten Teile abbrachen, gibt es keinen Nachlauf: Dann ist etwas
 Grundlegendes kaputt.
+
+**Verbindungsprüfungen (0.49):** Nur der erste Mehrspieler-Teil macht alle (`mp_test.ps1 -Connection full`), die anderen laufen mit
+`short` und starten nur die Welten, die ihre Schlüssel brauchen. Ist eine Verbindungsprüfung rot, laufen alle Schlüssel dieses Teils
+mit `full` nach. „N checks not run because …“ heißt: Ein Spiel fehlte; diese Schlüssel laufen gemeinsam nach.
 
 Parameter: `-TourShards 5 -MpShards 5` (0 = Teil weglassen), `-WorkRoot` (Standard `%TEMP%\gw_ptest`; nicht im
 Projektordner, sonst übersetzt `dotnet build` die Kopien mit), `-NetTimeoutMs 60000` (ENet-Zeitlimit der
@@ -112,8 +116,8 @@ Vorgängers scheitert).
 - Auf Ereignisse und Zustände warten, nicht auf Sekunden; Dauern in Spieltakten vergleichen (`(now + 180) - now` ist nicht immer 180).
 - Neue Schritte erscheinen automatisch in der Einteilung (geschätzt mit 20 s, bis `-SaveTimes` echte Zeiten speichert;
   siehe „Schrittzeiten pflegen“).
-- Ein Mehrspieler-Schritt muss mit `-Only <key>` allein laufen (Verbindungs-/Sync-Prüfungen laufen in jedem Teil mit,
-  die Summe der Prüfungen ist deshalb größer als im sequenziellen Lauf).
+- Ein Mehrspieler-Schritt muss mit `-Only <key>` allein laufen (auch mit
+  `-Connection short`).
 - Wartezeiten in Prüfungen großzügig wählen: im Volltest laufen ~25 Godot-Prozesse gleichzeitig.
 - Mehrspieler-Starts enden bei Bereitschaft, Prozessende oder 180 s ohne Lebenszeichen, nicht nach fester Zeit. Jeder Testserver hat
   einen eigenen Config-Ordner. Kann eine Gruppe nicht starten, steht dort `FAIL [x] N checks not run because …`.
