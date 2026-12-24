@@ -67,8 +67,8 @@ public partial class Main
                 return b;
             }
             Building pasture = null, coop = null;
-            // On open ground near the town centre: where the step before left the hero (after "mine" a dense forest) the henwife
-            // did not get to the coop between the trees, and nobody collected eggs.
+            // On open ground near the town centre: where the step before left the hero (after "mine" at the foot of a cliff)
+            // the coop came to stand on the cliff: the henwife went the right way around, 87 s for 8 m as the crow flies.
             var home = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team)?.GetFootprint();
             double nearX = home?.CenterX ?? p.WorldX, nearZ = home?.CenterZ ?? p.WorldZ;
             var starts = new List<(double X, double Z)>();
