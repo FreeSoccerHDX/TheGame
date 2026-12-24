@@ -224,6 +224,7 @@ public static class Program
         Lang49Tests.Register(Add); // 0.49: English version (Lang49.cs, tools/LangTool, data/lang/en)
         Controls49Tests.Register(Add); // 0.49: keys, UI size, window, background, map colours
         Workers49Tests.Register(Add); // 0.49: famine recovery, night hours, idle reasons, Stopp, order queue, formations, names
+        TourRules49Tests.Register(Add); // 0.49: numbers and fights that only slow tour steps proved
 
         // Quiet by default: "ALLES OK" or only the failed tests. Everything the tests print goes to the log file
         // (GW_CORETESTS_LOG, default %TEMP%/gw_coretests.log).
