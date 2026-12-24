@@ -105,7 +105,7 @@ internal static class GameJson
                 fs.Flush(flushToDisk: true);
             }
             validate?.Invoke(tmp);
-            File.Move(tmp, path, overwrite: true);
+            SaveWriter.Commit(tmp, path); // retries while something else reads the old file
         }
         catch
         {

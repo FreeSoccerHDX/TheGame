@@ -128,7 +128,7 @@ public sealed class ServerConfig
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         string tmp = path + ".tmp";
         File.WriteAllText(tmp, text, new UTF8Encoding(false));
-        File.Move(tmp, path, overwrite: true);
+        Gnomeworks.Game.SaveWriter.Commit(tmp, path); // retries while something else reads the old file
     }
 
     internal static string StripBom(string text) => text.Length > 0 && text[0] == '﻿' ? text[1..] : text;

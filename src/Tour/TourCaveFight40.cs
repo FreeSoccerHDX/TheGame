@@ -182,22 +182,30 @@ public partial class Main
             rig.Look(Mathf.Wrap(pose.Yaw - rig.Yaw, -Mathf.Pi, Mathf.Pi), pose.LookPitch - rig.LookPitch);
             await Frames(2);
         }
+        await Wait(0.3); // the camera has arrived
         var c = GetViewport().GetTexture().GetSize() * 0.5f;
         var area = new Rect2I((int)c.X - 60, (int)c.Y - 30, 120, 60);
         float spec0 = sun.LightSpecular;
         var src0 = env.ReflectedLightSource;
         GetTree().Paused = true; // the torches and the hand stand still between the pictures
-        float sunShare, skyShare;
+        float sunShare = 1f, skyShare = 1f, drift = 1f;
         try
         {
-            var with = await Picture40();
-            sun.LightSpecular = 0f;
-            var noSun = await Picture40();
-            sun.LightSpecular = spec0;
-            env.ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled;
-            var noSky = await Picture40();
-            sunShare = Change40(with, noSun, area);
-            skyShare = Change40(with, noSky, area);
+            // Only a picture that stands still can be compared: the last one, with everything as before, must match the first.
+            for (int round = 0; round < 10 && drift >= 0.01f; round++)
+            {
+                var with = await Picture40();
+                sun.LightSpecular = 0f;
+                var noSun = await Picture40();
+                sun.LightSpecular = spec0;
+                env.ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled;
+                var noSky = await Picture40();
+                env.ReflectedLightSource = src0;
+                var again = await Picture40();
+                drift = Change40(with, again, area);
+                sunShare = Change40(with, noSun, area);
+                skyShare = Change40(with, noSky, area);
+            }
         }
         finally
         {
@@ -205,7 +213,7 @@ public partial class Main
             env.ReflectedLightSource = src0;
             GetTree().Paused = false;
         }
-        GD.Print(Inv($"[auto] cavefight40: water: {puddles.Count} puddles, sun glint on one {sunShare:0.000}, sky reflection {skyShare:0.000} (brightness 0..1) ok={sunShare < 0.02f && skyShare < 0.02f}"));
+        GD.Print(Inv($"[auto] cavefight40: water: {puddles.Count} puddles, sun glint on one {sunShare:0.000}, sky reflection {skyShare:0.000}, picture still {drift:0.000} (brightness 0..1) ok={sunShare < 0.02f && skyShare < 0.02f && drift < 0.01f}"));
     }
 
     // ---------------------------------------------------------------- 2) picking

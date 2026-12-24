@@ -14,7 +14,7 @@ using Gnomeworks.UI;
 namespace Gnomeworks;
 
 // 0.49 delivery: step "delivery49". Everything stays on this computer: a small answering socket on 127.0.0.1 plays GitHub,
-// clipboard and browser are replaced, the updater works in a folder of the run.
+// clipboard and browser are replaced, the updater works in its own temporary folder.
 public partial class Main
 {
     /// <summary>Answers every request with <paramref name="body"/> until it is disposed (HTTP on a free port of 127.0.0.1).</summary>
@@ -81,7 +81,8 @@ public partial class Main
         var (copy0, page0) = (_bugReport.CopyText, _bugReport.OpenPage);
         var (openPage0, worlds0) = (_update.OpenPage, _update.PlayableWorlds);
         var (crashCopy0, crashPage0) = (_crashDialog.CopyText, _crashDialog.OpenPage);
-        string folder = Path.Combine(dir, "delivery49_update"), installed = SaveSystem.GameVersion();
+        // Not below the pictures: in a worker copy of test_parallel they lie in the game folder, and an update folder there blocks the update.
+        string folder = Path.Combine(Path.GetTempPath(), $"gnomeworks_delivery49_{System.Environment.ProcessId}"), installed = SaveSystem.GameVersion();
         string next = "99.0.0";
         string copied = null, opened = null;
         Updater Fake(string url) => new(installed, ProjectSettings.GlobalizePath("res://"), folder, OS.GetExecutablePath(), 0, "", false) { ApiUrl = url, SkipGitHubCli = true };
@@ -270,6 +271,7 @@ public partial class Main
             (_update.OpenPage, _update.PlayableWorlds) = (openPage0, worlds0);
             (_crashDialog.CopyText, _crashDialog.OpenPage) = (crashCopy0, crashPage0);
             _update.UseUpdater(null);
+            try { if (Directory.Exists(folder)) Directory.Delete(folder, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             _update.Visible = _credits.Visible = _bugReport.Visible = _menu.Visible = false;
             if (_crashDialog.Visible) _crashDialog.HandleCancel();
             if (_state == State.Paused) Resume();

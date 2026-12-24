@@ -82,7 +82,7 @@ public static class WorldNames
         string tmp = path + ".tmp";
         File.WriteAllText(tmp, json, new UTF8Encoding(false));
         using (JsonDocument.Parse(File.ReadAllText(tmp))) { }
-        File.Move(tmp, path, overwrite: true);
+        Gnomeworks.Game.SaveWriter.Commit(tmp, path); // retries while something else reads the old file
         return clean;
     }
 

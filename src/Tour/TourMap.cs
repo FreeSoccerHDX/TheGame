@@ -90,9 +90,16 @@ public partial class Main
                 }
             }
             await Shot(dir, "map_wide_first");
-            bool sharp = await WaitUntilTrue(() => map.Terrain.Missing == 0 && !map.Terrain.Busy, 30); // Busy alone can be false before the first draw asks for anything
+            // Busy alone can be false before the first draw asks for anything. The chunks are drawn in the background: on a
+            // busy machine that takes long, so it is only an error when none was finished for 30 s.
+            bool sharp = false;
+            for (int left = int.MaxValue; !sharp && map.Terrain.Missing < left;)
+            {
+                left = map.Terrain.Missing;
+                sharp = await WaitUntilTrue(() => map.Terrain.Missing == 0 && !map.Terrain.Busy, 30);
+            }
             await Frames(2);
-            GD.Print($"[auto] map: zoomed out over new ground: overview ready {map.Terrain.CoverReady}, {holes} places without a picture (at most {coarse} still coarse), then all sharp {sharp} ok={map.Terrain.CoverReady && holes == 0 && sharp}");
+            GD.Print($"[auto] map: zoomed out over new ground: overview ready {map.Terrain.CoverReady}, {holes} places without a picture (at most {coarse} still coarse), then all sharp {sharp} ({map.Terrain.Missing} missing) ok={map.Terrain.CoverReady && holes == 0 && sharp}");
             await Shot(dir, "map_wide");
             map.View.ZoomTo(3f);
             PressKey(Key.M);

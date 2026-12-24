@@ -5,7 +5,7 @@
 | Core-Tests | `$env:CORETESTS_SHARDS=3; dotnet run --project tools/CoreTests` | ~6 min neben anderen Läufen, in einem Stück ~12 min |
 | Rundgang gezielt | `<godot> --path . -- --shots=run\shots --saves=run\saves --settings=run\settings.json --tour-only=workers,village,<key>` | 2–5 min |
 | Mehrspieler gezielt | `powershell -File tools\mp_test.ps1 -RunDir <neuer Ordner> -Strict -Only <keys>` | 4–6 min |
-| **Volltest parallel** (vor einem Release) | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Project <Staging-Kopie> -Tag <name>` | 35–45 min (0.48/0.49) |
+| **Volltest parallel** (vor einem Release) | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Project <Staging-Kopie> -Tag <name>` | etwa 1 h (geschätzt, seit 0.49 mit Warteschlange) |
 | Gezielt, parallel | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Only <tour keys> -MpOnly <mp keys>` | wie der längste Teil |
 
 `<godot>` = `%LOCALAPPDATA%\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`.
@@ -42,7 +42,7 @@ Mehrspieler-Schlüssel und die fertige Befehlszeile für `test_parallel.ps1` (oh
 
 Ersetzt den sequenziellen Volltest (ein Rundgang-Prozess mit ~90 Schritten + `mp_test.ps1` ohne `-Only`, 1,5–2 h).
 
-1. Baut das Projekt einmal (`dotnet build`, `--import`) und kopiert es pro Teil nach `<WorkRoot>\<Tag>\w01…w10`.
+1. Baut das Projekt einmal (`dotnet build`, `--import`) und kopiert es pro Teil nach `<WorkRoot>\<Tag>\w01…w15` (je rund 400 MB).
 2. **Rundgang:** die Schritte werden in Rundgang-Reihenfolge in zusammenhängende Blöcke geteilt, ausgeglichen nach den
    Sekunden je Schritt in `tools/test_times.json`. T1 ist genau der Anfang des Volltests (`intro`, alle Schritte vor
    `workers`, `workers`, `village`, …); jeder andere Teil beginnt mit `workers,village` und läuft dann seinen Block.
@@ -51,7 +51,9 @@ Ersetzt den sequenziellen Volltest (ein Rundgang-Prozess mit ~90 Schritten + `mp
 3. **Mehrspieler:** die `-Only`-Schlüssel werden auf die Teile verteilt (längste zuerst); Schlüssel einer Prüfgruppe
    oder eines eigenen Servers bleiben zusammen (crafting+vitals, building+stations, events+clanevents,
    cavalry+siege+raids). Jeder Teil hat einen eigenen Laufordner und eigene Ports (`-PortBase`, 20 je Teil; 8765 nie).
-4. Alle Teile laufen gleichzeitig; am Ende eine Zusammenfassung (auch in `<WorkDir>\summary.txt`): je Teil Prüfungen,
+4. Die Rundgang-Teile laufen gleichzeitig, die zehn Mehrspieler-Teile aus einer Warteschlange: zwei neben den fünf
+   Rundgang-Teilen, danach vier (`-Load 9`: Rundgang zählt 1, Mehrspieler 2). Im ersten 0.49-Volltest liefen alle zugleich,
+   rund 30 Spiele: Sie standen bis zu 150 s still, kein Mehrspieler-Teil wurde rechtzeitig fertig. Am Ende eine Zusammenfassung (auch in `<WorkDir>\summary.txt`): je Teil Prüfungen,
    Fehler, Minuten, dann jede `ok=False`- und `FAIL`-Zeile und Ausnahmen, Gesamtzeit. Exit-Code 0 nur ohne Fehler.
 
 **Nachlauf (0.49):** Rote Schlüssel laufen am Ende automatisch einmal allein. Wieder rot = echter Fehler (Exit 1). Allein grün =
@@ -64,7 +66,7 @@ Grundlegendes kaputt.
 `short` und starten nur die Welten, die ihre Schlüssel brauchen. Ist eine Verbindungsprüfung rot, laufen alle Schlüssel dieses Teils
 mit `full` nach. „N checks not run because …“ heißt: Ein Spiel fehlte; diese Schlüssel laufen gemeinsam nach.
 
-Parameter: `-TourShards 5 -MpShards 5` (0 = Teil weglassen), `-WorkRoot` (Standard `%TEMP%\gw_ptest`; nicht im
+Parameter: `-TourShards 5 -MpShards 10` (0 = Teil weglassen; gezielte Läufe nehmen selbst weniger), `-Load 9`, `-WorkRoot` (Standard `%TEMP%\gw_ptest`; nicht im
 Projektordner, sonst übersetzt `dotnet build` die Kopien mit), `-NetTimeoutMs 60000` (ENet-Zeitlimit der
 Mehrspieler-Spiele statt 12 s, Umgebungsvariable `GW_NET_TIMEOUT_MS`), `-SkipBuild` (Kopien desselben `-Tag` wieder
 verwenden, z. B. um einen Teil zu wiederholen), `-SaveTimes` (gemessene Schrittzeiten nach `tools/test_times.json`;

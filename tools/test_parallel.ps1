@@ -37,7 +37,11 @@
 .PARAMETER WorkRoot    Where the worker copies go (default %TEMP%\gw_ptest). Must lie outside the project: dotnet build
                        compiles every .cs file below the project folder.
 .PARAMETER TourShards  Tour processes (default 5; 0 = no tour).
-.PARAMETER MpShards    mp_test.ps1 processes (default 5; 0 = no multiplayer test). Each starts 3-5 Godot processes.
+.PARAMETER MpShards    mp_test.ps1 parts (default 10; 0 = no multiplayer test). Each starts 3-5 Godot processes. They wait in a
+                       queue, see -Load.
+.PARAMETER Load        How much may run at the same time (default 9): a tour shard counts 1, a multiplayer part 2. Tour shards
+                       start first; with 5 of them 2 multiplayer parts run beside them, later 4. (0.49: all at once were about
+                       30 games, they stood still for minutes and no multiplayer part finished in time.)
 .PARAMETER Only        Focused tour: comma-separated TourSteps keys (also "intro").
 .PARAMETER MpOnly      Focused multiplayer test: comma-separated mp_test.ps1 -Only keys.
 .PARAMETER SkipBuild   Reuse the worker copies of an earlier run with the same -Tag (no build, import or copy).
@@ -45,7 +49,7 @@
 .PARAMETER PortBase    First UDP port of the multiplayer shards (default 47200; shard i uses PortBase + 20*i ...).
 .PARAMETER NetTimeoutMs  ENet timeout of the multiplayer games (default 60000 instead of the game's 12 s): under the load of
                        ~25 games a client can stall longer than 12 s while it loads the world and was dropped.
-.PARAMETER TimeoutMinutes  A shard still running after this is stopped and counted as failed (default 45).
+.PARAMETER TimeoutMinutes  A shard still running this long after its own start is stopped and counted as failed (default 45).
 .PARAMETER CpuShare    Share of the logical CPU cores the run may use (default 0.75). The script pins itself to that many
                        cores and runs at BelowNormal priority; every Godot, dotnet and mp_test process it starts inherits
                        both, so the PC stays usable (about 70-80 % load). 1 = all cores.
@@ -70,7 +74,8 @@ param(
     [string]$Tag = '',
     [string]$WorkRoot = '',
     [int]$TourShards = 5,
-    [int]$MpShards = 5,
+    [int]$MpShards = 10,
+    [int]$Load = 9,
     [string]$Only = '',
     [string]$MpOnly = '',
     [switch]$SkipBuild,
@@ -282,6 +287,10 @@ if ($MpShards -gt 0) {
         foreach ($x in $atom) { $seen[$x] = $true }
         $atoms.Add($atom)
     }
+    # A focused run: no more parts than the work is worth (every part starts its own worlds, about 10 min of tests each).
+    if ($MpOnly -and -not $PSBoundParameters.ContainsKey('MpShards')) {
+        $MpShards = [Math]::Max(1, [Math]::Min($MpShards, [int][Math]::Ceiling((($want | ForEach-Object { MpSec $_ }) | Measure-Object -Sum).Sum / 600)))
+    }
     # The first shard makes all connection checks (-Connection full), the others only what their keys need: the cost of a
     # shard depends on its keys, so each key goes where the shard ends up shortest.
     $bins = @(1..([Math]::Min($MpShards, $atoms.Count)) | ForEach-Object { [pscustomobject]@{ Keys = @(); Full = ($_ -eq 1); Sec = 0.0 } })
@@ -353,7 +362,7 @@ if ($RetryOf) {
     foreach ($s in $shards) { if (-not (Test-Path (Join-Path $copies[$s.Name] 'project.godot'))) { throw "no copy $($copies[$s.Name]) (run once without -SkipBuild)" } }
 }
 
-# ---------------------------------------------------------------- run all shards at once
+# ---------------------------------------------------------------- run the shards, at most $Load at the same time
 
 function Q([string]$a) { if ($a -match '\s') { return '"' + $a + '"' } return $a }
 # Starts one tour or mp_test process in a worker copy with an empty run folder.
@@ -384,6 +393,7 @@ function Start-CoreProc([string]$logName, [bool]$build) {
     $null = $p.Handle
     return $p
 }
+function Get-LoadOf($r) { return $(if ($r.Shard.Kind -eq 'mp') { 2 } else { 1 }) }
 function Stop-Tree([int]$id) { $ErrorActionPreference = 'Continue'; & taskkill /T /F /PID $id 2>&1 | Out-Null }
 function Get-Commit {
     $ErrorActionPreference = 'Continue' # a project folder without git is fine
@@ -408,20 +418,28 @@ if ($RetryOf) {
     # Logs of an earlier run with the same -Tag (-SkipBuild) must not count for this one.
     Get-ChildItem $LogDir -Filter 'R*.log' | Remove-Item -Force
     foreach ($s in $shards) {
-        $copy = $copies[$s.Name]
-        $out = Join-Path $LogDir "$($s.Name).log"
-        $r = Join-Path $copy $(if ($s.Kind -eq 'tour') { 'run_tour' } else { 'mprun' })
+        $r = Join-Path $copies[$s.Name] $(if ($s.Kind -eq 'tour') { 'run_tour' } else { 'mprun' })
         if ($s.Kind -eq 'mp') { $mpIndex++ }
-        $p = Start-TestProc $s.Kind $s.Keys $copy $r ($PortBase + 20 * $mpIndex) $out $s.Connection
-        $running.Add([pscustomobject]@{ Shard = $s; Proc = $p; Out = $out; Run = $r; Started = Get-Date; Minutes = 0.0; TimedOut = $false })
+        $running.Add([pscustomobject]@{ Shard = $s; Proc = $null; Out = (Join-Path $LogDir "$($s.Name).log"); Run = $r; Port = ($PortBase + 20 * $mpIndex); Started = $null; Minutes = 0.0; TimedOut = $false })
     }
-    Write-Info ("{0:mm\:ss} started {1} shards, logs {2}" -f ((Get-Date) - $t0), $shards.Count, $LogDir)
-
     # The core tests run beside the shards.
     if (-not $SkipCore) { $core = Start-CoreProc 'core' $true }
 
-    $pending = New-Object System.Collections.Generic.List[object]; foreach ($r in $running.ToArray()) { $pending.Add($r) }
-    while ($pending.Count -gt 0) {
+    # Tour shards first, then the multiplayer parts, the longest first.
+    $queue = New-Object System.Collections.Generic.List[object]
+    foreach ($r in @($running | Where-Object { $_.Shard.Kind -eq 'tour' }) + @($running | Where-Object { $_.Shard.Kind -eq 'mp' } | Sort-Object { - $_.Shard.Est })) { $queue.Add($r) }
+    $pending = New-Object System.Collections.Generic.List[object]
+    while ($queue.Count -gt 0 -or $pending.Count -gt 0) {
+        while ($queue.Count -gt 0) {
+            $r = $queue[0]; $used = 0
+            foreach ($x in $pending) { $used += Get-LoadOf $x }
+            if ($pending.Count -gt 0 -and $used + (Get-LoadOf $r) -gt $Load) { break }
+            $queue.RemoveAt(0)
+            $r.Proc = Start-TestProc $r.Shard.Kind $r.Shard.Keys $copies[$r.Shard.Name] $r.Run $r.Port $r.Out $r.Shard.Connection
+            $r.Started = Get-Date
+            $pending.Add($r)
+            Write-Info ("{0:mm\:ss} started {1}, log {2}" -f ((Get-Date) - $t0), $r.Shard.Name, $r.Out)
+        }
         Start-Sleep -Seconds 5
         foreach ($r in $pending.ToArray()) {
             $age = ((Get-Date) - $r.Started).TotalMinutes

@@ -382,7 +382,7 @@ public static partial class SaveSystem
         string tmp = path + ".tmp";
         File.WriteAllText(tmp, json, new UTF8Encoding(false));
         using (JsonDocument.Parse(File.ReadAllText(tmp))) { } // validate before replacing
-        File.Move(tmp, path, overwrite: true);
+        SaveWriter.Commit(tmp, path); // retries while something else reads the old file
     }
 
     static void CleanTempFiles(string dir)
