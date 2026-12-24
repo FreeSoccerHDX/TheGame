@@ -852,6 +852,10 @@ if ($mr.Count) { $report.Add(("mp:   {0} checks, {1} failed in {2} shards (conne
 if ($mr.Count) { $report.Add('connection checks: ' + (@($shards | Where-Object { $_.Kind -eq 'mp' } | ForEach-Object { "$($_.Name) $($_.Connection)" }) -join ', ')) }
 $report.Add("core: $coreText")
 if ($retryRows.Count) { $report.Add('reruns (each red key once, alone):'); $report.Add(($retryRows | Format-Table Rerun, Result, Checks, Failed, Min, What -AutoSize | Out-String -Width 300).Trim("`r", "`n")) }
+# Godot itself died before the game's first line and mp_test started it once more: no failed check, but it is shown.
+$startCrashes = @(Get-ChildItem $LogDir -Filter '*.log' | Where-Object { $_.Name -notlike '*.err.log' } | ForEach-Object {
+    $n = $_.BaseName; Select-String -LiteralPath $_.FullName -Pattern '^START CRASH ' | ForEach-Object { "[$n] $($_.Line)" } } | Select-Object -Unique)
+foreach ($l in $startCrashes) { Add-Wrapped $l }
 foreach ($l in $caughtUp) { Add-Wrapped $l }
 if ($skip) { $report.Add($skip) }
 $flakyHead = "WACKELIG: $($flakyKeys.Count) Schluessel rot im Volltest, allein gruen. Das ist KEIN sauberer Durchlauf (Exit 2)."
@@ -865,6 +869,7 @@ if ($DryRun) {
     foreach ($u in $units) { Write-Host ("{0} {1}: {2}" -f $u.Name, (Get-UnitTitle $u), (@($u.Findings | ForEach-Object { "$($_.Shard) $($_.What) $($_.Key)" } | Select-Object -Unique) -join '; ')) }
     Write-Host ("Nachlaeufe {0}, {1} Befunde noch ohne Nachlauf-Log; Exit {2}" -f $units.Count, $open, $(if ($open -and -not $real.Count) { 'offen' } else { $exitCode }))
 }
+if (-not ($ShowAll -or $DryRun)) { foreach ($l in $startCrashes) { Write-Host $l } }
 if ($ShowAll -or $DryRun) { $report | ForEach-Object { Write-Host $_ } }
 elseif ($exitCode -eq 0 -and $caughtUp.Count -eq 0) { Write-Host ("ALLES OK ({0} Pruefungen, {1}, {2:0} min)" -f ($rows | Measure-Object Checks -Sum).Sum, $coreText, ((Get-Date) - $t0).TotalMinutes) }
 else {
