@@ -88,6 +88,7 @@ public partial class Main
             await Shot(dir, "clanevents_own_card");
             bool wasOpen = panel.LogOpen; // an earlier step may have left the chronicle open
             if (!wasOpen) panel.ToggleLog();
+            else panel.Expand(); // 0.49: a question waits folded on its line, also with the chronicle on
             await Wait(0.4);
             var log = panel.ShownLog;
             await Shot(dir, "clanevents_chronik");

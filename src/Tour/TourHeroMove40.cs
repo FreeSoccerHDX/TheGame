@@ -303,6 +303,10 @@ public partial class Main
         var placed = new List<long>();
         const int team = VillageRules.DefaultTeam;
         var jobs0 = _session.Village.JobsOf(team) is { } j0 ? new Dictionary<string, int>(j0) : null;
+        // 0.49: as in the game every building is a site, placed at once around the hero; he steps out to build it. Finished at once
+        // (the test modes) it is refused under him ("Im Weg: ein Held").
+        var sites0 = _authority.ConstructionSites;
+        _authority.ConstructionSites = _ => true;
         try
         {
             _authority.SetJobPriorities(team, new Dictionary<string, int>(jobs0 ?? new Dictionary<string, int>()) { ["build"] = 0 });
@@ -352,7 +356,7 @@ public partial class Main
                 if (nr++ == 0) await Shot(dir, "herostand40_house");
                 double now = f.DistanceTo(p.WorldX, p.WorldZ);
                 bool building = b != null && b.Construction is null or > 0;
-                GD.Print(Invariant($"[auto] herostand40: {id} on the hero's spot: click '{problem ?? "ok"}', placed {b != null} with him {atPlacing:0.00} m outside, works {building} from {(nearest > 99 ? -1 : nearest):0.00} m, {w} ok={b != null && atPlacing > 0.3 && building && nearest > 0.25 && now <= GameAuthority.HeroBuildReach && w.MaxStep < 0.45}"));
+                GD.Print(Invariant($"[auto] herostand40: {id} on the hero's spot: click '{problem ?? "ok"}', placed {b != null} with him {atPlacing:0.00} m outside, works {building} from {(nearest > 99 ? -1 : nearest):0.00} m, {w} ok={b != null && building && nearest > 0.25 && now <= GameAuthority.HeroBuildReach && w.MaxStep < 0.45}"));
                 CancelAutoBuild();
                 StopHeroBuild();
                 p.StopUsing();
@@ -369,8 +373,9 @@ public partial class Main
             menu.BeginWallLine(o.X - 4, o.Z);
             menu.EndWallLine(o.X + 4, o.Z);
             List<Building> Line() => _session.Buildings.All.Where(b => b.Def == DefenseRules.Palisade && b.Z == o.Z && Math.Abs(b.X - o.X) <= 4).ToList();
-            var lw = await Watch40(() => Line().Count > 0, 6);
-            double from = Line().Select(b => b.GetFootprint().DistanceTo(p.WorldX, p.WorldZ)).DefaultIfEmpty(0).Min();
+            double Beside() => Line().Select(b => b.GetFootprint().DistanceTo(p.WorldX, p.WorldZ)).DefaultIfEmpty(0).Min();
+            var lw = await Watch40(() => Beside() > 0.28, 6); // he steps out of the sites to build them
+            double from = Beside();
             await Wait(0.3);
             placed.AddRange(Line().Select(b => b.Id));
             await Shot(dir, "herostand40_line");
@@ -419,6 +424,7 @@ public partial class Main
         }
         finally
         {
+            _authority.ConstructionSites = sites0;
             _authority.SetJobPriorities(team, jobs0 ?? new Dictionary<string, int>());
             Clean40(placed, hx, hz);
         }

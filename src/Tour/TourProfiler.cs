@@ -22,6 +22,9 @@ public partial class Main
         if (tick0) prof.SetTick(false);
         bool debug0 = _hud.Debug.IsOpen;
 
+        // The unit step is measured only while there are units: a worker of its own, there before the recording starts.
+        long worker = _authority.SpawnWorker(VillageRules.LocalTeam, _world.Player.WorldX + 3, _world.Player.WorldZ + 3);
+
         // A short F2 tap toggles the debug window (on release).
         PushKey(Key.F2, true);
         await Frames(2);
@@ -65,6 +68,8 @@ public partial class Main
         GD.Print(System.FormattableString.Invariant($"[auto] profiler: frame {f.Rate:0} FPS avg {f.AvgMs:0.00} ms covered {f.CoveredMs:0.00} ms, {f.Sections.Count} sections; tick {t.Rate:0}/s avg {t.AvgMs:0.000} ms, unit steps {t.Find("units.step")?.CallsPerSample ?? 0:0.00} a tick, {t.Sections.Count} sections; hint in F2 window {hintOk} ok={frameOk && tickOk && hintOk}"));
 
         (Profiler.Frame.WindowSeconds, Profiler.Tick.WindowSeconds) = (frameWindow, tickWindow);
+
+        if (_authority.Units.Get(worker) != null) _authority.RemoveUnit(worker);
 
         // Only the tick overlay, debug window closed.
         _hud.ToggleDebug();

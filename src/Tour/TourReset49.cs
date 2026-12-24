@@ -139,6 +139,16 @@ public partial class Main
             left.Add(close != null ? $"window {window.Name}" : $"question {window.Name}");
             close?.Invoke(window, null);
         }
+        if (EventPanel.Find(_hud) is { } events)
+        {
+            events.CapturedTest = null;
+            if (events.LogOpen)
+            {
+                left.Add("the chronicle open");
+                events.ToggleLog();
+                events.Fold();
+            }
+        }
         if (build.BuildRotation != 0)
         {
             left.Add($"the build menu turned ({build.BuildRotation})");

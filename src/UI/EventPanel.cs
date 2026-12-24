@@ -53,6 +53,8 @@ public partial class EventPanel : Control, INeedsMouse
     double _shownFor;
     bool _expanded, _fight;
     long _openedInFirstPerson;
+    /// <summary>Test hook: scripted runs never capture the mouse; true = it would be captured now.</summary>
+    internal Func<bool> CapturedTest;
     bool _logOpen;
     string _builtKey = "";
 
@@ -276,7 +278,7 @@ public partial class EventPanel : Control, INeedsMouse
         if (fight && !_fight && _expanded) Fold();
         _fight = fight;
         // First person has no pointer for the line: the question opens itself once and frees the mouse (NeedsMouse).
-        if (e is { Open: true } && !_expanded && Input.MouseMode == Input.MouseModeEnum.Captured && _openedInFirstPerson != e.Id)
+        if (e is { Open: true } && !_expanded && (Input.MouseMode == Input.MouseModeEnum.Captured || CapturedTest?.Invoke() == true) && _openedInFirstPerson != e.Id)
         {
             _openedInFirstPerson = e.Id;
             Open(e.Id);
