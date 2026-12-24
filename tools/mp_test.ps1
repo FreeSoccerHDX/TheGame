@@ -27,6 +27,9 @@
 .PARAMETER NetTimeoutMs  Above 0 (tools/test_parallel.ps1, 0.34): ENet peer timeout of every started game (environment
                      GW_NET_TIMEOUT_MS, src/Net/Transport/NetTimeouts.cs) instead of 12 s, so a game that stalls while it
                      loads under heavy machine load is not dropped.
+.PARAMETER Connection  full (default): all connection checks. short: only what the -Only keys need. Keys with an own server start
+                     neither Anna's server nor the host, keys only checked with Anna start no host, the second "Anna" and
+                     Ben's rejoins are left out (unless a key needs them) and Anna leaves once Ben has gone.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
                      machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, admin_web, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, portals42, camview, widecam, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, piles40, fisher40, heromove40, biomes, towns, doors, workorders, pings42, cavegate42, guard43, wall40, join42, ui42c, clan43, combat43, ident43, ages44, heroattack44, speed44, handcart45, brickworks45, leader45). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
@@ -43,7 +46,8 @@ param(
     [switch]$Strict,
     [string]$Only = '',
     [int]$PortBase = 0,
-    [int]$NetTimeoutMs = 0
+    [int]$NetTimeoutMs = 0,
+    [ValidateSet('full', 'short')][string]$Connection = 'full'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -86,9 +90,19 @@ function Write-Settings([string]$name, [string]$playerName, [string]$playerId) {
 function Quote([string]$a) { if ($a -match '\s') { return '"' + $a + '"' } return $a }
 
 function Start-Game([string]$name, [string[]]$gameArgs, [switch]$Server) {
+    # 0.49: every server its own config folder (server.json, identities.json, bans.json). By default it is the folder above the saves, here
+    # the run folder: all servers shared one identities.json, and the Dora of the diplomacy test made the host's Dora a "known name"
+    # whose window took her keys. Games that join the same server again still meet the same file.
+    if (@($gameArgs -match '^--(server$|host=)').Count -and -not @($gameArgs -match '^--(config|data-dir)=').Count) {
+        New-Item -ItemType Directory -Force (Join-Path $RunDir "$($name)_config") | Out-Null
+        $gameArgs += "--config=$RunDir\$($name)_config\server.json"
+    }
     $all = @()
     if ($Server -or -not $Windowed) { $all += '--headless' }
     $all += @('--path', $Project, '--') + $gameArgs
+    foreach ($a in $gameArgs) { if ($a -like '--stop-file=*') { Remove-Item -LiteralPath $a.Substring(12) -Force -ErrorAction SilentlyContinue } } # left by an earlier run it would end the server at once
+    # --quit-after only ends a server whose script died: with slow games it must not end the test's server.
+    $all = @($all | ForEach-Object { if ($_ -match '^--quit-after=(\d+)$') { "--quit-after=$([Math]::Max([int]$Matches[1], 7200))" } else { $_ } })
     $out = Join-Path $RunDir "$name.out"
     $err = Join-Path $RunDir "$name.err"
     $p = Start-Process -FilePath $Godot -ArgumentList (($all | ForEach-Object { Quote $_ }) -join ' ') `
@@ -99,40 +113,155 @@ function Start-Game([string]$name, [string[]]$gameArgs, [switch]$Server) {
     return $p
 }
 
-function Read-Log([string]$name) {
+# What is known of a game's log and progress. New text is read from where the last read ended; a line still being written
+# (no line end yet) waits for the next read, or half of "[mp] host open on port 1234: True" would count as a refusal.
+$script:Logs = @{}
+$script:Trouble = @{}   # game -> why it never got ready (never in its world, server never up)
+$script:ReadNow = @{}   # games whose logs were read since the last check (Add-Result: which check needs which game)
+$script:Samples = '^\[mp\] (self|seen|figure|time|village~) ' # written all the time: no sign that a step gets on
+$script:ReadyLine = '^\[server\] ready|^\[mp\] (joined as|host open on port \d+: True)|^\[mp\] join failed'
+$ReadyCap = 900   # s a game may take at most to get ready (start-up and loading; stalls of 180 s seen under full load)
+$StallLimit = 180 # s without any sign of life while it gets ready
+$StepStall = 90   # s without a new log line after a step's time is up
+
+function Update-Log([string]$name) {
+    $p = $script:Procs[$name]
+    $log = $script:Logs[$name]
+    if (-not $log -or $log.Proc -ne $p) { # first read, or started again under the same name
+        $log = [pscustomobject]@{ Proc = $p; Pos = [long]0; Lines = (New-Object System.Collections.Generic.List[string]); Ready = $null; Alive = (Get-Date); Step = (Get-Date); Cpu = 0.0; Game = $null; Asked = (Get-Date) }
+        $script:Logs[$name] = $log
+        $script:Trouble.Remove($name)
+    }
     $path = Join-Path $RunDir "$name.out"
-    if (-not (Test-Path $path)) { return @() }
-    # The file is still being written: open it shared.
-    $fs = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+    if (-not (Test-Path -LiteralPath $path)) { return $log }
+    $over = -not $p -or $p.HasExited # asked before reading: then everything it wrote is in the file
+    for ($try = 1; ; $try++) {
+        try { $fs = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite, Delete'); break } # still being written: opened shared
+        catch [IO.IOException] { if ($try -ge 20) { throw }; Start-Sleep -Milliseconds 100 } # a virus scanner holds it for a moment
+    }
     try {
-        $sr = New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8)
-        $text = $sr.ReadToEnd()
+        $count = [int]($fs.Length - $log.Pos)
+        if ($count -le 0) { return $log }
+        $bytes = New-Object byte[] $count
+        $null = $fs.Seek($log.Pos, 'Begin')
+        $got = 0
+        while ($got -lt $count) { $n = $fs.Read($bytes, $got, $count - $got); if ($n -le 0) { break }; $got += $n }
     } finally { $fs.Close() }
-    return $text -split "`r?`n"
+    $end = $got
+    if (-not $over) { $end = [Array]::LastIndexOf($bytes, [byte]10, $got - 1) + 1 }
+    if ($end -le 0) { return $log }
+    $log.Pos += $end
+    $new = [Text.Encoding]::UTF8.GetString($bytes, 0, $end) -split "`r?`n"
+    if ($new[-1] -eq '') { $new = @($new | Select-Object -SkipLast 1) }
+    $log.Lines.AddRange([string[]]@($new))
+    $log.Alive = Get-Date
+    if (@($new -notmatch $script:Samples).Count -gt 0) { $log.Step = Get-Date }
+    if (-not $log.Ready -and @($new -match $script:ReadyLine).Count -gt 0) { $log.Ready = Get-Date }
+    return $log
+}
+
+function Read-Log([string]$name) {
+    $script:ReadNow[$name] = $true
+    return (Update-Log $name).Lines.ToArray()
+}
+
+# The last lines of a game (output without the position samples, then errors), for a message.
+function Get-LogEnd([string]$name) {
+    $lines = @((Update-Log $name).Lines.ToArray() -notmatch $script:Samples | Where-Object { $_.Trim() } | Select-Object -Last 3)
+    $err = Join-Path $RunDir "$name.err"
+    if (Test-Path -LiteralPath $err) { $lines += @(Get-Content -Encoding UTF8 -LiteralPath $err | Where-Object { $_ -match '^(ERROR|SCRIPT ERROR|USER ERROR)|Exception|\[server\]' } | Select-Object -Last 2) }
+    return ($lines | ForEach-Object { if ($_.Length -gt 160) { $_.Substring(0, 160) + '...' } else { $_ } }) -join ' / '
+}
+
+# CPU seconds of a game so far. Godot's console program only starts the real game: that child does the work.
+function Get-GameCpu($log) {
+    if (-not $log.Game) {
+        $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($log.Proc.Id)" -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'Godot*' } | Select-Object -First 1
+        $log.Game = if ($child) { Get-Process -Id $child.ProcessId -ErrorAction SilentlyContinue } else { $log.Proc }
+    }
+    if (-not $log.Game) { return 0.0 }
+    try { $log.Game.Refresh(); return $log.Game.TotalProcessorTime.TotalSeconds } catch { return 0.0 }
+}
+
+function Set-Trouble([string]$name, [string]$why) {
+    $script:Trouble[$name] = "$why; last lines: $(Get-LogEnd $name)"
+    Write-Host ("{0:HH:mm:ss} {1}: {2}" -f (Get-Date), $name, $script:Trouble[$name])
+}
+
+# Waits for a line ($pattern) or, without one, for the end of the game. $seconds count from the moment the game is ready
+# (server up, in its world); getting ready ends on that, on the end of the process, when it shows no sign of life for
+# $StallLimit s, or after $ReadyCap s. Once $seconds are over a game whose steps still get on (new log lines) may finish
+# them, up to three times the time. A game that never got ready is stopped: it would only slow down the rest of the run.
+# Returns the line, 'exit' (the process ended) or $null (given up).
+function Wait-Game([string]$name, [string]$pattern, [int]$seconds) {
+    $script:ReadNow[$name] = $true
+    $p = $script:Procs[$name]
+    if (-not $p) { return $null }
+    $began = Get-Date
+    $from = 0
+    while ($true) {
+        $over = $p.HasExited # before the read: a last line written in between is not missed
+        $log = Update-Log $name
+        if ($pattern -and $log.Lines.Count -gt $from) {
+            $hit = @($log.Lines.GetRange($from, $log.Lines.Count - $from).ToArray() -match $pattern)
+            if ($hit.Count -gt 0) { return $hit[0] }
+            $from = $log.Lines.Count
+        }
+        if ($over) {
+            $p.WaitForExit() # exit code
+            if (-not $script:Trouble.ContainsKey($name)) {
+                $refused = @($log.Lines.ToArray() -match '^\[mp\] join failed') | Select-Object -First 1
+                if (-not $log.Ready) { Set-Trouble $name "ended (exit $($p.ExitCode)) before it was ready" }
+                elseif ($refused -and $p.ExitCode -ne 0) { Set-Trouble $name "could not join ($refused)" }
+            }
+            return 'exit'
+        }
+        $now = Get-Date
+        if (-not $log.Ready) {
+            if (($now - $log.Asked).TotalSeconds -ge 10) {
+                $log.Asked = $now
+                $cpu = Get-GameCpu $log
+                if ($cpu -ge $log.Cpu + 1) { $log.Cpu = $cpu; $log.Alive = $now }
+            }
+            $still = ($now - $log.Alive).TotalSeconds; $age = ($now - $p.StartTime).TotalSeconds
+            if ($still -gt $StallLimit -or $age -gt $ReadyCap) {
+                Set-Trouble $name ("not ready {0:0} s after its start ({1:0} s without a sign of life), stopped" -f $age, $still)
+                Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+                $null = $p.WaitForExit(10000)
+                return $null
+            }
+        } else {
+            $since = if ($log.Ready -gt $began) { $log.Ready } else { $began }
+            $used = ($now - $since).TotalSeconds
+            if ($used -gt $seconds -and (($now - $log.Step).TotalSeconds -gt $StepStall -or $used -gt 3 * $seconds)) { return $null }
+        }
+        Start-Sleep -Milliseconds 500
+    }
 }
 
 function Wait-Line([string]$name, [string]$pattern, [int]$seconds) {
-    $end = (Get-Date).AddSeconds($seconds)
-    while ((Get-Date) -lt $end) {
-        $hit = Read-Log $name | Where-Object { $_ -match $pattern } | Select-Object -First 1
-        if ($hit) { return $hit }
-        $p = $script:Procs[$name]
-        if ($p -and $p.HasExited) { return $null }
-        Start-Sleep -Milliseconds 500
-    }
-    return $null
+    $hit = Wait-Game $name $pattern $seconds
+    if ($hit -eq 'exit') { return $null }
+    return $hit
 }
 
 function Wait-Exit([string]$name, [int]$seconds) {
     $p = $script:Procs[$name]
-    if (-not $p.WaitForExit($seconds * 1000)) {
-        Write-Host "$name did not finish within $seconds s, stopping it"
-        Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+    if (-not $p) { return $false }
+    if ((Wait-Game $name '' $seconds) -ne 'exit') {
+        if (-not $p.HasExited) {
+            Write-Host "$name did not finish within $seconds s and gets no further, stopping it; last lines: $(Get-LogEnd $name)"
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            $null = $p.WaitForExit(10000)
+        }
         return $false
     }
     Write-Host ("{0:HH:mm:ss} {1} finished (exit {2})" -f (Get-Date), $name, $p.ExitCode)
     return $true
 }
+
+function Stop-Games { foreach ($p in $script:Procs.Values) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } } }
+trap { Stop-Games; break } # an error in this script leaves no game running
 
 $script:OnlyKeys = @($Only -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
 # crafting and vitals share one check group: selecting one runs both steps.
@@ -148,9 +277,60 @@ $script:BadKeys = @($script:OnlyKeys | Where-Object { $script:KnownKeys -notcont
 if ($script:BadKeys.Count) { throw "unknown key(s) in -Only: $($script:BadKeys -join ', ')" }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
+# -Connection short: which of the two shared worlds (Anna's server, the host with Dora) the selected keys need. A key in
+# neither list needs both. Add-Result checks the lists in every run that has these worlds.
+$script:OwnWorldKeys = @('assets', 'admin', 'admin_web', 'diplomacy', 'clan', 'clan43', 'military', 'waypoints', 'clanevents', 'minimap',
+    'cavalry', 'siege', 'raids', 'conquest', 'marks39', 'maptypes', 'ships40', 'biomes', 'towns', 'pings42', 'cavegate42',
+    'join42', 'guard43', 'ident43', 'combat43', 'combat49', 'balance49', 'heroattack44', 'speed44', 'oremap45',
+    'handcart45', 'leader45', 'housing45', 'castle45', 'housing46', 'drill46', 'military46', 'wonder46', 'drones46',
+    'ai47', 'ai47rel', 'windows49', 'units49', 'rights49', 'caves49')
+$script:ServerOnlyKeys = @('jump', 'mods', 'interest', 'farsim', 'troopstrike', 'perks', 'buildings34', 'buildings36', 'terrain35', 'windows36',
+    'projectiles', 'playtesth', 'workerai36', 'academy', 'portals42', 'camview', 'widecam', 'sizes37', 'hut38',
+    'smith38', 'smelt39', 'mine38', 'entrances39', 'sizes39', 'economy40', 'ui40', 'piles40', 'fisher40', 'heromove40',
+    'doors', 'ui42c', 'ages44', 'look49', 'brickworks45', 'power46', 'factory46')
+$script:Short = $Connection -eq 'short'
+$sharedKeys = @(if ($script:OnlyKeys.Count) { $script:OnlyKeys } else { $script:KnownKeys }) | Where-Object { $script:OwnWorldKeys -notcontains $_ }
+$script:RunServer = -not $script:Short -or @($sharedKeys).Count -gt 0
+$script:RunHost = -not $script:Short -or @($sharedKeys | Where-Object { $script:ServerOnlyKeys -notcontains $_ }).Count -gt 0
+# Ben's later games are also witnesses of what Anna builds meanwhile (fisher40, smelt39, economy40) and check his vitals.
+$script:RunRejoin = -not $script:Short -or @($sharedKeys | Where-Object { @('crafting', 'vitals', 'fisher40', 'smelt39', 'economy40') -contains $_ }).Count -gt 0
+$script:SharedWorld = '' # 'server' or 'host' while their checks are made
+$script:WrongList = @{}
+
+# A failed check that needs a game which never got ready (Wait-Game) did not run. The first one says what happened to that
+# game; the others are listed as "not run" with the reason, one line per group. All of them count as failed.
+$script:ReadLast = @()
+$script:Told = @{}
+$script:NotRun = New-Object System.Collections.Generic.List[object]
+function Get-Blocker {
+    $bad = @($script:ReadLast | Where-Object { $script:Trouble.ContainsKey($_) })
+    if ($bad.Count) { return ($bad | Sort-Object { [bool]$script:Told[$_] } | Select-Object -First 1) }
+    $missing = @($script:ReadLast | Where-Object { -not $script:Procs[$_] })
+    if ($missing.Count -and $missing.Count -eq $script:ReadLast.Count) { return $missing[0] } # never started: something before it failed
+    return $null
+}
+
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
+    if ($script:ReadNow.Count) { $script:ReadLast = @($script:ReadNow.Keys); $script:ReadNow = @{} }
+    if ($script:SharedWorld -and $script:GroupKeys.ContainsKey($group) -and -not $script:WrongList[$group]) {
+        $wrong = @($script:GroupKeys[$group] | Where-Object { $script:OwnWorldKeys -contains $_ -or ($script:SharedWorld -eq 'host' -and $script:ServerOnlyKeys -contains $_) })
+        if ($wrong.Count -eq $script:GroupKeys[$group].Count) {
+            $script:WrongList[$group] = $true
+            $script:Results.Add([pscustomobject]@{ Group = 'connection'; Name = "'$group' is checked in the shared world '$($script:SharedWorld)'"; Ok = $false; Detail = 'take it out of $OwnWorldKeys / $ServerOnlyKeys (-Connection short would skip these checks)'; NotRun = $false })
+        }
+    }
     if ($script:OnlyKeys.Count -gt 0 -and $script:GroupKeys.ContainsKey($group) -and -not ($script:GroupKeys[$group] | Where-Object { $script:OnlyKeys -contains $_ })) { return }
-    $script:Results.Add([pscustomobject]@{ Group = $group; Name = $name; Ok = $ok; Detail = $detail })
+    if (-not $ok) {
+        $who = Get-Blocker
+        if ($who -and ($script:Told[$who] -or -not $script:Trouble[$who])) {
+            $why = if ($script:Trouble[$who]) { "$who $($script:Trouble[$who])" } else { "$who was not started" }
+            $script:NotRun.Add([pscustomobject]@{ Group = $group; Why = $why })
+            $script:Results.Add([pscustomobject]@{ Group = $group; Name = $name; Ok = $false; Detail = "not run because $why"; NotRun = $true })
+            return
+        }
+        if ($who) { $script:Told[$who] = $true; $detail = "$who $($script:Trouble[$who]) $detail" }
+    }
+    $script:Results.Add([pscustomobject]@{ Group = $group; Name = $name; Ok = $ok; Detail = $detail; NotRun = $false })
 }
 
 function Get-Samples([string]$name, [string]$kind) {
@@ -207,10 +387,10 @@ function Test-Seen([string]$group, [string]$viewer, [string]$mover, [string]$mov
     Add-Result $group $what $ok ("{0} samples, {1:P0} within 2.5 m of the real position (worst {2:0.0} m), moved {3:0.0} m" -f $matched, $share, $worst, $range)
 }
 
-function Get-Line([string]$name, [string]$pattern) { return (Read-Log $name | Where-Object { $_ -match $pattern } | Select-Object -Last 1) }
+function Get-Line([string]$name, [string]$pattern) { return (@(Read-Log $name) -match $pattern | Select-Object -Last 1) }
 # Stockpile text without the wood count: worker units keep delivering wood while the clients compare (0.11).
 function Strip-Gathered([string]$t) { return ($t -replace 'item\.wood=\d+ ?', '').Trim() }
-function Get-FirstLine([string]$name, [string]$pattern) { return (Read-Log $name | Where-Object { $_ -match $pattern } | Select-Object -First 1) }
+function Get-FirstLine([string]$name, [string]$pattern) { return (@(Read-Log $name) -match $pattern | Select-Object -First 1) }
 
 # Crafting, eating and drinking of one client (log lines of Main.MpCrafting / Main.MpVitals). Returns its drink line.
 function Test-CraftVitals([string]$group, [string]$name, [string]$label) {
@@ -1661,6 +1841,7 @@ function Test-Errors([string]$group, [string[]]$names) {
         foreach ($l in $leak) { $bad += "${n}: $l" }
     }
     $detail = if ($bad.Count -eq 0) { 'none' } else { ($bad | Select-Object -Unique -First 6) -join ' | ' }
+    $script:ReadNow = @{}; $script:ReadLast = @() # errors in a log are always told as they are
     Add-Result $group 'no errors in the logs' ($bad.Count -eq 0) $detail
 }
 
@@ -1680,20 +1861,23 @@ $stopFile = Join-Path $RunDir 'stop.txt'
 $join = "127.0.0.1:$port"
 $G = 'server'
 
+$ready = $null
+if ($script:RunServer) {
 Start-Game 'server' @('--server', '--world=MpTest', '--seed=1', '--size=10000', "--port=$port", '--bind=127.0.0.1',
     "--saves=$serverSaves", "--settings=$setS", "--stop-file=$stopFile", '--quit-after=1800', '--log-time', '--debug-commands', '--village-sites-only') -Server | Out-Null
 $ready = Wait-Line 'server' '^\[server\] ready' 60
 Add-Result $G 'dedicated server starts on 127.0.0.1' ([bool]$ready -and [bool](Get-Line 'server' "listening on 127\.0\.0\.1:$port")) "$ready"
+}
 
 if ($ready) {
-    Start-Game 'anna' (@("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=540', "--saves=$RunDir\anna_saves", "--settings=$setA") + $script:MpOnlyArg) | Out-Null
+    Start-Game 'anna' (@("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=540', "--saves=$RunDir\anna_saves", "--settings=$setA") + $script:MpOnlyArg + @(if (-not $script:RunRejoin) { '--mp-short' })) | Out-Null
     $aJoined = Wait-Line 'anna' '^\[mp\] joined as' 300
     Start-Game 'ben' (@("--join=$join", '--name=Ben', '--mp-test=b', '--mp-time=70', "--saves=$RunDir\ben_saves", "--settings=$setB") + $script:MpOnlyArg) | Out-Null
     $bJoined = Wait-Line 'ben' '^\[mp\] joined as' 300
     Add-Result $G 'Anna connects' ([bool]$aJoined) "$aJoined"
     Add-Result $G 'Ben connects' ([bool]$bJoined) "$bJoined"
 
-    if ($aJoined) {
+    if ($aJoined -and -not $script:Short) {
         # 0.37 fix: one retry when the process died before it even tried to join (r37c: a native start-up crash, exit
         # 0xC06D007F after 15 s with only the engine banner in the log, under the load of ten parallel shards).
         for ($try = 1; $try -le 2; $try++) {
@@ -1709,7 +1893,7 @@ if ($ready) {
     }
 
     # Data mods (stage 5): server and client load the same mods; a client with an extra mod is refused.
-    if ($aJoined) {
+    if ($aJoined -and ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'mods')) { # 0.49: without the key its results were thrown away
         $srvMods = Get-Line 'server' '^\[mods\] \d+ active'
         $annaMods = Get-Line 'anna' '^\[mp\] mods:'
         $srvList = if ($srvMods -match 'active \((.*)\), \d+ disabled') { $Matches[1] } else { '?' }
@@ -1739,8 +1923,8 @@ if ($ready) {
         Add-Result 'mods' 'the server lists its active mods with versions' ([bool]("$srvOrder" -match 'example 1\.0 \[[0-9a-f]{12}\]')) "$srvOrder"
     }
 
-    if ($bJoined) {
-        Wait-Exit 'ben' 180 | Out-Null
+    if ($bJoined) { Wait-Exit 'ben' 180 | Out-Null }
+    if ($bJoined -and $script:RunRejoin) {
         Start-Game 'ben_rejoin' @("--join=$join", '--name=Ben', '--mp-test=rejoin', '--mp-time=8', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
         Wait-Line 'ben_rejoin' '^\[mp\] joined as' 300 | Out-Null # 0.46: join limit as for every join (see ben_again)
         Wait-Exit 'ben_rejoin' 150 | Out-Null
@@ -1771,9 +1955,10 @@ if ($ready) {
     }
 }
 [IO.File]::WriteAllText($stopFile, 'stop')
-Wait-Exit 'server' 60 | Out-Null
+if ($script:RunServer) { Wait-Exit 'server' 60 | Out-Null }
 
 if ($ready) {
+    $script:SharedWorld = 'server'
     $players = Get-Line 'anna' '^\[mp\] players'
     $joins = @(Read-Log 'server' | Where-Object { $_ -match "^\[server\] '(.+)' #\d+ joined \(id \S+, colour (\d+)" } | ForEach-Object {
         if ($_ -match "^\[server\] '(.+)' #\d+ joined \(id \S+, colour (\d+)") { [pscustomobject]@{ Name = $Matches[1]; Colour = [int]$Matches[2] } } } | Select-Object -First 2)
@@ -1809,7 +1994,7 @@ if ($ready) {
         }
     }
     $fromFile = Read-Log 'server' | Where-Object { $_ -match "^\[server\] 'Ben' .* from player file" }
-    Add-Result $G 'rejoin restores position and inventory' ($rejoinOk -and [bool]$fromFile) $detail
+    if ($script:RunRejoin) { Add-Result $G 'rejoin restores position and inventory' ($rejoinOk -and [bool]$fromFile) $detail }
 
     $fv = Get-Line 'ben' '^\[mp\] final vitals'
     $jv = Get-Line 'ben_rejoin' '^\[mp\] vitals at join'
@@ -1826,6 +2011,7 @@ if ($ready) {
     $world = Get-ChildItem $serverSaves -Directory -Filter 'World_*' | Select-Object -First 1
     $filesOk = $false
     if ($world) { $filesOk = (Test-Path (Join-Path $world.FullName "players\$idA.json")) -and (Test-Path (Join-Path $world.FullName "players\$idB.json")) }
+    $script:ReadNow = @{ anna = $true; ben = $true } # whose files these are
     Add-Result $G 'guest player files players/<PlayerId>.json written' $filesOk "$($world.FullName)\players"
 
     $stopped = Get-Line 'server' '^\[server\] saved world .*\(shutdown\)'
@@ -2028,6 +2214,8 @@ if ($ready) {
     } else { Add-Result $R 'pile dropped by Anna appears and disappears for both' $false ((Get-Line 'anna' '^\[mp\] drop') + ' | ' + (Get-Line 'ben' '^\[mp\] pickup')) }
 }
 
+$script:SharedWorld = ''
+
 # ---------------------------------------------------------------- 0.18 asset packs (stage 45)
 
 # A second dedicated server with the example asset pack (tools/testmods_assets/asset_example). A client with the same pack
@@ -2098,7 +2286,8 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'admin') {
     $dStop = Join-Path $RunDir 'admin_stop.txt'
     $dSaves = Join-Path $RunDir 'adsrv_saves'
     $srvArgs = @('--headless', '--path', $Project, '--', '--server', '--world=AdminTest', '--seed=48', '--size=4000', "--port=$dport", '--bind=127.0.0.1',
-        "--saves=$dSaves", "--settings=$setDS", "--config=$cfgPath", "--stop-file=$dStop", '--quit-after=600')
+        "--saves=$dSaves", "--settings=$setDS", "--config=$cfgPath", "--stop-file=$dStop", '--quit-after=7200')
+    Remove-Item -LiteralPath $dStop -Force -ErrorAction SilentlyContinue
     $p = Start-Process -FilePath $Godot -ArgumentList (($srvArgs | ForEach-Object { Quote $_ }) -join ' ') -RedirectStandardInput $stdin `
         -RedirectStandardOutput (Join-Path $RunDir 'adsrv.out') -RedirectStandardError (Join-Path $RunDir 'adsrv.err') -PassThru -NoNewWindow
     $null = $p.Handle
@@ -3741,7 +3930,8 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'ships40') {
 
 # ---------------------------------------------------------------- scenario 2: host ("Fuer Mitspieler oeffnen")
 
-if (-not $SkipHost) {
+if (-not $SkipHost -and $script:RunHost) {
+    $script:SharedWorld = 'host'
     $H = 'host'
     $port2 = Get-FreeUdpPort
     $idH = 'e0000000000000000000000000000005'
@@ -3758,6 +3948,7 @@ if (-not $SkipHost) {
         $dJoined = Wait-Line 'dora' '^\[mp\] joined as' 300
         Add-Result $H 'Dora joins the host' ([bool]$dJoined) "$dJoined"
         Wait-Exit 'dora' 1250 | Out-Null
+        if ($script:Trouble['dora'] -and -not $script:Procs['hanna'].HasExited) { Stop-Process -Id $script:Procs['hanna'].Id -Force -ErrorAction SilentlyContinue } # she would wait 20 minutes for nobody
     }
     Wait-Exit 'hanna' 1310 | Out-Null
     if ($open -match ': True') {
@@ -3899,23 +4090,34 @@ if (-not $SkipHost) {
     }
 }
 
+$script:SharedWorld = ''
 if ($ready -or -not $SkipHost) {
     Add-Result 'crafting+vitals' 'a client drinks from water through the rules' (([bool]("$drinkA" -match 'ok=True')) -or ([bool]("$drinkD" -match 'ok=True'))) "Anna: $drinkA | Dora: $drinkD"
 }
 
 # ---------------------------------------------------------------- report
 
-foreach ($p in $script:Procs.Values) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
+Stop-Games
+# A selected group without a single check: a basic step before it failed (0.46: "nothing ran" must never be green).
+foreach ($g in @($script:GroupKeys.Keys | Sort-Object)) {
+    if ($script:OnlyKeys.Count -gt 0 -and -not ($script:GroupKeys[$g] | Where-Object { $script:OnlyKeys -contains $_ })) { continue }
+    if ($SkipHost -and @('power', 'generator', 'pylon') -contains $g) { continue } # only checked with the host
+    if (@($script:Results | Where-Object { $_.Group -eq $g }).Count -gt 0) { continue }
+    $why = if ($script:Trouble.Count) { ($script:Trouble.Keys | Sort-Object | ForEach-Object { "$_ $($script:Trouble[$_])" }) -join ' | ' } else { 'no check of it ran' }
+    $script:NotRun.Add([pscustomobject]@{ Group = $g; Why = $why })
+    $script:Results.Add([pscustomobject]@{ Group = $g; Name = 'the checks of this group'; Ok = $false; Detail = "not run because $why"; NotRun = $true })
+}
 Write-Host ''
 $failed = 0; $rulesFailed = 0; $allLines = @()
 foreach ($r in $script:Results) {
     $tag = if ($r.Ok) { 'PASS' } else { 'FAIL' }
     $line = "{0} [{1}] {2}: {3}" -f $tag, $r.Group, $r.Name, $r.Detail
     $allLines += $line
-    if (-not $r.Ok) { Write-Host $line } # passed checks: only in results.txt
+    if (-not $r.Ok -and -not $r.NotRun) { Write-Host $line } # passed checks: only in results.txt
     if (-not $r.Ok) { if ($r.Group -eq 'needs rules') { $rulesFailed++ } else { $failed++ } }
 }
 [IO.File]::WriteAllLines((Join-Path $RunDir 'results.txt'), [string[]]$allLines)
+foreach ($n in ($script:NotRun | Group-Object Group, { $_.Why -replace '; last lines: .*$', '' })) { Write-Host ("FAIL [{0}] {1} checks not run because {2}" -f $n.Group[0].Group, $n.Count, ($n.Group[0].Why -replace '; last lines: .*$', '')) }
 if ($failed + $rulesFailed -eq 0) { Write-Host 'ALLES OK' }
 Write-Host ("{0} checks, {1} failed; needs-rules checks failed: {2}. Logs: {3}" -f $script:Results.Count, ($failed + $rulesFailed), $rulesFailed, $RunDir)
 if ($failed -gt 0 -or ($Strict -and $rulesFailed -gt 0)) { exit 1 }
