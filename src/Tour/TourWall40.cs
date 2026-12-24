@@ -290,24 +290,36 @@ public partial class Main
         await WaitFor(() => !InGame || (u = _session.Units.All.FirstOrDefault(x => x.Kind == MilitaryRules.Archer && Dist(x.X, x.Z, hx - 2.5, hz + 6.5) < 3)) != null, 8);
         if (!InGame) return;
         float drawn = float.NaN;
-        double bestGate = double.MaxValue;
         bool arrived = false;
+        int walks = 0;
         if (u != null)
         {
             p.WalkTo(hx + 0.5, hz + 5.5, 0);
-            _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Move, hx + 3.5, hz + 0.5));
-            arrived = await WaitFor(() =>
+            // 0.49: whether a frame falls on the two seconds over the gate, and whether the drawn height has caught up by then,
+            // depends on the frame rate (r43d: no frame over the gate, r46g: one, still climbing). He walks to and fro on top
+            // until one frame showed him there; one drawn below on every walk stays an error.
+            bool Shown() => Math.Abs(drawn - deck) < 0.4f;
+            async Task<bool> Cross(double x) // along the top to the wall's end at x
             {
-                if (!InGame) return true;
-                if (_world.Units.ShownPosition(u.Id) is not { } s) return false;
-                // closest sample to the gate centre: under load a frame can skip the 1x1 square
-                double dg = Dist(s.X, s.Z, hx + 0.5, hz + 0.5);
-                if (dg < 0.75) { bestGate = Math.Min(bestGate, dg); float h = _world.Units.ShownHeight(u.Id); if (float.IsNaN(drawn) || Math.Abs(h - deck) < Math.Abs(drawn - deck)) drawn = h; } // 0.46 (r46g): under load the drawn height can lag a long frame behind the climb; the best sample over the gate counts
-                return Dist(s.X, s.Z, hx + 3.5, hz + 0.5) < 0.7;
-            }, 45);
+                walks++;
+                _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Move, x, hz + 0.5));
+                return await WaitFor(() =>
+                {
+                    if (!InGame) return true;
+                    if (_world.Units.ShownPosition(u.Id) is not { } s) return false;
+                    if (Dist(s.X, s.Z, hx + 0.5, hz + 0.5) < 0.75)
+                    {
+                        float h = _world.Units.ShownHeight(u.Id);
+                        if (float.IsNaN(drawn) || Math.Abs(h - deck) < Math.Abs(drawn - deck)) drawn = h;
+                    }
+                    return Dist(s.X, s.Z, x, hz + 0.5) < 0.7;
+                }, 45);
+            }
+            arrived = await Cross(hx + 3.5);
+            for (int i = 0; i < 4 && InGame && arrived && !Shown(); i++) arrived = await Cross(i % 2 == 0 ? hx - 1.5 : hx + 3.5);
             if (!InGame) return;
         }
-        GD.Print(Inv($"[mp] wall40-unit: unit=#{u?.Id ?? 0} arrived={arrived} drawn-over-gate={drawn:0.0} deck={deck:0.0} ok={arrived && Math.Abs(drawn - deck) < 0.4f}"));
+        GD.Print(Inv($"[mp] wall40-unit: unit=#{u?.Id ?? 0} arrived={arrived} drawn-over-gate={drawn:0.0} deck={deck:0.0} walks={walks} ok={arrived && Math.Abs(drawn - deck) < 0.4f}"));
         if (u != null) _session.Actions.Send(new DebugTroopsCommand("clear"));
         _session.Actions.Send(new JobPriorityCommand("build", jobs0 != null && jobs0.TryGetValue("build", out int b0) ? b0 : 0));
     }

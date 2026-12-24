@@ -364,9 +364,14 @@ public partial class Main
             if (_session.Buildings.Get(pad.Site) is { } ps)
             {
                 var pf = ps.GetFootprint();
-                p.WalkTo(pf.CenterX - 3, pf.CenterZ);
-                await WaitFor(() => !InGame || !p.HasTarget, 30); // 0.46: 15 s were too few for a long way round
-                if (!InGame) return;
+                // 0.49 (r46b: "at=26.9m", so the server refused the cancel): until he is there, from another side if one has no way.
+                foreach (var (dx, dz) in new[] { (-3, 0), (3, 0), (0, 3), (0, -3) })
+                {
+                    p.WalkTo(pf.CenterX + dx, pf.CenterZ + dz, 0);
+                    await WaitFor(() => !InGame || !p.HasTarget || pf.DistanceTo(p.WorldX, p.WorldZ) < 2.5, 60);
+                    if (!InGame) return;
+                    if (pf.DistanceTo(p.WorldX, p.WorldZ) < 4) break;
+                }
             }
             if (_session.Buildings.Get(pad.Site) is { } cs) cancelAt = Inv($"{cs.GetFootprint().DistanceTo(p.WorldX, p.WorldZ):0.0}m");
             _session.Actions.Send(new RemoveBuildingCommand(pad.Site)); // cancel the site: gone at once, its plan dropped

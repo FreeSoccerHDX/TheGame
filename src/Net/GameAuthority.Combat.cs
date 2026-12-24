@@ -168,6 +168,7 @@ public sealed partial class GameAuthority
         var w = CombatRules.HeroWeapon(p.Inventory);
         double reach = PlayerRadius + w.Reach + CombatRules.RadiusOf(u) + ReachSlack;
         if (u.Activity == UnitActivity.Walk) reach += ChaseRules.MovingLead; // 0.40: the hero sees a running enemy where it was a moment ago
+        if (Distance(p, u.X, u.Z) > reach && AllowDebugCommands) Godot.GD.Print(System.FormattableString.Invariant($"[combat] blow of #{netId} on #{unitId} refused: {Distance(p, u.X, u.Z):0.00} m, reach {reach:0.00}, hero ({p.X:0.0}, {p.Z:0.0}), target ({u.X:0.0}, {u.Z:0.0})"));
         if (Distance(p, u.X, u.Z) > reach) return; // out of reach (latency): ignored, the next swing tries again
         double now = Changes.Now;
         if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return; // 0.16: "Angriffstempo"
