@@ -234,7 +234,8 @@ public partial class Main
         }
         _session.Actions.EventReceived += OnEvent;
         double hx = p.WorldX, hz = p.WorldZ, ux = hx, uz = hz, sx = hx, sz = hz;
-        float dist0 = rig.TargetDistance, pitch0 = rig.TargetPitch;
+        float dist0 = rig.TargetDistance, pitch0 = rig.TargetPitch, edgePan = rig.EdgePanMargin;
+        rig.EdgePanMargin = 0f; // the mouse of an earlier step may rest at a window edge
         try
         {
             rig.SetFreeMode(false);
@@ -351,6 +352,7 @@ public partial class Main
                 _session.Actions.Send(new DebugSpawnEnemyCommand(null, sx, sz, 0));
                 rig.SetFreeMode(false);
                 rig.ZoomTo(dist0, pitch0);
+                rig.EdgePanMargin = edgePan;
                 await Wait(0.5);
                 GD.Print($"[mp] camview-see: {see} ok={okSee}");
                 GD.Print($"[mp] camview-spy: {spy} ok={okSpy}");

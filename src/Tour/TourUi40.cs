@@ -393,6 +393,9 @@ public partial class Main
         double hx = p.WorldX, hz = p.WorldZ;
         var jobs0 = new Dictionary<string, int>(_session.Village.JobsOf(team) ?? new Dictionary<string, int>());
         Building chest = null;
+        // The mouse of an earlier step may rest at a window edge: it would pan the free camera away from the house.
+        float edgePan = rig.EdgePanMargin;
+        rig.EdgePanMargin = 0f;
         try
         {
             var tc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team && b.Construction == null);
@@ -434,9 +437,12 @@ public partial class Main
             rig.SetFreeMode(true);
             rig.Focus = new Vector3((float)(tf.CenterX - _world.OriginX), p.GroundAt(tf.CenterX, tf.CenterZ), (float)(tf.CenterZ - _world.OriginZ));
             rig.ZoomTo(28, 58);
+            var mouse = GetViewport().GetMousePosition();
+            var size = GetViewport().GetVisibleRect().Size;
+            GD.Print(Inv($"[mp] ui40: mouse at ({mouse.X:0}, {mouse.Y:0}) of {size.X:0} x {size.Y:0}, window focused {DisplayServer.WindowIsFocused()}, edge pan margin {edgePan:0} px off for the step"));
             await Wait(1.5);
-            // 0.49 (r43c, r471a: three clicks on the middle opened nothing): a worker or a pile in front of the middle takes the
-            // click, as in the game. She clicks a part of the house that is free, once the camera stands still.
+            // 0.49 (r43c, r471a: three clicks on the middle opened nothing): she clicks a part of the house in view that no
+            // worker or pile covers (they take the click, as in the game), once the camera stands still.
             if (_hud.Build.IsOpen) _hud.Build.Close();
             string open = "", clicks = "";
             for (int tries = 0; tries < 3 && InGame && open != "village"; tries++)
@@ -457,7 +463,7 @@ public partial class Main
                 if (!InGame) return;
                 if (at is not { } point)
                 {
-                    clicks += $" no free point ({why});";
+                    clicks += $" no free point ({why}; camera {Dist(rig.Focus.X + _world.OriginX, rig.Focus.Z + _world.OriginZ, tf.CenterX, tf.CenterZ):0} m from the house, free {rig.FreeMode}, first person {rig.FirstPerson});";
                     continue;
                 }
                 Click(point);
@@ -530,6 +536,7 @@ public partial class Main
             {
                 CloseBuildingWindows();
                 rig.SetFreeMode(false);
+                rig.EdgePanMargin = edgePan;
                 await SetPerkForTest(ResearchPerks.MindControl, mind0);
                 if (chest != null) a.Send(new RemoveBuildingCommand(chest.Id));
                 await Wait(0.5);
