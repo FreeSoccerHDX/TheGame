@@ -90,6 +90,7 @@ function Write-Settings([string]$name, [string]$playerName, [string]$playerId) {
 function Quote([string]$a) { if ($a -match '\s') { return '"' + $a + '"' } return $a }
 
 function Start-Game([string]$name, [string[]]$gameArgs, [switch]$Server) {
+    $script:StartArgs[$name] = [pscustomobject]@{ Args = $gameArgs; Server = [bool]$Server } # Restart-Crashed
     # 0.49: every server its own config folder (server.json, identities.json, bans.json). By default it is the folder above the saves, here
     # the run folder: all servers shared one identities.json, and the Dora of the diplomacy test made the host's Dora a "known name"
     # whose window took her keys. Games that join the same server again still meet the same file.
@@ -111,6 +112,31 @@ function Start-Game([string]$name, [string[]]$gameArgs, [switch]$Server) {
     $script:Procs[$name] = $p
     Write-Host ("{0:HH:mm:ss} started {1} (pid {2})" -f (Get-Date), $name, $p.Id)
     return $p
+}
+
+# 0.49: Godot itself sometimes crashes while it starts (0xC06D007F, only the engine's banner in the log). Such a game never
+# ran a line of ours: it is named with its own line (START CRASH, again at the end) and started once more. Only in this case:
+# not after its first own line ("[..."), not when it ended with 0 or was stopped by this script (-1), not a second time.
+# Looks at every game, not only the one waited for (its partner would wait in vain). True when $name was started again.
+$script:StartArgs = @{}
+$script:StartCrash = @{} # game -> exit code of its first start
+$script:StartSeen = @{}  # game -> the ended process already looked at
+function Restart-Crashed([string]$name) {
+    $again = $false
+    foreach ($n in @($script:Procs.Keys)) {
+        $p = $script:Procs[$n]
+        if (-not $p.HasExited -or $script:StartSeen[$n] -eq $p) { continue }
+        $script:StartSeen[$n] = $p
+        $p.WaitForExit() # exit code
+        if (@(0, -1) -contains $p.ExitCode -or -not $script:StartArgs[$n] -or $script:StartCrash[$n]) { continue }
+        if (@((Update-Log $n).Lines.ToArray() -match '^\[').Count -gt 0) { continue }
+        $script:StartCrash[$n] = '0x{0:X8}' -f $p.ExitCode
+        Write-Host ("{0:HH:mm:ss} START CRASH {1}: the engine ended with {2} before the game's first line; starting it once more (log: {1}_startcrash.out)" -f (Get-Date), $n, $script:StartCrash[$n])
+        foreach ($e in 'out', 'err') { Move-Item -Force -LiteralPath (Join-Path $RunDir "$n.$e") (Join-Path $RunDir "$($n)_startcrash.$e") -ErrorAction SilentlyContinue }
+        Start-Game $n $script:StartArgs[$n].Args -Server:$script:StartArgs[$n].Server | Out-Null
+        if ($n -eq $name) { $again = $true }
+    }
+    return $again
 }
 
 # What is known of a game's log and progress. New text is read from where the last read ended; a line still being written
@@ -201,6 +227,7 @@ function Wait-Game([string]$name, [string]$pattern, [int]$seconds) {
     $from = 0
     while ($true) {
         $over = $p.HasExited # before the read: a last line written in between is not missed
+        if (Restart-Crashed $name) { $p = $script:Procs[$name]; $from = 0; $began = Get-Date; continue }
         $log = Update-Log $name
         if ($pattern -and $log.Lines.Count -gt $from) {
             $hit = @($log.Lines.GetRange($from, $log.Lines.Count - $from).ToArray() -match $pattern)
@@ -211,7 +238,8 @@ function Wait-Game([string]$name, [string]$pattern, [int]$seconds) {
             $p.WaitForExit() # exit code
             if (-not $script:Trouble.ContainsKey($name)) {
                 $refused = @($log.Lines.ToArray() -match '^\[mp\] join failed') | Select-Object -First 1
-                if (-not $log.Ready) { Set-Trouble $name "ended (exit $($p.ExitCode)) before it was ready" }
+                if (-not $log.Ready -and $script:StartCrash[$name]) { Set-Trouble $name "crashed at its start ($($script:StartCrash[$name])) and ended again (exit $($p.ExitCode)) before it was ready" }
+                elseif (-not $log.Ready) { Set-Trouble $name "ended (exit $($p.ExitCode)) before it was ready" }
                 elseif ($refused -and $p.ExitCode -ne 0) { Set-Trouble $name "could not join ($refused)" }
             }
             return 'exit'
@@ -248,7 +276,9 @@ function Wait-Line([string]$name, [string]$pattern, [int]$seconds) {
 function Wait-Exit([string]$name, [int]$seconds) {
     $p = $script:Procs[$name]
     if (-not $p) { return $false }
-    if ((Wait-Game $name '' $seconds) -ne 'exit') {
+    $end = Wait-Game $name '' $seconds
+    $p = $script:Procs[$name] # may have been started again
+    if ($end -ne 'exit') {
         if (-not $p.HasExited) {
             Write-Host "$name did not finish within $seconds s and gets no further, stopping it; last lines: $(Get-LogEnd $name)"
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
@@ -1878,17 +1908,9 @@ if ($ready) {
     Add-Result $G 'Ben connects' ([bool]$bJoined) "$bJoined"
 
     if ($aJoined -and -not $script:Short) {
-        # 0.37 fix: one retry when the process died before it even tried to join (r37c: a native start-up crash, exit
-        # 0xC06D007F after 15 s with only the engine banner in the log, under the load of ten parallel shards).
-        for ($try = 1; $try -le 2; $try++) {
-            Start-Game 'anna2' @("--join=$join", '--name=Anna', '--mp-test=reject', '--mp-time=10', "--saves=$RunDir\anna2_saves", "--settings=$setC") | Out-Null
-            Wait-Exit 'anna2' 120 | Out-Null
-            $rej = Get-Line 'anna2' '^\[mp\] join failed'
-            if ($rej -or $try -eq 2 -or (Get-Line 'anna2' '^\[mp\] ')) { break }
-            Write-Host "anna2 ended without any [mp] line (exit $($script:Procs['anna2'].ExitCode)): trying once more"
-            Move-Item -Force (Join-Path $RunDir 'anna2.out') (Join-Path $RunDir 'anna2_try1.out') -ErrorAction SilentlyContinue
-            Move-Item -Force (Join-Path $RunDir 'anna2.err') (Join-Path $RunDir 'anna2_try1.err') -ErrorAction SilentlyContinue
-        }
+        Start-Game 'anna2' @("--join=$join", '--name=Anna', '--mp-test=reject', '--mp-time=10', "--saves=$RunDir\anna2_saves", "--settings=$setC") | Out-Null
+        Wait-Exit 'anna2' 120 | Out-Null
+        $rej = Get-Line 'anna2' '^\[mp\] join failed'
         Add-Result $G 'second "Anna" is rejected (name taken)' ([bool]$rej -and $rej -match 'vergeben' -and $script:Procs['anna2'].ExitCode -eq 0) "$rej (exit $($script:Procs['anna2'].ExitCode))"
     }
 
@@ -4118,6 +4140,7 @@ foreach ($r in $script:Results) {
 }
 [IO.File]::WriteAllLines((Join-Path $RunDir 'results.txt'), [string[]]$allLines)
 foreach ($n in ($script:NotRun | Group-Object Group, { $_.Why -replace '; last lines: .*$', '' })) { Write-Host ("FAIL [{0}] {1} checks not run because {2}" -f $n.Group[0].Group, $n.Count, ($n.Group[0].Why -replace '; last lines: .*$', '')) }
+foreach ($n in @($script:StartCrash.Keys | Sort-Object)) { Write-Host "START CRASH ${n}: the engine ended with $($script:StartCrash[$n]) before the game's first line; it was started once more" }
 if ($failed + $rulesFailed -eq 0) { Write-Host 'ALLES OK' }
 Write-Host ("{0} checks, {1} failed; needs-rules checks failed: {2}. Logs: {3}" -f $script:Results.Count, ($failed + $rulesFailed), $rulesFailed, $RunDir)
 if ($failed -gt 0 -or ($Strict -and $rulesFailed -gt 0)) { exit 1 }

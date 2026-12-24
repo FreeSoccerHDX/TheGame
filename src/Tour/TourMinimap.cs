@@ -479,7 +479,7 @@ public partial class Main
                 GD.Print($"[mp] mm: placed posts #{open?.Id} #{secret?.Id} and waypoints, own pennants {labels?.FlagColorOf(open?.Id ?? 0)}/{labels?.FlagColorOf(secret?.Id ?? 0)} ok={open != null && secret != null && all && own}");
 
                 // Bodo joins next to Mira; after his checks she jumps far away.
-                await WaitFor(() => !InGame || dir.Players.Count >= 2, 90);
+                if (!await MpMeet49("minimap", dir)) return; // 0.49: listed is not enough, he may still load
                 await Wait(30);
                 if (!InGame) return;
                 _session.Actions.Send(new DebugInterestCommand("teleport", p.WorldX + 900, p.WorldZ + 400));
@@ -489,6 +489,7 @@ public partial class Main
             }
             else
             {
+                if (!await MpMeet49("minimap", dir)) return;
                 bool seen = await WaitFor(() => !InGame || Named("Turm Offen") != null, 20);
                 var turm = Named("Turm Offen");
                 if (!InGame || turm == null)

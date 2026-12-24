@@ -41,23 +41,34 @@ public partial class Main
     }
 
 #if !GW_PLAYER
-    /// <summary>Roles of mp_test.ps1 whose steps begin by waiting for the second player.</summary>
+    /// <summary>
+    /// Both roles of every pair of mp_test.ps1 that begins its step together (<see cref="MpPartner"/>). Not here: roles that
+    /// run alone or as a third player ("w6c"), and pairs whose first player works before the second one is started
+    /// ("mma", "wpa", "sp4a"): these meet inside their step (<see cref="MpMeet49"/>).
+    /// </summary>
     static readonly HashSet<string> MpPairRoles = new()
     {
         "dipa", "dipb", "clana", "clanb", "c43a", "c43b", "a47a", "a47b", "a47r1", "a47r2", "mila", "milb", "sga", "sgb", "cqa", "cqb",
         "twa", "twb", "eva", "evb", "mka", "pga", "cga", "k49a", "j9a", "k9a", "c4a", "h4a", "l5a", "ho5a", "ho6a", "w49a", "u9a", "m6a",
         "c5a", "w6a", "dr6a", "d6a", "o5a", "hc5a",
+        "mkb", "pgb", "cgb", "k49b", "j9b", "k9b", "c4b", "h4b", "l5b", "ho5b", "ho6b", "w49b", "u9b", "m6b", "c5b", "w6b", "dr6b", "d6b",
+        "o5b", "hc5b",
     };
+
+    /// <summary>True once <see cref="MpPartner"/> gave up: the steps do not wait for the second player again.</summary>
+    bool _mpAlone;
 
     /// <summary>
     /// Waits for the second player before the steps' own (short) waits begin, so that a guest whose game starts slowly
-    /// takes nothing off their time. True when he came; after ten minutes the steps run alone and say what is missing.
+    /// takes nothing off their time. A player is listed while he still loads: both also say "bereit" from their own worlds
+    /// (<see cref="MpMeet49"/>). True when he came; after ten minutes the steps run alone and say what is missing.
     /// </summary>
     async Task<bool> MpPartner(IPlayerDirectory dir)
     {
         ulong start = Time.GetTicksMsec();
         while (InGame && dir.Players.Count < 2 && Time.GetTicksMsec() - start < 600_000) await Frames(1);
-        bool came = dir.Players.Count >= 2;
+        bool came = dir.Players.Count >= 2 && await MpMeet49("pair", dir, 600);
+        _mpAlone = !came;
         GD.Print($"[mp] partner {(came ? "came" : "did not come")} after {(Time.GetTicksMsec() - start) / 1000} s");
         return came;
     }
