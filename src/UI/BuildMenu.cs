@@ -289,6 +289,8 @@ public partial class BuildMenu : Control, INeedsMouse
         if (_inventory != null) _inventory.Changed += CostsChanged;
         ResetPreview(); // 0.40
         _undo.Clear(); // 0.49
+        _placedSeen.Clear(); // 0.49: another world uses the same ids again: its sites were taken for known ones (no hero building, no undo)
+        _clicked.Clear();
         HookActions();
         BuildCards();
     }
