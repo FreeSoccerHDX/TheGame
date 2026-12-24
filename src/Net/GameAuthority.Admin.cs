@@ -94,7 +94,7 @@ public sealed partial class GameAuthority
     public void WelcomeAdmin(int netId)
     {
         if (Admin?.Config.Motd is { Length: > 0 } motd) Sink?.Send(netId, new ChatEvent(ConsoleNetId, "Server", motd, ChatKind.Motd));
-        if (IsAdmin(netId)) Sink?.Send(netId, new ChatEvent(ConsoleNetId, "Server", "Du hast Adminrechte. „/hilfe“ zeigt die Befehle.", ChatKind.System));
+        if (IsAdmin(netId)) Sink?.Send(netId, new ChatEvent(ConsoleNetId, "Server", "Du hast Adminrechte. „/help“ zeigt die Befehle.", ChatKind.System));
         BroadcastAdmins(); // 0.31: also every player's command list
     }
 
@@ -317,7 +317,7 @@ public sealed partial class GameAuthority
             case "say":
             {
                 string msg = AdminCommands.Rest(t, 1);
-                if (msg.Length == 0) return ("Was soll gesagt werden? /say <Text>", true);
+                if (msg.Length == 0) return ("Was soll gesagt werden? /say <text>", true);
                 ServerSay(netId == ConsoleNetId ? msg : $"{msg} ({name})");
                 return ("", false);
             }

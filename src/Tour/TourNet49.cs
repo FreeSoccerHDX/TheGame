@@ -240,7 +240,7 @@ public partial class Main
     /// as a guest, becomes a member and may; clan chat, whisper; founds a clan and gives it up for the village after a
     /// question with numbers; sees the banner while the host stands still; the world is closed and opens at another
     /// port: the same hero; a restart reconnects him by itself. r9c is the same player on another machine: the server says
-    /// that it knows the name, "/zuordnen" gives him his hero.
+    /// that it knows the name, "/identity" gives him his hero.
     /// </summary>
     async Task MpRights49(string role)
     {
@@ -318,9 +318,9 @@ public partial class Main
         await WaitFor(() => Guest49() != null, 60);
         string id = Guest49()?.PlayerId;
         await WaitFor(() => _chat.HistoryText.Contains("bereit 4"), 60);
-        _session.Actions.Send(new ChatCommand($"/zuordnen #{Guest49()?.NetId} Gustl"));
+        _session.Actions.Send(new ChatCommand($"/identity #{Guest49()?.NetId} Gustl"));
         bool his = await WaitFor(() => Guest49()?.PlayerId == gustl, 90);
-        say($"host: another machine is another player {id != gustl}, after /zuordnen the earlier one {his} ({_chat.LastLineText})", let && id != null && id != gustl && his);
+        say($"host: another machine is another player {id != gustl}, after /identity the earlier one {his} ({_chat.LastLineText})", let && id != null && id != gustl && his);
         await WaitFor(() => Guest49() == null, 60);
     }
 
@@ -385,7 +385,7 @@ public partial class Main
     async Task RightsOther49(Action<string, bool> say)
     {
         string first = _client.Players.First(p => p.NetId == _client.LocalNetId).PlayerId;
-        say($"other machine: '{_overlay.ShownTitle}'", _client.NameKnown && _overlay.ShownText.Contains("/zuordnen Gustl"));
+        say($"other machine: '{_overlay.ShownTitle}'", _client.NameKnown && _overlay.ShownText.Contains("/identity Gustl"));
         _overlay.Close();
         await Wait(1);
         _session.Actions.Send(new ChatCommand("bereit 4"));

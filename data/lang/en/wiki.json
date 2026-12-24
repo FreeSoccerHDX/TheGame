@@ -363,7 +363,7 @@
     "Im Pausemenü öffnest du deine Welt mit „Für Mitspieler öffnen“. Das Fenster zeigt die Adressen zum Weitergeben, dazu Passwort, Plätze und wer beitreten darf. Einer fremden Welt trittst du über „Mehrspieler“ im Hauptmenü bei; offene Welten im selben Netz erscheinen dort von selbst.\n\nDas Dorf gehört dem Host. Gäste helfen mit, abreißen, forschen und Vorräte ausgeben dürfen nur Mitglieder. {key:show_players} zeigt die Spielerliste, {key:chat} den Chat.": "In the pause menu, open your world with “Open to Players”. The window shows the addresses to pass on, plus the password, slots, and who may join. Join someone else's world under “Multiplayer” in the main menu; open worlds on the same network appear there on their own.\n\nThe village belongs to the host. Guests help out, but only members may demolish, research, and spend supplies. {key:show_players} shows the player list, {key:chat} the chat.",
     "{key:toggle_diplomacy} öffnet Clans und Diplomatie. Gründe einen Clan, lade ein oder frage um Beitritt. Jeder Clan hat sein eigenes Dorf, Lager, Forschung und eigene Ereignisse; alle Mitglieder steuern mit (optional mit Rängen).\n\nZwischen Clans: Bündnis, Krieg und Handel. Kämpfe zwischen Spielern nur, wenn der Server PvP erlaubt.": "{key:toggle_diplomacy} opens clans and diplomacy. Found a clan, invite others, or ask to join. Every clan has its own village, storage, research, and events; all members control it together (with ranks if you like).\n\nBetween clans: alliance, war, and trade. Players can only fight each other if the server allows PvP.",
     "Chat und Befehle": "Chat and commands",
-    "{key:chat} öffnet den Chat. Der Knopf „Alle“ oder Tab in der leeren Zeile wechselt zum Clan-Chat, „/w Name Text“ flüstert einem Spieler. Befehle beginnen mit „/“, zum Beispiel /hilfe, /wegpunkt; dort vervollständigt Tab. Admins haben weitere Befehle (/kick, /save, /backup).": "{key:chat} opens the chat. The “All” button or Tab in the empty line switches to clan chat, “/w Name Text” whispers to a player. Commands start with “/”, for example /hilfe, /wegpunkt; Tab completes them. Admins have more commands (/kick, /save, /backup)."
+    "{key:chat} öffnet den Chat. Der Knopf „Alle“ oder Tab in der leeren Zeile wechselt zum Clan-Chat, „/w name text“ flüstert einem Spieler. Befehle beginnen mit „/“, zum Beispiel /help, /waypoint; dort vervollständigt Tab. Admins haben weitere Befehle (/kick, /save, /backup).": "{key:chat} opens the chat. The “All” button or Tab in the empty line switches to clan chat, “/w name text” whispers to a player. Commands start with “/”, for example /help, /waypoint; Tab completes them. Admins have more commands (/kick, /save, /backup)."
   },
   "src/Game/Onboarding44.cs": {
     "Automatisch": "Automatic",
@@ -371,6 +371,7 @@
     "\\{(cost|train):([a-z0-9_.]+)\\}": "(cost|train)",
     "schließen": "close",
     "Gegner angreifen": "Attack enemy",
+    "ausweichen": "dodge",
     "Befehl": "Command",
     "Stopp": "Stop",
     "Haltung": "Stance",
@@ -422,6 +423,7 @@
   "src/Game/WorldEvents.cs": {
     "version {0} is newer than {1}": "version {0} is newer than {1}",
     "{0}:{1} min": "{0}:{1} min",
+    "hier": "here",
     "Frühling": "Spring",
     "Sommer": "Summer",
     "Herbst": "Fall",

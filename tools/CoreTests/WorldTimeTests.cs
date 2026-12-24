@@ -67,9 +67,9 @@ public static class WorldTimeTests
         Assert.Near(22.0, WorldClock.ParseClock("22").Value, 1e-9, "22");
         Assert.Near(0.0, WorldClock.ParseClock("24:00").Value, 1e-9, "24:00 = midnight");
         Assert.True(WorldClock.ParseClock("25:00") == null && WorldClock.ParseClock("aa") == null && WorldClock.ParseClock("10:61") == null && WorldClock.ParseClock(null) == null, "invalid times");
-        Assert.Equal(WeatherKind.Fog, WeatherSchedule.Parse("Nebel"), "German name");
-        Assert.Equal(WeatherKind.Storm, WeatherSchedule.Parse("storm"), "English name");
-        Assert.Equal(WeatherKind.Cloudy, WeatherSchedule.Parse("Bewölkt"), "umlaut");
+        Assert.Equal(WeatherKind.Fog, WeatherSchedule.Parse("Fog"), "any case");
+        Assert.Equal(WeatherKind.Storm, WeatherSchedule.Parse("storm"), "name");
+        Assert.True(WeatherSchedule.Parse("Nebel") == null, "commands are English only");
         Assert.True(WeatherSchedule.Parse("hail") == null, "unknown");
         Assert.Equal("Gewitter", WeatherSchedule.Name(WeatherKind.Storm), "name");
     }

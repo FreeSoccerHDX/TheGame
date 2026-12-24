@@ -160,7 +160,8 @@ public sealed class LangScan
                 case ElementAccessExpressionSyntax or BracketedArgumentListSyntax: return true;
                 case ObjectCreationExpressionSyntax o when _config.SkipCalls.Contains(o.Type.ToString().Split('.')[^1]) && child is ArgumentListSyntax: return true;
                 case InvocationExpressionSyntax call when child is ArgumentListSyntax && _config.SkipCalls.Contains(NameOf(call.Expression)): return true;
-                case AssignmentExpressionSyntax a when a.Right == child && _config.SkipFields.Contains(a.Left.ToString().Split('.')[^1]): return true;
+                case AssignmentExpressionSyntax a when a.Right == child && _config.SkipFields.Contains(a.Left.ToString().Split('.')[^1]):
+                    return !(e is LiteralExpressionSyntax shown && _config.Words.Contains(shown.Token.ValueText)); // "words": a name the player reads (boats)
                 case VariableDeclaratorSyntax v when _config.SkipFields.Contains(v.Identifier.Text): return true;
                 case MemberDeclarationSyntax m: return m is MethodDeclarationSyntax { Identifier.Text: var name } && _config.SkipCalls.Contains(name);
             }

@@ -378,7 +378,7 @@
       "title": "Chat und Befehle",
       "category": "mehrspieler",
       "aliases": ["Chat"],
-      "text": "{key:chat} öffnet den Chat. Der Knopf „Alle“ oder Tab in der leeren Zeile wechselt zum Clan-Chat, „/w Name Text“ flüstert einem Spieler. Befehle beginnen mit „/“, zum Beispiel /hilfe, /wegpunkt; dort vervollständigt Tab. Admins haben weitere Befehle (/kick, /save, /backup).",
+      "text": "{key:chat} öffnet den Chat. Der Knopf „Alle“ oder Tab in der leeren Zeile wechselt zum Clan-Chat, „/w name text“ flüstert einem Spieler. Befehle beginnen mit „/“, zum Beispiel /help, /waypoint; dort vervollständigt Tab. Admins haben weitere Befehle (/kick, /save, /backup).",
     },
     // ---------------------------------------------------------------- generated entries: extra words and links
     { "id": "building.forester", "aliases": ["Förstern", "Försters"], "see": ["wiki.forestry"] },

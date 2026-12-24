@@ -20,7 +20,7 @@ public static class WaypointTests
         add("waypoints: joining a clan shows its waypoints at once, leaving hides them; alliances share 'Verbündete'", Clans);
         add("waypoints: edit and remove rights, built ones only go with their post, limit of 100 per player", Rights);
         add("waypoints: a marker building gets a waypoint (owner, private), demolishing removes it; a late joiner gets all at once", MarkerAndJoin);
-        add("waypoints: '/wegpunkt hier' and '/wegpunkt liste' in the chat", Chat);
+        add("waypoints: '/waypoint here' and '/waypoint list' in the chat", Chat);
         add("waypoints: waypoints.json round trip, capture = sync save bytes, worlds without the file load empty", Saving);
     }
 
@@ -212,14 +212,14 @@ public static class WaypointTests
     static void Chat()
     {
         var (a, s) = Setup();
-        a.Handle(P2, new ChatCommand("/wegpunkt hier Mein Lager"));
+        a.Handle(P2, new ChatCommand("/waypoint here Mein Lager"));
         var w = a.Waypoints.All.FirstOrDefault(x => x.Name == "Mein Lager");
         Assert.True(w != null && w.Owner == "p2" && Math.Abs(w.X - 3000) < 0.01 && w.Share == WaypointShare.Me, "set at the hero, private");
         Add(a, P1, "Turm", WaypointShare.All, 3010, 3000);
-        a.Handle(P2, new ChatCommand("/wegpunkt liste"));
+        a.Handle(P2, new ChatCommand("/waypoint list"));
         string reply = string.Join("\n", s.Events.Where(e => e.To == P2).Select(e => e.Event).OfType<ChatEvent>().Select(c => c.Text));
         Assert.True(reply.Contains("Wegpunkte (2)") && reply.Contains("Mein Lager") && reply.Contains("Turm") && reply.Contains("10 m"), "list: " + reply);
-        Assert.True(a.CanRun(P3, "wegpunkt"), "every player may use it");
+        Assert.True(a.CanRun(P3, "waypoint"), "every player may use it");
     }
 
     static void Saving()

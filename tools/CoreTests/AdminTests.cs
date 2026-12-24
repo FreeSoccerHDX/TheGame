@@ -211,8 +211,8 @@ public static class AdminTests
     {
         Assert.True(AdminCommands.Tokenize("  /kick \"Udo Meier\" zu   laut ").SequenceEqual(new[] { "/kick", "Udo Meier", "zu", "laut" }), "quotes");
         Assert.Equal("kick", AdminCommands.NameOf("/KICK Udo"), "case");
-        Assert.Equal("save", AdminCommands.NameOf("/speichern"), "German alias");
-        Assert.Equal("help", AdminCommands.NameOf("/hilfe"), "hilfe");
+        Assert.Equal("save", AdminCommands.NameOf("/SAVE"), "any case");
+        Assert.Equal("help", AdminCommands.NameOf("/help"), "help");
         Assert.True(AdminCommands.NameOf("hallo /kick") == null, "plain chat");
         Assert.True(AdminCommands.Check("kick", false)?.StartsWith("Dazu fehlen dir die Rechte") == true, "kick needs admin");
         Assert.True(AdminCommands.Check("players", false) == null && AdminCommands.Check("help", false) == null, "players and help for all");
@@ -294,7 +294,7 @@ public static class AdminTests
         Assert.False(a.IsAdmin(NetConst.HostNetId), "no host player on a dedicated server");
 
         // Udo (no admin) tries every admin command: all refused in German, nothing happens.
-        foreach (var cmd in new[] { "/kick Alma", "/ban Alma", "/save", "/backup", "/time 12:00", "/weather regen", "/say hi", "/op Udo", "/unban x", "/restore" })
+        foreach (var cmd in new[] { "/kick Alma", "/ban Alma", "/save", "/backup", "/time 12:00", "/weather rain", "/say hi", "/op Udo", "/unban x", "/restore" })
         {
             s.Events.Clear();
             a.Handle(6, new ChatCommand(cmd));
@@ -326,7 +326,7 @@ public static class AdminTests
         // Console: a line without slash works too, the reply is returned.
         string reply2 = a.RunConsole("save");
         Assert.True(c.Saves == 2 && reply2 == "Welt gespeichert.", $"console save: {reply2}");
-        string help = a.RunConsole("/hilfe");
+        string help = a.RunConsole("/help");
         Assert.True(help.Contains("/kick") && help.Contains("/restore"), "console help lists admin commands");
 
         // Single player / host: the own player (NetId 1) is admin; no kicking without a server.
@@ -362,11 +362,11 @@ public static class AdminTests
         a.Handle(5, new ChatCommand("/time 21:30"));
         Assert.True(Math.Abs(a.Clock.HourOfDay - 21.5) < 1e-6, "time set");
         Assert.True(s.Events.Any(e => e.Event is TimeEvent), "clock sent");
-        a.Handle(5, new ChatCommand("/weather gewitter"));
+        a.Handle(5, new ChatCommand("/weather storm"));
         Assert.Equal(WeatherKind.Storm, a.Clock.WeatherOverride, "weather set");
-        a.Handle(5, new ChatCommand("/wetter auto"));
+        a.Handle(5, new ChatCommand("/weather auto"));
         Assert.True(a.Clock.WeatherOverride == null, "weather back to the schedule");
-        a.Handle(5, new ChatCommand("/weather hagel"));
+        a.Handle(5, new ChatCommand("/weather hail"));
         Assert.True(s.ChatTo(5).Last().Kind == ChatKind.Error, "unknown weather refused");
         s.Events.Clear();
         a.Handle(5, new ChatCommand("/say Neustart um 20 Uhr"));

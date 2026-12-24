@@ -122,7 +122,7 @@ public static class ChatParts
 }
 
 /// <summary>
-/// Builds a rich chat line on the server (commands, mods): <c>new ChatBuilder().Text("Seite 1/3 ").Run("Weiter »", "/hilfe 2")</c>.
+/// Builds a rich chat line on the server (commands, mods): <c>new ChatBuilder().Text("Seite 1/3 ").Run("Weiter »", "/help 2")</c>.
 /// RunAsServer parts are added by GameAuthority.ServerRunPart (needs the sender's permission check).
 /// </summary>
 public sealed class ChatBuilder

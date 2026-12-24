@@ -199,7 +199,7 @@ public partial class Main
         GD.Print($"[mp] admin: Udo there {udo}, I am admin {_chat.LocalIsAdmin}");
         await MpCommandView("admin");
         // Udo tries his commands first and then says hello. 0.45 fix (r45b, shard M1): under load six seconds were too short,
-        // the kick came before his /hilfe was answered.
+        // the kick came before his /help was answered.
         await WaitFor(() => !InGame || _chat.LineTexts.Any(l => l.Contains("Hallo vom Spieler")), 45);
         await Wait(1.0);
         int lines = _chat.LineTexts.Count();
@@ -231,7 +231,7 @@ public partial class Main
     }
 
     /// <summary>
-    /// 0.31: what the player's chat offers (command list from the server, completion, /hilfe): "[mp] admin-commands: …".
+    /// 0.31: what the player's chat offers (command list from the server, completion, /help): "[mp] admin-commands: …".
     /// A player without rights must not see /kick; the admin sees it and completes player names.
     /// </summary>
     async Task MpCommandView(string role)
@@ -248,18 +248,18 @@ public partial class Main
         _chat.TypeForTest("");
         _chat.Close();
         int before = _chat.LineTexts.Count();
-        _chat.Send("/hilfe");
+        _chat.Send("/help");
         await WaitFor(() => _chat.LineTexts.Skip(before).Any(l => l.Contains(" von ")), 10);
         if (role != "user") // 0.49: with /allow, /deny and /w the kick is on the second page
         {
-            _chat.Send("/hilfe 2");
+            _chat.Send("/help 2");
             await WaitFor(() => _chat.LineTexts.Skip(before).Any(l => l.Contains("/kick")), 10);
         }
         var help = _chat.LineTexts.Skip(before).ToList();
         bool helpKick = help.Any(l => l.Contains("/kick"));
         bool ok = role == "user"
-            ? !_chat.CanUse("kick") && k.Count == 0 && all.Count == 5 && all.Contains("/w") && all.Contains("/help") && all.Contains("/waypoint") /* 0.32: /wegpunkt is public */ && !helpKick && help.Count >= 3
+            ? !_chat.CanUse("kick") && k.Count == 0 && all.Count == 5 && all.Contains("/w") && all.Contains("/help") && all.Contains("/waypoint") /* 0.32: /waypoint is public */ && !helpKick && help.Count >= 3
             : _chat.CanUse("kick") && k.SequenceEqual(new[] { "/kick " }) && all.Count >= 15 && names.Contains("Udo") && helpKick;
-        GD.Print($"[mp] admin-commands: {role} {_chat.Commands.Count} commands [{string.Join(",", all.Take(6))}…], groups [{string.Join(",", _chat.Groups)}], '/k' -> [{string.Join(",", k)}], '/kick U' -> [{string.Join(",", names)}], /hilfe lists /kick {helpKick} ({help.Count} lines) ok={ok}");
+        GD.Print($"[mp] admin-commands: {role} {_chat.Commands.Count} commands [{string.Join(",", all.Take(6))}…], groups [{string.Join(",", _chat.Groups)}], '/k' -> [{string.Join(",", k)}], '/kick U' -> [{string.Join(",", names)}], /help lists /kick {helpKick} ({help.Count} lines) ok={ok}");
     }
 }

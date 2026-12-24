@@ -64,8 +64,8 @@
   ],
   // Test code, load test, web admin page, debug tools, names of gnomes, data tables.
   "noTexts": [
-    "src/Tour/*", "src/Main/MpReady49.cs", "src/Net/LoadBench.cs", "src/Net/WebAdmin*", "src/Main/MainWebAdmin.cs", "src/Main/WebLogSink.cs", "src/Main/MainServerStats.cs", "src/UI/ProfilerOverlay.cs", "src/UI/RenderStats.cs",
-    "src/UI/DebugPanel.cs", "src/Game/Profiler.cs", "src/Game/GermanFormat.cs", "src/Game/Lang49.cs", "src/Game/TestSwitches49.cs", "src/World/ZFightScan.cs",
+    "src/Tour/*", "src/Main/MpReady49.cs", "src/Net/LoadBench.cs", "src/Net/WebAdmin*", "src/Main/MainWebAdmin.cs", "src/Main/WebLogSink.cs", "src/Main/MainServerStats.cs", "src/UI/RenderStats.cs",
+    "src/Game/Profiler.cs", "src/Game/GermanFormat.cs", "src/Game/Lang49.cs", "src/Game/TestSwitches49.cs", "src/World/ZFightScan.cs",
     "src/World/*Models*.cs", "src/World/Look48*.cs", "src/Core/ReleaseAssets.cs", "src/Core/CmdArgs.cs", "src/Core/LoadTrace49.cs", "src/Core/LangService49.cs",
     "data/balancing.json", "data/entities.json.bak"
   ],
@@ -77,14 +77,14 @@
   ],
   "skipFields": ["First", "Name", "ThemeTypeVariation", "Code", "FileName"],
   "words": [ "Strg+Z", "Umschalt+Linksklick", "Umschalt+Rechtsklick", "Alt+Rechtsklick", "Alt+Eingabe",
-    "Pos1", "VSync",
-    "abgerissen", "aktiv", "angehalten", "auswählen", "bedienen", "benutzen", "bereit", "bewacht", "bleiben", "bleibt", "deaktiviert", "einige", "erreicht", "feindlich", "feindselig", "fertig", "freundlich", "freundschaftlich",
-    "gelernt", "gemischt", "gering", "gesperrt", "hoch", "hungrig", "jetzt", "kalt", "keine", "klar", "kostenlos", "langsam", "leer", "letzte", "mager", "mitgeliefert", "mittel", "misstrauisch", "neutral", "nicht", "nichts",
+    "Pos1", "VSync", "Segelboot", "Großes Segelschiff", "Fischerboot",
+    "abgerissen", "aktiv", "angehalten", "ausweichen", "auswählen", "bedienen", "benutzen", "bereit", "bewacht", "bleiben", "bleibt", "deaktiviert", "einige", "erreicht", "feindlich", "feindselig", "fertig", "freundlich", "freundschaftlich",
+    "gelernt", "gemischt", "gering", "gesperrt", "gut", "hier", "hoch", "hungrig", "jetzt", "kalt", "keine", "klar", "kostenlos", "langsam", "leer", "letzt", "letzte", "mager", "mitgeliefert", "mittel", "misstrauisch", "neigen", "neutral", "nicht", "nichts",
     "niemand", "normal", "nordwestlich", "oder", "patrouilliert", "reich", "rennt", "repariert", "schnell", "schwimmt", "sichern", "steht", "trocken", "unbegrenzt", "unbekannt", "und", "unterworfen", "verlassen",
     "verschoben", "wartet", "westlich"
   ],
-  "ignore": [ // node names, terms of programs
-    "Skill-Details", "Mehrspieler-Test", "Vogelschau-Test", "Gnomeworks-Updater",
+  "ignore": [ "former name|player-id", // node names, terms of programs
+    "Consolas", "Cascadia Mono", "DejaVu Sans Mono", "Courier New", "Skill-Details", "Mehrspieler-Test", "Vogelschau-Test", "Gnomeworks-Updater",
     "Application", "Arg{0}", "Arm{0}", "Ash", "Batched", "Batched{0}", "Beard", "Bearer", "Build", "Builders", "Bulb", "Button", "Carriers", "Carts", "Coat", "Crowd", "Crowd{0}", "ERROR", "Entrance", "Extras", "FFFFFF", "Fallback", "Far",
     "Far{0}", "Flame", "Flow{0}", "Forearm{0}", "Foundation", "Game", "Get", "Give", "Glow", "Gnomeworks*.old", "Gnomeworks.csproj", "Gnomeworks/{0}", "HH:MM", "Hair", "Hat", "Head", "Hold", "Idle", "Intelligence", "Label", "Lamps",
     "Leg{0}", "Light", "Loads", "Master", "Model", "Moon", "Moustache", "Neighbour", "Nose", "Patrol", "People", "Programs", "Props", "RIFF", "Ring{0}", "Rotors", "SFX", "Scorch", "Shin{0}", "Slot", "Slot{0}", "Task", "Equip{0}",
@@ -94,6 +94,7 @@
     "{0}sees {1} {2}", "{0}removed {1}", "game.register_command: {0}"
   ],
   "ignoreLike": [
+    "^/[a-z]+( (--ip|<[^>]*>|\\[[^\\]]*\\]))*$", // usage of a chat command: English in every language
     "^\\[(?!/?(b|i|u|color|font|center|url|img|ul|ol|bgcolor|hint)\\b)[a-z0-9 _-]+\\]", // log lines "[save] …"
     "\\(\\?|\\\\[sbdw\\[(]|^\\^|\\[\\]|\\.gz$|yyyy-|CurrentVersion|^[a-z]+:\\{0\\}|^key:|\\{key:\\(|\\{0\\} \\{1\\} \\{2\\}x", // regular expressions, internal keys
     "shader_type|\\$Host|<html|function |New-Item|Write-Host",

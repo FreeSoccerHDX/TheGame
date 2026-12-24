@@ -11,7 +11,7 @@ namespace Gnomeworks.Game;
 // A waypoint is a named map mark with an icon, an optional colour and a sharing rule. Two kinds:
 //  * built: the cheap marker building "Wegpunkt" (building.waypoint, first age, build menu "Wege"). Its waypoint is made
 //    by the authority when the building appears and goes when the building goes (demolished, destroyed, merged away).
-//  * set on the map (M, Umschalt + Klick) or with "/wegpunkt hier": a waypoint without a building.
+//  * set on the map (M, Umschalt + Klick) or with "/waypoint here": a waypoint without a building.
 // Sharing ("Teilen mit"): Nur ich, Clan (the owner's clan; without a clan the Siedlergemeinschaft), Verbündete (clan and
 // allied clans), Alle. Visibility is decided ONLY by this rule on the server, never by distance: a guest gets every
 // waypoint it may see at join and on every change (WaypointsEvent), independent of the interest areas. "Nur ich" never

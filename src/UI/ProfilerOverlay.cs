@@ -37,14 +37,14 @@ public partial class ProfilerOverlay : VBoxContainer
     static readonly Dictionary<string, string> Labels = new()
     {
         // frame
-        ["main"] = "Hauptschleife", ["authority"] = "Server-Takt (lokal)", ["terrain"] = "Gelände/Kacheln",
+        ["main"] = "Hauptschleife", ["authority"] = "Server-Takt (lokal)", ["terrain"] = "Gelände / Kacheln",
         ["buildings.lights"] = "Lichter bei Nacht", ["meadow"] = "Wiese",
         ["unitview"] = "Gnome (Ansicht)", ["buildings"] = "Gebäude", ["ui"] = "Oberfläche", ["ui.map"] = "Karte", ["ui.minimap"] = "Minikarte",
         ["camera"] = "Kamera", ["hero"] = "Held", ["hero.path"] = "Held: Wegsuche", ["net.client"] = "Netz (Client)",
         ["net.apply"] = "Netz: empfangen", ["net.server"] = "Netz (Server)", ["net.send"] = "Netz: senden",
         ["audio"] = "Audio", ["world"] = "Welt", ["entities"] = "Objekte", ["fields"] = "Felder", ["effects"] = "Effekte",
         ["piles"] = "Haufen", ["mines"] = "Minen", ["saplings"] = "Setzlinge", ["remotes"] = "Mitspieler",
-        ["selection"] = "Auswahl", ["overlays"] = "Bereichsanzeige", ["daynight"] = "Tag/Nacht", ["snapshot"] = "Weltstand für Mitspieler",
+        ["selection"] = "Auswahl", ["overlays"] = "Bereichsanzeige", ["daynight"] = "Tag / Nacht", ["snapshot"] = "Weltstand für Mitspieler",
         ["profiler"] = "Profiler selbst", ["droneview"] = "Drohnen (Ansicht)",
         ["unitview.collect"] = "Sichtbare auswählen", ["unitview.draw"] = "Menge zeichnen", ["unitview.full"] = "volle Modelle",
         ["unitview.control"] = "Auswahl, Befehle", ["unitview.combat"] = "Kampf, Lebensbalken",
@@ -63,7 +63,7 @@ public partial class ProfilerOverlay : VBoxContainer
         ["build.costs"] = "Kosten der Baukarten", ["build.preview"] = "Bauvorschau", ["buildings.levels"] = "Ebenen", ["buildings.defense"] = "Balken, Tore, Pfeile",
         ["buildings.joints"] = "Maueranschlüsse", ["buildings.paths"] = "Wege", ["buildings.add"] = "neue Modelle", ["buildings.place"] = "Höhen neu setzen",
         // tick
-        ["crafting"] = "Handwerk", ["vitals"] = "Hunger/Durst", ["stations"] = "Stationen", ["clock"] = "Uhr/Wetter",
+        ["crafting"] = "Handwerk", ["vitals"] = "Hunger / Durst", ["stations"] = "Stationen", ["clock"] = "Uhr / Wetter",
         ["power"] = "Strom", ["machines"] = "Maschinen", ["village"] = "Dorf", ["tech"] = "Forschung",
         ["dirty_buildings"] = "Gebäude-Sync", ["units"] = "Einheiten", ["units.jobs"] = "Auftragsbörse",
         ["units.board"] = "Börse aufbauen", ["units.step"] = "30-Hz-Schritte", ["units.active"] = "nahe Einheiten",
@@ -394,8 +394,7 @@ public partial class ProfilerOverlay : VBoxContainer
             return sb.ToString().TrimEnd('\n');
         }
         var step = c.Find("units.step");
-        sb.Append("[b][color=#ffc875]SERVER-TAKT[/color][/b]  ").Append(F(c.Rate, "0")).Append(" Takte/s · Einheiten ")
-            .Append(F(step?.CallsPerSecond ?? 0, "0.0")).Append(" Schritte/s (Ziel 30)\n");
+        sb.Append("[b][color=#ffc875]SERVER-TAKT[/color][/b]  ").Append($"{F(c.Rate, "0")} Takte/s · Einheiten {F(step?.CallsPerSecond ?? 0, "0.0")} Schritte/s (Ziel 30)\n");
         sb.Append("Takt Ø ").Append(T(c.AvgMs)).Append(" ms · p95 ").Append(T(c.P95Ms)).Append(" · max ").Append(T(c.MaxMs)).Append('\n');
         sb.Append(Dim($"Einheiten {UiTheme.Number(Profiler.UnitsTotal)} · aktiv {UiTheme.Number(Profiler.UnitsActive)} · grob {UiTheme.Number(Profiler.UnitsCoarse)}")).Append('\n');
         AppendTable(sb, c, null);
@@ -486,7 +485,7 @@ public partial class ProfilerOverlay : VBoxContainer
         }
         var chain = new List<ProfileSection>();
         for (var s = focus; s != null; s = s.Parent) chain.Insert(0, s);
-        sb.Append("[url=top][color=#8fd3ff]◂ ").Append(tick ? "Takt" : "Bild").Append("[/color][/url]");
+        sb.Append("[url=top][color=#8fd3ff]◂ ").Append(tick ? "Takt" : "Bildaufbau").Append("[/color][/url]");
         foreach (var s in chain)
         {
             sb.Append(Dim(" › "));
@@ -500,7 +499,7 @@ public partial class ProfilerOverlay : VBoxContainer
     static void AppendRow(StringBuilder sb, ProfileSection s, int indent, bool tick, string label)
     {
         bool link = s.Children.Count > 0;
-        string name = new string(' ', indent * 2) + (link ? "▸ " : "  ") + label;
+        string name = new string(' ', indent * 2) + (link ? "▸ " : "  ") + L.T(label);
         string line = Pad(name, NameWidth) + Col(T(s.LastMs)) + Col(T(s.AvgMs)) + Col(T(s.MaxMs)) + Col(F(s.MsPerSecond, s.MsPerSecond < 10 ? "0.0" : "0"))
             + Col(F(s.CallsPerSample, s.CallsPerSample >= 10 ? "0" : "0.#")) + Col(F(s.SharePct, "0"));
         if (link) sb.Append("[url=").Append(MetaOf(s)).Append(']');
@@ -541,7 +540,8 @@ public partial class ProfilerOverlay : VBoxContainer
     /// <summary>Milliseconds with as many decimals as fit 7 columns (0,012 · 1,23 · 12,3 · 123).</summary>
     static string T(double ms) => ms <= 0 ? "0" : F(ms, ms < 1 ? "0.000" : ms < 10 ? "0.00" : ms < 100 ? "0.0" : "0");
 
-    static string Pad(string s, int width) => s.Length >= width ? s[..(width - 1)] + " " : s.PadRight(width);
+    /// <summary>Translated before it is filled up: the columns stay in line in every language.</summary>
+    static string Pad(string german, int width) => L.T(german) is var s && s.Length >= width ? s[..(width - 1)] + " " : s.PadRight(width);
 
-    static string Col(string s) => s.PadLeft(7);
+    static string Col(string s) => L.T(s).PadLeft(7);
 }

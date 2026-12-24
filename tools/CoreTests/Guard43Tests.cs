@@ -69,7 +69,7 @@ public static class Guard43Tests
         Assert.True(Enumerable.Range(0, 300).All(_ => cmd.Take(SpamKind.Command, 0) == SpamVerdict.Ok), "300 commands at once");
         Assert.True(Enumerable.Range(0, 3000).All(i => cmd.Take(SpamKind.Command, 5 + i / 50.0) == SpamVerdict.Ok), "50 a second for a minute");
         Assert.Equal(SpamKind.Chat, SpamLimiter.KindOf(new ChatCommand("Hallo")), "plain chat");
-        Assert.Equal(SpamKind.Command, SpamLimiter.KindOf(new ChatCommand(" /hilfe")), "slash commands count as commands");
+        Assert.Equal(SpamKind.Command, SpamLimiter.KindOf(new ChatCommand(" /help")), "slash commands count as commands");
         Assert.Equal(SpamKind.Command, SpamLimiter.KindOf(new ChatClickCommand("x")), "chat clicks too");
         // Chat and commands are separate: a chat flood does not block commands.
         var mixed = new SpamLimiter();

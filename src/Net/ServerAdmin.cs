@@ -283,7 +283,7 @@ public sealed class ServerAdmin
         if (what != null && what.StartsWith("@"))
         {
             string g = PermissionNodes.Clean(what[1..]);
-            if (g == null || !Config.Permissions.Groups.ContainsKey(g)) return $"Gruppe „{what[1..]}“ gibt es nicht (/gruppen).";
+            if (g == null || !Config.Permissions.Groups.ContainsKey(g)) return $"Gruppe „{what[1..]}“ gibt es nicht (/groups).";
             if (g == PermissionNodes.DefaultGroup) return "In der Gruppe „default“ ist jeder schon.";
             if (p.Groups.Contains(g, StringComparer.OrdinalIgnoreCase)) return $"Schon in der Gruppe „{g}“.";
             p.Groups.Add(g);
@@ -393,7 +393,7 @@ public static class AdminText
     public static string BannedNow(string reason) => string.IsNullOrWhiteSpace(reason) ? "Du wurdest auf diesem Server gesperrt." : $"Du wurdest auf diesem Server gesperrt. Grund: {reason}";
     public static string Banned(string reason) => string.IsNullOrWhiteSpace(reason) ? "Du bist auf diesem Server gesperrt." : $"Du bist auf diesem Server gesperrt. Grund: {reason}";
     public const string AddressBanned = "Von dieser Adresse darf im Moment niemand beitreten.";
-    public const string Unknown = "Unbekannter Befehl. „/hilfe“ zeigt alle Befehle.";
+    public const string Unknown = "Unbekannter Befehl. „/help“ zeigt alle Befehle.";
 }
 
 /// <summary>Parsing of chat commands ("/kick Udo zu laut") and who may use them.</summary>
@@ -412,44 +412,44 @@ public static class AdminCommands
             Name = name, Usage = usage, Description = desc, Aliases = aliases ?? Array.Empty<string>(), Args = args ?? Array.Empty<CommandArg>(),
             Permission = perm ?? PermissionNodes.Command(name), Details = details,
         };
-        var player = new CommandArg("Spieler", Completers.Player);
-        var reason = new CommandArg("Grund", Optional: true, Rest: true);
+        var player = new CommandArg("player", Completers.Player);
+        var reason = new CommandArg("reason", Optional: true, Rest: true);
         return new List<CommandSpec>
         {
-            C("help", "/hilfe [Seite|Befehl]", "Befehle seitenweise oder einen Befehl genau erklären", new[] { "hilfe", "?" },
-                new[] { new CommandArg("Seite|Befehl", Completers.Command, true) }),
-            C("players", "/players", "Wer ist verbunden (mit Gruppe)", new[] { "spieler", "list" }),
-            C("perms", "/rechte [Spieler|@Gruppe]", "Eigene Rechte und Gruppen zeigen (andere: Recht game.command.permissions)", new[] { "rechte" },
-                new[] { new CommandArg("Spieler|@Gruppe", Completers.Player, true) }),
-            C("groups", "/gruppen", "Rechtegruppen mit Vererbung zeigen", new[] { "gruppen" }, perm: "game.command.permissions"),
-            C("grant", "/grant <Spieler> <Recht|@Gruppe>", "Einem Spieler ein Recht oder eine Gruppe geben (bleibt gespeichert)", new[] { "erlauben" },
-                new[] { player, new CommandArg("Recht|@Gruppe", Completers.Permission) }, "game.command.permissions",
+            C("help", "/help [page|command]", "Befehle seitenweise oder einen Befehl genau erklären", new[] { "?" },
+                new[] { new CommandArg("page|command", Completers.Command, true) }),
+            C("players", "/players", "Wer ist verbunden (mit Gruppe)", new[] { "list" }),
+            C("perms", "/perms [player|@group]", "Eigene Rechte und Gruppen zeigen (andere: Recht game.command.permissions)", null,
+                new[] { new CommandArg("player|@group", Completers.Player, true) }),
+            C("groups", "/groups", "Rechtegruppen mit Vererbung zeigen", perm: "game.command.permissions"),
+            C("grant", "/grant <player> <permission|@group>", "Einem Spieler ein Recht oder eine Gruppe geben (bleibt gespeichert)", null,
+                new[] { player, new CommandArg("permission|@group", Completers.Permission) }, "game.command.permissions",
                 "Gibt einem Spieler ein Recht (game.command.time, game.command.*, -game.command.op verbietet) oder eine Gruppe (@moderator). Steht danach in server.json."),
-            C("revoke", "/revoke <Spieler> <Recht|@Gruppe>", "Ein eigens gegebenes Recht oder eine Gruppe wieder nehmen", new[] { "entziehen" },
-                new[] { player, new CommandArg("Recht|@Gruppe", Completers.Permission) }, "game.command.permissions"),
-            C("kick", "/kick <Spieler> [Grund]", "Spieler hinauswerfen", new[] { "kicken" }, new[] { player, reason }),
-            C("ban", "/ban <Spieler|Spieler-Id> [--ip] [Grund]", "Spieler sperren (bleibt gespeichert)", new[] { "sperren" }, new[] { player, reason },
+            C("revoke", "/revoke <player> <permission|@group>", "Ein eigens gegebenes Recht oder eine Gruppe wieder nehmen", null,
+                new[] { player, new CommandArg("permission|@group", Completers.Permission) }, "game.command.permissions"),
+            C("kick", "/kick <player> [reason]", "Spieler hinauswerfen", null, new[] { player, reason }),
+            C("ban", "/ban <player|player-id> [--ip] [reason]", "Spieler sperren (bleibt gespeichert)", null, new[] { player, reason },
                 details: "Sperrt die Spieler-Id. Mit einer neuen Installation bekommt jemand eine neue Id: „--ip“ sperrt zusätzlich seine Adresse für 24 Stunden. Sicher ist nur, wer herein darf, selbst zu bestimmen (Zugang „ask“ oder „list“)."),
-            C("allow", "/allow <Spieler|#Id>", "Einen wartenden Spieler hereinlassen (bleibt gespeichert)", new[] { "zulassen" }, new[] { player }, PermissionNodes.Command("kick")), // 0.49
-            C("deny", "/deny <Spieler|#Id>", "Einen wartenden Spieler abweisen oder eine Zulassung zurücknehmen", new[] { "abweisen" }, new[] { player }, PermissionNodes.Command("kick")),
-            C("identity", "/zuordnen <Spieler> [früherer Name|Spieler-Id]", "Einem Spieler seinen früheren Helden zurückgeben", new[] { "zuordnen" },
-                new[] { player, new CommandArg("früherer Name|Spieler-Id", Optional: true, Rest: true) }, "game.command.permissions",
+            C("allow", "/allow <player|#id>", "Einen wartenden Spieler hereinlassen (bleibt gespeichert)", null, new[] { player }, PermissionNodes.Command("kick")), // 0.49
+            C("deny", "/deny <player|#id>", "Einen wartenden Spieler abweisen oder eine Zulassung zurücknehmen", null, new[] { player }, PermissionNodes.Command("kick")),
+            C("identity", "/identity <player> [former name|player-id]", "Einem Spieler seinen früheren Helden zurückgeben", null,
+                new[] { player, new CommandArg("former name|player-id", Optional: true, Rest: true) }, "game.command.permissions",
                 "Für Spieler, die nach einem Umzug oder mit neuem Rechner als Neue ankommen: Der verbundene Spieler bekommt Held, Inventar, Clan und Rechte des früheren. Ohne zweiten Namen: der letzte Spieler, der unter demselben Namen hier war."),
-            C("w", "/w <Spieler> <Text>", "Einem Spieler etwas flüstern", new[] { "flüstern", "msg" }, new[] { player, new CommandArg("Text", Rest: true) }, PermissionNodes.Command("help")),
-            C("unban", "/unban <Name|Spieler-Id>", "Sperre aufheben", new[] { "entsperren" }, new[] { new CommandArg("Gesperrter", Completers.Banned) }),
-            C("save", "/save", "Welt jetzt speichern", new[] { "speichern" }),
-            C("backup", "/backup", "Sicherung der Welt anlegen", new[] { "sichern" }),
-            C("restore", "/restore [Datei|neueste]", "Sicherung zurückspielen (nur dedizierter Server, startet neu)", null,
-                new[] { new CommandArg("Datei|neueste", Optional: true, Options: new List<string> { "neueste" }) }),
-            C("time", "/time <HH:MM>", "Uhrzeit setzen", new[] { "zeit" }, new[] { new CommandArg("HH:MM", Completers.Time) }),
-            C("weather", "/weather <klar|bewölkt|nebel|regen|gewitter|schnee|auto>", "Wetter setzen", new[] { "wetter" },
-                new[] { new CommandArg("Wetter", Completers.Weather) }),
-            C("say", "/say <Text>", "Servernachricht an alle", null, new[] { new CommandArg("Text", Rest: true) }),
-            C("op", "/op <Spieler|Spieler-Id>", "Adminrechte geben (Gruppe admin)", null, new[] { player }),
-            C("deop", "/deop <Spieler|Spieler-Id>", "Adminrechte nehmen", null, new[] { player }),
+            C("w", "/w <player> <text>", "Einem Spieler etwas flüstern", new[] { "msg" }, new[] { player, new CommandArg("text", Rest: true) }, PermissionNodes.Command("help")),
+            C("unban", "/unban <name|player-id>", "Sperre aufheben", null, new[] { new CommandArg("banned", Completers.Banned) }),
+            C("save", "/save", "Welt jetzt speichern"),
+            C("backup", "/backup", "Sicherung der Welt anlegen"),
+            C("restore", "/restore [file|latest]", "Sicherung zurückspielen (nur dedizierter Server, startet neu)", null,
+                new[] { new CommandArg("file|latest", Optional: true, Options: new List<string> { "latest" }) }),
+            C("time", "/time <HH:MM>", "Uhrzeit setzen", null, new[] { new CommandArg("HH:MM", Completers.Time) }),
+            C("weather", "/weather <clear|cloudy|fog|rain|storm|snow|auto>", "Wetter setzen", null,
+                new[] { new CommandArg("weather", Completers.Weather) }),
+            C("say", "/say <text>", "Servernachricht an alle", null, new[] { new CommandArg("text", Rest: true) }),
+            C("op", "/op <player|player-id>", "Adminrechte geben (Gruppe admin)", null, new[] { player }),
+            C("deop", "/deop <player|player-id>", "Adminrechte nehmen", null, new[] { player }),
             C("status", "/status", "Zustand des Servers"),
-            C("give", "/give <Spieler> <Gegenstand> [Menge]", "Gegenstände ins Dorflager eines Spielers legen", new[] { "geben" },
-                new[] { player, new CommandArg("Gegenstand", Completers.Item), new CommandArg("Menge", Optional: true, Options: new List<string> { "1", "10", "50", "100" }) }),
+            C("give", "/give <player> <item> [amount]", "Gegenstände ins Dorflager eines Spielers legen", null,
+                new[] { player, new CommandArg("item", Completers.Item), new CommandArg("amount", Optional: true, Options: new List<string> { "1", "10", "50", "100" }) }),
         };
     }
 

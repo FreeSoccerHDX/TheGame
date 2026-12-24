@@ -274,17 +274,17 @@ public static class WeatherSchedule
         _ => 0,
     };
 
-    /// <summary>Parses an English or German state name ("rain", "Regen"); null if unknown.</summary>
+    /// <summary>Parses a state name ("rain"); null if unknown.</summary>
     public static WeatherKind? Parse(string text)
     {
         switch ((text ?? "").Trim().ToLowerInvariant())
         {
-            case "clear": case "klar": return WeatherKind.Clear;
-            case "cloudy": case "bewölkt": case "bewoelkt": return WeatherKind.Cloudy;
-            case "fog": case "nebel": return WeatherKind.Fog;
-            case "rain": case "regen": return WeatherKind.Rain;
-            case "storm": case "gewitter": return WeatherKind.Storm;
-            case "snow": case "schnee": return WeatherKind.Snow;
+            case "clear": return WeatherKind.Clear;
+            case "cloudy": return WeatherKind.Cloudy;
+            case "fog": return WeatherKind.Fog;
+            case "rain": return WeatherKind.Rain;
+            case "storm": return WeatherKind.Storm;
+            case "snow": return WeatherKind.Snow;
             default: return null;
         }
     }

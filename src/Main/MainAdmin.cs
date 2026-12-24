@@ -276,7 +276,7 @@ public partial class Main
         }
         OnOpened49(_server.Port, _server.BindAddress, dedicated: true); // 0.49: home clan, local network (MainHost49.cs)
         StartWebAdmin(); // 0.42: web administration (MainWebAdmin.cs)
-        GD.Print($"[server] admin: {admin.Config.Admins.Count} admins, {admin.Bans.Entries.Count} bans ({admin.BansPath}); console: type /hilfe");
+        GD.Print($"[server] admin: {admin.Config.Admins.Count} admins, {admin.Bans.Entries.Count} bans ({admin.BansPath}); console: type /help");
     }
 
     /// <summary>Background thread: every stdin line becomes a console command (handled on the main thread).</summary>
@@ -305,7 +305,7 @@ public partial class Main
             line = line.Trim();
             if (line.Length == 0) continue;
             GD.Print($"[console] > {line}");
-            if (line.TrimStart('/').ToLowerInvariant() is "stop" or "quit" or "beenden")
+            if (line.TrimStart('/').ToLowerInvariant() is "stop" or "quit")
             {
                 _stopRequested = true;
                 continue;
@@ -519,7 +519,7 @@ public partial class Main
             var list = WorldBackups.List(_main._save.FolderPath);
             if (list.Count == 0) return "Es gibt keine Sicherung.";
             which = (which ?? "").Trim();
-            var pick = which.Length == 0 || which.Equals("neueste", StringComparison.OrdinalIgnoreCase) || which.Equals("latest", StringComparison.OrdinalIgnoreCase)
+            var pick = which.Length == 0 || which.Equals("latest", StringComparison.OrdinalIgnoreCase)
                 ? list[0]
                 : list.FirstOrDefault(b => b.FileName.StartsWith(which, StringComparison.OrdinalIgnoreCase));
             if (pick == null) return $"Keine Sicherung „{which}“. Vorhanden: {string.Join(", ", list.Take(5).Select(b => b.FileName))}";

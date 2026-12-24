@@ -133,7 +133,7 @@ public partial class Main
         string name = GameSettings.Current.PlayerName;
         _overlay.ShowInfo("Dieser Server kennt dich unter diesem Namen anders",
             $"Hier war schon einmal jemand namens „{name}“, aber mit einer anderen Kennung. Du beginnst deshalb mit einem neuen Helden.\n\n"
-            + $"Warst du das selbst, zum Beispiel an einem anderen Rechner? Dann bitte den Host, in den Chat zu schreiben:\n/zuordnen {name}\nDanach hast du deinen früheren Helden wieder.");
+            + $"Warst du das selbst, zum Beispiel an einem anderen Rechner? Dann bitte den Host, in den Chat zu schreiben:\n/identity {name}\nDanach hast du deinen früheren Helden wieder.");
         GD.Print("[net] name known under another identity");
     }
 }

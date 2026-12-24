@@ -2352,7 +2352,7 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'admin') {
     Add-Result 'admin' 'a non-admin is refused with a German message (/kick, /save), checked on the server' ([bool]("$ref" -match 'ok=True') -and [bool]$srvRef) "$ref | $srvRef"
     $uCmd = Get-Line 'usr' '^\[mp\] admin-commands: user '
     $aCmd = Get-Line 'adm' '^\[mp\] admin-commands: admin '
-    Add-Result 'admin' '0.31: a player without rights neither sees nor completes /kick (/hilfe, Tab); the admin does; the completion lists differ' ([bool]("$uCmd" -match 'ok=True') -and [bool]("$aCmd" -match 'ok=True')) "$uCmd | $aCmd"
+    Add-Result 'admin' '0.31: a player without rights neither sees nor completes /kick (/help, Tab); the admin does; the completion lists differ' ([bool]("$uCmd" -match 'ok=True') -and [bool]("$aCmd" -match 'ok=True')) "$uCmd | $aCmd"
     $isAdmin = Get-Line 'adm' '^\[mp\] admin: Udo there True, I am admin True'
     $aSave = Get-Line 'adm' '^\[mp\] admin-save: '
     $srvSave = Get-Line 'adsrv' "^\[server\] saved world 'AdminTest' \(command\)"
@@ -2582,7 +2582,7 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'admin_web') {
     if ($wReady) {
         $page = Invoke-WebAdmin 'GET' '/'
         $csp = "$($page.Headers['Content-Security-Policy'])"
-        Add-Result 'admin_web' 'the page loads (German, no external files, Content-Security-Policy)' ($page.Status -eq 200 -and $page.Body -match 'Server-Verwaltung' -and $page.Body -notmatch 'https?://' -and $csp -match "default-src 'none'") "status $($page.Status), csp '$csp'"
+        Add-Result 'admin_web' 'the page loads (texts from app.js in German, no external files, Content-Security-Policy)' ($page.Status -eq 200 -and $page.Body -match 'data-t="page.heading"' -and "$((Invoke-WebAdmin 'GET' '/app.js').Body)" -match 'Server-Verwaltung' -and $page.Body -notmatch 'https?://' -and $csp -match "default-src 'none'") "status $($page.Status), csp '$csp'"
         $noSession = Invoke-WebAdmin 'GET' '/api/status'
         $bad1 = Invoke-WebAdmin 'POST' '/api/login' '{"secret":"falsch"}'
         $bad2 = Invoke-WebAdmin 'POST' '/api/login' '{"secret":"auch-falsch"}'
@@ -3678,7 +3678,7 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'units49') {
 
 # Hanna lets Gustl in at the door; as a guest he tears nothing down, as a member he does. He founds a clan and gives it up
 # after a question with numbers, sees the silence of the host, finds his hero at another port and comes back by himself
-# after a restart. A second machine named Gustl gets the hero back with "/zuordnen" (TourNet49.cs, MainReconnect49.cs).
+# after a restart. A second machine named Gustl gets the hero back with "/identity" (TourNet49.cs, MainReconnect49.cs).
 if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'rights49') {
     $r9port = Get-FreeUdpPort
     $setR9A = Write-Settings 'r9a' 'Hanna' 'a0000000000000000000000000000149'
@@ -3711,7 +3711,7 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'rights49') {
             @('r9b', "^\[mp\] rights49: guest: 'Der Server", 'after a restart he comes back by himself'),
             @('r9a', '^\[mp\] rights49: host after the restart', 'the host sees him again'),
             @('r9c', "^\[mp\] rights49: other machine: 'Dieser", 'the same name on another machine: the server says so'),
-            @('r9a', '^\[mp\] rights49: host: another machine', '"/zuordnen" gives the hero back'),
+            @('r9a', '^\[mp\] rights49: host: another machine', '"/identity" gives the hero back'),
             @('r9c', "^\[mp\] rights49: other machine: 'Einmal", 'he logs in again by himself as his earlier hero'))) {
             $l = Get-Line $c[0] $c[1]
             Add-Result 'rights49' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
@@ -3802,7 +3802,7 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'events' -or $sc
 
 # A dedicated server: Mira founds "Kartenbund", builds two posts - "Turm Offen" (Alle, Blau) and "Geheimposten" (Nur ich,
 # Rot) - and sets "Ferne Quelle" (Alle) and "Mein Versteck" (Nur ich). Bodo joins later and stands next to her posts:
-# the public pennant is blue, the private one neutral; his minimap shows Mira and only the shared waypoints; "/wegpunkt"
+# the public pennant is blue, the private one neutral; his minimap shows Mira and only the shared waypoints; "/waypoint"
 # opens his list with exactly the shared ones (nearest first, nothing to change), "Ziel" works. Mira jumps 900 m away:
 # she is gone from his minimap. Nothing private ever reaches Bodo's game.
 if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'minimap') {
@@ -3828,7 +3828,7 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'minimap') {
             @('mmb', '^\[mp\] mm: minimap shows ', 'Bodo''s minimap shows Mira and only the waypoints shared with him'),
             @('mmb', '^\[mp\] mm: foreign buildings ', 'Bodo''s minimap shows the buildings of Mira''s clan as foreign ones (0.33 N2)'),
             @('mmb', '^\[mp\] mm: forest and rocks ', 'Bodo''s minimap bakes forest and rocks; a tree felled on the server leaves it and comes back on reset (0.33 N2)'),
-            @('mmb', '^\[mp\] mm: list ', '"/wegpunkt" opens the list: shared ones nearest first, nothing to change; "Ziel" sets the target line'),
+            @('mmb', '^\[mp\] mm: list ', '"/waypoint" opens the list: shared ones nearest first, nothing to change; "Ziel" sets the target line'),
             @('mma', '^\[mp\] mm: Mira jumped ', 'Mira jumps 900 m away'),
             @('mmb', '^\[mp\] mm: after Mira', 'Mira is gone from Bodo''s minimap')
         )

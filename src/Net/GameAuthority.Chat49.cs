@@ -6,7 +6,7 @@ using Gnomeworks.Game;
 namespace Gnomeworks.Net;
 
 // 0.49 chat to the own clan and to one player; letting waiting players in (server.json "access"); giving a player his
-// earlier hero back ("/zuordnen", PlayerIdentities.Assign). Called by GameAuthority.Admin.cs.
+// earlier hero back ("/identity", PlayerIdentities.Assign). Called by GameAuthority.Admin.cs.
 public sealed partial class GameAuthority
 {
     /// <summary>A plain line only for the players of the sender's clan (or village).</summary>
@@ -18,14 +18,14 @@ public sealed partial class GameAuthority
         return "";
     }
 
-    /// <summary>"/w Name Text": to one player; the sender sees his own line with the receiver's name.</summary>
+    /// <summary>"/w name text": to one player; the sender sees his own line with the receiver's name.</summary>
     (string Reply, bool Error) Whisper(int netId, string name, List<string> t, IReadOnlyList<PlayerInfo> players)
     {
         var (target, problem) = AdminCommands.FindPlayer(players, t.Count > 1 ? t[1] : "");
         if (target == null) return (problem, true);
         if (target.NetId == netId) return ("Das wärst du selbst.", true);
         string text = AdminCommands.Rest(t, 2);
-        if (text.Length == 0) return ("Was soll geflüstert werden? /w <Spieler> <Text>", true);
+        if (text.Length == 0) return ("Was soll geflüstert werden? /w <player> <text>", true);
         Sink?.Send(target.NetId, new ChatEvent(netId, name, text, ChatKind.Whisper));
         if (netId != ConsoleNetId) Sink?.Send(netId, new ChatEvent(netId, "an " + target.Name, text, ChatKind.Whisper));
         return ("", false);
@@ -63,7 +63,7 @@ public sealed partial class GameAuthority
         if (!c.Allowed.Contains(id, StringComparer.OrdinalIgnoreCase)) c.Allowed.Add(id);
     });
 
-    /// <summary>"/zuordnen Anna" or "/zuordnen Anna Anna_alt": the connected player becomes the earlier one and joins again as him.</summary>
+    /// <summary>"/identity Anna" or "/identity Anna Anna_alt": the connected player becomes the earlier one and joins again as him.</summary>
     (string Reply, bool Error) IdentityCommand(List<string> t, IReadOnlyList<PlayerInfo> players)
     {
         if (Admin == null || Control == null) return ("Das geht nur in einer offenen Welt.", true);

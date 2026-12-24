@@ -67,11 +67,11 @@ mit den Standardwerten und meldet den Fehler im Log.
 | `port` | 7777 | UDP-Port |
 | `bind` | leer (alle) | IP-Adresse, z. B. `127.0.0.1` nur lokal |
 | `maxPlayers` | 8 | Höchstzahl gleichzeitiger Spieler |
-| `access` | `open` | 0.49, wer beitreten darf: `open` jeder, `ask` Neue erst nach Bestätigung (`/zulassen`, `/abweisen` oder Knopf im Spiel), `list` nur bereits Zugelassene |
+| `access` | `open` | 0.49, wer beitreten darf: `open` jeder, `ask` Neue erst nach Bestätigung (`/allow`, `/deny` oder Knopf im Spiel), `list` nur bereits Zugelassene |
 | `allowed` | `[]` | 0.49: Spieler-Ids, die bei `ask` und `list` ohne Frage hereinkommen (Admins immer) |
 | `newPlayers` | leer | 0.49: `guests` = neue Spieler sind Gäste im gemeinsamen Dorf, `members` = Mitglieder; leer = wie bis 0.48 darf dort jeder alles |
 | `password` | leer | Passwort zum Beitreten. 0.42: Der Server fragt beim Beitreten danach (60 s, höchstens 5 Versuche, ein falsches wird neu erfragt); Spieler können es je Server speichern |
-| `admins` | `[]` | Spieler-Ids (32 Hex-Zeichen, `/players` oder Web-Verwaltung; einfacher: `/op <Name>`) – Gruppe `admin` |
+| `admins` | `[]` | Spieler-Ids (32 Hex-Zeichen, `/players` oder Web-Verwaltung; einfacher: `/op <name>`) – Gruppe `admin` |
 | `permissions` | Standardgruppen | 0.31: Gruppen und Rechte je Spieler (siehe „Rollen, Rechte und Befehle“) |
 | `motd` | leer | Begrüßung im Chat bei jedem Beitritt |
 | `backupMinutes` | 30 | Sicherung alle N Minuten (0 = aus; Kommazahlen erlaubt) |
@@ -121,13 +121,13 @@ Wer in `admins` steht, ist in der Gruppe `admin` (`/op` trägt dort ein). Im Ein
 der Besitzer der Welt alles (`*`), die Server-Konsole ebenso. Ohne `server.json` gelten für Mitspieler die
 Standardgruppen.
 
-0.32: `/wegpunkt liste` (alle Wegpunkte, die man sehen darf, mit Entfernung und Richtung) und `/wegpunkt hier [Name]`
+0.32: `/waypoint list` (alle Wegpunkte, die man sehen darf, mit Entfernung und Richtung) und `/waypoint here [name]`
 (setzt am Standort einen privaten Wegpunkt) darf jeder Spieler (`game.command.waypoint`, öffentlich; verbieten mit
 `-game.command.waypoint`).
 
 Jeder Befehl wird auf dem Server geprüft; ohne Recht kommt „Dazu fehlen dir die Rechte …“ im Chat und
 `[admin] refused …` im Log. Jeder Spieler bekommt vom Server nur die Befehle, die er benutzen darf: Andere
-tauchen weder in `/hilfe` noch in der Vervollständigung auf. Ändern sich Rechte (`/grant`, `/op`, …), gilt
+tauchen weder in `/help` noch in der Vervollständigung auf. Ändern sich Rechte (`/grant`, `/op`, …), gilt
 das sofort.
 
 Im Spiel öffnet **Eingabe** den Chat (Belegung unter Optionen → Maus & Tasten → „Chat / Befehle“). Text ohne
@@ -144,31 +144,30 @@ sie gelten nur für die Empfänger und 10 Minuten.
 
 | Befehl | Recht (Standardgruppe) | Wirkung |
 |---|---|---|
-| `/hilfe [Seite\|Befehl]` | `game.command.help` (alle) | Befehle seitenweise (8 je Seite, „« Zurück“/„Weiter »“ anklickbar) oder ein Befehl genau |
+| `/help [page\|command]` | `game.command.help` (alle) | Befehle seitenweise (8 je Seite, „« Zurück“/„Weiter »“ anklickbar) oder ein Befehl genau |
 | `/players` | `game.command.players` (alle) | verbundene Spieler mit Gruppe |
-| `/rechte [Spieler\|@Gruppe]` | `game.command.perms` (alle); fremde: `game.command.permissions` | Gruppen und Rechte |
-| `/gruppen` | `game.command.permissions` (admin) | Gruppen mit Vererbung |
-| `/grant <Spieler> <Recht\|@Gruppe>` | `game.command.permissions` (admin) | Recht oder Gruppe geben (in `server.json`) |
-| `/revoke <Spieler> <Recht\|@Gruppe>` | `game.command.permissions` (admin) | eigens gegebenes Recht oder Gruppe nehmen |
-| `/kick <Name\|#Id> [Grund]` | `game.command.kick` (moderator) | wirft hinaus; der Spieler sieht den Grund |
-| `/ban <Name\|#Id\|Spieler-Id> [Grund]` | `game.command.ban` (admin) | sperrt (auch offline per Spieler-Id); Wiederbeitritt wird abgelehnt |
-| `/ban <Name\|#Id> --ip [Grund]` | `game.command.ban` (admin) | 0.49: sperrt zusätzlich seine Internetadresse für 24 Stunden |
-| `/zulassen <Name\|#Id>`, `/abweisen <Name\|#Id>` (`/allow`, `/deny`) | `game.command.kick` (moderator) | 0.49: lässt einen wartenden Spieler herein oder weist ihn ab; ändert auch die Liste `allowed` |
-| `/zuordnen <Name> [früherer Name]` (`/identity`) | `game.command.permissions` (admin) | 0.49: gibt einem Spieler seinen früheren Helden zurück (anderer Rechner, verlorener Schlüssel) |
-| `/w <Name> <Text>` | `game.command.help` (alle) | 0.49: flüstert einem Spieler |
-| `/unban <Name\|Spieler-Id>` | `game.command.unban` (admin) | hebt die Sperre auf |
+| `/perms [player\|@group]` | `game.command.perms` (alle); fremde: `game.command.permissions` | Gruppen und Rechte |
+| `/groups` | `game.command.permissions` (admin) | Gruppen mit Vererbung |
+| `/grant <player> <permission\|@group>` | `game.command.permissions` (admin) | Recht oder Gruppe geben (in `server.json`) |
+| `/revoke <player> <permission\|@group>` | `game.command.permissions` (admin) | eigens gegebenes Recht oder Gruppe nehmen |
+| `/kick <name\|#id> [reason]` | `game.command.kick` (moderator) | wirft hinaus; der Spieler sieht den Grund |
+| `/ban <name\|#id\|player-id> [reason]` | `game.command.ban` (admin) | sperrt (auch offline per Spieler-Id); Wiederbeitritt wird abgelehnt |
+| `/ban <name\|#id> --ip [reason]` | `game.command.ban` (admin) | 0.49: sperrt zusätzlich seine Internetadresse für 24 Stunden |
+| `/allow <name\|#id>`, `/deny <name\|#id>` | `game.command.kick` (moderator) | 0.49: lässt einen wartenden Spieler herein oder weist ihn ab; ändert auch die Liste `allowed` |
+| `/identity <name> [former name]` | `game.command.permissions` (admin) | 0.49: gibt einem Spieler seinen früheren Helden zurück (anderer Rechner, verlorener Schlüssel) |
+| `/w <name> <text>` | `game.command.help` (alle) | 0.49: flüstert einem Spieler |
+| `/unban <name\|player-id>` | `game.command.unban` (admin) | hebt die Sperre auf |
 | `/save` | `game.command.save` (admin) | speichert die Welt sofort |
 | `/backup` | `game.command.backup` (admin) | legt eine Sicherung an (Art „manuell“) |
-| `/restore [Datei\|neueste]` | `game.command.restore` (admin) | nur dedizierter Server: sichert den Ist-Stand, spielt die Sicherung zurück und startet neu |
+| `/restore [file\|latest]` | `game.command.restore` (admin) | nur dedizierter Server: sichert den Ist-Stand, spielt die Sicherung zurück und startet neu |
 | `/time <HH:MM>` | `game.command.time` (moderator) | Uhrzeit setzen |
-| `/weather <klar\|bewölkt\|nebel\|regen\|gewitter\|schnee\|auto>` | `game.command.weather` (moderator) | Wetter festlegen bzw. wieder dem Plan überlassen |
-| `/say <Text>` | `game.command.say` (moderator) | Servernachricht an alle |
+| `/weather <clear\|cloudy\|fog\|rain\|storm\|snow\|auto>` | `game.command.weather` (moderator) | Wetter festlegen bzw. wieder dem Plan überlassen |
+| `/say <text>` | `game.command.say` (moderator) | Servernachricht an alle |
 | `/status` | `game.command.status` (moderator) | Spieler, Tag, Uhrzeit, Einheiten, Gebäude, Laufzeit, Sicherungen |
-| `/op`, `/deop <Name\|Spieler-Id>` | `game.command.op` / `.deop` (admin) | Gruppe admin geben bzw. nehmen |
-| `/give <Spieler> <Gegenstand> [Menge]` | `game.command.give` (admin) | Gegenstände ins Dorflager des Spielers (bis es voll ist) |
+| `/op`, `/deop <name\|player-id>` | `game.command.op` / `.deop` (admin) | Gruppe admin geben bzw. nehmen |
+| `/give <player> <item> [amount]` | `game.command.give` (admin) | Gegenstände ins Dorflager des Spielers (bis es voll ist) |
 
-Deutsche Namen gehen auch: `/hilfe`, `/spieler`, `/rechte`, `/gruppen`, `/erlauben`, `/entziehen`, `/kicken`,
-`/sperren`, `/entsperren`, `/speichern`, `/sichern`, `/zeit`, `/wetter`, `/geben`. Namen mit Leerzeichen in
+0.49: Alle Befehle, Unterbefehle und Werte sind englisch, in jeder Sprache des Spiels; die deutschen Namen (`/hilfe`, `/zeit`, `klar` …) gibt es nicht mehr. Kurzformen: `/?`, `/list`, `/msg`, `/wp`. Namen mit Leerzeichen in
 Anführungszeichen setzen. Mods können eigene Befehle anmelden (docs/MODDING.md, „Chat-Befehle“).
 
 **Konsole:** Der dedizierte Server liest Befehle von der Standardeingabe, mit oder ohne `/`

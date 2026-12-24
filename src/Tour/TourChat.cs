@@ -6,7 +6,7 @@ using Gnomeworks.Net;
 
 namespace Gnomeworks;
 
-// 0.31 tour step "chatcmds" (chat/admin feedback): completion popup and Tab cycling, /hilfe pages with clickable
+// 0.31 tour step "chatcmds" (chat/admin feedback): completion popup and Tab cycling, /help pages with clickable
 // "Weiter »", a rich line with hover highlight, copy feedback, link confirmation and a "run as server" link.
 public partial class Main
 {
@@ -36,25 +36,25 @@ public partial class Main
             bool cycle = t1 == "/backup " && t2 == "/ban " && t3 == "/backup ";
             GD.Print($"[auto] chatcmds: completion {known} commands known, all listed {all}, Tab '/b' -> '{t1}' -> '{t2}', Shift+Tab -> '{t3}' ok={known >= 15 && all && cycle}");
 
-            _chat.TypeForTest("/wetter ");
+            _chat.TypeForTest("/weather ");
             await Wait(0.3);
             var weather = _chat.Suggestions.Select(s => s.Label).ToList();
             bool usage = _chat.PopupVisible;
             await Shot(dir, "chatcmds_vervollstaendigen");
-            _chat.TypeForTest("/wetter re");
+            _chat.TypeForTest("/weather ra");
             _chat.TabForTest();
             string tabbed = _chat.InputText;
-            bool weatherOk = weather.Contains("regen") && weather.Contains("auto") && tabbed == "/wetter regen ";
+            bool weatherOk = weather.Contains("rain") && weather.Contains("auto") && tabbed == "/weather rain ";
             _chat.TypeForTest("/kick ");
             int players = _chat.Suggestions.Count;
             _chat.TypeForTest("/give " + _authority.HostName + " bre");
             bool items = _chat.Suggestions.Any(s => s.Label == "bread");
             GD.Print($"[auto] chatcmds: weather values [{string.Join(",", weather)}] -> '{tabbed}', players {players}, items {items} ok={weatherOk && usage && players >= 1 && items}");
 
-            // 2. /hilfe page 1, then "Weiter »".
+            // 2. /help page 1, then "Weiter »".
             _chat.TypeForTest("");
             int before = _chat.LineTexts.Count();
-            _chat.Send("/hilfe");
+            _chat.Send("/help");
             await WaitFor(() => _chat.LineTexts.Skip(before).Any(l => l.Contains("Seite 1 von")), 5);
             await Wait(0.3);
             bool page1 = _chat.LineTexts.Skip(before).Any(l => l.Contains("Befehle – Seite 1/"));
@@ -66,10 +66,10 @@ public partial class Main
             bool clicked = _chat.ClickForTest("Seite 1 von", "Weiter »");
             await WaitFor(() => _chat.LineTexts.Skip(before).Any(l => l.Contains("Befehle – Seite 2/")), 5);
             bool page2 = _chat.LineTexts.Skip(before).Any(l => l.Contains("Befehle – Seite 2/"));
-            _chat.Send("/hilfe wetter");
+            _chat.Send("/help weather");
             await WaitFor(() => _chat.LastLineText.Contains("game.command.weather"), 5);
             bool details = _chat.LastLineText.Contains("/weather") && _chat.LastLineText.Contains("game.command.weather");
-            GD.Print($"[auto] chatcmds: /hilfe page 1 {page1} ({lines1} lines), click 'Weiter »' {clicked} -> page 2 {page2}, details {details} ok={page1 && lines1 == HelpPages.PerPage + 2 && clicked && page2 && details}");
+            GD.Print($"[auto] chatcmds: /help page 1 {page1} ({lines1} lines), click 'Weiter »' {clicked} -> page 2 {page2}, details {details} ok={page1 && lines1 == HelpPages.PerPage + 2 && clicked && page2 && details}");
 
             // 3. A rich line: hover highlight, copy with feedback, link with confirmation, run as server.
             var run = _authority.ServerRunPart(NetConst.HostNetId, "[Uhr auf 09:00]", "/time 09:00");

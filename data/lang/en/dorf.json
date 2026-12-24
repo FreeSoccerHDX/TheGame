@@ -34,10 +34,13 @@
     "drehen": "rotate"
   },
   "src/Game/Boats.cs": {
+    "Segelboot": "Sailboat",
     "Das Segelboot": "The sailboat",
     "Kleines Boot für kurze Fahrten, kommt auch in flaches Wasser": "Small boat for short trips, can also enter shallow water",
+    "Großes Segelschiff": "Large sailing ship",
     "Das große Segelschiff": "The large sailing ship",
     "Großes Schiff für weite Fahrten übers Meer, schneller, braucht tieferes Wasser": "Large ship for long sea voyages, faster, needs deeper water",
+    "Fischerboot": "Fishing boat",
     "Das Fischerboot": "The fishing boat",
     "Ruderboot der Fischerhütte": "Rowboat of the fishing hut",
     "Kein Wasserweg dorthin": "No waterway there",

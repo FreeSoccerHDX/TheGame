@@ -332,7 +332,7 @@ public partial class ChatBox : Control
         if (text.Length == 0 || _actions == null) return;
         _sent.Add(text);
         if (_sent.Count > 30) _sent.RemoveAt(0);
-        if (LocalCommand?.Invoke(text) == true) return; // 0.33: handled in this game (e.g. "/wegpunkt" opens the list)
+        if (LocalCommand?.Invoke(text) == true) return; // 0.33: handled in this game (e.g. "/waypoint" opens the list)
         _actions.Send(new ChatCommand(text, ClanChannel && !text.StartsWith('/'))); // 0.49
     }
 
@@ -362,7 +362,7 @@ public partial class ChatBox : Control
     {
         Completers.Player => PlayerNames?.Invoke() ?? Enumerable.Empty<string>(),
         Completers.Item => ItemDatabase.All.Select(i => i.Id.StartsWith("item.") ? i.Id[5..] : i.Id).OrderBy(s => s, StringComparer.Ordinal),
-        Completers.Weather => L.Translated ? Completers.WeatherKeysEnglish : Completers.WeatherKeys,
+        Completers.Weather => Completers.WeatherKeys,
         Completers.Time => Completers.Times,
         Completers.Command => _commands.Select(c => c.Name),
         _ => _values.TryGetValue(key, out var v) ? v : Enumerable.Empty<string>(),

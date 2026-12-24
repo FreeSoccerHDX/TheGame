@@ -8,7 +8,7 @@ using Gnomeworks.Net;
 namespace Gnomeworks.CoreTests;
 
 /// <summary>0.33 corner minimap (zoom, turn, transform, when shown) and the waypoint list (order, rights, only the
-/// player's view, target, pennant colour of private posts, "/wegpunkt fenster").</summary>
+/// player's view, target, pennant colour of private posts, "/waypoint window").</summary>
 public static class MinimapTests
 {
     const int P1 = NetConst.HostNetId, P2 = 2;
@@ -20,7 +20,7 @@ public static class MinimapTests
         add("minimap: hidden underground, while the big map is open, by the option and outside the game", Shown);
         add("waypoint list: nearest first, delete only own map waypoints, built ones and others' not; target valid while in the view", List);
         add("waypoint list: a player's list holds only what the server shares with it; a private post's pennant stays neutral for others", OnlyShared);
-        add("waypoint list: '/wegpunkt fenster' on a server console answers with a hint", Chat);
+        add("waypoint list: '/waypoint window' on a server console answers with a hint", Chat);
         add("minimap (N2): felled / used-up nodes hidden, planted and regrown trees shown, changed node marks the chunks of every level", Nodes);
         add("minimap (N2): dots painted into the chunk image (soft rim, at least a pixel, clipped), re-bake throttled", Stamp);
         add("minimap (N2): buildings of every team: own, allied, at war, other; the right HUD column keeps room for the feed", Buildings);
@@ -186,7 +186,7 @@ public static class MinimapTests
     static void Chat()
     {
         var (a, s) = Setup();
-        a.Handle(P2, new ChatCommand("/wegpunkt fenster"));
+        a.Handle(P2, new ChatCommand("/waypoint window"));
         string reply = string.Join("\n", s.Events.Where(e => e.To == P2).Select(e => e.Event).OfType<ChatEvent>().Select(c => c.Text));
         Assert.True(reply.Contains("Wegpunkte-Liste") && reply.Contains("Taste {key:toggle_waypoint_list}"), $"hint to the key and the map: '{reply}'");
         int before = a.Waypoints?.Count ?? 0;
