@@ -1900,7 +1900,11 @@ Add-Result $G 'dedicated server starts on 127.0.0.1' ([bool]$ready -and [bool](G
 }
 
 if ($ready) {
-    Start-Game 'anna' (@("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=540', "--saves=$RunDir\anna_saves", "--settings=$setA") + $script:MpOnlyArg + @(if (-not $script:RunRejoin) { '--mp-short' })) | Out-Null
+    # Anna stays until everybody who needs her has an answer: Ben (her walk, his leaving), the second "Anna" (her name is taken
+    # only while she is there; slow to start he found the server empty and was let in) and Ben's rejoins.
+    $annaHold = Join-Path $RunDir 'anna_may_leave.txt'
+    Remove-Item -LiteralPath $annaHold -Force -ErrorAction SilentlyContinue
+    Start-Game 'anna' (@("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=540', "--saves=$RunDir\anna_saves", "--settings=$setA") + $script:MpOnlyArg + "--mp-hold=$annaHold") | Out-Null
     $aJoined = Wait-Line 'anna' '^\[mp\] joined as' 300
     Start-Game 'ben' (@("--join=$join", '--name=Ben', '--mp-test=b', '--mp-time=70', "--saves=$RunDir\ben_saves", "--settings=$setB") + $script:MpOnlyArg) | Out-Null
     $bJoined = Wait-Line 'ben' '^\[mp\] joined as' 300
@@ -1967,6 +1971,7 @@ if ($ready) {
         if (-not $replaced) { $replaced = Get-Line 'server' "^\[server\] 'Ben' #\d+ left \(lost\)" }
         Add-Result $G 'rejoin after a crash replaces the stale connection' ([bool]$crashJoined -and [bool]$replaced -and [bool]$againJoined) "$replaced | $againJoined"
     }
+    [IO.File]::WriteAllText($annaHold, 'go')
     if ($aJoined) { Wait-Exit 'anna' 1700 | Out-Null } # 0.32: more steps (generator, stock tabs, regrowth); 0.33: more again (server --quit-after 1800)
     # Carl joins after Anna left: her chest and its content must come with the snapshot.
     if ($aJoined) {

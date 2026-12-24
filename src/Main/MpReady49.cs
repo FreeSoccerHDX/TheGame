@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Gnomeworks.Net;
@@ -71,6 +72,29 @@ public partial class Main
         _mpAlone = !came;
         GD.Print($"[mp] partner {(came ? "came" : "did not come")} after {(Time.GetTicksMsec() - start) / 1000} s");
         return came;
+    }
+
+    /// <summary>
+    /// The first player waits until the newcomer walks: a player is listed while his world still loads, and would miss the
+    /// first player's own walk. Ends also when he is gone again or after ten minutes.
+    /// </summary>
+    async Task MpNewcomerWalks(IPlayerDirectory dir)
+    {
+        ulong start = Time.GetTicksMsec();
+        while (InGame && dir.Players.Count >= 2 && !SeenRemotes(dir).Any(r => r.Moved > 1.0) && Time.GetTicksMsec() - start < 600_000) await Frames(1);
+    }
+
+    /// <summary>
+    /// --mp-hold=FILE: stays in the game until the file exists. mp_test.ps1 writes it once every game that needs this player
+    /// has its answer (the second "Anna" was accepted by a server the slow start had let run empty). The script's own waits
+    /// end on readiness, exit or standstill; the hour here only ends a game whose script died.
+    /// </summary>
+    async Task MpHold()
+    {
+        if (_args.Get("mp-hold") is not { Length: > 0 } file) return;
+        ulong start = Time.GetTicksMsec();
+        while (InGame && !System.IO.File.Exists(file) && Time.GetTicksMsec() - start < 3_600_000) await Wait(0.5);
+        GD.Print($"[mp] held for {(Time.GetTicksMsec() - start) / 1000} s, released {System.IO.File.Exists(file)}");
     }
 #endif
 }
