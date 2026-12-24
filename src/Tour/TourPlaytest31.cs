@@ -106,7 +106,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
             _world.TeleportPlayer(homeX, homeZ);
             rig.SnapToTarget();
         }
@@ -325,7 +325,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
             _authority.NeedsEnabled = _session.NeedsEnabled = needs0;
         }
         GD.Print("[auto] welldrink: done");

@@ -249,7 +249,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             if (window.Size != size0) window.Size = size0;
             units.Select(Array.Empty<long>());
             _authority.ClearEnemies();
@@ -325,13 +325,16 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] troopstrike: failed {e.Message} ok=False");
+            GD.Print($"[mp] troopstrike: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
-            _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX, p.WorldZ, 0));
-            _session.Actions.Send(new DebugTroopsCommand("clear"));
+            Unwatch(OnEvent);
+            if (InGame)
+            {
+                _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX, p.WorldZ, 0));
+                _session.Actions.Send(new DebugTroopsCommand("clear"));
+            }
         }
         await Wait(1.0);
     }

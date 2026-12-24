@@ -148,7 +148,7 @@ public partial class Main
             _authority.UpdatePosition(me, p.WorldX, p.WorldZ, false);
             PressKey(Key.F4);
             bool whirl = await WaitFor(() => hits.Select(h => h.Target).Distinct().Count() >= 2, 3);
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             float expectedHit = (float)(_authority.HeroDamage(me, CombatRules.HeroWeapon(inv).Damage) * 1.5);
             bool whirlOk = whirl && hits.All(h => Math.Abs(h.Amount - expectedHit) < 1e-3) && _authority.AbilityCooldown(me, AbilityDef.Whirl) > 10;
             _authority.ClearEnemies(p.WorldX, p.WorldZ, 30, CombatRules.Wolf);

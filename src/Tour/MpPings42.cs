@@ -88,11 +88,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] {(cave ? "cavegate42" : "pings42")}: {role} failed {e.Message} ok=False");
+            GD.Print($"[mp] {(cave ? "cavegate42" : "pings42")}: {role} failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _pings42Done = true;
         }
     }

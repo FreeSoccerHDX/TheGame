@@ -167,7 +167,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             window.Close();
             map.Close();
             _authority.RemovePlayer(Bot);
@@ -274,7 +274,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _wpDone = true;
         }
     }

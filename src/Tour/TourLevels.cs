@@ -266,7 +266,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.PushError($"[mp] levels failed: {e}");
+            MpFail("levels", e);
             detail = "failed: " + e.Message;
         }
         if (InGame) GD.Print(Inv($"[mp] level: up={up} {detail} in {Elapsed():0.0} s ok={up}"));

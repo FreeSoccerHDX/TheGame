@@ -374,7 +374,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] marks39: {role} failed {e.Message} ok=False");
+            GD.Print($"[mp] marks39: {role} failed {MpWhy(e)} ok=False");
         }
         finally
         {

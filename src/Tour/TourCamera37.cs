@@ -268,7 +268,7 @@ public partial class Main
                 }
                 _session.Actions.EventReceived += OnPoses;
                 await WaitFor(() => !InGame || ticks.Count >= enough, seconds);
-                if (_session != null) _session.Actions.EventReceived -= OnPoses;
+                Unwatch(OnPoses);
                 return (ticks.Count, ticks.Count >= 2 ? (ticks[^1] - ticks[0]) * GameAuthority.TickSeconds / (ticks.Count - 1) : double.NaN);
             }
             // The far units come once a second: counted from their first step on (the order takes a moment to reach them).
@@ -342,11 +342,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.PushError($"[mp] camview failed: {e}");
+            MpFail("camview", e);
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _camReportsPaused = false;
             if (InGame)
             {

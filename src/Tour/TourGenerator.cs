@@ -225,7 +225,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] generator: failed {e.Message} ok=False");
+            GD.Print($"[mp] generator: failed {MpWhy(e)} ok=False");
         }
     }
 

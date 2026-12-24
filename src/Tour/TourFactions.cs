@@ -265,7 +265,7 @@ public partial class Main
         }
         finally
         {
-            if (_session != null) _session.Actions.EventReceived -= OnStock;
+            Unwatch(OnStock);
         }
         if (!InGame) return;
 

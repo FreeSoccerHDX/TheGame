@@ -139,7 +139,7 @@ public partial class Main
             string shotAt = _authority.Units.Get(w3) is { } w3u ? Inv($"hero ({p.WorldX:0.0}, {p.WorldZ:0.0}) wolf ({w3u.X:0.0}, {w3u.Z:0.0})") : "no wolf";
             _session.Actions.Send(new HitEnemyCommand(w3));
             await WaitFor(() => hitAt >= 0, 3);
-            _session.Actions.EventReceived -= OnArrow;
+            Unwatch(OnArrow);
             double flight = ProjectileRules.FlightSeconds(arrowDist);
             bool timed = arrowAt >= 0 && hitAt >= 0 && TicksMatch(hitAt - arrowAt, flight);
             await Wait(1.5);
@@ -209,7 +209,7 @@ public partial class Main
                 PinWolf();
                 return archerArrows > 0;
             }, 8);
-            _session.Actions.EventReceived -= OnArcher;
+            Unwatch(OnArcher);
             GD.Print("[auto] combat36: wall test " + diag);
             GD.Print(Inv($"[auto] combat36: wall between – archer held {archerHeld}, hero bow blocked {heroBlocked}; wall gone – archer shoots {shootsFree} ok={archerHeld && heroBlocked && shootsFree}"));
             foreach (long id in spawned) if (_authority.Units.Get(id) != null) _authority.RemoveUnit(id);
@@ -373,13 +373,16 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] combat36: failed {e.Message} ok=False");
+            GD.Print($"[mp] combat36: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
-            _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX, p.WorldZ, 0));
-            _session.Actions.Send(new DebugGearCommand(GearRules.Weapon, weapon0));
+            Unwatch(OnEvent);
+            if (InGame)
+            {
+                _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX, p.WorldZ, 0));
+                _session.Actions.Send(new DebugGearCommand(GearRules.Weapon, weapon0));
+            }
         }
     }
 }

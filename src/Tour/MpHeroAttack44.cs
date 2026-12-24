@@ -38,11 +38,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] heroattack44: failed {e.Message} ok=False");
+            GD.Print($"[mp] heroattack44: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _heroAttack44Done = true;
         }
     }

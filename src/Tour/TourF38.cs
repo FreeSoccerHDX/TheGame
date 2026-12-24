@@ -467,7 +467,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _world.TeleportPlayer(hx, hz);
             await Frames(3);
         }
@@ -591,7 +591,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] hut38: failed {e.Message} ok=False");
+            GD.Print($"[mp] hut38: failed {MpWhy(e)} ok=False");
         }
     }
 
@@ -656,7 +656,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] smith38: failed {e.Message} ok=False");
+            GD.Print($"[mp] smith38: failed {MpWhy(e)} ok=False");
         }
     }
 }

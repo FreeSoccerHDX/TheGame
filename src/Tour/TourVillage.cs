@@ -206,7 +206,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _hud.Build.Close();
             VillageWindow.Find(_hud)?.Close();
             CloseWindows49();

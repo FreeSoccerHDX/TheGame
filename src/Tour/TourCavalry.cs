@@ -186,7 +186,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             TroopWindow.Find(_hud)?.Close();
             ResearchWindow.Find(_hud)?.Close();
             _authority.ClearEnemies();
@@ -447,7 +447,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _authority.WarbandSent -= OnSent;
             _authority.ClearEnemies();
             _authority.EnemyMode = mode0;
@@ -626,11 +626,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] siege: failed {e.Message} ok=False");
+            GD.Print($"[mp] siege: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _siegeDone = true;
         }
     }

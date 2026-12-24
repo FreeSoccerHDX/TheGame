@@ -263,7 +263,7 @@ public partial class Main
                 return false;
             }, 15);
             _authority.HeroShot -= OnShot;
-            _session.Actions.EventReceived -= OnArrow;
+            Unwatch(OnArrow);
             int used = a0 - inv.Count(GearRules.Arrows);
             GD.Print(Inv($"[auto] weapons: bow against a wolf: fell {fell}, shots {shots}, arrows used {used}, arrow events {arrowEvents}, bow wear {inv.Gear(GearRules.Weapon).Wear} ok={fell && shots > 0 && used == shots && arrowEvents >= shots}"));
             _authority.EnemyMode = mode0;
@@ -365,7 +365,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _authority.EnemyMode = mode0;
             if (jobs0 != null) _authority.SetJobPriorities(team, jobs0);
             StationWindow.Find(_hud)?.Close();
@@ -609,11 +609,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] weapons: failed {e.Message} ok=False");
+            GD.Print($"[mp] weapons: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
         }
     }
 }

@@ -289,7 +289,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _hud.Storage.Close();
             _hud.Crafting.Close();
             StationWindow.Find(_hud)?.Close();
@@ -361,8 +361,8 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.PushError($"[mp] stations failed: {e}");
-            GD.Print($"[mp] storage: failed ok=False {e.Message}");
+            MpFail("stations", e);
+            GD.Print($"[mp] storage: failed ok=False {MpWhy(e)}");
         }
     }
 
@@ -453,7 +453,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
         }
     }
 

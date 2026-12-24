@@ -312,8 +312,8 @@ public partial class Main
             _session.Actions.EventReceived += OnHint;
             _session.Actions.Send(new EquipCommand(bow));
             await WaitFor(() => seen != "", 3);
-            _session.Actions.EventReceived -= OnHint;
-            _session.Actions.EventReceived -= OnMessage;
+            Unwatch(OnHint);
+            Unwatch(OnMessage);
             var hero = CharacterWindow.Find(_hud);
             HeroInventoryDock.Find(_hud)?.ToggleHero();
             hero?.ShowTab(CharacterWindow.TabEquipment);
@@ -532,7 +532,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] ui40: failed {e.Message} ok=False");
+            GD.Print($"[mp] ui40: failed {MpWhy(e)} ok=False");
         }
         finally
         {

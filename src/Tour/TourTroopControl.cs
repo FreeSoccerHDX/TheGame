@@ -254,7 +254,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             TroopWindow.Find(_hud)?.Close();
             units.MouseOverride = null;
             if (_hud.Storage.IsOpen) _hud.Storage.Close();
@@ -342,11 +342,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] military: troop control failed {e.Message} ok=False");
+            GD.Print($"[mp] military: troop control failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
         }
     }
 }

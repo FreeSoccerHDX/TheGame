@@ -40,11 +40,11 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] combat43: failed {e.Message} ok=False");
+            GD.Print($"[mp] combat43: failed {MpWhy(e)} ok=False");
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _combat43Done = true;
         }
     }

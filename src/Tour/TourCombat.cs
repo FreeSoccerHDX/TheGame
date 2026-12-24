@@ -328,7 +328,7 @@ public partial class Main
         _session.Actions.EventReceived += OnStrike;
         _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, fx + awayX * 2.5, fz + awayZ * 2.5, 6));
         bool fell = await WaitFor(() => !InGame || p.Respawns > r0, 45);
-        _session.Actions.EventReceived -= OnStrike;
+        Unwatch(OnStrike);
         {
             float windup = CombatRules.WindupSeconds(EnemyDatabase.Get(CombatRules.Wolf));
             bool timed = gaps.Count > 0 && gaps.All(g => TicksMatch(g, windup));

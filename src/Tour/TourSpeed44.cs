@@ -396,7 +396,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] speed44: failed {e.Message} ok=False");
+            GD.Print($"[mp] speed44: failed {MpWhy(e)} ok=False");
         }
         finally
         {

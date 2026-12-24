@@ -117,7 +117,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnEvent;
+            Unwatch(OnEvent);
             _authority.ClearEnemies();
             _authority.EnemyMode = mode0;
             var v = _authority.VitalsOf(me);

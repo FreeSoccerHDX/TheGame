@@ -132,7 +132,7 @@ public partial class Main
         }
         finally
         {
-            _session.Actions.EventReceived -= OnNotice;
+            Unwatch(OnNotice);
             window?.Close();
             _hud.Storage.Close();
             CloseWindows49();

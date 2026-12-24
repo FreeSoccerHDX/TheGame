@@ -241,6 +241,10 @@ function Wait-Game([string]$name, [string]$pattern, [int]$seconds) {
                 if (-not $log.Ready -and $script:StartCrash[$name]) { Set-Trouble $name "crashed at its start ($($script:StartCrash[$name])) and ended again (exit $($p.ExitCode)) before it was ready" }
                 elseif (-not $log.Ready) { Set-Trouble $name "ended (exit $($p.ExitCode)) before it was ready" }
                 elseif ($refused -and $p.ExitCode -ne 0) { Set-Trouble $name "could not join ($refused)" }
+                else { # 0.49: a broken connection (not a kick or a closed world) is the reason of every check without a line
+                    $lost = @($log.Lines.ToArray() -match '^\[mp\] connection lost before the end of the test \(lost: ') | Select-Object -First 1
+                    if ($lost) { Set-Trouble $name "lost its connection $($lost -replace '^.*? test ', '')"; $script:Lost[$name] = $true }
+                }
             }
             return 'exit'
         }
@@ -331,6 +335,7 @@ $script:WrongList = @{}
 # game; the others are listed as "not run" with the reason, one line per group. All of them count as failed.
 $script:ReadLast = @()
 $script:Told = @{}
+$script:Lost = @{} # games whose connection broke: checks that still got their line keep it
 $script:NotRun = New-Object System.Collections.Generic.List[object]
 function Get-Blocker {
     $bad = @($script:ReadLast | Where-Object { $script:Trouble.ContainsKey($_) })
@@ -352,6 +357,7 @@ function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
     if ($script:OnlyKeys.Count -gt 0 -and $script:GroupKeys.ContainsKey($group) -and -not ($script:GroupKeys[$group] | Where-Object { $script:OnlyKeys -contains $_ })) { return }
     if (-not $ok) {
         $who = Get-Blocker
+        if ($who -and $script:Lost[$who] -and "$detail" -match 'ok=False') { $who = $null }
         if ($who -and ($script:Told[$who] -or -not $script:Trouble[$who])) {
             $why = if ($script:Trouble[$who]) { "$who $($script:Trouble[$who])" } else { "$who was not started" }
             $script:NotRun.Add([pscustomobject]@{ Group = $group; Why = $why })

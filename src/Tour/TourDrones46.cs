@@ -296,7 +296,7 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.Print($"[mp] drones46: {role} failed {e.Message} ok=False");
+            GD.Print($"[mp] drones46: {role} failed {MpWhy(e)} ok=False");
         }
         finally
         {
