@@ -2072,7 +2072,8 @@ public partial class Main : Node
             {
                 // Focused run (--tour-only): only the steps a change touched; the full tour runs before a release.
                 foreach (var (key, step) in TourSteps())
-                    if (TourOnly().Contains(key)) { GD.Print($"[auto] step {key}"); TourHealthStep(key); await step(dir); }
+                    if (TourOnly().Contains(key)) await RunTourStep(key, step, dir); // the same start for every step (TourReset49.cs)
+                await PrepareTourStep(null, dir);
                 TourHealthStep("end");
                 PrintTourHealth();
                 GD.Print("[auto] done");
@@ -2164,7 +2165,8 @@ public partial class Main : Node
             var gathered = await GatherTest(dir);
             await DebugWindowTest(dir);
             foreach (var (key, step) in TourSteps()) // all feature steps in order (TourSteps); with "intro" in --tour-only the listed ones
-                if (TourOnly().Count == 0 || TourOnly().Contains(key)) { GD.Print($"[auto] step {key}"); TourHealthStep(key); await step(dir); }
+                if (TourOnly().Count == 0 || TourOnly().Contains(key)) await RunTourStep(key, step, dir);
+            await PrepareTourStep(null, dir);
             TourHealthStep("outro");
 
             Pause();
