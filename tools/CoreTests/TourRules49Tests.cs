@@ -16,7 +16,7 @@ namespace Gnomeworks.CoreTests;
 public static class TourRules49Tests
 {
     const int Me = NetConst.HostNetId, Team = VillageRules.DefaultTeam, Foe = 5;
-    const double Step = 0.05;
+    const double Step = GameAuthority.TickSeconds; // as in the game: one unit step per tick
 
     public static void Register(Action<string, Action> add)
     {
@@ -174,8 +174,10 @@ public static class TourRules49Tests
             double x0 = cat.X;
             a.Handle(Me, new UnitOrderCommand(new List<long> { cat.Id }, UnitOrder.Build, f.CenterX, f.CenterZ, null, tower.Id));
             Assert.True(Run(a, 120, () => a.StonesThrown > 0) > 0, $"from {start} m: throws");
-            double d = f.DistanceTo(cat.X, cat.Z);
-            Assert.True(d is >= 8.9 and <= 36.1, $"from {start} m: thrown at {d:0.0} m, allowed are 9 to 36");
+            // The range counts to the spot where the stone lands, a little inside the edge of the building.
+            var (ax, az) = CatapultRules.AimAt(f, cat.X, cat.Z);
+            double d = Math.Sqrt((ax - cat.X) * (ax - cat.X) + (az - cat.Z) * (az - cat.Z));
+            Assert.True(d is >= 9 - 0.05 and <= 36 + 0.05, $"from {start} m: thrown at {d:0.0} m, allowed are 9 to 36");
             Assert.True(Math.Abs(cat.X - x0) > 1 == drives, $"from {start} m: moved {Math.Abs(cat.X - x0):0.0} m, expected to drive: {drives}");
         }
     }
@@ -323,7 +325,7 @@ public static class TourRules49Tests
         Assert.True(t > 0, $"all bandits fall within a minute ({foes.Count(f => Alive(a, f))} left)");
         Assert.True(alive >= 3, $"{alive} of 5 soldiers live");
         Assert.True(troops.Where(u => Alive(a, u)).Sum(u => u.Xp) > 0, "experience");
-        Assert.True(s.Count<ArrowEvent>() > 0, "the archers shot");
+        Assert.True(s.Count<TroopArrowEvent>() > 0, "the archers shot");
     }
 
     static void RidersBeatBandits()
