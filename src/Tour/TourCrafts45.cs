@@ -315,7 +315,9 @@ public partial class Main
             _session.Actions.Send(new DebugGrantCommand(CraftRules45.Brick, -20)); // room in the store
             _session.Actions.Send(new DebugGrantCommand(CraftRules45.Stone, 30));
             _session.Actions.Send(new DebugGrantCommand(SmeltRules.Sticks, 20));
-            _session.Actions.Send(new DebugGrantCommand(ShopToolRules.StoneHammer, 1));
+            // 0.49: enough for every workshop: the only one went to the smelter of an earlier step (mine, smelt39), whose worker stood nearer.
+            const int hammers = 8;
+            _session.Actions.Send(new DebugGrantCommand(ShopToolRules.StoneHammer, hammers));
             await Wait(1);
             int had = _session.Village.Count(team, CraftRules45.Brick);
             _session.Actions.Send(new DebugSpawnWorkersCommand(3, f.CenterX, f.Z0 - 3));
@@ -336,6 +338,7 @@ public partial class Main
             if (!made || !hammer) PrintUnits47("brickworks45", _session.Units.All.Where(u => u.Order == UnitOrder.Work).Select(u => u.Id).ToArray());
             GD.Print(Invariant($"[mp] brickworks45: kiln #{id}: fuel order back {set}, burns inside {inside} with {burnt ?? "-"}, hammer in the hand {hammer}, bricks {had} -> {_session.Village.Count(team, CraftRules45.Brick)} ok={set && inside && hammer && burnt == SmeltRules.Sticks && made}"));
             _session.Actions.Send(new JobPriorityCommand("craft", 0));
+            _session.Actions.Send(new DebugGrantCommand(ShopToolRules.StoneHammer, -hammers)); // the unused ones
         }
         catch (Exception e)
         {

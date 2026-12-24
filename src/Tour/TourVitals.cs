@@ -22,7 +22,7 @@ public partial class Main
         var v = _authority?.VitalsOf(NetConst.HostNetId);
         if (p == null || v == null)
         {
-            GD.PushWarning("[auto] vitals: no player or no authority");
+            GD.Print("[auto] vitals: no player or no authority ok=False");
             return;
         }
         var rig = _world.Rig;
@@ -38,7 +38,7 @@ public partial class Main
         v.Set(72f, 21f);
         await Wait(1.2);
         await Shot(dir, "21f_hunger_durst");
-        GD.Print($"[auto] vitals display: '{_hud.Vitals.Describe()}', visible {_hud.Vitals.Visible}, can sprint {p.CanSprint} (expected False, water 21 < 25)");
+        GD.Print($"[auto] vitals display: '{_hud.Vitals.Describe()}', visible {_hud.Vitals.Visible}, can sprint {p.CanSprint} (expected False, water 21 < 25) ok={_hud.Vitals.Visible && !p.CanSprint}");
 
         // 2) Effects: sprint speed with full values, with low food (no sprint), walking at 0 vs. full.
         float sprintFull = await MeasureSpeed(p, v, 100f, 100f, sprint: true, "move_forward");
@@ -48,8 +48,8 @@ public partial class Main
         bool noSprint = sprintLow < sprintFull * 0.7f && sprintLow < PlayerCharacter.WalkSpeed * 1.1f;
         float ratio = walkFull > 0.1f ? walkEmpty / walkFull : 0f;
         bool slower = Math.Abs(ratio - Balancing.Current.StarvingSpeedFactor) < 0.08f;
-        GD.Print(Inv($"[auto] vitals sprint blocked when low: {noSprint} (sprint full {sprintFull:0.00} m/s, food 20 {sprintLow:0.00} m/s)"));
-        GD.Print(Inv($"[auto] vitals slower at 0: {slower} (walk full {walkFull:0.00} m/s, food 0 {walkEmpty:0.00} m/s, ratio {ratio:0.00}, expected {Balancing.Current.StarvingSpeedFactor:0.00})"));
+        GD.Print(Inv($"[auto] vitals sprint blocked when low: {noSprint} (sprint full {sprintFull:0.00} m/s, food 20 {sprintLow:0.00} m/s) ok={noSprint}"));
+        GD.Print(Inv($"[auto] vitals slower at 0: {slower} (walk full {walkFull:0.00} m/s, food 0 {walkEmpty:0.00} m/s, ratio {ratio:0.00}, expected {Balancing.Current.StarvingSpeedFactor:0.00}) ok={slower}"));
 
         // 2b) Health: falls at 0 food and water, stops at the floor with a warning, regenerates when well fed.
         v.Set(0f, 0f, 60f);
@@ -64,7 +64,7 @@ public partial class Main
         await Wait(2.0);
         float gained = v.Health - 50f;
         bool regen = gained > 0.1f && gained < 0.4f; // +1 per 10 s
-        GD.Print(Inv($"[auto] vitals health: falls at 0 food/water {healthFalls} (−{lost:0.00} in 2 s), stops at 1 {floor}, regenerates {regen} (+{gained:0.00} in 2 s), display '{_hud.Vitals.Describe()}'"));
+        GD.Print(Inv($"[auto] vitals health: falls at 0 food/water {healthFalls} (−{lost:0.00} in 2 s), stops at 1 {floor}, regenerates {regen} (+{gained:0.00} in 2 s), display '{_hud.Vitals.Describe()}' ok={healthFalls && floor && regen}"));
         v.Set(100f, 100f, 100f);
 
         // 3) Eat: right click on a food slot in the inventory window.
@@ -90,20 +90,18 @@ public partial class Main
             Click(rect.GetCenter(), MouseButton.Right);
             await Wait(0.4);
             bool ate = v.Food > food0 + 1f && inv.Count(item) == count0 - 1;
-            GD.Print(Inv($"[auto] vitals eat by right click on slot {slot} ({item}): food {food0:0.00} -> {v.Food:0.00}, count {count0} -> {inv.Count(item)}: {ate}"));
+            GD.Print(Inv($"[auto] vitals eat by right click on slot {slot} ({item}): food {food0:0.00} -> {v.Food:0.00}, count {count0} -> {inv.Count(item)}: ok={ate}"));
             // Full: a second item is refused (not eaten).
             v.Set(100f, v.Water);
+            if (inv.Count(item) == 0) inv.Add(item, 1); // 0.49: the last one was eaten: another one for this check
             int count1 = inv.Count(item);
-            if (count1 > 0)
-            {
-                int again = FoodSlot(inv);
-                Click(_hud.Inventory.SlotControl(again).GetGlobalRect().GetCenter(), MouseButton.Right);
-                await Wait(0.3);
-                GD.Print($"[auto] vitals eat when full refused: {inv.Count(item) == count1}");
-            }
+            int again = FoodSlot(inv);
+            Click(_hud.Inventory.SlotControl(again).GetGlobalRect().GetCenter(), MouseButton.Right);
+            await Wait(0.3);
+            GD.Print($"[auto] vitals eat when full refused: ok={inv.Count(item) == count1}");
             CloseWindows49();
         }
-        else GD.PushWarning("[auto] vitals: no food in the inventory");
+        else GD.Print("[auto] vitals: no food in the inventory ok=False");
 
         // 4) Drink: stand a few metres from the nearest water, hover it and click it.
         var water = FindWater(x0, z0, 400) ?? FindWater(p.WorldX, p.WorldZ, 1500);
@@ -121,7 +119,7 @@ public partial class Main
             _hud.Interaction.PointerOverride = screen;
             await Wait(0.3);
             bool hover = p.HoverWater && _hud.Interaction.HoverVisible;
-            GD.Print($"[auto] vitals water hover: {hover} '{p.HoverTitle}' – '{p.HoverDetail}'");
+            GD.Print($"[auto] vitals water hover: {hover} '{p.HoverTitle}' – '{p.HoverDetail}' ok={hover}");
             await Shot(dir, "21h_trinken_hover");
             float water0 = v.Water;
             double before = Dist(p.WorldX, p.WorldZ, w.X, w.Z);
@@ -134,16 +132,16 @@ public partial class Main
             p.AimOverride = null;
             _hud.Interaction.PointerOverride = null;
             bool drank = v.Water > water0 + 1f && p.DrinkCount == sips + 1;
-            GD.Print(Inv($"[auto] vitals drink by click on water at ({w.X:0.0}, {w.Z:0.0}): walked {walking}, {before:0.0} -> {Dist(p.WorldX, p.WorldZ, w.X, w.Z):0.0} m, water {water0:0.00} -> {v.Water:0.00}: {drank}"));
+            GD.Print(Inv($"[auto] vitals drink by click on water at ({w.X:0.0}, {w.Z:0.0}): walked {walking}, {before:0.0} -> {Dist(p.WorldX, p.WorldZ, w.X, w.Z):0.0} m, water {water0:0.00} -> {v.Water:0.00}: ok={drank}"));
             await Shot(dir, "21i_getrunken");
 
             // Not thirsty: the click only means the way there.
             v.Set(v.Food, 100f);
             p.Command(screen);
-            GD.Print($"[auto] vitals drink when not thirsty refused: {!p.IsDrinking}");
+            GD.Print($"[auto] vitals drink when not thirsty refused: ok={!p.IsDrinking}");
             p.ClearTarget();
         }
-        else GD.PushWarning("[auto] vitals: no water found");
+        else GD.Print("[auto] vitals: no water within 1500 m ok=False");
 
         // Back to where the tour left the player, with ordinary values for the save/load check.
         v.Set(83f, 77f, 100f);
@@ -241,7 +239,7 @@ public partial class Main
         // Drink, part 2: wait for the sip.
         if (skipped != null)
         {
-            GD.Print($"[mp] drink: skipped ({skipped})");
+            GD.Print($"[mp] drink: no drink ({skipped}) ok=False");
             return;
         }
         await WaitFor(() => !InGame || !p.IsDrinking, Math.Max(1, Budget() - 3));
