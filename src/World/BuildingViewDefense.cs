@@ -239,26 +239,26 @@ public partial class BuildingView
         var from = new Vector3((float)(fx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, fx, fz), -0.5f) + 0.75f + HoverOf(a.Unit), (float)(fz - _view.OriginZ));
         var to = new Vector3((float)(tx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, tx, tz), -0.5f) + 0.7f + HoverOf(a.Target), (float)(tz - _view.OriginZ));
         if (ShootDart(a.Unit, from, to)) return; // 0.46: a drone (BuildingViewLate46.cs)
-        LaunchArrow(from, to);
+        LaunchArrow(from, to, a.Bolt);
     }
 
-    void LaunchArrow(Vector3 from, Vector3 to)
+    void LaunchArrow(Vector3 from, Vector3 to, bool bolt = false)
     {
         _arrowMaterial ??= new StandardMaterial3D { AlbedoColor = new Color(0.35f, 0.24f, 0.14f), Roughness = 0.8f };
         var node = new MeshInstance3D
         {
             Name = "Arrow",
-            Mesh = new BoxMesh { Size = new Vector3(0.05f, 0.05f, 0.8f) },
+            Mesh = new BoxMesh { Size = bolt ? new Vector3(0.06f, 0.06f, 0.46f) : new Vector3(0.05f, 0.05f, 0.8f) },
             MaterialOverride = _arrowMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Position = from,
         };
         // White fletching at the back.
-        node.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.14f, 0.02f, 0.16f) }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.92f, 0.9f, 0.85f) }, Position = new Vector3(0, 0, 0.34f) });
+        node.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.14f, 0.02f, 0.16f) }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.92f, 0.9f, 0.85f) }, Position = new Vector3(0, 0, bolt ? 0.17f : 0.34f) });
         AddChild(node);
         var flat = new Vector2(to.X - from.X, to.Z - from.Z).Length();
         _arrows.Add(new Arrow { Node = node, From = from, To = to, Duration = (float)ProjectileRules.FlightSeconds(flat, from.Y - to.Y) }); // 0.36: same flight as the authority
-        AudioManager.PlayAt(Sfx.ArrowShot, from);
+        AudioManager.PlayAt(bolt ? Sfx.CrossbowShot : Sfx.ArrowShot, from);
     }
 
     void AnimateArrows(float dt)

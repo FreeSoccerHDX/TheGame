@@ -68,6 +68,8 @@ public static class Sfx
     /// <summary>0.14 defence (tools/generate_audio_defense.py): a bow shot, an arrow hitting, a blow on a wall, a wall breaking.</summary>
     public const string ArrowShot = "arrow_shot";
     public const string ArrowHit = "arrow_hit";
+    /// <summary>0.52 (tools/generate_audio_crossbow52.py): the hero's crossbow shoots, its crank spans it again.</summary>
+    public const string CrossbowShot = "crossbow_shot", CrossbowSpan = "crossbow_span";
     public const string WallHit = "wall_hit";
     public const string WallBreak = "wall_break";
     public const string WorkerDeath = "worker_death"; // 0.14 death animations
@@ -150,6 +152,7 @@ public static class Sfx
         SheepBleat, ChickenCluck, // 0.14 animal husbandry
         CombatHit, CombatSwing, HeroHurt, WolfGrowl, WolfHowl, WolfDeath, BanditDeath, AlarmBell, // 0.14 combat
         ArrowShot, ArrowHit, WallHit, WallBreak, // 0.14 defence
+        CrossbowShot, CrossbowSpan, // 0.52
         WorkerDeath, PlayerDeath, // 0.14 death animations
         AmbBirds, AmbCrickets, AmbWind, AmbCave, LoopMill, LoopSawmill, LoopSteam, // 0.19 ambience layers, building loops
         EventNotice, EventAlert, // 0.36 event signals
