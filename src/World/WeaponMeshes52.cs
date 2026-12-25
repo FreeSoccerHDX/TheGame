@@ -97,7 +97,7 @@ public static class WeaponMeshes52
         }
     }
 
-    static ArrayMesh _crossbow, _crossbowLimbs, _bow, _arrow, _bolt, _quiver, _string, _claw, _fist;
+    static ArrayMesh _crossbow, _crossbowLimbs, _bow, _arrow, _bolt, _flyingArrow, _flyingBolt, _quiver, _string, _claw, _fist;
     static StandardMaterial3D[] _plain;
 
     public static ArrayMesh Crossbow => _crossbow ??= CrossbowStock();
@@ -106,6 +106,9 @@ public static class WeaponMeshes52
     /// <summary>An arrow or a bolt: nock at the origin, pointing to −Z.</summary>
     public static ArrayMesh Arrow => _arrow ??= Missile(BowModel.ArrowLength, 0.0085f, 0.019f, 0.062f, 0.027f, 0.1f);
     public static ArrayMesh Bolt => _bolt ??= Missile(CrossbowModel.BoltLength, 0.0105f, 0.021f, 0.06f, 0.027f, 0.085f);
+    /// <summary>In flight (drawn larger): a slim, long head, so it does not look like a ball when it comes towards the camera.</summary>
+    public static ArrayMesh FlyingArrow => _flyingArrow ??= Missile(BowModel.ArrowLength, 0.0085f, 0.0145f, 0.085f, 0.03f, 0.12f);
+    public static ArrayMesh FlyingBolt => _flyingBolt ??= Missile(CrossbowModel.BoltLength, 0.0095f, 0.0145f, 0.085f, 0.028f, 0.095f);
     public static ArrayMesh Quiver => _quiver ??= QuiverShape();
     /// <summary>A piece of string along +Y, 1 m long (scaled to its length).</summary>
     public static ArrayMesh String => _string ??= Of(s => s.Matt(StringColor, Lathe(0f, 0f, 6, null, (0.0055f, 0f), (0.0055f, 1f))));

@@ -246,9 +246,9 @@ public partial class BuildingView
         // 0.52: the arrow of the hero's quiver, larger, so it is seen from the game's distance; a node inside, because its nock is its origin.
         float size = bolt ? 1.9f : 1.5f;
         var node = new Node3D { Name = "Arrow", Position = from };
-        var shape = WeaponMeshes52.ShapePart("Shape", bolt ? WeaponMeshes52.Bolt : WeaponMeshes52.Arrow, WeaponMeshes52.Materials());
+        var shape = WeaponMeshes52.ShapePart("Shape", bolt ? WeaponMeshes52.FlyingBolt : WeaponMeshes52.FlyingArrow, WeaponMeshes52.Materials());
         shape.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        shape.Scale = new Vector3(size * 1.35f, size * 1.35f, size);
+        shape.Scale = Vector3.One * size;
         shape.Position = new Vector3(0f, 0f, size * 0.5f * (bolt ? CrossbowModel.BoltLength : BowModel.ArrowLength));
         node.AddChild(shape);
         AddChild(node);
