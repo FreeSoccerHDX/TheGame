@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Gnomeworks.Game;
 
@@ -11,6 +12,16 @@ namespace Gnomeworks.Game;
 /// <summary>Watchtower levels and the crew limit of work buildings.</summary>
 public static class TowerRules
 {
+    /// <summary>0.51: what else changes a tower's numbers; the building is the one of the first research for towers (techs.json).</summary>
+    public static string ResearchHint
+    {
+        get
+        {
+            var tech = TechDatabase.All.FirstOrDefault(t => t.Effects.Any(e => e.Modifier is TechRules.KeyTowerRange or TechRules.KeyTowerDamage));
+            return $"Forschung am Gebäude „{BuildingDatabase.Get(TechRules.BuildingOf(tech?.Id))?.Name ?? "Kriegsakademie"}“ und Nebel ändern Reichweite und Schaden noch.";
+        }
+    }
+
     /// <summary>Extra range per upgrade step (m).</summary>
     public const float RangePerLevel = 4f;
     /// <summary>Extra damage per arrow per upgrade step (share of the base damage).</summary>

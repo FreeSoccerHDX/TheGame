@@ -57,6 +57,9 @@ public static class WaitReasons
     /// <summary>The way around water or cliffs is too long.</summary>
     public static string LongWay(bool site, double metres) => site ? $"Weg zur Baustelle zu lang ({Tens(metres)} m)" : $"Weg zur nächsten Arbeit zu lang ({Tens(metres)} m)";
 
+    /// <summary>0.51: the storehouse as the build menu calls it.</summary>
+    static string StoreName => BuildingDatabase.Get(VillageRules.Storehouse)?.Name ?? "Lager";
+
     static string Tens(double metres) => ((long)Math.Round(metres / 10) * 10).ToString(GermanFormat.Culture);
 
     /// <summary>Longer explanation of a reason for the tooltip (null = none known).</summary>
@@ -65,7 +68,7 @@ public static class WaitReasons
         Saplings => "Der Förster hat keine Setzlinge.\nTräger bringen sie aus dem Lager, sobald dort welche liegen.\nGefällte Bäume lassen Setzlinge fallen; du kannst auch selbst welche hineinlegen.",
         DesertGround => "Der Arbeitsbereich liegt in der Wüste.\nVerschiebe ihn oder baue den Förster in einer anderen Region.",
         NoSpot => "Im Arbeitsbereich ist kein freier Boden für einen Setzling.\nVerschiebe den Arbeitsbereich oder fälle Bäume darin.",
-        StoreFull => "Das Lager hat keinen Platz für das, was er bringen würde.\nBaue ein weiteres Lager oder verbrauche Vorräte.",
+        StoreFull => $"Das Lager hat keinen Platz für das, was er bringen würde.\nBaue noch ein Gebäude „{StoreName}“ oder verbrauche Vorräte.",
         FishingRules.TextNoBoat => "Das Boot der Fischerhütte wird noch gebaut oder ist unterwegs.\nSobald es am Steg liegt, fährt er hinaus.", // 0.40
         NoWayToTree => "Wasser, Mauern oder steile Hänge trennen ihn von den Bäumen.\nVerschiebe den Arbeitsbereich oder baue einen Weg.",
         Winter => "Im Winter wächst auf dem Feld nichts.\nIm Frühling geht es weiter.",
@@ -91,7 +94,7 @@ public static class WaitReasons
         WaitsOrder => "Auf dieser Arbeiter-Stufe sucht er sich keine Arbeit selbst.\nGib ihm einen Befehl (Rechtsklick) oder erforsche „Arbeiter: Dorf koordiniert“ im Dorfzentrum.",
         OccupantRules.TextHeld => "Du hast ihn mit „Rausholen“ aus einem Gebäude geholt.\nGib ihm einen Befehl (Rechtsklick); nach einer Minute sucht er wieder selbst Arbeit.", // 0.40
         NoWay => "Zu Fuß führt kein Weg dorthin.\nBaue einen Steg übers Wasser oder eine Rampe an der Felswand.",
-        NoDropOff => "Kein Lager ist zu Fuß erreichbar.\nBaue ein Lager in der Nähe.",
+        NoDropOff => $"Kein Lager ist zu Fuß erreichbar.\nBaue das Gebäude „{StoreName}“ in der Nähe.",
         Starving => "Im Lager und in den Gebäuden liegt nichts zu essen.\nEr hilft nur noch bei Arbeit, die Nahrung bringt: Felder, Sammler, Jäger, Fischer und ihre Waren.\nBaue so ein Gebäude oder lege selbst Essen ins Lager.",
         Storm => "Bei Unwetter arbeitet niemand auf dem Feld.",
         NoWayToSite or NoWayToWork => "Wasser, Mauern oder steile Hänge versperren ihm den Weg.\nBaue einen Steg, eine Rampe oder ein Tor; nach einer Weile versucht er es wieder.",
