@@ -251,7 +251,7 @@
       "title": "Feierabend",
       "category": "arbeiter",
       "aliases": ["Nacht", "Schlafen"],
-      "text": "Von 22 bis 5 Uhr schlafen die Arbeiter: im nächsten Haus mit freiem Platz, höchstens etwa 140 m weit (bei kurzen Tagen weniger), sonst an Ort und Stelle („Feierabend – schläft hier“). Baue für entfernte Arbeitsplätze also eigene Häuser.\n\n**Weiter geht es** auch nachts an Baustellen, Brunnen und auf Wachen. Ebenso arbeitet jeder weiter, den du selbst eingesetzt hast (auswählen, {key:command} auf den Arbeitsplatz).\n\nFeierabend stellst du beim Anlegen der Welt ein (Standard an) und änderst ihn jederzeit im Dorfzentrum, Reiter „Arbeit“; das gilt für dein ganzes Dorf. Wer allein spielt, spult die Nacht vor („Morgen »“ neben der Uhr). Kieswege lassen Arbeiter und Held schneller gehen; sie nehmen dafür gern einen kleinen Umweg.",
+      "text": "Von 22 bis 5 Uhr schlafen die Arbeiter: im nächsten Haus mit freiem Platz, höchstens etwa 140 m weit (bei kurzen Tagen weniger), sonst an Ort und Stelle („Feierabend – schläft hier“). Baue für entfernte Arbeitsplätze also eigene Häuser.\n\n**Weiter geht es** auch nachts an Baustellen, Brunnen und auf Wachen. Ebenso arbeitet jeder weiter, den du selbst eingesetzt hast (auswählen, {key:command} auf den Arbeitsplatz).\n\nFeierabend wählst du beim Anlegen der Welt und änderst ihn jederzeit im Dorfzentrum, Reiter „Arbeit“. Kieswege lassen Arbeiter und Held schneller gehen; sie nehmen dafür gern einen kleinen Umweg.",
       "see": ["wiki.workers", "wiki.speed", "wiki.housing"],
     },
     {
