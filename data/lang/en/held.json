@@ -580,31 +580,6 @@
   "src/Main/MainWindows36.cs": {
     "Dem Arbeiter geben": "Give to worker"
   },
-  "src/Net/GameAuthority.AiRelations47.cs": {
-    "{0} {1} in {2}s": "{0} {1} in {2}s",
-    "{0} called off": "{0} called off",
-    "war declared": "war declared",
-    "Handel mit „{0}“: {1} gegen {2}": "Trade with “{0!}”: {1} for {2}",
-    "{0} {1}x{2}>{3}x{4} rel {5}": "{0} {1}x{2}>{3}x{4} rel {5}",
-    "debug-ai-attack {0}: none (alarm {1}, squad {2}, free soldiers {3}, war with {4})": "debug-ai-attack {0}: none (alarm {1}, squad {2}, free soldiers {3}, war with {4})"
-  },
-  "src/Net/GameAuthority.AiVillage47.cs": {
-    "AI villages: difficulty {0}": "AI villages: difficulty {0}",
-    "Ohne Dorfzentrum": "No town center",
-    "Steigt auf": "Advancing",
-    "Wächst mit": "Growing along",
-    "Steigt auf: {0}": "Advancing: {0}",
-    "Forscht: {0}": "Researching: {0}",
-    "Baut {0}": "Building: {0}",
-    "Forschung {0}": "Research: {0}",
-    "Bildet Arbeiter aus": "Training workers",
-    "Bildet Soldaten aus": "Training soldiers",
-    "Bildet {0} aus": "Training: {0}",
-    "Kein Platz für {0}": "No room for: {0}",
-    "{0}: wartet auf {1}": "{0}: waiting for {1}",
-    "debug: abandoned clan {0} '{1}'": "debug: abandoned clan {0} '{1}'",
-    "debug: AI village {0} removed": "debug: AI village {0} removed"
-  },
   "src/Net/GameAuthority.CameraFocus.cs": {
     "Kamerapunkt": "Camera point"
   },
@@ -738,6 +713,11 @@
   "src/Net/GameAuthority.Units.cs": {
     "Diese Einheit gehört dir nicht": "This unit is not yours"
   },
+  "src/Net/GameAuthority.VillageAiHost50.cs": {
+    "debug-ai-attack {0}: {1}": "debug-ai-attack {0}: {1}",
+    "debug: abandoned clan {0} '{1}'": "debug: abandoned clan {0} '{1}'",
+    "debug: AI village {0} removed": "debug: AI village {0} removed"
+  },
   "src/Net/GameAuthority.Warbands.cs": {
     "siege on #{0}": "siege on #{0}",
     "ram #{0} hit #{1} {2} for {3} destroyed={4}": "ram #{0} hit #{1} {2} for {3} destroyed={4}"
@@ -770,6 +750,29 @@
     "Lila": "Purple",
     "Rosa": "Pink",
     "Schiefer": "Slate"
+  },
+  "src/Net/VillageAi.Relations.cs": {
+    "{0} {1} in {2}s": "{0} {1} in {2}s",
+    "{0} called off": "{0} called off",
+    "war declared": "war declared",
+    "Handel mit „{0}“: {1} gegen {2}": "Trade with “{0!}”: {1} for {2}",
+    "{0} {1}x{2}>{3}x{4} rel {5}": "{0} {1}x{2}>{3}x{4} rel {5}",
+    "none (alarm {0}, squad {1}, free soldiers {2}, war with {3})": "none (alarm {0}, squad {1}, free soldiers {2}, war with {3})"
+  },
+  "src/Net/VillageAi.cs": {
+    "AI villages: difficulty {0}": "AI villages: difficulty {0}",
+    "Ohne Dorfzentrum": "No town center",
+    "Steigt auf": "Advancing",
+    "Wächst mit": "Growing along",
+    "Steigt auf: {0}": "Advancing: {0}",
+    "Forscht: {0}": "Researching: {0}",
+    "Baut {0}": "Building: {0}",
+    "Forschung {0}": "Research: {0}",
+    "Bildet Arbeiter aus": "Training workers",
+    "Bildet Soldaten aus": "Training soldiers",
+    "Bildet {0} aus": "Training: {0}",
+    "Kein Platz für {0}": "No room for: {0}",
+    "{0}: wartet auf {1}": "{0}: waiting for {1}"
   },
   "src/UI/BugReportDialog49.cs": {
     "Der Knopf unten kopiert diesen Bericht und öffnet im Browser das Formular auf GitHub. Beschreibe dort kurz, was passiert ist, und füge den Bericht mit Strg+V ein. Du brauchst dafür ein GitHub-Konto. Das Formular ist öffentlich; das Spiel selbst verschickt nichts.": "The button below copies this report and opens the form on GitHub in your browser. Briefly describe there what happened and paste the report with Ctrl+V. You need a GitHub account for this. The form is public; the game itself sends nothing.",

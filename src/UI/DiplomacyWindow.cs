@@ -200,7 +200,7 @@ public partial class DiplomacyWindow : Control, INeedsMouse
         {
             if (_teams.Stance(mine, t) == DiplomacyStance.Alliance) parts.Add(StockText(t));
             if (_teams.Get(t)?.Ai == null) continue;
-            foreach (var o in GameAuthority.AiOffersFor47(_teams, t, mine)) parts.Add($"{o.Give}{o.GiveCount}>{o.Get}{o.GetCount}{Have(o.Give) >= o.GiveCount}");
+            foreach (var o in VillageAi.OffersFor(_teams, t, mine)) parts.Add($"{o.Give}{o.GiveCount}>{o.Get}{o.GetCount}{Have(o.Give) >= o.GiveCount}");
             foreach (string item in AiRelationRules.Currency) parts.Add($"{Have(item) >= GiftCount47}");
         }
         return string.Join("|", parts) + "#";

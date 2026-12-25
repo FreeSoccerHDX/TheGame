@@ -51,7 +51,7 @@ public partial class Main
             bool taken = await WaitFor(() => clan.Ai != null, 20);
             for (int i = 0; i < 4 && taken; i++)
             {
-                _authority.AiThinkNow47(team);
+                _authority.VillageAi.ThinkNow(team);
                 await Wait(0.5);
             }
             var own = _session.Buildings.All.Where(b => b.Team == team && b.Owner == AiVillageRules.ActorKey(team)).Select(b => b.Def).ToList();

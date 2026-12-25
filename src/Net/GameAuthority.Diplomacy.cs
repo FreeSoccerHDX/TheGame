@@ -44,7 +44,7 @@ public sealed partial class GameAuthority
 
     long _nextTrade = 1;
 
-    /// <summary>Team of a connected player (by the stable player id; no faction = team 1; 0.47: the actor of an AI village, GameAuthority.AiVillage47.cs).</summary>
+    /// <summary>Team of a connected player (by the stable player id; no faction = team 1; 0.47: the actor of an AI village, GameAuthority.VillageAiHost50.cs).</summary>
     int TeamOfNet(long netId) => AiTeamOfNet(netId) is int ai ? ai : Teams == null || Teams.Teams.Count == 0 ? VillageRules.TeamOfPlayer(netId) : Teams.TeamOfPlayer(HeroKey((int)netId));
 
     /// <summary>Stance between two teams (same team = alliance).</summary>
@@ -621,7 +621,7 @@ public sealed partial class GameAuthority
         float dmg = HeroDamage(netId, w.Damage);
         if (HeroRanged(w)) LaunchAtBuilding(b, ProjectileRules.FlightSeconds(Dist(p.X, p.Z, b.GetFootprint().CenterX, b.GetFootprint().CenterZ)), hit => HurtBuilding(hit, dmg, 0)); // 0.36
         else HurtBuilding(b, dmg, 0);
-        AiBuildingHit47(owner, mine); // 0.47: "Plünderung" lowers the relation of an AI village
+        VillageAi.BuildingHit(owner, mine); // 0.47: "Plünderung" lowers the relation of an AI village
         DiplomacyChanged?.Invoke($"#{netId} hit building #{b.Id} of team {owner} (war)");
     }
 

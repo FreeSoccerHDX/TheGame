@@ -57,7 +57,7 @@ public static class AiRelations47Tests
         var w = new WorldChanges(47) { Now = now };
         var a = new GameAuthority(w, new PileStore(), new NoNodes())
         {
-            Sink = s, GroundAt = (x, z) => 2f, Events = new EventBus(), AiDifficulty = difficulty,
+            Sink = s, GroundAt = (x, z) => 2f, Events = new EventBus(), VillageAi = { Difficulty = difficulty },
             TechGating = _ => true, ConstructionSites = _ => true, AllowDebugCommands = true,
         };
         a.AddPlayer(P1, new Inventory(24), 0, 0);
@@ -97,7 +97,7 @@ public static class AiRelations47Tests
         a.SetPlayerId(net, id);
     }
 
-    static int Rel(GameAuthority a, int ai, int team = VillageRules.DefaultTeam) => a.AiRelation47(ai, team);
+    static int Rel(GameAuthority a, int ai, int team = VillageRules.DefaultTeam) => a.VillageAi.Relation(ai, team);
 
     static void Relation()
     {
@@ -114,8 +114,8 @@ public static class AiRelations47Tests
         Assert.True(a.VillageCount(ai, "item.wood") >= 250 && a.VillageCount(me, "item.wood") <= 150, "the gift moved from stockpile to stockpile");
         // trade +3
         MovePlayer(a, P1, "p1", AiX, AiZ + 20);
-        a.AiRelationsNow47(ai);
-        var offer = a.AiOffersFor47(ai, me).First();
+        a.VillageAi.RelationsNow(ai);
+        var offer = a.VillageAi.OffersFor(ai, me).First();
         a.Handle(P1, new DiplomacyCommand("ai-trade", ai, Name: $"{offer.Give}>{offer.Get}"));
         int afterTrade = Rel(a, ai);
         Assert.Equal(afterGift2 + 3, afterTrade, "a trade brings +3");
@@ -127,7 +127,7 @@ public static class AiRelations47Tests
         Run(a, w, 3);
         Run(a, w, 1); // the centres are known after the first tick round
         int defendHits = 0;
-        a.AiVillageChanged += (t, what, detail) => { if (what == "relation" && detail.EndsWith("defend")) defendHits++; };
+        a.VillageAi.Changed += (t, what, detail) => { if (what == "relation" && detail.EndsWith("defend")) defendHits++; };
         Run(a, w, 25);
         int afterDefence = Rel(a, ai);
         Assert.True(afterDefence > afterTrade, $"fighting the bandits next to the village raises the relation ({afterTrade} -> {afterDefence}, {defendHits} changes)");
@@ -137,18 +137,18 @@ public static class AiRelations47Tests
             a.Handle(P1, new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Move, AiX + 5, AiZ + 15));
         Run(a, w, 10);
         int beforeBorder = Rel(a, ai);
-        a.AiRelationsNow47(ai);
+        a.VillageAi.RelationsNow(ai);
         int afterBorder = Rel(a, ai);
         Assert.Equal(beforeBorder - 2, afterBorder, "soldiers inside the border: -2");
         // hits on the village's units: -2 each, at most -20 per decision
-        a.SetAiRelation47(ai, me, 0);
+        a.VillageAi.SetRelation(ai, me, 0);
         a.PvpEnabled = false;
         a.Handle(P1, new DiplomacyCommand("war", ai));
         int afterWar = Rel(a, ai);
         Assert.Equal(-40, afterWar, "declaring war: -40");
         Assert.Equal(DiplomacyStance.War, a.StanceOf(me, ai), "at war");
         // drift: Mittel 1 point per minute back towards 0
-        a.SetAiRelation47(ai, me, -30);
+        a.VillageAi.SetRelation(ai, me, -30);
         a.Handle(P1, new DiplomacyCommand("peace", ai)); // the village accepts peace at -30 (>= -40)
         Run(a, w, 0.5);
         Assert.Equal(DiplomacyStance.Neutral, a.StanceOf(me, ai), "peace accepted at once");
@@ -157,7 +157,7 @@ public static class AiRelations47Tests
         v.Pending = 0;
         Run(a, w, 0.25);
         v.Pending = 600; // ten minutes since the last decision
-        a.AiThinkNow47(ai);
+        a.VillageAi.ThinkNow(ai);
         Assert.Equal(-20, Rel(a, ai), "drift +10 in ten minutes (Mittel)");
         Console.WriteLine($"  ai47rel Beziehung: Geschenk 50 Holz +{afterGift}, 100 Stein +{afterGift2 - afterGift}, Handel +{afterTrade - afterGift2}, " +
                           $"Verteidigung +{afterDefence - afterTrade}, Grenze {afterBorder - beforeBorder}, Krieg {afterWar}, Drift Mittel +1/min");
@@ -169,20 +169,20 @@ public static class AiRelations47Tests
         var (a, s, w, ai) = Setup(AiVillageRules.Normal);
         const int me = VillageRules.DefaultTeam;
         a.VillageDeposit(ai, "item.planks", 60);
-        a.AiRelationsNow47(ai);
+        a.VillageAi.RelationsNow(ai);
         var v = a.AiVillageOf(ai);
         Assert.True(v.Dip.Offers.Count >= 2, $"offers from the stockpile ({string.Join("; ", v.Dip.Offers.Select(o => o.Key))})");
         Assert.True(v.Dip.Offers.All(o => a.VillageCount(ai, o.Get) - AiRelationRules.Reserve(o.Get) >= o.GetCount), "only what lies above the reserve");
-        var planks = a.AiOffersFor47(ai, me).First(o => o.Get == "item.planks");
+        var planks = a.VillageAi.OffersFor(ai, me).First(o => o.Get == "item.planks");
         int at0 = planks.GetCount;
-        a.SetAiRelation47(ai, me, 80);
-        int at80 = a.AiOffersFor47(ai, me).First(o => o.Get == "item.planks").GetCount;
-        a.SetAiRelation47(ai, me, -20);
-        int atMinus20 = a.AiOffersFor47(ai, me).First(o => o.Get == "item.planks").GetCount;
+        a.VillageAi.SetRelation(ai, me, 80);
+        int at80 = a.VillageAi.OffersFor(ai, me).First(o => o.Get == "item.planks").GetCount;
+        a.VillageAi.SetRelation(ai, me, -20);
+        int atMinus20 = a.VillageAi.OffersFor(ai, me).First(o => o.Get == "item.planks").GetCount;
         Console.WriteLine($"  ai47rel Handel: {planks.GiveCount}× {planks.Give} gegen Bretter: {atMinus20} (Beziehung -20), {at0} (0), {at80} (80)");
         Assert.True(atMinus20 < at0 && at0 < at80, $"price by relation {atMinus20}/{at0}/{at80}");
         // far away: refused
-        a.SetAiRelation47(ai, me, 0);
+        a.VillageAi.SetRelation(ai, me, 0);
         int wood = a.VillageCount(me, planks.Give);
         a.Handle(P1, new DiplomacyCommand("ai-trade", ai, Name: $"{planks.Give}>item.planks"));
         Assert.Equal(wood, a.VillageCount(me, planks.Give), "not from afar");
@@ -196,23 +196,23 @@ public static class AiRelations47Tests
         Assert.Equal(aiPay + planks.GiveCount, a.VillageCount(ai, planks.Give), "the village got the payment");
         Assert.Equal(1, v.Dip.Trades, "counted");
         // distrust and war: no trade
-        a.SetAiRelation47(ai, me, -40);
+        a.VillageAi.SetRelation(ai, me, -40);
         int p0 = a.VillageCount(me, "item.planks");
         a.Handle(P1, new DiplomacyCommand("ai-trade", ai, Name: $"{planks.Give}>item.planks"));
         Assert.Equal(p0, a.VillageCount(me, "item.planks"), "no trade at -40");
         Assert.True(s.Events.Any(e => e.To == P1 && e.Event is NoticeEvent n && n.Text == AiRelationRules.TextNoTrade), "the player is told why");
         // the stock runs out: the offer goes
-        a.SetAiRelation47(ai, me, 0);
+        a.VillageAi.SetRelation(ai, me, 0);
         for (int i = 0; i < 10; i++) a.Handle(P1, new DiplomacyCommand("ai-trade", ai, Name: $"{planks.Give}>item.planks"));
         Assert.True(a.VillageCount(ai, "item.planks") >= AiRelationRules.Reserve("item.planks"), "never below the reserve");
-        Assert.True(a.AiOffersFor47(ai, me).All(o => o.Get != "item.planks" || a.VillageCount(ai, "item.planks") - 10 >= o.GetCount), "no planks offered without planks");
+        Assert.True(a.VillageAi.OffersFor(ai, me).All(o => o.Get != "item.planks" || a.VillageCount(ai, "item.planks") - 10 >= o.GetCount), "no planks offered without planks");
     }
 
     static void Alliance()
     {
         var (a, s, w, ai) = Setup(AiVillageRules.Normal, soldiers: 6);
         const int me = VillageRules.DefaultTeam;
-        a.SetAiRelation47(ai, me, 20);
+        a.VillageAi.SetRelation(ai, me, 20);
         a.Handle(P1, new DiplomacyCommand("alliance", ai));
         Run(a, w, 0.5);
         Assert.Equal(DiplomacyStance.Neutral, a.StanceOf(me, ai), "declined at 20");
@@ -224,7 +224,7 @@ public static class AiRelations47Tests
         Assert.Equal(DiplomacyStance.Alliance, a.StanceOf(me, ai), $"accepted at {Rel(a, ai)}");
         // the AI proposes by itself
         a.Handle(P1, new DiplomacyCommand("peace", ai)); // ends the alliance
-        a.SetAiRelation47(ai, me, 70);
+        a.VillageAi.SetRelation(ai, me, 70);
         Run(a, w, 0.5);
         var r = a.Teams.RelationOf(me, ai);
         Assert.True(r?.Proposal == "alliance" && r.ProposedBy == ai, "the village proposes an alliance at 70");
@@ -232,7 +232,7 @@ public static class AiRelations47Tests
         Assert.Equal(DiplomacyStance.Alliance, a.StanceOf(me, ai), "allied");
         // bandits at the player's town centre: the village sends soldiers
         a.Handle(P1, new DebugSpawnEnemyCommand("bandit", 5, 25, 3));
-        a.AiThinkNow47(ai);
+        a.VillageAi.ThinkNow(ai);
         var v = a.AiVillageOf(ai);
         Assert.Equal(1, v.Dip.Helps, "help sent");
         Assert.Equal("help", v.Dip.SquadKind, "squad helps");
@@ -247,7 +247,7 @@ public static class AiRelations47Tests
         Assert.True(near >= 1 || helpers.Count == 0 || v.Dip.Squad.Count == 0, "the helpers arrived");
         // the bandits are gone (killed by the helpers or the colony): the squad goes home
         a.Handle(P1, new DebugSpawnEnemyCommand(null, 5, 25, -80));
-        a.AiThinkNow47(ai);
+        a.VillageAi.ThinkNow(ai);
         Assert.Equal(0, v.Dip.Squad.Count, "home again when the ally is safe");
     }
 
@@ -262,19 +262,19 @@ public static class AiRelations47Tests
             var (a, s, w, ai) = Setup(d, now: 100, soldiers: 12);
             const int me = VillageRules.DefaultTeam;
             var v = a.AiVillageOf(ai);
-            a.SetAiRelation47(ai, me, -100);
-            a.AiRelationsNow47(ai);
+            a.VillageAi.SetRelation(ai, me, -100);
+            a.VillageAi.RelationsNow(ai);
             Assert.Equal(DiplomacyStance.Neutral, a.StanceOf(me, ai), $"{AiVillageRules.Name(d)}: no war in the first minutes");
             a.Handle(P1, new DiplomacyCommand("war", ai));
-            a.AiRelationsNow47(ai);
+            a.VillageAi.RelationsNow(ai);
             Assert.True(v.Dip.AttackAt == 0, $"{AiVillageRules.Name(d)}: no attack before {war.GraceSeconds} s of the world");
             w.Now = war.GraceSeconds + 1;
             a.RemovePlayer(P1);
-            a.AiRelationsNow47(ai);
+            a.VillageAi.RelationsNow(ai);
             Assert.True(v.Dip.AttackAt == 0, "no attack while nobody of the clan is online");
             a.AddPlayer(P1, new Inventory(24), 0, 0);
             a.SetPlayerId(P1, "p1");
-            a.AiRelationsNow47(ai);
+            a.VillageAi.RelationsNow(ai);
             Assert.True(v.Dip.AttackAt > 0 && v.Dip.AttackTarget == me, $"{AiVillageRules.Name(d)}: an attack is announced");
             Assert.True(Math.Abs(v.Dip.AttackAt - w.Now - war.WarningSeconds) < 1e-6, "with the warning time of the difficulty");
             Assert.True(s.Events.Any(e => e.To == P1 && e.Event is NoticeEvent n && n.Text.Contains("sammelt")), "the clan is warned");
@@ -361,7 +361,7 @@ public static class AiRelations47Tests
             trace?.WriteLine(text);
         }
         void Count(string what) => seen[what] = (seen.TryGetValue(what, out int n) ? n : 0) + 1;
-        a.AiVillageChanged += (team, what, detail) =>
+        a.VillageAi.Changed += (team, what, detail) =>
         {
             Count(what);
             Line($"ai {team} {what} {detail}");
@@ -412,8 +412,8 @@ public static class AiRelations47Tests
         Go(300);
         Assert.True(second?.Ai != null, "the second village was taken over");
         // trade: too far, no such offer, too little, a good one, distrust
-        a.AiRelationsNow47();
-        var offers = a.AiOffersFor47(ai, me);
+        a.VillageAi.RelationsNow();
+        var offers = a.VillageAi.OffersFor(ai, me);
         foreach (var o in offers) Line($"offer {o.Give} {o.GiveCount} {o.Get} {o.GetCount}");
         Assert.True(offers.Count > 0, "offers");
         string first = $"{offers[0].Give}>{offers[0].Get}";
@@ -483,7 +483,7 @@ public static class AiRelations47Tests
         Go(400, 0.5);
         Assert.Equal(DiplomacyStance.War, a.StanceOf(me, ai), "war again");
         // difficulty, a long growth with buildings finished at once and goods in stock (barracks, towers, soldiers, the next ages), the end
-        a.SetAiDifficulty(AiVillageRules.Easy);
+        a.VillageAi.SetDifficulty(AiVillageRules.Easy);
         Do(new DiplomacyCommand("debug-ai-difficulty", ai, difficulty));
         a.Tech.Team(me).Age = TechDatabase.Ages[5].Id;
         a.ConstructionSites = _ => false;
@@ -501,13 +501,13 @@ public static class AiRelations47Tests
         {
             foreach (int team in new[] { ai, second.Id })
                 foreach (string item in new[] { "item.wood", "item.stone", "item.planks" }) a.VillageDeposit(team, item, 60);
-            a.AiThinkNow47();
+            a.VillageAi.ThinkNow();
             Go(100, 0.5);
         }
         Do(new DiplomacyCommand("debug-ai-expire", second.Id));
         a.DebugRemoveAiVillage47(second.Id);
         Go(20);
-        a.AiVillagesEnabled = false;
+        a.VillageAi.Enabled = false;
         Go(5);
         trace?.Dispose();
         Console.WriteLine($"       ai50: {string.Join(", ", seen.Select(x => $"{x.Key} {x.Value}"))}");

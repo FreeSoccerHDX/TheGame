@@ -39,7 +39,7 @@ public partial class Main
             _authority.VillageDeposit(team, "item.planks", 60);
             _authority.VillageDeposit(me, "item.wood", 120);
             _authority.VillageDeposit(me, "item.stone", 120);
-            _authority.AiRelationsNow47(team);
+            _authority.VillageAi.RelationsNow(team);
             await Wait(0.3);
 
             // 1) the clan window: relation, offers, gifts
@@ -61,14 +61,14 @@ public partial class Main
             var f = tc.GetFootprint(BuildingDatabase.Get(tc.Def));
             _world.TeleportPlayer(f.CenterX, f.Z1 + 6); // next to the village
             await Wait(0.5);
-            var offer = GameAuthority.AiOffersFor47(_session.Teams, team, me).FirstOrDefault(o => o.Get == "item.planks");
+            var offer = VillageAi.OffersFor(_session.Teams, team, me).FirstOrDefault(o => o.Get == "item.planks");
             int planks = _session.Village.Count(me, "item.planks"), aiPlanks = _authority.VillageCount(team, "item.planks");
             if (offer != null) _session.Actions.Send(new DiplomacyCommand("ai-trade", team, Name: $"{offer.Give}>{offer.Get}"));
             bool traded = offer != null && await WaitFor(() => _session.Village.Count(me, "item.planks") >= planks + offer.GetCount, 5);
             GD.Print($"[auto] ai47rel: trade at the village {offer?.GiveCount}× {offer?.Give} for {offer?.GetCount} planks (village {aiPlanks} -> {_authority.VillageCount(team, "item.planks")}) ok={traded && _authority.VillageCount(team, "item.planks") == aiPlanks - offer.GetCount}");
 
             // 4) alliance at a good relation
-            _authority.SetAiRelation47(team, me, 50);
+            _authority.VillageAi.SetRelation(team, me, 50);
             _session.Actions.Send(new DiplomacyCommand("alliance", team));
             bool allied = await WaitFor(() => _session.Teams.Stance(me, team) == DiplomacyStance.Alliance, 5);
             GD.Print($"[auto] ai47rel: the village accepts an alliance at 50 ok={allied}");
@@ -82,7 +82,7 @@ public partial class Main
                 var of = own.GetFootprint(BuildingDatabase.Get(own.Def));
                 _session.Actions.Send(new DebugSpawnEnemyCommand("bandit", of.CenterX + 6, of.Z1 + 12, 2));
                 await Wait(0.5);
-                _authority.AiThinkNow47(team);
+                _authority.VillageAi.ThinkNow(team);
                 helped = await WaitFor(() => clan.Ai?.Dip?.Helps >= 1 && clan.Ai.Dip.SquadKind == "help", 5);
                 _session.Actions.Send(new DebugSpawnEnemyCommand(null, of.CenterX, of.CenterZ, -60));
             }

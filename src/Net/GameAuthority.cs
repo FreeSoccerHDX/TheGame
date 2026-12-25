@@ -159,7 +159,7 @@ public sealed partial class GameAuthority
         HandleAs(netId, p, command);
     }
 
-    /// <summary>0.47: the command pipeline for <paramref name="p"/> (a player, or the actor of an AI village: GameAuthority.AiVillage47.cs).</summary>
+    /// <summary>0.47: the command pipeline for <paramref name="p"/> (a player, or the actor of an AI village: VillageAi.cs).</summary>
     void HandleAs(int netId, Player p, GameCommand command)
     {
         if (HandleAdmin(netId, command)) return; // 0.19 chat and admin commands (GameAuthority.Admin.cs)
@@ -293,7 +293,7 @@ public sealed partial class GameAuthority
         TickCaves(dt); prof.Lap("caves"); // 0.16: cave instances wake and sleep, boss slams (GameAuthority.Caves.cs)
         TickHeroSkills(dt); prof.Lap("hero_skills"); // 0.16: hero progress, work auras (GameAuthority.HeroSkills.cs)
         TickFactions(dt); prof.Lap("factions");
-        TickAiVillages47(dt); prof.Lap("ai_villages"); // 0.47: abandoned clans become AI villages (GameAuthority.AiVillage47.cs) // 0.17: NPC factions, S3 strategy tick, raids (GameAuthority.Factions.cs)
+        VillageAi.Tick(dt); prof.Lap("ai_villages"); // 0.47: abandoned clans become AI villages (VillageAi.cs) // 0.17: NPC factions, S3 strategy tick, raids (GameAuthority.Factions.cs)
         TickConquest(dt); prof.Lap("conquest"); // 0.34: camps and settlements mend (GameAuthority.Conquest.cs)
         TickWorldEvents(dt); prof.Lap("world_events"); // 0.17: events, chains, questions, buffs (GameAuthority.WorldEvents.cs)
         TickTransport(dt); prof.Lap("transport"); // carriers, buildings that stand still (GameAuthority.Transport.cs)
