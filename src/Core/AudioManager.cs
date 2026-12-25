@@ -111,6 +111,10 @@ public static class Sfx
     public const string HitWood = "hit_wood";
     public const string HitBone = "hit_bone";
     public const string HitStone = "hit_stone";
+    /// <summary>0.51: blows on animals: fur (wolf), a leathery wing (bat), a spider's shell.</summary>
+    public const string HitFur = "hit_fur";
+    public const string HitWing = "hit_wing";
+    public const string HitChitin = "hit_chitin";
     public const string IroncladDeath = "ironclad_death";
     public const string DroneDeath = "drone_death";
     public const string RamDeath = "ram_death";
@@ -153,7 +157,7 @@ public static class Sfx
         Gnomeworks.Game.GearSounds.Break, Gnomeworks.Game.GearSounds.EquipWood, Gnomeworks.Game.GearSounds.EquipMetal, Gnomeworks.Game.GearSounds.EquipCloth, Gnomeworks.Game.GearSounds.Unequip, // the own hero's gear
         StepRock, TrollStep, TrollSlamWindup, TrollSlamHit, TrollSweepWindup, TrollSweepHit, // 0.40 caves
         PingMark, PingAlert, PingHelp, // 0.42 signals
-        RaidHorn, WarnTone, WarCry, DodgeRoll, HitMetal, HitWood, HitBone, HitStone, // 0.49 combat
+        RaidHorn, WarnTone, WarCry, DodgeRoll, HitMetal, HitWood, HitBone, HitStone, HitFur, HitWing, HitChitin, // 0.49 combat
         IroncladDeath, DroneDeath, RamDeath, BatDeath, SpiderDeath, SkeletonDeath, TrollDeath,
         CannonShot, CannonHit, DroneShot, TeslaZap, AgeFanfare, ResearchDone, StepGrass, StepSand, LoopFire, LoopHammer, LoopDrill, LoopBoat, LoopDrone, // 0.49
     };

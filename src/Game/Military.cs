@@ -74,6 +74,9 @@ public sealed class TroopDef
     public string Model { get; init; } = TroopDatabase.ModelGnome;
     /// <summary>0.44: optional picture for windows (res:// path; null = none).</summary>
     public string Icon { get; init; }
+    /// <summary>0.51: sounds of a hit on it and of its end (ids like in enemies.json; empty = a gnome's).</summary>
+    public string HitSound { get; init; } = "";
+    public string DeathSound { get; init; } = "";
 
     public bool Ranged => Range > 0f;
 }

@@ -46,7 +46,7 @@ public static class AudioMix
         ["step_rock"] = new(-10f, 4, Quiet), ["step_grass"] = new(-12f, 4, Quiet), ["step_sand"] = new(-12f, 4, Quiet),
         // ---- blows and shots
         ["combat_hit"] = new(0f, 3, Combat), ["hit_metal"] = new(0f, 4, Combat), ["hit_wood"] = new(0f, 4, Combat), ["hit_bone"] = new(0f, 4, Combat),
-        ["hit_stone"] = new(0f, 4, Combat), ["combat_swing"] = new(-2f, 3, Combat), ["dodge_roll"] = new(-3f, 3, Combat), ["hero_hurt"] = new(2f, 3, Combat),
+        ["hit_stone"] = new(0f, 4, Combat), ["hit_fur"] = new(0f, 4, Combat), ["hit_wing"] = new(0f, 4, Combat), ["hit_chitin"] = new(0f, 4, Combat), ["combat_swing"] = new(-2f, 3, Combat), ["dodge_roll"] = new(-3f, 3, Combat), ["hero_hurt"] = new(2f, 3, Combat),
         ["war_cry"] = new(1f, 2, Combat), ["wolf_growl"] = new(-2f, 3, Combat), ["wolf_howl"] = new(-3f, 2, Combat), ["arrow_shot"] = new(-2f, 3, Combat),
         ["arrow_hit"] = new(-3f, 3, Combat), ["drone_shot"] = new(-2f, 3, Combat), ["wall_hit"] = new(0f, 3, Combat), ["troll_step"] = new(0f, 3, Combat),
         ["troll_slam_windup"] = new(1f, 1, Combat), ["troll_sweep_windup"] = new(1f, 1, Combat),

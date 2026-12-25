@@ -10,6 +10,9 @@ Default output: assets/audio next to this tools folder:
   sfx/hit_wood_1..2.wav        a blow on timber (Rammbock)
   sfx/hit_bone_1..2.wav        a blow on bones
   sfx/hit_stone_1..2.wav       a blow on stony hide (Höhlentroll)
+  sfx/hit_fur_1..2.wav         0.51: a dull blow into fur with a short yelp (Wolf)
+  sfx/hit_wing_1..2.wav        0.51: a slap on a leathery wing and a thin squeak (Fledermaus)
+  sfx/hit_chitin_1..2.wav      0.51: a crack in a shell and a short hiss (spiders)
   sfx/ironclad_death.wav       iron plates fall in a heap
   sfx/drone_death.wav          a rotor runs down, crash and sparks
   sfx/ram_death.wav            beams crack and the ram breaks down
@@ -139,6 +142,45 @@ def hit_stone(seed):
     return ga.finish(x, fade_out=0.12)
 
 
+def hit_fur(seed):
+    rng = np.random.default_rng(seed)
+    n = ga.secs(0.5)
+    t = ga.axis(n, SR)
+    x = ga.modal(n, SR, 0.006, [rng.uniform(85, 105), rng.uniform(170, 210)], [0.05, 0.03], [1.0, 0.5], rng)
+    x += noise_hit(n, rng, 0.006, 150, 1600, 0.03, 0.9)
+    f = rng.uniform(520, 600) * np.interp(t, [0.0, 0.05, 0.1, 0.24], [0.9, 0.9, 1.35, 0.8])
+    x += voiced(n, f, 0.05, 0.16, rng, [(700, 1500, 1.0), (1800, 2800, 0.5)], rough=0.15, vibrato=0.01, breath=0.3) * 0.45
+    x = ga.reverb(x, rng, SR, 0.3, 0.25, 0.2, 0.1)
+    return ga.finish(x, fade_out=0.12)
+
+
+def hit_wing(seed):
+    rng = np.random.default_rng(seed)
+    n = ga.secs(0.4)
+    t = ga.axis(n, SR)
+    x = noise_hit(n, rng, 0.006, 500, 3500, 0.02, 1.0)
+    x += noise_hit(n, rng, 0.07, 400, 2500, 0.025, 0.45)  # the wing flaps back
+    x += ga.modal(n, SR, 0.006, [rng.uniform(210, 260)], [0.03], [0.6], rng)
+    f = rng.uniform(2500, 2900) * np.interp(t, [0.0, 0.04, 0.16], [0.9, 1.15, 0.8])
+    x += np.sin(ga.TAU * np.cumsum(f) / SR) * ga.bump(n, SR, 0.03, 0.015, 0.1) * 0.3
+    x = ga.reverb(x, rng, SR, 0.3, 0.25, 0.2, 0.1)
+    return ga.finish(x, fade_out=0.1)
+
+
+def hit_chitin(seed):
+    rng = np.random.default_rng(seed)
+    n = ga.secs(0.45)
+    x = np.zeros(n)
+    for start, amp in ((0.006, 1.0), (0.028, 0.5), (0.052, 0.3)):  # the shell cracks
+        f = rng.uniform(420, 640)
+        x += ga.modal(n, SR, start, [f, f * 2.7, f * 4.3], [0.02, 0.012, 0.008], [amp, amp * 0.6, amp * 0.3], rng)
+        x += noise_hit(n, rng, start, 1200, 7000, 0.006, amp * 0.7)
+    x += noise_hit(n, rng, 0.006, 120, 900, 0.035, 0.7)
+    x += ga.band_noise(rng, n, SR, 2500, 7000) * ga.bump(n, SR, 0.07, 0.03, 0.14) * 0.18
+    x = ga.reverb(x, rng, SR, 0.3, 0.25, 0.2, 0.1)
+    return ga.finish(x, fade_out=0.1)
+
+
 def ironclad_death(seed=11100):
     rng = np.random.default_rng(seed)
     n = ga.secs(1.7)
@@ -243,7 +285,8 @@ def troll_death(seed=11700):
 
 def main():
     sounds = [("raid_horn", raid_horn), ("warn_tone", warn_tone), ("war_cry", war_cry), ("dodge_roll", dodge_roll)]
-    for name, fn, seed in (("hit_metal", hit_metal, 10500), ("hit_wood", hit_wood, 10600), ("hit_bone", hit_bone, 10700), ("hit_stone", hit_stone, 10800)):
+    for name, fn, seed in (("hit_metal", hit_metal, 10500), ("hit_wood", hit_wood, 10600), ("hit_bone", hit_bone, 10700), ("hit_stone", hit_stone, 10800),
+                           ("hit_fur", hit_fur, 10900), ("hit_wing", hit_wing, 11000), ("hit_chitin", hit_chitin, 11050)):
         sounds += [(f"{name}_{i + 1}", (lambda g, s: (lambda: g(s)))(fn, seed + i)) for i in range(2)]
     sounds += [("ironclad_death", ironclad_death), ("drone_death", drone_death), ("ram_death", ram_death), ("bat_death", bat_death),
                ("spider_death", spider_death), ("skeleton_death", skeleton_death), ("troll_death", troll_death)]
