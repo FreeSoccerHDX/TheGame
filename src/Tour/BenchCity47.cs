@@ -65,6 +65,8 @@ public partial class Main
     async Task<City47Case> City47Run(string name, int frames, Action<int> step)
     {
         var c = new City47Case();
+        // 0.51: the hero aims at the middle of the window, not at the real mouse: what is hovered changed the garbage by up to 40 KB a frame.
+        if (_world.Player != null) _world.Player.AimOverride = GetViewport().GetVisibleRect().GetCenter();
         for (int i = 0; i < 20; i++)
         {
             step?.Invoke(i);
