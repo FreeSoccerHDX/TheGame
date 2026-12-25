@@ -12,7 +12,7 @@ namespace Gnomeworks;
 
 // 0.42 portals: names, the placement preview's distances, the range raised by the building's level. Single-player tour
 // step "portals42" and multiplayer step "portals42" (role a, tools/mp_test.ps1). Rules in src/Game/Portals.cs, server
-// src/Net/GameAuthority.Portals42.cs, client src/Main/MainPortals42.cs, src/UI/PortalWindow.cs, src/UI/PortalLinkOverlay.cs.
+// src/Net/PortalNetwork.cs, client src/Main/MainPortals42.cs, src/UI/PortalWindow.cs, src/UI/PortalLinkOverlay.cs.
 public partial class Main
 {
     /// <summary>
@@ -172,7 +172,7 @@ public partial class Main
             window.Travel(pc.Id);
             var pcf = pc.GetFootprint();
             bool there = await WaitFor(() => pcf.DistanceTo(p.WorldX, p.WorldZ) < 6, 10);
-            GD.Print(Invariant($"[auto] portals42: '{button}' ({effects.Replace('\n', '|')}), far before {farBefore}, started {started}, level 2 {level2}, range {_authority.PortalRange(pa):0} m, window ({shown}), trip over {ac:0} m {there} ok={button == "Auf Stufe 2 ausbauen" && effects.Contains("+250 m") && farBefore && started && level2 && reach && there}"));
+            GD.Print(Invariant($"[auto] portals42: '{button}' ({effects.Replace('\n', '|')}), far before {farBefore}, started {started}, level 2 {level2}, range {_authority.Portals.Range(pa):0} m, window ({shown}), trip over {ac:0} m {there} ok={button == "Auf Stufe 2 ausbauen" && effects.Contains("+250 m") && farBefore && started && level2 && reach && there}"));
         }
         catch (Exception e)
         {

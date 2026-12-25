@@ -8,7 +8,7 @@ using Gnomeworks.Net;
 namespace Gnomeworks.CoreTests;
 
 /// <summary>
-/// 0.42 portals (src/Game/Portals.cs, src/Net/GameAuthority.Portals42.cs): names (command, cleaning, sync, save, lists),
+/// 0.42 portals (src/Game/Portals.cs, src/Net/PortalNetwork.cs): names (command, cleaning, sync, save, lists),
 /// levels raise the range ("Ausbau", own costs), the placement preview's distances and range states.
 /// </summary>
 public static class PortalTests42
@@ -77,7 +77,7 @@ public static class PortalTests42
         Assert.True(label0.StartsWith("Portal bei "), "default label: " + label0);
         string key0 = NetInterest.CoarseKey(p1);
         string renamed = null;
-        a.PortalRenamed += (b, n) => renamed = n;
+        a.Portals.Renamed += (b, n) => renamed = n;
         a.Handle(Me, new PortalCommand("name", p1.Id, Name: "  Waldsee  "));
         Assert.Equal("Waldsee", p1.PortalName, "named");
         Assert.Equal("Waldsee", renamed, "event");
@@ -124,7 +124,7 @@ public static class PortalTests42
         var from = Portal(a, 0, 0);
         var far = Portal(a, 600, 0);
         Assert.Equal("Reichweite +250 m", UpgradeRules.EffectText(from, def), "effect of the next level");
-        Assert.True(PortalRules.TargetProblem(from, far, a.PortalRange(from), _ => true) != null, "600 m: too far on level 1");
+        Assert.True(PortalRules.TargetProblem(from, far, a.Portals.Range(from), _ => true) != null, "600 m: too far on level 1");
         a.Village.Add(Team, "item.planks", 200);
         a.Village.Add(Team, "item.stone", 200);
         a.Handle(Me, new UpgradeBuildingCommand(from.Id));
@@ -132,10 +132,10 @@ public static class PortalTests42
         Assert.Equal(160, a.Village.Count(Team, "item.planks"), "planks taken");
         a.Handle(Me, new DebugUpgradeCommand(from.Id, 1e6));
         Assert.True(from.Upgrade == null && UpgradeRules.Level(from) == 2, "level 2");
-        Assert.Equal(650.0, a.PortalRange(from), "range of the portal");
-        Assert.Equal(400.0, a.PortalRange(Team), "the team's base range stays");
-        Assert.True(PortalRules.TargetProblem(from, far, a.PortalRange(from), _ => true) == null, "600 m in range on level 2");
-        Assert.True(PortalRules.TargetProblem(far, from, a.PortalRange(far), _ => true) != null, "the other way still too far");
+        Assert.Equal(650.0, a.Portals.Range(from), "range of the portal");
+        Assert.Equal(400.0, a.Portals.Range(Team), "the team's base range stays");
+        Assert.True(PortalRules.TargetProblem(from, far, a.Portals.Range(from), _ => true) == null, "600 m in range on level 2");
+        Assert.True(PortalRules.TargetProblem(far, from, a.Portals.Range(far), _ => true) != null, "the other way still too far");
         // The hero's trip uses the source portal's range.
         a.Village.Add(Team, "item.bread", 40);
         a.Village.Add(Team, "item.wood", 100);

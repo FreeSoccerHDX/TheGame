@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Gnomeworks.Game;
 
-// 0.37 portals ("Portal", building.portal, 3×3, 0.40: 6×3 with a walk-through gate, build menu "Dorf", age "Dorf"; authority: src/Net/GameAuthority.Portals.cs).
+// 0.37 portals ("Portal", building.portal, 3×3, 0.40: 6×3 with a walk-through gate, build menu "Dorf", age "Dorf"; authority: src/Net/PortalNetwork.cs).
 //
 // Travel: the hero clicks an own (or clan) portal; the window lists every other finished portal of the clan within the
 // range (default 400 m, research raises it) sorted by distance, plus the portal's bound home portal ("Heimportal",

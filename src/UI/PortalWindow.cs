@@ -13,7 +13,7 @@ namespace Gnomeworks.UI;
 /// has, red what lacks), the bound Heimportal and every other portal of the village or clan, nearest first: those in
 /// range (and the Heimportal at any distance) have "Reisen", every one can be bound as Heimportal ("Lösen" unbinds).
 /// Sends PortalCommand; the server checks everything. Closes on Esc, when the hero walks away or when a trip starts
-/// (0.40: it warms up first, GameAuthority.PortalGate.cs).
+/// (0.40: it warms up first, PortalNetwork.Gate.cs).
 /// Created by Main.BindPortals as child "Portal" of the HUD.
 /// 0.42: a name field ("Umbenennen", PortalCommand "name"; the server's name shows in every list and on the map) and the
 /// "Ausbau" part (UpgradeSection): each level adds PortalRules.RangePerLevel metres of range.

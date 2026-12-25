@@ -1721,7 +1721,7 @@
         { "item": "item.wool", "amount": 12 },
       ],
     },
-    // 0.37 portals (src/Game/Portals.cs, src/Net/GameAuthority.Portals.cs): far travel between own portals.
+    // 0.37 portals (src/Game/Portals.cs, src/Net/PortalNetwork.cs): far travel between own portals.
     {
       "id": "building.portal",
       "name": "Portal",

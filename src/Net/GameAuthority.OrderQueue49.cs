@@ -239,7 +239,7 @@ public sealed partial class GameAuthority
             {
                 var b = Buildings.Get(q.Target);
                 if (b == null) return false;
-                if (PortalOrder(by, one, b.Id) is int through) return through > 0;
+                if (Portals.Order(by, one, b.Id) is int through) return through > 0;
                 var c = new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Build, q.X, q.Z, null, q.Target);
                 if (MilitaryRules.IsSoldier(u))
                 {

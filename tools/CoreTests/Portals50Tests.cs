@@ -71,11 +71,11 @@ public static class Portals50Tests
 
         void Watch(GameAuthority a)
         {
-            a.PortalUsed += (net, unit, from, to) => Note($"used {(net != 0 ? "hero" : "unit")}", $"{net} {unit} {from} {to}");
-            a.PortalRefused += (net, why) => Note("refused", $"{net} {why}");
-            a.PortalJourneyChanged += (net, op, from, to) => Note("journey " + op, $"{net} {from} {to}");
-            a.PortalRenamed += (b, name) => Note("renamed", $"{b.Id} {name}");
-            a.PortalTripsRestored += n => Note("restored", $"{n}");
+            a.Portals.Used += (net, unit, from, to) => Note($"used {(net != 0 ? "hero" : "unit")}", $"{net} {unit} {from} {to}");
+            a.Portals.Refused += (net, why) => Note("refused", $"{net} {why}");
+            a.Portals.JourneyChanged += (net, op, from, to) => Note("journey " + op, $"{net} {from} {to}");
+            a.Portals.Renamed += (b, name) => Note("renamed", $"{b.Id} {name}");
+            a.Portals.TripsRestored += n => Note("restored", $"{n}");
             a.PlayerRespawned += (net, x, z) => Note("jump", FormattableString.Invariant($"{net} {x:R} {z:R}"));
         }
 
@@ -118,7 +118,7 @@ public static class Portals50Tests
         public int Send(List<long> ids, Building portal)
         {
             int n = A.OrderUnits(Me, new UnitOrderCommand(ids, UnitOrder.Build, portal.X + 1.5, portal.Z + 1.5, null, portal.Id));
-            Note("sent", $"{n} walkers {A.PortalWalkers}");
+            Note("sent", $"{n} walkers {A.Portals.Walkers}");
             return n;
         }
 
@@ -136,7 +136,7 @@ public static class Portals50Tests
 
         void State()
         {
-            Text.Append(FormattableString.Invariant($"t {_tick} walkers {A.PortalWalkers} journeys {A.PortalJourneys} {A.Village.Count(Team, VillageRules.Food)} {A.Village.Count(Team, Stone)} {A.Village.Count(Team, Wood)}\n"));
+            Text.Append(FormattableString.Invariant($"t {_tick} walkers {A.Portals.Walkers} journeys {A.Portals.Journeys} {A.Village.Count(Team, VillageRules.Food)} {A.Village.Count(Team, Stone)} {A.Village.Count(Team, Wood)}\n"));
             foreach (int id in new[] { Me, Two })
                 if (A.TryGetPosition(id, out double x, out double z)) Text.Append(FormattableString.Invariant($"hero {id} {x:R} {z:R}\n"));
             foreach (var b in A.Buildings.All.Where(b => b.Def == PortalRules.Portal).OrderBy(b => b.Id)) Text.Append(JsonSerializer.Serialize(b, Opt)).Append('\n');
@@ -149,6 +149,7 @@ public static class Portals50Tests
 
     static void Course()
     {
+        GameEvent.CurrentTick = 0; // static: messages before the first tick would carry the stamp of the test before
         var parts = new (string Name, string Sum, Func<World> Run)[]
         {
             ("commands", SumCommands, Commands), ("journeys", SumJourneys, Journeys), ("units", SumUnits, Units), ("attackers", SumAttackers, Attackers), ("arrivals", SumArrivals, Arrivals),
@@ -214,7 +215,7 @@ public static class Portals50Tests
         w.Run(1);
         Assert.True(site.Construction == null, "finished");
         // Research and levels: fee and range.
-        void Ranges() => w.Note("range", FormattableString.Invariant($"{a.PortalRange(Team)} {a.PortalRange(from)} {PortalRules.FeeText(a.PortalFee(Team))} {PortalRules.FeeText(a.PortalFee(Team, unit: true))}"));
+        void Ranges() => w.Note("range", FormattableString.Invariant($"{a.Portals.Range(Team)} {a.Portals.Range(from)} {PortalRules.FeeText(a.Portals.Fee(Team))} {PortalRules.FeeText(a.Portals.Fee(Team, unit: true))}"));
         Ranges();
         a.Handle(Me, new DebugTechCommand("tech.portal_range"));
         a.Handle(Me, new DebugTechCommand("tech.portal_stones"));
@@ -427,7 +428,7 @@ public static class Portals50Tests
             for (int slot = 0; slot < 9; slot += 4)
                 foreach (bool hero in new[] { false, true })
                 {
-                    var (x, z, rot) = a.PortalArrivalSpot(b, slot, hero ? Me : 0, hero);
+                    var (x, z, rot) = a.Portals.ArrivalSpot(b, slot, hero ? Me : 0, hero);
                     w.Note("spot", FormattableString.Invariant($"{b.Id} {slot} {hero} {x:R} {z:R} {rot}"));
                 }
         }

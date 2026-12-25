@@ -8,7 +8,7 @@ using Gnomeworks.Net;
 namespace Gnomeworks.CoreTests;
 
 /// <summary>
-/// 0.38 portals (src/Net/GameAuthority.Portals.cs): a pending unit trip (Unit.PortalTrip) is saved (sync = capture) and
+/// 0.38 portals (src/Net/PortalNetwork.cs): a pending unit trip (Unit.PortalTrip) is saved (sync = capture) and
 /// finished after loading; edge cases (destination destroyed on the way, no fee at the portal, sites, wrecked and foreign
 /// portals, far simulation, big groups); hostile faction raiders and wolves attack portals, neutral factions don't.
 /// Timing only by simulation ticks.
@@ -129,7 +129,7 @@ public static class PortalTests38
         b.Village = a.Village;
         b.Units = loaded;
         int restored = 0;
-        b.PortalTripsRestored += n => restored += n;
+        b.Portals.TripsRestored += n => restored += n;
         Run(b, 40, () => ids.All(id => loaded.Get(id).X > 290));
         Assert.Equal(2, restored, "two trips taken over from the save");
         Assert.True(ids.All(id => loaded.Get(id).X > 290 && loaded.Get(id).PortalTrip == 0), "both stepped through after loading: " + string.Join(", ", ids.Select(id => $"({loaded.Get(id).X:0}, {loaded.Get(id).Z:0})")));
@@ -168,7 +168,7 @@ public static class PortalTests38
         Assert.True(a.Buildings.Get(home.Id) == null, "Heimportal destroyed");
         Run(a, 0.5);
         var us = ids.Select(a.Units.Get).ToList();
-        Assert.Equal(0, a.PortalWalkers, "no walkers left");
+        Assert.Equal(0, a.Portals.Walkers, "no walkers left");
         Assert.True(us.All(u => u.PortalTrip == 0 && u.Order != UnitOrder.Move && u.Z > 30), "stopped on the way: " + string.Join(", ", us.Select(u => $"{u.Order} ({u.X:0}, {u.Z:0})")));
         var gone = s.Notices.Where(n => n.StartsWith(PortalRules.TextHomeGone)).ToList();
         Assert.True(gone.Count == 1 && gone[0].Contains("(2 Einheiten)"), "one notice: " + string.Join(" | ", gone));
@@ -177,7 +177,7 @@ public static class PortalTests38
         a.Handle(Me, new PortalCommand("bind", from.Id, home2.Id));
         a.Village.Take(Team, "item.stone", a.Village.Count(Team, "item.stone"));
         Send(a, ids, from);
-        Run(a, 40, () => a.PortalWalkers == 0);
+        Run(a, 40, () => a.Portals.Walkers == 0);
         us = ids.Select(a.Units.Get).ToList();
         Assert.True(us.All(u => u.PortalTrip == 0 && from.GetFootprint().DistanceTo(u.X, u.Z) < 5), "they stay at the portal: " + string.Join(", ", us.Select(u => $"({u.X:0}, {u.Z:0})")));
         var poor = s.Notices.Where(n => n.StartsWith("Dem Dorf fehlt für die Reise")).ToList();
@@ -211,7 +211,7 @@ public static class PortalTests38
         {
             int notices = s.Notices.Count();
             Send(a, ids, p);
-            Assert.True(a.PortalWalkers == 0 && ids.All(id => a.Units.Get(id).PortalTrip == 0), $"#{p.Id}: no trip");
+            Assert.True(a.Portals.Walkers == 0 && ids.All(id => a.Units.Get(id).PortalTrip == 0), $"#{p.Id}: no trip");
             Assert.False(s.Notices.Skip(notices).Contains(PortalRules.TextNotOwn) || s.Notices.Skip(notices).Contains(PortalRules.TextNotReady), $"#{p.Id}: no portal refusal");
         }
 

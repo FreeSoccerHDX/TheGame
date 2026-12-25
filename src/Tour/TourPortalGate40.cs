@@ -13,7 +13,7 @@ using static System.FormattableString;
 namespace Gnomeworks;
 
 // 0.40 portals 6×3 with a gate to walk through: single-player tour step "portalgate" and the 0.40 part of the multiplayer
-// step "portals". Rules src/Game/PortalGate.cs, authority src/Net/GameAuthority.PortalGate.cs, client src/Main/MainPortalGate.cs,
+// step "portals". Rules src/Game/PortalGate.cs, authority src/Net/PortalNetwork.Gate.cs, client src/Main/MainPortalGate.cs,
 // light and sound src/World/PortalFx.cs, model src/World/PortalModels.cs.
 public partial class Main
 {
@@ -210,7 +210,7 @@ public partial class Main
             bool warmB = await WaitFor(() => FxOf(me) is { Warming: true }, 8);
             await Wait(0.8);
             p.SetMoveTarget(ox, oz);
-            bool off = await WaitFor(() => _authority.PortalJourneys == 0, 4);
+            bool off = await WaitFor(() => _authority.Portals.Journeys == 0, 4);
             await Wait(3);
             GD.Print($"[auto] portalgate: walked away during the warm-up {warmB}: cancelled {off}, nothing paid {Stone() == stone0}, still at B {bf.DistanceTo(p.WorldX, p.WorldZ) < 8} ok={warmB && off && Stone() == stone0 && bf.DistanceTo(p.WorldX, p.WorldZ) < 8}");
             p.WalkIntoPortal(B());

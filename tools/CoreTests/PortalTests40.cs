@@ -9,7 +9,7 @@ namespace Gnomeworks.CoreTests;
 
 /// <summary>
 /// 0.40 portals: 6×3 with a walk-through gate (src/Game/PortalGate.cs), walking in, the warm-up
-/// (src/Net/GameAuthority.PortalGate.cs) and the arrival in front of the gate. Timing only by simulation ticks.
+/// (src/Net/PortalNetwork.Gate.cs) and the arrival in front of the gate. Timing only by simulation ticks.
 /// </summary>
 public static class PortalTests40
 {
@@ -205,11 +205,11 @@ public static class PortalTests40
         StepIn(a, from);
         Run(a, 1.0);
         Assert.Equal(1, s.Gates("start").Count(), "one start");
-        Assert.True(a.PortalJourneys == 1 && !s.Trips.Any() && Stone(a) == stone0, "warming up, nothing paid yet");
+        Assert.True(a.Portals.Journeys == 1 && !s.Trips.Any() && Stone(a) == stone0, "warming up, nothing paid yet");
         Run(a, PortalGateRules.WarmupSeconds - 1.3);
         Assert.True(!s.Trips.Any(), "not before the warm-up is over");
         Run(a, 0.6);
-        Assert.True(s.Trips.Single().To == home.Id && Stone(a) == stone0 - 10 && a.PortalJourneys == 0, "departed, fee paid once");
+        Assert.True(s.Trips.Single().To == home.Id && Stone(a) == stone0 - 10 && a.Portals.Journeys == 0, "departed, fee paid once");
         a.TryGetPosition(Me, out double x, out _);
         Assert.True(x > 890, "at the Heimportal");
         // He stands before the gate: nothing happens by itself.
@@ -248,12 +248,12 @@ public static class PortalTests40
             from.PortalHome = home.Id;
             StepIn(a, from);
             Run(a, 1.5);
-            Assert.Equal(1, a.PortalJourneys, name + ": warming up");
+            Assert.Equal(1, a.Portals.Journeys, name + ": warming up");
             int stone0 = Stone(a), wood0 = a.Village.Count(Team, "item.wood"), food0 = a.Village.Count(Team, VillageRules.Food);
             what(a, from, home);
             if (name == "empty") (stone0, wood0) = (Stone(a), a.Village.Count(Team, "item.wood"));
             Run(a, 3);
-            Assert.True(s.Gates("cancel").Count() == 1 && !s.Trips.Any() && a.PortalJourneys == 0, $"{name}: ended ({s.Gates("cancel").Count()} cancel, {s.Trips.Count()} trips)");
+            Assert.True(s.Gates("cancel").Count() == 1 && !s.Trips.Any() && a.Portals.Journeys == 0, $"{name}: ended ({s.Gates("cancel").Count()} cancel, {s.Trips.Count()} trips)");
             Assert.True(Stone(a) == stone0 && a.Village.Count(Team, "item.wood") == wood0 && a.Village.Count(Team, VillageRules.Food) == food0, name + ": nothing paid");
             Assert.True(text == null || s.LastNotice.Contains(text), $"{name}: notice '{s.LastNotice}'");
             if (gone) return;
@@ -307,26 +307,26 @@ public static class PortalTests40
         var (a, _) = Setup();
         var to = Portal(a, 100, 0);
         var wall = a.Buildings.Add(new Building { Def = "building.stone_wall", X = 102, Z = -3, Team = Team }); // before the left half
-        var (x, z, rot) = a.PortalArrivalSpot(to);
+        var (x, z, rot) = a.Portals.ArrivalSpot(to);
         Assert.True(rot == 0 && z < 0 && wall.GetFootprint().DistanceTo(x, z) > 0.35, $"beside the wall ({x:0.0}, {z:0.0})");
         // A wall across the whole front: the next side, not the strip behind the wall.
         for (int i = 98; i < 108; i++) a.Buildings.Add(new Building { Def = "building.stone_wall", X = i, Z = -1, Team = Team });
-        (x, z, rot) = a.PortalArrivalSpot(to);
+        (x, z, rot) = a.Portals.ArrivalSpot(to);
         Assert.True(rot != 0 && !a.Buildings.All.Any(b => b.GetFootprint().DistanceTo(x, z) < 0.35), $"another side ({rot}: {x:0.0}, {z:0.0})");
         // Everything built up: the gate itself.
         for (int i = 94; i < 112; i++)
             for (int k = -6; k < 10; k++)
                 if (!a.Buildings.All.Any(b => b.GetFootprint().Contains(i + 0.5, k + 0.5))) a.Buildings.Add(new Building { Def = "building.stone_wall", X = i, Z = k, Team = Team });
-        (x, z, rot) = a.PortalArrivalSpot(to, hero: true);
+        (x, z, rot) = a.Portals.ArrivalSpot(to, hero: true);
         Assert.True(PortalGateRules.Takes(to, Def, x, z), $"in the gate ({x:0.0}, {z:0.0})");
         // Water before the front, a cliff on the right: to a side that is dry and level.
         var (w, _) = Setup((px, pz) => pz < 0 ? -3f : px > 106 ? 9f : 2f);
         var shore = Portal(w, 100, 0);
-        (x, z, rot) = w.PortalArrivalSpot(shore);
+        (x, z, rot) = w.Portals.ArrivalSpot(shore);
         Assert.True(rot != 0 && z > 0 && x < 106, $"dry and level ({rot}: {x:0.0}, {z:0.0})");
         // A gentle slope is fine.
         var (g, _) = Setup((px, pz) => 2f + (float)(pz * 0.12));
-        Assert.Equal(0, g.PortalArrivalSpot(Portal(g, 100, 0)).Rotation, "gentle slope: the front");
+        Assert.Equal(0, g.Portals.ArrivalSpot(Portal(g, 100, 0)).Rotation, "gentle slope: the front");
     }
 
     static void Several()
@@ -342,7 +342,7 @@ public static class PortalTests40
         StepIn(a, from);
         StepIn(a, from, Two);
         Run(a, 1);
-        Assert.Equal(2, a.PortalJourneys, "both warm up");
+        Assert.Equal(2, a.Portals.Journeys, "both warm up");
         a.DebugHurtHero(Two, 3);
         Run(a, 3);
         Assert.True(s.Trips.Single().NetId == Me && s.Gates("cancel").Single().NetId == Two, "a hit on one does not stop the other");

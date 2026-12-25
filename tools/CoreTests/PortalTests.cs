@@ -8,7 +8,7 @@ using Gnomeworks.Net;
 namespace Gnomeworks.CoreTests;
 
 /// <summary>
-/// 0.37 portals (src/Game/Portals.cs, src/Net/GameAuthority.Portals.cs): data and research, the hero's trip (range, fee,
+/// 0.37 portals (src/Game/Portals.cs, src/Net/PortalNetwork.cs): data and research, the hero's trip (range, fee,
 /// Heimportal at any distance, refusals), binding (synced and saved), no portal near camps/settlements/clans at war,
 /// units sent through by a manual order, bandits destroy a portal near them.
 /// </summary>
@@ -122,7 +122,7 @@ public static class PortalTests
         var near = Portal(a, 200, 0);
         var far = Portal(a, 600, 0);
         int used = 0;
-        a.PortalUsed += (net, unit, f, t) => used++;
+        a.Portals.Used += (net, unit, f, t) => used++;
         int food0 = a.Village.Count(Team, VillageRules.Food), stone0 = a.Village.Count(Team, "item.stone"), wood0 = a.Village.Count(Team, "item.wood");
         a.UpdatePosition(Me, 1.5, 4.5, false);
         a.Handle(Me, new PortalCommand("travel", from.Id, far.Id));
@@ -145,9 +145,9 @@ public static class PortalTests
         Assert.True(a.TryGetPosition(Me, out x, out _) && x > 590, "Heimportal reached at 600 m: " + x);
         // Research: farther range.
         a.Handle(Me, new DebugTechCommand("tech.portal_range"));
-        Assert.Equal(600.0, a.PortalRange(Team), "range +50 %");
+        Assert.Equal(600.0, a.Portals.Range(Team), "range +50 %");
         a.Handle(Me, new DebugTechCommand("tech.portal_stones"));
-        Assert.Equal(75, a.PortalFee(Team)[0].Amount, "fee −25 %");
+        Assert.Equal(75, a.Portals.Fee(Team)[0].Amount, "fee −25 %");
         // No fee: refused, nothing taken.
         var poor = Setup();
         var p1 = Portal(poor.A, 0, 0);
@@ -205,7 +205,7 @@ public static class PortalTests
         a.Village.Add(Team, "item.stone", 500);
         a.FactionStates.ReplaceCamps(new[] { new BanditCamp { Id = 1, X = 100, Z = 0 } });
         string refused = null;
-        a.PortalRefused += (n, why) => refused = why;
+        a.Portals.Refused += (n, why) => refused = why;
         a.UpdatePosition(Me, 40, 0, false);
         a.Handle(Me, new PlaceBuildingCommand(PortalRules.Portal, 38, 3, 0));
         Assert.True(refused != null && refused.Contains("Banditenlager") && !a.Buildings.All.Any(b => b.Def == PortalRules.Portal), "near the camp refused: " + refused);
@@ -240,20 +240,20 @@ public static class PortalTests
         int stone0 = a.Village.Count(Team, "item.stone");
         n = a.OrderUnits(Me, new UnitOrderCommand(new List<long> { w1, w2 }, UnitOrder.Build, 11.5, 11.5, null, from.Id));
         Assert.Equal(2, n, "two units sent");
-        Assert.Equal(2, a.PortalWalkers, "walking to the portal");
+        Assert.Equal(2, a.Portals.Walkers, "walking to the portal");
         Run(a, 30, () => a.Units.Get(w1).X > 250 && a.Units.Get(w2).X > 250);
         var u1 = a.Units.Get(w1);
         var u2 = a.Units.Get(w2);
         Assert.True(u1.X > 290 && u2.X > 290, $"both at the Heimportal ({u1.X:0}, {u2.X:0})");
         Assert.Equal(6, stone0 - a.Village.Count(Team, "item.stone"), "3 stone each");
-        Assert.Equal(0, a.PortalWalkers, "done");
+        Assert.Equal(0, a.Portals.Walkers, "done");
         Assert.True(s.Events.OfType<PortalTravelEvent>().Count(e => e.UnitId != 0) == 2, "two unit trips");
         // Another order on the way cancels the trip.
         long w3 = a.SpawnWorker(Team, 5, 30);
         a.OrderUnits(Me, new UnitOrderCommand(new List<long> { w3 }, UnitOrder.Build, 11.5, 11.5, null, from.Id));
         a.OrderUnits(Me, new UnitOrderCommand(new List<long> { w3 }, UnitOrder.Move, -10, 30));
         Run(a, 1.0);
-        Assert.Equal(0, a.PortalWalkers, "re-ordered: no trip");
+        Assert.Equal(0, a.Portals.Walkers, "re-ordered: no trip");
     }
 
     static void BanditsDestroy()

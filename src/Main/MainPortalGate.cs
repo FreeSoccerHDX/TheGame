@@ -9,7 +9,7 @@ using Gnomeworks.World;
 
 namespace Gnomeworks;
 
-// 0.40 a hero's portal journey on the client (rules src/Game/PortalGate.cs, authority src/Net/GameAuthority.PortalGate.cs):
+// 0.40 a hero's portal journey on the client (rules src/Game/PortalGate.cs, authority src/Net/PortalNetwork.Gate.cs):
 // PortalGateEvent "start" shows light and sound at both portals for everybody (World/PortalFx.cs); for the own hero the
 // window closes, he walks into the gate by himself and the ground at the target is loaded ahead. At the departure a veil
 // covers the jump until that ground is there (at most VeilMaxSeconds), then it fades. "closed": the gate took him but has no
