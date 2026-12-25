@@ -19,6 +19,7 @@ public static class Crossbow52Tests
         add("crossbow 0.52: data – half the pace of the bow, the same damage per second, better against armour, never put on by itself over a sword", Numbers);
         add("crossbow 0.52: spanning – phases, breaking off keeps what is left, the string follows", Spanning);
         add("crossbow 0.52: authority – arrow per shot, pace, range, line of sight, armour, changing the weapon is no faster", Shots);
+        add("crossbow 0.52: war between clans – no shot in peace, the bolt goes through a knight's armour", ClanTroops);
         add("crossbow 0.52: Waffenwerkbank only after the research; a stack of an old save loads and equips one; training still pays the store's", Craft);
     }
 
@@ -157,6 +158,38 @@ public static class Crossbow52Tests
         (foe.X, foe.Z) = (30, -1);
         Shoot();
         Assert.Equal(7, inv.Count(GearRules.Arrows), "20 m: too far");
+    }
+
+    /// <summary>War between clans: a bolt goes through the armour of a knight as it does with bandits, an arrow does not.</summary>
+    static void ClanTroops()
+    {
+        float Lost(string weapon)
+        {
+            var (a, _, inv) = World();
+            const int other = Me + 1;
+            a.AddPlayer(other, new Inventory(24), 120, 120);
+            a.SetPlayerId(other, "p2");
+            a.Handle(other, new DiplomacyCommand("found", Name: "Kampfbund"));
+            int t2 = a.TeamOf(other);
+            var knight = a.SpawnSoldier(t2, "troop.knight", 17.5, -1);
+            inv.SetGear(GearRules.Weapon, new ItemStack(weapon, 1));
+            inv.Add(GearRules.Arrows, 5);
+            a.PvpEnabled = true;
+            a.Handle(Me, new HitEnemyCommand(knight.Id));
+            Assert.Equal(5, inv.Count(GearRules.Arrows), "no war: no shot");
+            a.Handle(other, new DiplomacyCommand("war", Team));
+            Assert.Equal(DiplomacyStance.War, a.StanceOf(Team, t2), "war");
+            a.Handle(Me, new HitEnemyCommand(knight.Id));
+            Assert.Equal(4, inv.Count(GearRules.Arrows), "war: one arrow");
+            for (int i = 0; i < 40 && knight.Damage <= 0; i++)
+            {
+                (knight.X, knight.Z) = (17.5, -1);
+                a.Tick(0.05);
+            }
+            return knight.Damage;
+        }
+        float bow = Lost(GearRules.Bow), bolt = Lost(GearRules.Crossbow);
+        Assert.True(Math.Abs(bow - 9) < 1e-3 && Math.Abs(bolt - 28) < 1e-3, $"knight with armour 4: bow {bow}, crossbow {bolt}");
     }
 
     static void Craft()
