@@ -180,7 +180,8 @@ public partial class Main
         var bar = _hud.GetChildren().OfType<GearHotbar>().FirstOrDefault();
         PressKey(Key.Key1);
         await WaitFor(() => bar.Hand?.Item == GearRules.Crossbow, 3);
-        await Frames(5);
+        await WaitFor(() => p.ReloadShare <= 0f && !p.IsWorking, 5); // spanned: while he changes his grip a hand is out of the picture
+        await Wait(0.5);
         float see = bar.Hand?.OnScreen() ?? 0f, arm = bar.Hand?.OnScreen(arm: true) ?? 0f;
         await Shot(dir, "crossbow52_cave_ready");
         bool there = await CaveAtBoss40(site, 6, heal);
