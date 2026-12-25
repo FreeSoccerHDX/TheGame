@@ -45,7 +45,7 @@ public partial class UnitSlotView : PanelContainer
         _icon.OffsetRight = -5;
         _icon.OffsetBottom = -7;
         _box.AddChild(_icon);
-        _count = UiTheme.Outlined(UiTheme.Label("", 13, UiTheme.Text, bold: true), 4);
+        _count = UiTheme.Outlined(UiTheme.Label("", 14, UiTheme.Text, bold: true), 4);
         _count.HorizontalAlignment = HorizontalAlignment.Right;
         _count.VerticalAlignment = VerticalAlignment.Bottom;
         _count.MouseFilter = MouseFilterEnum.Ignore;

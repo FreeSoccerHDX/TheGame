@@ -354,6 +354,7 @@
     "Ein {0}": "A {0}"
   },
   "src/Game/Towers.cs": {
+    "Forschung am Gebäude „{0}“ und Nebel ändern Reichweite und Schaden noch.": "Research at the building “{0}” and fog also change range and damage.",
     "Das ist nicht dein Wachturm": "This is not your watchtower",
     "Reichweite {0} → {1} m · Schaden {2} → {3} · Leben {4} → {5}": "Range {0} → {1} m · Damage {2} → {3} · Health {4} → {5}",
     "Besatzung: {0} / {1} oben": "Crew: {0} / {1} on top",
@@ -829,8 +830,7 @@
     "Dein Held hämmert am Turm, bis er heil ist\n(Material aus dem Dorflager, der Rest aus deinem Inventar).": "Your hero hammers at the tower until it is whole\n(material from the village storage, the rest from your inventory).",
     "Stufe {0}: Reichweite {1} m · {2} Schaden je Pfeil · ein Pfeil je {3} s und Schütze": "Level {0}: Range {1} m · {2} damage per arrow · one arrow every {3} s per archer",
     "Reichweite {0} m · {1} Schaden je Pfeil · ein Pfeil je {2} s und Schütze": "Range {0} m · {1} damage per arrow · one arrow every {2} s per archer",
-    "Forschung in der Kriegsakademie und Nebel ändern Reichweite und Schaden noch.": "Research in the war academy and fog also change range and damage.",
-    "Forschung in der Kriegsakademie und Nebel ändern Reichweite und Schaden noch.\nBei Alarm steigen freie Bogenschützen in der Nähe auf alle Plätze.\nNur Bogenschützen besetzen Türme – Arbeiter haben keinen Bogen.": "Research in the war academy and fog also change range and damage.\nDuring an alarm, free archers nearby climb to all places.\nOnly archers man towers – workers have no bow.",
+    "{0}\nBei Alarm steigen freie Bogenschützen in der Nähe auf alle Plätze.\nNur Bogenschützen besetzen Türme – Arbeiter haben keinen Bogen.": "{0}\nDuring an alarm, free archers nearby climb to all places.\nOnly archers man towers – workers have no bow.",
     "{0} · oben, schießt": "{0} · on top, shooting",
     "{0} · auf dem Weg": "{0} · on the way",
     "Noch kein Schütze – nur Bogenschützen besetzen den Turm.\nWähle welche aus und klicke mit Rechts auf den Turm\noder drücke „Bogenschützen holen“.": "No archer yet – only archers man the tower.\nSelect some and right click the tower\nor press “Call archers”.",

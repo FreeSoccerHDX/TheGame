@@ -609,7 +609,7 @@
     "Der Förster hat keine Setzlinge.\nTräger bringen sie aus dem Lager, sobald dort welche liegen.\nGefällte Bäume lassen Setzlinge fallen; du kannst auch selbst welche hineinlegen.": "The forester has no saplings.\nCarriers bring them from storage as soon as there are some.\nChopped trees drop saplings; you can also put some in yourself.",
     "Der Arbeitsbereich liegt in der Wüste.\nVerschiebe ihn oder baue den Förster in einer anderen Region.": "The work area is in the desert.\nMove it or build the forester in another region.",
     "Im Arbeitsbereich ist kein freier Boden für einen Setzling.\nVerschiebe den Arbeitsbereich oder fälle Bäume darin.": "There is no free ground for a sapling in the work area.\nMove the work area or chop trees in it.",
-    "Das Lager hat keinen Platz für das, was er bringen würde.\nBaue ein weiteres Lager oder verbrauche Vorräte.": "Storage has no room for what they would bring.\nBuild another storage or use up supplies.",
+    "Das Lager hat keinen Platz für das, was er bringen würde.\nBaue noch ein Gebäude „{0}“ oder verbrauche Vorräte.": "Storage has no room for what they would bring.\nBuild another “{0}” or use up supplies.",
     "Das Boot der Fischerhütte wird noch gebaut oder ist unterwegs.\nSobald es am Steg liegt, fährt er hinaus.": "The fishing hut's boat is still being built or is out on the water.\nAs soon as it is at the pier, they set out.",
     "Wasser, Mauern oder steile Hänge trennen ihn von den Bäumen.\nVerschiebe den Arbeitsbereich oder baue einen Weg.": "Water, walls or steep slopes separate them from the trees.\nMove the work area or build a path.",
     "Im Winter wächst auf dem Feld nichts.\nIm Frühling geht es weiter.": "Nothing grows on the field in winter.\nWork goes on in spring.",
@@ -634,7 +634,7 @@
     "Auf dieser Arbeiter-Stufe sucht er sich keine Arbeit selbst.\nGib ihm einen Befehl (Rechtsklick) oder erforsche „Arbeiter: Dorf koordiniert“ im Dorfzentrum.": "At this worker level they don't look for work themselves.\nGive them an order (right-click) or research “Workers: Village coordinates” in the town center.",
     "Du hast ihn mit „Rausholen“ aus einem Gebäude geholt.\nGib ihm einen Befehl (Rechtsklick); nach einer Minute sucht er wieder selbst Arbeit.": "You took them out of a building with “Take out”.\nGive them an order (right-click); after a minute they look for work themselves again.",
     "Zu Fuß führt kein Weg dorthin.\nBaue einen Steg übers Wasser oder eine Rampe an der Felswand.": "There is no way there on foot.\nBuild a pier across the water or a ramp at the rock face.",
-    "Kein Lager ist zu Fuß erreichbar.\nBaue ein Lager in der Nähe.": "No storage can be reached on foot.\nBuild a storage nearby.",
+    "Kein Lager ist zu Fuß erreichbar.\nBaue das Gebäude „{0}“ in der Nähe.": "No storage can be reached on foot.\nBuild the building “{0}” nearby.",
     "Im Lager und in den Gebäuden liegt nichts zu essen.\nEr hilft nur noch bei Arbeit, die Nahrung bringt: Felder, Sammler, Jäger, Fischer und ihre Waren.\nBaue so ein Gebäude oder lege selbst Essen ins Lager.": "There is nothing to eat in storage or in the buildings.\nThey only help with work that brings food: fields, gatherers, hunters, fishers and their goods.\nBuild one of these or put food into storage yourself.",
     "Bei Unwetter arbeitet niemand auf dem Feld.": "Nobody works on the field during a storm.",
     "Wasser, Mauern oder steile Hänge versperren ihm den Weg.\nBaue einen Steg, eine Rampe oder ein Tor; nach einer Weile versucht er es wieder.": "Water, walls or steep slopes block their way.\nBuild a pier, a ramp or a gate; after a while they try again.",
@@ -976,14 +976,13 @@
     "Klick: {0} auswählen und zeigen": "Click: select and show {0}"
   },
   "src/UI/UnitMindGroup.cs": {
-    "Selbstständigkeit": "Independence",
-    "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Stufe des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: Arbeiter-{0}.": "How independently the selected workers work. Holding them lower is always possible, but not higher than\nthe village's worker level (research in the town center).\nThe village: worker {0}.",
-    "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Stufe des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: Arbeiter-{0}.\n1 Arbeiter der Auswahl wird niedriger gehalten.": "How independently the selected workers work. Holding them lower is always possible, but not higher than\nthe village's worker level (research in the town center).\nThe village: worker {0}.\n1 of the selected workers is held lower.",
-    "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Stufe des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: Arbeiter-{0}.\n{1} Arbeiter der Auswahl werden niedriger gehalten.": "How independently the selected workers work. Holding them lower is always possible, but not higher than\nthe village's worker level (research in the town center).\nThe village: worker {0}.\n{1} of the selected workers {1|is|are} held lower.",
+    "Auf welcher Arbeiter-Stufe die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer,\nhöher als die Stufe des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: Arbeiter-{0}.": "The worker level at which the selected workers work. Holding them lower is always possible,\nbut not higher than the level of the village (research in the town center).\nThe village: worker {0}.",
+    "Auf welcher Arbeiter-Stufe die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer,\nhöher als die Stufe des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: Arbeiter-{0}.\n1 Arbeiter der Auswahl wird niedriger gehalten.": "The worker level at which the selected workers work. Holding them lower is always possible,\nbut not higher than the level of the village (research in the town center).\nThe village: worker {0}.\n1 of the selected workers is held lower.",
+    "Auf welcher Arbeiter-Stufe die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer,\nhöher als die Stufe des Dorfes (Forschung im Dorfzentrum) nicht.\nDas Dorf: Arbeiter-{0}.\n{1} Arbeiter der Auswahl werden niedriger gehalten.": "The worker level at which the selected workers work. Holding them lower is always possible,\nbut not higher than the level of the village (research in the town center).\nThe village: worker {0}.\n{1} of the selected workers {1|is|are} held lower.",
     "Träger holen volle Ausgänge ab und bringen Material, sonst nichts.\nNochmal drücken: wieder jede Arbeit.": "Carriers collect full outputs and bring materials, nothing else.\nPress again: any work again.",
-    "Selbstständigkeit: {0}": "Independence: {0}",
-    "Selbstständigkeit: {0} · Träger": "Independence: {0} · Carriers",
-    "Selbstständigkeit: {0} · {1} Träger": "Independence: {0} · {1} {1|carrier|carriers}",
+    "Arbeiter-Stufe: {0}": "Worker level: {0}",
+    "Arbeiter-Stufe: {0} · Träger": "Worker level: {0} · Carriers",
+    "Arbeiter-Stufe: {0} · {1} Träger": "Worker level: {0} · {1} {1|carrier|carriers}",
     "gemischt": "mixed"
   },
   "src/UI/UnitPanel.cs": {

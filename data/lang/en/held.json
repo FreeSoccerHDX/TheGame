@@ -110,6 +110,9 @@
     "{0} bleiben beim Clan, ebenso die Forschung.": "{0} stay with the clan, and so does the research.",
     "Die Forschung bleibt beim Clan.": "The research stays with the clan."
   },
+  "src/Game/ClanMoves51.cs": {
+    "{0} Du nimmst nur mit, was dein Held bei sich trägt.\nDie Führung geht an ein anderes Mitglied über.": "{0} You only take what your hero is carrying.\nThe leadership passes to another member."
+  },
   "src/Game/Clans43.cs": {
     "Dieser Clan ist verlassen – nur frühere Mitglieder können zurück": "This clan is abandoned – only former members can return",
     "Dieser Clan ruht zu lange – er nimmt niemanden mehr auf": "This clan has been inactive for too long – it no longer accepts anyone",
@@ -408,7 +411,7 @@
     "Danach: {0} – {1}. Forschung im Dorfzentrum: „{2}“": "Next: {0} – {1}. Research in the town center: “{2}”",
     "Danach: {0} – {1}. Forschung im Dorfzentrum": "Next: {0} – {1}. Research in the town center",
     "Deine Arbeiter stehen auf {0}.\n{1}\n{2}": "Your workers are at {0}.\n{1}\n{2}",
-    "Einzelne Arbeiter kannst du in ihrer Leiste bei „Selbstständigkeit“ niedriger halten.": "You can keep single workers lower under “Independence” in their panel.",
+    "Einzelne Arbeiter kannst du in ihrer Leiste bei „Arbeiter-Stufe“ niedriger halten.": "You can keep single workers lower under “Worker level” in their panel.",
     "(gehalten: {0})": "(kept at: {0})",
     "Feinde im Dorf": "Enemies in the village",
     "Arbeiter bei": "Workers on",
@@ -866,6 +869,9 @@
     "Erklärung: {0}": "Explanation: {0}"
   },
   "src/UI/ClanMoveAsk49.cs": {
+    "{0} Du nimmst nur mit, was dein Held bei sich trägt.": "{0} You only take what your hero is carrying.",
+    "Von „{0}“ zu „{1}“ wechseln?": "Switch from “{0}” to “{1}”?",
+    "Clan wechseln": "Switch Clan",
     "Mit „{0}“ zu „{1}“ wechseln?": "Move from “{0!}” to “{1!}”?",
     "Du bist das letzte Mitglied von „{0}“: {1}\nDie Forschung von „{2}“ geht dabei verloren, und den Clan gibt es danach nicht mehr.": "You are the last member of “{0!}”: {1}\nThe research of “{2!}” will be lost, and the clan will no longer exist.",
     "Clan aufgeben": "Give Up Clan",
@@ -874,7 +880,6 @@
     "Gast werden": "Become Guest",
     "Den Clan „{0}“ verlassen?": "Leave the clan “{0!}”?",
     "{0} Du nimmst nur mit, was dein Held bei sich trägt.\nDu bist das letzte Mitglied: Der Clan ruht danach, und nur frühere Mitglieder können zurück.": "{0} You only take what your hero is carrying.\nYou are the last member: the clan will be inactive, and only former members can return.",
-    "{0} Du nimmst nur mit, was dein Held bei sich trägt.": "{0} You only take what your hero is carrying.",
     "Clan verlassen": "Leave clan"
   },
   "src/UI/ClanPrompt.cs": {

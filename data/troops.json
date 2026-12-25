@@ -23,6 +23,7 @@
 //   tool          weapon in the hand of a gnome ("sword", "spear", "bow", "crossbow", "ram")
 //   model         look: "gnome" (a gnome with gear by its tool), "rider" (gnome on a horse), "ram" (roofed log on wheels), "catapult" (0.45), "drone" (0.46)
 //   icon          optional picture for windows (res:// path; missing = none)
+//   hitSound/deathSound  0.51: sounds of a hit on it and of its end (missing = those of a gnome)
 {
   "troops": [
     {
@@ -59,7 +60,7 @@
       "id": "troop.ram", "name": "Rammbock", "plural": "Rammböcke", "building": "building.barracks", "tech": "tech.troop_ram",
       "health": 300, "damage": 0, "attackSeconds": 3, "reach": 0.4, "armour": 2, "speed": 0.55, "aggro": 14,
       "siege": true, "buildingDamage": 50,
-      "trainSeconds": 35, "upkeep": 1, "tool": "ram", "model": "ram",
+      "trainSeconds": 35, "upkeep": 1, "tool": "ram", "model": "ram", "hitSound": "hit_wood", "deathSound": "ram_death",
       "cost": [ { "item": "village.food", "amount": 20 }, { "item": "item.wood", "amount": 150 }, { "item": "item.stone", "amount": 20 } ],
       "description": "Ein überdachter Baumstamm, von Soldaten geschoben: bricht Mauern, Tore und Türme feindlicher Clans. Langsam; Pfeile prallen ab, Klingen nicht."
     },
@@ -83,7 +84,7 @@
       "id": "troop.catapult", "name": "Katapult", "plural": "Katapulte", "building": "building.barracks", "tech": "tech.troop_catapult",
       "health": 140, "damage": 0, "attackSeconds": 7, "reach": 0.4, "range": 36, "armour": 0, "speed": 0.45, "aggro": 36,
       "siege": true, "buildingDamage": 80, "minRange": 9, "splashDamage": 16, "splashRadius": 1.6,
-      "trainSeconds": 60, "upkeep": 2, "tool": "ram", "model": "catapult",
+      "trainSeconds": 60, "upkeep": 2, "tool": "ram", "model": "catapult", "hitSound": "hit_wood", "deathSound": "ram_death",
       "cost": [ { "item": "village.food", "amount": 40 }, { "item": "item.wood", "amount": 200 }, { "item": "item.stone", "amount": 80 }, { "item": "item.iron_bar", "amount": 4 } ],
       "description": "Wirft Steine weiter, als Türme schießen, und trifft Gebäude hart. Sehr langsam, in der Nähe wehrlos und gegen einzelne Gegner schwach."
     },
@@ -91,7 +92,7 @@
       "id": "troop.combat_drone", "name": "Kampfdrohne", "plural": "Kampfdrohnen", "building": "building.archery_range", "tech": "tech.combat_drone",
       "health": 65, "damage": 10, "attackSeconds": 1.8, "reach": 0.6, "range": 14, "armour": 0, "speed": 1.5, "aggro": 20,
       "armourPierce": 2, "flying": true,
-      "trainSeconds": 50, "upkeep": 1, "tool": "bow", "model": "drone",
+      "trainSeconds": 50, "upkeep": 1, "tool": "bow", "model": "drone", "hitSound": "hit_metal", "deathSound": "drone_death",
       "cost": [ { "item": "village.food", "amount": 40 }, { "item": "item.planks", "amount": 10 }, { "item": "item.gear", "amount": 8 }, { "item": "item.coil", "amount": 4 } ],
       "description": "Fliegt schnell und geradeaus über Mauern, Häuser und Wasser. Klingen erreichen sie nicht, Schützen und Türme schon."
     },

@@ -15,7 +15,7 @@ public partial class Main
 {
     /// <summary>
     /// Tour step "troopcontrol" (after workers, village): soldiers spawned on free ground. (1) The unit panel shows the row
-    /// "Haltung" for soldiers (not the workers' "Selbstständigkeit"); its buttons and V switch the four stances, the
+    /// "Haltung" for soldiers (not the workers' "Arbeiter-Stufe"); its buttons and V switch the four stances, the
     /// button "Stellung halten" toggles the hold flag. (2) T, three left clicks and Enter set a patrol loop: the points,
     /// dotted lines and flags show while placing and for the selected patrolling soldiers. (3) A Fliehen soldier runs from
     /// a bandit. (4) A Kaserne's window shows its rally point (line and flag); "Sammelpunkt versetzen": the hero carries the
@@ -110,16 +110,16 @@ public partial class Main
             bool unhold = await WaitFor(() => soldiers.All(u => !u.Holding), 5);
             Click(row.ButtonOf(TroopStance.Attack).GetGlobalRect().GetCenter());
             bool attack = await WaitFor(() => soldiers.All(u => u.Stance == (byte)TroopStance.Attack), 5);
-            // Mixed with a worker: both rows; only the worker: only "Selbstständigkeit".
+            // Mixed with a worker: both rows; only the worker: only "Arbeiter-Stufe".
             units.Select(ids.Append(workerId));
             await Wait(0.3);
             bool mixed = units.Panel.Mind.Visible && units.Panel.Stance.Visible;
             units.Select(new[] { workerId });
             await Wait(0.3);
             bool workerOnly = units.Panel.Mind.Visible && !units.Panel.Stance.Visible;
-            bool ok1 = rowShown && panel0.Contains("Haltung: Angreifen") && !panel0.Contains("Selbstständigkeit") && defend && flee && stand && hold
+            bool ok1 = rowShown && panel0.Contains("Haltung: Angreifen") && !panel0.Contains("Arbeiter-Stufe") && defend && flee && stand && hold
                        && panelHold.Contains("Haltung: Standhaft · Stellung halten") && unhold && attack && mixed && workerOnly;
-            GD.Print($"[auto] troopcontrol: stance row shown {rowShown}, panel '{panel0}', Verteidigen {defend}, V Fliehen {flee}, Standhaft {stand}, hold button {hold} ('{panelHold.Split(" | ").Last()}'), G off {unhold}, Angreifen {attack}, mixed both rows {mixed}, worker only Selbstständigkeit {workerOnly} ok={ok1}");
+            GD.Print($"[auto] troopcontrol: stance row shown {rowShown}, panel '{panel0}', Verteidigen {defend}, V Fliehen {flee}, Standhaft {stand}, hold button {hold} ('{panelHold.Split(" | ").Last()}'), G off {unhold}, Angreifen {attack}, mixed both rows {mixed}, worker only Arbeiter-Stufe {workerOnly} ok={ok1}");
 
             // 2) Patrol: T, three left clicks, Enter.
             units.Select(ids);

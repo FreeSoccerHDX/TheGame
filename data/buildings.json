@@ -1699,7 +1699,7 @@
       "id": "building.weaving_mill",
       "name": "Weberei",
       "group": "Werkstatt",
-      "description": "Ein helles Haus mit Webstuhl unter dem Vordach. Ein Weber macht aus je 2 Wolle 1 Tuch für das Dorflager. Wolle geben die Schafe der Weide, Träger bringen sie her. Aus Tuch nähst du an der Werkbank ein Tuchwams.",
+      "description": "Ein helles Haus mit Webstuhl unter dem Vordach. Ein Weber macht aus je 2 Wolle 1 Tuch für das Dorflager. Wolle geben die Schafe der Weide, Träger bringen sie her. Tuch steckt im Tuchwams, im Ausbau größerer Häuser, im großen Segelschiff und in Stahlrüstung.",
       "category": "Produktion",
       "age": "age.craft",
       "sizeX": 4,

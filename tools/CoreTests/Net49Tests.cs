@@ -22,6 +22,7 @@ public static class Net49Tests
         add("net 0.49: clan chat reaches only the clan, a whisper only one player", Channels);
         add("net 0.49: new messages survive the wire; a Hello of an old client is still read", Wire);
         add("net 0.49: numbers before a clan is given up, reasons why a player left, calls in the local network", Texts);
+        add("net51: accepting an invitation asks first whenever a clan is given up", Moves);
     }
 
     static void InDir(Action<string> body)
@@ -208,6 +209,27 @@ public static class Net49Tests
         Assert.Equal(new SlotsMsg(12), Trip(new SlotsMsg(12)), "slots");
         Assert.Equal(new JoinWaitMsg(120), Trip(new JoinWaitMsg(120)), "wait");
         Assert.Equal(ByeKinds.Closed, Trip(new ByeMsg("zu", ByeKinds.Closed)).Kind, "bye");
+    }
+
+    static void Moves()
+    {
+        var home = new PlayerTeam { Id = VillageRules.DefaultTeam, Name = "Dorf", Founder = Boss, Members = { Boss, Anna } };
+        var many = new PlayerTeam { Id = 2, Name = "Nordbund", Founder = Bodo, Members = { Bodo, Anna } };
+        var alone = new PlayerTeam { Id = 3, Name = "Tal", Founder = Bodo, Members = { Bodo } };
+        Assert.Equal(ClanMove.LeavesOthers, ClanMoves.Of(many, home, Anna, alone), "others stay behind: asked first");
+        Assert.Equal(ClanMove.LeavesOthers, ClanMoves.Of(home, home, Anna, alone), "a member of the home clan, too");
+        Assert.Equal(ClanMove.HandsOver, ClanMoves.Of(alone, home, Bodo, many), "the last member hands the village over");
+        Assert.Equal(ClanMove.Free, ClanMoves.Of(home, home, Bodo, many), "a guest gives up nothing");
+        Assert.Equal(ClanMove.Free, ClanMoves.Of(null, home, Bodo, many), "no clan");
+        Assert.Equal(ClanMove.Free, ClanMoves.Of(many, home, Anna, many), "already there");
+        var resting = new PlayerTeam { Id = 4, Name = "Ruh", FormerMembers = { Bodo } };
+        Assert.Equal(ClanMove.HandsOver, ClanMoves.Of(alone, home, Bodo, resting), "back into a resting clan: the own village goes along, asked first");
+        Assert.Equal(ClanMove.LeavesOthers, ClanMoves.Of(many, home, Bodo, resting), "back into a resting clan while others stay");
+        string window = File.ReadAllText(Path.Combine(Program.DataFolder, "..", "src", "UI", "DiplomacyWindow.cs"));
+        Assert.True(window.Split('\n').Single(l => l.Contains("\"Zurückkehren\"")).Contains("ClanMoveAsk.Join("), "the button 'Zurückkehren' asks first");
+        var c = new ClanCountEvent(12, 9, 0, 0);
+        Assert.Equal("12 Gebäude und 9 Arbeiter bleiben beim Clan, ebenso die Forschung. Du nimmst nur mit, was dein Held bei sich trägt.", ClanMoves.LeavesText(c, many, Anna), "member");
+        Assert.True(ClanMoves.LeavesText(c, many, Bodo).EndsWith("\nDie Führung geht an ein anderes Mitglied über."), "leader");
     }
 
     static void Texts()

@@ -6,7 +6,7 @@ using Gnomeworks.Game;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// The group "Selbstständigkeit" of the unit panel (0.49: title, "Träger" and "Stopp" above, the choices below). Four buttons hold the selected
+/// The group "Arbeiter-Stufe" (0.51: the word of the village, the research and the wiki; before "Selbstständigkeit") of the unit panel (0.49: title, "Träger" and "Stopp" above, the choices below). Four buttons hold the selected
 /// workers at a level (Befehle = 0, Wiederholen = 1, Dorf koordiniert = 2) or let them use the village's level
 /// ("Wie das Dorf"); UnitControl sends WorkerMindCommand, the authority checks the team and syncs Unit.Mind.
 /// Choices above the team's level are greyed out (they would change nothing). The button "Träger" makes the
@@ -37,7 +37,7 @@ public partial class UnitMindGroup : VBoxContainer
         return null;
     }
 
-    /// <summary>"Selbstständigkeit: Nur Befehle" (the shared choice of the selection, or "gemischt"; tests).</summary>
+    /// <summary>"Arbeiter-Stufe: Befehle" (the shared choice of the selection, or "gemischt"; tests).</summary>
     public string StateText { get; private set; } = "";
 
     public UnitMindGroup()
@@ -46,7 +46,7 @@ public partial class UnitMindGroup : VBoxContainer
         MouseFilter = MouseFilterEnum.Ignore;
         HeadRow.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(HeadRow);
-        _title = UiTheme.Label("Selbstständigkeit", 13, UiTheme.AccentHover, bold: true);
+        _title = UiTheme.Label("Arbeiter-Stufe", 14, UiTheme.AccentHover, bold: true);
         _title.MouseFilter = MouseFilterEnum.Pass;
         _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         HeadRow.AddChild(_title);
@@ -56,7 +56,7 @@ public partial class UnitMindGroup : VBoxContainer
         for (int i = 0; i < _buttons.Length; i++)
         {
             var (cap, label, tip) = IntelligenceRules.MindChoices[i];
-            var b = CraftingStyle.SmallButton(label, 0, RowHeight, 12);
+            var b = CraftingStyle.SmallButton(label, 0, RowHeight, 14);
             b.Name = "Mind_" + (cap < 0 ? "team" : cap.ToString());
             b.FocusMode = FocusModeEnum.None;
             b.ToggleMode = true;
@@ -70,7 +70,7 @@ public partial class UnitMindGroup : VBoxContainer
             _buttons[i] = b;
             row.AddChild(b);
         }
-        _porter = CraftingStyle.SmallButton("Träger", 0, RowHeight, 12);
+        _porter = CraftingStyle.SmallButton("Träger", 0, RowHeight, 14);
         _porter.Name = "Porter";
         _porter.FocusMode = FocusModeEnum.None;
         _porter.ToggleMode = true;
@@ -90,7 +90,7 @@ public partial class UnitMindGroup : VBoxContainer
     /// </summary>
     public void Set(byte? mind, int teamLevel, int porters = 0, int workers = 1, int held = 0)
     {
-        _title.TooltipText = "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als\ndie Arbeiter-Stufe des Dorfes (Forschung im Dorfzentrum) nicht.\n"
+        _title.TooltipText = "Auf welcher Arbeiter-Stufe die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer,\nhöher als die Stufe des Dorfes (Forschung im Dorfzentrum) nicht.\n"
                              + $"Das Dorf: Arbeiter-{IntelligenceRules.LevelText(teamLevel)}." + (mind != null || held == 0 ? "" : held == 1 ? "\n1 Arbeiter der Auswahl wird niedriger gehalten." : $"\n{held} Arbeiter der Auswahl werden niedriger gehalten.");
         _porter.SetPressedNoSignal(workers > 0 && porters == workers);
         _porter.Disabled = !IntelligenceRules.UsesBoard(teamLevel);
@@ -102,6 +102,6 @@ public partial class UnitMindGroup : VBoxContainer
             _buttons[i].SetPressedNoSignal(mind is { } m && IntelligenceRules.CapOf(m) == cap);
             _buttons[i].Disabled = cap >= 0 && cap >= teamLevel && !(mind is { } m2 && IntelligenceRules.CapOf(m2) == cap);
         }
-        StateText = "Selbstständigkeit: " + (mind is { } x ? IntelligenceRules.MindText(x) : "gemischt") + (porters == 0 ? "" : porters == workers ? " · Träger" : $" · {porters} Träger");
+        StateText = "Arbeiter-Stufe: " + (mind is { } x ? IntelligenceRules.MindText(x) : "gemischt") + (porters == 0 ? "" : porters == workers ? " · Träger" : $" · {porters} Träger");
     }
 }

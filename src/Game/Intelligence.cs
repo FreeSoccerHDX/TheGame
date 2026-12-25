@@ -6,7 +6,7 @@ namespace Gnomeworks.Game;
 
 // Worker intelligence: how much the workers of a team do on their own. The level comes from the world's start level
 // ("Neue Welt") and village research (town centre, data/techs.json "workerLevel" 1..5, in this order). The player may hold
-// single workers lower (Unit.Mind, unit panel "Selbstständigkeit"); the lower of both counts (Effective).
+// single workers lower (Unit.Mind, unit panel "Arbeiter-Stufe"); the lower of both counts (Effective).
 //   0 Befehle:            an order is done once (one tree, pile, field round, site), then the worker waits. At a workplace he
 //                         is employed and stays; what he makes stays there until somebody is sent to carry it.
 //   1 Wiederholen:        the order is repeated in its surroundings (next tree, pile, site; the same field). No job board.
@@ -167,7 +167,7 @@ public static class IntelligenceRules
     /// <summary>true when a finished order is repeated in its work area (level 1 and up).</summary>
     public static bool Repeats(int level) => level >= RepeatLevel;
 
-    /// <summary>unit panel: the choices of "Selbstständigkeit" (cap, label, tooltip).</summary>
+    /// <summary>unit panel: the choices of "Arbeiter-Stufe" (cap, label, tooltip).</summary>
     public static readonly (int Cap, string Label, string Tooltip)[] MindChoices =
     {
         (-1, "Wie das Dorf", "Der Arbeiter arbeitet auf der vollen Arbeiter-Stufe des Dorfes."),
@@ -202,7 +202,7 @@ public static class IntelligenceRules
         int level = d?.Level ?? StartLevel;
         string s = $"{LevelText(level)}: {Description(level)}";
         if (NextText(level) is { } next) s += "\n" + next;
-        s += "\nEinzelne Arbeiter kannst du in ihrer Leiste bei „Selbstständigkeit“ niedriger halten.";
+        s += "\nEinzelne Arbeiter kannst du in ihrer Leiste bei „Arbeiter-Stufe“ niedriger halten.";
         return s;
     }
 

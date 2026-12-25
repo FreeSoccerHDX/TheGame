@@ -68,5 +68,6 @@ public static class TroopDatabase
         ArmourPierce = Math.Max(0f, k.ArmourPierce), Flying = k.Flying, MinRange = Math.Clamp(k.MinRange, 0f, Math.Max(0f, k.Range - 1f)),
         SplashDamage = Math.Max(0f, k.SplashDamage), SplashRadius = Math.Max(0f, k.SplashRadius),
         Model = string.IsNullOrWhiteSpace(k.Model) ? ModelGnome : k.Model, Icon = string.IsNullOrWhiteSpace(k.Icon) ? null : k.Icon,
+        HitSound = k.HitSound ?? "", DeathSound = k.DeathSound ?? "",
     };
 }

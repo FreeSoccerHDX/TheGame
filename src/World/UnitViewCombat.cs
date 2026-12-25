@@ -311,9 +311,10 @@ public partial class UnitView
         bool firstPerson = _view.Rig?.FirstPerson == true; // 0.49
         bool hostileTarget = false;
         EnemyKindDef kind = null;
+        Unit target = null;
         if (h.Target != 0)
         {
-            var u = _store.Get(h.Target);
+            var u = target = _store.Get(h.Target);
             hostileTarget = u != null && CombatRules.IsHostile(u);
             if (hostileTarget) kind = EnemyDatabase.Get(u.Kind);
             if (_shown.TryGetValue(h.Target, out var s) && s.Visible) at = s.Pos;
@@ -341,12 +342,12 @@ public partial class UnitView
             _view.Effects?.HitSparks(number, back, kind?.HitSound is "hit_stone" or "hit_bone" ? new Color(1f, 0.82f, 0.45f) : new Color(0.62f, 0.1f, 0.07f));
         }
         _view.Effects?.FloatingText(number.X + _view.OriginX, number.Z + _view.OriginZ, number.Y, $"-{Mathf.RoundToInt(h.Amount)}", color);
-        AudioManager.PlayAt(Sfx.Known(kind?.HitSound, Sfx.CombatHit), at + new Vector3(0f, 0.6f, 0f));
+        AudioManager.PlayAt(Sfx.Known(CombatSounds.Hit(target), Sfx.CombatHit), at + new Vector3(0f, 0.6f, 0f));
         var by = h.By != 0 ? _store.Get(h.By) : null;
         if (by?.Kind == CombatRules.Wolf && GD.Randf() < 0.5f) AudioManager.PlayAt(Sfx.WolfGrowl, at);
         if (h.Killed && h.Target != 0)
         {
-            string sound = hostileTarget ? Sfx.Known(kind?.DeathSound, Sfx.BanditDeath) : Sfx.WorkerDeath; // 0.14: own death sound of workers
+            string sound = Sfx.Known(CombatSounds.Death(target), hostileTarget ? Sfx.BanditDeath : Sfx.WorkerDeath); // 0.14: own death sound of workers; 0.51: and of machines
             AudioManager.PlayAt(sound, at + new Vector3(0f, 0.5f, 0f));
             if (sound == Sfx.WorkerDeath) GD.Print($"[death] worker #{h.Target} sound {sound}");
         }

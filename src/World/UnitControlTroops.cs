@@ -90,7 +90,7 @@ public partial class UnitView
         AddChild(_troopMarkers);
         _cursorHint = new PanelContainer { Name = "CursorHint", MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         _cursorHint.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.88f), 6, new Color(1f, 0.82f, 0.35f, 0.7f), 1, 8, 4));
-        _cursorHintText = UiTheme.Label("", 13, UiTheme.Text);
+        _cursorHintText = UiTheme.Label("", 14, UiTheme.Text);
         _cursorHintText.MouseFilter = Control.MouseFilterEnum.Ignore;
         _cursorHint.AddChild(_cursorHintText);
         _panel.AddChild(_cursorHint);

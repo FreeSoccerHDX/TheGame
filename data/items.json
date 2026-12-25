@@ -475,7 +475,7 @@
       "id": "item.cloth",
       "name": "Tuch",
       "plural": "Tuch",
-      "description": "Fester Wollstoff aus der Weberei. An der Werkbank wird daraus ein Tuchwams.",
+      "description": "Fester Wollstoff aus der Weberei. Für ein Tuchwams, den Ausbau größerer Häuser, das große Segelschiff und Stahlrüstung.",
       "category": "resource",
       "stackSize": 50,
       "icon": "cloth.png"

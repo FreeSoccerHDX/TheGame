@@ -107,7 +107,7 @@ public partial class Main
             int left = _authority.Piles.Get(pile?.Id ?? 0)?.Items?.Sum(i => i.Count) ?? 0;
             await Wait(3);
             bool stays = w.Order == UnitOrder.Idle;
-            bool ok2 = held && panel0.Contains("Stufe 0 – Befehle (gehalten: Befehle)") && state0 == "Selbstständigkeit: Befehle" && once && stays && left == 0;
+            bool ok2 = held && panel0.Contains("Stufe 0 – Befehle (gehalten: Befehle)") && state0 == "Arbeiter-Stufe: Befehle" && once && stays && left == 0;
             GD.Print($"[auto] workerlevels: held by click {held}, panel '{panel0}', '{state0}', the pile cleared then waits {once}, still idle {stays}, {left} wood left on the pile ok={ok2}");
             if (!ok2) GD.Print(Inv($"[auto] workerlevels: worker {w.Order} #{w.Target} carries {w.CarryCount}, waits '{w.WaitReason}', {Dist(w.X, w.Z, px, pz):0.0} m from the pile, store #{depot}, town centre {tf.DistanceTo(px, pz):0.0} m, room for wood {_authority.StorageFree(team, Wood)}"));
 

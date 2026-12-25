@@ -33,7 +33,7 @@ public partial class UnitPanel : Control
 
     /// <summary>0.15: the worker's food slot (UnitFoodGroup; UnitControl sends the commands).</summary>
     public UnitFoodGroup Food { get; } = new() { Name = "Food" };
-    /// <summary>0.30: the row "Selbstständigkeit" (worker intelligence levels 0-2; UnitControl sends the command).</summary>
+    /// <summary>0.30: the row "Arbeiter-Stufe" (worker intelligence levels 0-2; UnitControl sends the command).</summary>
     public UnitMindGroup Mind { get; } = new() { Name = "Mind" };
     /// <summary>0.34: the row "Haltung" of selected soldiers (stances, hold, patrol; UnitView sends the commands).</summary>
     public UnitStanceGroup Stance { get; } = new() { Name = "Stance", Visible = false };
@@ -172,7 +172,7 @@ public partial class UnitPanel : Control
         _head.AddChild(text);
         _title = UiTheme.Label("", 16, UiTheme.Text, bold: true);
         _jobs = UiTheme.Label("", 14, UiTheme.TextDim);
-        _intel = UiTheme.Label("", 13, new Color(0.56f, 0.71f, 0.94f)); // 0.17: colour of the skill tree "Führung"
+        _intel = UiTheme.Label("", 14, new Color(0.56f, 0.71f, 0.94f)); // 0.17: colour of the skill tree "Führung"
         _intel.Visible = false;
         _rested.Visible = false;
         Texts = new[] { _title, _jobs, _intel, _rested };
@@ -191,7 +191,7 @@ public partial class UnitPanel : Control
         choices.AddChild(Mind); // 0.30
         choices.AddChild(Stance); // 0.34
         _body.AddChild(choices);
-        _stop = CraftingStyle.SmallButton("Stopp", 0, UnitMindGroup.RowHeight, 12);
+        _stop = CraftingStyle.SmallButton("Stopp", 0, UnitMindGroup.RowHeight, 14);
         _stop.Name = "Stop";
         _stop.FocusMode = FocusModeEnum.None;
         _stop.MouseEntered += () => _stop.TooltipText = KeyText.Resolve("Die Auswahl hört sofort auf und bleibt stehen (Taste {key:unit_stop}).\nAuch die danach geplanten Ziele fallen weg.\nKoordiniert das Dorf die Arbeiter, gibt es ihnen nach einer Weile wieder Arbeit.");
@@ -287,7 +287,7 @@ public partial class UnitPanel : Control
     {
         var box = UiTheme.VBox(3);
         box.MouseFilter = MouseFilterEnum.Ignore;
-        label = UiTheme.Label(title, 13, UiTheme.AccentHover, bold: true);
+        label = UiTheme.Label(title, 14, UiTheme.AccentHover, bold: true);
         box.AddChild(label);
         var row = UiTheme.HBox(4);
         row.MouseFilter = MouseFilterEnum.Ignore;
@@ -301,7 +301,7 @@ public partial class UnitPanel : Control
     }
 
     // 0.45: house bonus of a single selected worker (Housing45.cs), hidden without one.
-    readonly Label _rested = UiTheme.Label("", 13, UiTheme.AccentHover);
+    readonly Label _rested = UiTheme.Label("", 14, UiTheme.AccentHover);
 
     /// <summary>0.45: the world's day (the house bonus lasts until midnight); set before <see cref="SetUnit"/>.</summary>
     public int Today { get; set; }

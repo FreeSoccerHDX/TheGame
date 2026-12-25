@@ -475,7 +475,7 @@ public partial class UnitView
         // 0.30: a held worker shows its own level; a selection says how many are held.
         if (units.Count == 1) intel = IntelligenceRules.UnitText(level, units[0].Mind);
         else if (units.Count(u => u.Mind != IntelligenceRules.MindTeam) is var heldCount and > 0) intel += $" · {heldCount} gehalten";
-        var workers = units.Where(u => !MilitaryRules.IsSoldier(u)).ToList(); // 0.34: "Selbstständigkeit" only for workers – soldiers get "Haltung"
+        var workers = units.Where(u => !MilitaryRules.IsSoldier(u)).ToList(); // 0.34: "Arbeiter-Stufe" only for workers – soldiers get "Haltung"
         var minds = workers.Select(u => u.Mind).Distinct().ToList();
         _panel.Mind.Visible = workers.Count > 0;
         _panel.Mind.Set(minds.Count == 1 ? minds[0] : null, level, workers.Count(u => u.Porter != 0), workers.Count, workers.Count(u => u.Mind != IntelligenceRules.MindTeam));

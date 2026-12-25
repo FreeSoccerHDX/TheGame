@@ -23,6 +23,7 @@ public static class Combat49Tests
         add("combat49: the dodge roll: pause, protection, refused when down; hits are avoided", Dodge);
         add("combat49: a blow pushes light enemies back, never into a wall", PushBack);
         add("combat49: near the town centre a hero recovers faster while nobody hits him", HomeHealing);
+        add("combat51: machines and animals have hit and death sounds of their own, whoever owns them", Sounds);
         add("combat49: one troll is one troll, several wolves are wolves", AttackTexts);
     }
 
@@ -130,6 +131,28 @@ public static class Combat49Tests
         Assert.Equal("„Moosheim“ greift an in 1:05", new RaidBanner(65, 0, 0, false, "Osten", "", "Moosheim").Title(), "a village, announced");
         Assert.Equal("„Moosheim“ greift an: noch 2 von 4 Kriegern", new RaidBanner(0, 2, 4, false, "Osten", "", "Moosheim").Title(), "a village, under way");
         Assert.False(new RaidBanner(0, 0, 0, false, "", "").Active, "over");
+    }
+
+    static void Sounds()
+    {
+        Load();
+        TroopDatabase.LoadFromJson(Data("troops.json"));
+        string sfx = Path.Combine(Program.DataFolder, "..", "assets", "audio", "sfx");
+        foreach (var (kind, hit, death) in new[]
+                 {
+                     (MilitaryRules.Ram, "hit_wood", "ram_death"), (MilitaryRules.Catapult, "hit_wood", "ram_death"), (FlightRules.Drone, "hit_metal", "drone_death"),
+                     ("bandit_ram", "hit_wood", "ram_death"), ("wolf", "hit_fur", "wolf_death"), ("bat", "hit_wing", "bat_death"),
+                     ("spider", "hit_chitin", "spider_death"), ("spider_queen", "hit_chitin", "spider_death"), (MilitaryRules.Warrior, "", ""), ("", "", ""),
+                 })
+        {
+            var u = new Unit { Kind = kind };
+            Assert.Equal(hit, CombatSounds.Hit(u), kind + ": hit");
+            Assert.Equal(death, CombatSounds.Death(u), kind + ": death");
+            foreach (string id in new[] { hit, death })
+                Assert.True(id == "" || File.Exists(Path.Combine(sfx, id + ".wav")) || File.Exists(Path.Combine(sfx, id + "_1.wav")), $"{kind}: sound {id} exists");
+        }
+        string view = File.ReadAllText(Path.Combine(Program.DataFolder, "..", "src", "World", "UnitViewCombat.cs"));
+        Assert.True(view.Contains("CombatSounds.Hit(") && view.Contains("CombatSounds.Death("), "the unit view asks for them");
     }
 
     static void AttackTexts()
