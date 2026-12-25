@@ -153,7 +153,7 @@ public partial class ShipPanel : Control
         _help.Visible = !guest;
         _help.Text = (one != null && one == own ? HintAboard : HintText).Replace(" · ", "\n");
         float room = GetViewportRect().Size.X;
-        _people.Columns = room < 1100 ? 3 : 4;
+        _people.Columns = room < 1200 ? 3 : 4; // 0.51: a column is as wide as its longest name
         ShowPeople(one, me, mine);
     }
 
@@ -177,6 +177,7 @@ public partial class ShipPanel : Control
             bool self = h.Net == me && me != 0;
             var btn = Make(self ? "Dein Held" : h.Name is { Length: > 0 } ? h.Name : "Held", NameWidth, self ? "Aussteigen: dein Held geht hier an Land" : h.Net == 0 ? "Gerade nicht verbunden" : "Mitspieler");
             btn.ClipText = true;
+            btn.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             btn.Disabled = !self;
             btn.Pressed += () => Order(new BoatCommand("off", id, Hero: true));
             _people.AddChild(btn);
@@ -184,7 +185,6 @@ public partial class ShipPanel : Control
         foreach (var u in b.Crew ?? new())
         {
             var btn = Make(GnomeNames.Has(u) ? GnomeNames.Of(u.Id) : GnomeNames.Full(u), NameWidth, $"{GnomeNames.Full(u)} aussteigen lassen: geht hier an Land"); // 0.49: his name
-            btn.ClipText = true;
             btn.Disabled = !mine;
             long unit = u.Id;
             btn.Pressed += () => Order(new BoatCommand("off", id, Units: new List<long> { unit }));

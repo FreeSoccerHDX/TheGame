@@ -179,17 +179,19 @@ public partial class Main
             int scale0 = s.UiScale;
             var bad = new List<string>();
             var sizes = new List<string>();
-            foreach (int scale in new[] { scale0, 3 })
+            var size0 = GetWindow().Size;
+            foreach (var (window, scale, suffix) in new[] { (size0, scale0, ""), (size0, 3, "_125"), (new Vector2I(1280, 720), 0, "_720p"), (new Vector2I(1280, 720), 3, "_720p_125") }) // 0.51: small window
             {
                 s.UiScale = scale;
                 s.Apply();
                 await Wait(0.3);
+                await SetLayout38((window, scale, suffix));
                 foreach (var (kind, chosen) in kinds)
                 {
                     units.Select(chosen);
                     await Wait(0.7);
                     var r = units.Panel.SelectionPanel.GetGlobalRect();
-                    string tag = $"{kind}{(scale == 3 && scale0 != 3 ? "_125" : "")}";
+                    string tag = kind + suffix;
                     sizes.Add(Inv($"{tag} {r.Size.X:0}x{r.Size.Y:0}"));
                     if (r.Intersects(_hud.Vitals.Panel.GetGlobalRect())) bad.Add($"{tag} covers the bars");
                     if (r.End.X > units.Panel.GetViewportRect().Size.X || r.Position.X < 0) bad.Add($"{tag} off screen");
@@ -200,6 +202,7 @@ public partial class Main
             }
             s.UiScale = scale0;
             s.Apply();
+            await SetLayout38((size0, scale0, ""));
             (first.Carry, first.CarryCount, first.Hunger) = (null, 0, 0);
             await Wait(0.3);
             GD.Print($"[auto] units49: panels {string.Join(", ", sizes)}, problems '{string.Join("; ", bad)}' ok={bad.Count == 0}");
