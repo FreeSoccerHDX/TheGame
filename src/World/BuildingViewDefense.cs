@@ -248,7 +248,7 @@ public partial class BuildingView
         var node = new MeshInstance3D
         {
             Name = "Arrow",
-            Mesh = new BoxMesh { Size = bolt ? new Vector3(0.06f, 0.06f, 0.46f) : new Vector3(0.05f, 0.05f, 0.8f) },
+            Mesh = new BoxMesh { Size = bolt ? new Vector3(0.04f, 0.04f, 0.46f) : new Vector3(0.05f, 0.05f, 0.8f) },
             MaterialOverride = _arrowMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Position = from,

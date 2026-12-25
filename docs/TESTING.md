@@ -16,6 +16,7 @@ seine Kopien. Wer von Hand testet, kopiert die Datei genauso in die Testkopie, n
 Heldenskins: `<godot> --headless --path . res://src/Tour/SkinSheet.tscn -- --settings=run\skin.json --skin-check=60` prüft, dass kein
 Teil der Figur schwebt (alle Kostüme, jede Form mit kleinsten und größten Reglern, Zufallsskins, mehrere Posen; ~10 s);
 `--skin-out=<ordner>` (ohne `--headless`) macht Bilder des Editors.
+Er prüft auch die Armbrust in seinen Händen (0.52); `--held-out=run\held` ohne `--headless` malt sie in allen Phasen des Schusses.
 Tour-Schlüssel: `Main.TourSteps()` (src/Main/Main.cs) plus `intro` (Laufen/Abbauen am Anfang und Speichern/Laden am Ende
 des Volltests). Mehrspieler-Schlüssel: `$script:GroupKeys` in tools/mp_test.ps1.
 

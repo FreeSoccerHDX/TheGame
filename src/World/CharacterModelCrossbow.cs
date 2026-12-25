@@ -18,9 +18,9 @@ public partial class CharacterModel
     public float CrossbowHandGap { get; private set; }
 
     //                                    TorsoX TorsoY HeadX  ArmRX  ArmRZ ElbowR Wrist  ArmLX  ArmLZ  ElbowL Bend
-    static readonly float[] XbowSpan = { -0.12f, -0.66f, -0.20f, 0.60f, 0.00f, 1.60f, 0.50f, 1.10f, 0.00f, 0.60f, 0.35f };
+    static readonly float[] XbowSpan = { -0.12f, -0.55f, -0.20f, 0.60f, 0.00f, 1.60f, 0.50f, 1.10f, 0.00f, 0.60f, 0.35f };
     static readonly float[] XbowAim = { -0.02f, -0.95f, -0.02f, 0.70f, 0.00f, 2.00f, 0.50f, 1.50f, 0.00f, 0.20f, 0.25f };
-    static readonly float[] XbowKick = { 0.00f, -0.85f, 0.02f, 0.70f, 0.00f, 2.00f, 0.50f, 1.50f, 0.00f, 0.30f, 0.20f };
+    static readonly float[] XbowKick = { 0.00f, -0.70f, 0.02f, 0.70f, 0.00f, 2.00f, 0.50f, 1.50f, 0.00f, 0.30f, 0.20f };
     static readonly float[][] XbowKeys = { XbowSpan, XbowSpan, XbowAim, XbowAim, XbowKick, XbowSpan };
 
     Node3D BuildCrossbow() => CrossbowModel.Build((on, mesh, color, at, turn) => Part(on, mesh, color, at.X, at.Y, at.Z, rotation: turn), Wood, WoodDark, Steel, Cord);
