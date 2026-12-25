@@ -187,7 +187,7 @@ und die App-Id oben (Notiz, nicht geplant).
 Signale: Strg+C, SIGTERM und SIGHUP speichern und beenden wie das Schließen des Fensters (kein Absturzbericht);
 `--simulate-signal=SIGTERM:20` (auch auf dem Server) spielt das nach 20 s nach.
 
-0. `tools\city_bench.ps1` (große Stadt, siehe unten bei „Große Stadt als Grenze vor dem Release“) muss mit 0 enden.
+0. `tools\city_bench.ps1` (große Stadt, siehe oben bei „Große Stadt als Grenze vor dem Release“) muss mit 0 enden.
 1. `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1 -OutDir <Ordner außerhalb des Projekts>`
    (bricht ab, wenn der Godot-Export scheitert oder Dateien fehlen; Godot selbst endet dann trotzdem mit Code 0). Es schreibt auch
    `release_notes.md`: Der Abschnitt der Version kommt aus `docs/CHANGELOG.md`, die Zeile „Weltformat: <n>“ aus `WorldFormat.Current`.

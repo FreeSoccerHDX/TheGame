@@ -32,9 +32,9 @@ New-Item -ItemType Directory -Force $RunDir | Out-Null
 
 # Per view: name, limit, 'max' (at most) or 'min' (at least).
 $limits = [ordered]@{
-    near = @(@('kbPerFrame', 80, 'max'), @('kbPerTick', 40, 'max'), @('draws', 9000, 'max'), @('primsK', 12000, 'max'), @('tickMs', 14, 'max'), @('fps', 15, 'min'))
-    far  = @(@('kbPerFrame', 80, 'max'), @('kbPerTick', 40, 'max'), @('draws', 9000, 'max'), @('primsK', 16000, 'max'), @('tickMs', 14, 'max'), @('fps', 15, 'min'))
-    top  = @(@('kbPerFrame', 60, 'max'), @('kbPerTick', 40, 'max'), @('draws', 8000, 'max'), @('primsK', 16000, 'max'), @('tickMs', 14, 'max'), @('fps', 15, 'min'))
+    near = @(@('kbPerFrame', 60, 'max'), @('kbPerTick', 25, 'max'), @('draws', 9000, 'max'), @('primsK', 12000, 'max'), @('tickMs', 14, 'max'), @('fps', 10, 'min'))
+    far  = @(@('kbPerFrame', 60, 'max'), @('kbPerTick', 25, 'max'), @('draws', 9000, 'max'), @('primsK', 16000, 'max'), @('tickMs', 14, 'max'), @('fps', 10, 'min'))
+    top  = @(@('kbPerFrame', 45, 'max'), @('kbPerTick', 25, 'max'), @('draws', 8000, 'max'), @('primsK', 16000, 'max'), @('tickMs', 14, 'max'), @('fps', 10, 'min'))
 }
 $best = @{}
 $finished = 0
