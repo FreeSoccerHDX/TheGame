@@ -22,8 +22,6 @@ public partial class BuildingView
         public Node3D Root;
         public Sprite3D Bar;
         public Label3D Label;
-        public Image Image;
-        public ImageTexture Texture;
         public int Percent = -1;
         public string Name;
         /// <summary>0.34: a tear-down bar (red fill).</summary>
@@ -137,12 +135,9 @@ public partial class BuildingView
     static SiteBar CreateBar(string name)
     {
         var root = new Node3D { Name = "SiteBar" };
-        var image = Image.CreateEmpty(BarW, BarH, false, Image.Format.Rgba8);
-        var texture = ImageTexture.CreateFromImage(image);
         var sprite = new Sprite3D
         {
             Name = "Bar",
-            Texture = texture,
             PixelSize = 0.018f,
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             NoDepthTest = true,
@@ -167,25 +162,48 @@ public partial class BuildingView
             OutlineRenderPriority = 10,
         };
         root.AddChild(label);
-        return new SiteBar { Root = root, Bar = sprite, Label = label, Image = image, Texture = texture, Name = name };
+        return new SiteBar { Root = root, Bar = sprite, Label = label, Name = name };
     }
 
-    static void SetBar(SiteBar bar, float progress)
+    void SetBar(SiteBar bar, float progress)
     {
         int percent = Math.Clamp((int)(progress * 100f), 0, 100);
         if (percent == bar.Percent) return;
         bar.Percent = percent;
-        var frame = new Color(0.08f, 0.06f, 0.04f, 0.92f);
-        var empty = new Color(0.22f, 0.19f, 0.15f, 0.85f);
-        var fill = bar.Demolish ? new Color(0.85f, 0.32f, 0.22f).Lerp(new Color(0.55f, 0.2f, 0.16f), progress) // 0.34: tear-down
-            : new Color(0.95f, 0.72f, 0.22f).Lerp(new Color(0.45f, 0.85f, 0.35f), progress);
-        var top = fill.Lightened(0.25f);
-        int inner = BarW - 4, filled = (int)Math.Round(inner * progress);
-        bar.Image.Fill(frame);
-        for (int y = 2; y < BarH - 2; y++)
-        for (int x = 2; x < BarW - 2; x++)
-            bar.Image.SetPixel(x, y, x - 2 < filled ? (y < 5 ? top : fill) : empty);
-        bar.Texture.Update(bar.Image);
+        bar.Bar.Texture = BarPicture(bar.Demolish ? BarKind.Demolish : BarKind.Site, percent / 100f);
         bar.Label.Text = $"{bar.Name} {percent} %";
+    }
+
+    /// <summary>What a bar tells; each has its colours.</summary>
+    enum BarKind { Site, Demolish, Hero, Health }
+
+    const int BarInner = BarW - 4;
+    readonly Dictionary<(BarKind Kind, int Filled), ImageTexture> _barPictures = new();
+
+    /// <summary>
+    /// The picture of a bar filled to <paramref name="share"/>, painted once per pixel of its length and shared by all bars
+    /// (0.51). Every bar painted its own, pixel by pixel: 16 ms in one frame when the bars of 40 wall sites appeared.
+    /// </summary>
+    ImageTexture BarPicture(BarKind kind, float share)
+    {
+        int filled = Math.Clamp((int)Math.Round(BarInner * share), 0, BarInner);
+        if (_barPictures.TryGetValue((kind, filled), out var known)) return known;
+        share = filled / (float)BarInner;
+        var fill = kind switch
+        {
+            BarKind.Demolish => new Color(0.85f, 0.32f, 0.22f).Lerp(new Color(0.55f, 0.2f, 0.16f), share), // 0.34: tear-down
+            BarKind.Hero => new Color(0.42f, 0.72f, 0.95f), // blue: hero work (construction sites are yellow to green)
+            BarKind.Health => new Color(0.9f, 0.22f, 0.16f).Lerp(new Color(0.4f, 0.85f, 0.3f), share),
+            _ => new Color(0.95f, 0.72f, 0.22f).Lerp(new Color(0.45f, 0.85f, 0.35f), share),
+        };
+        using var image = Image.CreateEmpty(BarW, BarH, false, Image.Format.Rgba8);
+        image.Fill(new Color(0.08f, 0.06f, 0.04f, 0.92f));
+        image.FillRect(new Rect2I(2, 2, BarInner, BarH - 4), kind == BarKind.Health ? new Color(0.22f, 0.12f, 0.1f, 0.85f) : new Color(0.22f, 0.19f, 0.15f, 0.85f));
+        if (filled > 0)
+        {
+            image.FillRect(new Rect2I(2, 2, filled, BarH - 4), fill);
+            image.FillRect(new Rect2I(2, 2, filled, 3), fill.Lightened(0.25f));
+        }
+        return _barPictures[(kind, filled)] = ImageTexture.CreateFromImage(image);
     }
 }

@@ -212,7 +212,7 @@ public sealed partial class GameAuthority
 
     /// <summary>0.49: the same line piece stands there already (own, finished or a site): nothing to do and no obstacle.</summary>
     public static bool LinePieceThere(BuildingStore buildings, BuildingDef def, Footprint f, int team) =>
-        buildings.Near(f.CenterX, f.CenterZ, 1).Any(b => b.Def == def.Id && b.Level == 0 && VillageRules.TeamOf(b) == team && b.GetFootprint(def).Overlaps(f));
+        buildings.Close(f, 0).Any(b => b.Def == def.Id && b.Level == 0 && VillageRules.TeamOf(b) == team && b.GetFootprint(def).Overlaps(f));
 
     /// <summary>0.31: lower walls replaced by a placed wall line (player, segments; tests, logs).</summary>
     public event Action<int, int> WallsReplaced;
@@ -225,7 +225,7 @@ public sealed partial class GameAuthority
 
     /// <summary>The same for the build preview (its mirrored buildings).</summary>
     public static bool ReplacesForeign(BuildingStore buildings, BuildingDef def, Footprint f, int team) =>
-        def?.Defense != null && buildings.Near(f.CenterX, f.CenterZ, f.W + f.D).Any(b => b.Level == 0 && VillageRules.TeamOf(b) != team && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f));
+        def?.Defense != null && buildings.Close(f, 0).Any(b => b.Level == 0 && VillageRules.TeamOf(b) != team && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f));
 
     /// <summary>
     /// A gate (0.31: or a tower, or a wall of a higher tier) goes over defence buildings it replaces
@@ -234,7 +234,7 @@ public sealed partial class GameAuthority
     int ReplaceWalls(BuildingDef def, Footprint f, int team)
     {
         if (def?.Defense == null) return 0;
-        var gone = Buildings.Near(f.CenterX, f.CenterZ, f.W + f.D).Where(b => b.Level == 0 && VillageRules.TeamOf(b) == team && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f)).ToList();
+        var gone = Buildings.Close(f, 0).Where(b => b.Level == 0 && VillageRules.TeamOf(b) == team && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f)).ToList();
         var keys = new List<string>();
         foreach (var b in gone)
         {

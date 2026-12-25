@@ -86,7 +86,7 @@ public sealed partial class GameAuthority
         {
             // 0.40: only buildings near enough to matter (their entrance, a mine's rock fill); in the order of their ids, so the
             // reason named first stays the same. Looking at every building cost the preview of a wall line 26 ms a frame.
-            var close = buildings.Near(f.CenterX, f.CenterZ, Math.Sqrt(f.W * f.W + f.D * f.D) * 0.5 + PlacementMargin);
+            var close = buildings.Close(f, PlacementMargin);
             close.Sort(static (a, b) => a.Id.CompareTo(b.Id));
             foreach (var b in close)
             {

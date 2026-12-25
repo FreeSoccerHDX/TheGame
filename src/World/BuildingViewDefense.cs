@@ -155,23 +155,14 @@ public partial class BuildingView
         }
     }
 
-    static void SetHealthBar(SiteBar bar, Building b)
+    void SetHealthBar(SiteBar bar, Building b)
     {
         float max = DefenseRules.MaxHealth(b), hp = DefenseRules.Health(b);
         float frac = Math.Clamp(hp / Math.Max(1f, max), 0f, 1f);
         int percent = Math.Clamp((int)Math.Ceiling(hp), 0, 100000);
         if (percent == bar.Percent) return;
         bar.Percent = percent;
-        var frame = new Color(0.08f, 0.06f, 0.04f, 0.92f);
-        var empty = new Color(0.22f, 0.12f, 0.1f, 0.85f);
-        var fill = new Color(0.9f, 0.22f, 0.16f).Lerp(new Color(0.4f, 0.85f, 0.3f), frac);
-        var top = fill.Lightened(0.25f);
-        int inner = BarW - 4, filled = (int)Math.Round(inner * frac);
-        bar.Image.Fill(frame);
-        for (int y = 2; y < BarH - 2; y++)
-        for (int x = 2; x < BarW - 2; x++)
-            bar.Image.SetPixel(x, y, x - 2 < filled ? (y < 5 ? top : fill) : empty);
-        bar.Texture.Update(bar.Image);
+        bar.Bar.Texture = BarPicture(BarKind.Health, frac);
         bar.Label.Text = $"{bar.Name} {Math.Ceiling(hp):0} / {max:0}";
     }
 

@@ -150,7 +150,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             Refresh(b);
             return;
         }
-        if (AddLater(b)) return; // 0.40: many at once: some per frame (BuildingViewSpread40.cs)
+        if (MineLater(b) || AddLater(b)) return; // 0.51; 0.40: many at once: some per frame (BuildingViewSpread40.cs)
         var def = BuildingDatabase.Get(b.Def);
         var node = new Node3D { Name = $"Building{b.Id}" };
         node.AddChild(CreateModelFor(b, def)); // 0.11: construction sites (BuildingViewVillage.cs)

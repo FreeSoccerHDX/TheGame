@@ -571,6 +571,31 @@ public sealed class BuildingStore
         return list;
     }
 
+    /// <summary>
+    /// 0.51: the buildings whose footprint lies at most <paramref name="gap"/> m beside <paramref name="f"/> on both axes, in the
+    /// order of Near. Near hands out whole 64 m squares: most of a village for every cell of a wall line.
+    /// </summary>
+    public List<Building> Close(Footprint f, double gap)
+    {
+        var list = new List<Building>();
+        if (_byId.Count == 0) return list;
+        IndexIfChanged();
+        double half = Math.Max(f.W, f.D) * 0.5 + gap + _maxReach;
+        long x0 = (long)Math.Floor((f.CenterX - half) / NearCell), x1 = (long)Math.Floor((f.CenterX + half) / NearCell);
+        long z0 = (long)Math.Floor((f.CenterZ - half) / NearCell), z1 = (long)Math.Floor((f.CenterZ + half) / NearCell);
+        for (long gz = z0; gz <= z1; gz++)
+        for (long gx = x0; gx <= x1; gx++)
+        {
+            if (!_cells.TryGetValue((gx, gz), out var cell)) continue;
+            foreach (var b in cell)
+            {
+                var o = b.GetFootprint();
+                if (o.X0 - f.X1 <= gap && f.X0 - o.X1 <= gap && o.Z0 - f.Z1 <= gap && f.Z0 - o.Z1 <= gap) list.Add(b);
+            }
+        }
+        return list;
+    }
+
     /// <summary>Adds a new building with the next id (authority side) and raises Added.</summary>
     public Building Add(Building building)
     {
