@@ -144,7 +144,7 @@
       "title": "Wunder",
       "category": "zusammenspiel",
       "aliases": ["Wunders", "Endziel"],
-      "text": "Das große Ziel der Gnomen-Hochtechnik ist die **Weltenuhr**. Jeder Clan kann eine bauen.\n\n**Fünf Abschnitte:** Den ersten setzt du wie jedes Gebäude, die weiteren beginnst du im Fenster der Weltenuhr. Ein Abschnitt braucht bis zu 1500 Stück einer Ware: Baue genug Lager.\n\n**Überfälle:** Bei halber Arbeit lockt jeder weitere Abschnitt einen großen Trupp an, 3 Minuten vorher angekündigt (nur in Welten mit Überfällen). Niedergekämpft verliert sie höchstens einen Abschnitt.\n\n**Vollendet:** Betriebe, Forschung, Sammeln, Bauen und Ausbildung laufen dauerhaft 25 % schneller, Truppen treffen 25 % härter. Du bekommst das Kostüm „Weltenuhr“ und kannst neue Welten mit großem Startlager beginnen.",
+      "text": "Das große Ziel der Gnomen-Hochtechnik ist die **Weltenuhr**. Jeder Clan kann eine bauen.\n\n**Fünf Abschnitte:** Den ersten setzt du wie jedes Gebäude, die weiteren beginnst du in ihrem Fenster. Ein Abschnitt braucht bis zu 1500 einer Ware, die Himmelsringe auch 120 Gold: Baue genug Lager.\n\n**Überfälle:** Bei halber Arbeit lockt jeder weitere Abschnitt einen großen Trupp an, 3 Minuten vorher angekündigt (nur mit Überfällen). Niedergekämpft verliert sie höchstens einen Abschnitt.\n\n**Vollendet:** Betriebe, Forschung, Sammeln, Bauen und Ausbildung laufen dauerhaft 25 % schneller, Truppen treffen 25 % härter. Du bekommst das Kostüm „Weltenuhr“ und kannst neue Welten mit großem Startlager beginnen.",
       "see": ["building.wonder", "building.storehouse", "wiki.ages"],
     },
     {

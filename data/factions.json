@@ -86,7 +86,7 @@
     {
       "id": "traders",
       "name": "Händlergilde",
-      "description": "Reisende Händler. Kaufen Waren für Gold und verkaufen Erz, Felle und ab und zu einen Höhlenkristall.",
+      "description": "Reisende Händler. Kaufen Waren für Gold und verkaufen Erz, Felle, Zahnräder, Stahl und ab und zu einen Höhlenkristall.",
       "settlements": [ "Goldfurt", "Kaufring", "Salzweg" ],
       "color": "#d9a531",
       "baseRelation": 0,
@@ -99,6 +99,9 @@
         { "give": "item.gold_nugget", "giveCount": 3, "get": "item.iron_ore", "getCount": 5, "relation": 2, "stock": 2 },
         { "give": "item.gold_nugget", "giveCount": 2, "get": "item.hide", "getCount": 3, "relation": 2, "stock": 2 },
         { "give": "item.gold_nugget", "giveCount": 12, "get": "item.cave_crystal", "getCount": 1, "relation": 3, "stock": 1 }, // 0.49
+        // 0.51: finished goods for gold, dearer than the ore; nothing made of them can be sold for gold again (Gold51Tests)
+        { "give": "item.gold_nugget", "giveCount": 3, "get": "item.gear", "getCount": 2, "relation": 2, "stock": 2 },
+        { "give": "item.gold_nugget", "giveCount": 6, "get": "item.steel", "getCount": 2, "relation": 3, "stock": 1 },
       ],
     },
     {

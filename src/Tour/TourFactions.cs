@@ -108,6 +108,21 @@ public partial class Main
             GD.Print(Inv($"[auto] factions: trade offer 0 enabled {enabled}, trades {trades0} -> {s.Trades}, {o.Give} {give0} -> {give1}, {o.Get} {get0} -> {get1}, stock {stock0} -> {s.Stock[0]}, relation {r0:0.0} -> {r1:0.0} ok={enabled && traded && give1 == give0 - o.GiveCount && get1 > get0 && s.Stock[0] == stock0 - 1 && r1 > r0}"));
             hud.Close();
 
+            // 3b) 0.51: the guild has the most offers (gears and steel for gold): the window still fits the screen.
+            if (_world.Generator.Factions.Sites.FirstOrDefault(x => x.Archetype == "traders") is { } guild)
+            {
+                var offers = FactionDatabase.Archetype(guild.Archetype).Offers;
+                _session.Actions.Send(new DebugGrantCommand("item.gold_nugget", 30));
+                await Wait(0.3);
+                hud.Open(guild.Id);
+                await Frames(3);
+                var (box, screen) = (hud.PanelRect, GetViewport().GetVisibleRect());
+                bool fits = box.HasArea() && screen.Encloses(box);
+                await Shot(dir, "factions_guild");
+                GD.Print($"[auto] factions: guild window {box.Size} with {offers.Count} offers fits the screen {screen.Size} ok={fits && offers.Any(x => x.Get == "item.steel")}");
+                hud.Close();
+            }
+
             // 4) Building inside the settlement is refused.
             int n0 = _session.Buildings.All.Count;
             _session.Actions.Send(new PlaceBuildingCommand(VillageRules.Storehouse, (int)site.X + 4, (int)site.Z + 4, 0));

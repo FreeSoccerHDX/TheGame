@@ -1633,7 +1633,7 @@
       "id": "building.factory",
       "name": "Fabrik",
       "group": "Werkstatt",
-      "description": "Eine große Halle mit Sägezahndach. Bis zu vier Arbeiter fertigen in Serie Zahnräder oder Stahl, ab der Elektrozeit auch Leuchtspulen. Was gebaut wird, wählst du im Fenster. Eine Serie braucht weniger Material als die Handarbeit. Die Fabrik läuft mit Strom.",
+      "description": "Eine große Halle mit Sägezahndach. Bis zu vier Arbeiter fertigen in Serie Zahnräder oder Stahl, ab der Elektrozeit auch Leuchtspulen, die etwas Gold brauchen. Was gebaut wird, wählst du im Fenster. Eine Serie braucht weniger Material als die Handarbeit. Die Fabrik läuft mit Strom.",
       "category": "Produktion",
       "age": "age.steam",
       "requires": [ "tech.mass_production" ],
@@ -1661,6 +1661,7 @@
         { "item": "item.planks", "amount": 24 },
         { "item": "item.coal", "amount": 16 },
         { "item": "item.stone_brick", "amount": 12 },
+        { "item": "item.gold_nugget", "amount": 6 }, // 0.51: only for the coils
       ],
     },
     // 0.45 Ziegelei and Weberei (src/Game/Crafts45.cs): they run like the Schmelze (src/Game/Smelting.cs).
@@ -1816,6 +1817,7 @@
             { "item": "item.stone_brick", "amount": 600 },
             { "item": "item.planks", "amount": 1000 },
             { "item": "item.steel", "amount": 580 },
+            { "item": "item.gold_nugget", "amount": 120 }, // 0.51
           ] },
           { "name": "Leuchtender Kern", "seconds": 3600, "cost": [
             { "item": "item.stone_brick", "amount": 700 },
