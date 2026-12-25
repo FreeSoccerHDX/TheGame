@@ -93,7 +93,7 @@
       "files": ["Conquest*.cs", "GameAuthority.Conquest.cs", "Town*.cs", "GameAuthority.Towns.cs", "data/factions.json"] },
     { "name": "Fraktionen und Handel", "tour": "factions,towns,ai47rel", "mp": "factions,towns,ai47rel",
       "files": ["Faction*.cs", "MainFactions.cs", "GameAuthority.Factions.cs", "TradeGoods.cs"] },
-    { "name": "KI-Dörfer", "tour": "ai47,ai47rel", "mp": "ai47,ai47rel", "files": ["*AiVillage47.cs", "*AiRelations47.cs"] },
+    { "name": "KI-Dörfer", "tour": "ai47,ai47rel", "mp": "ai47,ai47rel", "files": ["*AiVillage47.cs", "*AiRelations47.cs", "*VillageAi*.cs"] },
     { "name": "Clans, Diplomatie, Rechte", "tour": "clan,diplomacy,net49,clanevents,ai47rel", "mp": "clan,clan43,diplomacy,rights49,clanevents,join42",
       "files": ["Clan*.cs", "GameAuthority.Clans43.cs", "Diplomacy*.cs", "MainDiplomacy.cs", "GameAuthority.Diplomacy.cs", "HomeClan49.cs", "GameAuthority.HomeClan49.cs", "Permissions.cs", "TeamLook.cs"] },
     { "name": "Höhlen", "tour": "caves,cavemouth,cavefp,caves38,caves45,caves49,cavefight40,cavegate42,caveclick40,world42", "mp": "caves,caves38,caves49,cavefight40,cavegate42",
