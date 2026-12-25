@@ -19,10 +19,12 @@ public static class MineModels
     public static Node3D Create(string id, BuildingDef def) =>
         id == MineRules.Mine || id == "mine" || MineRules.IsWallMine(def) ? Mine(def) : null;
 
-    static Node3D Mine(BuildingDef def)
+    static Node3D Mine(BuildingDef def) => MineExterior.Commit(PlainOf(def).Value, "Mine");
+
+    static Lazy<MineExterior.Shape> PlainOf(BuildingDef def)
     {
         float w = def?.SizeX > 0 ? def.SizeX : 5, d = def?.SizeZ > 0 ? def.SizeZ : 4;
-        return MineExterior.Commit(Plain.GetOrAdd((w, d), static s => new Lazy<MineExterior.Shape>(() => PlainShape(s.W, s.D))).Value, "Mine");
+        return Plain.GetOrAdd((w, d), static s => new Lazy<MineExterior.Shape>(() => PlainShape(s.W, s.D)));
     }
 
     /// <summary>
@@ -109,8 +111,16 @@ public static class MineModels
     /// </summary>
     public static void Prepare(Building b, BuildingDef def, WorldGenerator gen, float baseY, int stage) => Start(b, def, gen, baseY, stage);
 
-    /// <summary>0.51: the same for the stage a building is in now; the task ends when its exterior can be shown without a wait.</summary>
-    public static Task PrepareNow(Building b, BuildingDef def, WorldGenerator gen, float baseY) => Start(b, def, gen, baseY, StageOf(b, def));
+    /// <summary>
+    /// 0.51: the same for the stage a building is in now; the task ends when its exterior can be shown without a wait. The first of
+    /// a size also computes the plain exterior there (it cost 50 ms of the picture in which the mine appeared).
+    /// </summary>
+    public static Task PrepareNow(Building b, BuildingDef def, WorldGenerator gen, float baseY)
+    {
+        var fitted = Start(b, def, gen, baseY, StageOf(b, def));
+        var plain = PlainOf(def);
+        return plain.IsValueCreated ? fitted : Task.WhenAll(fitted, Task.Run(() => plain.Value));
+    }
 
     static Task Start(Building b, BuildingDef def, WorldGenerator gen, float baseY, int stage)
     {
