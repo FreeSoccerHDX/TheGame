@@ -251,7 +251,7 @@
       "title": "Feierabend",
       "category": "arbeiter",
       "aliases": ["Nacht", "Schlafen"],
-      "text": "Von 22 bis 5 Uhr schlafen die Arbeiter: im nächsten Haus mit freiem Platz, höchstens etwa 140 m weit (bei kurzen Tagen weniger), sonst an Ort und Stelle („Feierabend – schläft hier“). Baue für entfernte Arbeitsplätze also eigene Häuser.\n\n**Weiter geht es** auch nachts an Baustellen, Brunnen und auf Wachen. Ebenso arbeitet jeder weiter, den du selbst eingesetzt hast (auswählen, {key:command} auf den Arbeitsplatz).\n\nFeierabend ist eine Welt-Einstellung (beim Anlegen, Standard an). Kieswege lassen Arbeiter und Held schneller gehen; sie nehmen dafür gern einen kleinen Umweg.",
+      "text": "Von 22 bis 5 Uhr schlafen die Arbeiter: im nächsten Haus mit freiem Platz, höchstens etwa 140 m weit (bei kurzen Tagen weniger), sonst an Ort und Stelle („Feierabend – schläft hier“). Baue für entfernte Arbeitsplätze also eigene Häuser.\n\n**Weiter geht es** auch nachts an Baustellen, Brunnen und auf Wachen. Ebenso arbeitet jeder weiter, den du selbst eingesetzt hast (auswählen, {key:command} auf den Arbeitsplatz).\n\nFeierabend stellst du beim Anlegen der Welt ein (Standard an) und änderst ihn jederzeit im Dorfzentrum, Reiter „Arbeit“; das gilt für dein ganzes Dorf. Wer allein spielt, spult die Nacht vor („Morgen »“ neben der Uhr). Kieswege lassen Arbeiter und Held schneller gehen; sie nehmen dafür gern einen kleinen Umweg.",
       "see": ["wiki.workers", "wiki.speed", "wiki.housing"],
     },
     {
@@ -259,7 +259,7 @@
       "title": "Spieltempo",
       "category": "grundlagen",
       "aliases": ["Pause", "Geschwindigkeit"],
-      "text": "Allein (auch als Host ohne Mitspieler) hältst du das Spiel mit {key:speed_pause} an und machst es mit {key:speed_down} und {key:speed_up} langsamer oder schneller (1×, 2×, 3×); die kleine Leiste unter der Uhr geht auch per Klick. Sobald ein Mitspieler verbunden ist, läuft es mit 1×.\n\nSpieltempo ist eine Welt-Einstellung (beim Anlegen, Standard an).",
+      "text": "Allein (auch als Host ohne Mitspieler) hältst du das Spiel mit {key:speed_pause} an und machst es mit {key:speed_down} und {key:speed_up} langsamer oder schneller (1×, 2×, 3×); die kleine Leiste unter der Uhr geht auch per Klick. Sobald ein Mitspieler verbunden ist, läuft es mit 1×.\n\nNachts steht daneben **„Morgen »“**: Das Spiel läuft bis 5 Uhr viel schneller. Bei einem Überfall, einem Angriff oder Hunger hält es von selbst an, ein weiterer Klick bricht ab.\n\nSpieltempo ist eine Welt-Einstellung (beim Anlegen, Standard an).",
       "see": ["wiki.night_rest"],
     },
     {

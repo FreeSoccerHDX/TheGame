@@ -305,7 +305,7 @@ public static class MpRules49Rights
         // always acts for the sender's own clan, there is no target of another one
         [typeof(PlaceBuildingCommand)] = "new building of the own clan (mp49 land)", [typeof(PlaceWallCommand)] = "mp49 land", [typeof(PlaceRampCommand)] = "own clan",
         [typeof(LevelGroundCommand)] = "own clan", [typeof(CollectiveUpgradeCommand)] = "own clan's buildings (collective40)", [typeof(JobPriorityCommand)] = "own clan (mp49 clan-wide)",
-        [typeof(SetWorkerRulesCommand)] = "own clan (mp49 clan-wide)", [typeof(AlarmCommand)] = "own clan (mp49 clan-wide)", [typeof(MarkNodesCommand)] = "own clan's marks (mp49 clan-wide)",
+        [typeof(SetWorkerRulesCommand)] = "own clan (mp49 clan-wide)", [typeof(NightRestCommand)] = "own clan (mp49 clan-wide)", [typeof(AlarmCommand)] = "own clan (mp49 clan-wide)", [typeof(MarkNodesCommand)] = "own clan's marks (mp49 clan-wide)",
         [typeof(PingCommand)] = "own clan (pings 0.42)", [typeof(StockHistoryCommand)] = "own clan's numbers", [typeof(FactionCommand)] = "NPC settlement, own clan's stock (factions)",
         // rules of their own between clans
         [typeof(DiplomacyCommand)] = "clans, diplomacy", [typeof(TradeCommand)] = "diplomacy: trade", [typeof(EventChoiceCommand)] = "events 0.33",

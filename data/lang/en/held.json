@@ -239,12 +239,26 @@
     "Inventar voll – der Gegenstand bleibt angelegt": "Inventory full – the item stays equipped",
     "Der Held kämpft mit der Waffe in seinem Waffenplatz.": "The hero fights with the weapon in their weapon slot."
   },
+  "src/Game/FastForward51.cs": {
+    "Vorspulen bis zum Morgen (5 Uhr)": "Fast-forwarding to the morning (5 AM)",
+    "Guten Morgen! Das Vorspulen ist zu Ende.": "Good morning! Fast-forward is over.",
+    "Vorspulen abgebrochen": "Fast-forward cancelled",
+    "Vorspulen geht nur nachts, von 22 bis 5 Uhr.": "You can only fast-forward at night, from 10 PM to 5 AM.",
+    "Vorspulen geht nicht, solange Gefahr droht.": "You cannot fast-forward while there is danger.",
+    "Vorspulen angehalten: Gefahr!": "Fast-forward stopped: danger!",
+    "Vorspulen angehalten: Arbeiter hungern.": "Fast-forward stopped: workers are starving.",
+    "Vorspulen angehalten: Dein Held verliert Leben.": "Fast-forward stopped: your hero is losing health."
+  },
   "src/Game/GameSpeed44.cs": {
     "Spieltempo 1×: ein anderer Spieler ist verbunden": "Game speed 1×: another player is connected",
     "Das Spieltempo ist in dieser Welt aus (Welt-Einstellung).": "Game speed is off in this world (world setting).",
     "Das Spieltempo ändert nur, wer allein spielt.": "You can only change the game speed when you play alone.",
     "Feierabend – schläft hier": "Night rest – sleeping here",
     "Von 22 bis 5 Uhr ruhen die Arbeiter. Baustellen, Brunnen und Wachen gehen weiter,\nebenso jeder, den du selbst eingesetzt hast (Rechtsklick auf den Arbeitsplatz).\nOhne freien Platz in einem Haus schläft er an Ort und Stelle.": "Workers rest from 10 PM to 5 AM. Construction sites, wells, and guards keep going,\nand so does everyone you assigned yourself (right click on the workplace).\nWithout a free place in a house, they sleep on the spot.",
+    "Feierabend an: Von 22 bis 5 Uhr ruhen die Arbeiter.": "Night rest on: workers rest from 10 PM to 5 AM.",
+    "Feierabend aus: Die Arbeiter arbeiten auch nachts.": "Night rest off: workers also work at night.",
+    "Von 22 bis 5 Uhr ruhen": "Rest from 10 PM to 5 AM",
+    "An: Von 22 bis 5 Uhr schlafen die Arbeiter (im Haus oder an Ort und Stelle).\nBaustellen, Brunnen und Wachen gehen weiter, ebenso jeder, den du selbst eingesetzt hast.\nAus: Alle arbeiten rund um die Uhr. Gilt für das ganze Dorf.": "On: workers sleep from 10 PM to 5 AM (in a house or on the spot).\nConstruction sites, wells and guards keep going, as does everyone you assigned yourself.\nOff: everyone works around the clock. Applies to the whole village.",
     "Feierabend – geht nach Hause": "Night rest – going home"
   },
   "src/Game/GnomeNames49.cs": {
@@ -993,6 +1007,9 @@
     "Freie Kamera ({0}){1} · {2} bewegt die Kamera · {3}: zurück zum Helden\n{4}": "Free camera ({0}){1} · {2} moves the camera · {3}: back to the hero\n{4}"
   },
   "src/UI/GameSpeedBar44.cs": {
+    "Morgen »": "Morning »",
+    "Vorspulen abbrechen": "Cancel fast-forward",
+    "Bis zum Morgen (5 Uhr) vorspulen.\nHält bei Gefahr oder Hunger von selbst an; ein Klick bricht ab.": "Fast-forward to the morning (5 AM).\nStops by itself on danger or hunger; a click cancels it.",
     "Spiel anhalten ({key:speed_pause})": "Pause game ({key:speed_pause})",
     "Spieltempo {0} ({key:speed_down} langsamer, {key:speed_up} schneller)": "Game speed {0} ({key:speed_down} slower, {key:speed_up} faster)"
   },

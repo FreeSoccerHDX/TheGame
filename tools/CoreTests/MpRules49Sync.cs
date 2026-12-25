@@ -52,6 +52,7 @@ public static class MpRules49Sync
         {
             l.Add($"village {v.Team} " + string.Join(" ", v.Items.Where(i => i.Value != 0).OrderBy(i => i.Key, StringComparer.Ordinal).Select(i => i.Key + "=" + i.Value)));
             l.Add($"people {v.Team} {village.Population(v.Team)} soldiers {village.Soldiers(v.Team)}");
+            l.Add($"evening rest {v.Team} {village.RulesOf(v.Team)?.NightRest}");
             l.Add($"jobs {v.Team} " + string.Join(" ", JobRules.Keys.Select(k => k + "=" + JobRules.Priority(village.JobsOf(v.Team), JobRules.Parse(k).Value))));
         }
         l.AddRange(tech.ToData().Where(t => t.Researched.Count > 0 || t.Queue.Count > 0 || t.Age != null).OrderBy(t => t.Team).Select(t => "tech " + Coarse(t)));
@@ -261,6 +262,13 @@ public static class MpRules49Sync
         Assert.Equal(0, JobRules.Priority(w.Clients[Anna].Village.JobsOf(w.Clan), category), "Anna's window shows Ben's choice");
         Assert.Equal(foreign, JobRules.Priority(w.Clients[Carl].Village.JobsOf(w.Foreign), category), "Carl's clan keeps its own");
         AllKnow(w, "job priority");
+
+        // 0.51: the evening rest of the clan, switched by a member; the other clan keeps the world's setting.
+        w.Do(Ben, new NightRestCommand(true));
+        Assert.True(w.A.NightRestOf(w.Clan) && !w.A.NightRestOf(w.Foreign), "the evening rest holds for Ben's clan only");
+        Assert.True(w.Clients[Anna].Village.RulesOf(w.Clan)?.NightRest == true && w.Clients[Carl].Village.RulesOf(w.Clan)?.NightRest == true, "every client knows it");
+        Assert.True(w.Told(Anna, NightRestRules.TextOn) && !w.Told(Carl, NightRestRules.TextOn), "only the clan is told");
+        AllKnow(w, "evening rest");
 
         long a = w.A.SpawnWorker(w.Clan, 32, 12), c = w.A.SpawnWorker(w.Foreign, 34, 12);
         w.Do(Ben, new AlarmCommand(true));

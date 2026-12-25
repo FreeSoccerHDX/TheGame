@@ -115,6 +115,8 @@ public partial class Main
             bool clicked = GameSpeedNow == 1 && bar.Shown == 1;
             GD.Print($"[auto] speed44: F5 paused {paused} (tick and hero {heroStands} stood), F5 again {resumed}, click on 1× {clicked} ok={paused && resumed && clicked}");
 
+            await TourForward51(dir, bar);
+
             // The world option off: no bar, always 1×.
             _save.Config.GameSpeed = false;
             await Frames(2);
@@ -337,6 +339,8 @@ public partial class Main
             await Shot(dir, "night44_feierabend");
             GD.Print($"[auto] night44: houses full ({fillers.Count} more sleepers): a second miller sleeps where he stands {inPlace} ('{u2.WaitReason}') ok={inPlace && u2.WaitReason == NightRestRules.TextResting}");
 
+            await TourNightSwitch51(dir, tc, id2);
+
             // Morning: back to work.
             clock.TotalHours += 10;
             bool works = await WaitFor(() => GameAuthority.StoredCount(mill, FoodRules.Bread) > bread, 90);
@@ -374,14 +378,16 @@ public partial class Main
                 bool alone = dir.Players.Count < 2 && SetGameSpeed(3);
                 await Frames(3);
                 alone &= GameSpeedNow == 3;
-                GD.Print($"[mp] speed44: host alone at {GameSpeedNow}x ok={alone}");
+                alone &= await MpForwardStart51();
+                GD.Print($"[mp] speed44: host alone at {GameSpeedNow}x, fast-forward {FastForwarding} ok={alone}");
                 bool joined = await WaitFor(() => !InGame || dir.Players.Count >= 2, 120);
                 bool one = await WaitFor(() => !InGame || GameSpeedNow == 1, 3);
-                bool refused = !SetGameSpeed(2);
+                bool refused = !SetGameSpeed(2) & !FastForwarding & !ToggleFastForward(); // 0.51: a guest ends it, too
                 await Frames(3);
                 one &= GameSpeedNow == 1;
                 GD.Print($"[mp] speed44: host with a guest ({dir.Players.Count} players, joined {joined}): speed {GameSpeedNow}x, 2x refused {refused} ok={joined && one && refused}");
                 if (!await MpMeet49("speed44", dir)) return; // 0.49: he may still load; the host stays until he has looked
+                await MpNightSwitch51(true);
                 await WaitFor(() => !InGame || dir.Players.Count < 2, 60);
             }
             else
@@ -391,6 +397,7 @@ public partial class Main
                 var bar = _hud?.GetNodeOrNull<GameSpeedBar>("GameSpeedBar");
                 bool hidden = bar == null || !bar.Visible;
                 GD.Print($"[mp] speed44: guest speed bar hidden {hidden}, speed {GameSpeedNow}x ok={hidden && GameSpeedNow == 1}");
+                await MpNightSwitch51(false);
                 await Wait(3);
             }
         }

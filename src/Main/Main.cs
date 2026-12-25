@@ -1195,15 +1195,7 @@ public partial class Main : Node
                 TickCameraFocus(delta); // 0.37: camera point for the near simulation and the unit interest (MainCameraFocus.cs)
                 TickWideCamera(delta); // 0.47 "Vogelschau": the free camera over the clan's land (MainWideCamera47.cs)
                 TickWarnings44(); // 0.44 warning column: workers without a way, full store, hunger (MainWarnings44.cs)
-                for (int i = 0; i < ticks; i++)
-                {
-                    if (_save != null)
-                    {
-                        _unsavedPlay += SimStep;
-                        if (_session != null) _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
-                    }
-                    _authority.Tick(SimStep);
-                }
+                ticks = RunTicks(ticks, delta); // 0.51 (MainFastForward51.cs)
                 AdvanceTestClock(delta, ticks, simRuns);
                 if (_overlay.IsOpen && _state == State.Playing) _world.InputEnabled = false;
                 using (Gnomeworks.Game.Profiler.Scope("main.hud")) _hud.UpdateFrom(_world, _worldName, _worldSeed, delta); // 0.31 profiler

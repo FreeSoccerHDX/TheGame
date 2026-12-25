@@ -58,8 +58,11 @@ public partial class Main
     }
 
     /// <summary>Adds a warning with the test clock and the in-game time.</summary>
-    WarningEntry AddWarning(string kind, string text, double x, double z, long unit = 0, double merge = WarningLog.MergeSeconds) =>
-        Warnings?.Log.Add(kind, text, TestClock, x, z, unit, _session?.Clock?.ClockText ?? "", merge);
+    WarningEntry AddWarning(string kind, string text, double x, double z, long unit = 0, double merge = WarningLog.MergeSeconds)
+    {
+        ForwardWarning(kind); // 0.51
+        return Warnings?.Log.Add(kind, text, TestClock, x, z, unit, _session?.Clock?.ClockText ?? "", merge);
+    }
 
     void OnWarningEvent(GameEvent e)
     {
