@@ -95,9 +95,9 @@ public sealed partial class GameAuthority
         bool announced = d.AttackAt > 0 && d.AttackTarget > 0;
         if (!announced && (d.SquadKind != "attack" || d.Squad.Count == 0)) return null;
         int target = announced ? d.AttackTarget : d.SquadTarget;
-        if (AiCentre(target) is not { } goal || AiCentre(team) is not { } home) return null;
-        var (gx, gz) = AiCentreXZ(goal);
-        var (hx, hz) = AiCentreXZ(home);
+        if (VillageAi.CentreOf(target) is not { } goal || VillageAi.CentreOf(team) is not { } home) return null;
+        var (gx, gz) = VillageAi.CentreXZ(goal);
+        var (hx, hz) = VillageAi.CentreXZ(home);
         string wind = ThreatRules.Wind(hx - gx, hz - gz), name = Teams.NameOf(team);
         if (announced)
             return (target, new RaidWarningEvent(Math.Round(Math.Max(0.1, d.AttackAt - Changes.Now), 1), Math.Round(hx, 1), Math.Round(hz, 1), wind,

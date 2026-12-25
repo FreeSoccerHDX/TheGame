@@ -904,7 +904,7 @@ public sealed partial class GameAuthority
         {
             _troopTargetsTime = _militaryClock;
             _troopTargets.Begin();
-            bool pvp = PvpEnabled || _aiWar47; // 0.47
+            bool pvp = PvpEnabled || VillageAi.AtWar; // 0.47
             foreach (var b in SimList())
             {
                 var t = b.Unit;

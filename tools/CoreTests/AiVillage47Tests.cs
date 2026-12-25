@@ -52,7 +52,7 @@ public static class AiVillage47Tests
         var w = new WorldChanges(47) { Now = 100 };
         var a = new GameAuthority(w, new PileStore(), new NoNodes())
         {
-            Sink = s, GroundAt = (x, z) => 2f, Events = new EventBus(), AiDifficulty = difficulty,
+            Sink = s, GroundAt = (x, z) => 2f, Events = new EventBus(), VillageAi = { Difficulty = difficulty },
             TechGating = _ => true, ConstructionSites = _ => true, AllowDebugCommands = true,
         };
         a.AddPlayer(P1, new Inventory(24), 0, 0);
@@ -105,7 +105,7 @@ public static class AiVillage47Tests
         a.Handle(P2, new DiplomacyCommand("join", team));
         Assert.Equal(VillageRules.DefaultTeam, a.TeamOf(P2), "nobody joins an AI village");
         // it plays: one decision places a building through the authority (owner = the actor)
-        a.AiThinkNow47(team);
+        a.VillageAi.ThinkNow(team);
         Assert.True(a.Buildings.All.Any(b => b.Team == team && b.Owner == AiVillageRules.ActorKey(team)), $"the AI placed a building ({clan.Ai.Goal})");
         Assert.True(clan.Ai.Actions > 0, "actions counted");
         Assert.True(AiVillageRules.Summary(clan.Ai).StartsWith("KI-Dorf (Schwer) · Zeitalter"), AiVillageRules.Summary(clan.Ai));
@@ -158,7 +158,7 @@ public static class AiVillage47Tests
         Run(a, w, AiVillageRules.TakeoverInterval + 1);
         var v = a.AiVillageOf(team);
         Assert.True(v != null, "taken over");
-        a.SetAiRelation47(team, VillageRules.DefaultTeam, -30);
+        a.VillageAi.SetRelation(team, VillageRules.DefaultTeam, -30);
         string folder = Path.Combine(Program.TempRoot, "ai47_" + Guid.NewGuid().ToString("N")[..6]);
         a.Teams.Save(folder);
         var back = new TeamStore();
@@ -194,7 +194,7 @@ public static class AiVillage47Tests
         var (live, _, _, aiTeam) = Setup(AiVillageRules.Normal, 1);
         live.Handle(P1, new DiplomacyCommand("debug-ai-expire", Team: aiTeam));
         Assert.True(live.AiVillageOf(aiTeam)?.Difficulty == AiVillageRules.Normal, "AI village with the world's option");
-        live.SetAiDifficulty(AiVillageRules.Hard);
-        Assert.True(live.AiVillageOf(aiTeam).Difficulty == AiVillageRules.Hard && live.AiDifficulty == AiVillageRules.Hard, "existing and new AI villages changed");
+        live.VillageAi.SetDifficulty(AiVillageRules.Hard);
+        Assert.True(live.AiVillageOf(aiTeam).Difficulty == AiVillageRules.Hard && live.VillageAi.Difficulty == AiVillageRules.Hard, "existing and new AI villages changed");
     }
 }

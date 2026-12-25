@@ -8,7 +8,7 @@ namespace Gnomeworks.UI;
 /// <summary>
 /// 0.47 AI villages, relations (package E): under an AI village in "Andere Clans" its relation to the own clan, an announced
 /// attack or help on the way, its trade offers (only at the village, from its real stockpile, priced by the relation) and
-/// gifts of wood or stone (DiplomacyCommand "ai-trade" / "ai-gift"; GameAuthority.AiRelations47.cs).
+/// gifts of wood or stone (DiplomacyCommand "ai-trade" / "ai-gift"; VillageAi.Relations.cs).
 /// </summary>
 public partial class DiplomacyWindow
 {
@@ -28,7 +28,7 @@ public partial class DiplomacyWindow
         var stock = _session?.Village?.Of(mine);
         int Have(string item) => stock == null ? 0 : VillageRules.CountIn(stock, item);
         string problem = AiRelationRules.TradeProblem(rel, stance);
-        var offers = GameAuthority.AiOffersFor47(_teams, t, mine);
+        var offers = VillageAi.OffersFor(_teams, t, mine);
         var trade = Row();
         trade.AddChild(Text("Handel:", 15, UiTheme.Text));
         if (offers.Count == 0) trade.AddChild(Text("das Dorf hat nichts übrig", 14, UiTheme.TextDim));

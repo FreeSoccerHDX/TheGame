@@ -41,7 +41,7 @@ public sealed partial class GameAuthority
     /// <summary>Scripted runs (debug commands): the player's waiting time for the next founding is over.</summary>
     bool ClanDebug(int netId, DiplomacyCommand d)
     {
-        if (AiDebug47(netId, d)) return true; // 0.47 AI villages (GameAuthority.AiVillage47.cs)
+        if (AiDebug47(netId, d)) return true; // 0.47 AI villages (GameAuthority.VillageAiHost50.cs)
         if (d.Op != "debug-found-wait") return false;
         if (AllowDebugCommands && Teams.Founded.ContainsKey(ClanKey(netId)))
         {

@@ -23,14 +23,14 @@ public partial class Main
     {
         session.Teams ??= new TeamStore();
         authority.Teams = session.Teams;
-        if (ServerAiDifficulty() is { } ai) authority.SetAiDifficulty(ai); // 0.47.1: server.json also counts for the AI villages of the save
+        if (ServerAiDifficulty() is { } ai) authority.VillageAi.SetDifficulty(ai); // 0.47.1: server.json also counts for the AI villages of the save
         TeamLook.Store = session.Teams; // 0.42: clan colours
         string arg = _args.Get("pvp");
         authority.PvpEnabled = arg is "on" or "true" or "1" || (arg is not ("off" or "false" or "0") && save.Config.Pvp == true);
         authority.DiplomacyChanged -= OnDiplomacyChanged;
         authority.DiplomacyChanged += OnDiplomacyChanged;
-        authority.AiVillageChanged -= OnAiRelations47;
-        authority.AiVillageChanged += OnAiRelations47; // 0.47 package E
+        authority.VillageAi.Changed -= OnAiRelations47;
+        authority.VillageAi.Changed += OnAiRelations47; // 0.47 package E
         GD.Print($"[diplomacy] {session.Teams.Teams.Count} player factions{(session.Teams.FromFile ? "" : " (no teams.json: everybody team 1)")}, pvp {(authority.PvpEnabled ? "on" : "off")}");
     }
 

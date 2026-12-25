@@ -62,7 +62,7 @@ public sealed partial class GameAuthority
     void ListWarTroops()
     {
         _warTroopScratch.Clear();
-        if (!PvpEnabled && !_aiWar47) return; // 0.47: AI villages at war (GameAuthority.AiRelations47.cs)
+        if (!PvpEnabled && !VillageAi.AtWar) return; // 0.47: AI villages at war (VillageAi.Relations.cs)
         foreach (var u in Units.All)
             if (u.Team > 0 && MilitaryRules.IsSoldier(u) && u.Activity != UnitActivity.Inside) _warTroopScratch.Add(u);
     }
@@ -102,7 +102,7 @@ public sealed partial class GameAuthority
     /// </summary>
     bool WarHeroStep(Unit u, UnitBrain b, TroopState s, TroopDef def, bool holding, double postX, double postZ, double notice, double keep, double dt)
     {
-        if (notice <= 0 || (!PvpEnabled && !_aiWar47))
+        if (notice <= 0 || (!PvpEnabled && !VillageAi.AtWar))
         {
             _troopHero.Remove(u.Id);
             return false;

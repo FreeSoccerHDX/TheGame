@@ -11,14 +11,14 @@ namespace Gnomeworks.Game;
 //
 // - The state is PlayerTeam.Ai (saved with entities/teams.json, sent to every client with the teams: name, age, strength
 //   show in the clan window). Missing in 0.46 worlds = a clan of players.
-// - The AI plays with the real rules: GameAuthority.AiVillage47.cs sends ordinary commands (PlaceBuildingCommand,
+// - The AI plays with the real rules: src/Net/VillageAi.cs sends ordinary commands (PlaceBuildingCommand,
 //   ResearchCommand, TrainUnitCommand, TrainTroopsCommand) through the command pipeline of the authority under an actor
 //   of its own (AiVillageRules.ActorKey, a net id below AiVillageRules.NetBase), which stands next to the building it uses.
 // - "Mitziehen": while the village is behind its target age (the leading player clan's age, minus one on Leicht) it gets
 //   "Nachschub" (catch-up supply) at a rate by difficulty for exactly what its current goal still lacks. Otherwise it lives
 //   from its workers like every colony; only food, wood and stone keep a small basic supply (BasicSupply) so it never stands still.
 // - Package E (relations: trade, alliances, attacks) builds on AiVillage.Relations, AiVillage.Troops/Strength and the
-//   village stockpile (GameAuthority.AiVillageOf, AiStock47).
+//   village stockpile (GameAuthority.AiVillageOf, VillageCount).
 
 /// <summary>0.47 state of an AI village (PlayerTeam.Ai; saved and mirrored).</summary>
 public sealed class AiVillage

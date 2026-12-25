@@ -393,7 +393,7 @@ public partial class Main
             Set("aiVillages", c.AiVillages, Gnomeworks.Game.AiVillageRules.NormalKey(ai), v =>
             {
                 c.AiVillages = v;
-                _authority.SetAiDifficulty(ServerAiDifficulty() ?? _save?.Config.AiVillages ?? Gnomeworks.Game.AiVillageRules.DefaultDifficulty);
+                _authority.VillageAi.SetDifficulty(ServerAiDifficulty() ?? _save?.Config.AiVillages ?? Gnomeworks.Game.AiVillageRules.DefaultDifficulty);
             });
         }
         if (changed.Count == 0) return WebResponse.Done(WebText("srv.unchanged"));
