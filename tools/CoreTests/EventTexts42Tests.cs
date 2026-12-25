@@ -36,11 +36,17 @@ public static class EventTexts42Tests
         public void Broadcast(GameEvent e) { }
     }
 
-    static GameAuthority Setup(bool village, EnemyMode mode, bool spawning = false)
+    /// <summary>The databases are static: a test reads them only after this, whatever ran before it (or nothing did).</summary>
+    static void LoadData()
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
         EnemyDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "enemies.json")));
         EventDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "events.json")));
+    }
+
+    static GameAuthority Setup(bool village, EnemyMode mode, bool spawning = false)
+    {
+        LoadData();
         var a = new GameAuthority(new WorldChanges(42) { Now = 1000 }, new PileStore(), new NoNodes())
         {
             Sink = new NullSink(), Events = new EventBus(), EnemySpawning = spawning, RandomEvents = false, AllowDebugCommands = true,
@@ -86,10 +92,14 @@ public static class EventTexts42Tests
             ("no town centre", false, EnemyMode.Normal, false),
             ("enemies off", true, EnemyMode.Off, false),
         };
+        LoadData();
+        var ids = EventDatabase.All.Select(d => d.Id).ToList();
+        Assert.True(ids.Count > 0, "events loaded");
         foreach (var c in cases)
         {
-            foreach (var def in EventDatabase.All.ToList())
+            foreach (var id in ids)
             {
+                var def = EventDatabase.Get(id);
                 var a = Setup(c.Village, c.Mode, c.Spawning);
                 var e = a.FireEvent(def.Id);
                 Check(e, c.Name);
@@ -106,6 +116,7 @@ public static class EventTexts42Tests
 
     static void NotRolled()
     {
+        LoadData();
         var scout = EventDatabase.Get("event.bandit_lone_scout");
         Assert.True(scout != null, "lone scout exists");
         Assert.True(Setup(true, EnemyMode.Normal).EventCanHappen(scout, Team), "with village: may come");
