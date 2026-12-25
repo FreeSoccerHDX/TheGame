@@ -15,7 +15,7 @@ namespace Gnomeworks;
 
 // 0.47 benchmark "dichte Stadt" (docs/PERFORMANCE.md):
 //   <godot> --path . -- --bench-city[=near,mid,far,top] [--bench-buildings=N (600)] [--bench-gnomes=N (1500)]
-//           [--bench-frames=N (400)] [--bench-preset=0..3] [--bench-legacy] [--bench-census] [--bench-shots=DIR] --saves=DIR --settings=FILE
+//           [--bench-types] [--bench-frames=N (400)] [--bench-preset=0..3] [--bench-legacy] [--bench-census] [--bench-shots=DIR] --saves=DIR --settings=FILE
 // --bench-legacy: detail levels as in 0.46 (A/B in one build); --bench-census: what the drawn parts are; "split" (with a
 // list of views): the same view without buildings, then without units.
 // A new world in the real game (picture, VSync off): N buildings of the common kinds on open grassland around the hero,
@@ -76,14 +76,15 @@ public partial class Main
         Profiler.Allocated.Clear();
         Profiler.LapAllocations = new Dictionary<string, long>(); // 0.49: and per lap of the simulation tick
         int gc0 = GC.CollectionCount(0), gc2 = GC.CollectionCount(2);
-        long bytes = GC.GetTotalAllocatedBytes();
+        using var types = _args.Has("bench-types") ? AllocTypes51.Start(_city47Thread) : null;
+        long bytes = GC.GetTotalAllocatedBytes(true), mainBytes = GC.GetAllocatedBytesForCurrentThread(), benchBytes = 0;
         var pause = GC.GetTotalPauseDuration();
         long last = Stopwatch.GetTimestamp();
         for (int i = 0; i < frames; i++)
         {
             step?.Invoke(20 + i);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            long now = Stopwatch.GetTimestamp();
+            long now = Stopwatch.GetTimestamp(), own = GC.GetAllocatedBytesForCurrentThread();
             var ch = Profiler.Frame;
             double script = 0;
             foreach (var r in ch.Roots) script += ch.NewestMs(r);
@@ -98,7 +99,10 @@ public partial class Main
                 c.Prims.Add(RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame));
             }
             last = now;
+            benchBytes += GC.GetAllocatedBytesForCurrentThread() - own;
         }
+        bytes = GC.GetTotalAllocatedBytes(true) - bytes - benchBytes; // 0.51: without the numbers this loop writes down
+        mainBytes = GC.GetAllocatedBytesForCurrentThread() - mainBytes - benchBytes;
         Profiler.SetEnabled(false);
         Profiler.TrackAllocations = false;
         var u = _world.Units;
@@ -107,7 +111,9 @@ public partial class Main
                  + Invariant($" | script avg/p99 {c.Script.Average():0.00}/{Percentile(c.Script, 0.99):0.00} ms | units {c.Units.Average():0.00} buildings {c.Buildings.Average():0.00} ms")
                  + Invariant($" | draws {c.Draws.Average():0} objects {c.Objects.Average():0} prims {c.Prims.Average() / 1000:0}k | gnomes full {u.FullModels} crowd {u.Instanced} far {u.FarDrawn} (far mesh {FarMeshes.LastBefore}->{FarMeshes.LastAfter} triangles)"));
         GD.Print(Invariant($"[city47]   memory static {OS.GetStaticMemoryUsage() / 1048576.0:0} MB, video {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576.0:0} MB, managed {GC.GetTotalMemory(false) / 1048576.0:0} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0}")
-                 + Invariant($" | GC gen0 {GC.CollectionCount(0) - gc0} gen2 {GC.CollectionCount(2) - gc2}, pauses {(GC.GetTotalPauseDuration() - pause).TotalMilliseconds:0.0} ms, {(GC.GetTotalAllocatedBytes() - bytes) / 1024.0 / frames:0.0} KB allocated a frame"));
+                 + Invariant($" | GC gen0 {GC.CollectionCount(0) - gc0} gen2 {GC.CollectionCount(2) - gc2}, pauses {(GC.GetTotalPauseDuration() - pause).TotalMilliseconds:0.0} ms, {bytes / 1024.0 / frames:0.0} KB allocated a frame ({mainBytes / 1024.0 / frames:0.0} on the main thread)"));
+        if (types != null)
+            foreach (var line in types.Lines(frames)) GD.Print("[city47]   types: " + line);
         GD.Print("[city47]   allocating: " + string.Join(", ", Profiler.Allocated.OrderByDescending(kv => kv.Value).Take(10).Select(kv => Invariant($"{kv.Key.Path} {kv.Value / 1024.0 / frames:0.0}"))) + " KB a frame");
         // 0.49: the simulation tick (part of "main"): where its time and its garbage come from.
         var tick = Profiler.Tick;
@@ -118,6 +124,15 @@ public partial class Main
         GD.Print(Invariant($"[city47]   tick: {tick.SampleCount / (double)frames:0.00} a frame, avg/p95/max {tick.AvgMs:0.00}/{tick.P95Ms:0.00}/{tick.MaxMs:0.00} ms: ")
                  + string.Join(", ", tick.Sections.Where(s => s.AvgMs >= 0.02).OrderByDescending(s => s.AvgMs).Take(24).Select(s => Invariant($"{s.Path} {s.AvgMs:0.00}"))));
         GD.Print("[city47]   tick allocating: " + string.Join(", ", Profiler.LapAllocations.OrderByDescending(kv => kv.Value).Take(10).Select(kv => Invariant($"{kv.Key} {kv.Value / 1024.0 / Math.Max(1, tick.SampleCount):0.0}"))) + " KB a tick");
+        // 0.51: one line for tools/city_bench.ps1.
+        GD.Print("[city47] result " + System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["view"] = name.Split(' ')[0], ["fps"] = Math.Round(1000.0 / avg, 1), ["scriptMs"] = Math.Round(c.Script.Average(), 2),
+            ["tickMs"] = Math.Round(tick.AvgMs, 2), ["tickP95Ms"] = Math.Round(tick.P95Ms, 2),
+            ["kbPerFrame"] = Math.Round(bytes / 1024.0 / frames, 1), ["mainKbPerFrame"] = Math.Round(mainBytes / 1024.0 / frames, 1),
+            ["kbPerTick"] = Math.Round(Profiler.LapAllocations.Values.Sum() / 1024.0 / Math.Max(1, tick.SampleCount), 1),
+            ["draws"] = Math.Round(c.Draws.Average()), ["primsK"] = Math.Round(c.Prims.Average() / 1000),
+        }));
         Profiler.LapAllocations = null;
         return c;
     }
@@ -147,8 +162,12 @@ public partial class Main
             GD.Print(Invariant($"[city47]   {k}: {v.Nodes} nodes, {v.Surfaces} surfaces, {v.Shadow} shadow, {v.Ranged} ranged, {v.Tris / 1000.0:0.0}k triangles"));
     }
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    long _city47Thread;
+
     async Task RunBenchCity47()
     {
+        _city47Thread = OperatingSystem.IsWindows() ? GetCurrentThreadId() : 0;
         var only = (_args.Get("bench-city") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
         bool Runs(string k) => only.Length == 0 || only.Contains(k) || only.Contains("true");
         int count = int.TryParse(_args.Get("bench-buildings"), out int bn) ? bn : 600;
