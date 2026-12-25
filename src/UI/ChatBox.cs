@@ -10,7 +10,7 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.19 (roadmap stage 48): chat at the bottom left. "chat" (Enter) opens the input line; Enter sends,
-/// Esc closes. Lines starting with '/' are admin commands (checked by the authority, GameAuthority.Admin.cs).
+/// Esc closes. Lines starting with '/' are admin commands (checked by the authority, ChatDesk.cs).
 /// Shows <see cref="ChatEvent"/>s (player lines, replies, refusals, server messages) for a while, all of
 /// them while the input is open. Also keeps the admin list (<see cref="AdminStateEvent"/>) for the
 /// Tab player list. Works in single player too (commands like /time, /backup).

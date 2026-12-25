@@ -6,7 +6,7 @@ using Gnomeworks.Game;
 namespace Gnomeworks.Net;
 
 // 0.31 chat/admin feedback: command registry, permissions, completion lists and rich chat on the authority.
-//  * Commands: the game's own (AdminCommands.BuiltIns, run by RunCommand in GameAuthority.Admin.cs) plus commands mods
+//  * Commands: the game's own (AdminCommands.BuiltIns, run by RunCommand in ChatDesk.cs) plus commands mods
 //    register (Commands.Register from C#, game.register_command from scripts) with their own handlers.
 //  * Permissions: PermissionsOf(netId) – console and the owner of a single-player/host world have "*"; everybody else
 //    gets the groups and nodes of server.json (ServerAdmin.Resolve); without a server.json the default groups apply.
@@ -14,7 +14,7 @@ namespace Gnomeworks.Net;
 //    rights or commands change; the chat line completes and /help lists only these. The server checks every command.
 //  * Rich chat: SendChat (ChatEvent with Parts). RunAsServer parts (ServerRunPart) are only made when the sender may run
 //    the command; the click token works for the recipients only, for ServerRunSeconds.
-public sealed partial class GameAuthority
+public sealed partial class ChatDesk
 {
     /// <summary>How long a "run as server" click stays valid (real seconds).</summary>
     public const double ServerRunSeconds = 600;
@@ -39,18 +39,21 @@ public sealed partial class GameAuthority
             if (_commands != null) return _commands;
             _commands = new CommandRegistry();
             foreach (var c in AdminCommands.BuiltIns()) _commands.Register(c);
-            _commands.Register(WaypointChatCommand()); // 0.32 "/waypoint" (GameAuthority.Waypoints.cs)
+            foreach (var c in _host.MoreCommands) _commands.Register(c);
             _commands.Changed += SendCommandLists;
             return _commands;
         }
     }
+
+    /// <summary>Removes the commands of a mod.</summary>
+    public void RemoveCommands(string owner) => _commands?.UnregisterOwner(owner);
 
     /// <summary>The effective permissions of a connection (see the file header).</summary>
     public PermissionSet PermissionsOf(int netId)
     {
         if (netId == ConsoleNetId) return PermissionSet.Everything;
         if (IsOwner(netId)) return PermissionSet.Everything;
-        string id = _buildOwnerIds.GetValueOrDefault(netId, null);
+        string id = _host.PlayerId(netId);
         if (Admin != null) return Admin.Resolve(id);
         if (_noConfig == null)
         {
@@ -61,7 +64,7 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>The host's own player in single player or on a host (not on a dedicated server).</summary>
-    bool IsOwner(int netId) => netId == NetConst.HostNetId && _players.ContainsKey(NetConst.HostNetId) && Control?.IsDedicated != true;
+    bool IsOwner(int netId) => netId == NetConst.HostNetId && _host.NetIds.Contains(NetConst.HostNetId) && Control?.IsDedicated != true;
 
     /// <summary>True when the connection has the permission node (wildcards and groups resolved).</summary>
     public bool Can(int netId, string node) => PermissionsOf(netId).Has(node);
@@ -97,13 +100,13 @@ public sealed partial class GameAuthority
     public void SendCommandList(int netId)
     {
         if (netId == ConsoleNetId) return;
-        Sink?.Send(netId, CommandListFor(netId));
+        _host.Send(netId, CommandListFor(netId));
     }
 
     /// <summary>Sends every connected player its command list (rights or commands changed).</summary>
     public void SendCommandLists()
     {
-        foreach (int n in _players.Keys.ToList()) SendCommandList(n);
+        foreach (int n in _host.NetIds.ToList()) SendCommandList(n);
         if (Control?.Waiting.Count > 0) SendJoinRequests(); // 0.49: somebody new may answer them
     }
 
@@ -121,8 +124,8 @@ public sealed partial class GameAuthority
         if (list.Count == 0) return "";
         string text = ChatParts.PlainText(list);
         var e = new ChatEvent(fromNetId, name, text, kind, list);
-        if (netId < 0) Sink?.Broadcast(e);
-        else if (netId != ConsoleNetId) Sink?.Send(netId, e);
+        if (netId < 0) _host.Broadcast(e);
+        else if (netId != ConsoleNetId) _host.Send(netId, e);
         AdminLog?.Invoke($"[chat] {(netId < 0 ? "all" : "#" + netId)} <- {name}: {text}");
         return text;
     }
@@ -259,7 +262,7 @@ public sealed partial class GameAuthority
         if (err != null) return (err, true);
         BroadcastAdmins(); // admin list and command lists
         if (target != null)
-            Sink?.Send(target.NetId, new ChatEvent(ConsoleNetId, "Server",
+            _host.Send(target.NetId, new ChatEvent(ConsoleNetId, "Server",
                 cmd == "grant" ? $"Du hast jetzt {(what.StartsWith("@") ? "die Gruppe " + what[1..] : "das Recht " + what)}." : $"{(what.StartsWith("@") ? "Gruppe " + what[1..] : "Recht " + what)} wurde dir genommen.", ChatKind.System));
         return (cmd == "grant" ? $"{who}: {what} gegeben (in server.json gespeichert)." : $"{who}: {what} genommen.", false);
     }
@@ -273,12 +276,11 @@ public sealed partial class GameAuthority
         string key = t[2].Contains('.') ? t[2] : t[2] == "food" ? VillageRules.Food : t[2] == "water" ? VillageRules.Water : "item." + t[2];
         int n = 1;
         if (t.Count > 3 && (!int.TryParse(t[3], out n) || n < 1 || n > 10000)) return ("Menge muss 1 bis 10000 sein.", true);
-        if (Village == null) return ("Hier gibt es kein Dorflager.", true);
+        if (!_host.HasVillage) return ("Hier gibt es kein Dorflager.", true);
         if (key != VillageRules.Food && key != VillageRules.Water && ItemDatabase.Get(key) == null) return ($"Unbekannter Gegenstand „{t[2]}“.", true);
         if (!VillageRules.CanDeposit(key)) return ($"„{t[2]}“ kann nicht ins Dorflager.", true);
-        int team = TeamOf(target.NetId);
-        int added = StockAdd(team, key, n);
-        if (added > 0) SyncVillage(team, key);
+        int team = _host.TeamOf(target.NetId);
+        int added = _host.AddToStock(team, key, n);
         string item = EventRules.ItemName(key);
         return added > 0 ? ($"{added} × {item} ins Lager von {target.Name}{(added < n ? " (Lager voll)" : "")}.", false) : ($"Das Lager von {target.Name} ist voll.", true);
     }

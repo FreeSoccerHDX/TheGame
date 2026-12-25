@@ -71,13 +71,13 @@ public static class ScriptTests
         w.A.AddPlayer(Me, new Inventory(8), 0, 0);
         w.Tc = w.A.Buildings.Add(new Building { Def = VillageRules.TownCenter, X = 0, Z = 0, Team = Team });
         w.A.SeedStartStock(Team);
-        w.A.ScriptLog += t => w.Log.Add(t);
-        w.A.ScriptMessage += t => w.Messages.Add(t);
+        w.A.Scripts.Log += t => w.Log.Add(t);
+        w.A.Scripts.Message += t => w.Messages.Add(t);
         return w;
     }
 
     static ScriptUnit Load(World w, string code, string file = "test.lua", string mod = "test") =>
-        w.A.LoadScripts(new[] { new ScriptSource { ModId = mod, ModName = "Test-Mod", File = file, Code = code } }).Single();
+        w.A.Scripts.Load(new[] { new ScriptSource { ModId = mod, ModName = "Test-Mod", File = file, Code = code } }).Single();
 
     static object Run(string code, string expr = "result")
     {
@@ -362,19 +362,19 @@ end");
         }
         Assert.Equal(bad.Length, w.Messages.Count(m => m.StartsWith("Skript „Test-Mod“") && m.Contains("abgeschaltet")), "German message per script");
         Assert.True(w.Sink.Of<NoticeEvent>().Count(n => n.Warning && n.Text.Contains("abgeschaltet")) == bad.Length, "players get the message");
-        Assert.True(w.A.Scripts.Units.Single(x => x.Source.File == "test.lua").Disabled == false, "the good script stays on");
-        Assert.True(w.A.ScriptStatus().Any(l => l.Contains("abgeschaltet")), "status lines");
+        Assert.True(w.A.Scripts.Runtime.Units.Single(x => x.Source.File == "test.lua").Disabled == false, "the good script stays on");
+        Assert.True(w.A.Scripts.Status().Any(l => l.Contains("abgeschaltet")), "status lines");
 
         // Without the debug switch the test command does nothing.
-        int n0 = w.A.Scripts.Units.Count;
-        w.A.ScriptCatalogue = id => new[] { new ScriptSource { ModId = id, File = "x.lua", Code = "" } };
+        int n0 = w.A.Scripts.Runtime.Units.Count;
+        w.A.Scripts.Catalogue = id => new[] { new ScriptSource { ModId = id, File = "x.lua", Code = "" } };
         w.A.Handle(Me, new DebugScriptCommand("load", "other"));
-        Assert.Equal(n0, w.A.Scripts.Units.Count, "debug load refused without debug commands");
+        Assert.Equal(n0, w.A.Scripts.Runtime.Units.Count, "debug load refused without debug commands");
         w.A.AllowDebugCommands = true;
         w.A.Handle(Me, new DebugScriptCommand("load", "other"));
-        Assert.Equal(n0 + 1, w.A.Scripts.Units.Count, "debug load with debug commands");
+        Assert.Equal(n0 + 1, w.A.Scripts.Runtime.Units.Count, "debug load with debug commands");
         w.A.Handle(Me, new DebugScriptCommand("unload", "other"));
-        Assert.Equal(n0, w.A.Scripts.Units.Count, "debug unload");
+        Assert.Equal(n0, w.A.Scripts.Runtime.Units.Count, "debug unload");
     }
 
     static string ModsFolder => Path.Combine(Path.GetDirectoryName(Program.DataFolder.TrimEnd('/', '\\')), "mods");
@@ -392,8 +392,8 @@ end");
         var w = Setup(hour: 5.98);
         w.A.Village.Take(Team, "item.bread", 1000);
         int apples0 = w.A.VillageCount(Team, "item.apple");
-        var good = w.A.LoadScripts(new[] { Example("script_example", "dawn.lua") }).Single();
-        var bad = w.A.LoadScripts(new[] { Example("script_runaway", "runaway.lua", TestScriptsFolder) }).Single();
+        var good = w.A.Scripts.Load(new[] { Example("script_example", "dawn.lua") }).Single();
+        var bad = w.A.Scripts.Load(new[] { Example("script_runaway", "runaway.lua", TestScriptsFolder) }).Single();
         Assert.True(!good.Disabled && !bad.Disabled, "both load");
         var watch = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; i < 5; i++) w.A.Tick(1.0); // dawn

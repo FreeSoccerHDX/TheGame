@@ -274,8 +274,8 @@ public static class AdminTests
         string cfgPath = dir == null ? null : Path.Combine(dir, ServerConfig.FileName);
         var admin = new ServerAdmin(new ServerConfig { Admins = new List<string> { IdAlma } }, cfgPath, new BanList(), dir == null ? null : Path.Combine(dir, ServerConfig.BansFileName));
         var c = new FakeControl();
-        a.Admin = admin;
-        a.Control = c;
+        a.Chat.Admin = admin;
+        a.Chat.Control = c;
         foreach (var (net, id, name) in new[] { (5, IdAlma, "Alma"), (6, IdUdo, "Udo") })
         {
             a.AddPlayer(net, null, 0, 0);
@@ -289,9 +289,9 @@ public static class AdminTests
     {
         string dir = Program.NewTempFolder("admin");
         var (a, s, c, admin) = Server(dir);
-        Assert.True(a.IsAdmin(5) && !a.IsAdmin(6), "roles from server.json");
-        Assert.True(a.IsAdmin(GameAuthority.ConsoleNetId), "console is admin");
-        Assert.False(a.IsAdmin(NetConst.HostNetId), "no host player on a dedicated server");
+        Assert.True(a.Chat.IsAdmin(5) && !a.Chat.IsAdmin(6), "roles from server.json");
+        Assert.True(a.Chat.IsAdmin(ChatDesk.ConsoleNetId), "console is admin");
+        Assert.False(a.Chat.IsAdmin(NetConst.HostNetId), "no host player on a dedicated server");
 
         // Udo (no admin) tries every admin command: all refused in German, nothing happens.
         foreach (var cmd in new[] { "/kick Alma", "/ban Alma", "/save", "/backup", "/time 12:00", "/weather rain", "/say hi", "/op Udo", "/unban x", "/restore" })
@@ -324,16 +324,16 @@ public static class AdminTests
         Assert.True(admin.BanText(IdUdo) == null, "unban by name");
 
         // Console: a line without slash works too, the reply is returned.
-        string reply2 = a.RunConsole("save");
+        string reply2 = a.Chat.RunConsole("save");
         Assert.True(c.Saves == 2 && reply2 == "Welt gespeichert.", $"console save: {reply2}");
-        string help = a.RunConsole("/help");
+        string help = a.Chat.RunConsole("/help");
         Assert.True(help.Contains("/kick") && help.Contains("/restore"), "console help lists admin commands");
 
         // Single player / host: the own player (NetId 1) is admin; no kicking without a server.
         var sink = new Sink();
         var sp = new GameAuthority(new WorldChanges(1), new PileStore(), new NoNodes()) { Sink = sink };
         sp.AddPlayer(NetConst.HostNetId, null, 0, 0);
-        Assert.True(sp.IsAdmin(NetConst.HostNetId), "host player is admin");
+        Assert.True(sp.Chat.IsAdmin(NetConst.HostNetId), "host player is admin");
         sp.Handle(NetConst.HostNetId, new ChatCommand("/kick Udo"));
         Assert.True(sink.ChatTo(NetConst.HostNetId).Last().Kind == ChatKind.Error, "no kick in single player");
     }
@@ -343,16 +343,16 @@ public static class AdminTests
         string dir = Program.NewTempFolder("op");
         var (a, s, _, admin) = Server(dir);
         a.Handle(5, new ChatCommand("/op Udo"));
-        Assert.True(a.IsAdmin(6) && admin.IsAdminId(IdUdo), "Udo is admin");
+        Assert.True(a.Chat.IsAdmin(6) && admin.IsAdminId(IdUdo), "Udo is admin");
         var state = s.Events.Select(e => e.Event).OfType<AdminStateEvent>().LastOrDefault();
         Assert.True(state != null && state.Admins.SequenceEqual(new[] { 5, 6 }), "admin list sent");
         Assert.True(ServerConfig.Load(Path.Combine(dir, ServerConfig.FileName), out _).Admins.Contains(IdUdo), "written to server.json");
         a.Handle(6, new ChatCommand("/deop Alma"));
-        Assert.False(a.IsAdmin(5), "Udo took Alma's rights");
+        Assert.False(a.Chat.IsAdmin(5), "Udo took Alma's rights");
         a.Handle(6, new ChatCommand("/deop Udo"));
-        Assert.True(a.IsAdmin(6), "no self deop");
+        Assert.True(a.Chat.IsAdmin(6), "no self deop");
         a.Handle(5, new ChatCommand("/op Alma"));
-        Assert.False(a.IsAdmin(5), "a former admin cannot op herself");
+        Assert.False(a.Chat.IsAdmin(5), "a former admin cannot op herself");
     }
 
     static void TimeWeatherSay()

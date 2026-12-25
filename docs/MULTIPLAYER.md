@@ -196,7 +196,7 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
 Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md). Protokoll (Version 15):
 
 * `ChatCommand(Text)` (Client → Server): Chatzeile; beginnt sie mit `/`, ist es ein Befehl. Die Authority
-  (`GameAuthority.Admin.cs`) prüft die Rolle und antwortet mit `ChatEvent(FromNetId, Name, Text, Kind)`,
+  (`ChatDesk.cs`) prüft die Rolle und antwortet mit `ChatEvent(FromNetId, Name, Text, Kind)`,
   `Kind` = `Player`, `System` (Antwort), `Error` (Ablehnung, deutsch), `Server` (`/say`, Kick, Bann) oder
   `Motd` (Begrüßung beim Beitritt). Die Server-Konsole hat NetId 0.
 * `AdminStateEvent(Admins)`: NetIds der Admins, nach jedem Beitritt, Verlassen und `/op`/`/deop`; die

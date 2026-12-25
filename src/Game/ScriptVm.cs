@@ -9,7 +9,7 @@ namespace Gnomeworks.Game;
 
 // 0.18 script mods (roadmap stage 46): the sandboxed interpreter of the Lua subset parsed in ScriptLang.cs.
 // Values: null (nil), bool, double, string, ScriptTable, ScriptFunction. The only way out of the sandbox are the
-// functions the host puts into the globals (GameAuthority.Scripts.cs: the "game" table). There is no IO, no
+// functions the host puts into the globals (ModScripts.cs: the "game" table). There is no IO, no
 // reflection, no threads, no clock: every run is deterministic (tables iterate in insertion order, math.random is
 // seeded by the host). Limits per call (ScriptLimits): an instruction budget (every statement, loop round and call
 // costs one step; library functions pay for their work), a call depth, an allocation budget and a cap on the

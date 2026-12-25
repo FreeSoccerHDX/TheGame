@@ -15,7 +15,7 @@ namespace Gnomeworks;
 // 0.42: web administration of the dedicated server ("Web-Verwaltung", docs/SERVER.md). The HTTP server, login,
 // sessions, CSRF and the rate limit are Godot-free (src/Net/WebAdmin*.cs); this file answers the API on the main
 // thread (WebAdminServer.Pump in TickServerAdmin), so every change goes through the same paths as the console:
-// GameAuthority.RunConsole for commands, ServerConfig for server.json, SaveSystem for worlds.
+// ChatDesk.RunConsole for commands, ServerConfig for server.json, SaveSystem for worlds.
 // 0.49: answers in the language of the page (WebAdminTexts49.cs); console, server log and webadmin.log stay German.
 //   --admin-port=7780 (0 = off), --admin-bind=127.0.0.1 (server.json "webAdmin" otherwise).
 public partial class Main
@@ -208,10 +208,10 @@ public partial class Main
         // The authority logs "[admin] Server (#0): /cmd -> error: …" or "[admin] refused …": that tells an error from a reply.
         bool error = false;
         void Watch(string l) => error |= l.StartsWith("[admin] refused") || l.Contains(" -> error: ");
-        _authority.AdminLog += Watch;
+        _authority.Chat.AdminLog += Watch;
         string reply;
-        try { reply = _authority.RunConsole(line); }
-        finally { _authority.AdminLog -= Watch; }
+        try { reply = _authority.Chat.RunConsole(line); }
+        finally { _authority.Chat.AdminLog -= Watch; }
         _web.Audit(ip, $"/{line} -> {(error ? "error: " : "")}{(reply.Length > 0 ? reply : WebAdminTexts.Get("de", emptyKey))}");
         return WebResponse.Done(reply.Length > 0 ? WebReply(reply) : WebText(emptyKey), error);
     }
@@ -236,7 +236,7 @@ public partial class Main
         _web.Audit(ip, $"restore {pick.FileName}");
         LaterFromWeb(() =>
         {
-            string reply = _authority.RunConsole("restore " + pick.FileName);
+            string reply = _authority.Chat.RunConsole("restore " + pick.FileName);
             GD.Print($"[console] {reply}");
         });
         return WebResponse.Done(WebText("srv.restoring", pick.FileName));
@@ -276,7 +276,7 @@ public partial class Main
     {
         if (_webLang == "de" || string.IsNullOrEmpty(german)) return german;
         var book = WebBook();
-        var admin = _authority.Admin;
+        var admin = _authority.Chat.Admin;
         var names = (_server?.Players ?? (IReadOnlyList<PlayerInfo>)Array.Empty<PlayerInfo>()).Select(p => p.Name)
             .Concat((admin?.Config ?? _serverConfig).Permissions.Players.Values.Select(p => p.Name))
             .Concat((admin?.Bans.Entries ?? new List<BanEntry>()).SelectMany(b => new[] { b.Name, b.Reason }))
@@ -302,7 +302,7 @@ public partial class Main
         var players = (_server?.Players ?? (IReadOnlyList<PlayerInfo>)Array.Empty<PlayerInfo>()).Where(p => p.NetId != NetConst.HostNetId).Select(p => new
         {
             netId = p.NetId, name = p.Name, playerId = p.PlayerId, ping = _server.PingMs(p.NetId),
-            admin = _authority.IsAdmin(p.NetId), role = WebRole(p),
+            admin = _authority.Chat.IsAdmin(p.NetId), role = WebRole(p),
         }).ToList();
         var notes = new List<string>();
         string next = WebNextWorld();
@@ -328,8 +328,8 @@ public partial class Main
 
     string WebRole(PlayerInfo p)
     {
-        if (_authority.IsAdmin(p.NetId)) return WebText("srv.roleAdmin");
-        var groups = _authority.Admin?.Resolve(p.PlayerId).Groups.Where(g => g != PermissionNodes.DefaultGroup).ToList() ?? new List<string>();
+        if (_authority.Chat.IsAdmin(p.NetId)) return WebText("srv.roleAdmin");
+        var groups = _authority.Chat.Admin?.Resolve(p.PlayerId).Groups.Where(g => g != PermissionNodes.DefaultGroup).ToList() ?? new List<string>();
         return groups.Count == 0 ? WebText("srv.rolePlayer") : string.Join(", ", groups);
     }
 
@@ -430,7 +430,7 @@ public partial class Main
 
     object WebPerms()
     {
-        var admin = _authority.Admin;
+        var admin = _authority.Chat.Admin;
         var cfg = admin?.Config ?? _serverConfig;
         var ids = cfg.Admins.Concat(cfg.Permissions.Players.Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var online = _server?.Players ?? (IReadOnlyList<PlayerInfo>)Array.Empty<PlayerInfo>();

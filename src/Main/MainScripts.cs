@@ -18,16 +18,16 @@ public partial class Main
     /// <summary>Authority side (from InitVillage): the active mods' scripts start; a previous world's scripts end.</summary>
     void InitScripts(GameAuthority authority)
     {
-        if (_scriptAuthority != null && _scriptAuthority != authority) _scriptAuthority.DisposeScripts();
+        if (_scriptAuthority != null && _scriptAuthority != authority) _scriptAuthority.Scripts.Stop();
         _scriptAuthority = authority;
-        authority.ScriptLog -= OnScriptLog;
-        authority.ScriptLog += OnScriptLog;
-        authority.ScriptMessage -= OnScriptMessage;
-        authority.ScriptMessage += OnScriptMessage;
-        if (authority.AllowDebugCommands) authority.ScriptCatalogue = ModLoader.ScriptSourcesOf;
+        authority.Scripts.Log -= OnScriptLog;
+        authority.Scripts.Log += OnScriptLog;
+        authority.Scripts.Message -= OnScriptMessage;
+        authority.Scripts.Message += OnScriptMessage;
+        if (authority.AllowDebugCommands) authority.Scripts.Catalogue = ModLoader.ScriptSourcesOf;
         var sources = ModLoader.ActiveScripts();
-        if (sources.Count > 0) authority.LoadScripts(sources);
-        GD.Print($"[scripts] {sources.Count} scripts of the active mods, {authority.Scripts?.Running ?? 0} running; scripts run only here (authority)");
+        if (sources.Count > 0) authority.Scripts.Load(sources);
+        GD.Print($"[scripts] {sources.Count} scripts of the active mods, {authority.Scripts.Runtime?.Running ?? 0} running; scripts run only here (authority)");
         // 0.39: no UI here (this runs on the loading thread); StartGame calls BindScriptDebug (MainLoading.cs).
     }
 
@@ -42,7 +42,7 @@ public partial class Main
         _hud.Debug.AddLine("Skripte", "scripts", () =>
         {
             if (_net == NetMode.Client) return "Skripte laufen nur auf dem Server";
-            var s = _scriptAuthority?.Scripts;
+            var s = _scriptAuthority?.Scripts.Runtime;
             if (s == null || s.Units.Count == 0) return null;
             return $"{s.Running} von {s.Units.Count} Skripten laufen\n" + string.Join("\n", s.Units.Select(u => u.Status));
         });

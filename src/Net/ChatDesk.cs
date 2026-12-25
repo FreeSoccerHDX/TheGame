@@ -45,8 +45,14 @@ public interface IServerControl
 // 0.19 (roadmap stage 48): chat and admin commands. Every command is checked here, on the authority:
 // admins are the host's own player, the server console and the PlayerIds in server.json (ServerAdmin);
 // everybody else gets a German refusal. Replies go only to the sender; /say and plain chat go to all.
-public sealed partial class GameAuthority
+// 0.50: chat, commands and rights are a class of their own; what they need from the rest of the game comes through
+// IChatHost (GameAuthority.ChatHost50.cs).
+public sealed partial class ChatDesk
 {
+    readonly IChatHost _host;
+
+    internal ChatDesk(IChatHost host) => _host = host;
+
     /// <summary>"Net id" of the dedicated server's console (stdin): always an admin, never a player.</summary>
     public const int ConsoleNetId = 0;
 
@@ -59,8 +65,11 @@ public sealed partial class GameAuthority
     /// <summary>Every chat line and every command with its result ("[chat] …", "[admin] …"; the owner prints them).</summary>
     public event Action<string> AdminLog;
 
+    /// <summary>Writes a line of another part to AdminLog.</summary>
+    internal void Log(string line) => AdminLog?.Invoke(line);
+
     /// <summary>ChatCommand of a player; false = not a chat command.</summary>
-    bool HandleAdmin(int netId, GameCommand command)
+    public bool Handle(int netId, GameCommand command)
     {
         switch (command)
         {
@@ -93,16 +102,16 @@ public sealed partial class GameAuthority
     /// <summary>After a join: the message of the day to the new player and the admin list to everybody.</summary>
     public void WelcomeAdmin(int netId)
     {
-        if (Admin?.Config.Motd is { Length: > 0 } motd) Sink?.Send(netId, new ChatEvent(ConsoleNetId, "Server", motd, ChatKind.Motd));
-        if (IsAdmin(netId)) Sink?.Send(netId, new ChatEvent(ConsoleNetId, "Server", "Du hast Adminrechte. „/help“ zeigt die Befehle.", ChatKind.System));
+        if (Admin?.Config.Motd is { Length: > 0 } motd) _host.Send(netId, new ChatEvent(ConsoleNetId, "Server", motd, ChatKind.Motd));
+        if (IsAdmin(netId)) _host.Send(netId, new ChatEvent(ConsoleNetId, "Server", "Du hast Adminrechte. „/help“ zeigt die Befehle.", ChatKind.System));
         BroadcastAdmins(); // 0.31: also every player's command list
     }
 
     /// <summary>Sends the net ids of the connected admins to everybody (AdminStateEvent).</summary>
     public void BroadcastAdmins()
     {
-        var admins = _players.Keys.Where(IsAdmin).OrderBy(n => n).ToList();
-        Sink?.Broadcast(new AdminStateEvent(admins));
+        var admins = _host.NetIds.Where(IsAdmin).OrderBy(n => n).ToList();
+        _host.Broadcast(new AdminStateEvent(admins));
         SendCommandLists(); // 0.31: rights may have changed
     }
 
@@ -116,7 +125,8 @@ public sealed partial class GameAuthority
         return " (" + string.Join(", ", groups.Take(2).Select(g => cfg != null && cfg.Groups.TryGetValue(g, out var pg) && pg.Title.Length > 0 ? pg.Title : g)) + ")";
     }
 
-    string NameOfNet(int netId)
+    /// <summary>The name of a connection as the others see it.</summary>
+    public string NameOfNet(int netId)
     {
         if (netId == ConsoleNetId) return "Server";
         var info = Control?.Players?.FirstOrDefault(p => p.NetId == netId);
@@ -134,9 +144,9 @@ public sealed partial class GameAuthority
         string name = NameOfNet(netId);
         if (!text.StartsWith("/"))
         {
-            if (clan && netId != ConsoleNetId) return ClanChat(netId, name, text); // 0.49 (GameAuthority.Chat49.cs)
+            if (clan && netId != ConsoleNetId) return ClanChat(netId, name, text); // 0.49 (ChatDesk.Players.cs)
             AdminLog?.Invoke($"[chat] {name}: {text}");
-            Sink?.Broadcast(new ChatEvent(netId, name, text, netId == ConsoleNetId ? ChatKind.Server : ChatKind.Player));
+            _host.Broadcast(new ChatEvent(netId, name, text, netId == ConsoleNetId ? ChatKind.Server : ChatKind.Player));
             return "";
         }
         var tokens = AdminCommands.Tokenize(text);
@@ -182,19 +192,19 @@ public sealed partial class GameAuthority
     void Reply(int netId, string text, bool error)
     {
         if (netId == ConsoleNetId || string.IsNullOrEmpty(text)) return; // the console prints the returned text
-        Sink?.Send(netId, new ChatEvent(ConsoleNetId, "Server", text, error ? ChatKind.Error : ChatKind.System));
+        _host.Send(netId, new ChatEvent(ConsoleNetId, "Server", text, error ? ChatKind.Error : ChatKind.System));
     }
 
     void ServerSay(string text)
     {
         AdminLog?.Invoke($"[chat] Server: {text}");
-        Sink?.Broadcast(new ChatEvent(ConsoleNetId, "Server", text, ChatKind.Server));
+        _host.Broadcast(new ChatEvent(ConsoleNetId, "Server", text, ChatKind.Server));
     }
 
     (string Reply, bool Error) RunCommand(int netId, string name, string cmd, List<string> t, bool asServer = false)
     {
-        var players = Control?.Players ?? (_players.ContainsKey(NetConst.HostNetId)
-            ? new List<PlayerInfo> { new(NetConst.HostNetId, _buildOwnerIds.GetValueOrDefault(NetConst.HostNetId, ""), HostName, 0) }
+        var players = Control?.Players ?? (_host.NetIds.Contains(NetConst.HostNetId)
+            ? new List<PlayerInfo> { new(NetConst.HostNetId, _host.PlayerId(NetConst.HostNetId) ?? "", HostName, 0) }
             : new List<PlayerInfo>());
         switch (cmd)
         {
@@ -250,7 +260,7 @@ public sealed partial class GameAuthority
             }
             case "allow":
             case "deny":
-                return AnswerJoinCommand(cmd == "allow", AdminCommands.Rest(t, 1)); // 0.49 (GameAuthority.Chat49.cs)
+                return AnswerJoinCommand(cmd == "allow", AdminCommands.Rest(t, 1)); // 0.49 (ChatDesk.Players.cs)
             case "identity":
                 return IdentityCommand(t, players);
             case "w":
@@ -276,13 +286,13 @@ public sealed partial class GameAuthority
                 if (cmd == "op")
                 {
                     if (!Admin.Op(id)) return ($"{who} ist schon Admin.", true);
-                    if (target != null) Sink?.Send(target.NetId, new ChatEvent(ConsoleNetId, "Server", "Du hast jetzt Adminrechte.", ChatKind.System));
+                    if (target != null) _host.Send(target.NetId, new ChatEvent(ConsoleNetId, "Server", "Du hast jetzt Adminrechte.", ChatKind.System));
                 }
                 else
                 {
                     if (target != null && target.NetId == netId) return ("Du kannst dir die Rechte nicht selbst nehmen.", true);
                     if (!Admin.Deop(id)) return ($"{who} ist kein Admin (aus server.json).", true);
-                    if (target != null) Sink?.Send(target.NetId, new ChatEvent(ConsoleNetId, "Server", "Deine Adminrechte wurden entfernt.", ChatKind.System));
+                    if (target != null) _host.Send(target.NetId, new ChatEvent(ConsoleNetId, "Server", "Deine Adminrechte wurden entfernt.", ChatKind.System));
                 }
                 BroadcastAdmins();
                 return (cmd == "op" ? $"{who} ist jetzt Admin." : $"{who} ist kein Admin mehr.", false);
@@ -295,24 +305,24 @@ public sealed partial class GameAuthority
                 if (Control?.IsDedicated != true) return ("Wiederherstellen geht nur auf einem dedizierten Server. Im Spiel: Hauptmenü → Einzelspieler → Welt → Sicherungen.", true);
                 return (Control.Restore(AdminCommands.Rest(t, 1)), false);
             case "status":
-                return (Control?.Status() ?? $"{_players.Count} Spieler · {Clock.Text}", false);
+                return (Control?.Status() ?? $"{_host.NetIds.Count} Spieler · {_host.Clock.Text}", false);
             case "time":
             {
                 double? h = t.Count > 1 ? WorldClock.ParseClock(t[1]) : null;
                 if (h == null) return ("Uhrzeit als HH:MM angeben, z. B. /time 08:00.", true);
-                Clock.SetHourOfDay(h.Value);
-                BroadcastClock();
-                return ($"Uhrzeit: {Clock.Text}.", false);
+                _host.Clock.SetHourOfDay(h.Value);
+                _host.BroadcastClock();
+                return ($"Uhrzeit: {_host.Clock.Text}.", false);
             }
             case "weather":
             {
                 string arg = t.Count > 1 ? t[1] : "";
                 if (arg.Equals("auto", StringComparison.OrdinalIgnoreCase) || arg.Equals("normal", StringComparison.OrdinalIgnoreCase))
-                    Clock.WeatherOverride = null;
-                else if (WeatherSchedule.Parse(arg) is { } w) Clock.WeatherOverride = w;
+                    _host.Clock.WeatherOverride = null;
+                else if (WeatherSchedule.Parse(arg) is { } w) _host.Clock.WeatherOverride = w;
                 else return ("Wetter: klar, bewölkt, nebel, regen, gewitter, schnee oder auto.", true);
-                BroadcastClock();
-                return ($"Wetter: {WeatherSchedule.Describe(Clock.Weather)}{(Clock.WeatherOverride == null ? " (wechselt wieder von selbst)" : "")}.", false);
+                _host.BroadcastClock();
+                return ($"Wetter: {WeatherSchedule.Describe(_host.Clock.Weather)}{(_host.Clock.WeatherOverride == null ? " (wechselt wieder von selbst)" : "")}.", false);
             }
             case "say":
             {

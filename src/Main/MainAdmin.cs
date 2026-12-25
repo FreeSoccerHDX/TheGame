@@ -19,7 +19,7 @@ namespace Gnomeworks;
 //    world of an older game version, and before a restore. "Sicherungen" in the world details (BackupsWindow).
 //  * Damaged saves (unreadable JSON, truncated files): the world list offers the newest healthy backup; a
 //    dedicated server restores it by itself (ServerConfig.RestoreCorrupt).
-//  * Chat and admin commands (ChatBox, GameAuthority.Admin.cs); server.json and bans.json next to the saves
+//  * Chat and admin commands (ChatBox, ChatDesk.cs); server.json and bans.json next to the saves
 //    folder (or --config=FILE); stdin lines of the dedicated server run as console commands.
 //  * Server without players (concept 5.6): ServerConfig.PauseWhenEmpty, status lines every StatusLogSeconds.
 // docs/SERVER.md describes all of this for server admins.
@@ -64,7 +64,7 @@ public partial class Main
         _hud.Players.Slots = () => _net == NetMode.Client ? _client?.MaxPlayers ?? NetConst.MaxPlayers : _server?.MaxPlayers ?? NetConst.MaxPlayers;
         _hud.Players.SendCommand = text => _chat.Send(text);
         _chat.PlayerNames = () => (_net == NetMode.Client ? (IPlayerDirectory)_client : _server)?.Players.Select(p => p.Name)
-                                  ?? new[] { _authority?.HostName ?? GameSettings.CleanPlayerName(GameSettings.Current.PlayerName) }; // 0.31 completion
+                                  ?? new[] { _authority?.Chat.HostName ?? GameSettings.CleanPlayerName(GameSettings.Current.PlayerName) }; // 0.31 completion
 
         _backupsWindow = new BackupsWindow { Name = "Backups" };
         root.AddChild(_backupsWindow);
@@ -93,10 +93,10 @@ public partial class Main
         _chat?.Bind(_session?.Actions);
         if (_authority == null || _net == NetMode.Client) return;
         string name = GameSettings.CleanPlayerName(GameSettings.Current.PlayerName);
-        _authority.HostName = name.Length > 0 ? name : GameSettings.DefaultPlayerName;
-        _authority.Control = new HostControl(this);
-        _authority.AdminLog += line => GD.Print(line);
-        _authority.BroadcastAdmins(); // single player: the local player is the admin
+        _authority.Chat.HostName = name.Length > 0 ? name : GameSettings.DefaultPlayerName;
+        _authority.Chat.Control = new HostControl(this);
+        _authority.Chat.AdminLog += line => GD.Print(line);
+        _authority.Chat.BroadcastAdmins(); // single player: the local player is the admin
         _backupTimer = GameSettings.Current.BackupMinutes > 0 ? GameSettings.Current.BackupMinutes * 60.0 : double.PositiveInfinity;
     }
 
@@ -107,8 +107,8 @@ public partial class Main
         var admin = ServerAdmin.Load(ServerConfigPath());
         foreach (var e in admin.Errors) GD.PushWarning($"[admin] {e}");
         admin.Errors.Clear();
-        _authority.Admin = admin;
-        _authority.BroadcastAdmins();
+        _authority.Chat.Admin = admin;
+        _authority.Chat.BroadcastAdmins();
         GD.Print($"[admin] host roles from {admin.ConfigPath}: {admin.Config.Admins.Count} admins, {admin.Bans.Entries.Count} bans");
     }
 
@@ -262,9 +262,9 @@ public partial class Main
             BanList.Load(Path.Combine(Path.GetDirectoryName(ServerConfigPath()) ?? ".", ServerConfig.BansFileName), out string banError),
             Path.Combine(Path.GetDirectoryName(ServerConfigPath()) ?? ".", ServerConfig.BansFileName));
         if (banError != null) GD.PushWarning($"[server] {banError}");
-        _authority.Admin = admin;
-        _authority.Control = new HostControl(this);
-        _authority.AdminLog += line => GD.Print(line);
+        _authority.Chat.Admin = admin;
+        _authority.Chat.Control = new HostControl(this);
+        _authority.Chat.AdminLog += line => GD.Print(line);
         _server.PlayerLeft += (info, reason) => GD.Print($"[server] players: {string.Join(", ", _server.Players.Select(pl => pl.Name))}");
         _serverBackupInterval = _serverConfig.BackupMinutes > 0 ? _serverConfig.BackupMinutes * 60.0 : double.PositiveInfinity;
         _serverBackupTimer = _serverBackupInterval;
@@ -310,7 +310,7 @@ public partial class Main
                 _stopRequested = true;
                 continue;
             }
-            string reply = _authority.RunConsole(line);
+            string reply = _authority.Chat.RunConsole(line);
             if (reply.Length > 0) GD.Print($"[console] {reply}");
         }
 
@@ -455,7 +455,7 @@ public partial class Main
             get
             {
                 if (_main._server != null) return _main._server.Players;
-                string name = _main._authority?.HostName ?? GameSettings.DefaultPlayerName;
+                string name = _main._authority?.Chat.HostName ?? GameSettings.DefaultPlayerName;
                 return new[] { new PlayerInfo(NetConst.HostNetId, GameSettings.Current.PlayerId, name, 0) };
             }
         }

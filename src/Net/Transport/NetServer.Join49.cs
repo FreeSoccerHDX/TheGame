@@ -35,7 +35,7 @@ public partial class NetServer
         // The proof only for a player this server knows; it says nothing about the token.
         string proof = NetRules.IsValidPlayerId(ask.PlayerId) && Identities.Players.ContainsKey(ask.PlayerId)
             ? ServerProof.Server(Identities.TokenOf(ask.PlayerId), g.ClientNonce, g.ServerNonce) : null;
-        var config = _authority.Admin?.Config;
+        var config = _authority.Chat.Admin?.Config;
         SendTo(g.NetId, new StatusMsg(Identities.ServerId, _save.Meta.Name, SaveSystem.GameVersion(), NetConst.ProtocolVersion, JoinFit.LocalData,
             WorldGenerator.Version, _players.Count, _maxPlayers, !string.IsNullOrEmpty(config?.Password), ServerAccess.Clean(config?.Access), g.ServerNonce, proof));
     }
@@ -43,8 +43,8 @@ public partial class NetServer
     /// <summary>The last check of a hello: true = come in; else the player waits for the host or is refused.</summary>
     bool MayEnter(Guest g, HelloMsg hello)
     {
-        string access = ServerAccess.Clean(_authority.Admin?.Config?.Access);
-        if (access == ServerAccess.Open || _authority.Admin.IsAllowed(hello.PlayerId)) return true;
+        string access = ServerAccess.Clean(_authority.Chat.Admin?.Config?.Access);
+        if (access == ServerAccess.Open || _authority.Chat.Admin.IsAllowed(hello.PlayerId)) return true;
         if (access == ServerAccess.List)
         {
             Refuse(g, new RejectMsg(RejectReason.Access, ServerAccess.TextList), hello.Name);
@@ -55,7 +55,7 @@ public partial class NetServer
         g.WaitingMsec = Time.GetTicksMsec();
         GD.Print($"[server] #{g.NetId} '{g.WaitInfo.Name}' waits to be let in");
         SendTo(g.NetId, new JoinWaitMsg((int)Math.Round(AskSeconds)));
-        _authority.SendJoinRequests();
+        _authority.Chat.SendJoinRequests();
         return false;
     }
 
@@ -74,7 +74,7 @@ public partial class NetServer
         var hello = g.Waiting;
         g.Waiting = null;
         HandleHello(g, hello);
-        _authority.SendJoinRequests();
+        _authority.Chat.SendJoinRequests();
         return true;
     }
 
@@ -83,7 +83,7 @@ public partial class NetServer
         string name = g.WaitInfo?.Name;
         g.Waiting = null;
         Refuse(g, reject, name);
-        _authority.SendJoinRequests();
+        _authority.Chat.SendJoinRequests();
     }
 
     /// <summary>Remote address of a player (IServerControl.AddressOf).</summary>

@@ -172,8 +172,8 @@ public static class Net49Tests
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
         var s = new Sink();
         var c = new Control();
-        var a = new GameAuthority(new WorldChanges(5) { Now = 100 }, new PileStore(), new NoNodes()) { Sink = s, GroundAt = (x, z) => 2f, Control = c };
-        a.Admin = new ServerAdmin(new ServerConfig { Admins = new List<string> { Boss } });
+        var a = new GameAuthority(new WorldChanges(5) { Now = 100 }, new PileStore(), new NoNodes()) { Sink = s, GroundAt = (x, z) => 2f, Chat = { Control = c } };
+        a.Chat.Admin = new ServerAdmin(new ServerConfig { Admins = new List<string> { Boss } });
         foreach (var (net, id, name) in new[] { (2, Anna, "Anna"), (3, Bodo, "Bodo"), (4, Boss, "Carla") })
         {
             a.AddPlayer(net, new Inventory(24), net * 100, 10);
@@ -188,12 +188,12 @@ public static class Net49Tests
 
         // Players at the door: only admins see and answer them.
         c.Door.Add(new PlayerInfo(9, "d0000000000000000000000000000049", "Neu", 0));
-        a.SendJoinRequests();
+        a.Chat.SendJoinRequests();
         Assert.Equal("4", string.Join(",", s.Events.Where(x => x.Event is JoinRequestsEvent { Waiting.Count: 1 }).Select(x => x.To)), "only the admin is asked");
         a.Handle(2, new ChatCommand("/allow #9"));
         Assert.Equal("", c.Answers, "a player without the right changes nothing");
         a.Handle(4, new ChatCommand("/allow #9"));
-        Assert.True(c.Answers == "9:True " && a.Admin.IsAllowed("d0000000000000000000000000000049"), "let in, and from now on without a question");
+        Assert.True(c.Answers == "9:True " && a.Chat.Admin.IsAllowed("d0000000000000000000000000000049"), "let in, and from now on without a question");
 
         a.Handle(3, new DiplomacyCommand("count"));
         Assert.True(s.Events.Any(x => x.To == 3 && x.Event is ClanCountEvent { Buildings: 1 }), "the new clan owns its town centre");

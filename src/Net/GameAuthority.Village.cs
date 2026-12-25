@@ -92,7 +92,7 @@ public sealed partial class GameAuthority
         SyncPopulation(VillageRules.TeamOf(b), force: false);
         TallyBuilt(b); // 0.46
         WonderRaised(b); // 0.46: its first section (GameAuthority.Wonder46.cs)
-        ScriptBuildingFinished(b); // 0.18 script hook on_building_finished (GameAuthority.Scripts.cs)
+        Scripts.BuildingFinished(b); // 0.18 script hook on_building_finished (ModScripts.cs)
         return true;
     }
 

@@ -53,7 +53,7 @@ public partial class NetServer
             if (verdict == SpamVerdict.DropWarn)
             {
                 GD.Print($"[guard] '{g.Info.Name}' #{g.NetId}: {kind} too fast, dropped ({g.Spam.Dropped(kind)} so far), warned");
-                Send(g.NetId, new ChatEvent(GameAuthority.ConsoleNetId, "Server",
+                Send(g.NetId, new ChatEvent(ChatDesk.ConsoleNetId, "Server",
                     kind == SpamKind.Chat ? SpamLimiter.TextWarnChat : SpamLimiter.TextWarnCommand, ChatKind.Error));
             }
         }
@@ -71,7 +71,7 @@ public partial class NetServer
     /// </summary>
     RejectMsg GuardPasswordLocked(Guest g)
     {
-        if (string.IsNullOrEmpty(_authority.Admin?.Config?.Password)) return null;
+        if (string.IsNullOrEmpty(_authority.Chat.Admin?.Config?.Password)) return null;
         double left = Guard.Passwords.LockedFor(g.Ip, GuardNow);
         if (left <= 0) return null;
         GD.Print($"[guard] #{g.NetId} from {g.Ip}: password locked for {Math.Ceiling(left):0} s more");
@@ -86,7 +86,7 @@ public partial class NetServer
             double locked = Guard.Passwords.Wrong(g.Ip, GuardNow);
             if (locked > 0) GD.Print($"[guard] #{g.NetId} from {g.Ip}: {Guard.Passwords.WrongCount(g.Ip)} wrong passwords, locked for {locked:0} s");
         }
-        else if (verdict == JoinPassword.Verdict.Accept && !string.IsNullOrEmpty(_authority.Admin?.Config?.Password)) Guard.Passwords.Right(g.Ip);
+        else if (verdict == JoinPassword.Verdict.Accept && !string.IsNullOrEmpty(_authority.Chat.Admin?.Config?.Password)) Guard.Passwords.Right(g.Ip);
     }
 
     void CloseForGuard(Guest g, string text)

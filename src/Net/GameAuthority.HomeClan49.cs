@@ -49,7 +49,7 @@ public sealed partial class GameAuthority
         string key = HeroKey(netId), name = NameOfNet(netId);
         bool first = !home.Names.TryGetValue(key, out var old);
         home.Names[key] = name;
-        bool joins = (first && home.NewAreMembers || home.Founder.Length == 0 && IsAdmin(netId)) && !home.Members.Contains(key);
+        bool joins = (first && home.NewAreMembers || home.Founder.Length == 0 && Chat.IsAdmin(netId)) && !home.Members.Contains(key);
         if (joins) home.Members.Add(key);
         return first || joins || old != name;
     }
@@ -102,7 +102,7 @@ public sealed partial class GameAuthority
         string text = one == null
             ? stops ? $"{who} hat {count} Abrisse abgebrochen." : $"{who} reißt {count} Bauten ab."
             : stops ? $"{who} hat den Abriss abgebrochen: {what}" : $"{who} reißt ab: {what}";
-        AdminLog?.Invoke($"[chat] team {team}: {text}");
-        foreach (int id in mates) Sink?.Send(id, new ChatEvent(ConsoleNetId, "Dorf", text, ChatKind.Server));
+        Chat.Log($"[chat] team {team}: {text}");
+        foreach (int id in mates) Sink?.Send(id, new ChatEvent(ChatDesk.ConsoleNetId, "Dorf", text, ChatKind.Server));
     }
 }

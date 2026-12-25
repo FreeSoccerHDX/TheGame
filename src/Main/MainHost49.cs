@@ -67,7 +67,7 @@ public partial class Main
 
     HostChoices CurrentChoices()
     {
-        var cfg = _authority?.Admin?.Config ?? ServerConfig.Load(ServerConfigPath(), out _);
+        var cfg = _authority?.Chat.Admin?.Config ?? ServerConfig.Load(ServerConfigPath(), out _);
         return new HostChoices
         {
             Port = _server?.Port ?? GameSettings.Current.HostPort, Password = cfg.Password, Slots = _server?.MaxPlayers ?? cfg.MaxPlayers,
@@ -92,7 +92,7 @@ public partial class Main
             _save.Config.OpenForPlayers = c.Reopen;
             WriteWorldConfig();
         }
-        var admin = live ? _authority?.Admin : null;
+        var admin = live ? _authority?.Chat.Admin : null;
         admin ??= ServerAdmin.Load(ServerConfigPath());
         var cfg = admin.Config;
         string players = c.NewMembers ? "members" : "guests";
@@ -118,7 +118,7 @@ public partial class Main
     void OnOpened49(int port, string bind, bool dedicated)
     {
         JoinFit.LocalData ??= BaseDataHash();
-        var cfg = _authority.Admin.Config;
+        var cfg = _authority.Chat.Admin.Config;
         if (_args.Get("access") is { } access) cfg.Access = ServerAccess.Clean(access);
         if (_args.Get("host-password") is { } password) cfg.Password = password;
         if (!dedicated) _server.SetMaxPlayers(cfg.MaxPlayers);
