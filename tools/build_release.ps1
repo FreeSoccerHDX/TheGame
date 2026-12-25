@@ -36,11 +36,14 @@
     script pins the export to the newest cached runtime version (environment GW_EXPORT_RUNTIME_VERSION, read by
     Gnomeworks.csproj) and stops with a clear message if a pack is missing. -AllowNuGetDownload lets the export
     fetch missing packs from nuget.org (about 35 MB per platform, once).
+    0.51: the game code is compiled ahead (PublishReadyToRun). That needs the pack Microsoft.NETCore.App.Crossgen2.win-x64
+    in the version of the runtime, for both platforms (also fetched by -AllowNuGetDownload, once).
 
 .PARAMETER Platforms   windows, linux or both (default both).
 .PARAMETER OutDir      Default: %TEMP%\Gnomeworks-release.
 .PARAMETER Godot       Godot 4.7.2 .NET console executable (export templates 4.7.2.stable.mono installed).
 .PARAMETER AllowNuGetDownload  Allow the export to download missing .NET runtime packs from nuget.org.
+.PARAMETER NoReadyToRun  Leave the code to the compiler at run time (smaller, but the first use of everything stutters; for comparisons).
 .PARAMETER SkipSource  Do not build the source zip.
 .PARAMETER TestBuild   With the guided tour, the test switches and the example mods; no release notes, not for upload.
 
@@ -54,6 +57,7 @@ param(
     [string[]]$Platforms = @('windows', 'linux'),
     [string]$Godot = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe",
     [switch]$AllowNuGetDownload,
+    [switch]$NoReadyToRun,
     [switch]$SkipSource,
     [switch]$TestBuild
 )
@@ -112,6 +116,15 @@ if ($common -and $common.Count -gt 0) {
 }
 if ($pin) { $env:GW_EXPORT_RUNTIME_VERSION = $pin; Write-Host ".NET runtime of the builds: $pin (newest in the NuGet cache; installed: $wanted)" }
 else { Remove-Item Env:GW_EXPORT_RUNTIME_VERSION -ErrorAction SilentlyContinue; Write-Host ".NET runtime of the builds: $wanted" }
+# 0.51: compiled ahead (Gnomeworks.csproj). The compiler has the version of the runtime.
+if ($NoReadyToRun) { Remove-Item Env:GW_READY_TO_RUN -ErrorAction SilentlyContinue }
+else {
+    $crossgen = Join-Path $nugetRoot ('microsoft.netcore.app.crossgen2.win-x64\' + $(if ($pin) { $pin } else { "$wanted" }))
+    if (-not (Test-Path -LiteralPath $crossgen) -and -not $AllowNuGetDownload) {
+        throw "The pack $crossgen is missing. Run again with -AllowNuGetDownload (downloads it from nuget.org once), or with -NoReadyToRun."
+    }
+    $env:GW_READY_TO_RUN = '1'
+}
 # No lingering MSBuild nodes or compiler servers (they would inherit and hold Godot's output pipes).
 $env:MSBUILDDISABLENODEREUSE = '1'
 $env:DOTNET_CLI_USE_MSBUILD_SERVER = '0'
