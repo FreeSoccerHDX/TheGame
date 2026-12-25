@@ -7,7 +7,7 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.34 military control: the group "Haltung" of the unit panel when soldiers are selected (instead of the workers'
-/// "Selbstständigkeit"). Four toggle buttons for the stances (Angreifen, Verteidigen, Fliehen, Standhaft – V cycles),
+/// "Arbeiter-Stufe"). Four toggle buttons for the stances (Angreifen, Verteidigen, Fliehen, Standhaft – V cycles),
 /// then "Stellung halten" (G, a flag of its own) and "Patrouille" (T, starts placing the patrol points). UnitView sends
 /// the TroopCommands; the authority checks the team.
 /// </summary>
@@ -44,7 +44,7 @@ public partial class UnitStanceGroup : VBoxContainer
             AddChild(row);
         }
         MouseFilter = MouseFilterEnum.Ignore;
-        var title = UiTheme.Label("Haltung", 13, UiTheme.AccentHover, bold: true);
+        var title = UiTheme.Label("Haltung", 14, UiTheme.AccentHover, bold: true);
         title.MouseFilter = MouseFilterEnum.Pass;
         title.TooltipText = KeyText.Resolve("Wie die ausgewählten Soldaten von selbst handeln,\nwenn sie keinen Befehl ausführen. Taste {key:troop_stance} wechselt reihum.");
         title.CustomMinimumSize = new Vector2(62, 0);
@@ -77,7 +77,7 @@ public partial class UnitStanceGroup : VBoxContainer
 
     Button Make(string text, string name, string tip, HBoxContainer row)
     {
-        var b = CraftingStyle.SmallButton(text, 0, UnitMindGroup.RowHeight, 12);
+        var b = CraftingStyle.SmallButton(text, 0, UnitMindGroup.RowHeight, 14);
         b.Name = name;
         b.FocusMode = FocusModeEnum.None;
         b.ToggleMode = true;

@@ -6,7 +6,7 @@ using Gnomeworks.Game;
 namespace Gnomeworks.Net;
 
 // Worker intelligence of single workers (rules in src/Game/Intelligence.cs). A worker acts on WorkerLevel: the team's level,
-// or lower when the player holds it there (Unit.Mind, WorkerMindCommand from the unit panel "Selbstständigkeit").
+// or lower when the player holds it there (Unit.Mind, WorkerMindCommand from the unit panel "Arbeiter-Stufe").
 //   level 0: an order is done once, then the worker waits (OrderDone): the tree or rock is used up and everything brought
 //            in, the pile is cleared, the site stands, the field had its round. At other workplaces he stays.
 //   level 1: the order goes on in its work area (gathering around the gather point, the next pile or site nearby), but no

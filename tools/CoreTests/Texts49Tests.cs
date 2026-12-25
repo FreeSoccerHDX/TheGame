@@ -20,7 +20,41 @@ public static class Texts49Tests
         add("texts 0.49: Plural picks whole variants and fills further values", Variants);
         add("texts 0.49: every age named in data and code exists", Ages);
         add("texts 0.49: the hint for the weapon bench names the research and its real building", BenchHint);
+        add("texts51: building names in hints come from the data, one name for the worker level, all uses of cloth", Names51);
+        add("texts51: text of the unit and ship panels and the item tooltip is at least 14", Hud51);
         add("texts 0.49: one word for one thing, du, no developer words, no bracket plurals", Words);
+    }
+
+    static void Names51()
+    {
+        Program.LoadRealData();
+        string file = File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json"));
+        BuildingDatabase.LoadFromJson(file);
+        TechDatabase.LoadTechsFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "techs.json")));
+        string tower = TowerRules.ResearchHint, full = WaitReasons.Hint(WaitReasons.StoreFull), far = WaitReasons.Hint(WaitReasons.NoDropOff);
+        Assert.True(tower.Contains($"„{BuildingDatabase.Get(TechRules.BuildingOf("tech.longbows")).Name}“"), tower);
+        try
+        {
+            BuildingDatabase.LoadFromJson(file.Replace("\"name\": \"Lager\"", "\"name\": \"Speicher\"").Replace("\"name\": \"Kriegsakademie\"", "\"name\": \"Heerschule\""));
+            Assert.True(TowerRules.ResearchHint.Contains("„Heerschule“"), TowerRules.ResearchHint);
+            Assert.True(WaitReasons.Hint(WaitReasons.StoreFull).Contains("„Speicher“") && WaitReasons.Hint(WaitReasons.NoDropOff).Contains("„Speicher“"), "storehouse by its name in the data");
+        }
+        finally { BuildingDatabase.LoadFromJson(file); }
+        Assert.True(full.Contains("„Lager“") && far.Contains("„Lager“"), full + far);
+        Assert.True(!IntelligenceRules.Tooltip(null).Contains("Selbstständigkeit"), "one name: Arbeiter-Stufe");
+        foreach (string text in new[] { ItemDatabase.Get("item.cloth").Description, BuildingDatabase.Get("building.weaving_mill").Description })
+            foreach (string use in new[] { "Tuchwams", "Häuser", "Segelschiff", "Stahlrüstung" }) Assert.True(text.Contains(use), $"{use}: {text}");
+    }
+
+    static void Hud51()
+    {
+        string ui = Path.Combine(Program.DataFolder, "..", "src", "UI"), world = Path.Combine(Program.DataFolder, "..", "src", "World");
+        foreach (string f in new[] { "UnitPanel", "UnitFoodGroup", "UnitMindGroup", "UnitStanceGroup", "UnitSlotView", "ShipPanel", "ItemTooltip" }.Select(n => Path.Combine(ui, n + ".cs")).Append(Path.Combine(world, "UnitControlTroops.cs")))
+            foreach (Match m in Regex.Matches(File.ReadAllText(f), @"UiTheme\.Label\([^\n]*?, (\d+), |SmallButton\([^\n]*, (\d+)\);|Table\(null, (\d+)\)"))
+                Assert.True(int.Parse(m.Groups.Values.Skip(1).First(g => g.Success).Value) >= 14, $"{Path.GetFileName(f)}: {m.Value}");
+        string hud = File.ReadAllText(Path.Combine(ui, "FactionHud.cs"));
+        Assert.True(hud.IndexOf("col.AddChild(_war)") > hud.IndexOf("col.AddChild(_hint)"), "the declaration of war stands below the offers and their hint");
+        Assert.False(File.ReadAllText(Path.Combine(ui, "UnitMindGroup.cs")).Contains("UiTheme.Label(\"Selbstständigkeit\""), "the group is called Arbeiter-Stufe");
     }
 
     static void Amounts()

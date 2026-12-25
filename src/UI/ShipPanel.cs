@@ -103,7 +103,7 @@ public partial class ShipPanel : Control
 
     static Button Make(string text, float width, string tip)
     {
-        var b = CraftingStyle.SmallButton(text, width, 28, 13);
+        var b = CraftingStyle.SmallButton(text, width, 28, 14);
         b.FocusMode = FocusModeEnum.None;
         b.TooltipText = tip;
         return b;

@@ -33,7 +33,7 @@ public partial class UnitFoodGroup : VBoxContainer
     {
         AddThemeConstantOverride("separation", 3);
         MouseFilter = MouseFilterEnum.Ignore;
-        _title = UiTheme.Label("Essen", 13, UiTheme.AccentHover, bold: true);
+        _title = UiTheme.Label("Essen", 14, UiTheme.AccentHover, bold: true);
         _title.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(_title);
         var row = UiTheme.HBox(5);
@@ -52,7 +52,7 @@ public partial class UnitFoodGroup : VBoxContainer
 
     Button Small(string text, string tooltip, int dir)
     {
-        var b = CraftingStyle.SmallButton(text, 0, 18, 12);
+        var b = CraftingStyle.SmallButton(text, 0, 18, 14);
         b.TooltipText = tooltip;
         b.MouseFilter = MouseFilterEnum.Stop;
         b.Pressed += () =>

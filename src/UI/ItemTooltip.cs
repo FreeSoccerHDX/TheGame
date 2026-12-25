@@ -41,20 +41,20 @@ public partial class ItemTooltip : PanelContainer
         AddChild(v);
 
         _name = UiTheme.Label("", 19, UiTheme.Text, bold: true);
-        _category = UiTheme.Label("", 13, UiTheme.AccentHover);
+        _category = UiTheme.Label("", 14, UiTheme.AccentHover);
         _description = UiTheme.Label("", 14, UiTheme.TextDim);
         _description.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _description.CustomMinimumSize = new Vector2(Width, 0);
         _rule = new ColorRect { Color = new Color(1, 1, 1, 0.09f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore };
-        _stack = UiTheme.Label("", 13, UiTheme.TextDim);
-        _tool = UiTheme.Label("", 13, UiTheme.Text);
-        _food = UiTheme.Label("", 13, UiTheme.Text);
-        _eatHint = UiTheme.Label("", 13, UiTheme.AccentHover);
-        _effects = UiTables.Table(null, 13);
+        _stack = UiTheme.Label("", 14, UiTheme.TextDim);
+        _tool = UiTheme.Label("", 14, UiTheme.Text);
+        _food = UiTheme.Label("", 14, UiTheme.Text);
+        _eatHint = UiTheme.Label("", 14, UiTheme.AccentHover);
+        _effects = UiTables.Table(null, 14);
         _effects.Name = "Effects";
-        _perPiece = UiTheme.Label("", 13, UiTheme.TextDim);
+        _perPiece = UiTheme.Label("", 14, UiTheme.TextDim);
 
-        _madeIn = UiTheme.Label("", 13, UiTheme.Text);
+        _madeIn = UiTheme.Label("", 14, UiTheme.Text);
         _madeIn.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _madeIn.CustomMinimumSize = new Vector2(Width, 0);
 
