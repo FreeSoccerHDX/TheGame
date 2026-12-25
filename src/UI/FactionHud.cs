@@ -128,7 +128,7 @@ public partial class FactionHud : Control
         infoCol.AddChild(_relation);
         _goal = CraftingStyle.Text("", 14, UiTheme.TextDim);
         infoCol.AddChild(_goal);
-        // 0.34 sieges: resistance or tribute line and the declaration of war.
+        // 0.34 sieges: resistance or tribute line.
         var warRow = CraftingStyle.Quiet(UiTheme.HBox(10));
         infoCol.AddChild(warRow);
         _siege = CraftingStyle.Text("", 14, UiTheme.Text);
@@ -136,11 +136,6 @@ public partial class FactionHud : Control
         _siege.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _siege.VerticalAlignment = VerticalAlignment.Center;
         warRow.AddChild(_siege);
-        _war = CraftingStyle.SmallButton(ConquestRules.TextWarButton, 140, 30, 14);
-        _war.Name = "DeclareWar";
-        ConfirmPanel.Danger(_war);
-        _war.Pressed += AskWar; // 0.49
-        warRow.AddChild(_war);
         _annex = CraftingStyle.SmallButton(TownRules.TextAnnexButton, 140, 30, 14);
         _annex.Name = "Annex";
         _annex.TooltipText = TownRules.TextAnnexTooltip;
@@ -152,6 +147,15 @@ public partial class FactionHud : Control
         _hint = CraftingStyle.Text("Handel verbessert die Beziehung. Freundliche Siedlungen geben mehr; feindliche nehmen nur Tribut.", 12, UiTheme.TextDim);
         _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_hint);
+        // 0.51: the declaration of war stands alone at the foot of the window, far from the "Tauschen" buttons.
+        col.AddChild(CraftingStyle.Quiet(UiTheme.Spacer(6)));
+        col.AddChild(new ColorRect { Color = new Color(1, 1, 1, 0.12f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
+        _war = CraftingStyle.SmallButton(ConquestRules.TextWarButton, 160, 32, 15);
+        _war.Name = "DeclareWar";
+        _war.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        ConfirmPanel.Danger(_war);
+        _war.Pressed += AskWar; // 0.49
+        col.AddChild(_war);
     }
 
     public void Bind(WorldView world, WorldSession session)
