@@ -281,10 +281,23 @@ public partial class Main
             refused = null;
             a.EventReceived += OnEvent;
             await WaitFor(() => !InGame || B() != null, 8);
+            var taken = new List<(int X, int Z)>();
             for (int i = 0; i < 3 && InGame && B() == null; i++) // 0.46: someone stood in the way or the teleport came late: ask again
             {
                 GD.Print($"[mp] fisher40: hut not placed yet '{refused}'");
                 await Wait(3);
+                if (!InGame) return;
+                if (B() != null) break;
+                if (SiteRules.IsObstacle(refused)) // 0.52: a rock lies there, the next free piece of shore
+                {
+                    taken.Add((shore.X, shore.Z));
+                    if (ShoreCell(def, ShoreNeeds.Fisher, hx, hz, refusedAt: taken) is { } next) shore = next;
+                    f = Footprint.Of(def, shore.X, shore.Z, shore.Rotation);
+                    (fx, fz) = LevelRules.Front(shore.Rotation);
+                    a.Send(new DebugInterestCommand("teleport", f.CenterX - fx * 4, f.CenterZ - fz * 4));
+                    await Wait(3);
+                }
+                refused = null;
                 a.Send(new PlaceBuildingCommand(def.Id, shore.X, shore.Z, shore.Rotation));
                 await WaitFor(() => !InGame || B() != null, 8);
             }

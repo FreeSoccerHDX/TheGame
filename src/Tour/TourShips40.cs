@@ -18,7 +18,8 @@ public partial class Main
     /// A shore for a building with a water side (WaterRules.ShoreProblem): the cell and rotation nearest to (x, z), with
     /// ground that CheckPlacement accepts; null = none within <paramref name="maxR"/>.
     /// </summary>
-    (int X, int Z, int Rotation, ShoreSpot Spot)? ShoreCell(BuildingDef def, ShoreNeeds needs, double x, double z, double maxR = 12000)
+    (int X, int Z, int Rotation, ShoreSpot Spot)? ShoreCell(BuildingDef def, ShoreNeeds needs, double x, double z, double maxR = 12000,
+        List<(int X, int Z)> refusedAt = null) // 0.52: spots the server refused (it knows the rocks, this search does not)
     {
         var gen = _world.Generator;
         var map = _authority?.Water ?? ClientWater();
@@ -45,6 +46,7 @@ public partial class Main
                 float h = gen.Height(px, pz);
                 if (h is < 0.12f or > 1.8f || !gen.InBounds(px, pz)) continue;
                 int cx = (int)Math.Round(px), cz = (int)Math.Round(pz);
+                if (refusedAt != null && refusedAt.Any(o => Math.Max(Math.Abs(o.X - cx), Math.Abs(o.Z - cz)) < 3)) continue;
                 for (int rot = 0; rot < 4; rot++)
                 {
                     var f = Footprint.Of(def, cx, cz, rot);

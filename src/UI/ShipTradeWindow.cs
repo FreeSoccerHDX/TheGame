@@ -324,7 +324,8 @@ public partial class ShipTradeWindow : Control, INeedsMouse
     {
         int team = VillageRules.LocalTeam, stock = f.Stock != null && i < f.Stock.Count ? f.Stock[i] : 0, have = _session.Village?.Count(team, o.Give) ?? 0;
         int most = ShipTradeRules.MostSwaps(b.Spec, o, f);
-        string why = ShipTradeRules.Refusal(f, i, team) ?? (most < 1 ? ShipTradeRules.TextTooMuch : !reached ? (Searching ? ShipTradeRules.TextSearching : ShipTradeRules.TextNoReach) : null);
+        bool may = TeamRules.CanControl(_session.Teams, GameSettings.Current.MyId, team, ClanRight.Manage); // as the server
+        string why = (may ? null : TeamRules.TextLeaderOnly) ?? ShipTradeRules.Refusal(f, i, team) ?? (most < 1 ? ShipTradeRules.TextTooMuch : !reached ? (Searching ? ShipTradeRules.TextSearching : ShipTradeRules.TextNoReach) : null);
         var row = _offers[i];
         row.Count.SetMax(why != null ? 0 : most);
         row.Count.SetEnabled(why == null && _actions != null);

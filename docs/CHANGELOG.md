@@ -5,6 +5,23 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 <!-- tools/build_release.ps1 copies the section "## <version>" into the release notes. -->
 
+## 0.52.0
+
+**Neu**
+
+- **Armbrust für den Helden:** Dein Held kann mit der Armbrust schießen. Du nimmst sie aus dem Lager oder baust sie ab der Eisenzeit an der Waffenwerkbank. Sie trifft doppelt so hart wie der Bogen und durchschlägt Rüstung, muss aber nach jedem Schuss im Stehen gespannt werden. Sie verschießt normale Pfeile.
+- **Schiffe handeln:** Schiff anklicken, „Handel …“ wählen, dann Siedlung, Angebot und Menge aussuchen. Das Schiff holt die Ware im Hafen, tauscht zum Preis deines Helden und bringt das Ergebnis ins Dorflager, auf Wunsch ständig. Laderaum: Segelboot 30, großes Segelschiff 120 Stück. Dein Held muss die Siedlung vorher besucht haben.
+
+**Geändert**
+
+- Der Tooltip des Bogens nennt den Schaden „je Schuss“ statt „je Schlag“.
+
+**Mods**
+
+- Neue Felder für Waffen: `toolClass: "crossbow"` und `armourPierce`.
+
+**Mehrspieler:** Protokoll 37, alle Spieler brauchen dieselbe Version. Welten aus 0.51 laden weiter.
+
 ## 0.51.0
 
 **Neu**

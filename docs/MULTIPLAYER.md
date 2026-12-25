@@ -394,6 +394,11 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Welten:** `schemaVersion` 2; ein dedizierter Server mit älterer Welt endet mit Code 3, ohne etwas zu schreiben.
 * **Tests:** `mp_test.ps1 -Only oremap45,handcart45,leader45,housing45,brickworks45,castle45`.
 
+## 0.52 – Protokoll 37 (Armbrust, Handelsschiffe)
+
+- `TroopArrowEvent` hat `Bolt`: Schuss mit der Armbrust des Helden, nur für Aussehen und Ton. Den Takt des Spannens misst der Server ab dem letzten Armbrustschuss.
+- Befehl `ship-trade` (losschicken braucht das Recht „Verwalten“, beenden und ausladen darf jedes Mitglied), Ereignis `ship-reach` mit den erreichbaren Siedlungen, Felder `Hold` und `Trip` am Schiff. Laderaum und Fahrt gehen nur an den eigenen Clan.
+
 ## 0.51 – Protokoll 36 (Feierabend in laufender Welt)
 
 * **Befehl:** `NightRestCommand(On)` (`night-rest`), Recht „Verwalten“; Antwort ist das vorhandene `WorkerRulesEvent` an alle.
