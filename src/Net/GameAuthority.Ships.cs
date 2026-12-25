@@ -160,6 +160,9 @@ public sealed partial class GameAuthority
             case "debug-remove":
                 RemoveBoat(c.Boat);
                 break;
+            case "debug-trip": // 0.52
+                HurryTrip(c.Boat);
+                break;
             case "debug-hurt":
                 HurtBoat(c.Boat, (float)c.X);
                 break;

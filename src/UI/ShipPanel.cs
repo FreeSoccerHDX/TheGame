@@ -209,7 +209,7 @@ public partial class ShipPanel : Control
         string text = t.Wait.Length > 0 ? t.Wait : ShipTradeRules.StageText(t, cargo > 0 && t.Back, site(t.Faction));
         if (t.Wait.Length == 0 && cargo > 0) text += $" · {ShipTradeRules.CargoText(b)}";
         if (t.Eta > 0) text += t.Stage == TripStage.Home ? $" · im Hafen in {ShipTradeRules.TimeText(t.Eta)}" : $" · zurück in {ShipTradeRules.TimeText(t.Eta)}";
-        if (t.Repeat) text += Plural.Text(t.Runs, " · {0} Fahrt bisher", " · {0} Fahrten bisher");
+        if (t.Repeat && t.Runs > 0) text += Plural.Text(t.Runs, " · {0} Fahrt bisher", " · {0} Fahrten bisher");
         return text;
     }
 

@@ -1603,6 +1603,7 @@ public partial class Main : Node
             if (role is "hc5a" or "hc5b" && InGame) await MpHandcart45(role, dir); // 0.45 handcarts (TourHandcart45.cs)
             if (role is "sp4a" or "sp4b" && InGame) await MpSpeed44(role, dir); // 0.44 game speed: 1× with a guest (TourSpeed44.cs)
             if (role is "eva" or "evb" && InGame) await MpClanEvents(role, dir); // 0.33 world events per clan (TourEvents33.cs)
+            if (role is "sta" or "stb" or "stc" && InGame) await MpShipTrade52(role, dir); // 0.52 trading ships (MpShipTrade52.cs)
             if (role is "sha" or "shb" or "shc" && InGame) await MpShips40(role, dir); // 0.40 ships (MpShips40.cs)
             if (role is "mma" or "mmb" && InGame) await MpMinimap(role, dir); // 0.33 minimap and waypoint list (TourMinimap.cs)
             if (role == "pw" && InGame) await MpJoin42(); // 0.42 guest line preview, typing, clan colour (TourJoin42.cs)
@@ -1650,6 +1651,7 @@ public partial class Main : Node
                 if (role is "hc5a" or "hc5b" && _handcart45Done) break; // 0.45 (TourHandcart45.cs; the host waited for its guest to leave)
                 if (role is "sp4a" or "sp4b" && _speed44Done) break; // 0.44 (TourSpeed44.cs; the host waited for its guest to leave)
                 if (role is "eva" or "evb" && _clanEventsDone) break; // 0.33 clan events
+                if (role is "sta" or "stb" or "stc" && _shipTradeDone) break; // 0.52 trading ships
                 if (role is "sha" or "shb" or "shc" && _shipsDone) break; // 0.40 ships
                 if (role is "mma" or "mmb" && _mmDone) break; // 0.33 minimap
                 if ((role == "pw" && _join42Done) || role == "pwb") break; // 0.42 (TourJoin42.cs)
@@ -2006,6 +2008,7 @@ public partial class Main : Node
         ("economy40", TourEconomy40), // 0.40 goods of a tear-down, steam engine fuels, mine focus, tab "Ausbauten" (TourEconomy40.cs)
         ("harbour40", TourHarbour40), // 0.40 harbour, piers, boarding, helm, ship panel (TourHarbour40.cs)
         ("fisher40", TourFishing40), // 0.40 the fisher's boats: preview, jetty, trip, window, levels, Rausholen, demolition (TourFishing40.cs)
+        ("shiptrade52", TourShipTrade52), // 0.52 trading ships: window, trip, ship panel, map (TourShipTrade52.cs)
         ("ships40", TourShips40), // 0.40 boats, harbour, piers, voyages (TourShips40.cs)
         ("mine38", TourMine38), // 0.38 mine exterior set into the wall, solid rock fill, gap check, workers still mine (TourMine38.cs)
         ("loading39", TourLoading39), // 0.39 loading screen at once, steps off the main thread, double click, Esc, cancel, new world (TourLoading39.cs)

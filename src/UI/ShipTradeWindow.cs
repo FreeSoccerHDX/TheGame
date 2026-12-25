@@ -15,8 +15,9 @@ namespace Gnomeworks.UI;
 /// It asks the server which settlements the ship reaches (ShipTradeCommand "reach") until all of them are known, and says why
 /// one cannot be chosen: no way over the water, never visited, hostile.
 /// </summary>
-public partial class ShipTradeWindow : Control
+public partial class ShipTradeWindow : Control, INeedsMouse
 {
+    const float Wide = 690;
     WorldView _world;
     WorldSession _session;
     IGameActions _actions;
@@ -25,7 +26,7 @@ public partial class ShipTradeWindow : Control
     readonly HBoxContainer _sites;
     readonly VBoxContainer _rows;
     readonly ScrollContainer _scroll;
-    readonly CheckBox _repeat;
+    readonly CheckButton _repeat;
     readonly List<Row> _offers = new();
     readonly Dictionary<int, Button> _tabs = new();
     ShipReachEvent _reach;
@@ -41,12 +42,13 @@ public partial class ShipTradeWindow : Control
     }
 
     public bool IsOpen => _window.Visible;
+    public bool NeedsMouse => _window.Visible;
     public int Site => _site;
     public string InfoText => _info.Text;
     public string NoneText => _none.Visible ? _none.Text : "";
     public bool Searching => _reach == null || _reach.Searching;
     public Rect2 PanelRect => _window.Visible ? _window.GetGlobalRect() : new Rect2();
-    public CheckBox Repeat => _repeat;
+    public CheckButton Repeat => _repeat;
     public Button GoButton(int offer) => offer >= 0 && offer < _offers.Count ? _offers[offer].Go : null;
     public AmountSelector CountOf(int offer) => _offers[offer].Count;
     public Button Tab(int site) => _tabs.GetValueOrDefault(site);
@@ -64,13 +66,11 @@ public partial class ShipTradeWindow : Control
         MouseFilter = MouseFilterEnum.Ignore;
         _window = new PanelContainer { Visible = false, MouseFilter = MouseFilterEnum.Stop };
         _window.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.AccentHover with { A = 0.35f }, 1, 0, 0), 18, 0.5f));
-        _window.SetAnchorsPreset(LayoutPreset.Center);
-        _window.GrowHorizontal = _window.GrowVertical = GrowDirection.Both;
         AddChild(_window);
         var margin = CraftingStyle.Quiet(UiTheme.Margin(20, 14, 18, 18));
         _window.AddChild(margin);
         var col = CraftingStyle.Quiet(UiTheme.VBox(8));
-        col.CustomMinimumSize = new Vector2(690, 0);
+        col.CustomMinimumSize = new Vector2(Wide, 0);
         margin.AddChild(col);
         var header = CraftingStyle.Quiet(UiTheme.HBox(10));
         col.AddChild(header);
@@ -97,8 +97,10 @@ public partial class ShipTradeWindow : Control
         _rows = CraftingStyle.Quiet(UiTheme.VBox(6));
         _rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _scroll.AddChild(_rows);
-        _repeat = new CheckBox { Text = "Ständig wiederholen", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
+        _repeat = new CheckButton { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, Text = "Ständig wiederholen", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
         _repeat.TooltipText = "Das Schiff fährt nach jeder Rückkehr wieder los. Fehlen Waren, Vorrat oder Platz im Lager, wartet es im Hafen.";
+        _repeat.AddThemeFontSizeOverride("font_size", 15);
+        _repeat.AddThemeColorOverride("font_color", UiTheme.Text);
         col.AddChild(_repeat);
         var hint = Wrapped(12, UiTheme.TextDim);
         hint.Text = "Bezahlt wird aus dem Dorflager, zum gleichen Preis und aus dem gleichen Vorrat wie beim Handel mit deinem Helden.";
@@ -109,6 +111,7 @@ public partial class ShipTradeWindow : Control
     {
         var l = CraftingStyle.Text("", size, color);
         l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        l.CustomMinimumSize = new Vector2(Wide, 0); // else its height is that of a column of letters at first
         return l;
     }
 
@@ -155,9 +158,10 @@ public partial class ShipTradeWindow : Control
         AudioManager.Play(Sfx.InventoryClose);
     }
 
-    public override void _UnhandledInput(InputEvent e)
+    /// <summary>Esc closes the window first (_Input: before the unit control, which would deselect the ship with it).</summary>
+    public override void _Input(InputEvent e)
     {
-        if (!_window.Visible || !e.IsActionPressed("ui_cancel")) return;
+        if (!_window.IsVisibleInTree() || !e.IsActionPressed("ui_cancel") || GetViewport().GuiGetFocusOwner() is LineEdit) return;
         Close();
         GetViewport().SetInputAsHandled();
     }
@@ -303,7 +307,17 @@ public partial class ShipTradeWindow : Control
         // The list scrolls when the window would not fit.
         float room = GetViewportRect().Size.Y - 330, need = _rows.GetCombinedMinimumSize().Y;
         _scroll.CustomMinimumSize = new Vector2(0, Mathf.Clamp(need, 60, Mathf.Max(110, room)));
+        Place();
+    }
+
+    /// <summary>Centred, but above the ship panel at the lower edge.</summary>
+    void Place()
+    {
         _window.ResetSize();
+        var view = GetViewportRect().Size;
+        var size = _window.Size;
+        float top = Mathf.Min((view.Y - size.Y) / 2, view.Y - 125 - size.Y);
+        _window.Position = new Vector2((view.X - size.X) / 2, Mathf.Max(8, top)).Round();
     }
 
     void ShowOffer(Boat b, FactionState f, FactionOffer o, int i, bool reached)
@@ -327,6 +341,7 @@ public partial class ShipTradeWindow : Control
     public override void _Process(double delta)
     {
         if (!_window.Visible) return;
+        Place();
         _ask -= delta;
         if (_ask <= 0)
         {

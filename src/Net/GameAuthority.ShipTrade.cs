@@ -382,6 +382,16 @@ public sealed partial class GameAuthority
         if (b.Trip == t) t.Eta = t.Wait.Length > 0 ? 0 : Math.Ceiling(EtaOf(b, t));
     }
 
+    /// <summary>Tests: the ship lies at the goal of its trip at once, and loading or trading is done.</summary>
+    public void HurryTrip(long id)
+    {
+        if (Boats?.Get(id) is not { Trip: { } t } b) return;
+        t.Left = Math.Min(t.Left, 0.1);
+        if (t.Stage is not (TripStage.Home or TripStage.Out)) return;
+        StopBoat(id);
+        (b.X, b.Z) = t.Stage == TripStage.Home ? (t.HomeX, t.HomeZ) : (t.DockX, t.DockZ);
+    }
+
     double EtaOf(Boat b, ShipTrip t)
     {
         double leg = ShipTradeRules.SailSeconds(b.Spec, Fleet.LeftOf(b)), back = ShipTradeRules.SailSeconds(b.Spec, t.Length), trade = ShipTradeRules.TradeSeconds(t.Shore);
