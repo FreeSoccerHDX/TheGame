@@ -6,6 +6,7 @@
 | Rundgang gezielt | `<godot> --path . -- --shots=run\shots --saves=run\saves --settings=run\settings.json --tour-only=workers,village,<key>` | 2–5 min |
 | Mehrspieler gezielt | `powershell -File tools\mp_test.ps1 -RunDir <neuer Ordner> -Strict -Only <keys>` | 4–6 min |
 | **Volltest parallel** (vor einem Release) | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Project <Staging-Kopie> -Tag <name>` | etwa 1 h (geschätzt, seit 0.49 mit Warteschlange) |
+| **Große Stadt** (vor einem Release) | `powershell -NoProfile -ExecutionPolicy Bypass -File tools\city_bench.ps1` | ~1 min je Lauf, höchstens 3 Läufe |
 | Gezielt, parallel | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Only <tour keys> -MpOnly <mp keys>` | wie der längste Teil |
 
 `<godot>` = `%LOCALAPPDATA%\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`.
@@ -26,6 +27,19 @@ des Volltests). Mehrspieler-Schlüssel: `$script:GroupKeys` in tools/mp_test.ps1
 3. **Wacklig ist ein Fehler im Test.** Allein grün heißt nicht erledigt: Ursache suchen (fremder Zustand, feste Wartezeit, Rundung,
    halb geladene Welt) und beheben. Grenzen nicht ohne Beleg lockern.
 4. Regeln und Zahlen gehören in die Core-Tests. Rundgang und Mehrspieler prüfen, was nur mit Bild, Welt oder Verbindung sichtbar ist.
+
+## Große Stadt als Grenze vor dem Release (0.51)
+
+`tools\city_bench.ps1` baut die Stadt des Benchmarks (600 Gebäude, 1 500 Gnome, `--bench-city=near,far,top`) und vergleicht mit festen
+Grenzen (`$limits` im Skript). Das Projekt muss gebaut sein, das Spiel öffnet ein Fenster außerhalb der Bildschirme. Exit 0 = alles eingehalten, 1 = eine Grenze
+in jedem Lauf gerissen, 2 = kein Ergebnis.
+
+- **Gezählte Werte** (Speicher je Bild und je Takt, Zeichenaufrufe, Dreiecke) hängen kaum an der Last des Rechners.
+- **Zeiten** (Takt, FPS) werden durch andere Programme nur schlechter: Es zählt der beste von höchstens drei Läufen, und sobald alle
+  Grenzen einmal eingehalten sind, ist Schluss. Die Grenzen liegen weit über einem ruhigen Lauf. Sie finden einen doppelt so langen
+  Takt, keine 10 %. Dafür alt und neu abwechselnd messen (`docs/PERFORMANCE.md`).
+- Gerissen: erst die Zeile `[city47] allocating` und `tick:` im Protokoll lesen, dort steht der Verursacher. `--bench-types` nennt die
+  Datentypen des Speichermülls. Grenzen nur mit Messung und Begründung in `docs/PERFORMANCE.md` anheben.
 
 ## Welche Tests braucht eine Änderung? (0.49)
 
@@ -176,6 +190,7 @@ und die App-Id oben (Notiz, nicht geplant).
 Signale: Strg+C, SIGTERM und SIGHUP speichern und beenden wie das Schließen des Fensters (kein Absturzbericht);
 `--simulate-signal=SIGTERM:20` (auch auf dem Server) spielt das nach 20 s nach.
 
+0. `tools\city_bench.ps1` (große Stadt, siehe oben bei „Große Stadt als Grenze vor dem Release“) muss mit 0 enden.
 1. `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1 -OutDir <Ordner außerhalb des Projekts>`
    (bricht ab, wenn der Godot-Export scheitert oder Dateien fehlen; Godot selbst endet dann trotzdem mit Code 0). Es schreibt auch
    `release_notes.md`: Der Abschnitt der Version kommt aus `docs/CHANGELOG.md`, die Zeile „Weltformat: <n>“ aus `WorldFormat.Current`.

@@ -26,10 +26,27 @@ public static class DoorRules
     public static bool Blocks(BuildingDef def) =>
         def != null && !LevelRules.IsWalkable(def) && !DefenseRules.IsGate(def) && !WalkRules.Passes(WalkRules.TopOf(def), 0f);
 
-    /// <summary>The cells around a spot that nobody can walk on.</summary>
-    sealed class Ground
+    /// <summary>
+    /// The cells around a spot that nobody can walk on. 0.51: its sets go back to the next check of the thread (Dispose): a wall
+    /// line checks every cell, and each made 20–60 KB of garbage.
+    /// </summary>
+    sealed class Ground : IDisposable
     {
-        readonly HashSet<(int, int)> _closed = new();
+        [ThreadStatic] static Stack<HashSet<(int, int)>> _spare;
+        [ThreadStatic] static Queue<(int X, int Z)> _next;
+        static readonly (int X, int Z)[] Sides = { (1, 0), (-1, 0), (0, 1), (0, -1) };
+
+        readonly HashSet<(int, int)> _closed = Rent();
+
+        static HashSet<(int, int)> Rent() => _spare is { Count: > 0 } ? _spare.Pop() : new HashSet<(int, int)>();
+
+        static void Return(HashSet<(int, int)> set)
+        {
+            set.Clear();
+            (_spare ??= new()).Push(set);
+        }
+
+        public void Dispose() => Return(_closed);
 
         public Ground(IEnumerable<Building> near, BuildingDef replacedBy = null, Footprint? replacedAt = null)
         {
@@ -45,26 +62,35 @@ public static class DoorRules
 
         public void Add(Footprint f)
         {
-            foreach (var c in f.Cells()) _closed.Add(c);
+            for (int z = f.Z0; z < f.Z1; z++)
+            for (int x = f.X0; x < f.X1; x++) _closed.Add((x, z));
         }
 
         /// <summary>All cells in front of the door are free.</summary>
-        public bool Free(List<(int X, int Z)> door) => !door.Any(c => _closed.Contains(c));
+        public bool Free(List<(int X, int Z)> door)
+        {
+            foreach (var c in door)
+                if (_closed.Contains(c)) return false;
+            return true;
+        }
 
         /// <summary>From the door one gets to at least <see cref="PocketCells"/> cells.</summary>
         public bool Open(List<(int X, int Z)> door)
         {
-            var seen = new HashSet<(int, int)>();
-            var next = new Queue<(int X, int Z)>();
+            var seen = Rent();
+            var next = _next ??= new();
+            next.Clear();
             foreach (var c in door)
                 if (!_closed.Contains(c) && seen.Add(c)) next.Enqueue(c);
             while (next.Count > 0 && seen.Count < PocketCells)
             {
                 var (x, z) = next.Dequeue();
-                foreach (var n in new[] { (x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1) })
-                    if (!_closed.Contains(n) && seen.Add(n)) next.Enqueue(n);
+                foreach (var (dx, dz) in Sides)
+                    if (!_closed.Contains((x + dx, z + dz)) && seen.Add((x + dx, z + dz))) next.Enqueue((x + dx, z + dz));
             }
-            return seen.Count >= PocketCells;
+            bool open = seen.Count >= PocketCells;
+            Return(seen);
+            return open;
         }
 
         public bool Usable(Footprint f, int rotation)
@@ -94,7 +120,7 @@ public static class DoorRules
         if (store == null) return wanted;
         var near = Around(store, f);
         near.RemoveAll(b => b.Id == self);
-        var ground = new Ground(near, def, f);
+        using var ground = new Ground(near, def, f);
         ground.Add(f);
         bool inWall = near.Any(b => b.Level == 0 && BuildingDatabase.Get(b.Def) is { Defense: not null } d && !DefenseRules.IsTower(d) && Touches(f, b.GetFootprint(d))
             && !(DefenseRules.Replaces(def, d) && b.GetFootprint(d).Overlaps(f)));
@@ -146,11 +172,25 @@ public static class DoorRules
         bool entrance = EntranceRules.HasEntrance(def);
         var near = Around(store, f);
         Ground before = null, after = null;
-        if (entrance)
+        try
         {
-            after = With(near, def, f);
-            if (!after.Open(EntranceRules.Cells(f, rotation))) return EntranceRules.TextEntranceBlocked;
+            if (entrance)
+            {
+                after = With(near, def, f);
+                if (!after.Open(EntranceRules.Cells(f, rotation))) return EntranceRules.TextEntranceBlocked;
+            }
+            return ShutIn(def, f, near, ref before, ref after);
         }
+        finally
+        {
+            before?.Dispose();
+            after?.Dispose();
+        }
+    }
+
+    /// <summary>A door nearby that the new building shuts in.</summary>
+    static string ShutIn(BuildingDef def, Footprint f, List<Building> near, ref Ground before, ref Ground after)
+    {
         foreach (var b in near)
         {
             var bd = BuildingDatabase.Get(b.Def);
@@ -159,12 +199,19 @@ public static class DoorRules
             if (bf.DistanceTo(f.CenterX, f.CenterZ) > Reach || (DefenseRules.Replaces(def, bd) && bf.Overlaps(f))) continue;
             after ??= With(near, def, f);
             bool tower = DefenseRules.IsTower(bd);
-            bool Good(Ground g) => tower ? Turns(bf, b.Rotation).Any(r => g.Usable(bf, r)) : g.Open(EntranceRules.Cells(bf, b.Rotation));
-            if (Good(after)) continue;
+            if (Good(after, tower, bf, b.Rotation)) continue;
             before ??= new Ground(near);
-            if (Good(before)) return string.Format(EntranceRules.TextBlocksEntrance, bd.Name); // shut in before: not this one's fault
+            if (Good(before, tower, bf, b.Rotation)) return string.Format(EntranceRules.TextBlocksEntrance, bd.Name); // shut in before: not this one's fault
         }
         return null;
+    }
+
+    static bool Good(Ground g, bool tower, Footprint f, int rotation)
+    {
+        if (!tower) return g.Open(EntranceRules.Cells(f, rotation));
+        foreach (int r in Turns(f, rotation))
+            if (g.Usable(f, r)) return true;
+        return false;
     }
 
     static Ground With(List<Building> near, BuildingDef def, Footprint f)

@@ -53,7 +53,8 @@ Spielstände liegen standardmäßig unter `%APPDATA%\Gnomeworks\Saves`.
 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1` exportiert mit Godot (Vorlagen 4.7.2 .NET nötig) beide Zips,
 baut die Installer, das Quell-Zip, `SHA256SUMS` und `release_notes.md` (fester Kopf plus der Abschnitt der Version aus
 [CHANGELOG.md](CHANGELOG.md)). Die Version kommt aus `project.godot`. Der Export braucht die .NET-Laufzeitpakete im NuGet-Cache; fehlt
-eins, nennt das Skript es (`-AllowNuGetDownload` lädt es einmal von nuget.org). Danach `tools\check_release.ps1 -OutDir <Ordner>`.
+eins, nennt das Skript es (`-AllowNuGetDownload` lädt es einmal von nuget.org).
+Seit 0.51 übersetzt der Export den Code vorab (ReadyToRun, braucht einmal `Microsoft.NETCore.App.Crossgen2.win-x64`; ohne: `-NoReadyToRun`). Danach `tools\check_release.ps1 -OutDir <Ordner>`.
 Veröffentlicht wird mit dem Befehl, den das Skript am Ende ausgibt, immer mit `release_notes.md`: Der Updater liest daraus das
 Weltformat und warnt Spieler, deren Welten nicht mehr laden würden.
 

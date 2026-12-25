@@ -108,7 +108,7 @@ public partial class BuildingView
         }
     }
 
-    static void SetHeroBar(HeroBar h, float progress, string text)
+    void SetHeroBar(HeroBar h, float progress, string text)
     {
         var bar = h.Bar;
         int percent = Math.Clamp((int)(progress * 100f), 0, 100);
@@ -119,15 +119,6 @@ public partial class BuildingView
         }
         if (percent == bar.Percent) return;
         bar.Percent = percent;
-        var frame = new Color(0.08f, 0.06f, 0.04f, 0.92f);
-        var empty = new Color(0.22f, 0.19f, 0.15f, 0.85f);
-        var fill = new Color(0.42f, 0.72f, 0.95f); // blue: hero work (construction sites are yellow to green)
-        var top = fill.Lightened(0.25f);
-        int inner = BarW - 4, filled = (int)Math.Round(inner * (percent / 100f));
-        bar.Image.Fill(frame);
-        for (int y = 2; y < BarH - 2; y++)
-        for (int x = 2; x < BarW - 2; x++)
-            bar.Image.SetPixel(x, y, x - 2 < filled ? (y < 5 ? top : fill) : empty);
-        bar.Texture.Update(bar.Image);
+        bar.Bar.Texture = BarPicture(BarKind.Hero, percent / 100f);
     }
 }

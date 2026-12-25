@@ -17,7 +17,7 @@ public partial class BuildingView
     int _addedNow;
 
     /// <summary>Placed buildings whose model follows on the next frames (tests).</summary>
-    public int AddsWaiting => _later.Count;
+    public int AddsWaiting => _later.Count + _minesComing.Count;
 
     /// <summary>Notes a new building for one of the next frames when this frame already created its share.</summary>
     bool AddLater(Building b)
@@ -34,10 +34,37 @@ public partial class BuildingView
         return true;
     }
 
+    readonly Dictionary<long, System.Threading.Tasks.Task> _minesComing = new();
+
+    /// <summary>
+    /// 0.51: a new mine appears once its exterior is computed (a few frames, on a worker thread; at once when the preview had
+    /// prepared it). Only the preview of the own hand did that: mines of other players and AI clans stopped the picture.
+    /// </summary>
+    bool MineLater(Building b)
+    {
+        if (_toShow.Count > 0 || _view?.Generator is not { } gen || BuildingDatabase.Get(b.Def) is not { } def || !MineRules.IsWallMine(def)) return false;
+        if (!_minesComing.TryGetValue(b.Id, out var work)) work = MineModels.PrepareNow(b, def, gen, BaseHeight(b, def, out _));
+        if (work.IsCompleted)
+        {
+            _minesComing.Remove(b.Id);
+            return false;
+        }
+        _minesComing[b.Id] = work;
+        return true;
+    }
+
     /// <summary>Once a frame: creates the next waiting models.</summary>
     void ShowLater()
     {
         _addedNow = 0;
+        if (_minesComing.Count > 0)
+            foreach (var (id, work) in _minesComing)
+            {
+                if (!work.IsCompleted) continue;
+                if (!_nodes.ContainsKey(id) && _store.Get(id) is { } mine) Add(mine);
+                _minesComing.Remove(id);
+                break; // one a frame
+            }
         while (_addedNow < AddsPerFrame && _later.TryDequeue(out long id))
         {
             _laterIds.Remove(id);

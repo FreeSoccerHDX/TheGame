@@ -173,7 +173,7 @@
   "manual": [
     { "files": ["README.md", "docs/*.md"], "hint": "Core-Test delivery49 prüft Links, Bilder und den Abschnitt der Version: nur bei solchen Änderungen laufen lassen" },
     { "files": ["src/Tour/SkinSheet*", "assets/models/*", "src/World/SkinShapes.cs", "src/World/CharacterModelSkin.cs", "src/UI/SkinEditor.cs", "src/Net/HeroSkin.cs"], "hint": "Heldenskins: SkinSheet mit --skin-check (docs/TESTING.md)" },
-    { "files": ["src/Tour/Bench*", "src/Net/LoadBench.cs", "tools/load_bench.ps1", "tools/mp_load.ps1"], "hint": "Messlauf von Hand (Bench), kein Testschlüssel" },
+    { "files": ["src/Tour/Bench*", "src/Net/LoadBench.cs", "src/Tour/AllocTypes51.cs", "tools/load_bench.ps1", "tools/city_bench.ps1", "tools/mp_load.ps1"], "hint": "Messlauf von Hand (Bench), kein Testschlüssel" },
     { "files": ["src/Tour/IconSheet*", "src/Tour/ModelSheet*", "tools/build_icons.ps1", "tools/build_loading.ps1", "tools/build_readme_pictures.ps1"], "hint": "Bilder einmal neu erzeugen und ansehen" },
     { "files": ["tools/build_release.ps1", "tools/build_installers.ps1", "tools/check_release.ps1", "tools/make_release.ps1", "tools/platform_check.ps1", "tools/installer/*", "tools/dist/*", "tools/export/*", "export_presets.cfg"], "hint": "Fertige Version bauen und prüfen (docs/TESTING.md, Abschnitt Fertige Versionen)" },
     { "files": ["tools/test_parallel.ps1"], "hint": "test_parallel.ps1 -DryRun und ein kleiner gezielter Lauf" },

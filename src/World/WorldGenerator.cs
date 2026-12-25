@@ -510,7 +510,8 @@ public sealed partial class WorldGenerator
     internal double GroveNoise(double x, double z) => _grove.Fbm(x * 0.0065, z * 0.0065, 3);
 
     /// <summary>Slope (1 - normal.y) from central differences over <paramref name="step"/> metres.</summary>
-    public float SlopeAt(double x, double z, double step = 2.0) => Slope(Height, x, z, step);
+    public float SlopeAt(double x, double z, double step = 2.0) =>
+        Slope(Height(x - step, z), Height(x + step, z), Height(x, z - step), Height(x, z + step), step);
 
     /// <summary>
     /// 0.42: height for the placement of nature (trees, bushes, rocks): <see cref="Height"/> without the player's edits.
@@ -526,12 +527,12 @@ public sealed partial class WorldGenerator
     }
 
     /// <summary>0.42: slope of <see cref="NatureHeight"/> (placement of nature).</summary>
-    public float NatureSlopeAt(double x, double z, double step = 2.0) => Slope(NatureHeight, x, z, step);
+    public float NatureSlopeAt(double x, double z, double step = 2.0) =>
+        Slope(NatureHeight(x - step, z), NatureHeight(x + step, z), NatureHeight(x, z - step), NatureHeight(x, z + step), step);
 
-    static float Slope(Func<double, double, float> height, double x, double z, double step)
+    // 0.51: heights, not a delegate: tiles ask for every tree and rock, each call made an object.
+    static float Slope(float hl, float hr, float hd, float hu, double step)
     {
-        float hl = height(x - step, z), hr = height(x + step, z);
-        float hd = height(x, z - step), hu = height(x, z + step);
         double nx = hl - hr, ny = 2.0 * step, nz = hd - hu;
         return (float)(1.0 - ny / Math.Sqrt(nx * nx + ny * ny + nz * nz));
     }

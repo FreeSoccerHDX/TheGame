@@ -12,6 +12,7 @@ public sealed class FarLayerData
     public int Kind;
     public int Count;
     /// <summary>MultiMesh buffer: per instance 12 floats transform (row-major 3×4) and 4 floats colour.</summary>
+    /// <summary>Rented (ArrayPool, longer than needed); null once it is shown.</summary>
     public float[] Buffer;
     /// <summary>Grid cell of every instance relative to the tile, (gz - gz0) * span + (gx - gx0); ascending.</summary>
     public ushort[] Cells;
@@ -238,7 +239,8 @@ public static partial class FarDecor
         {
             if (_count == 0) return null;
             var cells = _cells.AsSpan(0, _count).ToArray();
-            var buffer = _buf.AsSpan(0, _count * Stride).ToArray();
+            var buffer = System.Buffers.ArrayPool<float>.Shared.Rent(_count * Stride);
+            _buf.AsSpan(0, _count * Stride).CopyTo(buffer);
             return new FarLayerData { Kind = kind, Count = _count, Buffer = buffer, Cells = cells, Bounds = new Aabb(_min, _max - _min) };
         }
     }

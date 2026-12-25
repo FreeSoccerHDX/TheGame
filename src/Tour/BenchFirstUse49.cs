@@ -76,7 +76,7 @@ public partial class Main
                     long t0 = Stopwatch.GetTimestamp();
                     var hide = show();
                     double max = 0, made = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
-                    for (int f = 0; f < 8; f++)
+                    for (int f = 0; f < 8 || f < 200 && _world.Buildings.AddsWaiting > 0; f++) // 0.51: a mine comes a few frames later
                     {
                         clock.Restart();
                         await Frames(1);

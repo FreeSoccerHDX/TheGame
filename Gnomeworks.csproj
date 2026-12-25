@@ -30,4 +30,9 @@
   <PropertyGroup Condition="'$(GW_EXPORT_RUNTIME_VERSION)' != ''">
     <RuntimeFrameworkVersion>$(GW_EXPORT_RUNTIME_VERSION)</RuntimeFrameworkVersion>
   </PropertyGroup>
+  <!-- 0.51 player builds (tools/build_release.ps1 sets GW_READY_TO_RUN=1): the code is compiled ahead, so the first use of
+       something does not wait for the compiler (docs/PERFORMANCE.md). -->
+  <PropertyGroup Condition="'$(GW_READY_TO_RUN)' == '1'">
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
 </Project>

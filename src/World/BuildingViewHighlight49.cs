@@ -66,6 +66,9 @@ public partial class BuildingView
         _outlineOf = 0;
     }
 
+    // 0.51: names made once; a string became a new StringName on every call, eleven times a frame.
+    static readonly StringName TintColorName = "tint_color", TintName = "tint", EnergyName = "energy", ColorName = "color", AlphaName = "alpha", WidthName = "width_px";
+
     void UpdateHighlight(double delta)
     {
         var b = _highlighted;
@@ -106,15 +109,16 @@ public partial class BuildingView
             copy.Visible = show;
         }
         float width = 0.9f + 0.2f * breathe;
-        _outlineMask.SetShaderParameter("tint_color", color);
-        _outlineMask.SetShaderParameter("tint", _highlightRemove ? RemoveTint : UseTint);
-        _outlineMask.SetShaderParameter("energy", _highlightRemove ? 1f : 1.25f);
-        foreach (var (m, px, share) in new[] { (_outlineLine, 2f, 1f), (_outlineHalo, 4.5f, 0.32f) })
+        _outlineMask.SetShaderParameter(TintColorName, color);
+        _outlineMask.SetShaderParameter(TintName, _highlightRemove ? RemoveTint : UseTint);
+        _outlineMask.SetShaderParameter(EnergyName, _highlightRemove ? 1f : 1.25f);
+        for (int i = 0; i < 2; i++)
         {
-            m.SetShaderParameter("color", color);
-            m.SetShaderParameter("energy", 1.25f);
-            m.SetShaderParameter("alpha", alpha * share);
-            m.SetShaderParameter("width_px", px * width);
+            var (m, px, share) = i == 0 ? (_outlineLine, 2f, 1f) : (_outlineHalo, 4.5f, 0.32f);
+            m.SetShaderParameter(ColorName, color);
+            m.SetShaderParameter(EnergyName, 1.25f);
+            m.SetShaderParameter(AlphaName, alpha * share);
+            m.SetShaderParameter(WidthName, px * width);
         }
     }
 
@@ -122,7 +126,7 @@ public partial class BuildingView
     static ulong ModelStamp(Node3D node)
     {
         ulong h = 17;
-        foreach (var c in node.GetChildren()) h = h * 31 + c.GetInstanceId();
+        for (int i = 0, n = node.GetChildCount(); i < n; i++) h = h * 31 + node.GetChild(i).GetInstanceId();
         return h;
     }
 
@@ -233,8 +237,8 @@ public partial class BuildingView
             _rimMaterial.SetShaderParameter("half_size", new Vector2(f.W * 0.5f + 0.02f, f.D * 0.5f + 0.02f));
         }
         _rim.Position = new Vector3((float)(f.CenterX - _view.OriginX), floor, (float)(f.CenterZ - _view.OriginZ));
-        _rimMaterial.SetShaderParameter("color", color);
-        _rimMaterial.SetShaderParameter("alpha", alpha);
+        _rimMaterial.SetShaderParameter(ColorName, color);
+        _rimMaterial.SetShaderParameter(AlphaName, alpha);
         _rimMaterial.SetShaderParameter("fill", _highlightRemove ? 0.3f : 0.05f);
         _rim.Visible = true;
     }

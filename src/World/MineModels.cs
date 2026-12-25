@@ -19,9 +19,22 @@ public static class MineModels
     public static Node3D Create(string id, BuildingDef def) =>
         id == MineRules.Mine || id == "mine" || MineRules.IsWallMine(def) ? Mine(def) : null;
 
-    static Node3D Mine(BuildingDef def)
+    static Node3D Mine(BuildingDef def) => MineExterior.Commit(PlainOf(def).Value, "Mine");
+
+    static Lazy<MineExterior.Shape> PlainOf(BuildingDef def)
     {
         float w = def?.SizeX > 0 ? def.SizeX : 5, d = def?.SizeZ > 0 ? def.SizeZ : 4;
+        return Plain.GetOrAdd((w, d), static s => new Lazy<MineExterior.Shape>(() => PlainShape(s.W, s.D)));
+    }
+
+    /// <summary>
+    /// 0.51: the plain exterior of each size, computed once. Every placed mine computed its own, only to hide it behind the one
+    /// fitted to its cliff.
+    /// </summary>
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<(float W, float D), Lazy<MineExterior.Shape>> Plain = new();
+
+    static MineExterior.Shape PlainShape(float w, float d)
+    {
         var spec = new MineExterior.Spec
         {
             W = w,
@@ -32,7 +45,7 @@ public static class MineModels
             Seed = 7,
         };
         spec.Body.Add((-w / 2, -d / 2, w / 2, d / 2));
-        return MineExterior.Build(spec, "Mine");
+        return MineExterior.Compute(spec);
     }
 
     const string SetName = "CliffSet";
@@ -96,15 +109,29 @@ public static class MineModels
     /// 0.49: computes the exterior of a mine that will probably be shown soon (the preview rests at this spot, the next stage of
     /// the building work) off the main thread. Asking again for the same one costs only its key.
     /// </summary>
-    public static void Prepare(Building b, BuildingDef def, WorldGenerator gen, float baseY, int stage)
+    public static void Prepare(Building b, BuildingDef def, WorldGenerator gen, float baseY, int stage) => Start(b, def, gen, baseY, stage);
+
+    /// <summary>
+    /// 0.51: the same for the stage a building is in now; the task ends when its exterior can be shown without a wait. The first of
+    /// a size also computes the plain exterior there (it cost 50 ms of the picture in which the mine appeared).
+    /// </summary>
+    public static Task PrepareNow(Building b, BuildingDef def, WorldGenerator gen, float baseY)
     {
-        if (b == null || def == null || gen == null) return;
+        var fitted = Start(b, def, gen, baseY, StageOf(b, def));
+        var plain = PlainOf(def);
+        return plain.IsValueCreated ? fitted : Task.WhenAll(fitted, Task.Run(() => plain.Value));
+    }
+
+    static Task Start(Building b, BuildingDef def, WorldGenerator gen, float baseY, int stage)
+    {
+        if (b == null || def == null || gen == null) return Task.CompletedTask;
         var (key, make) = Plan(b.Clone(), def, gen, baseY, stage);
-        if (Ahead.ContainsKey(key)) return;
-        Ahead[key] = Task.Run(make);
+        if (Ahead.TryGetValue(key, out var known)) return known;
+        var task = Ahead[key] = Task.Run(make);
         AheadOrder.Enqueue(key);
         while (Ahead.Count > AheadKept && AheadOrder.TryDequeue(out string oldest)) Ahead.Remove(oldest);
         while (AheadOrder.Count > AheadKept * 4) AheadOrder.Dequeue();
+        return task;
     }
 
     /// <summary>What an exterior depends on, as a key, and the work that computes it (any thread; <paramref name="b"/> must not change meanwhile).</summary>
