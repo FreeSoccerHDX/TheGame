@@ -671,14 +671,14 @@ gezählte Speicher kaum.
 **Klick für 40 Mauerfelder** (`--bench-perf40=wall`; Palisade zuerst, Palisade noch einmal, Steinmauer). Ursachen: Der erste Klick
 übersetzt vor allem Code (15–20 ms). Dazu suchte jedes Feld alle Gebäude in ganzen 64-m-Quadraten ab, statt nur die nahen
 (`BuildingStore.Close`), und legte Listen und Mengen neu an (`DoorRules`). Die Prüfung einer Linie: 3 024 → 204 KB Speicher
-(Core-Test `Perf51Tests`). Die Balken der Baustellen teilen sich ihre Bilder. Exportiertes Spiel, Mittel aus 3–4 Läufen:
-29 / 6,5 / 8,9 ms → 11,5 / 3,8 / 5,6 ms; der erste Wert kommt fast ganz vom vorab übersetzten Code (ohne ihn 23 ms). Im
+(Core-Test `Perf51Tests`). Die Balken der Baustellen teilen sich ihre Bilder. Exportiertes Spiel, Mittel aus 4 Läufen:
+25,2 / 4,5 / 7,8 ms → 9,6 / 3,2 / 3,9 ms; der erste Wert kommt fast ganz vom vorab übersetzten Code (ohne ihn 23 ms). Im
 Debug-Build ist kein Unterschied zu sehen, der über die Streuung hinausgeht.
 
 **Erste Mine** (`--bench-firstuse`, Debug-Build, je 3 Läufe): längstes Bild 76–93 → 56–61 ms, jede weitere 21–32 → 10–12 ms. Die
 schlichte Außenansicht (50 ms) wurde für jede Mine im Hauptthread berechnet und gleich wieder versteckt; jetzt einmal je Größe im
-Nebenthread, die Mine erscheint ein paar Bilder später. Exportiert 37–47 ms. Über alle Dinge gemittelt ändert sich das erste
-Zeigen nicht messbar.
+Nebenthread, die Mine erscheint ein paar Bilder später. Exportiert (je 4 Läufe) 54–82 → 33–46 ms. Alle
+Dinge im Mittel beim ersten Zeigen: im Debug-Build nicht messbar anders, exportiert 10,0 → 7,9 ms.
 
 **Speicher je Bild** in der Stadt (`--bench-city`, je 3 Läufe): weit weg 94–98 → 35–39 KB, von oben 41–44 → 21–24 KB, nah 40–48 →
 34–39 KB. Weit weg kam das meiste aus den Nebenthreads, die Geländekacheln bauen (Index-, Höhen- und Eckenfelder, Delegates der
@@ -687,7 +687,8 @@ Hervorhebung. Der Benchmark zielt seit 0.51 auf die Fenstermitte: Was unter der 
 `--bench-types` nennt die Datentypen.
 
 **Vorab übersetzter Code** (`PublishReadyToRun`, `tools/build_release.ps1`) geht mit Godots Export für Windows und Linux. Zip Windows
-103,6 → 118,5 MB, Linux 93,9 → 109,0 MB. Start bis zum Hauptmenü und Ende, Median aus 8: 6,5 → 4,8 s. Erster Mauerklick 23 → 11,5 ms. Die
+103,6 → 118,5 MB, Linux 93,9 → 109,0 MB. Start bis zum Hauptmenü und Ende, Median aus 8: 6,5 → 4,9 s. Erster Mauerklick mit dem neuen Code 23 → 11,5 ms
+(je 4 Läufe). Die
 erste Sicherung wird dadurch **nicht** kürzer (Erfassung 3,4–7,6 ms ohne, 3,2–4,4 ms mit): Sie wird seit 0.49 beim Laden vorbereitet. Auch das
 Laden einer Welt ist gleich schnell. Der Linux-Build ist nur gebaut, nicht gestartet.
 
