@@ -75,6 +75,7 @@ if ($windowsZip) {
     $exe = Join-Path $game 'Gnomeworks.console.exe'
     $installed = [Math]::Round((Get-ChildItem -LiteralPath $game -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
     Write-Host "[release] installed size: $installed MB"
+    Copy-Item (Join-Path $PSScriptRoot 'test_window.cfg') (Join-Path $game 'override.cfg') # the window of the check takes no focus
     $saved = $env:APPDATA, $env:LOCALAPPDATA
     $env:APPDATA = Join-Path $WorkDir 'profile\Roaming'
     $env:LOCALAPPDATA = Join-Path $WorkDir 'profile\Local'
