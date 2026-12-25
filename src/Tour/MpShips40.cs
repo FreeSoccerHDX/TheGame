@@ -23,7 +23,7 @@ public partial class Main
         try
         {
             if (role == "sha") await MpShipOwner(dir);
-            else await MpShipGuest(role == "shc");
+            else await MpShipGuest(role == "shc", dir);
         }
         finally
         {
@@ -100,7 +100,8 @@ public partial class Main
         bool seat = await WaitFor(() => !InGame || MpShip()?.Heroes is { Count: 2 } h && h.Any(x => x.Net == 0 && x.Name == "Hauke"), 120);
         GD.Print($"[mp] ships: seat kept for the player who left {seat} ok={seat}");
         bool back = await WaitFor(() => !InGame || MpShip()?.Heroes is { Count: 2 } h && h.All(x => x.Net != 0), 150);
-        await Wait(4);
+        // His seat is taken as soon as the server knows him, his game still loads: not home before he has looked round.
+        back &= await MpMeet49("ships40 back", dir);
 
         // Home: "Alle aussteigen" near the coast.
         actions.Send(new BoatCommand("sail", id, shore.Spot.ShoreX, shore.Spot.ShoreZ));
@@ -129,7 +130,7 @@ public partial class Main
         await Wait(1);
     }
 
-    async Task MpShipGuest(bool rejoined)
+    async Task MpShipGuest(bool rejoined, IPlayerDirectory dir)
     {
         var p = _world.Player;
         if (rejoined)
@@ -140,6 +141,7 @@ public partial class Main
             var now = p.Ship;
             bool with = now != null && Dist(p.WorldX, p.WorldZ, now.X, now.Z) < 3;
             GD.Print(Invariant($"[mp] ships: rejoined aboard {aboard}, with the ship {with} ({p.WorldX:0}, {p.WorldZ:0}), depth {_world.Generator.Height(p.WorldX, p.WorldZ):0.0} ok={aboard && with}"));
+            await MpMeet49("ships40 back", dir); // now Silke sails home and all get off
             bool off = await WaitFor(() => !InGame || p.Ship == null, 90);
             await Wait(1);
             if (!InGame) return;
