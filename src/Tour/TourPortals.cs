@@ -12,7 +12,7 @@ using static System.FormattableString;
 namespace Gnomeworks;
 
 // 0.37 portals: single-player tour step "portals" and multiplayer step (group "portals", tools/mp_test.ps1). Rules in
-// src/Game/Portals.cs, authority src/Net/GameAuthority.Portals.cs, client src/Main/MainPortals.cs and src/UI/PortalWindow.cs.
+// src/Game/Portals.cs, authority src/Net/PortalNetwork.cs, client src/Main/MainPortals.cs and src/UI/PortalWindow.cs.
 public partial class Main
 {
     /// <summary>
@@ -150,7 +150,7 @@ public partial class Main
             var pcf = pc.GetFootprint();
             bool far = await WaitFor(() => pcf.DistanceTo(p.WorldX, p.WorldZ) < 6, 8);
             double dist = PortalRules.Distance(pb, pc);
-            GD.Print(Invariant($"[auto] portals: Heimportal bound {bound} ({shownB}), trip over {dist:0} m (range {_authority.PortalRange(team):0}) {far} ok={openedB && bound && shownHome && far && dist > _authority.PortalRange(team)}"));
+            GD.Print(Invariant($"[auto] portals: Heimportal bound {bound} ({shownB}), trip over {dist:0} m (range {_authority.Portals.Range(team):0}) {far} ok={openedB && bound && shownHome && far && dist > _authority.Portals.Range(team)}"));
 
             // 4) Two workers sent onto C step through to its Heimportal A (a quarter of the fee each).
             _session.Actions.Send(new PortalCommand("bind", pc.Id, pa.Id));

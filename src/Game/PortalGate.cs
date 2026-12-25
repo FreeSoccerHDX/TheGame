@@ -11,7 +11,7 @@ namespace Gnomeworks.Game;
 // - Who walks through: figures whose start or goal lies in the passage (NavSearch); for everybody else the portal stays one
 //   block, so no walk leads through a gate by accident. A walk into the gate comes from the front (its back edge counts as
 //   closed for that search) unless a building covers the front.
-// - The journey (GameAuthority.PortalGate.cs): a hero in the middle of the passage (TriggerDepth) starts the trip to the
+// - The journey (PortalNetwork.Gate.cs): a hero in the middle of the passage (TriggerDepth) starts the trip to the
 //   bound Heimportal; the window's "Reisen" starts one from anywhere in reach. It takes WarmupSeconds of simulated time and
 //   ends without any cost when he is hit, falls or goes away from the gate (StrayDistance). He must leave the gate
 //   (LeaveSlack) before it reacts to him again.

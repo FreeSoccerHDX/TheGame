@@ -179,7 +179,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(WorkerGiveCommand), "worker-give")] // 0.36 items into a worker's slots (GameAuthority.Occupants.cs)
 [JsonDerivedType(typeof(KickOutCommand), "kick-out")] // 0.36 "Rausholen": a worker out of a building (GameAuthority.Occupants.cs)
 [JsonDerivedType(typeof(DebugOccupantCommand), "occupant-debug")] // 0.36 tests: a worker asleep inside a building
-[JsonDerivedType(typeof(PortalCommand), "portal")] // 0.37 portals: travel, bind the Heimportal (GameAuthority.Portals.cs)
+[JsonDerivedType(typeof(PortalCommand), "portal")] // 0.37 portals: travel, bind the Heimportal (PortalNetwork.cs)
 [JsonDerivedType(typeof(CameraFocusCommand), "camera")] // 0.37 camera point: near simulation and unit interest around the camera (GameAuthority.CameraFocus.cs)
 [JsonDerivedType(typeof(MarkNodesCommand), "marks")] // 0.39 clearing marks of the demolish tool (GameAuthority.ClearMarks.cs)
 [JsonDerivedType(typeof(BoatCommand), "boat")] // 0.40 ships: sail, steer, board, get off, build (GameAuthority.Ships.cs)
@@ -561,8 +561,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(CampsEvent), "camps")] // 0.34 bandit camps (GameAuthority.Conquest.cs)
 [JsonDerivedType(typeof(SiegeHitEvent), "siege-hit")] // 0.34 blows on camps and settlement buildings
 [JsonDerivedType(typeof(BuildingsPlacedEvent), "bld-line")] // 0.36 a whole drawn wall/fence line in one event
-[JsonDerivedType(typeof(PortalTravelEvent), "portal-travel")] // 0.37 someone stepped through a portal (GameAuthority.Portals.cs)
-[JsonDerivedType(typeof(PortalGateEvent), "portal-gate")] // 0.40 a hero's journey warms up, ends or is refused (GameAuthority.PortalGate.cs)
+[JsonDerivedType(typeof(PortalTravelEvent), "portal-travel")] // 0.37 someone stepped through a portal (PortalNetwork.cs)
+[JsonDerivedType(typeof(PortalGateEvent), "portal-gate")] // 0.40 a hero's journey warms up, ends or is refused (PortalNetwork.Gate.cs)
 [JsonDerivedType(typeof(ClearMarksEvent), "marks")] // 0.39 clearing marks, to the clan only (GameAuthority.ClearMarks.cs)
 [JsonDerivedType(typeof(PingEvent), "ping")] // 0.42 a signal, to the sender's clan (GameAuthority.Pings.cs)
 [JsonDerivedType(typeof(CaveGateEvent), "cave-gate")] // 0.42 standing in a cave mouth or exit (GameAuthority.CaveGate.cs)
@@ -997,7 +997,7 @@ public sealed record DebugOccupantCommand(long UnitId, long BuildingId) : GameCo
 /// <summary>0.36 store history: asks for the samples of Item (stock key) over the last Minutes (5, 10 or 60); needs the research "Lagerbuch".</summary>
 public sealed record StockHistoryCommand(string Item, int Minutes) : GameCommand;
 /// <summary>
-/// 0.37 portals (GameAuthority.Portals.cs): Op "travel" = the sender's hero steps through portal BuildingId to portal Target
+/// 0.37 portals (PortalNetwork.cs): Op "travel" = the sender's hero steps through portal BuildingId to portal Target
 /// (in reach, own or clan portals, Target within range or the bound Heimportal; the fee comes from the portal team's store);
 /// Op "bind" = Target becomes the Heimportal of BuildingId (0 = none). Tests (AllowDebugCommands): "debug-finish" finishes the
 /// portal site BuildingId, "debug-place" puts a finished portal of the sender's team at cell (X, Z) if it may stand there;
@@ -1013,7 +1013,7 @@ public sealed record PortalCommand(string Op, long BuildingId, long Target = 0, 
 /// </summary>
 public sealed record PortalTravelEvent(int NetId, long UnitId, long From, long To, double X, double Z, double? Facing = null) : GameEvent;
 /// <summary>
-/// 0.40 a hero's journey (GameAuthority.PortalGate.cs): Op "start" = NetId's trip from portal From to portal To warms up for
+/// 0.40 a hero's journey (PortalNetwork.Gate.cs): Op "start" = NetId's trip from portal From to portal To warms up for
 /// Seconds (everybody: light and sound at both), "cancel" = it ended without a trip (everybody), "closed" = he stepped into
 /// the gate of From but there is no journey (only to him; a notice says why, his client opens the window).
 /// </summary>

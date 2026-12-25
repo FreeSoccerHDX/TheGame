@@ -9,7 +9,7 @@ namespace Gnomeworks;
 
 // 0.37 portals on the client: the window "Portal" (using a finished portal opens it), the build preview refuses portals
 // near enemy villages like the server (PortalRules.NearProblem), and PortalTravelEvent moves the own hero and shows a
-// flash at both portals (src/Game/Portals.cs, src/Net/GameAuthority.Portals.cs). 0.40: MainPortalGate.cs shows the
+// flash at both portals (src/Game/Portals.cs, src/Net/PortalNetwork.cs). 0.40: MainPortalGate.cs shows the
 // warm-up, the screen transition and the arrival of heroes.
 public partial class Main
 {

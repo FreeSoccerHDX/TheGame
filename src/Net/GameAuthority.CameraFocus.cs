@@ -18,15 +18,6 @@ namespace Gnomeworks.Net;
 // simulation; 0.47.1: its point still counts for what a guest receives (ViewCamera), like the host who reads everything.
 public sealed partial class GameAuthority
 {
-    sealed class CameraPoint
-    {
-        public double X, Z;
-        public CameraFocusRules.Anchor How;
-        public bool Valid;
-        /// <summary>0.47.1: the point counts for what the player receives (also zoomed far out, where Valid is false).</summary>
-        public bool View;
-    }
-
     readonly Dictionary<int, CameraPoint> _cameras = new();
     /// <summary>Valid camera points (refreshed with the unit classification; NearAnyPlayer walks this list).</summary>
     readonly List<CameraPoint> _cameraList = new();
@@ -122,12 +113,12 @@ public sealed partial class GameAuthority
     /// <summary>How the player's camera point was accepted (tests and the debug notice).</summary>
     public CameraFocusRules.Anchor CameraAnchorOf(int netId) => _cameras.TryGetValue(netId, out var c) ? c.How : CameraFocusRules.Anchor.None;
 
-    CameraPoint ValidCamera(int netId) => _journeys.TryGetValue(netId, out var j) ? j.Ahead // 0.40: during a portal trip's warm-up the target portal
-        : _cameras.TryGetValue(netId, out var c) && c.Valid ? c : null;
+    CameraPoint ValidCamera(int netId) => Portals.ViewAhead(netId) ?? ( // 0.40: during a portal trip's warm-up the target portal
+        _cameras.TryGetValue(netId, out var c) && c.Valid ? c : null);
 
     /// <summary>0.47.1: the point the player looks at for what it receives: as <see cref="ValidCamera"/>, but also while zoomed far out.</summary>
-    CameraPoint ViewCamera(int netId) => _journeys.TryGetValue(netId, out var j) ? j.Ahead
-        : _cameras.TryGetValue(netId, out var c) && c.View ? c : null;
+    CameraPoint ViewCamera(int netId) => Portals.ViewAhead(netId) ?? (
+        _cameras.TryGetValue(netId, out var c) && c.View ? c : null);
 
     /// <summary>Near visual events (arrows, blows, hits): within <paramref name="radius"/> of the hero or within the unit interest of the camera point.</summary>
     bool PlayerSees(int netId, Player p, double x, double z, double radius)
@@ -206,4 +197,14 @@ public sealed partial class GameAuthority
             : FormattableString.Invariant($"{CameraNotice}{c.X:0.0} {c.Z:0.0} {c.How}"), false));
         return true;
     }
+}
+
+/// <summary>What a player looks at besides his hero.</summary>
+internal sealed class CameraPoint
+{
+    public double X, Z;
+    public CameraFocusRules.Anchor How;
+    public bool Valid;
+    /// <summary>0.47.1: the point counts for what the player receives (also zoomed far out, where Valid is false).</summary>
+    public bool View;
 }

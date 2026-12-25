@@ -202,7 +202,7 @@ public sealed partial class GameAuthority
             }
         }
         else ClearQueues(units);
-        if (c.Order == UnitOrder.Build && PortalOrder(netId, units, c.Target) is int through) // 0.37: units onto an own portal step through to its Heimportal (GameAuthority.Portals.cs)
+        if (c.Order == UnitOrder.Build && Portals.Order(netId, units, c.Target) is int through) // 0.37: units onto an own portal step through to its Heimportal (PortalNetwork.cs)
         {
             FlushUnits();
             return through;

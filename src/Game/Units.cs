@@ -209,7 +209,7 @@ public sealed class Unit
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string WaitReason { get; set; }
     /// <summary>
-    /// 0.38 portals (GameAuthority.Portals.cs): the portal this unit walks to after a manual order; there it steps through
+    /// 0.38 portals (PortalNetwork.cs): the portal this unit walks to after a manual order; there it steps through
     /// to the portal's Heimportal and pays its share of the fee (nothing is paid before). 0 = none. Saved and synced, so a
     /// trip survives saving and loading.
     /// </summary>

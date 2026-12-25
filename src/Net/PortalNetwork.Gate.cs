@@ -14,9 +14,9 @@ namespace Gnomeworks.Net;
 // After an arrival, a refusal or a cancelled trip the gate reacts again only when he has left it (_gateOf); a hero who joins
 // or is loaded inside a gate counts as already seen by it.
 // Journeys are not saved: after loading the hero stands at the source portal and nothing was paid.
-public sealed partial class GameAuthority
+public sealed partial class PortalNetwork
 {
-    sealed class PortalJourney
+    sealed class Journey
     {
         public long From, To;
         public double Elapsed, Nearest = double.MaxValue;
@@ -24,35 +24,37 @@ public sealed partial class GameAuthority
         public CameraPoint Ahead;
     }
 
-    readonly Dictionary<int, PortalJourney> _journeys = new();
+    readonly Dictionary<int, Journey> _journeys = new();
     /// <summary>Per hero: the gate he stands in and that has already reacted to him (0 = none).</summary>
     readonly Dictionary<int, long> _gateOf = new();
     readonly List<int> _gateIds = new();
+    readonly List<Building> _near = new();
+    /// <summary>Turns from the front: front, right, left, back.</summary>
+    static readonly int[] SideOrder = { 0, 1, 3, 2 };
 
     /// <summary>0.40: a journey changed: net id, "start" | "cancel" | "closed", from, to (tests, logs).</summary>
-    public event Action<int, string, long, long> PortalJourneyChanged;
+    public event Action<int, string, long, long> JourneyChanged;
     /// <summary>0.40: heroes whose journey is warming up (tests).</summary>
-    public int PortalJourneys => _journeys.Count;
+    public int Journeys => _journeys.Count;
 
     void TellJourney(int netId, string op, long from, long to, string text = null)
     {
         var e = new PortalGateEvent(op, netId, from, to, op == "start" ? PortalGateRules.WarmupSeconds : 0);
-        if (op == "closed") Sink?.Send(netId, e);
-        else Sink?.Broadcast(e);
-        if (text != null && _players.ContainsKey(netId)) PortalRefuse(netId, text);
-        PortalJourneyChanged?.Invoke(netId, op, from, to);
+        if (op == "closed") _host.Send(netId, e);
+        else _host.Broadcast(e);
+        if (text != null && _host.Hero(netId, out _)) Refuse(netId, text);
+        JourneyChanged?.Invoke(netId, op, from, to);
     }
 
     /// <summary>Why this hero cannot travel between the portals now (null = he can); the fee is only looked at, not taken.</summary>
-    string JourneyProblem(int netId, Player p, Building from, Building to)
+    string JourneyProblem(int netId, Building from, Building to)
     {
         if (!PortalRules.IsPortal(from)) return PortalRules.TextGone;
         int team = VillageRules.TeamOf(from);
-        if (!MayUsePortalTeam(netId, team)) return PortalRules.TextNotOwn;
+        if (!_host.MayUse(netId, team)) return PortalRules.TextNotOwn;
         if (!PortalRules.Ready(from)) return from.Construction == null ? string.Format(DefenseRules.TextWreckedRefused, "Das Portal") : PortalRules.TextNotReady;
-        if (PortalRules.TargetProblem(from, to, PortalRange(from), t => MayUsePortalTeam(netId, t)) is { } problem) return problem;
-        if (Village == null) return null;
-        string missing = PayRules.MissingList(PortalFee(team), PayFrom(team, p));
+        if (PortalRules.TargetProblem(from, to, Range(from), t => _host.MayUse(netId, t)) is { } problem) return problem;
+        string missing = _host.Missing(team, netId, Fee(team));
         return missing.Length > 0 ? string.Format(PortalRules.TextMissing, missing) : null;
     }
 
@@ -64,54 +66,57 @@ public sealed partial class GameAuthority
             CancelJourney(netId, null);
         }
         var (x, z) = PortalGateRules.Middle(to, BuildingDatabase.Get(to.Def));
-        _journeys[netId] = new PortalJourney
+        _journeys[netId] = new Journey
         {
             From = from.Id, To = to.Id, Ahead = new CameraPoint { X = x, Z = z, Valid = true, How = CameraFocusRules.Anchor.Building },
         };
         TellJourney(netId, "start", from.Id, to.Id);
-        RefreshInterest(netId);
+        _host.RefreshView(netId);
     }
+
+    /// <summary>During the warm-up the player's camera point is the target (null = no journey).</summary>
+    internal CameraPoint ViewAhead(int netId) => _journeys.TryGetValue(netId, out var j) ? j.Ahead : null;
 
     void CancelJourney(int netId, string text)
     {
         if (_journeys.Remove(netId, out var j)) TellJourney(netId, "cancel", j.From, j.To, text);
     }
 
-    /// <summary>Hook of HurtHero.</summary>
-    void JourneyHurt(int netId) => CancelJourney(netId, PortalGateRules.TextHurt);
+    /// <summary>An enemy hit the hero.</summary>
+    internal void HeroHurt(int netId) => CancelJourney(netId, PortalGateRules.TextHurt);
 
     /// <summary>The hero stepped into the gate.</summary>
-    void StepIntoGate(int netId, Player p, Building portal)
+    void StepIntoGate(int netId, Building portal)
     {
         Building home = null;
         string why;
-        if (!MayUsePortalTeam(netId, VillageRules.TeamOf(portal)))
+        if (!_host.MayUse(netId, VillageRules.TeamOf(portal)))
         {
-            PortalRefuse(netId, PortalRules.TextNotOwn);
+            Refuse(netId, PortalRules.TextNotOwn);
             return;
         }
         if (portal.PortalHome == 0) why = PortalGateRules.TextNoTarget;
-        else if ((why = PortalRules.UnitTripProblem(portal, Buildings.Get, t => MayUsePortalTeam(netId, t))) == null)
-            why = JourneyProblem(netId, p, portal, home = Buildings.Get(portal.PortalHome));
+        else if ((why = PortalRules.UnitTripProblem(portal, Buildings.Get, t => _host.MayUse(netId, t))) == null)
+            why = JourneyProblem(netId, portal, home = Buildings.Get(portal.PortalHome));
         if (why == null) StartJourney(netId, portal, home);
         else TellJourney(netId, "closed", portal.Id, portal.PortalHome, why);
     }
 
     /// <summary>Every tick: heroes step into gates, journeys warm up, end or depart.</summary>
-    void TickPortalGates(double dt)
+    void TickGates(double dt)
     {
         if (_portals.Count == 0 && _journeys.Count == 0 && _gateOf.Count == 0) return;
         _gateIds.Clear();
         _gateIds.AddRange(_gateOf.Keys);
         foreach (int id in _gateIds)
-            if (!_players.ContainsKey(id)) _gateOf.Remove(id);
+            if (!_host.Hero(id, out _)) _gateOf.Remove(id);
         _gateIds.Clear();
-        _gateIds.AddRange(_players.Keys);
+        _gateIds.AddRange(_host.Heroes);
         foreach (int id in _journeys.Keys)
-            if (!_players.ContainsKey(id)) _gateIds.Add(id);
+            if (!_host.Hero(id, out _)) _gateIds.Add(id);
         foreach (int id in _gateIds)
         {
-            if (!_players.TryGetValue(id, out var p))
+            if (!_host.Hero(id, out var p))
             {
                 CancelJourney(id, null); // he left the game
                 continue;
@@ -122,7 +127,7 @@ public sealed partial class GameAuthority
             if (gate != null && known != gate.Id)
             {
                 known = gate.Id;
-                if (seen && !_journeys.ContainsKey(id) && !HeroIsDown(id) && !p.Swimming) StepIntoGate(id, p, gate);
+                if (seen && !_journeys.ContainsKey(id) && !p.Down && !p.Swimming) StepIntoGate(id, gate);
             }
             _gateOf[id] = known;
             if (_journeys.TryGetValue(id, out var j)) StepJourney(id, p, j, dt);
@@ -138,20 +143,20 @@ public sealed partial class GameAuthority
         return null;
     }
 
-    void StepJourney(int netId, Player p, PortalJourney j, double dt)
+    void StepJourney(int netId, PortalHero p, Journey j, double dt)
     {
         var from = Buildings.Get(j.From);
         var to = Buildings.Get(j.To);
         int team = from != null ? VillageRules.TeamOf(from) : 0;
         string broken = !PortalRules.IsPortal(from) ? PortalRules.TextGone
             : !PortalRules.Ready(from) ? PortalRules.TextNotReady
-            : PortalRules.TargetProblem(from, to, double.MaxValue, t => MayUsePortalTeam(netId, t));
+            : PortalRules.TargetProblem(from, to, double.MaxValue, t => _host.MayUse(netId, t));
         if (broken != null)
         {
             CancelJourney(netId, string.Format(PortalGateRules.TextBroken, broken));
             return;
         }
-        if (HeroIsDown(netId))
+        if (p.Down)
         {
             CancelJourney(netId, null);
             return;
@@ -159,36 +164,29 @@ public sealed partial class GameAuthority
         var (mx, mz) = PortalGateRules.Middle(from, BuildingDatabase.Get(from.Def));
         double d = Dist(p.X, p.Z, mx, mz);
         j.Nearest = Math.Min(j.Nearest, d);
-        if (d > j.Nearest + PortalGateRules.StrayDistance || from.GetFootprint().DistanceTo(p.X, p.Z) > PortalRules.UseReach + ReachSlack)
+        if (d > j.Nearest + PortalGateRules.StrayDistance || from.GetFootprint().DistanceTo(p.X, p.Z) > PortalRules.UseReach + GameAuthority.ReachSlack)
         {
             CancelJourney(netId, PortalGateRules.TextLeft);
             return;
         }
         j.Elapsed += dt;
         if (j.Elapsed < PortalGateRules.WarmupSeconds - 1e-6) return;
-        var fee = PortalFee(team);
-        if (!PayPortalFee(team, fee, out string missing, netId, p))
+        var fee = Fee(team);
+        if (!_host.Pay(team, netId, fee))
         {
-            CancelJourney(netId, string.Format(PortalRules.TextMissing, missing));
+            CancelJourney(netId, string.Format(PortalRules.TextMissing, _host.Missing(team, netId, fee)));
             return;
         }
         _journeys.Remove(netId);
-        ArriveThroughPortal(netId, p, from, to, fee);
+        Arrive(netId, from, to, fee);
     }
 
-    void ArriveThroughPortal(int netId, Player p, Building from, Building to, List<BuildCost> fee)
+    void Arrive(int netId, Building from, Building to, List<BuildCost> fee)
     {
-        var (x, z, side) = PortalArrivalSpot(to, 0, netId, hero: true);
-        p.X = x;
-        p.Z = z;
-        p.Swimming = false;
+        var (x, z, side) = ArrivalSpot(to, 0, netId, hero: true);
         _gateOf[netId] = PortalGateRules.Inside(to, BuildingDatabase.Get(to.Def), x, z) ? to.Id : 0;
-        foreach (var cs in _combat.Values)
-            if (cs.TargetNet == netId) cs.TargetNet = 0;
-        Sink?.Broadcast(new PortalTravelEvent(netId, 0, from.Id, to.Id, x, z, Math.Round(PortalGateRules.FacingOut(side), 4)));
-        Sink?.Send(netId, new NoticeEvent($"Durch das Portal gereist ({PortalRules.FeeText(fee)})", false));
-        PlayerRespawned?.Invoke(netId, x, z); // NetServer: the jump is no implausible move; 0.20 interest follows
-        PortalUsed?.Invoke(netId, 0, from.Id, to.Id);
+        _host.MoveHero(new PortalTravelEvent(netId, 0, from.Id, to.Id, x, z, Math.Round(PortalGateRules.FacingOut(side), 4)), $"Durch das Portal gereist ({PortalRules.FeeText(fee)})");
+        Used?.Invoke(netId, 0, from.Id, to.Id);
     }
 
     /// <summary>
@@ -197,18 +195,18 @@ public sealed partial class GameAuthority
     /// heroes, and not cut off from the gate by a building; no place in front: the other sides. All covered: a hero stands in
     /// the gate itself (he can walk or travel away from there), a unit at the nearest free spot as before.
     /// </summary>
-    public (double X, double Z, int Rotation) PortalArrivalSpot(Building to, int slot = 0, int netId = 0, bool hero = false)
+    public (double X, double Z, int Rotation) ArrivalSpot(Building to, int slot = 0, int netId = 0, bool hero = false)
     {
         var def = BuildingDatabase.Get(to.Def);
         var near = new List<Footprint>();
-        Buildings.Near(to.GetFootprint(def).CenterX, to.GetFootprint(def).CenterZ, 12, _doorNear);
-        foreach (var o in _doorNear)
+        Buildings.Near(to.GetFootprint(def).CenterX, to.GetFootprint(def).CenterZ, 12, _near);
+        foreach (var o in _near)
         {
             var od = BuildingDatabase.Get(o.Def);
             if (o.Id == to.Id || o.Level != to.Level || LevelRules.IsWalkable(o, od) || WalkRules.Passes(WalkRules.TopOf(od), 0f)) continue;
             near.Add(o.GetFootprint(od));
         }
-        double clear = Math.Max(PlayerRadius, UnitRules.Radius) + 0.05;
+        double clear = Math.Max(GameAuthority.PlayerRadius, UnitRules.Radius) + 0.05;
         foreach (int turn in SideOrder)
         {
             int side = ((to.Rotation + turn) % 4 + 4) % 4;
@@ -218,9 +216,7 @@ public sealed partial class GameAuthority
             for (int i = 0; i < PortalRules.ArrivalSlots; i++)
             {
                 var (x, z) = PortalRules.Arrival(to, slot + i, side);
-                if (GroundAt != null && (!StandSpots.Standable(GroundAt, x, z, WaterLevel) || Math.Abs(GroundAt(x, z) - GroundAt(inX, inZ)) > 1.2f)) continue;
-                if (ObstacleAt(x, z, (float)clear) || InMineFill(x, z, (float)clear)) continue;
-                if (_players.Any(o => o.Key != netId && Dist(o.Value.X, o.Value.Z, x, z) < 0.75)) continue;
+                if (!_host.RoomFor(x, z, clear, inX, inZ) || HeroStandsAt(x, z, netId)) continue;
                 bool open = true;
                 for (int k = 0; k <= 8 && open; k++) // from the gate's threshold to the place
                 {
@@ -235,9 +231,16 @@ public sealed partial class GameAuthority
             var (mx, mz) = PortalGateRules.Middle(to, def);
             return (mx, mz, to.Rotation);
         }
-        int door = DoorOf(to)?.Rotation ?? to.Rotation;
+        int door = _host.DoorSide(to);
         var (ax, az) = PortalRules.Arrival(to, slot, door);
-        var (fx, fz) = FreeSpot(ax, az);
+        var (fx, fz) = _host.FreeSpot(ax, az);
         return (fx, fz, door);
+    }
+
+    bool HeroStandsAt(double x, double z, int except)
+    {
+        foreach (int id in _host.Heroes)
+            if (id != except && _host.Hero(id, out var o) && Dist(o.X, o.Z, x, z) < 0.75) return true;
+        return false;
     }
 }

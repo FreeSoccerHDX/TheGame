@@ -468,11 +468,7 @@
     "team {0} upkeep {1}/{2} hungry={3}": "team {0} upkeep {1}/{2} hungry={3!}",
     "{0} ist jetzt {1}": "{0} is now {1}"
   },
-  "src/Net/GameAuthority.PortalGate.cs": {
-    "Durch das Portal gereist ({0})": "Traveled through the portal ({0})"
-  },
-  "src/Net/GameAuthority.Portals.cs": {
-    "Zum Portal: {0} → Heimportal ({1} je Einheit)": "To the portal: {0} → home portal ({1} per unit)",
+  "src/Net/GameAuthority.PortalHost50.cs": {
     "{0} ({1} Einheiten)": "{0} ({1} {1|unit|units})"
   },
   "src/Net/GameAuthority.Power.cs": {
@@ -513,6 +509,12 @@
   },
   "src/Net/GameAuthority.Wonder46.cs": {
     "Clan {0}": "Clan {0!}"
+  },
+  "src/Net/PortalNetwork.Gate.cs": {
+    "Durch das Portal gereist ({0})": "Traveled through the portal ({0})"
+  },
+  "src/Net/PortalNetwork.cs": {
+    "Zum Portal: {0} → Heimportal ({1} je Einheit)": "To the portal: {0} → home portal ({1} per unit)"
   },
   "src/Net/PowerOverview46.cs": {
     "Erzeugung {0} von {1} kW · Verbrauch {2} kW (davon Pflicht {3} kW)": "Production {0} of {1} kW · Consumption {2} kW ({3} kW of it required)",

@@ -327,7 +327,7 @@ public sealed partial class GameAuthority
         HeroHurt49(netId);
         amount = HeroDamageTaken(netId, amount); // 0.16: "Leben" and "Rüstung" (GameAuthority.Runes.cs)
         p.Vitals.Set(p.Vitals.Food, p.Vitals.Water, Math.Max(0f, p.Vitals.Health - amount));
-        JourneyHurt(netId); // 0.40: a hit ends the warm-up of a portal trip (GameAuthority.PortalGate.cs)
+        Portals.HeroHurt(netId); // 0.40: a hit ends the warm-up of a portal trip (PortalNetwork.Gate.cs)
         bool dead = p.Vitals.Health <= 1e-3f;
         SendHit(new CombatHitEvent(0, netId, by?.Id ?? 0, 0, amount, dead, p.X, p.Z), p.X, p.Z);
         if (dead) DefeatHero(netId, p, KillerName49(by));
@@ -538,7 +538,7 @@ public sealed partial class GameAuthority
             c.TargetNet = 0;
             c.Running = raiding;
             if (raiding && SiegeStep(u, b, c, kind, dt)) return; // 0.14: walls and buildings, roughly (GameAuthority.Defense.cs)
-            if (PortalSiegeStep(u, b, c, kind, hx, hz, leash, dt)) return; // 0.37: portals near bandits; 0.38: hostile raiders, wolves (GameAuthority.Portals.cs)
+            if (PortalSiegeStep(u, b, c, kind, hx, hz, leash, dt)) return; // 0.37: portals near bandits; 0.38: hostile raiders, wolves (GameAuthority.PortalHost50.cs)
             WanderStep(u, b, c, kind, hx, hz, raiding ? 8 : kind.WanderRadius, dt);
             return;
         }
@@ -624,7 +624,7 @@ public sealed partial class GameAuthority
             c.Returning = false;
             return;
         }
-        if (!c.Returning && PortalSiegeStep(u, b, c, kind, hx, hz, leash, dt)) return; // 0.37: portals near bandits; 0.38: hostile raiders, wolves (GameAuthority.Portals.cs)
+        if (!c.Returning && PortalSiegeStep(u, b, c, kind, hx, hz, leash, dt)) return; // 0.37: portals near bandits; 0.38: hostile raiders, wolves (GameAuthority.PortalHost50.cs)
         if (c.Returning)
         {
             c.Running = false;

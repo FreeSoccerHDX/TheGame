@@ -52,7 +52,7 @@
       "src/Game/Towers.cs", "src/Game/Transport.cs", "src/Game/Troops44.cs", "src/Game/Upgrade*", "src/Game/Collective*", "src/Game/Housing45.cs", "src/Game/Wonder46.cs",
       "src/Game/Ruins.cs", "src/Game/Ships.cs", "src/Game/Siege45.cs", "src/Game/Military.cs", "src/Game/Threat*", "src/Game/Warnings44.cs", "src/Game/Defense.cs", "src/Game/Economy36.cs",
       "src/Game/PayRules.cs", "src/Game/Piers.cs", "src/Game/Population45.cs", "src/Game/StockHistory.cs", "src/Game/TradeGoods.cs", "src/Game/Factions.cs", "src/Game/TableRules.cs",
-      "src/Game/BuildingStock.cs", "src/Game/Generators.cs", "src/Game/LateMilitary46.cs", "src/Game/Boats.cs", "src/Net/PowerOverview46.cs", "src/Net/GameAuthority.P*",
+      "src/Game/BuildingStock.cs", "src/Game/Generators.cs", "src/Game/LateMilitary46.cs", "src/Game/Boats.cs", "src/Net/PowerOverview46.cs", "src/Net/GameAuthority.P*", "src/Net/Portal*",
       "src/Net/GameAuthority.Ship*", "src/Net/GameAuthority.Harbour.cs", "src/Net/GameAuthority.Transport.cs", "src/Net/GameAuthority.Troop*", "src/Net/GameAuthority.Up*",
       "src/Net/GameAuthority.Raid*", "src/Net/GameAuthority.Military.cs", "src/Net/GameAuthority.LateMilitary46.cs", "src/Net/GameAuthority.Storage49.cs", "src/Net/GameAuthority.Econ*",
       "src/Net/GameAuthority.CollectiveUpgrades.cs", "src/Net/GameAuthority.Siege45.cs", "src/Net/GameAuthority.Wonder46.cs", "src/Main/MainPort*", "src/Main/MainPower*",
