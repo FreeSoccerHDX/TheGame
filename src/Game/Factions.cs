@@ -645,6 +645,16 @@ public static class FactionRules
         return null;
     }
 
+    /// <summary>One swap of an offer was made (hero or ship): stock, resources and relation.</summary>
+    public static void Swapped(FactionState s, int offer, int team)
+    {
+        var o = FactionDatabase.Archetype(s.Archetype).Offers[offer];
+        s.Stock[offer]--;
+        s.Trades++;
+        s.Resources += o.Value;
+        ChangeRelation(s, team, o.Relation);
+    }
+
     /// <summary>"10 Holz" with the item's German name.</summary>
     public static string Amount(string item, int count) => VillageRules.Amount(item, count);
 }

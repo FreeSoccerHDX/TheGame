@@ -61,6 +61,7 @@ public sealed partial class GameAuthority
 
     bool HandleBoats(int netId, Player p, GameCommand command)
     {
+        if (HandleShipTrade(netId, command)) return true; // 0.52 (GameAuthority.ShipTrade.cs)
         if (command is not BoatCommand c) return Boats.Count > 0 && LandActionRefused(netId, command);
         if (!double.IsFinite(c.X) || !double.IsFinite(c.Z)) return true;
         switch (c.Op)
@@ -70,11 +71,16 @@ public sealed partial class GameAuthority
                 for (int i = 0; i < ships.Count; i++)
                 {
                     var (ox, oz) = UnitRules.FormationOffset(i, ships.Count);
+                    InterruptTrip(ships[i]);
                     SailTo(ships[i].Id, c.X + ox * 9, c.Z + oz * 9, netId);
                 }
                 break;
             case "stop":
-                foreach (var b in ControlledBoats(netId, c)) StopBoat(b.Id);
+                foreach (var b in ControlledBoats(netId, c))
+                {
+                    StopBoat(b.Id);
+                    InterruptTrip(b);
+                }
                 break;
             case "steer":
                 SteerShip(netId, c);
@@ -116,7 +122,9 @@ public sealed partial class GameAuthority
             if (c.X != 0 || c.Z != 0) ShipRefuse(netId, ShipTexts.NotHelm);
             return;
         }
-        if (Fleet.Steer(b, c.X, c.Z)) _fetching.Remove(b.Id);
+        if (!Fleet.Steer(b, c.X, c.Z)) return;
+        _fetching.Remove(b.Id);
+        InterruptTrip(b);
     }
 
     void ScrapShip(int netId, BoatCommand c)
@@ -127,6 +135,12 @@ public sealed partial class GameAuthority
             ShipRefuse(netId, ShipTexts.NotEmpty);
             return;
         }
+        if (b.Hold != null && (Village == null || b.Hold.Any(h => FreeOf(b.Team, h.Item, fresh: true) < h.Count)))
+        {
+            ShipRefuse(netId, ShipTradeRules.TextScrapFull);
+            return;
+        }
+        UnloadCargo(b); // 0.52: before the material, which may be cut off by a full store
         if (Village != null)
         {
             foreach (var m in b.Spec.Cost) StockAdd(b.Team, m.Item, (int)Math.Floor(m.Amount * HarbourRules.ScrapShare));
@@ -345,7 +359,9 @@ public sealed partial class GameAuthority
     bool FetchPeople(Boat b, double x, double z, int askedBy = 0)
     {
         if (_fetching.Contains(b.Id)) return true;
-        if (_fetched.Contains(b.Id) || b.Order != BoatOrder.Idle || !SailTo(b.Id, x, z)) return false;
+        if (_fetched.Contains(b.Id) || b.Order != BoatOrder.Idle) return false;
+        InterruptTrip(b); // 0.52: people first
+        if (!SailTo(b.Id, x, z)) return false;
         _fetched.Add(b.Id);
         _fetching.Add(b.Id);
         if (askedBy != 0) Sink?.Send(askedBy, new NoticeEvent(string.Format(ShipTexts.Comes, b.Spec.TheName), false));
@@ -578,6 +594,7 @@ public sealed partial class GameAuthority
             PutAshore(b, b.Crew?.ToList() ?? new List<Unit>(), b.Heroes?.ToList() ?? new List<BoatHero>(), land.X, land.Z, false);
         }
         NoticeTeam(b.Team, string.Format(people ? ShipTexts.Sunk : ShipTexts.SunkEmpty, b.Spec.TheName));
+        if (b.Hold != null) NoticeTeam(b.Team, $"Mit dem Schiff verloren: {ShipTradeRules.CargoText(b)}"); // 0.52
         _shipRepairPaid.Remove(id);
         return RemoveBoat(id, sunk: true);
     }

@@ -42,6 +42,7 @@ public sealed class BoatFleet
         public readonly Dictionary<long, int> Known = new();
         public readonly Dictionary<long, (double X, double Z, float H, float S)> Sent = new();
         public double Far;
+        public int Team;
     }
 
     readonly Dictionary<long, Run> _runs = new();
@@ -229,6 +230,21 @@ public sealed class BoatFleet
         if (b == null) return;
         RunOf(b).Rev++;
         Boats.Touch(b);
+    }
+
+    /// <summary>0.52: metres left to the goal along the course (an estimate while the route is searched; 0 = lies still).</summary>
+    internal double LeftOf(Boat b)
+    {
+        if (b.Order is not (BoatOrder.Route or BoatOrder.Sail)) return 0;
+        var c = RunOf(b).Course;
+        if (b.Order == BoatOrder.Route || c.Ended) return Dist(b.X, b.Z, b.GoalX, b.GoalZ) * 1.2;
+        double sum = 0, x = b.X, z = b.Z;
+        for (int i = c.At; i < c.Points.Count; i++)
+        {
+            sum += Dist(x, z, c.Points[i].X, c.Points[i].Z);
+            (x, z) = c.Points[i];
+        }
+        return sum;
     }
 
     // ---------------------------------------------------------------- tick
@@ -443,6 +459,12 @@ public sealed class BoatFleet
             bool far = w.Far >= BoatRules.FarPoseInterval;
             if (far) w.Far = 0;
             _poses.Clear();
+            int team = _host.TeamOf(netId);
+            if (w.Team != team) // 0.52: another clan: hold and trips are told to its own clan only
+            {
+                w.Team = team;
+                foreach (long id in w.Known.Keys.ToList()) w.Known[id] = 0;
+            }
             foreach (var b in _afloat)
             {
                 if (Boats.Get(b.Id) != b) continue;
@@ -460,7 +482,9 @@ public sealed class BoatFleet
                 {
                     w.Known[b.Id] = now;
                     w.Sent[b.Id] = (b.X, b.Z, b.Heading, b.Speed);
-                    _host.Send(netId, new BoatUpsertEvent(b.Clone()));
+                    var copy = b.Clone();
+                    if (b.Team != team) (copy.Hold, copy.Trip) = (null, null);
+                    _host.Send(netId, new BoatUpsertEvent(copy));
                     continue;
                 }
                 if (w.Sent.TryGetValue(b.Id, out var s) && s.X == b.X && s.Z == b.Z && s.H == b.Heading && s.S == b.Speed) continue;

@@ -34,6 +34,8 @@ public sealed class BoatSpec
     public float Health { get; init; } = 100f;
     /// <summary>People it carries (heroes and units).</summary>
     public int Capacity { get; init; }
+    /// <summary>0.52: pieces of goods its hold takes, whoever is aboard (0 = no hold).</summary>
+    public int Hold { get; init; }
     /// <summary>Players select, order and board it (false: it belongs to a workplace, e.g. the fisher).</summary>
     public bool Orderable { get; init; } = true;
     /// <summary>Price from the village stockpile and work seconds in the harbour (empty = not built there).</summary>
@@ -54,14 +56,14 @@ public static class BoatRules
     {
         new BoatSpec
         {
-            Id = Small, Name = "Segelboot", TheName = "Das Segelboot", Icon = "build_boat_small.png", Capacity = 4,
+            Id = Small, Name = "Segelboot", TheName = "Das Segelboot", Icon = "build_boat_small.png", Capacity = 4, Hold = 30,
             Description = "Kleines Boot für kurze Fahrten, kommt auch in flaches Wasser",
             MinDepth = 0.45f, Length = 5.6f, Width = 1.9f, Speed = 7f, Accel = 2.2f, TurnRate = 1.1f, Health = 150f,
             Cost = { new BuildCost { Item = "item.planks", Amount = 25 }, new BuildCost { Item = "item.wood", Amount = 15 } }, BuildSeconds = 45,
         },
         new BoatSpec
         {
-            Id = Large, Name = "Großes Segelschiff", TheName = "Das große Segelschiff", Icon = "build_boat_large.png", Capacity = 12,
+            Id = Large, Name = "Großes Segelschiff", TheName = "Das große Segelschiff", Icon = "build_boat_large.png", Capacity = 12, Hold = 120,
             Description = "Großes Schiff für weite Fahrten übers Meer, schneller, braucht tieferes Wasser",
             MinDepth = 0.8f, Length = 11f, Width = 3.4f, Speed = 10f, Accel = 1.6f, TurnRate = 0.6f, Health = 400f,
             Cost = { new BuildCost { Item = "item.planks", Amount = 70 }, new BuildCost { Item = "item.wood", Amount = 50 }, new BuildCost { Item = "item.cloth", Amount = 10 } }, // 0.49: sails of Tuch (8 wool before)
@@ -163,6 +165,12 @@ public sealed class Boat
     /// <summary>What a fishing boat does (Fishing40.cs).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public FishingTask Task { get; set; }
+    /// <summary>0.52: goods in the hold (only the own clan is told).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<ItemStack> Hold { get; set; }
+    /// <summary>0.52: the trade trip it is on (ShipTrade.cs; only the own clan is told).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ShipTrip Trip { get; set; }
 
     [JsonIgnore] public BoatSpec Spec => BoatRules.Get(Kind);
     [JsonIgnore] public int Aboard => (Crew?.Count ?? 0) + (Heroes?.Count ?? 0);
@@ -178,6 +186,8 @@ public sealed class Boat
         var c = (Boat)MemberwiseClone();
         c.Crew = Crew?.Select(u => u.Clone()).ToList();
         c.Heroes = Heroes?.Select(h => h.Clone()).ToList();
+        c.Hold = Hold?.ToList();
+        c.Trip = Trip?.Clone();
         return c;
     }
 }
@@ -306,6 +316,8 @@ public sealed class BoatStore
                 if (b == null || b.Id <= 0 || !BoatRules.Known(b.Kind) || !double.IsFinite(b.X) || !double.IsFinite(b.Z)) continue;
                 b.Crew?.RemoveAll(u => u == null || u.Id <= 0);
                 b.Heroes?.RemoveAll(h => h == null);
+                b.Hold?.RemoveAll(h => h.IsEmpty);
+                if (b.Hold is { Count: 0 }) b.Hold = null;
                 foreach (var h in b.Heroes ?? new List<BoatHero>()) h.Net = 0; // nobody is connected yet
                 if (b.Order == BoatOrder.Steer) b.Order = BoatOrder.Idle;
                 if (b.Order == BoatOrder.Sail) b.Order = BoatOrder.Route; // the route is searched again

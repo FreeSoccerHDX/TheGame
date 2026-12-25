@@ -185,10 +185,7 @@ public sealed partial class GameAuthority
             Village.Add(team, o.Get, get);
             given += o.GiveCount;
             got += get;
-            s.Stock[offer]--;
-            s.Trades++;
-            s.Resources += o.Value;
-            FactionRules.ChangeRelation(s, team, o.Relation);
+            FactionRules.Swapped(s, offer, team);
         }
         SyncVillage(team, o.Give, o.Get);
         s.Contacted ??= new List<int>();

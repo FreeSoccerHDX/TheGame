@@ -309,7 +309,7 @@ public static class MpRules49Rights
         [typeof(PingCommand)] = "own clan (pings 0.42)", [typeof(StockHistoryCommand)] = "own clan's numbers", [typeof(FactionCommand)] = "NPC settlement, own clan's stock (factions)",
         // rules of their own between clans
         [typeof(DiplomacyCommand)] = "clans, diplomacy", [typeof(TradeCommand)] = "diplomacy: trade", [typeof(EventChoiceCommand)] = "events 0.33",
-        [typeof(HitEnemyCommand)] = "mp49 pvp", [typeof(HitBuildingCommand)] = "mp49 pvp", [typeof(BoatCommand)] = "ships: strangers (ShipTests)",
+        [typeof(HitEnemyCommand)] = "mp49 pvp", [typeof(HitBuildingCommand)] = "mp49 pvp", [typeof(BoatCommand)] = "ships: strangers (ShipTests)", [typeof(ShipTradeCommand)] = "shiptrade52: refused",
     };
 
     static void EveryCommandCovered()

@@ -183,6 +183,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(PortalCommand), "portal")] // 0.37 portals: travel, bind the Heimportal (PortalNetwork.cs)
 [JsonDerivedType(typeof(CameraFocusCommand), "camera")] // 0.37 camera point: near simulation and unit interest around the camera (GameAuthority.CameraFocus.cs)
 [JsonDerivedType(typeof(MarkNodesCommand), "marks")] // 0.39 clearing marks of the demolish tool (GameAuthority.ClearMarks.cs)
+[JsonDerivedType(typeof(ShipTradeCommand), "ship-trade")] // 0.52 trading ships (GameAuthority.ShipTrade.cs)
 [JsonDerivedType(typeof(BoatCommand), "boat")] // 0.40 ships: sail, steer, board, get off, build (GameAuthority.Ships.cs)
 [JsonDerivedType(typeof(PingCommand), "ping")] // 0.42 signals to the own clan (GameAuthority.Pings.cs)
 public abstract record GameCommand;
@@ -569,6 +570,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(ClearMarksEvent), "marks")] // 0.39 clearing marks, to the clan only (GameAuthority.ClearMarks.cs)
 [JsonDerivedType(typeof(PingEvent), "ping")] // 0.42 a signal, to the sender's clan (GameAuthority.Pings.cs)
 [JsonDerivedType(typeof(CaveGateEvent), "cave-gate")] // 0.42 standing in a cave mouth or exit (GameAuthority.CaveGate.cs)
+[JsonDerivedType(typeof(ShipReachEvent), "ship-reach")] // 0.52 settlements a ship can trade with (GameAuthority.ShipTrade.cs)
 [JsonDerivedType(typeof(BoatUpsertEvent), "boat")] // 0.40 boats (BoatFleet.cs)
 [JsonDerivedType(typeof(BoatRemovedEvent), "boat-")]
 [JsonDerivedType(typeof(BoatPosesEvent), "boat-poses")]
@@ -1054,6 +1056,14 @@ public sealed record CaveGateEvent(string Op, int Cave, CaveAction Action, doubl
 /// </summary>
 public sealed record BoatCommand(string Op, long Boat = 0, double X = 0, double Z = 0, List<long> Boats = null, List<long> Units = null,
     bool Hero = false, long Building = 0, string Kind = null, int Index = 0) : GameCommand;
+/// <summary>
+/// 0.52 trading ships (GameAuthority.ShipTrade.cs). Op "reach" = which settlements can Boat trade with (answer ShipReachEvent);
+/// "start" = swap offer Offer of settlement Faction Count times per trip, Repeat = a standing route; "unload" = bring the
+/// cargo to the harbour; "end" = stop the trip, the cargo stays aboard.
+/// </summary>
+public sealed record ShipTradeCommand(string Op, long Boat, int Faction = -1, int Offer = 0, int Count = 1, bool Repeat = false) : GameCommand;
+/// <summary>0.52 to the player who asked: the settlements as Boat reaches them from Harbour (0 = no harbour); Searching = ask again.</summary>
+public sealed record ShipReachEvent(long Boat, long Harbour, bool Searching, List<ShipReach> Sites) : GameEvent;
 /// <summary>0.40: a boat the player knows (own clan everywhere, others near): new or changed, with everybody aboard.</summary>
 public sealed record BoatUpsertEvent(Boat Boat) : GameEvent;
 /// <summary>0.40: a boat is gone (Sunk: it went down) or out of the player's view.</summary>

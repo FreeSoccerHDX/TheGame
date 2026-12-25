@@ -23,7 +23,15 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>All boats (the session's store on a host; set by the owner of the world).</summary>
-    public BoatStore Boats { get => Fleet.Boats; set => Fleet.Boats = value; }
+    public BoatStore Boats
+    {
+        get => Fleet.Boats;
+        set
+        {
+            Fleet.Boats = value;
+            ResetShipTrade(); // GameAuthority.ShipTrade.cs
+        }
+    }
     /// <summary>Area boats may sail in (world bounds without the edge; set by the owner of the world; null = unlimited).</summary>
     public (double MinX, double MinZ, double MaxX, double MaxZ)? WaterBounds { get => Fleet.Bounds; set => Fleet.Bounds = value; }
     /// <summary>Depths of the world's water with the buildings in it (piers, water wheels) as obstacles.</summary>
@@ -33,7 +41,11 @@ public sealed partial class GameAuthority
     public event Action<Boat> BoatRouteFailed { add => Fleet.RouteFailed += value; remove => Fleet.RouteFailed -= value; }
 
     public Boat SpawnBoat(string kind, int team, double x, double z, float heading = 0, long home = 0, int rowers = 0) => Fleet.Spawn(kind, team, x, z, heading, home, rowers);
-    public bool RemoveBoat(long id, bool sunk = false) => Fleet.Remove(id, sunk);
+    public bool RemoveBoat(long id, bool sunk = false)
+    {
+        ForgetShipTrade(id);
+        return Fleet.Remove(id, sunk);
+    }
     public bool SailTo(long id, double x, double z, int askedBy = 0) => Fleet.SailTo(id, x, z, askedBy);
     public void StopBoat(long id) => Fleet.Stop(id);
     void BoatChanged(Boat b) => Fleet.Changed(b);
@@ -49,6 +61,7 @@ public sealed partial class GameAuthority
             return;
         }
         TickShips(dt); // boarding, heroes at the helm (GameAuthority.Ships.cs)
+        TickTrades(dt); // 0.52 trade trips (GameAuthority.ShipTrade.cs)
         Fleet.Send(dt);
     }
 
