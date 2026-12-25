@@ -247,6 +247,7 @@ public partial class CharacterModel
 
     static Transform3D WeaponOf(ReadOnlySpan<float> p) => new(Basis.FromEuler(new Vector3(p[PPitch], p[PYaw], p[PRoll])), new Vector3(p[PX], p[PY], p[PZ]));
 
+    /// <summary>From carrying to the pose of the shot, in a small arc away from the body.</summary>
     static Transform3D Between(Transform3D a, Transform3D b, float w) =>
-        new(new Basis(a.Basis.GetRotationQuaternion().Slerp(b.Basis.GetRotationQuaternion(), w)), a.Origin.Lerp(b.Origin, w));
+        new(new Basis(a.Basis.GetRotationQuaternion().Slerp(b.Basis.GetRotationQuaternion(), w)), a.Origin.Lerp(b.Origin, w) + new Vector3(-0.05f, 0f, -0.12f) * (4f * w * (1f - w)));
 }

@@ -83,6 +83,11 @@ public partial class SkinSheet
                     if (columns[c].Phase >= 0f && Passed(before, phase, columns[c].Phase)) await Take(c);
             }, tool);
             sheet.SavePng(Path.Combine(dir, tool + "_sheet.png"));
+            if (tool == "crossbow")
+            {
+                await BreakOff(model, Take);
+                sheet.SavePng(Path.Combine(dir, "crossbow_break_sheet.png"));
+            }
 
             var hand = FirstPersonHand49.For(model, ItemDatabase.Get(tool == "bow" ? GearRules.Bow : GearRules.Crossbow));
             var eye = new SubViewport { Size = new Vector2I(ViewW, ViewH), OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Msaa3D = Viewport.Msaa.Msaa4X };
@@ -163,6 +168,33 @@ public partial class SkinSheet
         GD.Print($"[weapon] {tool}: arms longer than built at {string.Join(" ", longArms)}");
         GD.Print($"[weapon] {tool}: hands off their places at most {gapL * 100f:0.0} / {gapR * 100f:0.0} cm, lowest box {low:0.000} m");
         foreach (var (what, (points, at)) in inside) GD.Print($"[weapon] {tool}: {points} points inside {what} at {at:0.00}");
+    }
+
+    /// <summary>He breaks off the spanning, walks for a second and goes on: the largest jump, and pictures of breaking off in the pull.</summary>
+    async Task BreakOff(CharacterModel model, Func<int, Task> take)
+    {
+        const float dt = 1f / 60f;
+        foreach (float at in new[] { 0.62f, 0.72f, 0.8f, 0.86f, 0.95f, 0.04f, 0.15f, 0.22f, 0.3f })
+        {
+            Vector3[] last = null;
+            float worst = 0f, gap = 0f, phase = 0.42f;
+            int worstAt = 0, column = 0;
+            int until = (int)(Mathf.PosMod(at - phase, 1f) * 180f);
+            for (int i = 0; i < until + 130; i++)
+            {
+                bool walks = i >= until && i < until + 60;
+                if (!walks) phase = Mathf.PosMod(phase + dt / 3f, 1f);
+                model.Animate(dt, walks ? 4.5f : 0f, false, false, walks ? -1f : phase);
+                var now = new[] { model.Hands.Left, model.Hands.Right, model.Ranged.GlobalPosition };
+                if (last != null && i >= until - 1)
+                    for (int k = 0; k < 3; k++)
+                        if (now[k].DistanceTo(last[k]) is var d && d > worst) (worst, worstAt) = (d, i - until);
+                last = now;
+                gap = Mathf.Max(gap, Mathf.Max(model.HandGapLeft, model.HandGapRight));
+                if ((i - until) is 0 or 3 or 6 or 9 or 14 or 25 or 59 or 63 or 66 or 69 or 74 or 80 or 95 && at == 0.95f) await take(column++);
+            }
+            GD.Print($"[weapon] crossbow broken off at {at:0.00}, one second of walking and on: largest step {worst * 100f:0.0} cm in picture {worstAt}, hands {gap * 100f:0.0} cm off");
+        }
     }
 
     /// <summary>Points of the weapon inside the body, the head, the beard and the hat.</summary>

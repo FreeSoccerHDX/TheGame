@@ -17,7 +17,7 @@ Heldenskins: `<godot> --headless --path . res://src/Tour/SkinSheet.tscn -- --set
 Teil der Figur schwebt (alle Kostüme, jede Form mit kleinsten und größten Reglern, Zufallsskins, mehrere Posen; ~10 s);
 `--skin-out=<ordner>` (ohne `--headless`) macht Bilder des Editors.
 Er prüft auch Bogen und Armbrust in seinen Händen (0.52); `--weapon-sheet=run\sheets` ohne `--headless` malt beide in allen Phasen des Schusses von fünf Seiten
-und in der Ich-Ansicht und nennt den größten Sprung je Bild (`--weapon-skin=N` nimmt Kostüm N).
+und in der Ich-Ansicht und nennt den größten Sprung je Bild, auch beim Abbrechen des Spannens (`--weapon-skin=N` nimmt Kostüm N).
 Tour-Schlüssel: `Main.TourSteps()` (src/Main/Main.cs) plus `intro` (Laufen/Abbauen am Anfang und Speichern/Laden am Ende
 des Volltests). Mehrspieler-Schlüssel: `$script:GroupKeys` in tools/mp_test.ps1.
 

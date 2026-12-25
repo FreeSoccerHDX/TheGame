@@ -129,19 +129,22 @@ public sealed partial class FirstPersonHand49 : Node3D
         _wrist.RotationDegrees = new Vector3(k.Pitch, 0f, k.Roll);
     }
 
-    /// <summary>Share (0..1) of the item's (or the arm's) parts whose middle is really on the screen: in front of the near plane and inside the picture (tests).</summary>
+    /// <summary>Share (0..1) of the item's (or the arm's) parts whose middle is really on the screen: in front of the near plane and inside the picture (tests).
+    /// With bow or crossbow: of the arm that shows more, the other one is out of the picture while it hangs down.</summary>
     public float OnScreen(bool arm = false)
     {
         var parts = arm ? _armParts : _itemParts;
         if (!IsInsideTree() || GetViewport()?.GetCamera3D() is not { } cam || parts.Count == 0) return 0f;
         var screen = cam.GetViewport().GetVisibleRect().Size;
-        int seen = 0;
-        foreach (var m in parts)
+        int seen = 0, most = 0, each = arm && Ranged ? parts.Count / 2 : parts.Count;
+        for (int i = 0; i < parts.Count; i++)
         {
+            var m = parts[i];
+            if (i % each == 0) seen = 0;
             var at = m.GlobalTransform * m.GetAabb().GetCenter();
             if (!m.IsVisibleInTree() || -(cam.GlobalTransform.AffineInverse() * at).Z <= cam.Near) continue;
-            if (new Rect2(Vector2.Zero, screen).HasPoint(cam.UnprojectPosition(at))) seen++;
+            if (new Rect2(Vector2.Zero, screen).HasPoint(cam.UnprojectPosition(at))) most = Mathf.Max(most, ++seen);
         }
-        return seen / (float)parts.Count;
+        return most / (float)each;
     }
 }

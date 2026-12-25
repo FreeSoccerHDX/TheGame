@@ -383,7 +383,8 @@ public partial class CharacterModel : Node3D
         bool working = workPhase >= 0f && !swimming;
         if (working) _workPhase = Mathf.Clamp(workPhase, 0f, 1f);
         else if (_work > 0f && _workPhase > StrikePhase && !HoldsRanged) _workPhase = Mathf.Min(1f, _workPhase + dt * 1.2f); // finish the recovery
-        _work = Mathf.Lerp(_work, working ? 1f : 0f, 1f - Mathf.Exp(-dt * (working ? 9f : 7f)));
+        if (HoldsRanged) _work = Mathf.MoveToward(_work, working ? 1f : 0f, dt / 0.3f); // bow and crossbow come up and down evenly
+        else _work = Mathf.Lerp(_work, working ? 1f : 0f, 1f - Mathf.Exp(-dt * (working ? 9f : 7f)));
         if (!working && _work < 0.002f) _work = 0f;
 
         float s = Mathf.Sin(_phase), c = Mathf.Cos(_phase);
@@ -396,7 +397,7 @@ public partial class CharacterModel : Node3D
 
         Span<float> pose = stackalloc float[Channels];
         if (_work > 0f && !HoldsRanged) SamplePose(KeysOf(_toolClass), _workPhase, pose); // 0.34: pulling saplings, drinking; 0.36: the spear thrusts
-        float w = _work;
+        float w = HoldsRanged ? _work * _work * (3f - 2f * _work) : _work;
         float bend = pose[Bend];
         // Carried tools point forward: hanging down they would reach into the ground (the gnome is short).
         float carry = _activeTool != null && !CarriesFlag ? (1f - w) * (1f - _swim) : 0f;
