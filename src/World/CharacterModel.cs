@@ -85,6 +85,7 @@ public partial class CharacterModel : Node3D
         }
 
         Node3D Joint(string name) => (Node3D)figure.FindChild(name, true, false);
+        _hips = Joint("Hips");
         _torso = Joint("Torso");
         _head = Joint("Head");
         _beard = Joint("Beard");
@@ -292,6 +293,7 @@ public partial class CharacterModel : Node3D
         }
         foreach (var tool in _tools.Values) tool.Visible = tool == next;
         _activeTool = next;
+        ShowQuiver(HoldsRanged); // 0.52 (CharacterModelRanged52.cs)
     }
 
     static Node3D Pivot(Node3D parent, float x, float y, float z)
@@ -380,7 +382,7 @@ public partial class CharacterModel : Node3D
         // Work weight: fades the swing in and out, so starting and stopping never snaps.
         bool working = workPhase >= 0f && !swimming;
         if (working) _workPhase = Mathf.Clamp(workPhase, 0f, 1f);
-        else if (_work > 0f && _workPhase > StrikePhase) _workPhase = Mathf.Min(1f, _workPhase + dt * 1.2f); // finish the recovery
+        else if (_work > 0f && _workPhase > StrikePhase && !HoldsRanged) _workPhase = Mathf.Min(1f, _workPhase + dt * 1.2f); // finish the recovery
         _work = Mathf.Lerp(_work, working ? 1f : 0f, 1f - Mathf.Exp(-dt * (working ? 9f : 7f)));
         if (!working && _work < 0.002f) _work = 0f;
 
@@ -393,7 +395,7 @@ public partial class CharacterModel : Node3D
         float stroke = 0.5f + 0.5f * s; // 0..1 over a swim stroke
 
         Span<float> pose = stackalloc float[Channels];
-        if (_work > 0f) SamplePose(KeysOf(_toolClass), _workPhase, pose); // 0.34: pulling saplings, drinking; 0.36: the spear thrusts
+        if (_work > 0f && !HoldsRanged) SamplePose(KeysOf(_toolClass), _workPhase, pose); // 0.34: pulling saplings, drinking; 0.36: the spear thrusts
         float w = _work;
         float bend = pose[Bend];
         // Carried tools point forward: hanging down they would reach into the ground (the gnome is short).
@@ -428,7 +430,7 @@ public partial class CharacterModel : Node3D
                 // Stable stance: left foot forward, right foot back, knees bend into the hit.
                 var workLeg = i == 0 ? new Vector3(0.2f, 0f, -0.08f) : new Vector3(-0.16f, 0f, 0.08f);
                 var workKnee = new Vector3(i == 0 ? -(0.16f + 0.22f * bend) : -(0.1f + 0.16f * bend), 0f, 0f);
-                var workArm = i == 1 ? new Vector3(pose[ArmRX], BowArmY(i), pose[ArmRZ]) : new Vector3(pose[ArmLX], BowArmY(i), pose[ArmLZ]);
+                var workArm = i == 1 ? new Vector3(pose[ArmRX], 0f, pose[ArmRZ]) : new Vector3(pose[ArmLX], 0f, pose[ArmLZ]);
                 var workElbow = new Vector3(i == 1 ? pose[ElbowR] : pose[ElbowL], 0f, 0f);
                 float stand = w * (1f - _move); // 0.40: the legs walk on while he swings on the move
                 leg = leg.Lerp(workLeg, stand);
@@ -452,10 +454,10 @@ public partial class CharacterModel : Node3D
             }
 
             arm.Z += side * _bellySpread * (1f - w);
-            if (i == (_toolClass is "bow" or "crossbow" ? 0 : 1)) elbow.X += CarryElbow * carry;
+            if (i == 1 && !HoldsRanged) elbow.X += CarryElbow * carry;
             _leg[i].Rotation = leg;
             _knee[i].Rotation = knee;
-            _arm[i].Rotation = arm;
+            _arm[i].Basis = Basis.FromEuler(arm); // also takes back the longer reach of CharacterModelRanged52.cs
             _elbow[i].Rotation = elbow;
         }
 
@@ -475,13 +477,18 @@ public partial class CharacterModel : Node3D
         }
         _body.Position = new Vector3(0f, bodyY + Lift, 0f);
         _body.Rotation = new Vector3(-0.6f * _swim, 0f, 0f);
+        _hips.Rotation = Vector3.Zero;
         _torso.Rotation = torso;
         _head.Rotation = head;
         _beard.Rotation = new Vector3(_beardLean - 0.8f * head.X, 0f, 0f); // hangs down whichever way he looks
         _hand.Rotation = new Vector3(wrist, 0f, 0f);
         if (_activeTool != null) _activeTool.Visible = _swim < 0.5f; // stowed while swimming
-        if (_bow != null && _activeTool == _bow) AnimateBow(w); // 0.42 (CharacterModelBow.cs)
-        if (Crossbow != null) AnimateCrossbow(w, working); // 0.52
+        if (!HoldsRanged)
+        {
+            if (_levelled) LevelFeet();
+        }
+        else if (_activeTool == _bow) AnimateBow(w); // 0.42 (CharacterModelBow.cs)
+        else AnimateCrossbow(dt, w, working); // 0.52
         AnimateSkin(dt); // propeller, wings, cape, tail
     }
 
@@ -549,8 +556,6 @@ public partial class CharacterModel : Node3D
         "pull" => PullKeys,
         DrinkTool => DrinkKeys,
         "spear" => SpearKeys,
-        "bow" => BowKeys, // 0.42 (CharacterModelBow.cs)
-        "crossbow" => XbowKeys, // 0.52 (CharacterModelCrossbow.cs)
         _ => AxeKeys,
     };
 

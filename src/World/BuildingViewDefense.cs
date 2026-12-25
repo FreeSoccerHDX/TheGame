@@ -16,7 +16,7 @@ public partial class BuildingView
 {
     sealed class Arrow
     {
-        public MeshInstance3D Node;
+        public Node3D Node;
         public Vector3 From, To;
         public float T, Duration;
     }
@@ -33,7 +33,6 @@ public partial class BuildingView
     readonly List<long> _defScratch = new();
     IGameActions _defenseActions;
     double _defenseTimer;
-    StandardMaterial3D _arrowMaterial;
 
     /// <summary>Arrow and building-hit events seen (tests).</summary>
     public int ArrowsSeen { get; private set; }
@@ -244,17 +243,14 @@ public partial class BuildingView
 
     void LaunchArrow(Vector3 from, Vector3 to, bool bolt = false)
     {
-        _arrowMaterial ??= new StandardMaterial3D { AlbedoColor = new Color(0.35f, 0.24f, 0.14f), Roughness = 0.8f };
-        var node = new MeshInstance3D
-        {
-            Name = "Arrow",
-            Mesh = new BoxMesh { Size = bolt ? new Vector3(0.04f, 0.04f, 0.46f) : new Vector3(0.05f, 0.05f, 0.8f) },
-            MaterialOverride = _arrowMaterial,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Position = from,
-        };
-        // White fletching at the back.
-        node.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.14f, 0.02f, 0.16f) }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.92f, 0.9f, 0.85f) }, Position = new Vector3(0, 0, bolt ? 0.17f : 0.34f) });
+        // 0.52: the arrow of the hero's quiver, larger, so it is seen from the game's distance; a node inside, because its nock is its origin.
+        float size = bolt ? 1.9f : 1.5f;
+        var node = new Node3D { Name = "Arrow", Position = from };
+        var shape = WeaponMeshes52.ShapePart("Shape", bolt ? WeaponMeshes52.Bolt : WeaponMeshes52.Arrow, WeaponMeshes52.Materials());
+        shape.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        shape.Scale = new Vector3(size * 1.35f, size * 1.35f, size);
+        shape.Position = new Vector3(0f, 0f, size * 0.5f * (bolt ? CrossbowModel.BoltLength : BowModel.ArrowLength));
+        node.AddChild(shape);
         AddChild(node);
         var flat = new Vector2(to.X - from.X, to.Z - from.Z).Length();
         _arrows.Add(new Arrow { Node = node, From = from, To = to, Duration = (float)ProjectileRules.FlightSeconds(flat, from.Y - to.Y) }); // 0.36: same flight as the authority
