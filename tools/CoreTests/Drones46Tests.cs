@@ -31,6 +31,7 @@ public static class Drones46Tests
         add("drones46: a guest gets every flight and counts the same place", Guest);
         add("drones46: a far port counts once a second and brings the same", FarPort);
         add("drones46: 200 drones cost little", Many);
+        add("drones50: the same course to the last message as before the drones got a class of their own", Course);
         add("drones46: worker level 5 – the nearest free worker gets the job, jobs reach farther", Network);
     }
 
@@ -483,6 +484,81 @@ public static class Drones46Tests
         Console.WriteLine($"       drones46: {drones} drones in {ports} ports, up to {most} in the air: whole tick {ms / ticks:0.00} ms (worst {worst:0.0} ms)");
         Assert.True(drones == 200 && most > 150, $"{drones} drones, {most} in the air");
         Assert.True(ms / ticks < 1.5, $"{ms / ticks:0.00} ms CPU per tick");
+    }
+
+    /// <summary>
+    /// 0.50: a fixed course over every kind of task (material, products, piles, sites, repair, upgrade, net, outage, full store, a port gone, with and
+    /// without workers), written down by the code of 0.49: every message and the state once a second. A change of the rules changes the sums on purpose.
+    /// </summary>
+    static void Course()
+    {
+        string alone = CourseSum(workers: false), shared = CourseSum(workers: true);
+        Console.WriteLine($"       drones50: course {alone} / {shared}");
+        Assert.Equal(CourseAlone, alone, "drones alone");
+        Assert.Equal(CourseShared, shared, "with workers on the same board");
+    }
+
+    const string CourseAlone = "B496F45926FDD885", CourseShared = "CC94602826AB70DC";
+
+    static string CourseSum(bool workers)
+    {
+        var a = Setup("tech.drone_port", "tech.drone_build", "tech.drone_net");
+        var text = new System.Text.StringBuilder();
+        var opt = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        ((Sink)a.Sink).On = e =>
+        {
+            if (e is DronesEvent or PileUpsertEvent or PileRemovedEvent) text.Append(JsonSerializer.Serialize<GameEvent>(e, opt)).Append('\n');
+        };
+        int carried = 0, built = 0, relayed = 0;
+        a.DroneCarried += (port, at, item, n, taken) => text.Append(FormattableString.Invariant($"carry {port.Id} {at} {item} {n} {taken} {carried++}\n"));
+        a.DroneBuilt += (port, site, done) => text.Append(FormattableString.Invariant($"build {port.Id} {site.Id} {done} {built++}\n"));
+        void Go(double seconds)
+        {
+            int tick = 0;
+            Run(a, seconds, every: () =>
+            {
+                if (++tick % 20 != 0) return;
+                foreach (var b in a.Buildings.All.OrderBy(x => x.Id)) text.Append(JsonSerializer.Serialize(b, opt)).Append('\n');
+                foreach (var u in a.Units.All.OrderBy(x => x.Id)) text.Append(FormattableString.Invariant($"unit {u.Id} {u.X:0.000} {u.Z:0.000} {u.Order} {u.Carry} {u.CarryCount}\n"));
+                foreach (string item in new[] { Wood, Planks, "item.stone" }) text.Append(FormattableString.Invariant($"{item} {a.Village.Count(Team, item)}\n"));
+                if (a.Buildings.All.Any(b => b.Parcels != null)) relayed++;
+            });
+        }
+        a.Village.Add(Team, Wood, 400);
+        a.Village.Add(Team, "item.stone", 200);
+        var one = Add(a, Port, 14, 0);
+        var two = Add(a, Port, 514, 0, tier: 2);
+        var three = Add(a, Port, 60, 60, tier: 1);
+        Add(a, VillageRules.Storehouse, 40, 40);
+        var near = Add(a, Mill, 30, 10);
+        var far = Add(a, Mill, 530, 10);
+        a.InsertInto(far, Planks, 20);
+        a.InsertInto(near, Planks, 13);
+        a.Piles.Upsert(new ItemPile { X = 20, Z = 20, Items = { new SlotData { Slot = 0, Item = Wood, Count = 17 }, new SlotData { Slot = 1, Item = "item.stone", Count = 5 } } });
+        var site = Add(a, Mill, 44, 14);
+        site.Construction = 0;
+        var hurt = Add(a, VillageRules.House, 30, -20);
+        hurt.Damage = 40;
+        if (workers)
+            for (int i = 0; i < 4; i++) a.SpawnWorker(Team, 3 + i, 6);
+        Go(60);
+        foreach (var c in UpgradeRules.Cost(BuildingDatabase.Get(Mill), 2)) a.Village.Add(Team, c.Item, c.Amount);
+        a.StartUpgrade(Me, far.Id);
+        Go(20);
+        Power(false);
+        Go(15);
+        Power(true);
+        a.ExtractFrom(near, i => i == Wood, 30);
+        Go(100);
+        near.Tier = 1;
+        a.ExtractFrom(far, i => i == Wood, 30);
+        Go(6);
+        a.Buildings.Remove(three.Id);
+        Go(20);
+        a.Buildings.Remove(two.Id);
+        Go(40);
+        Assert.True(carried > 20 && built > 5 && relayed > 0 && site.Construction == null && hurt.Damage == 0, $"{carried} carried, {built} built, {relayed} s with parcels: the course has every task");
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text.ToString())))[..16];
     }
 
     static void Network()
