@@ -327,6 +327,14 @@
       "text": "Der Held hat drei Runenplätze und drei Ausrüstungsplätze (Kopf, Körper, Amulett). Runen fallen bei Wölfen, Banditen und Höhlenbossen ab. Mehrere gleiche Runen wirken nur begrenzt zusammen.\n\nBessere Ausrüstung schmiedet er selbst: Eisenhelm und Eisenharnisch nach der Forschung Kettenhemden, Stahlschwert und Stahlrüstung nach der Heldenschmiede, zuletzt die Kristallklinge. Mit dem Kristallschliff macht die Werkbank aus einfachen Runen seltene und epische. Das kostet Gold und Höhlenkristalle.",
       "see": ["wiki.hero"],
     },
+    { // 0.52
+      "id": "wiki.hero_ranged",
+      "title": "Bogen oder Armbrust",
+      "category": "kampf",
+      "aliases": ["Fernwaffen"],
+      "text": "Beide verschießen Pfeile aus dem Inventar, 14 m weit, und kommen aus der Waffenwerkbank oder dem Dorflager.\n\n- **Bogen:** schießt schnell, gut gegen Wölfe und leichte Gegner.\n- **Armbrust** (Eisenzeit): trifft doppelt so hart und durchschlägt Rüstung, muss aber nach jedem Schuss gespannt werden. Das geht nur im Stehen; der Balken zeigt, wann sie bereit ist. Beim Laufen pausiert das Spannen.\n\nPfeile macht die Waffenwerkbank.",
+      "see": ["item.bow", "item.crossbow", "item.arrows", "wiki.hero"],
+    },
     // ---------------------------------------------------------------- Höhlen und Reisen
     {
       "id": "wiki.caves",

@@ -178,6 +178,10 @@ dessen Kosten einen unbekannten Gegenstand nennen, wird ausgelassen.
 **Mehrzahl.** Gegenstände haben neben `name` („Steinaxt“) ein Feld `plural` („Steinäxte“); ist der Name selbst schon eine Mehrzahl
 („Bretter“), nennt `one` das einzelne Stück („Brett“). Ohne diese Felder steht bei jeder Anzahl der Name.
 
+**Waffen des Helden** haben `damage`, `attackSeconds` und `reach`. `toolClass` legt Haltung und Verhalten fest: `sword`, `spear`, `bow` (schießt
+mit Pfeilen) oder `crossbow` (schießt mit Pfeilen und wird nach jedem Schuss gespannt, `attackSeconds` ist der ganze Ablauf).
+`armourPierce` zieht so viel von der Rüstung des Ziels ab.
+
 ### Der Mod-Manager
 
 Hauptmenü → **Mods** (oder „Neue Welt“ → **Mods wählen …**) zeigt alle installierten Mods mit Version, Herkunft und Zustand (**aktiv**,

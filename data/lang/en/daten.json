@@ -391,6 +391,7 @@
     "Stein": "Stone",
     "Holz": "Wood",
     "Bogen": "Bow",
+    "Armbrust": "Crossbow",
     "Nadelbaum-Setzling": "Conifer Sapling",
     "Laubbaum-Setzling": "Broadleaf Sapling",
     "Steinaxt": "Stone Axe",
@@ -593,14 +594,13 @@
     "Eine geschmiedete Klinge aus Eisen mit Parierstange. Trifft hart und schnell.": "A forged iron blade with a crossguard. Hits hard and fast.",
     "Bögen": "Bows",
     "Ein Langbogen aus Holz. Schießt Pfeile auf Gegner in bis zu 14 m Entfernung – jeder Schuss braucht einen Pfeil.": "A wooden longbow. Shoots arrows at enemies up to 14 m away – every shot needs an arrow.",
-    "Armbrust": "Crossbow",
-    "Ein kurzer Stahlbogen auf einem Holzschaft. Damit bildet der Schießstand Armbrustschützen aus.": "A short steel bow on a wooden stock. The archery range uses it to train crossbowmen.",
+    "Ein kurzer Stahlbogen auf einem Holzschaft. Seine Bolzen treffen hart und durchschlagen Rüstung, aber jeder Schuss braucht einen Pfeil und danach Zeit zum Spannen. Der Schießstand bildet damit auch Armbrustschützen aus.": "A short steel bow on a wooden stock. Its bolts hit hard and pierce armor, but every shot takes an arrow and then time to span it again. The archery range also trains crossbowmen with it.",
     "Plattenrüstung": "Plate Armor",
     "Plattenrüstungen": "Plate Armor",
     "Geschmiedete Platten für Brust, Arme und Beine. Die Burg rüstet damit Ritter aus.": "Forged plates for chest, arms and legs. The castle equips knights with it.",
     "Pfeile": "Arrows",
     "Pfeil": "Arrow",
-    "Gefiederte Pfeile mit Steinspitze für den Bogen. Jeder Schuss verbraucht einen.": "Fletched arrows with stone tips for the bow. Every shot uses one."
+    "Gefiederte Pfeile mit Steinspitze für Bogen und Armbrust des Helden. Jeder Schuss verbraucht einen.": "Feathered arrows with stone tips for the hero's bow and crossbow. Every shot uses one."
   },
   "data/recipes.json": {
     "Äste schnitzen": "Carve branches",
