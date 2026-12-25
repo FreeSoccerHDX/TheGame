@@ -57,6 +57,12 @@ public partial class WindowKeeper : Node
     /// <summary>Wayland places windows itself.</summary>
     static bool MayPlace => DisplayServer.GetName() != "Wayland";
 
+    public override void _EnterTree()
+    {
+        // Test copies (tools/test_window.cfg): Godot opens every window at least partly on a screen, so move it out here.
+        if (ProjectSettings.HasSetting("gnomeworks/test_window") && HasWindow && MayPlace) DisplayServer.WindowSetPosition(new Vector2I(3000, 6000));
+    }
+
     public override void _Ready()
     {
         _me = this;

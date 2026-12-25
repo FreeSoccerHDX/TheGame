@@ -250,11 +250,19 @@ public partial class Main
             // 7) The idle button.
             bool free = UnitRules.IsFree(first);
             var btn = units.Panel.IdleButton;
-            units.Panel.SetIdleCount(4);
-            await Frames(2);
+            // The panel's own refresh (a few times a second) may put the real number back in between: set it again.
+            async Task Idle(int n, int waiting = 0)
+            {
+                for (int tries = 0; tries < 5; tries++)
+                {
+                    units.Panel.SetIdleCount(n, waiting);
+                    await Frames(2);
+                    if (btn.Text == n.ToString()) return;
+                }
+            }
+            await Idle(4);
             float w1 = btn.GetCombinedMinimumSize().X;
-            units.Panel.SetIdleCount(1284, 37);
-            await Frames(2);
+            await Idle(1284, 37);
             float w2 = btn.GetCombinedMinimumSize().X;
             bool apart = units.Panel.WaitingButton.IsVisibleInTree() && units.Panel.WaitingButton.TooltipText.StartsWith("37 Arbeiter warten") && btn.Text == "1284";
             await Shot(dir, "units49_idle");
@@ -267,13 +275,7 @@ public partial class Main
                 await Wait(0.3);
                 foreach (int n in new[] { 0, 9, 10, 100 })
                 {
-                    // The panel's own refresh (a few times a second) may put the real number back in between: set it again.
-                    for (int tries = 0; tries < 5; tries++)
-                    {
-                        units.Panel.SetIdleCount(n);
-                        await Frames(2);
-                        if (btn.Text == n.ToString()) break;
-                    }
+                    await Idle(n);
                     float digits = btn.GetThemeFont("font").GetStringSize(btn.Text, HorizontalAlignment.Left, -1, btn.GetThemeFontSize("font_size")).X;
                     var r = btn.GetGlobalRect();
                     var bar = _hud.Resources.PanelRect;

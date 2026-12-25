@@ -26,7 +26,7 @@ if (-not $RunDir) {
     if ($LASTEXITCODE -ne 0) { throw 'the build failed' }
     New-Item -ItemType Directory -Force "$run\shots" | Out-Null
     $ErrorActionPreference = 'Continue' # Godot's warnings on stderr are no failure
-    & $Godot --path $project -- "--shots=$run\shots" "--saves=$run\saves" "--settings=$run\settings.json" --tour-only=workers,village,delivery49 --readme-pictures *> "$run\log.txt"
+    & $Godot --position 3000,4000 --path $project -- "--shots=$run\shots" "--saves=$run\saves" "--settings=$run\settings.json" --tour-only=workers,village,delivery49 --readme-pictures *> "$run\log.txt"
     $ErrorActionPreference = 'Stop'
 }
 New-Item -ItemType Directory -Force $target | Out-Null

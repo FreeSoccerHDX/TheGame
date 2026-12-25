@@ -409,6 +409,9 @@ if ($RetryOf) {
     foreach ($s in $shards) { if (-not (Test-Path (Join-Path $copies[$s.Name] 'project.godot'))) { throw "no copy $($copies[$s.Name]) (run once without -SkipBuild)" } }
 }
 
+# The windows of the tests open outside the screens and take no focus (override.cfg next to project.godot, only in the copies).
+foreach ($s in $shards) { Copy-Item (Join-Path $PSScriptRoot 'test_window.cfg') (Join-Path $copies[$s.Name] 'override.cfg') -Force }
+
 # ---------------------------------------------------------------- run the shards, at most $Load at the same time
 
 function Q([string]$a) { if ($a -match '\s') { return '"' + $a + '"' } return $a }

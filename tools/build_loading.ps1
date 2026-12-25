@@ -20,7 +20,7 @@ New-Item -ItemType Directory -Force "$run\shots", $target | Out-Null
 dotnet build (Join-Path $project 'Gnomeworks.csproj') -v q -nologo
 if ($LASTEXITCODE -ne 0) { throw 'the build failed' }
 $ErrorActionPreference = 'Continue' # Godot's warnings on stderr are no failure
-& $Godot --path $project -- "--shots=$run\shots" "--saves=$run\saves" "--settings=$run\settings.json" --tour-only=start49 --loading-pictures *> "$run\log.txt"
+& $Godot --position 3000,4000 --path $project -- "--shots=$run\shots" "--saves=$run\saves" "--settings=$run\settings.json" --tour-only=start49 --loading-pictures *> "$run\log.txt"
 $ErrorActionPreference = 'Stop'
 foreach ($name in 'village', 'town', 'coast') {
     $file = "$run\shots\$name.jpg"

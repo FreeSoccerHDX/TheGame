@@ -56,6 +56,20 @@ public partial class Main
             _authority.Sink?.Broadcast(new BuildingUpsertEvent(hurt.Clone(), 0));
             GD.Print($"[auto] speed44: fast-forward: runs {again}, a hit on the village stops it {stopped} ok={again && stopped}");
 
+            // An announced raid ends it too; while it is announced the button refuses, after it is called off it works again.
+            clock.TotalHours = day + 24 + 4;
+            await Frames(3);
+            await Press();
+            bool third = FastForwarding;
+            _authority.Sink?.Broadcast(new RaidWarningEvent(60, target.X + 80, target.Z, "Osten", "klein"));
+            await Frames(3);
+            bool raidStops = !FastForwarding && GameSpeedNow == 1, refused = !ToggleFastForward();
+            _authority.Sink?.Broadcast(new RaidWarningEvent(0, target.X + 80, target.Z, "Osten", "klein"));
+            await Frames(3);
+            bool free = ToggleFastForward();
+            if (FastForwarding) ToggleFastForward();
+            GD.Print($"[auto] speed44: fast-forward: runs {third}, an announced raid stops it {raidStops}, refused while announced {refused}, free afterwards {free} ok={third && raidStops && refused && free}");
+
             // To the morning: the clock moves only with the ticks that ran.
             clock.TotalHours = day + 24 + 4.5;
             await Frames(3);

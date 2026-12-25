@@ -4,6 +4,8 @@ obj/
 *.user
 /screenshots/
 __pycache__/
+# test copies only: window outside the screens (tools/test_window.cfg)
+/override.cfg
 *.pyc
 *.tmp
 run/

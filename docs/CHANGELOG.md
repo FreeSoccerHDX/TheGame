@@ -7,6 +7,20 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 ## 0.51.0
 
+**Neu**
+
+- **Nacht vorspulen:** Wer allein spielt, springt nachts mit „Morgen »“ neben dem Spieltempo zügig bis 5 Uhr. Bei Überfall, Treffern oder Hunger hält es sofort an.
+- **Feierabend umschalten:** Im Dorfzentrum unter „Arbeit“ lässt sich der Feierabend jederzeit für das eigene Dorf an- und ausschalten.
+- **Mehr Verwendung für Gold:** Leuchtspulen brauchen 1 Goldnugget je 3 Stück, die Händlergilde verkauft Zahnräder und Stahl gegen Gold, und die Himmelsringe der Weltenuhr kosten 120 Gold. **Fabriken, die Leuchtspulen herstellen, brauchen jetzt also Gold.**
+- **Eigene Klänge:** Rammböcke, Katapulte und Kampfdrohnen klingen nach Holz und Metall, Wölfe, Fledermäuse und Spinnen haben eigene Treffergeräusche.
+
+**Verbessert**
+
+- **Lesbarkeit:** größere Schrift in Einheitenleiste, Schiffsleiste und Gegenstandsinfo, Namen auf dem Schiff werden nicht mehr abgeschnitten.
+- **Clans:** Wer eine Einladung annimmt oder in einen ruhenden Clan zurückkehrt, wird vorher gefragt und sieht die Folgen. „Krieg erklären“ steht abgesetzt vom Handel.
+- **Texte:** überall „Arbeiter-Stufe“ statt „Selbstständigkeit“, und Tuch nennt alle seine Verwendungen.
+- **Mods:** `hitSound` und `deathSound` gibt es jetzt auch in `troops.json`.
+
 **Behoben**
 
 - **Server:** `/ban`, `/op` und `/grant` lehnen einen vertippten Namen jetzt ab. Bisher landete er in der Sperrliste oder bekam sogar Rechte. `/unban` ohne Namen hebt keine Sperre mehr auf.

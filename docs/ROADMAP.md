@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.50.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.51.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -337,6 +337,10 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Eigene Klassen** statt Teilen von `GameAuthority`: `DroneFleet`, `PortalNetwork`, `VillageAi`, `ModScripts`, `ChatDesk`, `BoatFleet`, `FishingFleet`; was sie vom Rest brauchen, steht in je einer kleinen Schnittstelle (`I…Host`).
 - **Bleibt drin:** Aufträge und Transport, Forschung, Diplomatie, Einheiten und Kampf, dazu Schiffsbefehle, Einsteigen und Häfen; dort wäre die Schnittstelle zu groß.
 - **Vergleichstests** (`drones50`, `portals50`, `ai50`, `scripts50`, `chatcmd50`, `boats50`, `fishing50`): Prüfsumme über Nachrichten und Zustand eines festen Ablaufs, aufgenommen mit dem Code von 0.49.
+
+**0.51 – Reste der Prüfung.** Einzelabgleich der 178 Funde aus 0.48 mit dem Code, Protokoll 36, Weltformat 3.
+- **Feierabend:** Nacht vorspulen, Feierabend je Dorf im laufenden Spiel; dazu Gold als Rohstoff für Leuchtspulen, Handel und Weltenuhr, eigene Klänge für Maschinen und Tiere, Rückfragen beim Clanwechsel.
+- **Vom Spieler entschieden:** Rechtsklick aufs Lager öffnet weiter nur das Fenster, Erz bleibt überall in der Nähe; Schiffshandel ist zurückgestellt.
 
 ## Reihenfolge der nächsten Schritte
 
