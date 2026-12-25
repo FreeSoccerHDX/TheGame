@@ -657,3 +657,8 @@ ist etwa dreimal so langsam), Takt Median / p95 / p99 / Ø units:
 
 Fast alles davon ist das erste Ansehen des Geländes durch 10 000 weit verteilte Arbeiter; bekannter Boden kostet nur die
 Prüfung der Luftlinie im Speicher.
+
+## 0.50 – Umbau der Spielregeln: Tempo unverändert
+
+`tools/load_bench.ps1 -Presets large` (10.000 Arbeiter, 1.200 Gebäude), je vier Läufe im Wechsel: Median eines Takts im Mittel 2,51 ms (0.49)
+und 2,44 ms (0.50), einzelne Läufe zwischen 2,09 und 2,77 ms. Unterschiede unter etwa 0,3 ms sagen bei dieser Messung nichts.
