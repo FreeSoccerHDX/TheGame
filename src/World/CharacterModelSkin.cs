@@ -182,6 +182,7 @@ public partial class CharacterModel
         _beardLean = LeanOf(F(SkinSlot.Belly), F(SkinSlot.HeadSize), _skin[SkinSlot.Beard] == 1 ? 0f : F(SkinSlot.BeardLength));
         _beard.Rotation = new Vector3(_beardLean, 0f, 0f);
         ApplyColors();
+        if (_quiver != null) _quiver.Transform = QuiverPlace(); // 0.52: at the belt of the new belly
         TopHeight = F(SkinSlot.Height) * (HeadPivot.Y + F(SkinSlot.HeadSize) * TopOf(_head));
     }
 

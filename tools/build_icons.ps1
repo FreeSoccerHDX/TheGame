@@ -1,14 +1,15 @@
 <#
 .SYNOPSIS
-    0.48: draws the icons of all buildings from their 3D models (src/Tour/IconSheet.cs) into assets/icons.
+    0.48: draws the icons of all buildings (0.52: also bow, crossbow and arrows) from their 3D models (src/Tour/IconSheet.cs) into assets/icons.
 
 .DESCRIPTION
     Builds the game, renders the models in a small Godot window off the screen and lets Godot import new pictures.
-    Run it after changing a model of a building. About one minute for all.
+    Run it after changing a model of a building or of these weapons. About one minute for all.
 
 .EXAMPLE
     tools\build_icons.ps1
     tools\build_icons.ps1 -Only house,mill
+    tools\build_icons.ps1 -Only bow,crossbow,arrows
     tools\build_icons.ps1 -OutDir C:\Temp\icons
 #>
 param(

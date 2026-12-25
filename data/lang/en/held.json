@@ -1358,9 +1358,6 @@
   "src/World/CaveView.cs": {
     "Ausgang": "Exit"
   },
-  "src/World/CharacterModel.cs": {
-    "Torso": "Torso"
-  },
   "src/World/ConquestView.cs": {
     "Zerstörtes Banditenlager": "Destroyed Bandit Camp",
     "Greift das Banditenlager an": "Attacking the bandit camp",

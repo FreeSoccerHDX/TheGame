@@ -277,7 +277,7 @@ public sealed class SkinMesh
         return (mesh, names.ToArray());
     }
 
-    static void Shade(SkinShape s, Vector3 pivot, List<Vector3> pos, List<Vector3> nor, List<int> idx)
+    internal static void Shade(SkinShape s, Vector3 pivot, List<Vector3> pos, List<Vector3> nor, List<int> idx)
     {
         float limit = Mathf.Cos(Mathf.DegToRad(48f));
         int count = s.T.Length / 3;

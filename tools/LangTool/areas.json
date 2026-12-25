@@ -73,7 +73,7 @@
   "skipCalls": [
     "Print", "PrintErr", "PrintRich", "PushError", "PushWarning", "Log", "Regex", "ArgumentException", "InvalidOperationException", "NotSupportedException", "KeyNotFoundException",
     "GetNode", "GetNodeOrNull", "FindChild", "HasNode", "StartsWith", "EndsWith", "IndexOf", "LastIndexOf", "Contains", "Trim", "TrimStart", "TrimEnd", "GetThemeStylebox", "GetThemeColor", "GetThemeFont", "GetThemeConstant",
-    "SetShaderParameter", "HasMeta", "SetMeta", "GetMeta", "IsActionPressed", "Has", "Measure", "Track", "NodePath", "StringName", "AddUserSignal", "Connect", "GetEnvironmentVariable", "SetEnvironmentVariable"
+    "SetShaderParameter", "HasMeta", "SetMeta", "GetMeta", "IsActionPressed", "Has", "Measure", "Track", "NodePath", "StringName", "AddUserSignal", "Connect", "GetEnvironmentVariable", "SetEnvironmentVariable", "ShapePart", "Joint"
   ],
   "skipFields": ["First", "Name", "ThemeTypeVariation", "Code", "FileName"],
   "words": [ "Strg+Z", "Umschalt+Linksklick", "Umschalt+Rechtsklick", "Alt+Rechtsklick", "Alt+Eingabe",
