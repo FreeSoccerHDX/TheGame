@@ -122,6 +122,7 @@ public partial class CharacterModel
         "spear" => BuildSpear(),
         "sword" => BuildSword(),
         "bow" => BuildBow(),
+        "crossbow" => BuildCrossbow(), // 0.52
         "rake" => BuildRake(),
         _ => null,
     };

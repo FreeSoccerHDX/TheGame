@@ -43,7 +43,7 @@ public partial class Main
         if (_heroWarm) yield break;
         CharacterModel figure = null;
         yield return () => AddChild(figure = new CharacterModel { Visible = false });
-        foreach (string tool in new[] { "hammer", "axe", "pickaxe", "club", "spear", "sword", "bow" })
+        foreach (string tool in new[] { "hammer", "axe", "pickaxe", "club", "spear", "sword", "bow", "crossbow" })
             yield return () =>
             {
                 figure.SetTool(tool);

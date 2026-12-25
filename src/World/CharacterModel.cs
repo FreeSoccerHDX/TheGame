@@ -279,11 +279,13 @@ public partial class CharacterModel : Node3D
                 "spear" => BuildSpear(),
                 "sword" => BuildSword(), // 0.34 weapons (CharacterModelWeapons.cs)
                 "bow" => BuildBow(),
+                "crossbow" => BuildCrossbow(), // 0.52 (CharacterModelCrossbow.cs)
                 _ => null,
             };
             if (next != null)
             {
                 if (_toolClass == "bow") HoldBow(next); // 0.42: in the left hand, the string towards the figure
+                else if (_toolClass == "crossbow") HoldCrossbow(next); // 0.52
                 else _hand.AddChild(next);
                 _tools[_toolClass] = next;
             }
@@ -450,7 +452,7 @@ public partial class CharacterModel : Node3D
             }
 
             arm.Z += side * _bellySpread * (1f - w);
-            if (i == (_toolClass == "bow" ? 0 : 1)) elbow.X += CarryElbow * carry;
+            if (i == (_toolClass is "bow" or "crossbow" ? 0 : 1)) elbow.X += CarryElbow * carry;
             _leg[i].Rotation = leg;
             _knee[i].Rotation = knee;
             _arm[i].Rotation = arm;
@@ -479,6 +481,7 @@ public partial class CharacterModel : Node3D
         _hand.Rotation = new Vector3(wrist, 0f, 0f);
         if (_activeTool != null) _activeTool.Visible = _swim < 0.5f; // stowed while swimming
         if (_bow != null && _activeTool == _bow) AnimateBow(w); // 0.42 (CharacterModelBow.cs)
+        if (Crossbow != null) AnimateCrossbow(w, working); // 0.52
         AnimateSkin(dt); // propeller, wings, cape, tail
     }
 
@@ -547,6 +550,7 @@ public partial class CharacterModel : Node3D
         DrinkTool => DrinkKeys,
         "spear" => SpearKeys,
         "bow" => BowKeys, // 0.42 (CharacterModelBow.cs)
+        "crossbow" => XbowKeys, // 0.52 (CharacterModelCrossbow.cs)
         _ => AxeKeys,
     };
 
