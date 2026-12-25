@@ -3756,8 +3756,8 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'speed44') {
         foreach ($c in @(
             @('sp4a', '^\[mp\] speed44: host with a guest', 'a guest connected: 1x, 2x refused'),
             @('sp4b', '^\[mp\] speed44: guest speed bar', 'the guest has no speed bar and runs at 1x'),
-            @('sp4a', '^\[mp\] speed44: evening rest', 'the host switches the evening rest (0.51)'),
-            @('sp4b', '^\[mp\] speed44: evening rest', 'the guest sees the switch, his own try is refused (0.51)'))) {
+            @('sp4a', '^\[mp\] speed44: evening rest', 'the host switches the evening rest and sees the guest's choice (0.51)'),
+            @('sp4b', '^\[mp\] speed44: evening rest', 'the guest sees the switch and switches it himself (0.51)'))) {
             $l = Get-Line $c[0] $c[1]
             Add-Result 'speed44' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
         }

@@ -382,7 +382,7 @@ public partial class Main
                 GD.Print($"[mp] speed44: host alone at {GameSpeedNow}x, fast-forward {FastForwarding} ok={alone}");
                 bool joined = await WaitFor(() => !InGame || dir.Players.Count >= 2, 120);
                 bool one = await WaitFor(() => !InGame || GameSpeedNow == 1, 3);
-                bool refused = !SetGameSpeed(2) & !FastForwarding & !ToggleFastForward(); // 0.51: a guest ends it, too
+                bool refused = !SetGameSpeed(2) & !FastForwarding & !ToggleFastForward(); // 0.51: no fast-forward with a guest
                 await Frames(3);
                 one &= GameSpeedNow == 1;
                 GD.Print($"[mp] speed44: host with a guest ({dir.Players.Count} players, joined {joined}): speed {GameSpeedNow}x, 2x refused {refused} ok={joined && one && refused}");

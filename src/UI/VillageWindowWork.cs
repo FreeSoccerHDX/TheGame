@@ -133,17 +133,17 @@ public partial class VillageWindow
         return column;
     }
 
-    CheckBox _nightRest;
+    CheckButton _nightRest;
 
     /// <summary>0.51: the switch "Feierabend" on the tab "Arbeit" (tests).</summary>
-    public CheckBox NightRest => _nightRest;
+    public CheckButton NightRest => _nightRest;
 
     /// <summary>0.51 "Feierabend": the clan's evening rest, switched in the running world (the server decides; the box follows its answer).</summary>
     Control BuildNightRest()
     {
         var column = SectionColumn("Feierabend", out var box);
         column.Name = "NightRestSection";
-        _nightRest = new CheckBox { Name = "NightRest", Text = NightRestRules.TextSwitch, TooltipText = NightRestRules.TipSwitch, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
+        _nightRest = new CheckButton { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, Name = "NightRest", Text = NightRestRules.TextSwitch, TooltipText = NightRestRules.TipSwitch, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
         _nightRest.AddThemeFontSizeOverride("font_size", 14);
         _nightRest.Pressed += () =>
         {

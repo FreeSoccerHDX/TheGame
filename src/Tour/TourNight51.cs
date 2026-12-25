@@ -72,6 +72,7 @@ public partial class Main
                 top = Math.Max(top, GameSpeedNow);
                 frames++;
             }
+            await Frames(2); // the speed of the next frame
             double hours = clock.TotalHours - from, simulated = (_authority.SimTick - t0) * SimStep, want = simulated * 24.0 / (clock.DayMinutes * 60.0);
             bool morning = !FastForwarding && clock.HourOfDay >= SleepRules.RestToHour && clock.HourOfDay < SleepRules.RestToHour + 0.1;
             bool honest = want > 0 && Math.Abs(hours - want) < 0.05 * want;
@@ -153,7 +154,7 @@ public partial class Main
         return runs && FastForwarding;
     }
 
-    /// <summary>The host switches the evening rest on; the guest reads it in his mirror, his own command is refused (a guest does not manage the host's village).</summary>
+    /// <summary>The host switches the evening rest on; the guest reads it in his mirror, in this open village he may switch it too, and the host sees that (who may not: Rights49Tests).</summary>
     async Task MpNightSwitch51(bool host)
     {
         const int team = VillageRules.DefaultTeam;
@@ -163,14 +164,14 @@ public partial class Main
             await Wait(1);
             _session.Actions.Send(new NightRestCommand(true));
             bool on = await WaitFor(() => !InGame || Now() == true, 5);
-            await Wait(8); // the guest's try
-            GD.Print($"[mp] speed44: evening rest switched on {on}, still on after the guest's try {Now()} ok={on && Now() == true && _authority.NightRestOf(team)}");
+            bool off = await WaitFor(() => !InGame || Now() == false, 20) && !_authority.NightRestOf(team);
+            GD.Print($"[mp] speed44: evening rest switched on {on}, then off by the guest {off} ok={on && off}");
             return;
         }
         bool world = _session.NightRest;
         bool seen = await WaitFor(() => !InGame || Now() == true, 30);
         _session.Actions.Send(new NightRestCommand(false));
-        await Wait(2);
-        GD.Print($"[mp] speed44: evening rest: the world's setting {world}, the host's choice seen {seen}, after the own try {Now()} ok={!world && seen && Now() == true}");
+        bool own = await WaitFor(() => !InGame || Now() == false, 10);
+        GD.Print($"[mp] speed44: evening rest: the world's setting {world}, the host's choice seen {seen}, his own one {own} ok={!world && seen && own}");
     }
 }

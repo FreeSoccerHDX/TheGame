@@ -62,11 +62,11 @@ public partial class GameSpeedBar : PanelContainer
         var b = new Button { Text = text, FocusMode = FocusModeEnum.None, ToggleMode = true };
         b.CustomMinimumSize = new Vector2(width, 22);
         HudText.Fit(b, 14);
-        b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent, 5, null, 0, 6, 2)); // the current step
+        b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent, 5, null, 0, 3, 2)); // the current step
         b.AddThemeColorOverride("font_pressed_color", UiTheme.Text);
         foreach (var s in new[] { "normal", "disabled", "focus" }) b.AddThemeStyleboxOverride(s, new StyleBoxEmpty());
-        b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.PanelLight, 5, null, 0, 6, 2));
-        b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(UiTheme.AccentHover, 5, null, 0, 6, 2));
+        b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.PanelLight, 5, null, 0, 3, 2));
+        b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(UiTheme.AccentHover, 5, null, 0, 3, 2));
         return b;
     }
 
