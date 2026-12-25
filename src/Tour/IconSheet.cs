@@ -12,6 +12,7 @@ namespace Gnomeworks.Tour;
 /// Developer tool: draws the build menu icon of every building from its 3D model (0.48; before that every icon was drawn by a script).
 /// Run tools/build_icons.ps1, or: Godot --path . res://src/Tour/IconSheet.tscn -- --icons-out=DIR [--icons-only=id,id]
 /// Writes DIR/&lt;def.Icon&gt; (128×128, transparent, dark outline, soft shadow) for all buildings of data/buildings.json.
+/// 0.52: also the weapons of the hero that have a model of their own (bow, crossbow, arrows).
 /// The picture comes from BuildingModels.Create; only what one model alone does not show is arranged here: runs of wall and
 /// pier, animals, a ripe field, lit fires, the look of a level (<see cref="Views"/>) and samples of the terrain works.
 /// </summary>
@@ -66,6 +67,19 @@ public partial class IconSheet : Node
                 for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 Finish(_view.GetTexture().GetImage()).SavePng(Path.Combine(dir, def.Icon));
+                holder.Free();
+                count++;
+            }
+            foreach (string id in new[] { "bow", "crossbow", "arrows" })
+            {
+                if (only != null && !only.Contains(id)) continue;
+                var holder = new Node3D();
+                _view.AddChild(holder);
+                Weapon(holder, id);
+                Frame(holder, 0f, 0f);
+                for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                Finish(_view.GetTexture().GetImage()).SavePng(Path.Combine(dir, id + ".png"));
                 holder.Free();
                 count++;
             }
@@ -144,6 +158,39 @@ public partial class IconSheet : Node
         if (model.FindChild("Smoke", true, false) is Node3D smoke) smoke.Visible = false;
         foreach (var guard in model.FindChildren("Guard", "", true, false).OfType<Node3D>()) guard.Visible = false;
         model.ProcessMode = ProcessModeEnum.Disabled; // the same picture every time
+    }
+
+    /// <summary>0.52: a weapon of the hero, seen by a camera that looks straight along −Z; thicker than it is, so it reads at menu size.</summary>
+    static void Weapon(Node3D holder, string id)
+    {
+        var materials = WeaponMeshes52.Materials();
+        // Points up on the screen with its upper side towards the camera, then tilted a little and turned to the right.
+        var upwards = Basis.FromEuler(new Vector3(Mathf.Pi / 2f, 0f, 0f));
+        Basis Turn(float roll, float tilt = 0f, float yaw = 0f) =>
+            new Basis(Vector3.Back, -Mathf.DegToRad(roll)) * new Basis(Vector3.Right, -Mathf.DegToRad(tilt)) * new Basis(Vector3.Up, Mathf.DegToRad(yaw));
+        switch (id)
+        {
+            case "crossbow":
+                var crossbow = CrossbowModel.Build(materials);
+                holder.AddChild(crossbow);
+                crossbow.Set(1f, true);
+                crossbow.Basis = Turn(45f, 24f, 18f) * upwards * Basis.FromScale(new Vector3(1f, 1.25f, 1f));
+                break;
+            case "bow":
+                var bow = BowModel.Build(materials);
+                holder.AddChild(bow);
+                bow.Set(0f, false);
+                bow.Basis = Turn(40f) * new Basis(Vector3.Up, Mathf.DegToRad(-72f)) * Basis.FromScale(new Vector3(1.5f, 1f, 1.35f));
+                break;
+            default:
+                for (int i = -1; i <= 1; i++)
+                {
+                    var arrow = WeaponMeshes52.ShapePart("Arrow", WeaponMeshes52.Arrow, materials);
+                    holder.AddChild(arrow);
+                    arrow.Transform = new Transform3D(Turn(45f + i * 17f) * upwards * new Basis(Vector3.Back, 0.5f) * Basis.FromScale(new Vector3(2.1f, 2.1f, 1f)), new Vector3(i * 0.05f, -i * 0.05f, i * 0.06f));
+                }
+                break;
+        }
     }
 
     static void Put(Node3D holder, Node3D part, float x, float z)
@@ -290,9 +337,8 @@ public partial class IconSheet : Node
     }
 
     /// <summary>Looks at the model from the front right and above; its outline on the screen fills the picture up to the margin.</summary>
-    void Frame(Node3D holder, float pitch)
+    void Frame(Node3D holder, float pitch, float yaw = 34f)
     {
-        const float yaw = 34f;
         _cam.RotationDegrees = new Vector3(-pitch, yaw, 0);
         var toCam = _cam.Basis.Inverse();
         Vector3 low = Vector3.Inf, high = -Vector3.Inf;

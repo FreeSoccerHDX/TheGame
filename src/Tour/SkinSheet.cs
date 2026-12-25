@@ -17,7 +17,7 @@ namespace Gnomeworks.Tour;
 /// --skin-out=DIR: pictures of the skin editor, page by page and costume by costume;
 /// --skin-check=N: no picture; takes all costumes, every option at every extreme size and N random looks, in several poses,
 ///   and proves that no solid of the figure floats: each must cut through or lie in another one that leads to the coat.
-/// --held-out=DIR: 0.52: pictures of the hero with the crossbow in every phase, from the side, the front and above.
+/// --weapon-sheet=DIR: 0.52: crossbow and bow in every phase (WeaponSheet52.cs).
 /// Prints "[skin] … ok=True/False"; exit code 1 on a failure.
 /// </summary>
 public partial class SkinSheet : Node
@@ -27,12 +27,14 @@ public partial class SkinSheet : Node
         bool ok = true;
         try
         {
-            string dir = null, settings = null, held = null;
-            int check = -1;
+            string dir = null, settings = null, weapons = null, only = null;
+            int check = -1, costume = 0;
             foreach (string a in OS.GetCmdlineUserArgs())
             {
                 if (a.StartsWith("--skin-out=")) dir = a["--skin-out=".Length..];
-                if (a.StartsWith("--held-out=")) held = a["--held-out=".Length..];
+                if (a.StartsWith("--weapon-sheet=")) weapons = a["--weapon-sheet=".Length..];
+                if (a.StartsWith("--weapon-skin=")) costume = int.Parse(a["--weapon-skin=".Length..]);
+                if (a.StartsWith("--weapon-only=")) only = a["--weapon-only=".Length..];
                 if (a.StartsWith("--settings=")) settings = a["--settings=".Length..];
                 if (a.StartsWith("--skin-check=")) check = int.Parse(a["--skin-check=".Length..]);
             }
@@ -40,7 +42,7 @@ public partial class SkinSheet : Node
             GameSettings.Load(settings);
             if (check >= 0) ok &= Check(check);
             if (dir != null) ok &= await Pictures(dir);
-            if (held != null) await HeldPictures(held);
+            if (weapons != null) await WeaponSheets(weapons, costume, only);
         }
         catch (Exception e)
         {
@@ -53,38 +55,6 @@ public partial class SkinSheet : Node
     async Task Wait(int frames)
     {
         for (int i = 0; i < frames; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-    }
-
-    /// <summary>One sheet per view: the phases of a crossbow shot side by side, first carried.</summary>
-    async Task HeldPictures(string dir)
-    {
-        Directory.CreateDirectory(dir);
-        var phases = new[] { -1f, 0.45f, 0.58f, 0.75f, 0.95f, 0.17f, 0.3f };
-        var models = new List<CharacterModel>();
-        AddChild(new DirectionalLight3D { Rotation = new Vector3(-0.9f, 0.5f, 0f), ShadowEnabled = true });
-        AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.45f, 0.5f, 0.55f), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.White, AmbientLightEnergy = 0.6f } });
-        var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 5.4f, KeepAspect = Camera3D.KeepAspectEnum.Width };
-        AddChild(cam);
-        cam.MakeCurrent();
-        foreach (var (view, yaw, pitch) in new[] { ("left", -1.2f, 0f), ("right", 1.57f, 0f), ("front", 3.0f, 0f), ("above", 0.3f, 0.9f) })
-        {
-            foreach (var m in models) m.QueueFree();
-            models.Clear();
-            for (int i = 0; i < phases.Length; i++)
-            {
-                var m = new CharacterModel { Position = new Vector3((i - (phases.Length - 1) * 0.5f) * 0.76f, 0f, 0f), Rotation = new Vector3(0f, yaw, 0f) };
-                AddChild(m);
-                m.SetTool("crossbow");
-                for (int n = 0; n < 60; n++) m.Animate(0.03f, 0f, false, false, phases[i]);
-                models.Add(m);
-                GD.Print($"[skin] crossbow {view} phase {phases[i]:0.00}: hand gap {m.CrossbowHandGap:0.000} m");
-            }
-            cam.Position = new Vector3(0f, 0.7f + 4f * Mathf.Sin(pitch), 4f * Mathf.Cos(pitch));
-            cam.Rotation = new Vector3(-pitch, 0f, 0f);
-            await Wait(20);
-            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            GetViewport().GetTexture().GetImage().SavePng(Path.Combine(dir, $"crossbow_{view}.png"));
-        }
     }
 
     async Task<bool> Pictures(string dir)
@@ -134,6 +104,7 @@ public partial class SkinSheet : Node
         public Vector3[] V;
         public int[] T;
         public Aabb Box;
+        public bool Weapon;
     }
 
     bool Check(int random)
@@ -179,24 +150,31 @@ public partial class SkinSheet : Node
             if (bad <= 40) GD.Print($"[skin] floating in {look}: {string.Join(", ", loose.Select(s => $"{s.Name} @ {s.Box.GetCenter()}").Take(5))}");
         }
         GD.Print($"[skin] nothing floats ok={bad == 0} ({looks.Count} looks, {solids} solids, {bad} with loose parts)");
-        // 0.52: the crossbow in his hands, in every phase of the shot, carried, running, with the smallest and the largest looks.
+        // 0.52: bow and crossbow in his hands, in every phase of the shot, carried, running, with the smallest and the largest looks.
         int held = 0, heldBad = 0;
-        model.SetTool("crossbow");
-        foreach (var (name, skin) in looks.Where(l => l.Name.EndsWith("min") || l.Name.EndsWith("max") || HeroSkin.Costumes.Any(c => c.Name == l.Name)).Where((_, i) => i % 4 == 0))
+        float stretch = 1f;
+        string stretched = "";
+        foreach (string tool in new[] { "crossbow", "bow" })
         {
-            model.SetSkin(skin);
-            foreach (var (speed, work) in new[] { (0f, -1f), (7f, -1f), (0f, 0.48f), (0f, 0.58f), (0f, 0.7f), (0f, 0.95f), (0f, 0.17f), (0f, 0.3f) })
+            model.SetTool(tool);
+            foreach (var (name, skin) in looks.Where(l => l.Name.EndsWith("min") || l.Name.EndsWith("max") || HeroSkin.Costumes.Any(c => c.Name == l.Name)).Where((_, i) => i % 4 == 0 || i < HeroSkin.Costumes.Count))
             {
-                for (int i = 0; i < 60; i++) model.Animate(0.05f, speed, false, false, work);
-                var loose = Loose(Solids(model));
-                held++;
-                bool grips = model.CrossbowHandGap < 0.05f;
-                if (loose.Count == 0 && grips) continue;
-                if (++heldBad <= 20) GD.Print($"[skin] crossbow in '{name}' phase {work}: loose {string.Join(", ", loose.Select(s => s.Name).Take(5))}, right hand {model.CrossbowHandGap:0.000} m off");
+                model.SetSkin(skin);
+                model.ArmStretch = 1f;
+                foreach (var (speed, work) in new[] { (0f, -1f), (7f, -1f), (0f, 0.5f), (0f, 0.575f), (0f, 0.7f), (0f, 0.82f), (0f, 0.95f), (0f, 0.03f), (0f, 0.12f), (0f, 0.2f), (0f, 0.29f), (0f, 0.4f) })
+                {
+                    for (int i = 0; i < 60; i++) model.Animate(0.05f, speed, false, false, work);
+                    var loose = Loose(Solids(model));
+                    held++;
+                    float gap = Mathf.Max(model.HandGapLeft, model.HandGapRight);
+                    if (loose.Count == 0 && gap < 0.03f) continue;
+                    if (++heldBad <= 30) GD.Print($"[skin] {tool} in '{name}' phase {work}: loose {string.Join(", ", loose.Select(s => s.Name).Take(5))}, hands {model.HandGapLeft:0.000} / {model.HandGapRight:0.000} m off");
+                }
+                if (model.ArmStretch > stretch) (stretch, stretched) = (model.ArmStretch, $"{tool} in '{name}'");
             }
         }
         model.SetTool(null);
-        GD.Print($"[skin] crossbow in his hands, nothing floats ok={heldBad == 0} ({held} poses, {heldBad} bad)");
+        GD.Print($"[skin] bow and crossbow in his hands, nothing floats ok={heldBad == 0} ({held} poses, {heldBad} bad); arms at most {stretch:0.00} times as long: {stretched}");
         bad += heldBad;
         // The check itself: a nose pulled off the face must be found.
         model.SetSkin(HeroSkin.Costumes[4].Skin);
@@ -216,11 +194,18 @@ public partial class SkinSheet : Node
         {
             if (!node.IsVisibleInTree() || node.Mesh == null) continue;
             var at = node.GlobalTransform;
+            bool weapon = model.Ranged is { } held && held.IsAncestorOf(node);
             for (int s = 0; s < node.Mesh.GetSurfaceCount(); s++)
             {
                 var arrays = node.Mesh.SurfaceGetArrays(s);
                 var raw = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
                 var index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                if (node.Mesh is ArrayMesh bends && bends.GetBlendShapeCount() > 0) // 0.52: the limbs of bow and crossbow
+                {
+                    var drawn = bends.SurfaceGetBlendShapeArrays(s)[0][(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    float share = node.GetBlendShapeValue(0);
+                    raw = raw.Select((v, i) => v.Lerp(drawn[i], share)).ToArray();
+                }
                 var weld = new Dictionary<Vector3I, int>();
                 var points = new List<Vector3>();
                 var map = new int[raw.Length];
@@ -249,7 +234,7 @@ public partial class SkinSheet : Node
                     var tris = group.SelectMany(t => new[] { map[index[t * 3]], map[index[t * 3 + 1]], map[index[t * 3 + 2]] }).ToArray();
                     var box = new Aabb(points[tris[0]], Vector3.Zero);
                     foreach (int i in tris) box = box.Expand(points[i]);
-                    list.Add(new Solid { Name = $"{node.Name}/{node.GetActiveMaterial(s)?.ResourceName}", V = points.ToArray(), T = tris, Box = box });
+                    list.Add(new Solid { Name = $"{node.Name}/{node.GetActiveMaterial(s)?.ResourceName}", V = points.ToArray(), T = tris, Box = box, Weapon = weapon });
                 }
             }
         }

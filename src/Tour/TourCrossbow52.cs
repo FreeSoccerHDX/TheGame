@@ -17,7 +17,7 @@ public partial class Main
     bool _crossbow52Done;
 
     /// <summary>
-    /// (1) tooltip; (2) shots at an ironclad seen from outside: aims, looses, spans lowered with the hand at the crank, aims again; damage
+    /// (1) tooltip; (2) shots at an ironclad seen from outside: aims, looses, spans it with his foot in the stirrup and both hands, lays a bolt on, aims again; damage
     /// through armour; (3) breaking off keeps what is left, he spans on standing, not walking; (4) a cave in first person: ring at the crosshair.
     /// </summary>
     async Task TourCrossbow52(string dir)
@@ -127,7 +127,7 @@ public partial class Main
         float worst = 0f;
         var seen = new List<string>();
         float speed0 = (float)Engine.TimeScale;
-        foreach (var (name, from, to) in new[] { ("loose", 0.56f, 0.62f), ("crank", 0.75f, 0.95f), ("bolt", 0.17f, 0.24f), ("aim", 0.44f, 0.54f) })
+        foreach (var (name, from, to) in new[] { ("loose", 0.56f, 0.62f), ("hooked", 0.84f, 0.875f), ("pull", 0.95f, 0.99f), ("click", 0.05f, 0.075f), ("bolt", 0.29f, 0.33f), ("aim", 0.46f, 0.54f) })
         {
             bool at = await WaitFor(() => p.IsAttacking && m.Crossbow != null && m.WorkWeight > 0.9f && m.WorkPhase >= from && m.WorkPhase <= to, 8);
             Engine.TimeScale = 0.0001;
@@ -146,7 +146,7 @@ public partial class Main
         await WaitFor(() => bolts >= 3, 12);
         double pace = times.Count >= 3 ? (times[^1] - times[0]) / (times.Count - 1) : 0;
         bool hurt = await WaitFor(() => foe.Damage >= 27 * 2 - 0.01f, 10);
-        GD.Print(Inv($"[auto] crossbow52: {string.Join(", ", seen)}; right hand at most {worst:0.000} m off, {bolts} bolts every {pace:0.00} s, ironclad lost {foe.Damage:0} ok={seen.Count == 4 && worst < 0.06f && pace is > 2.8 and < 3.4 && hurt}"));
+        GD.Print(Inv($"[auto] crossbow52: {string.Join(", ", seen)}; hands at most {worst:0.000} m off, {bolts} bolts every {pace:0.00} s, ironclad lost {foe.Damage:0} ok={seen.Count == 6 && worst < 0.03f && pace is > 2.8 and < 3.4 && hurt}"));
 
         // Broken off right after a shot: he does not span while walking, but goes on standing; the next attack aims at once.
         int n = bolts;
@@ -189,7 +189,7 @@ public partial class Main
         aim(_world.Units.EnemyModelOf(boss.Id).GlobalPosition + Vector3.Up * 1.2f);
         p.StartAttack(boss.Id);
         float worst = 1f;
-        foreach (var (name, from, to) in new[] { ("loose", 0.55f, 0.62f), ("crank", 0.75f, 0.95f), ("bolt", 0.17f, 0.24f) })
+        foreach (var (name, from, to) in new[] { ("loose", 0.55f, 0.62f), ("hooked", 0.84f, 0.875f), ("pull", 0.95f, 0.99f), ("bolt", 0.27f, 0.33f) })
         {
             bool at = await WaitFor(() =>
             {
@@ -253,7 +253,7 @@ public partial class Main
                 CharacterModel M() => _world.Remotes.Get(guest)?.Model;
                 bool seen = await WaitFor(() => !InGame || M()?.Crossbow != null, 120);
                 bool loose = await WaitFor(() => !InGame || M() is { Crossbow.Drawn: < 0.1f, WorkWeight: > 0.5f }, 40);
-                bool spans = await WaitFor(() => !InGame || M() is { Crossbow.Drawn: > 0.3f and < 0.95f } m && m.CrossbowHandGap < 0.06f, 10);
+                bool spans = await WaitFor(() => !InGame || M() is { Crossbow.Drawn: > 0.3f and < 0.95f } m && m.CrossbowHandGap < 0.03f, 10);
                 bool drawn = await WaitFor(() => !InGame || M() is { Crossbow.HasBolt: true }, 10);
                 await WaitFor(() => !InGame || players.Players.Count < 2, 90);
                 Unwatch(OnBolt);

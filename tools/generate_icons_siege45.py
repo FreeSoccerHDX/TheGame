@@ -1,7 +1,6 @@
 """Icons of the 0.45 military of the iron and knight ages, in the style of tools/generate_icons.py.
 
 Usage:  python -I tools/generate_icons_siege45.py [output_dir] [preview.png]
-  crossbow.png       Armbrust (item), lying the other way round than the research icon tech_crossbow.png
   plate_armour.png   Plattenrüstung (item): breastplate with pauldrons and a gorget
   tech_catapult.png  Wurfmaschinen: a catapult with its arm up and a flying stone
   tech_knight.png    Rittertum: a closed helm with a red plume
@@ -26,25 +25,6 @@ GOLD = (232, 186, 72)
 STEEL, STEEL_LIGHT, STEEL_DARK, STEEL_DEEP = (176, 184, 198), (220, 226, 236), (128, 136, 152), (70, 76, 90)
 ROPE = (222, 206, 164)
 
-
-def icon_crossbow(ic, rng):
-    def p(u, v):  # u along the stock (to the top left), v across
-        s = math.sqrt(0.5)
-        return 256 - (u + v) * s, 256 + (-u + v) * s
-    with ic.piece() as L:
-        L.line([p(96, -190), p(-20, 0), p(96, 190)], ROPE, 9)
-    with ic.piece() as L:
-        L.poly([p(-230, -34), p(-140, -20), p(190, -20), p(190, 22), p(-70, 24), p(-130, 46), p(-230, 46)], WOOD[2])
-        L.poly([p(-230, -34), p(-140, -20), p(190, -20), p(190, -4), p(-230, -12)], WOOD[3])
-        L.poly([p(40, -20), p(70, -20), p(70, 22), p(40, 22)], STEEL_DARK)
-    with ic.piece() as L:
-        limb = [p(96 + 84 * math.sin(math.pi * k / 12), -192 + 384 * k / 12) for k in range(13)]
-        for a, b in zip(limb, limb[1:]):
-            L.line([a, b], STEEL_DARK, 32)
-        for a, b in zip(limb[1:-1], limb[2:-1]):
-            L.line([a, b], STEEL_LIGHT, 9)
-    with ic.piece() as L:
-        L.line([p(-60, 30), p(-96, 86)], STEEL_DARK, 15)
 
 
 def icon_plate_armour(ic, rng):
@@ -114,7 +94,7 @@ def icon_tech_knight(ic, rng):
                 L.circle((256 + sx * (44 + i * 26), 306 + (i % 2) * 24), 8, (34, 34, 40))
 
 
-ICONS = [("crossbow", icon_crossbow), ("plate_armour", icon_plate_armour), ("tech_catapult", icon_tech_catapult), ("tech_knight", icon_tech_knight)]
+ICONS = [("plate_armour", icon_plate_armour), ("tech_catapult", icon_tech_catapult), ("tech_knight", icon_tech_knight)]
 
 
 def main():
