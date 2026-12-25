@@ -506,6 +506,7 @@ public partial class PlayerCharacter
         bool working;
         using (Profiler.Scope("hero.jobs"))
         {
+            UpdateReload52(dt, moveInput); // 0.52: spanning the crossbow (PlayerCrossbow52.cs); before the jobs, which take over from it
             UpdatePileJob(moveInput);
             UpdateUseJob(moveInput);
             UpdateDrinking(moveInput);

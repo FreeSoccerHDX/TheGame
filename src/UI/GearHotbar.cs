@@ -131,6 +131,7 @@ public partial class GearHotbar : Control
             if (_hand != null) cam.AddChild(_hand);
         }
         if (_hand == null) return;
+        _hand.Loaded = _world.Player.ReloadShare <= 0f; // 0.52
         _hand.Pose(_world.Player.WorkPhase, _world.Player.IsWorking, _world.Player.GroundSpeed, dt);
     }
 
@@ -183,6 +184,8 @@ public partial class GearHotbar : Control
                 DurabilityBar.Draw(this, new Vector2(Slot, Slot), s.Item, s.Wear);
                 DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
             }
+            if (i == GearRules.Weapon && _world?.Player?.ReloadShare is > 0f and var left && GearRules.Reloads(ItemDatabase.Get(s.Item))) // 0.52: not spanned yet
+                DrawRect(new Rect2(origin + new Vector2(3f, 3f), new Vector2(Slot - 6f, (Slot - 6f) * left)), new Color(0f, 0f, 0f, 0.5f));
             Outlined(font, origin + new Vector2(6f, 17f), (i + 1).ToString(), HorizontalAlignment.Left, -1, keySize, UiTheme.TextDim);
             if (i == GearRules.Weapon && GearRules.IsRanged(ItemDatabase.Get(s.Item)))
                 Outlined(font, origin + new Vector2(0f, Slot - 7f), inv.Count(GearRules.Arrows).ToString(), HorizontalAlignment.Right, Slot - 6f, countSize, inv.Count(GearRules.Arrows) == 0 ? UiTheme.Danger.Lightened(0.25f) : UiTheme.Text); // 0.40: red 0 = none left

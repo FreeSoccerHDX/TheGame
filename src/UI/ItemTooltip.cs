@@ -95,7 +95,8 @@ public partial class ItemTooltip : PanelContainer
             + (ToolMakingRules.TooltipText(def) is { Length: > 0 } make ? "\n" + make : "") // 0.15 toolmaking
             + (ShopToolRules.TooltipText(def) is { Length: > 0 } shop ? "\n" + shop : ""); // 0.45
         if (tool && CombatRules.WeaponOf(def) is { } fights) // 0.36: damage, tempo and attack range of every weapon and tool
-            _tool.Text += $"\nKampf: Schaden {ItemText.Decimal(fights.Damage)} · {ItemText.Decimal(fights.Seconds)} s je Schlag · {WeaponReachText.OfItem(def)}"
+            _tool.Text += $"\nKampf: Schaden {ItemText.Decimal(fights.Damage)} · {ItemText.Decimal(fights.Seconds)} s je {(GearRules.IsRanged(def) ? "Schuss" : "Schlag")} · {WeaponReachText.OfItem(def)}"
+                + (fights.Pierce > 0f ? $" · durchschlägt {fights.Pierce:0} Rüstung" : "") // 0.52
                 + (GearRules.ToolAsWeaponFactor < 1f && def.Damage <= 0 ? $" – ohne Waffe im Waffenplatz ×{ItemText.Decimal(GearRules.ToolAsWeaponFactor)}" : "");
 
         bool food = def != null && def.IsConsumable;
@@ -133,12 +134,13 @@ public partial class ItemTooltip : PanelContainer
         if (GearRules.SlotFor(stack.Item) is var gear and >= 0) // 0.34: weapon and tool slots
         {
             _eatHint.Visible = true;
-            _eatHint.Text = $"Rechtsklick: in den Platz „{GearRules.SlotName(gear)}“ legen (braucht dort keinen Inventarplatz)" + (GearRules.IsRanged(def) ? "\nSchießt nur mit Pfeilen im Inventar" : ""); // 0.40
+            _eatHint.Text = $"Rechtsklick: in den Platz „{GearRules.SlotName(gear)}“ legen (braucht dort keinen Inventarplatz)" + (GearRules.IsRanged(def) ? "\nSchießt nur mit Pfeilen im Inventar" : "")
+                + (GearRules.Reloads(def) ? "\nMuss nach jedem Schuss gespannt werden – im Stehen" : ""); // 0.40
         }
         if (stack.Item == GearRules.Arrows)
         {
             _eatHint.Visible = true;
-            _eatHint.Text = "Munition für den Bogen im Waffenplatz – jeder Schuss braucht einen Pfeil";
+            _eatHint.Text = "Munition für Bogen oder Armbrust im Waffenplatz – jeder Schuss braucht einen Pfeil";
         }
         UiTables.Fill(_effects, effectRows);
         _madeIn.Text = CraftSources.Tooltip(stack.Item); // 0.40
@@ -181,6 +183,7 @@ public static class ItemText
         "sickle" => "Sichel",
         "rake" => "Harke", // 0.15
         "bow" => "Bogen", // 0.40
+        "crossbow" => "Armbrust", // 0.52
         null or "" => "",
         _ => char.ToUpperInvariant(toolClass[0]) + toolClass[1..],
     };

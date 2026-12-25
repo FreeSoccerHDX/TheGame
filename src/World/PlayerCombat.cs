@@ -107,6 +107,8 @@ public partial class PlayerCharacter
         double reach = Radius + weapon.Reach + CombatRules.RadiusOf(u);
         double d = Distance(ux, uz);
         bool ranged = weapon.Slot == GearRules.Weapon && GearRules.IsRanged(ItemDatabase.Get(weapon.Item));
+        if (weapon.Item != _swingItem) _attackSwing = false; // 0.52: another weapon begins its own swing
+        _swingItem = weapon.Item;
         // 0.40: a melee swing that began in reach goes on while the enemy moves away; the hero follows it meanwhile.
         bool swinging = _attackSwing && (ranged ? d <= reach : _attackStruck || d <= reach + ChaseRules.DropBeyond);
         if (!swinging && d > reach)
@@ -124,18 +126,19 @@ public partial class PlayerCharacter
         {
             _attackSwing = true;
             (_swingX, _swingZ) = (ux, uz);
-            _phase = 0f;
-            _attackStruck = false;
+            _phase = StartPhase52(weapon); // 0.52: a crossbow goes on with spanning or aims at once
+            _attackStruck = _phase >= CharacterModel.StrikePhase;
         }
         _working = true;
         ShowTool(weapon.Tool);
         var def = EnemyDatabase.Get(u.Kind);
         WorkLabel = $"{def?.Name ?? "Gegner"} angreifen";
         _phase += dt / Math.Max(0.3f, weapon.Seconds / HeroAttackFactor); // 0.16: "Angriffstempo" (PlayerRunes.cs)
+        TrackReload52(weapon);
         if (!_attackStruck && _phase >= CharacterModel.StrikePhase)
         {
             _attackStruck = true;
-            AudioManager.PlayAt(Sfx.CombatSwing, Position + new Vector3(0f, 1.2f, 0f), -6f);
+            if (!Reloads52(weapon)) AudioManager.PlayAt(Sfx.CombatSwing, Position + new Vector3(0f, 1.2f, 0f), -6f);
             if (ranged || ChaseRules.Hits(d, reach))
             {
                 HitsSent++;
@@ -161,6 +164,7 @@ public partial class PlayerCharacter
     }
 
     bool _attackSwing;
+    string _swingItem;
     /// <summary>0.40: where the enemy stood when the swing began.</summary>
     double _swingX, _swingZ;
     /// <summary>0.40: speed factor of the attack this frame (1 = walks as usual).</summary>

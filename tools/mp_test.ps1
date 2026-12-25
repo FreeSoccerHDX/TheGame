@@ -305,7 +305,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'widecam' = @('widecam'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'combat49' = @('combat49'); 'balance49' = @('balance49'); 'heroattack44' = @('heroattack44')
-    'ages44' = @('ages44'); 'look49' = @('look49'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46'); 'drones46' = @('drones46'); 'ai47' = @('ai47'); 'ai47rel' = @('ai47rel'); 'windows49' = @('windows49'); 'units49' = @('units49'); 'rights49' = @('rights49'); 'caves49' = @('caves49') }
+    'ages44' = @('ages44'); 'look49' = @('look49'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46'); 'drones46' = @('drones46'); 'ai47' = @('ai47'); 'ai47rel' = @('ai47rel'); 'windows49' = @('windows49'); 'units49' = @('units49'); 'rights49' = @('rights49'); 'caves49' = @('caves49'); 'crossbow52' = @('crossbow52') }
 # 0.46: a key nobody knows ran nothing and still said "ALLES OK".
 $script:KnownKeys = @($script:GroupKeys.Values | ForEach-Object { $_ } | Select-Object -Unique)
 $script:BadKeys = @($script:OnlyKeys | Where-Object { $script:KnownKeys -notcontains $_ })
@@ -3688,6 +3688,34 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'units49') {
         }
     }
     Test-Errors 'units49' @('u9a', 'u9b')
+}
+
+# ---------------------------------------------------------------- 0.52 the hero's crossbow
+
+# Gustl makes a crossbow after the research and shoots an ironclad, asking for shots far too often; Hanna sees the crossbow in
+# his hands, being spanned, and the bolts; the clan's own crossbows stay in the store (TourCrossbow52.cs).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'crossbow52') {
+    $x5port = Get-FreeUdpPort
+    $setX5A = Write-Settings 'x52a' 'Hanna' 'a0000000000000000000000000000152'
+    $setX5B = Write-Settings 'x52b' 'Gustl' 'b0000000000000000000000000000152'
+    Start-Game 'x52a' @("--host=$x5port", '--bind=127.0.0.1', '--world=Armbrust52', '--seed=4646', '--mp-test=x52a', '--mp-time=300',
+        "--saves=$RunDir\x52a_saves", "--settings=$setX5A") | Out-Null
+    $x5Open = Wait-Line 'x52a' '^\[mp\] host open' 120
+    Add-Result 'crossbow52' 'Hanna opens her world' ([bool]("$x5Open" -match ': True')) "$x5Open"
+    if ($x5Open -match ': True') {
+        Start-Game 'x52b' @("--join=127.0.0.1:$x5port", '--name=Gustl', '--mp-test=x52b', '--mp-time=280', "--saves=$RunDir\x52b_saves", "--settings=$setX5B") | Out-Null
+        Wait-Exit 'x52b' 320 | Out-Null
+        Wait-Exit 'x52a' 120 | Out-Null
+        foreach ($c in @(
+            @('x52b', '^\[mp\] crossbow52: guest locked', 'the guest makes a crossbow only after the research and takes it in his hand'),
+            @('x52b', '^\[mp\] crossbow52: guest shoots', 'the guest shoots an ironclad, one arrow per shot'),
+            @('x52a', '^\[mp\] crossbow52: host sees', 'the host sees the crossbow in his hands being spanned'),
+            @('x52a', '^\[mp\] crossbow52: host counts', 'asking more often is no faster; the store keeps its crossbows'))) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'crossbow52' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+    }
+    Test-Errors 'crossbow52' @('x52a', 'x52b')
 }
 
 # ---------------------------------------------------------------- 0.49 guests, members, connections

@@ -71,6 +71,8 @@ public partial class CaveHud : Control
     {
         /// <summary>0.40: an enemy is under the crosshair (a click attacks it).</summary>
         public bool OnEnemy;
+        /// <summary>0.52: what is left of spanning the crossbow (a ring round the cross fills).</summary>
+        public float Reload;
 
         public override void _Draw()
         {
@@ -85,6 +87,9 @@ public partial class CaveHud : Control
                 DrawLine(c + new Vector2(0, 4), c + new Vector2(0, 11), colr, w);
             }
             DrawCircle(c, 1.6f, col);
+            if (Reload <= 0f) return;
+            DrawArc(c, 19f, 0f, Mathf.Tau, 40, shade, 6f, true);
+            DrawArc(c, 19f, -Mathf.Pi * 0.5f, Mathf.Tau * (1f - Reload) - Mathf.Pi * 0.5f, 40, new Color(1f, 0.82f, 0.35f), 3.5f, true);
         }
     }
 
@@ -298,6 +303,12 @@ public partial class CaveHud : Control
         _bossPanel.Visible = boss != null;
         ShowAttack(boss != null ? _caves.Warning : null);
         bool onEnemy = _crosshair.Visible && _world.Units?.HoverEnemy != null;
+        float reload = _world.Player?.ReloadShare ?? 0f;
+        if (reload != _crosshair.Reload) // 0.52
+        {
+            _crosshair.Reload = reload;
+            _crosshair.QueueRedraw();
+        }
         if (onEnemy != _crosshair.OnEnemy)
         {
             _crosshair.OnEnemy = onEnemy;

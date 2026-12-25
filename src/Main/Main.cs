@@ -1222,7 +1222,12 @@ public partial class Main : Node
             ui.HideWork();
             return;
         }
-        if (p.IsWorking && !p.IsBuilding && !p.IsHeroWorking && !(p.IsAttacking && _caveFirstPerson?.Active == true)) ui.ShowWork(p.WorkLabel, p.WorkProgress); // 0.13: building and hero work show their bar above the building (BuildingViewSiteBars.cs, BuildingViewHeroBars.cs); hand gathering keeps the HUD bar
+        if (p.ReloadLabel is { } reload && (p.IsAttacking || !p.IsWorking || p.Spanning)) // 0.52: the crossbow is not spanned; in caves the ring at the crosshair shows it
+        {
+            if (_caveFirstPerson?.Active == true) ui.HideWork();
+            else ui.ShowWork(reload, 1f - p.ReloadShare);
+        }
+        else if (p.IsWorking && !p.IsBuilding && !p.IsHeroWorking && !(p.IsAttacking && _caveFirstPerson?.Active == true)) ui.ShowWork(p.WorkLabel, p.WorkProgress); // 0.13: building and hero work show their bar above the building (BuildingViewSiteBars.cs, BuildingViewHeroBars.cs); hand gathering keeps the HUD bar
         else ui.HideWork();
         var hover = p.HoverNode;
         var pile = p.HoverPile;
@@ -1594,6 +1599,7 @@ public partial class Main : Node
             if (role is "ho6a" or "ho6b" && InGame) await MpHousing46(role, dir); // 0.46 housing (TourHousing46.cs)
             if (role is "r9a" or "r9b" or "r9c" && InGame) await MpRights49(role); // 0.49 guests and members, door, new address, reconnecting (TourNet49.cs)
             if (role is "u9a" or "u9b" && InGame) await MpUnits49(role, dir); // 0.49 order queue and stop of a guest (TourUnits49.cs)
+            if (role is "x52a" or "x52b" && InGame) await MpCrossbow52(role, dir); // 0.52 a guest shoots the crossbow (TourCrossbow52.cs)
             if (role is "m6a" or "m6b" && InGame) await MpMilitary46(role, dir); // 0.46 Teslaturm, Kanonenturm, Kampfdrohne (TourMilitary46.cs)
             if (role is "c5a" or "c5b" && InGame) await MpCastle45(role, dir); // 0.45 Katapult, Burg: the second player sees stone and damage (TourCastle45.cs)
             if (role is "w6a" or "w6b" or "w6c" && InGame) await MpWonder46(role, dir); // 0.46 Weltenuhr (TourWonder46.cs)
@@ -1641,6 +1647,7 @@ public partial class Main : Node
                 if (role is "ho6a" or "ho6b" && _housing46Done) break; // 0.46 (TourHousing46.cs)
                 if (_rights49Done) break; // 0.49 (TourNet49.cs)
                 if (role is "u9a" or "u9b" && _units49Done) break; // 0.49 (TourUnits49.cs)
+                if (role is "x52a" or "x52b" && _crossbow52Done) break; // 0.52 (TourCrossbow52.cs)
                 if (role is "m6a" or "m6b" && _military46Done) break; // 0.46 (TourMilitary46.cs)
                 if (role is "c5a" or "c5b" && _castle45Done) break; // 0.45 (TourCastle45.cs)
                 if (role is "w6a" or "w6b" or "w6c" && _wonder46Done) break; // 0.46 (TourWonder46.cs)
@@ -1927,6 +1934,7 @@ public partial class Main : Node
         ("world42", TourWorld42), // 0.42 wolf tail fixed to the body without shaking, mine tunnel floor at the yard's ground (TourWorld42.cs)
         ("cavefp", TourCaveFirstPerson), // 0.31/0.34 caves: always first person, no map, compass without target, cave minimap (TourCaves34.cs)
         ("texts43", TourTexts43), // 0.43 key texts: loading tips, wiki, troop texts follow the bindings ({key:…}), Umschalt (TourTexts43.cs)
+        ("crossbow52", TourCrossbow52), // 0.52 the hero's crossbow: tooltip, shots, spanning, first person (TourCrossbow52.cs)
         ("units49", TourUnits49), // 0.49 unit panel, order queue, stop, box, groups, names (TourUnits49.cs)
         ("ages44", TourAges44), // 0.44 threat line in the town centre window (TourAges44.cs)
         ("ages45", TourAges45), // 0.45 seven ages in the research window and the build menu, worlds of older versions (TourAges45.cs)

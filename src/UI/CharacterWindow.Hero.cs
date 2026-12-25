@@ -78,7 +78,7 @@ public partial class CharacterWindow
         _equipPanel.AddChild(right);
         right.AddChild(CraftingStyle.Text("Ausrüstung im Inventar", 17, UiTheme.Text, bold: true));
         var hint = CraftingStyle.Text("Anlegen hier oder per Rechtsklick im Inventar. Fellkappe, Fellwams und Glücksbringer entstehen an der Werkbank; " +
-                                      "das Wolfszahn-Amulett findest du selten bei Wölfen und Banditen. Schwert, Speer, Bogen und Pfeile macht die Waffenwerkbank.", 13, UiTheme.TextDim);
+                                      "das Wolfszahn-Amulett findest du selten bei Wölfen und Banditen. Schwert, Speer, Bogen, Armbrust und Pfeile macht die Waffenwerkbank.", 13, UiTheme.TextDim);
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         hint.CustomMinimumSize = new Vector2(440, 0);
         right.AddChild(hint);
@@ -253,7 +253,7 @@ public partial class CharacterWindow
         AddFlashLabel(v, "gear" + slot, "Angelegt");
         var def = ItemDatabase.Get(s.Item);
         string detail = s.IsEmpty ? GearRules.SlotHint(slot)
-            : slot == GearRules.Weapon ? $"Schaden {AttributeFormat.Number(def?.Damage ?? 0, 1)} · {WeaponReachText.OfItem(def)}" + (GearRules.IsRanged(def) ? " · braucht Pfeile" : "") // 0.36: Angriffsreichweite
+            : slot == GearRules.Weapon ? $"Schaden {AttributeFormat.Number(def?.Damage ?? 0, 1)} · {WeaponReachText.OfItem(def)}" + (GearRules.IsRanged(def) ? " · braucht Pfeile" : "") + (def?.ArmourPierce > 0f ? $" · durchschlägt {def.ArmourPierce:0} Rüstung" : "") // 0.36: Angriffsreichweite
             : $"Arbeitstempo ×{AttributeFormat.Number(def?.ToolPower ?? 1, 2)}";
         string wear = s.IsEmpty ? "" : ToolWear.Text(s.Item, s.Wear);
         if (wear.Length > 0) detail += " · " + wear;
