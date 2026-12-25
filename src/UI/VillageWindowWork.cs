@@ -68,6 +68,7 @@ public partial class VillageWindow
         jobs.Chosen += ChoosePriority;
         col.AddChild(jobs);
         col.AddChild(BuildPorters());
+        col.AddChild(BuildNightRest()); // 0.51
 
         var row = CraftingStyle.Quiet(UiTheme.HBox(16));
         col.AddChild(row);
@@ -132,8 +133,34 @@ public partial class VillageWindow
         return column;
     }
 
+    CheckBox _nightRest;
+
+    /// <summary>0.51: the switch "Feierabend" on the tab "Arbeit" (tests).</summary>
+    public CheckBox NightRest => _nightRest;
+
+    /// <summary>0.51 "Feierabend": the clan's evening rest, switched in the running world (the server decides; the box follows its answer).</summary>
+    Control BuildNightRest()
+    {
+        var column = SectionColumn("Feierabend", out var box);
+        column.Name = "NightRestSection";
+        _nightRest = new CheckBox { Name = "NightRest", Text = NightRestRules.TextSwitch, TooltipText = NightRestRules.TipSwitch, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
+        _nightRest.AddThemeFontSizeOverride("font_size", 14);
+        _nightRest.Pressed += () =>
+        {
+            Send(new NightRestCommand(_nightRest.ButtonPressed));
+            AudioManager.Play(Sfx.UiClick);
+            _nightRest.SetPressedNoSignal(NightRestShown); // refused: it stays as it was
+        };
+        box.AddChild(_nightRest);
+        return column;
+    }
+
+    bool NightRestShown => _village?.RulesOf(Team)?.NightRest ?? _session?.NightRest ?? true;
+
     void RefreshPorters()
     {
+        _nightRest.SetPressedNoSignal(NightRestShown); // 0.51
+        _nightRest.Disabled = _session?.Actions == null;
         var rules = _village.RulesOf(Team);
         int level = rules?.Level ?? IntelligenceRules.StartLevel, workers = 0, porters = 0, busy = 0, waiting = 0, carts = 0;
         foreach (var u in _session?.Units?.All ?? (IEnumerable<Unit>)Array.Empty<Unit>())

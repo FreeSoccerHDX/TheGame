@@ -156,6 +156,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DebugFactionCommand), "faction-debug")]
 [JsonDerivedType(typeof(EventChoiceCommand), "event-choice")] // 0.17 events
 [JsonDerivedType(typeof(DebugEventCommand), "event-debug")]
+[JsonDerivedType(typeof(NightRestCommand), "night-rest")] // 0.51
 [JsonDerivedType(typeof(SetWorkerRulesCommand), "worker-rules")] // 0.17 worker intelligence
 [JsonDerivedType(typeof(DebugScriptCommand), "script-debug")] // 0.18 script mods
 [JsonDerivedType(typeof(ChatCommand), "chat")] // 0.19 chat and admin commands (ChatDesk.cs)
@@ -444,6 +445,8 @@ public sealed record EventChoiceCommand(long Entry, int Option) : GameCommand;
 public sealed record DebugEventCommand(string Id, string Op = "fire") : GameCommand;
 /// <summary>0.17: replaces the if-then rules of the own team (GameAuthority.Intelligence.cs; adding rules needs intelligence level 3).</summary>
 public sealed record SetWorkerRulesCommand(List<WorkerRule> Rules) : GameCommand;
+/// <summary>0.51: switches the evening rest ("Feierabend") of the sender's clan on or off (ClanRight.Manage); answered with WorkerRulesEvent to everybody.</summary>
+public sealed record NightRestCommand(bool On) : GameCommand;
 /// <summary>0.30: holds own workers at a level (Cap 0..2) or lets them act on the team's level (Cap -1); Unit.Mind (GameAuthority.WorkerMind.cs).</summary>
 public sealed record WorkerMindCommand(List<long> Units, int Cap) : GameCommand;
 /// <summary>
@@ -867,6 +870,8 @@ public sealed class WorldSnapshot
     public List<VillageTeamData> Village { get; set; }
     /// <summary>Hunger and thirst are on in this world (0.11 world setting); null = on.</summary>
     public bool? NeedsEnabled { get; set; }
+    /// <summary>0.51 world setting "Feierabend": holds for every clan that chose nothing itself (WorkerRulesData.NightRest); null = on.</summary>
+    public bool? NightRest { get; set; }
     /// <summary>Research state of every team (0.12): age, researched techs, queues.</summary>
     public List<TechTeamData> Tech { get; set; }
     /// <summary>Terrain edits (0.14: ramps, planned and finished).</summary>
