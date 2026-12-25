@@ -28,7 +28,7 @@ des Volltests). Mehrspieler-Schlüssel: `$script:GroupKeys` in tools/mp_test.ps1
 ## Große Stadt als Grenze vor dem Release (0.51)
 
 `tools\city_bench.ps1` baut die Stadt des Benchmarks (600 Gebäude, 1 500 Gnome, `--bench-city=near,far,top`) und vergleicht mit festen
-Grenzen (`$limits` im Skript). Das Projekt muss gebaut sein, das Spiel öffnet ein Fenster. Exit 0 = alles eingehalten, 1 = eine Grenze
+Grenzen (`$limits` im Skript). Das Projekt muss gebaut sein, das Spiel öffnet ein Fenster außerhalb der Bildschirme. Exit 0 = alles eingehalten, 1 = eine Grenze
 in jedem Lauf gerissen, 2 = kein Ergebnis.
 
 - **Gezählte Werte** (Speicher je Bild und je Takt, Zeichenaufrufe, Dreiecke) hängen kaum an der Last des Rechners.

@@ -9,7 +9,7 @@
   - times (tick, frames per second): other programs only make them worse, so the best of up to -Runs runs counts, and the script
     stops as soon as every limit was kept once. The limits lie far above a quiet run: they catch a tick that got twice as slow,
     not one of 10 %. For such a comparison run old and new in turn (docs/PERFORMANCE.md).
-  Needs a window (graphics card); about one minute a run. Exit 0 = all limits kept, 1 = a limit was broken in every run,
+  Needs a window (graphics card; it opens outside the screens); about one minute a run. Exit 0 = all limits kept, 1 = a limit was broken in every run,
   2 = the benchmark did not finish.
 
 .PARAMETER Runs     At most this many runs (default 3).
@@ -50,7 +50,7 @@ for ($i = 1; $i -le $Runs; $i++) {
     $dir = Join-Path $RunDir "run$i"
     New-Item -ItemType Directory -Force $dir | Out-Null
     $log = Join-Path $dir 'log.txt'
-    $gargs = @('--path', "`"$Project`"", '--audio-driver', 'Dummy', '--resolution', '1600x900', '--', '--bench-city=near,far,top', "--bench-frames=$Frames", "`"--saves=$dir\saves`"", "`"--settings=$dir\settings.json`"")
+    $gargs = @('--path', "`"$Project`"", '--audio-driver', 'Dummy', '--position', '3000,4000', '--resolution', '1600x900', '--', '--bench-city=near,far,top', "--bench-frames=$Frames", "`"--saves=$dir\saves`"", "`"--settings=$dir\settings.json`"")
     $p = Start-Process -FilePath $Godot -ArgumentList $gargs -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
     $null = $p.Handle
     if (-not $p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force; Write-Host "run ${i}: stopped after 10 minutes, see $log"; continue }

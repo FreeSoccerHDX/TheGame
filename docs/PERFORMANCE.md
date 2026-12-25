@@ -639,7 +639,7 @@ Laden 1 180–1 320 → 290–300 ms.
 **Speicher über mehrere Welten** (Tourschritt `leaks49`: fünfmal hinein und hinaus): ab Runde 2 keine zusätzlichen Knoten, keine
 verwaisten Knoten, +0–1 Objekte, statischer Speicher höchstens +0,3 MB.
 
-**Offen.** Mauerlinien: der Klick kostet 12–35 ms für 40 Felder (alt und neu gleich). Weit weg liegt der Speicher je Bild über dem Ziel von 50 KB.
+**Offen.** Mauerlinien und Speicher je Bild weit weg: erledigt in 0.51 (unten).
 
 ## Weite Wege (Game/LandRoutes.cs)
 
@@ -662,3 +662,39 @@ Prüfung der Luftlinie im Speicher.
 
 `tools/load_bench.ps1 -Presets large` (10.000 Arbeiter, 1.200 Gebäude), je vier Läufe im Wechsel: Median eines Takts im Mittel 2,51 ms (0.49)
 und 2,44 ms (0.50), einzelne Läufe zwischen 2,09 und 2,77 ms. Unterschiede unter etwa 0,3 ms sagen bei dieser Messung nichts.
+
+## 0.51 – Mauerklick, erste Mine, Speicher je Bild, vorab übersetzter Code
+
+Alles alt (0.50) und neu abwechselnd gemessen, auf einem Rechner, auf dem nebenher andere Tests liefen: Zeiten schwanken stark, der
+gezählte Speicher kaum.
+
+**Klick für 40 Mauerfelder** (`--bench-perf40=wall`; Palisade zuerst, Palisade noch einmal, Steinmauer). Ursachen: Der erste Klick
+übersetzt vor allem Code (15–20 ms). Dazu suchte jedes Feld alle Gebäude in ganzen 64-m-Quadraten ab, statt nur die nahen
+(`BuildingStore.Close`), und legte Listen und Mengen neu an (`DoorRules`). Die Prüfung einer Linie: 3 024 → 204 KB Speicher
+(Core-Test `Perf51Tests`). Die Balken der Baustellen teilen sich ihre Bilder. Exportiertes Spiel, Mittel aus 3–4 Läufen:
+29 / 6,5 / 8,9 ms → 11,5 / 3,8 / 5,6 ms; der erste Wert kommt fast ganz vom vorab übersetzten Code (ohne ihn 23 ms). Im
+Debug-Build ist kein Unterschied zu sehen, der über die Streuung hinausgeht.
+
+**Erste Mine** (`--bench-firstuse`, Debug-Build, je 3 Läufe): längstes Bild 76–93 → 56–61 ms, jede weitere 21–32 → 10–12 ms. Die
+schlichte Außenansicht (50 ms) wurde für jede Mine im Hauptthread berechnet und gleich wieder versteckt; jetzt einmal je Größe im
+Nebenthread, die Mine erscheint ein paar Bilder später. Exportiert 37–47 ms. Über alle Dinge gemittelt ändert sich das erste
+Zeigen nicht messbar.
+
+**Speicher je Bild** in der Stadt (`--bench-city`, je 3 Läufe): weit weg 94–98 → 35–39 KB, von oben 41–44 → 21–24 KB, nah 40–48 →
+34–39 KB. Weit weg kam das meiste aus den Nebenthreads, die Geländekacheln bauen (Index-, Höhen- und Eckenfelder, Delegates der
+Hangneigung, Baumlisten): jetzt wiederverwendet oder gleich in der richtigen Größe. Dazu Listen der Wegsuche und Namen der
+Hervorhebung. Der Benchmark zielt seit 0.51 auf die Fenstermitte: Was unter der echten Maus lag, änderte den Wert um bis zu 40 KB.
+`--bench-types` nennt die Datentypen.
+
+**Vorab übersetzter Code** (`PublishReadyToRun`, `tools/build_release.ps1`) geht mit Godots Export für Windows und Linux. Zip Windows
+103,6 → 118,5 MB, Linux 93,9 → 109,0 MB. Start bis zum Hauptmenü und Ende, Median aus 8: 6,5 → 4,8 s. Erster Mauerklick 23 → 11,5 ms. Die
+erste Sicherung wird dadurch **nicht** kürzer (Erfassung 3,4–7,6 ms ohne, 3,2–4,4 ms mit): Sie wird seit 0.49 beim Laden vorbereitet. Auch das
+Laden einer Welt ist gleich schnell. Der Linux-Build ist nur gebaut, nicht gestartet.
+
+**Wegsuche in Nebenthreads: nicht umgesetzt.** `units.search` ist in der Stadt der größte Teil des Takts: 2,0–3,0 von 5,1–7,7 ms, etwa
+40 %. Bei 60 FPS auf ruhigem Rechner fällt nur jedes zweite Bild ein Takt an, also rund 1 ms von 16,7 ms je Bild, und der Benchmark
+schickt alle 1 500 Gnome alle 4 s neu los, viel öfter als ein Spiel. Dagegen steht das Risiko: Alle Suchen eines Takts teilen sich ein
+Budget, den Wegspeicher und Verzeichnisse, die erst bei Bedarf gebaut werden. Das Ergebnis hängt also von der Reihenfolge ab, und die
+muss auf Server und Prüfsummen-Tests gleich bleiben. Sinnvoll erst, wenn der Takt selbst zum Engpass wird.
+
+**Offen.** Der erste Weg (`building.path`) kostet im Debug-Build beim ersten Zeigen 85–130 ms.
