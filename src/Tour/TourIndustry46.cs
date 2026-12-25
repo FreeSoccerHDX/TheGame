@@ -107,7 +107,7 @@ public partial class Main
                 _hud.Storage.Close();
                 GD.Print($"[auto] industry46: window open {open}, coils locked in the Dampfzeit {locked}, steel chosen {steel}, coils in the Elektrozeit {coil} ('{recipe}') ok={open && locked && steel && coil}");
 
-                Stock45((IronRules.Bar, 40), (CraftRules45.Brick, 20)); // the buildings above were paid from the store
+                Stock45((IronRules.Bar, 40), (CraftRules45.Brick, 20), (OreMapRules.Gold, 10)); // the buildings above were paid from the store
                 // 3) Coils are made of what carriers bring; leftover planks go back.
                 int left = FoodStored46(B(), SawmillRules.Planks);
                 bool coils = await WaitFor(() => made.GetValueOrDefault(IndustryRules46.Coil) >= 3 && FoodStored46(B(), SawmillRules.Planks) == 0, 400);
