@@ -162,7 +162,7 @@ public sealed partial class GameAuthority
     /// <summary>0.47: the command pipeline for <paramref name="p"/> (a player, or the actor of an AI village: GameAuthority.AiVillage47.cs).</summary>
     void HandleAs(int netId, Player p, GameCommand command)
     {
-        if (HandleAdmin(netId, command)) return; // 0.19 chat and admin commands (GameAuthority.Admin.cs)
+        if (Chat.Handle(netId, command)) return; // 0.19 chat and admin commands (ChatDesk.cs)
         if (HandleCameraFocus(netId, p, command)) return; // 0.37 camera point (GameAuthority.CameraFocus.cs)
         if (HeroIsDown(netId) && command is TakePileCommand or StrikeNodeCommand or HeroBuildCommand or HitEnemyCommand
                 or PlaceBuildingCommand or PlaceWallCommand or PlaceRampCommand or LevelGroundCommand)
@@ -198,7 +198,7 @@ public sealed partial class GameAuthority
         if (HandleGear(netId, p, command)) return; // 0.34 weapon and tool slots (GameAuthority.Gear.cs); before the equipment
         if (HandleHeroSkills(netId, p, command)) return; // 0.16 skills, equipment, abilities (GameAuthority.HeroSkills.cs)
         if (HandleWorldEvents(netId, p, command)) return; // 0.17 events and chains (GameAuthority.WorldEvents.cs)
-        if (HandleScripts(command)) return; // 0.18 script mods: test commands (GameAuthority.Scripts.cs)
+        if (Scripts.Handle(command)) return; // 0.18 script mods: test commands (ModScripts.cs)
         if (HandleSeasons(netId, p, command)) return; // 0.19 seasons and weather: test commands (GameAuthority.Seasons.cs)
         if (HandleInterestDebug(netId, p, command)) return; // 0.20 interest management: test commands (GameAuthority.Interest.cs)
         if (HandleResearchPerks(netId, command)) return; // 0.34 research perks: test command (GameAuthority.ResearchPerks.cs)
@@ -299,7 +299,7 @@ public sealed partial class GameAuthority
         TickTransport(dt); prof.Lap("transport"); // carriers, buildings that stand still (GameAuthority.Transport.cs)
         TickIntelligence(dt); prof.Lap("intelligence"); // 0.17: worker intelligence level and rules (GameAuthority.Intelligence.cs)
         TickStockHistory(dt); prof.Lap("stock_history"); // 0.36: store history samples (GameAuthority.StockHistory.cs)
-        TickScripts(dt); prof.Lap("scripts"); // 0.18: script mods, queued hooks, on_tick, on_day_start (GameAuthority.Scripts.cs)
+        Scripts.Tick(dt); prof.Lap("scripts"); // 0.18: script mods, queued hooks, on_tick, on_day_start (ModScripts.cs)
         TickSeasons(dt); prof.Lap("seasons"); // 0.19: crops by season, lightning (GameAuthority.Seasons.cs)
         TickPortals(dt); prof.Lap("portals"); // 0.37: units step through portals (GameAuthority.Portals.cs)
         TickWaypoints(dt); prof.Lap("waypoints"); // 0.32: built waypoints, per-player sending by sharing rule (GameAuthority.Waypoints.cs)

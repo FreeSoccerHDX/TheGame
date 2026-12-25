@@ -158,7 +158,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DebugEventCommand), "event-debug")]
 [JsonDerivedType(typeof(SetWorkerRulesCommand), "worker-rules")] // 0.17 worker intelligence
 [JsonDerivedType(typeof(DebugScriptCommand), "script-debug")] // 0.18 script mods
-[JsonDerivedType(typeof(ChatCommand), "chat")] // 0.19 chat and admin commands (GameAuthority.Admin.cs)
+[JsonDerivedType(typeof(ChatCommand), "chat")] // 0.19 chat and admin commands (ChatDesk.cs)
 [JsonDerivedType(typeof(ChatClickCommand), "chat-click")] // 0.31 rich chat: click on a "run as server" part
 [JsonDerivedType(typeof(DebugSeasonCommand), "season-debug")] // 0.19 seasons and weather level 2
 [JsonDerivedType(typeof(DiplomacyCommand), "diplomacy")] // 0.19 player factions and diplomacy
@@ -454,9 +454,9 @@ public sealed record TransportCommand(string Op, long Target = 0, List<long> Uni
 {
     public const string Send = "send", Role = "role", Count = "count";
 }
-/// <summary>0.18 tests: "load" the scripts of Mod (GameAuthority.ScriptCatalogue, also switched-off mods), "unload" them, or queue "hook" Hook now (needs debug commands).</summary>
+/// <summary>0.18 tests: "load" the scripts of Mod (ModScripts.Catalogue, also switched-off mods), "unload" them, or queue "hook" Hook now (needs debug commands).</summary>
 public sealed record DebugScriptCommand(string Op, string Mod = null, string Hook = null) : GameCommand;
-/// <summary>0.19: a chat line; text starting with '/' is an admin command (checked by the authority, GameAuthority.Admin.cs).</summary>
+/// <summary>0.19: a chat line; text starting with '/' is an admin command (checked by the authority, ChatDesk.cs).</summary>
 /// <remarks>0.49: <paramref name="Clan"/> = a plain line only for the own clan.</remarks>
 public sealed record ChatCommand(string Text, bool Clan = false) : GameCommand;
 /// <summary>0.31: click on a rich chat part with ChatClick.RunAsServer; the token was issued by the server for this player.</summary>
@@ -541,7 +541,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(AdminStateEvent), "admins")]
 [JsonDerivedType(typeof(JoinRequestsEvent), "join-requests")] // 0.49 (ServerStatus49.cs)
 [JsonDerivedType(typeof(ClanCountEvent), "clan-count")] // 0.49
-[JsonDerivedType(typeof(CommandListEvent), "commands")] // 0.31 command registry and permissions (GameAuthority.Commands.cs)
+[JsonDerivedType(typeof(CommandListEvent), "commands")] // 0.31 command registry and permissions (ChatDesk.Commands.cs)
 [JsonDerivedType(typeof(TeamsEvent), "teams")] // 0.19 player factions and diplomacy
 [JsonDerivedType(typeof(InterestEvent), "interest")] // 0.20 interest management (NetInterest.cs)
 [JsonDerivedType(typeof(StoneThrowEvent), "stone-throw")] // 0.45 Katapult

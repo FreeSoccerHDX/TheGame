@@ -367,7 +367,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         {
             _guests.Remove(netId);
             GD.Print($"[server] #{netId} disconnected before joining");
-            if (g.Waiting != null) _authority.SendJoinRequests(); // 0.49
+            if (g.Waiting != null) _authority.Chat.SendJoinRequests(); // 0.49
             return;
         }
         // Packets that arrived in the same poll (a Bye) are still handled; the leave is finished after the poll.
@@ -393,7 +393,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         GD.Print(FormattableString.Invariant($"[server] '{g.Info.Name}' #{netId} left ({reason}) at ({g.GoodX:0.0}, {g.GoodZ:0.0}); {GuestCount} guests"));
         PlayerLeft?.Invoke(g.Info, reason);
         Changed?.Invoke();
-        _authority.BroadcastAdmins(); // 0.19
+        _authority.Chat.BroadcastAdmins(); // 0.19
     }
 
     /// <summary>
@@ -474,7 +474,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
     }
 
     /// <summary>0.43: who owns which PlayerId (identities.json of the server's config; only in memory without one).</summary>
-    PlayerIdentities Identities => _authority.Admin?.Identities ?? (_memoryIdentities ??= new PlayerIdentities());
+    PlayerIdentities Identities => _authority.Chat.Admin?.Identities ?? (_memoryIdentities ??= new PlayerIdentities());
     PlayerIdentities _memoryIdentities;
 
     void HandleHello(Guest g, HelloMsg hello)
@@ -515,10 +515,10 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         var connected = _players.Where(p => stale == null || p.NetId != stale.NetId).ToList();
         var reject = NetRules.CheckHello(hello, connected, _maxPlayers, SaveSystem.GameVersion(), proven, JoinFit.LocalData, WorldGenerator.Version);
         // 0.19: bans (bans.json) and the server password (server.json).
-        if (reject == null && _authority.Admin?.BanText(hello.PlayerId) is { } banned) reject = new RejectMsg(RejectReason.Banned, banned);
-        if (reject == null && _authority.Admin?.AddressBanText(g.Ip, DateTime.UtcNow) is { } addressBanned) reject = new RejectMsg(RejectReason.Banned, addressBanned); // 0.49
+        if (reject == null && _authority.Chat.Admin?.BanText(hello.PlayerId) is { } banned) reject = new RejectMsg(RejectReason.Banned, banned);
+        if (reject == null && _authority.Chat.Admin?.AddressBanText(g.Ip, DateTime.UtcNow) is { } addressBanned) reject = new RejectMsg(RejectReason.Banned, addressBanned); // 0.49
         if (reject == null) reject = GuardPasswordLocked(g); // 0.43: too many wrong passwords of this address (NetServer.Guard.cs)
-        if (reject == null && _authority.Admin is { } admin) // 0.42: a missing or wrong password is asked for (JoinPassword.cs)
+        if (reject == null && _authority.Chat.Admin is { } admin) // 0.42: a missing or wrong password is asked for (JoinPassword.cs)
         {
             var verdict = admin.CheckPassword(hello.Password, g.PasswordWrong, out bool wrong);
             GuardPasswordResult(g, wrong, verdict);
@@ -604,10 +604,10 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
             if (other.NetId != g.NetId) SendTo(other.NetId, new PlayerJoinedMsg(g.Info));
         }
         int items = inventory.ToData().Count;
-        GD.Print(FormattableString.Invariant($"[server] '{name}' #{g.NetId} joined (id {hello.PlayerId}, colour {color}, game {hello.GameVersion}, identity {(who?.Foreign == true ? "own" : who?.Known == true ? "known" : "new")}, admin {_authority.IsAdmin(g.NetId)}) at ({x:0.0}, {z:0.0}) from {origin}, {items} inventory slots used; {GuestCount} guests"));
+        GD.Print(FormattableString.Invariant($"[server] '{name}' #{g.NetId} joined (id {hello.PlayerId}, colour {color}, game {hello.GameVersion}, identity {(who?.Foreign == true ? "own" : who?.Known == true ? "known" : "new")}, admin {_authority.Chat.IsAdmin(g.NetId)}) at ({x:0.0}, {z:0.0}) from {origin}, {items} inventory slots used; {GuestCount} guests"));
         PlayerJoined?.Invoke(g.Info);
         Changed?.Invoke();
-        _authority.WelcomeAdmin(g.NetId); // 0.19: message of the day, admin list
+        _authority.Chat.WelcomeAdmin(g.NetId); // 0.19: message of the day, admin list
     }
 
     void Refuse(Guest g, RejectMsg reject, string name)

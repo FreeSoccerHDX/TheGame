@@ -219,7 +219,7 @@ public static class WaypointTests
         a.Handle(P2, new ChatCommand("/waypoint list"));
         string reply = string.Join("\n", s.Events.Where(e => e.To == P2).Select(e => e.Event).OfType<ChatEvent>().Select(c => c.Text));
         Assert.True(reply.Contains("Wegpunkte (2)") && reply.Contains("Mein Lager") && reply.Contains("Turm") && reply.Contains("10 m"), "list: " + reply);
-        Assert.True(a.CanRun(P3, "waypoint"), "every player may use it");
+        Assert.True(a.Chat.CanRun(P3, "waypoint"), "every player may use it");
     }
 
     static void Saving()

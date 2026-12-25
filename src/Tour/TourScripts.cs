@@ -43,7 +43,7 @@ public partial class Main
             _authority.Village.Take(team, "item.bread", 100000);
             a.Send(new DebugScriptCommand("load", ScriptExampleMod));
             await Wait(0.3);
-            var good = _authority.Scripts?.Units.FirstOrDefault(u => u.Source.ModId == ScriptExampleMod);
+            var good = _authority.Scripts.Runtime?.Units.FirstOrDefault(u => u.Source.ModId == ScriptExampleMod);
             int apples0 = _session.Village.Count(team, "item.apple");
             _authority.Clock.SetHourOfDay(5.97);
             _authority.Clock.Frozen = false; // the tour's clock stands still otherwise
@@ -60,7 +60,7 @@ public partial class Main
             // 2) The endless loop is stopped, switched off with a German message; the game and the good script go on.
             a.Send(new DebugScriptCommand("load", ScriptRunawayMod));
             await Wait(0.3);
-            var bad = _authority.Scripts?.Units.FirstOrDefault(u => u.Source.ModId == ScriptRunawayMod);
+            var bad = _authority.Scripts.Runtime?.Units.FirstOrDefault(u => u.Source.ModId == ScriptRunawayMod);
             long calls0 = good?.Calls ?? 0;
             notices.Clear();
             ulong t0 = Time.GetTicksMsec();
@@ -88,7 +88,7 @@ public partial class Main
             _authority.BroadcastClock();
         }
         await Wait(0.3);
-        GD.Print($"[auto] scripts: unloaded, {_authority.Scripts?.Units.Count ?? 0} scripts left ok={(_authority.Scripts?.Units.Count ?? 0) == 0}");
+        GD.Print($"[auto] scripts: unloaded, {_authority.Scripts.Runtime?.Units.Count ?? 0} scripts left ok={(_authority.Scripts.Runtime?.Units.Count ?? 0) == 0}");
     }
 
     /// <summary>

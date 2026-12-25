@@ -6,15 +6,15 @@ using Gnomeworks.Game;
 namespace Gnomeworks.Net;
 
 // 0.49 chat to the own clan and to one player; letting waiting players in (server.json "access"); giving a player his
-// earlier hero back ("/identity", PlayerIdentities.Assign). Called by GameAuthority.Admin.cs.
-public sealed partial class GameAuthority
+// earlier hero back ("/identity", PlayerIdentities.Assign). Called by ChatDesk.cs.
+public sealed partial class ChatDesk
 {
     /// <summary>A plain line only for the players of the sender's clan (or village).</summary>
     string ClanChat(int netId, string name, string text)
     {
-        int team = TeamOf(netId);
+        int team = _host.TeamOf(netId);
         AdminLog?.Invoke($"[chat] {name} (team {team}): {text}");
-        foreach (int id in _players.Keys.Where(id => TeamOf(id) == team).ToList()) Sink?.Send(id, new ChatEvent(netId, name, text, ChatKind.Clan));
+        foreach (int id in _host.NetIds.Where(id => _host.TeamOf(id) == team).ToList()) _host.Send(id, new ChatEvent(netId, name, text, ChatKind.Clan));
         return "";
     }
 
@@ -26,8 +26,8 @@ public sealed partial class GameAuthority
         if (target.NetId == netId) return ("Das wärst du selbst.", true);
         string text = AdminCommands.Rest(t, 2);
         if (text.Length == 0) return ("Was soll geflüstert werden? /w <player> <text>", true);
-        Sink?.Send(target.NetId, new ChatEvent(netId, name, text, ChatKind.Whisper));
-        if (netId != ConsoleNetId) Sink?.Send(netId, new ChatEvent(netId, "an " + target.Name, text, ChatKind.Whisper));
+        _host.Send(target.NetId, new ChatEvent(netId, name, text, ChatKind.Whisper));
+        if (netId != ConsoleNetId) _host.Send(netId, new ChatEvent(netId, "an " + target.Name, text, ChatKind.Whisper));
         return ("", false);
     }
 
@@ -36,8 +36,8 @@ public sealed partial class GameAuthority
     {
         var waiting = (Control?.Waiting ?? Array.Empty<PlayerInfo>()).Select(p => new JoinRequestInfo(p.NetId, p.Name)).ToList();
         var allow = Commands.Find("allow");
-        foreach (int id in _players.Keys.ToList())
-            if (allow != null && CommandRegistry.May(PermissionsOf(id), allow)) Sink?.Send(id, new JoinRequestsEvent(waiting));
+        foreach (int id in _host.NetIds.ToList())
+            if (allow != null && CommandRegistry.May(PermissionsOf(id), allow)) _host.Send(id, new JoinRequestsEvent(waiting));
     }
 
     (string Reply, bool Error) AnswerJoinCommand(bool allow, string spec)

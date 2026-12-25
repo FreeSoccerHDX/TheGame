@@ -72,7 +72,7 @@ public partial class Main
             Say($"copied {_hostDialog.LastCopied}", _hostDialog.LastCopied == $"203.0.113.7:{port}");
             _hostDialog.OpenButton.EmitSignal(BaseButton.SignalName.Pressed);
             await Frames(3);
-            var cfg = _authority.Admin?.Config;
+            var cfg = _authority.Chat.Admin?.Config;
             bool opened = _server != null && _server.Port == port && _server.MaxPlayers == 6 && cfg?.Password == "geheim" && cfg.Access == ServerAccess.Ask && _save.Config.OpenForPlayers
                 && _session.Teams.Home is { NewAreMembers: false } home && TeamRules.IsLeader(home, s.MyId);
             Say($"opened with password, 6 slots, questions, guests; the host leads his village", opened && _hostDialog.Running);

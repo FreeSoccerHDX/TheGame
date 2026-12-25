@@ -9,7 +9,7 @@ using System.Text.Json.Serialization;
 namespace Gnomeworks.Net;
 
 // 0.19 (roadmap stage 48): server configuration, roles, bans and the admin command parser.
-// Godot-free (compiled into tools/CoreTests). The authority runs the commands (GameAuthority.Admin.cs);
+// Godot-free (compiled into tools/CoreTests). The authority runs the commands (ChatDesk.cs);
 // docs/SERVER.md describes the file format and the commands for server admins.
 
 /// <summary>
@@ -402,7 +402,7 @@ public static class AdminCommands
     public const int MaxChatLength = 200;
 
     /// <summary>
-    /// 0.31: the game's own commands for the registry (GameAuthority.Commands.cs). Permission "game.command.&lt;name&gt;"
+    /// 0.31: the game's own commands for the registry (ChatDesk.Commands.cs). Permission "game.command.&lt;name&gt;"
     /// unless set; the default groups (PermissionConfig.DefaultGroups) decide who may use them.
     /// </summary>
     public static List<CommandSpec> BuiltIns()

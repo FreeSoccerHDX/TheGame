@@ -5,7 +5,7 @@ using System.Linq;
 namespace Gnomeworks.Game;
 
 // 0.18 script mods (roadmap stage 46): the scripts of the active mods, one sandbox (ScriptVm) per script file. The
-// authority (GameAuthority.Scripts.cs) owns the runtime, installs the "game" API into every sandbox and calls the hooks.
+// authority (ModScripts.cs) owns the runtime, installs the "game" API into every sandbox and calls the hooks.
 // Scripts run only where the rules run (single player, host, dedicated server); clients never load them.
 // A script that fails (syntax or runtime error, error(), instruction budget, memory, call depth) is switched off with a
 // German message; the game goes on. Pure C# (compiled into tools/CoreTests).

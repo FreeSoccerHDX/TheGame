@@ -122,10 +122,10 @@ public static class ScriptChat50Tests
         };
         a.Village = new VillageStore();
         a.Buildings.Add(new Building { Def = VillageRules.TownCenter, X = 0, Z = 0, Team = Team });
-        a.AdminLog += t => text.Append("log ").Append(Regex.Replace(t, "(sr[0-9]+)-[0-9a-f]{8}", "$1")).Append('\n');
-        a.ScriptLog += t => text.Append("script ").Append(t).Append('\n');
-        a.ScriptMessage += t => text.Append("message ").Append(t).Append('\n');
-        a.ScriptActed += (u, what, detail) => text.Append($"acted {u.Label} {what} {detail}\n");
+        a.Chat.AdminLog += t => text.Append("log ").Append(Regex.Replace(t, "(sr[0-9]+)-[0-9a-f]{8}", "$1")).Append('\n');
+        a.Scripts.Log += t => text.Append("script ").Append(t).Append('\n');
+        a.Scripts.Message += t => text.Append("message ").Append(t).Append('\n');
+        a.Scripts.ActionTaken += (u, what, detail) => text.Append($"acted {u.Label} {what} {detail}\n");
         return a;
     }
 
@@ -137,7 +137,7 @@ public static class ScriptChat50Tests
             if (i % 10 != 0) continue;
             foreach (var u in a.Units.All.OrderBy(x => x.Id)) text.Append(FormattableString.Invariant($"unit {u.Id} {u.Kind} {u.Team} {u.X:0.000} {u.Z:0.000} {u.Order}\n"));
             foreach (string item in new[] { VillageRules.Food, VillageRules.Water, "item.wood", "item.bread", "item.apple" }) text.Append($"{item} {a.Village.Count(Team, item)}\n");
-            foreach (string s in a.ScriptStatus()) text.Append(s).Append('\n');
+            foreach (string s in a.Scripts.Status()) text.Append(s).Append('\n');
         }
     }
 
@@ -215,14 +215,14 @@ reg({ name = 'ohne' }, 5)
             ["stumm"] = new[] { Of("stumm", "a.lua", "function on_tick() error('Absicht') end"), Of("stumm", "b.lua", "das ist kein lua"), Of("stumm", "c.lua", "while true do end") },
             ["laut"] = new[] { Of("laut", "l.lua", "function on_tick() for i = 1, 400 do game.give('wood', 1) end end") },
         };
-        a.ScriptCatalogue = id => known.GetValueOrDefault(id);
+        a.Scripts.Catalogue = id => known.GetValueOrDefault(id);
         void Debug(string op, string mod = null, string hook = null) => a.Handle(NetConst.HostNetId, new DebugScriptCommand(op, mod, hook));
         Debug("load", "alles"); // refused: no debug commands
         Go(a, text, 1);
         a.AllowDebugCommands = true;
         Debug("load", "nothing");
         foreach (string mod in known.Keys) Debug("load", mod);
-        Assert.True(a.LoadScripts(null).Count == 0, "nothing to load");
+        Assert.True(a.Scripts.Load(null).Count == 0, "nothing to load");
         a.ConstructionSites = def => def.Id == VillageRules.House;
         a.EnemyMode = EnemyMode.Normal;
         a.EnemySpawning = false;
@@ -250,11 +250,11 @@ reg({ name = 'ohne' }, 5)
         }
         Assert.True(a.Units.Get(wolf) == null, "the wolf is dead");
         // More hooks in one tick than the queue takes.
-        for (int i = 0; i < GameAuthority.ScriptQueueLimit + 5; i++) a.Events.Publish(new ItemsCrafted(2, "recipe.planks", "item.planks", 1));
+        for (int i = 0; i < ModScripts.QueueLimit + 5; i++) a.Events.Publish(new ItemsCrafted(2, "recipe.planks", "item.planks", 1));
         Go(a, text, 25); // past dawn
         Debug("unload", "tanzmod");
         a.Handle(2, new ChatCommand("/tanz"));
-        a.DisposeScripts();
+        a.Scripts.Stop();
         a.Events.Publish(new ItemsCrafted(2, "recipe.planks", "item.planks", 1));
         Go(a, text, 2);
         Debug("load", "alles"); // and again from the start
@@ -275,21 +275,21 @@ reg({ name = 'ohne' }, 5)
     {
         var a = World(text, out var sink);
         double now = 1000;
-        a.RealSeconds = () => now;
+        a.Chat.RealSeconds = () => now;
         var cfg = new ServerConfig { Admins = new List<string> { Alma }, Motd = "Willkommen" };
         cfg.Permissions.Players[Mia] = new PlayerPermissions { Groups = new() { "moderator" } };
         cfg.Permissions.Groups["bau"] = new PermissionGroup { Title = "Baumeister", Inherits = new() { "moderator" }, Permissions = new() { "game.command.give", "-game.command.kick" } };
         var c = new Control { Text = text };
-        a.Admin = new ServerAdmin(cfg);
-        a.Admin.Identities.Seen(Old, "Udo_alt", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
-        a.Control = c;
+        a.Chat.Admin = new ServerAdmin(cfg);
+        a.Chat.Admin.Identities.Seen(Old, "Udo_alt", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        a.Chat.Control = c;
         int nr = 5;
         foreach (var (id, name) in new[] { (Alma, "Alma"), (Udo, "Udo"), (Mia, "Mia"), (Eve, "Eve Lang") })
         {
             a.AddPlayer(nr, new Inventory(8), nr, 2);
             a.SetPlayerId(nr, id);
             c.List.Add(new PlayerInfo(nr, id, name, 0));
-            a.WelcomeAdmin(nr++);
+            a.Chat.WelcomeAdmin(nr++);
         }
         a.SeedStartStock(Team);
         void Say(int net, params string[] lines)
@@ -302,7 +302,7 @@ reg({ name = 'ohne' }, 5)
         }
         void Console(params string[] lines)
         {
-            foreach (string line in lines) text.Append($"> console {line}\n").Append(a.RunConsole(line)).Append('\n');
+            foreach (string line in lines) text.Append($"> console {line}\n").Append(a.Chat.RunConsole(line)).Append('\n');
         }
         a.Handle(8, new DiplomacyCommand("found", Name: "Nordbund"));
         Say(6, "hallo\nihr", "  ", null, new string('x', 900), "/", "/fly", "/kick Mia", "/w Mia psst du", "/w Udo ich", "/w Niemand x", "/w Mia", "/w", "/players", "/perms", "/perms Mia", "/groups", "/help", "/help 2", "/help w", "/help kick", "/waypoint here Ecke", "/waypoint list", "/waypoint x");
@@ -317,35 +317,35 @@ reg({ name = 'ohne' }, 5)
         Say(5, "/revoke Udo game.command.time", "/revoke Udo @bau", "/revoke Udo @bau", "/revoke Alma @admin", "/op Mia", "/op Mia", "/op Niemand", "/deop Alma", "/deop Mia", "/deop Mia", "/save", "/backup", "/restore 2");
         foreach (var done in c.Pending.ToList()) done();
         // A link with the rights of the server.
-        text.Append(a.ServerRunPart(6, "x", "/kick Mia") == null).Append(a.ServerRunPart(5, "x", "kick Mia") == null).Append('\n');
-        a.SendChat(6, new[] { new ChatPart("Klick: "), a.ServerRunPart(5, "[Regen]", "/weather rain", recipients: new[] { 6 }), new ChatPart("f", Click: ChatClick.RunAsServer, Value: "gefälscht") });
+        text.Append(a.Chat.ServerRunPart(6, "x", "/kick Mia") == null).Append(a.Chat.ServerRunPart(5, "x", "kick Mia") == null).Append('\n');
+        a.Chat.SendChat(6, new[] { new ChatPart("Klick: "), a.Chat.ServerRunPart(5, "[Regen]", "/weather rain", recipients: new[] { 6 }), new ChatPart("f", Click: ChatClick.RunAsServer, Value: "gefälscht") });
         string token = sink.Token;
         foreach (int net in new[] { 7, 6 }) a.Handle(net, new ChatClickCommand(token));
         a.Handle(6, new ChatClickCommand(null));
-        a.SendChat(-1, new[] { a.ServerRunPart(5, "[Hilfe]", "/help kick", "Tipp") }, ChatKind.Server, "Turm");
+        a.Chat.SendChat(-1, new[] { a.Chat.ServerRunPart(5, "[Hilfe]", "/help kick", "Tipp") }, ChatKind.Server, "Turm");
         a.Handle(6, new ChatClickCommand(sink.Token));
-        now += GameAuthority.ServerRunSeconds + 1;
+        now += ChatDesk.ServerRunSeconds + 1;
         a.Handle(6, new ChatClickCommand(token));
-        text.Append("empty: ").Append(a.SendChat(6, new[] { new ChatPart("") })).Append('\n');
+        text.Append("empty: ").Append(a.Chat.SendChat(6, new[] { new ChatPart("") })).Append('\n');
         // Players at the door, earlier heroes, bans.
         c.Door.Add(new PlayerInfo(9, New, "Neu", 0));
         c.Door.Add(new PlayerInfo(10, "90000000000000000000000000000050", "Zweiter", 0));
-        a.SendJoinRequests();
+        a.Chat.SendJoinRequests();
         Say(5, "/allow Neu", "/deny Zweiter", "/allow Niemand", "/allow Udo_alt", "/deny Udo_alt", "/deny Udo_alt", "/identity", "/identity Udo", "/identity Udo Udo_alt", "/identity Udo Alma", "/identity Niemand",
             "/kick Udo zu laut", "/kick Alma", "/ban Mia --ip Spam", "/ban Udo_alt Rest", "/ban Niemand", "/unban Mia", "/unban Mia", "/unban", "/identity \"Eve Lang\" Udo_alt");
         Console("", "help", "help kick", "help 2", "/players", "perms Alma", "perms", "groups", "say Hier spricht der Server", "Hallo", "status", "w Alma von oben", "save", "give Alma wood 1", "waypoint list", "op Alma", "time 12:00");
         foreach (int net in new[] { 0, 1, 5, 6, 7, 8, 99 })
         {
-            text.Append($"{net} admin {a.IsAdmin(net)} kick {a.CanRun(net, "kick")} heal {a.Can(net, "game.command.heal")}: {string.Join(" ", a.CommandsFor(net).Select(x => x.Name))}\n");
-            text.Append(Json(a.CommandListFor(net))).Append('\n');
+            text.Append($"{net} admin {a.Chat.IsAdmin(net)} kick {a.Chat.CanRun(net, "kick")} heal {a.Chat.Can(net, "game.command.heal")}: {string.Join(" ", a.Chat.CommandsFor(net).Select(x => x.Name))}\n");
+            text.Append(Json(a.Chat.CommandListFor(net))).Append('\n');
         }
-        a.Admin = null;
-        a.Control = null;
+        a.Chat.Admin = null;
+        a.Chat.Control = null;
         Say(5, "/help", "/kick Udo");
         Console("status", "kick Alma", "ban Alma", "unban Alma", "op Alma", "grant Alma @bau", "save", "backup", "restore 1", "allow Neu", "identity Alma", "groups", "players");
         a.Village = null;
         Console("give Alma wood 1");
-        a.Commands.Register(new CommandSpec { Name = "wirft", Owner = "test", Public = true, Description = "wirft", Handler = _ => throw new InvalidOperationException("kaputt") });
+        a.Chat.Commands.Register(new CommandSpec { Name = "wirft", Owner = "test", Public = true, Description = "wirft", Handler = _ => throw new InvalidOperationException("kaputt") });
         Say(5, "/wirft");
         Go(a, text.Append("end\n"), 0);
     }
@@ -353,13 +353,13 @@ reg({ name = 'ohne' }, 5)
     static void Owner(StringBuilder text)
     {
         var a = World(text, out _);
-        a.HostName = "Olga";
+        a.Chat.HostName = "Olga";
         a.AddPlayer(NetConst.HostNetId, new Inventory(8), 0, 0);
         a.AddPlayer(2, new Inventory(8), 4, 4);
         a.SeedStartStock(Team);
         foreach (int net in new[] { NetConst.HostNetId, 2 })
         {
-            a.WelcomeAdmin(net);
+            a.Chat.WelcomeAdmin(net);
             foreach (string line in new[] { "hallo", "/help", "/players", "/perms", "/groups", "/status", "/give Olga wood 4", "/give Olga stone 5000", "/kick Olga", "/kick Niemand", "/ban Olga", "/op Olga", "/grant Olga @admin", "/save", "/restore 1", "/time 20:00",
                          "/weather gewitter", "/say Guten Abend", "/w Olga na", "/allow Neu", "/identity Olga" })
                 a.Handle(net, new ChatCommand(line));
@@ -367,10 +367,10 @@ reg({ name = 'ohne' }, 5)
         var c = new Control { Text = text, Dedicated = false };
         c.List.Add(new PlayerInfo(NetConst.HostNetId, Alma, "Olga", 0));
         c.List.Add(new PlayerInfo(2, Udo, "Gast", 0));
-        a.Control = c;
-        a.Admin = new ServerAdmin(new ServerConfig());
+        a.Chat.Control = c;
+        a.Chat.Admin = new ServerAdmin(new ServerConfig());
         foreach (string line in new[] { "/players", "/kick Olga", "/identity Olga", "/restore 1", "/op Gast", "/deop Gast", "/kick Gast" }) a.Handle(NetConst.HostNetId, new ChatCommand(line));
         a.Handle(2, new ChatCommand("/players"));
-        a.BroadcastAdmins();
+        a.Chat.BroadcastAdmins();
     }
 }

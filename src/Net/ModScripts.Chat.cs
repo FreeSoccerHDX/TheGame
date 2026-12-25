@@ -16,11 +16,11 @@ namespace Gnomeworks.Net;
 //   game.chat(parts [, player]) sends a line to everybody or one net id: parts is a text or a list of part tables
 //     { text = "…", color = "#e8c860" | "gold", bold = true, italic = true, hover = "…",
 //       click = "url" | "run" | "suggest" | "copy", value = "https://…" | "/help" | "…" }.
-//     Scripts cannot make "run as server" parts.
-public sealed partial class GameAuthority
+//     Runtime cannot make "run as server" parts.
+public sealed partial class ModScripts
 {
     /// <summary>Most commands one mod may register.</summary>
-    public const int ScriptCommandLimit = 16;
+    public const int CommandLimit = 16;
 
     void InstallChatApi(ScriptUnit unit, ScriptTable g)
     {
@@ -29,12 +29,12 @@ public sealed partial class GameAuthority
 
         Def("register_command", (v, a) =>
         {
-            Scripts.CountAction("register_command");
+            Runtime.CountAction("register_command");
             var t = ScriptVm.TableArg(a, 0, "game.register_command");
             var fn = ScriptVm.Arg(a, 1) as ScriptFunction ?? throw new ScriptError("game.register_command: Argument 2 muss eine Funktion sein");
             string name = Str(t, "name") ?? throw new ScriptError("game.register_command: name fehlt");
-            if (Commands.All.Count(c => string.Equals(c.Owner, mod, StringComparison.OrdinalIgnoreCase)) >= ScriptCommandLimit && Commands.Find(name)?.Owner != mod)
-                throw new ScriptError($"game.register_command: höchstens {ScriptCommandLimit} Befehle je Mod");
+            if (_host.Commands.All.Count(c => string.Equals(c.Owner, mod, StringComparison.OrdinalIgnoreCase)) >= CommandLimit && _host.Commands.Find(name)?.Owner != mod)
+                throw new ScriptError($"game.register_command: höchstens {CommandLimit} Befehle je Mod");
             var args = new List<CommandArg>();
             if (t.Get("args") is ScriptTable at)
                 for (int i = 1; i <= Math.Min(at.Length, 8); i++)
@@ -52,17 +52,17 @@ public sealed partial class GameAuthority
                 Public = ScriptVm.Truthy(t.Get("public")),
                 Args = args,
                 Owner = mod,
-                Handler = ctx => RunScriptCommand(unit, fn, ctx),
+                Handler = ctx => RunCommand(unit, fn, ctx),
             };
-            string problem = Commands.Register(spec);
+            string problem = _host.Commands.Register(spec);
             if (problem != null) throw new ScriptError("game.register_command: " + problem);
-            Acted(unit, "register_command", $"/{name} ({Commands.Find(name)?.Permission})");
+            Acted(unit, "register_command", $"/{name} ({_host.Commands.Find(name)?.Permission})");
             return ScriptVm.One(true);
         });
 
         Def("chat", (v, a) =>
         {
-            Scripts.CountAction("chat");
+            Runtime.CountAction("chat");
             var parts = new List<ChatPart>();
             var first = ScriptVm.Arg(a, 0);
             if (first is string s) parts.Add(new ChatPart(s));
@@ -79,8 +79,7 @@ public sealed partial class GameAuthority
             }
             else throw new ScriptError("game.chat: Argument 1 muss ein Text oder eine Liste von Teilen sein");
             int to = ScriptVm.Arg(a, 1) == null ? -1 : (int)ScriptVm.NumArg(a, 1, "game.chat");
-            if (to >= 0 && !_players.ContainsKey(to)) return ScriptVm.One(false);
-            string text = SendChat(to, ChatParts.Clean(parts), ChatKind.Server, unit.ModName);
+            if (_host.SendChat(to, ChatParts.Clean(parts), unit.ModName) is not { } text) return ScriptVm.One(false);
             Acted(unit, "chat", $"{(to < 0 ? "all" : "#" + to)} '{text}'");
             return ScriptVm.One(text.Length > 0);
         });
@@ -111,12 +110,12 @@ public sealed partial class GameAuthority
         return list;
     }
 
-    (string Reply, bool Error) RunScriptCommand(ScriptUnit unit, object fn, CommandContext ctx)
+    (string Reply, bool Error) RunCommand(ScriptUnit unit, object fn, CommandContext ctx)
     {
-        if (Scripts == null || unit.Disabled) return ($"/{ctx.Line.Split(' ')[0].TrimStart('/')} ist abgeschaltet (Skript „{unit.ModName}“ läuft nicht).", true);
-        var r = Scripts.Invoke(unit, fn, vm =>
+        if (Runtime == null || unit.Disabled) return ($"/{ctx.Line.Split(' ')[0].TrimStart('/')} ist abgeschaltet (Skript „{unit.ModName}“ läuft nicht).", true);
+        var r = Runtime.Invoke(unit, fn, vm =>
         {
-            var player = ScriptObject(vm, ("id", ctx.NetId), ("name", ctx.Name));
+            var player = Object(vm, ("id", ctx.NetId), ("name", ctx.Name));
             var args = vm.NewTable();
             for (int i = 0; i < ctx.Args.Count; i++) vm.Put(args, i + 1, ctx.Args[i]);
             return new object[] { player, args };

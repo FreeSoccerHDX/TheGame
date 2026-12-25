@@ -6,7 +6,7 @@ namespace Gnomeworks.Net;
 
 // 0.31 command registry (chat/admin feedback): every chat command with name, aliases, usage, German description, the
 // permission node it needs and completers for its arguments. The game registers its own commands
-// (GameAuthority.Commands.cs); mods register theirs through the script API (game.register_command) or
+// (ChatDesk.Commands.cs); mods register theirs through the script API (game.register_command) or
 // CommandRegistry.Register from C#. The authority sends every player the commands it may use (CommandListEvent);
 // the chat line completes from that list (ChatCompletion), /help pages through it (HelpPages). Godot-free.
 

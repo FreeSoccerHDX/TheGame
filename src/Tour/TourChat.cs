@@ -47,7 +47,7 @@ public partial class Main
             bool weatherOk = weather.Contains("rain") && weather.Contains("auto") && tabbed == "/weather rain ";
             _chat.TypeForTest("/kick ");
             int players = _chat.Suggestions.Count;
-            _chat.TypeForTest("/give " + _authority.HostName + " bre");
+            _chat.TypeForTest("/give " + _authority.Chat.HostName + " bre");
             bool items = _chat.Suggestions.Any(s => s.Label == "bread");
             GD.Print($"[auto] chatcmds: weather values [{string.Join(",", weather)}] -> '{tabbed}', players {players}, items {items} ok={weatherOk && usage && players >= 1 && items}");
 
@@ -72,10 +72,10 @@ public partial class Main
             GD.Print($"[auto] chatcmds: /help page 1 {page1} ({lines1} lines), click 'Weiter »' {clicked} -> page 2 {page2}, details {details} ok={page1 && lines1 == HelpPages.PerPage + 2 && clicked && page2 && details}");
 
             // 3. A rich line: hover highlight, copy with feedback, link with confirmation, run as server.
-            var run = _authority.ServerRunPart(NetConst.HostNetId, "[Uhr auf 09:00]", "/time 09:00");
+            var run = _authority.Chat.ServerRunPart(NetConst.HostNetId, "[Uhr auf 09:00]", "/time 09:00");
             var b = new ChatBuilder().Text("Tour: ", "#e8c860", bold: true).Copy("Spieler-Id kopieren", "tour-id-123", "Deine Spieler-Id\nfür server.json")
                 .Text(" · ").Url("Hilfeseite", "https://example.org/hilfe", "Öffnet die Hilfeseite im Browser").Text(" · ");
-            _authority.SendChat(NetConst.HostNetId, b.Add(run).Build());
+            _authority.Chat.SendChat(NetConst.HostNetId, b.Add(run).Build());
             await WaitFor(() => _chat.LastLineText.StartsWith("Tour:"), 5);
             await Wait(1.0); // earlier click confirmations have faded
             bool hovered = _chat.HoverForTest("Tour:", "Spieler-Id kopieren");

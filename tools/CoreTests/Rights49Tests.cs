@@ -260,8 +260,8 @@ public static class Rights49Tests
             var s = new Sink();
             var a = new GameAuthority(new WorldChanges(5) { Now = 100 }, new PileStore(), new NoNodes()) { Sink = s, GroundAt = (x, z) => 2f };
             string boss = new('a', 32), guest = new('b', 32);
-            a.Admin = ServerAdmin.Load(Path.Combine(dir, "server.json"));
-            a.Admin.Op(boss);
+            a.Chat.Admin = ServerAdmin.Load(Path.Combine(dir, "server.json"));
+            a.Chat.Admin.Op(boss);
             a.OpenHome(0, false);
             Join(a, P2, boss);
             Join(a, P3, guest);

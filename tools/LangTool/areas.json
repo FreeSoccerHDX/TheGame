@@ -39,8 +39,8 @@
       "src/Game/Script*", "src/Game/AssetPacks.cs", "src/Game/CrashReports.cs", "src/Game/BugReport49.cs", "src/Game/Save*", "src/Game/UpdateRules49.cs", "src/Game/DisplayDriverRules.cs",
       "src/Game/WorldFormat45.cs", "src/Game/WorldChanges.cs", "src/Game/GameData.cs", "src/Game/GameJson.cs", "src/Core/*", "src/Net/Command*", "src/Net/Chat*", "src/Net/Client*",
       "src/Net/ConnectionGuard.cs", "src/Net/JoinPassword.cs", "src/Net/NetProtocol.cs", "src/Net/NetContracts.cs", "src/Net/NetInterest.cs", "src/Net/Permissions.cs",
-      "src/Net/PlayerIdentities.cs", "src/Net/Server*", "src/Net/Transport/*", "src/Net/GameAuthority.Admin.cs", "src/Net/GameAuthority.Commands.cs", "src/Net/GameAuthority.Chat49.cs",
-      "src/Net/GameAuthority.Script*", "src/Net/GameAuthority.Interest.cs", "src/Main/Main.cs", "src/Main/MainAdmin.cs", "src/Main/MainCrash.cs", "src/Main/MainDelivery49.cs",
+      "src/Net/PlayerIdentities.cs", "src/Net/Server*", "src/Net/Transport/*", "src/Net/ModScripts*",
+      "src/Net/GameAuthority.Interest.cs", "src/Main/Main.cs", "src/Main/MainAdmin.cs", "src/Main/MainCrash.cs", "src/Main/MainDelivery49.cs",
       "src/Main/MainHangWatch44.cs", "src/Main/MainHost49.cs", "src/Main/MainJoin42.cs", "src/Main/MainLeave49.cs", "src/Main/MainLoading.cs", "src/Main/MainReconnect49.cs",
       "src/Main/MainS*", "src/Main/MainNewGround.cs", "src/Main/MainWarmUp49.cs"
     ] },

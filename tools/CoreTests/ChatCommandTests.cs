@@ -73,8 +73,8 @@ public static class ChatCommandTests
         cfg.Permissions.Players[IdMia] = new PlayerPermissions { Groups = new() { "moderator" } };
         var admin = new ServerAdmin(cfg, dir == null ? null : Path.Combine(dir, ServerConfig.FileName), new BanList(), dir == null ? null : Path.Combine(dir, ServerConfig.BansFileName));
         var c = new FakeControl();
-        a.Admin = admin;
-        a.Control = c;
+        a.Chat.Admin = admin;
+        a.Chat.Control = c;
         foreach (var (net, id, name) in new[] { (5, IdAlma, "Alma"), (6, IdUdo, "Udo"), (7, IdMia, "Mia") })
         {
             a.AddPlayer(net, null, 0, 0);
@@ -184,8 +184,8 @@ public static class ChatCommandTests
 
         // The authority: Udo (default) cannot run or see /kick; the refusal is German and nothing happens.
         var (a, s, c2, _) = Server();
-        Assert.False(a.CommandsFor(6).Any(x => x.Name == "kick"), "kick hidden for Udo");
-        Assert.True(a.CommandsFor(7).Any(x => x.Name == "kick") && !a.CommandsFor(7).Any(x => x.Name == "ban"), "moderator Mia: kick, no ban");
+        Assert.False(a.Chat.CommandsFor(6).Any(x => x.Name == "kick"), "kick hidden for Udo");
+        Assert.True(a.Chat.CommandsFor(7).Any(x => x.Name == "kick") && !a.Chat.CommandsFor(7).Any(x => x.Name == "ban"), "moderator Mia: kick, no ban");
         a.Handle(6, new ChatCommand("/kick Mia"));
         var reply = s.ChatTo(6).Last();
         Assert.True(reply.Kind == ChatKind.Error && reply.Text.StartsWith("Dazu fehlen dir die Rechte") && c2.Kicks.Count == 0, $"refused: {reply.Text}");
@@ -200,8 +200,8 @@ public static class ChatCommandTests
     static void Completion()
     {
         var (a, s, _, _) = Server();
-        var udo = a.CommandListFor(6).Commands;
-        var alma = a.CommandListFor(5);
+        var udo = a.Chat.CommandListFor(6).Commands;
+        var alma = a.Chat.CommandListFor(5);
         var names = new[] { "Alma", "Udo", "Mia", "Anna Lena" };
         IEnumerable<string> Values(string key) => key switch
         {
@@ -226,13 +226,13 @@ public static class ChatCommandTests
         Assert.True(ChatCompletion.Complete("hallo", alma.Commands, Values).Count == 0, "plain chat");
         Assert.True(ChatCompletion.Complete("/help ", udo, Values).Select(x => x.Label).SequenceEqual(new[] { "help", "perms", "players", "w", "waypoint" }), "help completes commands");
         Assert.Equal("/kick <player> [reason]", ChatCompletion.Current("/kick U", alma.Commands)?.Usage, "usage of the typed command");
-        Assert.False(a.CommandListFor(6).Values.ContainsKey(Completers.Permission), "no permission list for Udo");
+        Assert.False(a.Chat.CommandListFor(6).Values.ContainsKey(Completers.Permission), "no permission list for Udo");
     }
 
     static void HelpPagination()
     {
         var (a, s, _, _) = Server();
-        int all = a.CommandsFor(5).Count;
+        int all = a.Chat.CommandsFor(5).Count;
         int pages = HelpPages.PageCount(all);
         Assert.True(pages >= 2, $"{all} commands on {pages} pages");
         s.Events.Clear();
@@ -263,7 +263,7 @@ public static class ChatCommandTests
         a.Handle(5, new ChatCommand("/help weather"));
         var d = s.ChatTo(5).Last();
         Assert.True(d.Text.Contains("/weather") && d.Text.Contains("game.command.weather") && d.Text.Contains("/weather") && d.Parts.Any(p => p.Click == ChatClick.Copy), $"details: {d.Text}");
-        string console = a.RunConsole("help");
+        string console = a.Chat.RunConsole("help");
         Assert.True(console.Split('\n').Length == all + 1 && console.Contains("/restore"), "console: every command, one per line");
     }
 
@@ -310,18 +310,18 @@ public static class ChatCommandTests
 
     sealed class ServerAuthorityList
     {
-        public readonly CommandListEvent Event = Server().A.CommandListFor(5);
+        public readonly CommandListEvent Event = Server().A.Chat.CommandListFor(5);
     }
 
     static void ServerRun()
     {
         var (a, s, c, _) = Server();
         double now = 1000;
-        a.RealSeconds = () => now;
-        Assert.True(a.ServerRunPart(6, "[Hinauswerfen]", "/kick Mia") == null, "Udo cannot make a server link for /kick");
-        var part = a.ServerRunPart(5, "[Wetter: Regen]", "/weather rain", recipients: new[] { 6 });
+        a.Chat.RealSeconds = () => now;
+        Assert.True(a.Chat.ServerRunPart(6, "[Hinauswerfen]", "/kick Mia") == null, "Udo cannot make a server link for /kick");
+        var part = a.Chat.ServerRunPart(5, "[Wetter: Regen]", "/weather rain", recipients: new[] { 6 });
         Assert.True(part != null && part.Click == ChatClick.RunAsServer && part.Value.Length > 0, "Alma may");
-        a.SendChat(6, new[] { new ChatPart("Klick: "), part });
+        a.Chat.SendChat(6, new[] { new ChatPart("Klick: "), part });
         var line = s.ChatTo(6).Last();
         Assert.True(line.Parts[1].Click == ChatClick.RunAsServer, "token survives SendChat");
         a.Clock = new WorldClock(1, 8.0);
@@ -331,11 +331,11 @@ public static class ChatCommandTests
         Assert.Equal(WeatherKind.Rain, a.Clock.WeatherOverride, "Udo's click ran it with server rights");
         a.Handle(6, new ChatClickCommand("erfunden"));
         Assert.True(s.ChatTo(6).Last().Text.Contains("abgelaufen"), "unknown token");
-        now += GameAuthority.ServerRunSeconds + 1;
+        now += ChatDesk.ServerRunSeconds + 1;
         a.Handle(6, new ChatClickCommand(part.Value));
         Assert.True(s.ChatTo(6).Last().Text.Contains("abgelaufen"), "expired");
         // A forged run-as-server part in SendChat loses its action.
-        a.SendChat(6, new[] { new ChatPart("x", Click: ChatClick.RunAsServer, Value: "gefälscht") });
+        a.Chat.SendChat(6, new[] { new ChatPart("x", Click: ChatClick.RunAsServer, Value: "gefälscht") });
         Assert.True(s.ChatTo(6).Last().Parts[0].Click == ChatClick.None, "forged token dropped");
         // A plain run click is a normal chat line: refused for Udo.
         a.Handle(6, new ChatCommand("/kick Mia"));
@@ -345,7 +345,7 @@ public static class ChatCommandTests
     static void CommandLists()
     {
         var (a, s, _, admin) = Server(Program.NewTempFolder("lists"));
-        a.BroadcastAdmins();
+        a.Chat.BroadcastAdmins();
         var udo = s.ListOf(6);
         var mia = s.ListOf(7);
         var alma = s.ListOf(5);
@@ -367,22 +367,22 @@ public static class ChatCommandTests
         a.Handle(6, new ChatCommand("/perms Alma"));
         Assert.True(s.ChatTo(6).Last().Kind == ChatKind.Error, "others need game.command.permissions");
         a.Handle(5, new ChatCommand("/grant Mia @admin"));
-        Assert.True(a.IsAdmin(7) && s.Events.Select(x => x.Event).OfType<AdminStateEvent>().Last().Admins.Contains(7), "group admin = admin");
+        Assert.True(a.Chat.IsAdmin(7) && s.Events.Select(x => x.Event).OfType<AdminStateEvent>().Last().Admins.Contains(7), "group admin = admin");
         a.Handle(5, new ChatCommand("/players"));
         Assert.True(s.ChatTo(5).Last().Text.Contains("Mia #7 (Admin)") && s.ChatTo(5).Last().Text.Contains("Udo #6 ["), "roles in /players");
         // The owner of a single-player world has everything; without server.json others are default players.
         var sp = new GameAuthority(new WorldChanges(1), new PileStore(), new NoNodes()) { Sink = new Sink() };
         sp.AddPlayer(NetConst.HostNetId, null, 0, 0);
-        Assert.True(sp.Can(NetConst.HostNetId, "anything.at.all") && sp.CommandsFor(NetConst.HostNetId).Count == AdminCommands.BuiltIns().Count + 1, "owner has * (0.32: built-ins + /waypoint)");
+        Assert.True(sp.Chat.Can(NetConst.HostNetId, "anything.at.all") && sp.Chat.CommandsFor(NetConst.HostNetId).Count == AdminCommands.BuiltIns().Count + 1, "owner has * (0.32: built-ins + /waypoint)");
         sp.AddPlayer(2, null, 0, 0);
-        Assert.True(sp.CommandsFor(2).Count == 5, "guest without server.json: default group (0.32: + /waypoint, 0.49: + /w)");
+        Assert.True(sp.Chat.CommandsFor(2).Count == 5, "guest without server.json: default group (0.32: + /waypoint, 0.49: + /w)");
     }
 
     static void ScriptCommands()
     {
         var (a, s, _, _) = Server();
         a.AllowDebugCommands = true;
-        var unit = a.LoadScripts(new[]
+        var unit = a.Scripts.Load(new[]
         {
             new ScriptSource
             {
@@ -398,10 +398,10 @@ ok = pcall(game.register_command, { name = 'boese', permission = 'game.command.b
 " },
         }).Single();
         Assert.False(unit.Disabled, unit.Error ?? "");
-        Assert.True(a.Commands.Find("dance")?.Permission == "tanzmod.command.tanz" && a.Commands.Find("geheim")?.Permission == "tanzmod.command.geheim", "registered in the mod namespace");
-        Assert.True(a.Commands.Find("boese") == null, "foreign namespace refused");
-        Assert.True(a.CommandsFor(6).Any(x => x.Name == "tanz") && !a.CommandsFor(6).Any(x => x.Name == "geheim"), "public vs. permission");
-        Assert.True(a.CommandsFor(5).Any(x => x.Name == "geheim"), "admin (*) has mod nodes");
+        Assert.True(a.Chat.Commands.Find("dance")?.Permission == "tanzmod.command.tanz" && a.Chat.Commands.Find("geheim")?.Permission == "tanzmod.command.geheim", "registered in the mod namespace");
+        Assert.True(a.Chat.Commands.Find("boese") == null, "foreign namespace refused");
+        Assert.True(a.Chat.CommandsFor(6).Any(x => x.Name == "tanz") && !a.Chat.CommandsFor(6).Any(x => x.Name == "geheim"), "public vs. permission");
+        Assert.True(a.Chat.CommandsFor(5).Any(x => x.Name == "geheim"), "admin (*) has mod nodes");
         s.Events.Clear();
         a.Handle(6, new ChatCommand("/tanz wild"));
         var all = s.Events.Where(x => x.To == -1).Select(x => x.Event).OfType<ChatEvent>().LastOrDefault();
@@ -412,7 +412,7 @@ ok = pcall(game.register_command, { name = 'boese', permission = 'game.command.b
         a.Handle(5, new ChatCommand("/grant Udo -tanzmod.command.tanz"));
         a.Handle(6, new ChatCommand("/tanz"));
         Assert.True(s.ChatTo(6).Last().Kind == ChatKind.Error, "a denial switches a public command off");
-        a.UnloadScripts("tanzmod");
-        Assert.True(a.Commands.Find("tanz") == null, "commands go with the scripts");
+        a.Scripts.Unload("tanzmod");
+        Assert.True(a.Chat.Commands.Find("tanz") == null, "commands go with the scripts");
     }
 }
