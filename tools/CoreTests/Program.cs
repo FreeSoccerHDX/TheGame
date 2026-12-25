@@ -216,6 +216,7 @@ public static class Program
         WaterTests.Register(Add); // 0.40: water depth, shore rule, routes, boats
         ShipTests.Register(Add); // 0.40: piers, harbour, ships
         Fishing40Tests.Register(Add); // 0.40: the fisher with boats
+        Boats50Tests.Register(Add); // 0.50: fixed courses of boats and fishers
         Ui42CTests.Register(Add); // 0.42 (agent C): sawmill wood reserve, little experience for fences, short build menu texts
         Handcarts45Tests.Register(Add); // 0.45: handcarts of the carriers
         Housing45Tests.Register(Add); // 0.45: house levels, needs, house bonus
