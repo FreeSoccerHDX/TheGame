@@ -503,6 +503,27 @@
     "{0} Skillpunkt": "{0} {0|skill point|skill points}",
     "{0} Skillpunkte": "{0} {0|skill point|skill points}"
   },
+  "src/Game/ShipTrade.cs": {
+    "Dein Held muss diese Siedlung erst besuchen": "Your hero has to visit this settlement first",
+    "Diese Siedlung gibt es nicht mehr": "This settlement no longer exists",
+    "Kein Hafen: die Ware bleibt an Bord": "No harbor: the cargo stays aboard",
+    "Diese Siedlung ist mit dem Schiff nicht erreichbar": "This settlement cannot be reached by ship",
+    "So viel passt nicht in den Laderaum": "That much doesn't fit into the hold",
+    "Der Laderaum ist leer": "The hold is empty",
+    "{0}: Handelsfahrt beendet, die Ware bleibt an Bord": "{0}: trade trip ended, the cargo stays aboard",
+    "{0}: Handelsfahrt beendet": "{0}: trade trip ended",
+    "Erst die Ware ausladen: im Lager ist nicht genug Platz": "Unload the cargo first: there isn't enough space in storage",
+    "Kein Wasserweg": "No waterway",
+    "Von deinem Hafen aus ist keine Siedlung mit dem Schiff erreichbar. Bau einen Hafen an einem anderen Gewässer oder handle mit deinem Helden.": "No settlement can be reached by ship from your harbor. Build a harbor on another body of water or trade with your hero.",
+    "Sucht Wasserwege zu den Siedlungen …": "Looking for waterways to the settlements …",
+    "Bringt die Ware zum Hafen": "Bringing the cargo to the harbor",
+    "Kommt aus {0} zurück": "Returning from {0}",
+    "Fährt zum Hafen": "Sailing to the harbor",
+    "Im Hafen, nächstes Ziel {0}": "At the harbor, next stop {0}",
+    "Lädt Ware für {0}": "Loading goods for {0}",
+    "Fährt nach {0}": "Sailing to {0}",
+    "Handelt mit {0}": "Trading with {0}"
+  },
   "src/Game/TerrainEdits.cs": {
     "Zu kurz": "Too short",
     "Zu lang (höchstens 60 m)": "Too long (60 m at most)",
@@ -1105,7 +1126,7 @@
     "Erze im Boden: rostrot = Eisenerz, fast schwarz = Kohle (von Anfang an sichtbar).\nGefärbt ist, wo sich eine Mine lohnt: mindestens 20 % der Ladungen sind Erz, höchstens 35 %.\nDen genauen Wert zeigt die Zeile unter der Karte, wenn du mit der Maus darauf zeigst.\nGoldene Rauten = Goldvorkommen; sie erscheinen erst, wenn dein Held oder deine Arbeiter die Gegend erkundet haben.\nBeim Platzieren einer Mine steht der Wert am Mauszeiger (z. B. „Eisen: 18 %“, „Kohle: 24 %“).": "Ores in the ground: rust red = iron ore, almost black = coal (visible from the start).\nColored areas are worth a mine: at least 20% of the loads are ore, at most 35%.\nThe line below the map shows the exact value when you point at a spot.\nGolden diamonds = gold deposits; they only appear once your hero or your workers have explored the area.\nWhen you place a mine, the value is shown at the mouse pointer (e.g. “Iron: 18%”, “Coal: 24%”).",
     "Gebäude und Baustellen: eigene blau, verbündete, neutrale und feindliche in eigenen Farben": "Buildings and construction sites: yours in blue; allied, neutral, and hostile ones in their own colors",
     "Arbeiter: eigene blau und hell umrandet": "Workers: yours in blue with a bright outline",
-    "Schiffe: eigene blau und mit ihrem Ziel": "Ships: yours in blue with their destination",
+    "Schiffe: eigene blau und mit ihrem Ziel, Handelsrouten gelb": "Ships: yours in blue with their destination, trade routes in yellow",
     "Held und Mitspieler": "Hero and players",
     "Wölfe und Banditen in der Nähe": "Wolves and bandits nearby"
   },
@@ -1252,6 +1273,20 @@
     "{0} {1} ms": "{0} {1} ms",
     "› {0} {1} ms": "› {0} {1} ms",
     "vor {0} s: {1} ms (Ø {2}){3}": "{0} s ago: {1} ms (avg. {2}){3}"
+  },
+  "src/UI/ShipTradeWindow.cs": {
+    "Ständig wiederholen": "Repeat continuously",
+    "Das Schiff fährt nach jeder Rückkehr wieder los. Fehlen Waren, Vorrat oder Platz im Lager, wartet es im Hafen.": "The ship sets off again after every return. If goods, stock or storage space are missing, it waits at the harbor.",
+    "Bezahlt wird aus dem Dorflager, zum gleichen Preis und aus dem gleichen Vorrat wie beim Handel mit deinem Helden.": "Paid from village storage, at the same price and from the same stock as when your hero trades.",
+    "Losfahren": "Set sail",
+    "Handelsfahrt: {0}": "Trade trip: {0}",
+    "Dieses Schiff erreicht keinen Hafen deines Clans. Von dort holt es die Ware und dorthin bringt es sie.": "This ship can't reach any of your clan's harbors. That is where it picks up and delivers goods.",
+    "Wähle eine Siedlung": "Choose a settlement",
+    "{0} · Beziehung: {1} ({2})": "{0} · Relation: {1} ({2})",
+    "Landeplatz {0} m vor der Siedlung · eine Fahrt dauert etwa {1}": "Landing place {0} m from the settlement · one trip takes about {1}",
+    "{0} im Lager · Vorrat dort {1} · höchstens {2} je Fahrt": "{0} in storage · stock there {1} · at most {2} per trip",
+    "Das Schiff wartet im Hafen, bis Ware und Vorrat reichen": "The ship waits at the harbor until goods and stock are sufficient",
+    "{0} gegen {1}": "{0} for {1}"
   },
   "src/UI/VitalsDisplay.cs": {
     "Gute Mahlzeit: {0} Leben · {1} s": "Good meal: {0} health · {1} s",

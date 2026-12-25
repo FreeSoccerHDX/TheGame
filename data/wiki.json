@@ -353,7 +353,7 @@
       "title": "Schiffe",
       "category": "hoehlen",
       "aliases": ["Schiff", "Segelboot", "Großes Segelschiff", "Handelsschiff"],
-      "text": "Der Hafen baut Segelboote (4 Leute) und große Segelschiffe (12 Leute, Segel aus Tuch). {key:command} auf ein Schiff schickt Held oder Auswahl an Bord, {key:command} aufs Wasser fährt. Stege zieht man wie Wege ins Wasser.",
+      "text": "Der Hafen baut Segelboote (4 Leute) und große Segelschiffe (12 Leute, Segel aus Tuch). {key:command} auf ein Schiff schickt Held oder Auswahl an Bord, {key:command} aufs Wasser fährt. Stege zieht man wie Wege ins Wasser.\n\nSchiffe handeln auch: Wähle ein Schiff und klicke auf „Handel …“. Es lädt im Hafen Ware aus dem Dorflager (Segelboot 30, großes Segelschiff 120 Stück), fährt zu einer Siedlung, tauscht dort zum gleichen Preis wie dein Held und bringt das Ergebnis zurück. Dein Held muss die Siedlung vorher besucht haben. Je weiter die Siedlung vom Ufer weg liegt, desto länger brauchen ihre Träger. Mit „Ständig wiederholen“ fährt das Schiff immer wieder.\n\nEin eigener Befehl beendet die Handelsfahrt, die Ware bleibt an Bord; „Ausladen“ bringt sie zum Hafen. Sinkt das Schiff, ist die Ware verloren.",
       "see": ["building.harbour", "building.pier"],
     },
     // ---------------------------------------------------------------- Mehrspieler

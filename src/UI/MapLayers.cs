@@ -122,7 +122,7 @@ public static class MapLayers
             "Erze im Boden: rostrot = Eisenerz, fast schwarz = Kohle (von Anfang an sichtbar).\nGefärbt ist, wo sich eine Mine lohnt: mindestens 20 % der Ladungen sind Erz, höchstens 35 %.\nDen genauen Wert zeigt die Zeile unter der Karte, wenn du mit der Maus darauf zeigst.\nGoldene Rauten = Goldvorkommen; sie erscheinen erst, wenn dein Held oder deine Arbeiter die Gegend erkundet haben.\nBeim Platzieren einer Mine steht der Wert am Mauszeiger (z. B. „Eisen: 18 %“, „Kohle: 24 %“).")); // 0.34, 0.45 "Erze"
         _layers.Add(new MapLayer(Buildings, "Gebäude", true, 20, DrawBuildings, "Gebäude und Baustellen: eigene blau, verbündete, neutrale und feindliche in eigenen Farben"));
         _layers.Add(new MapLayer(Workers, "Arbeiter", true, 30, DrawWorkers, "Arbeiter: eigene blau und hell umrandet"));
-        _layers.Add(new MapLayer("ships", "Schiffe", true, 32, DrawShips, "Schiffe: eigene blau und mit ihrem Ziel")); // 0.40
+        _layers.Add(new MapLayer("ships", "Schiffe", true, 32, DrawShips, "Schiffe: eigene blau und mit ihrem Ziel, Handelsrouten gelb")); // 0.40
         _layers.Add(new MapLayer(Players, "Mitspieler", true, 40, DrawPlayers, "Held und Mitspieler"));
         _layers.Add(new MapLayer(Enemies, "Gegner", true, 35, DrawEnemies, "Wölfe und Banditen in der Nähe")); // 0.14
     }
@@ -185,6 +185,13 @@ public static class MapLayers
         foreach (var b in boats.All)
         {
             var p = c.ToScreen(b.X, b.Z);
+            if (b.Team == c.LocalTeam && b.Trip is { Faction: >= 0, Length: > 0 } t) // 0.52: the whole trade route
+            {
+                Vector2 home = c.ToScreen(t.HomeX, t.HomeZ), dock = c.ToScreen(t.DockX, t.DockZ);
+                c.Canvas.DrawDashedLine(home, dock, new Color(1f, 0.82f, 0.4f, 0.75f), 2f, 9f);
+                c.Canvas.DrawCircle(home, 3.5f, new Color(1f, 0.82f, 0.4f));
+                c.Canvas.DrawCircle(dock, 3.5f, new Color(1f, 0.82f, 0.4f));
+            }
             if (b.Team == c.LocalTeam && b.Order == BoatOrder.Sail && b.Spec.Orderable)
                 c.Canvas.DrawDashedLine(p, c.ToScreen(b.GoalX, b.GoalZ), new Color(0.75f, 0.9f, 1f, 0.6f), 1.5f, 6f);
             if (!c.OnCanvas(p, 20f)) continue;

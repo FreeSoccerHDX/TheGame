@@ -485,6 +485,22 @@
     "raid on team {0} over: {1}": "raid on team {0} over: {1!}",
     "raid: {0} went home": "raid: {0!} went home"
   },
+  "src/Net/GameAuthority.ShipTrade.cs": {
+    "{0} offer {1} x{2} repeat {3} way {4} m shore {5} m": "{0} offer {1} x{2} repeat {3} way {4} m shore {5} m",
+    "{0} kehrt um ({1}): {2}": "{0} turns back ({1}): {2}",
+    "Lager voll, noch an Bord: {0}": "Storage full, still aboard: {0}",
+    "{0} ist zurück aus {1}: {2}": "{0} is back from {1}: {2}",
+    "{0} hat die Ware ausgeladen": "{0} has unloaded its cargo",
+    "{0} beendet die Handelsfahrt nach {1}: {2}": "{0} ends its trade trip to {1}: {2}",
+    "Wartet auf {0} ({1} im Lager)": "Waiting for {0} ({1} in storage)",
+    "Wartet auf Vorrat in {0} ({1} von {2})": "Waiting for stock in {0} ({1} of {2})",
+    "Wartet auf Platz im Lager für {0}": "Waiting for storage space for {0}",
+    "{0}x{1} -> {2}x{3}": "{0}x{1} -> {2}x{3}",
+    "team {0} ship {1} offer {2} {3}x{4} -> {5}x{6} relation {7}": "team {0} ship {1} offer {2} {3}x{4} -> {5}x{6} relation {7}"
+  },
+  "src/Net/GameAuthority.Ships.cs": {
+    "Mit dem Schiff verloren: {0}": "Lost with the ship: {0}"
+  },
   "src/Net/GameAuthority.Siege45.cs": {
     "catapult #{0} hit #{1} {2} for {3} destroyed={4}": "catapult #{0} hit #{1} {2!} for {3} destroyed={4!}"
   },
@@ -762,6 +778,12 @@
   "src/UI/ShipPanel.cs": {
     "{key:command} aufs Wasser: dorthin segeln · {key:command} aufs Schiff: an Bord gehen": "{key:command} on the water: sail there · {key:command} on the ship: board",
     "{key:command} aufs Wasser: dorthin segeln · {key:move}: steuern · Klick auf einen Namen: aussteigen": "{key:command} on the water: sail there · {key:move}: steer · click a name: disembark",
+    "Handel …": "Trade …",
+    "Mit einer Siedlung handeln: Das Schiff holt die Ware im Hafen, tauscht sie dort und bringt das Ergebnis ins Dorflager.": "Trade with a settlement: the ship picks up the goods at the harbor, trades them there and brings the result to village storage.",
+    "Ausladen": "Unload",
+    "Das Schiff bringt die Ware zum Hafen ins Dorflager": "The ship brings its cargo to the harbor and into village storage",
+    "Fahrt beenden": "End trip",
+    "Das Schiff hält an. Seine Ware bleibt an Bord und kann im Hafen ausgeladen werden.": "The ship stops. Its cargo stays aboard and can be unloaded at the harbor.",
     "Alle aussteigen": "All disembark",
     "Alle gehen an Land. Das Schiff muss nahe am Ufer oder an einem Steg liegen.": "Everyone goes ashore. The ship must be close to the shore or a pier.",
     "Anhalten": "Stop",
@@ -771,6 +793,13 @@
     "Wirklich?": "Really?",
     "{0} Schiffe ausgewählt": "{0} {0|ship|ships} selected",
     "Zustand {0} / {1}\nArbeiter im Hafen reparieren Schiffe, die in der Nähe liegen.": "Condition {0} / {1}\nWorkers in the harbor repair ships that lie nearby.",
+    "Laderaum: {0} von {1}": "Hold: {0} of {1}",
+    "An Bord: {0}": "Aboard: {0}",
+    "Laderaum für {0} Stück": "Hold for {0} items",
+    "im Hafen in {0}": "at the harbor in {0}",
+    "zurück in {0}": "back in {0}",
+    "{0} Fahrt bisher": "{0} trip so far",
+    "{0} Fahrten bisher": "{0} trips so far",
     "Dein Held": "Your hero",
     "Aussteigen: dein Held geht hier an Land": "Disembark: your hero goes ashore here",
     "Gerade nicht verbunden": "Not connected right now",
