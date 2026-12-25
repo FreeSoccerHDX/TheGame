@@ -19,6 +19,7 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 - **Lesbarkeit:** größere Schrift in Einheitenleiste, Schiffsleiste und Gegenstandsinfo, Namen auf dem Schiff werden nicht mehr abgeschnitten.
 - **Clans:** Wer eine Einladung annimmt oder in einen ruhenden Clan zurückkehrt, wird vorher gefragt und sieht die Folgen. „Krieg erklären“ steht abgesetzt vom Handel.
 - **Texte:** überall „Arbeiter-Stufe“ statt „Selbstständigkeit“, und Tuch nennt alle seine Verwendungen.
+- **Leistung:** Das Spiel startet schneller, große Städte belasten den Speicher weniger, und die erste lange Mauer und die erste Mine ruckeln weniger. Der Download ist dafür etwa 15 MB größer.
 - **Mods:** `hitSound` und `deathSound` gibt es jetzt auch in `troops.json`.
 
 **Behoben**

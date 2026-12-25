@@ -298,6 +298,7 @@ function Stop-Games { foreach ($p in $script:Procs.Values) { if (-not $p.HasExit
 trap { Stop-Games; break } # an error in this script leaves no game running
 
 $script:OnlyKeys = @($Only -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+if ($script:OnlyKeys -contains 'building' -and $script:OnlyKeys -notcontains 'stations') { $script:OnlyKeys += 'stations' } # its checks read the stations
 # crafting and vitals share one check group: selecting one runs both steps.
 if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vitals')) { $script:OnlyKeys += @('crafting', 'vitals') | Where-Object { $script:OnlyKeys -notcontains $_ } }
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
