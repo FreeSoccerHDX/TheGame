@@ -51,6 +51,26 @@ public sealed class TileData
     public readonly List<RockSpot> RockSpots = new();
     public string Error;
 
+    /// <summary>0.51: the five vertex arrays (65 KB) go back to the next tile once the mesh has its copy; not to be used afterwards.</summary>
+    public void ReturnVertices()
+    {
+        if (Vertices == null) return;
+        if (Spare.Count < MaxSpare) Spare.Add((Vertices, Normals, Weights0, Weights1, Weights2));
+        Vertices = Normals = null;
+        Weights0 = null;
+        Weights1 = Weights2 = null;
+    }
+
+    const int MaxSpare = 32;
+    static readonly System.Collections.Concurrent.ConcurrentBag<(Vector3[], Vector3[], Color[], Vector2[], Vector2[])> Spare = new();
+
+    /// <summary>Arrays for <paramref name="total"/> vertices (all tiles have the same number), with the values of an earlier tile.</summary>
+    public void RentVertices(int total)
+    {
+        if (Spare.TryTake(out var a) && a.Item1.Length == total) (Vertices, Normals, Weights0, Weights1, Weights2) = a;
+        else (Vertices, Normals, Weights0, Weights1, Weights2) = (new Vector3[total], new Vector3[total], new Color[total], new Vector2[total], new Vector2[total]);
+    }
+
     public void Add(int layer, in Transform3D transform, Color color, ResourceId id)
     {
         (Decor[layer] ??= new()).Add(transform);
@@ -74,13 +94,17 @@ public static class TileBuilder
     /// <summary>Trails are drawn on tiles up to this level (vertices 2 m apart).</summary>
     const int TrailMaxLevel = 1;
 
+    [ThreadStatic] static float[] _heights;
+    [ThreadStatic] static List<(TreeSpot Tree, long GX, long GZ)>[] _trees;
+    static int[] _indices;
+
     public static TileData Build(WorldGenerator gen, TileKey key)
     {
         const int n = TileKey.Quads;
         int step = key.Step;
         long x0 = key.WorldX, z0 = key.WorldZ;
         int g = n + 3; // height grid with one sample border on every side
-        var hs = new float[g * g];
+        var hs = _heights ??= new float[g * g];
         for (int j = 0; j < g; j++)
         for (int i = 0; i < g; i++)
             hs[j * g + i] = gen.Height(x0 + (i - 1) * step, z0 + (j - 1) * step);
@@ -91,14 +115,10 @@ public static class TileBuilder
         var data = new TileData
         {
             Key = key,
-            Vertices = new Vector3[total],
-            Normals = new Vector3[total],
-            Weights0 = new Color[total],
-            Weights1 = new Vector2[total],
-            Weights2 = new Vector2[total],
             MinHeight = float.MaxValue,
             MaxHeight = float.MinValue,
         };
+        data.RentVertices(total);
         Span<float> w = stackalloc float[WorldGenerator.MaterialCount];
         // The biome shares change over tens of metres: sampled on a coarser grid and interpolated (one biome almost everywhere).
         const int bc = BiomeRules.Count;
@@ -134,8 +154,9 @@ public static class TileBuilder
             data.MaxHeight = Math.Max(data.MaxHeight, h);
         }
 
-        var indices = new List<int>(n * n * 6 + 4 * n * 6);
-        for (int j = 0; j < n; j++)
+        // 0.51: the triangles are the same for every tile (a skirt hangs straight down, whatever the heights): one shared array.
+        var indices = _indices == null ? new List<int>(n * n * 6 + 4 * n * 6) : null;
+        for (int j = 0; j < n && indices != null; j++)
         for (int i = 0; i < n; i++)
         {
             int a = j * v + i, b = a + 1, c = a + v, d = c + 1;
@@ -151,7 +172,7 @@ public static class TileBuilder
         AddSkirt(data, indices, ref next, v, skirt, i => (v - 1) * v + i, new Vector3(0, 0, 1));    // south
         AddSkirt(data, indices, ref next, v, skirt, i => i * v, new Vector3(-1, 0, 0));             // west (x = 0)
         AddSkirt(data, indices, ref next, v, skirt, i => i * v + v - 1, new Vector3(1, 0, 0));      // east
-        data.Indices = indices.ToArray();
+        data.Indices = _indices ??= indices.ToArray();
 
         if (key.Level <= TreeMaxLevel) PlaceDecor(gen, key, data);
         return data;
@@ -170,7 +191,7 @@ public static class TileBuilder
             d.Weights2[next] = d.Weights2[top];
             next++;
         }
-        for (int i = 0; i < v - 1; i++)
+        for (int i = 0; i < v - 1 && idx != null; i++)
         {
             int ta = edge(i), tb = edge(i + 1), ba = start + i, bb = start + i + 1;
             Tri(d.Vertices, idx, ta, tb, ba, outward);
@@ -192,6 +213,8 @@ public static class TileBuilder
     /// </summary>
     static void PlaceDecor(WorldGenerator gen, TileKey key, TileData data)
     {
+        var trees = _trees ??= new List<(TreeSpot, long, long)>[TreeKinds.LayerCount];
+        foreach (var list in trees) list?.Clear();
         long x0 = key.WorldX, z0 = key.WorldZ;
         int size = key.Size;
 
@@ -199,9 +222,21 @@ public static class TileBuilder
         for (long gx = x0 / DecorRules.TreeGrid; gx < (x0 + size) / DecorRules.TreeGrid; gx++)
         {
             if (!DecorRules.TryTree(gen, gx, gz, out var tree)) continue;
-            int kind = (int)tree.Kind;
-            data.Add(kind, TreeTransform(tree, new Vector3((float)(tree.X - x0), tree.Ground, (float)(tree.Z - z0))), tree.Tint, new ResourceId(ResourceKind.Tree, gx, gz));
-            (data.TreeSpots[kind] ??= new()).Add(tree);
+            (trees[(int)tree.Kind] ??= new()).Add((tree, gx, gz));
+        }
+        // 0.51: counted first, so that the lists the tile keeps have the right size at once (growing threw away as much again).
+        for (int kind = 0; kind < trees.Length; kind++)
+        {
+            if (trees[kind] is not { Count: > 0 } found) continue;
+            data.TreeSpots[kind] = new List<TreeSpot>(found.Count);
+            data.Decor[kind] = new List<Transform3D>(found.Count);
+            data.DecorColors[kind] = new List<Color>(found.Count);
+            data.DecorIds[kind] = new List<ResourceId>(found.Count);
+            foreach (var (tree, gx, gz) in found)
+            {
+                data.Add(kind, TreeTransform(tree, new Vector3((float)(tree.X - x0), tree.Ground, (float)(tree.Z - z0))), tree.Tint, new ResourceId(ResourceKind.Tree, gx, gz));
+                data.TreeSpots[kind].Add(tree);
+            }
         }
 
         if (key.Level > RockMaxLevel) return;

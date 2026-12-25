@@ -901,7 +901,9 @@ public partial class TerrainStreamer : Node3D
                 CustomAabb = l.Bounds, // known from the worker: no bounds pass over the instances here
             };
             mm.InstanceCount = l.Count;
-            mm.Buffer = l.Buffer;
+            RenderingServer.MultimeshSetBuffer(mm.GetRid(), l.Buffer.AsSpan(0, l.Count * FarDecor.Stride));
+            System.Buffers.ArrayPool<float>.Shared.Return(l.Buffer); // 0.51: the renderer has its copy
+            l.Buffer = null;
             var node = new MultiMeshInstance3D
             {
                 Name = FarName(kind),
@@ -946,6 +948,8 @@ public partial class TerrainStreamer : Node3D
         arrays[(int)Mesh.ArrayType.Index] = d.Indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        arrays.Dispose();
+        d.ReturnVertices();
         node.AddChild(new MeshInstance3D
         {
             Mesh = mesh,

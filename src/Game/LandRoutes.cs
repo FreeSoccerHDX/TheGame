@@ -118,6 +118,11 @@ public sealed class LandRoutes
         public readonly HashSet<Region> BackSeen = new();
     }
 
+    // 0.51: the scratch of Around (people behind a corner ask in every step).
+    readonly Dictionary<int, int> _aroundNext = new();
+    readonly Queue<int> _aroundQueue = new();
+    static readonly (int X, int Z)[] Sides = { (1, 0), (-1, 0), (0, 1), (0, -1) };
+
     readonly Func<double, double, float> _ground;
     readonly Func<double, double, double, double, bool> _narrow;
     readonly float _water;
@@ -769,11 +774,14 @@ public sealed class LandRoutes
         }
         int from = Nearest(x, z), to = Nearest(tx, tz);
         if (from < 0 || from == to) return null;
-        var next = new Dictionary<int, int> { [to] = to }; // searched from the target, so the way is read forwards
-        var queue = new Queue<int>();
+        var next = _aroundNext;
+        next.Clear();
+        next[to] = to; // searched from the target, so the way is read forwards
+        var queue = _aroundQueue;
+        queue.Clear();
         queue.Enqueue(to);
         while (!next.ContainsKey(from) && queue.TryDequeue(out int i))
-            foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            foreach (var (dx, dz) in Sides)
             {
                 int cx = i % c.N + dx, cz = i / c.N + dz, o = cz * c.N + cx;
                 if (cx < 0 || cz < 0 || cx >= c.N || cz >= c.N || c.Of[o] != r || next.ContainsKey(o) || Pass(c, o, c, i) != 3) continue;

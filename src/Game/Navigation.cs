@@ -141,6 +141,9 @@ public sealed class NavSearch
         public readonly Dictionary<(int, int), float> PathCells = new();
         public readonly PriorityQueue<int, float> Open = new();
         public readonly Stack<Tile> Tiles = new();
+        // 0.51: the found way on its way from states to waypoints.
+        public readonly List<int> States = new();
+        public readonly List<(double X, double Z, Stand S)> Points = new(), Runs = new();
         public Tile[] Grid = Array.Empty<Tile>();
 
         public static Workspace Rent() => _free is { Count: > 0 } ? _free.Pop() : new Workspace();
@@ -605,14 +608,16 @@ public sealed class NavSearch
         return way.Count > 0 ? way : null;
     }
 
-    /// <summary>The way from the start to a state: its corners (the points in the middle of straight runs left out).</summary>
+    /// <summary>The way from the start to a state (valid until the next call or the end of the search): its corners (the points in the middle of straight runs left out).</summary>
     List<(double X, double Z, Stand S)> Corners(int end, bool found)
     {
         // Lattice states from start to end.
-        var cells = new List<int>();
+        var cells = _space.States;
+        cells.Clear();
         for (int s = end; s >= 0; s = Data(s / _levels).Parent[LocalState(s, s / _levels)]) cells.Add(s);
         cells.Reverse();
-        var pts = new List<(double X, double Z, Stand S)>(cells.Count + 1);
+        var pts = _space.Points;
+        pts.Clear();
         foreach (int s in cells)
         {
             int cell = s / _levels;
@@ -631,7 +636,9 @@ public sealed class NavSearch
         }
         if (pts.Count < 2) return pts;
         // Drop points in the middle of straight runs, then pull the string.
-        var runs = new List<(double X, double Z, Stand S)> { pts[0] };
+        var runs = _space.Runs;
+        runs.Clear();
+        runs.Add(pts[0]);
         for (int i = 1; i < pts.Count - 1; i++)
         {
             var a = pts[i - 1];
