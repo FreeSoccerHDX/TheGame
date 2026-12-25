@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Gnomeworks.Game;
 
-// 0.47 AI villages, relations (package E; logic in src/Net/GameAuthority.AiRelations47.cs). The village is a follower
+// 0.47 AI villages, relations (package E; logic in src/Net/VillageAi.Relations.cs). The village is a follower
 // ("Mitläufer", decision of 2026-12-21): it trades, defends, attacks and makes alliances, and the difficulty sets how hard.
 //
 // - Relation (AiVillage.Relations, team → -100 … 100) rises by trade, gifts and fighting its enemies near the village

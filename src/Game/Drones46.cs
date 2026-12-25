@@ -13,7 +13,7 @@ namespace Gnomeworks.Game;
 //   of a carrier, and the other way round, so nothing is carried twice.
 //   drone.carry (Transportdrohnen): goods within the range of the port.  drone.build (Baudrohnen): sites and repairs there.
 //   drone.net (Drohnennetz): a port hands goods on to another port of the clan when the goal lies there (Building.Parcels).
-// Authority: src/Net/GameAuthority.Drones46.cs; picture: src/World/DroneView46.cs. Godot-free (CoreTests).
+// Authority: src/Net/DroneFleet.cs; picture: src/World/DroneView46.cs. Godot-free (CoreTests).
 
 /// <summary>What a drone does right now.</summary>
 public enum DronePhase : byte

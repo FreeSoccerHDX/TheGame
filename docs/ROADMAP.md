@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.49.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.50.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -332,6 +332,11 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Spiel:** Der Held schlägt zurück und weicht aus, Höhlen werden erst entdeckt, kürzere Nacht, schnellerer Dorfstart, Weltenuhr mit Überfällen und Belohnung.
 - **Mehrspieler:** Das Dorf gehört dem Host und seinem Clan, Spieler-Identität mit geheimem Schlüssel, Spiele im selben Netz, Wiederverbinden.
 - **Auslieferung:** neuer Installer für Windows, ein Installationsskript für Linux, geprüfte Updates mit Warnung vor unverträglichen Welten, Fehlerbericht ohne persönliche Angaben.
+
+**0.50 – Aufgeräumte Spielregeln.** Umbau ohne Änderung am Spiel, Protokoll bleibt 35, Weltformat 3.
+- **Eigene Klassen** statt Teilen von `GameAuthority`: `DroneFleet`, `PortalNetwork`, `VillageAi`, `ModScripts`, `ChatDesk`, `BoatFleet`, `FishingFleet`; was sie vom Rest brauchen, steht in je einer kleinen Schnittstelle (`I…Host`).
+- **Bleibt drin:** Aufträge und Transport, Forschung, Diplomatie, Einheiten und Kampf, dazu Schiffsbefehle, Einsteigen und Häfen; dort wäre die Schnittstelle zu groß.
+- **Vergleichstests** (`drones50`, `portals50`, `ai50`, `scripts50`, `chatcmd50`, `boats50`, `fishing50`): Prüfsumme über Nachrichten und Zustand eines festen Ablaufs, aufgenommen mit dem Code von 0.49.
 
 ## Reihenfolge der nächsten Schritte
 

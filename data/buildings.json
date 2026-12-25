@@ -1285,7 +1285,7 @@
         { "item": "item.sticks", "amount": 50 },
       ],
     },
-    // 0.46 (package E): the Drohnenhafen (src/Game/Drones46.cs, GameAuthority.Drones46.cs).
+    // 0.46 (package E): the Drohnenhafen (src/Game/Drones46.cs, DroneFleet.cs).
     {
       "id": "building.drone_port",
       "name": "Drohnenhafen",

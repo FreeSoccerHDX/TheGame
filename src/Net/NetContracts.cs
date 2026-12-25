@@ -553,7 +553,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(HeroDodgeEvent), "hero-dodge")] // 0.49
 [JsonDerivedType(typeof(HeroPileEvent), "hero-pile")]
 [JsonDerivedType(typeof(ThreatEvent), "threat")] // 0.44 threat line of the town centre window (GameAuthority.Threat44.cs)
-[JsonDerivedType(typeof(DronesEvent), "drones")] // 0.46 drones that started a new flight or task (GameAuthority.Drones46.cs)
+[JsonDerivedType(typeof(DronesEvent), "drones")] // 0.46 drones that started a new flight or task (DroneFleet.cs)
 [JsonDerivedType(typeof(OreSeenEvent), "ore-seen")] // 0.46 the clan's explored area, only what is new (GameAuthority.Drill46.cs)
 [JsonDerivedType(typeof(CaveFindsEvent), "cave-finds")] // 0.49 the caves the clan has found (GameAuthority.CaveFinds49.cs)
 [JsonDerivedType(typeof(OreMapEvent), "ore-map")] // 0.45 rare ore deposits the clan has explored (GameAuthority.OreMap45.cs)

@@ -3474,7 +3474,7 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'military46') {
 # ---------------------------------------------------------------- 0.46 drones
 
 # Hanna hosts two Drohnenhäfen, one of her clan, one of another: Gustl sees the drones of both fly with their loads; each clan's
-# drones serve only their own mill (DronesEvent, GameAuthority.Drones46.cs).
+# drones serve only their own mill (DronesEvent, DroneFleet.cs).
 if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'drones46') {
     $dr6port = Get-FreeUdpPort
     $setDr6A = Write-Settings 'dr6a' 'Hanna' 'a0000000000000000000000000000146'

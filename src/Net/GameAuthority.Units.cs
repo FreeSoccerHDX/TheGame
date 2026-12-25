@@ -1002,7 +1002,7 @@ public sealed partial class GameAuthority
         if (want == null && (u.Auto || Brain(u).Goods) && DepositOverride == null && pile.Items != null && (want = PileHaulItem(u.Team, pile)) == null) return; // nothing fits
         var entry = pile.Items?.FirstOrDefault(e => e != null && e.Count > 0 && (want == null || e.Item == want));
         if (entry == null) return;
-        int n = RemoveFromPile(pile, entry.Item, CarryCapacityOf(u) - u.CarryCount); // 0.46: shared with the drones (GameAuthority.Drones46.cs)
+        int n = RemoveFromPile(pile, entry.Item, CarryCapacityOf(u) - u.CarryCount); // 0.46: shared with the drones (DroneFleet.cs)
         if (n <= 0) return;
         u.Carry = entry.Item;
         u.CarryCount += n;

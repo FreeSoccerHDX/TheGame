@@ -79,7 +79,9 @@ src/World/CanopyFade.cs      Kronen um die Figur ausblenden
 src/World/HarvestEffects.cs  Wackeln, Späne, fallender Baum, zerbröselnder Fels, schwebende Texte
 src/World/RemotePlayer*.cs   Andere Spieler: Figur in Spielerfarbe, Namensschild, Interpolation (RemoteMotion.cs)
 src/Net/                     Mehrspieler: Vertrag (NetContracts.cs), Regeln (GameAuthority.cs), Client-Spiegel,
-                             Protokoll (NetProtocol.cs); Transport/ mit ENet-Server und -Client
+                             Protokoll (NetProtocol.cs); Transport/ mit ENet-Server und -Client.
+                             Eigene Klassen neben GameAuthority (0.50): DroneFleet, PortalNetwork, VillageAi, ModScripts, ChatDesk,
+                             BoatFleet, FishingFleet; was sie brauchen, steht in I…Host.cs, die Anbindung in GameAuthority.*Host50.cs
 src/Game/                    Reines C#: Gegenstände, Inventar, Rohstoffe, Weltänderungen, Beutel (mit Tests)
 src/UI/                      Menüs, Optionen, Update-Dialog, Ladebildschirm, HUD, Inventar (im Code gebaut)
 data/                        items.json, resources.json, balancing.json (K50)

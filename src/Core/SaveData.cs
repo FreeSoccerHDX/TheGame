@@ -13,7 +13,7 @@ public sealed class WorldMetadata
     public double PlayTimeSeconds { get; set; }
     /// <summary>Format of the save (Game.WorldFormat), set when the world is created; missing = 0 = too old.</summary>
     public int SchemaVersion { get; set; }
-    public string GameVersion { get; set; } = "0.49.0";
+    public string GameVersion { get; set; } = "0.50.0";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
     /// <summary>World clock: in-game hours since day 1, 00:00 (stage 29); null = day 1, 08:00.</summary>

@@ -5,6 +5,13 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 <!-- tools/build_release.ps1 copies the section "## <version>" into the release notes. -->
 
+## 0.50.0
+
+Ein Umbau im Inneren, am Spiel selbst ändert sich nichts. Deine Welten laufen weiter.
+
+- **Aufgeräumte Spielregeln:** Drohnen, Portale, KI-Dörfer, Boote und Fischer, Skripte von Mods sowie Chat und Befehle sind im Programm jetzt eigene, getrennte Teile. Künftige Änderungen an einem davon bringen die anderen seltener durcheinander.
+- **Geprüft:** Für jeden Teil vergleicht ein Test einen festen Ablauf mit dem Verhalten von 0.49.
+
 ## 0.49.0
 
 - **Deutsch und Englisch:** Das ganze Spiel gibt es jetzt auf Englisch, auch Hilfe, Installer und Web-Verwaltung. Beim ersten Start gilt die Sprache deines Computers, in den Optionen schaltest du sofort um. Auf einem Server liest jeder in seiner Sprache, und Mods können Übersetzungen mitbringen.
