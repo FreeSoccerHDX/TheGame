@@ -566,7 +566,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(ClearMarksEvent), "marks")] // 0.39 clearing marks, to the clan only (GameAuthority.ClearMarks.cs)
 [JsonDerivedType(typeof(PingEvent), "ping")] // 0.42 a signal, to the sender's clan (GameAuthority.Pings.cs)
 [JsonDerivedType(typeof(CaveGateEvent), "cave-gate")] // 0.42 standing in a cave mouth or exit (GameAuthority.CaveGate.cs)
-[JsonDerivedType(typeof(BoatUpsertEvent), "boat")] // 0.40 boats (GameAuthority.Boats.cs)
+[JsonDerivedType(typeof(BoatUpsertEvent), "boat")] // 0.40 boats (BoatFleet.cs)
 [JsonDerivedType(typeof(BoatRemovedEvent), "boat-")]
 [JsonDerivedType(typeof(BoatPosesEvent), "boat-poses")]
 [JsonDerivedType(typeof(BoatHeroEvent), "boat-hero")]

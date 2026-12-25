@@ -10,7 +10,7 @@ namespace Gnomeworks.Game;
 
 // 0.40 boats (agent W), Godot-free: the kinds (BoatSpec, BoatRules), the state of one boat (Boat), their store
 // (entities/boats.json; the same class mirrors them on clients) and the motion (BoatMotion). The authority side is
-// GameAuthority.Boats.cs, the picture World/BoatView.cs. Units aboard are kept inside the boat (Boat.Crew): while they
+// BoatFleet.cs, the picture World/BoatView.cs. Units aboard are kept inside the boat (Boat.Crew): while they
 // sail they are in no UnitStore, so nothing walks, hungers, fights or is sent for them.
 
 /// <summary>Numbers of one kind of boat.</summary>

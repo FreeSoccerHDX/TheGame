@@ -5,7 +5,7 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.Net;
 
-// 0.40 ships of the players (agent W; general boat part: GameAuthority.Boats.cs, harbour: GameAuthority.Harbour.cs).
+// 0.40 ships of the players (agent W; general boat part: BoatFleet.cs, harbour: GameAuthority.Harbour.cs).
 // - Orders: "sail" / "stop" for every ship of the own clan; "steer" from a hero aboard (the helm, repeated while keys are held).
 // - Boarding units: Unit.BoatTrip = ship id, they walk to the landing place beside it (ShoreRules.Landing: land, pier or
 //   shallows) and vanish into Boat.Crew. No way to it, or the sea between: the ship sails to the shore next to them
@@ -116,23 +116,7 @@ public sealed partial class GameAuthority
             if (c.X != 0 || c.Z != 0) ShipRefuse(netId, ShipTexts.NotHelm);
             return;
         }
-        var r = RunOf(b);
-        double len = Math.Sqrt(c.X * c.X + c.Z * c.Z);
-        if (len < 0.05)
-        {
-            if (b.Order == BoatOrder.Steer) r.SteerLeft = 0; // keys released: it glides to rest
-            return;
-        }
-        double k = 1 / Math.Max(1, len);
-        (r.Course.SteerX, r.Course.SteerZ, r.SteerLeft) = (c.X * k, c.Z * k, 0.8);
-        if (b.Order == BoatOrder.Steer) return;
-        r.Route = null;
-        r.Course.Set(null);
-        _routeQueue.Remove(b.Id);
-        _fetching.Remove(b.Id);
-        (r.Course.SteerX, r.Course.SteerZ) = (c.X * k, c.Z * k);
-        b.Order = BoatOrder.Steer;
-        BoatChanged(b);
+        if (Fleet.Steer(b, c.X, c.Z)) _fetching.Remove(b.Id);
     }
 
     void ScrapShip(int netId, BoatCommand c)
@@ -275,7 +259,7 @@ public sealed partial class GameAuthority
     /// <summary>A player leaves: his seat stays his (BoatHero.Player).</summary>
     void PlayerRemovedBoats(int netId)
     {
-        ForgetBoatWatcher(netId);
+        Fleet.Forget(netId);
         _seatChecked.Remove(netId);
         if (ShipOf(netId) is not { } b) return;
         foreach (var h in b.Heroes)
@@ -368,7 +352,7 @@ public sealed partial class GameAuthority
         return true;
     }
 
-    void ShipCourseEnded(Boat b, bool arrived)
+    void ShipCourseEnded(Boat b)
     {
         if (!_fetching.Remove(b.Id)) return;
         foreach (var w in _boarders.Values)
@@ -392,7 +376,7 @@ public sealed partial class GameAuthority
 
     void TickShips(double dt)
     {
-        foreach (var b in _boatBuf) // heroes go where their ship goes
+        foreach (var b in Fleet.Afloat) // heroes go where their ship goes
             if (b.Heroes != null)
                 foreach (var h in b.Heroes)
                     if (h.Net != 0 && _players.TryGetValue(h.Net, out var p)) (p.X, p.Z, p.Swimming) = (b.X, b.Z, false);
