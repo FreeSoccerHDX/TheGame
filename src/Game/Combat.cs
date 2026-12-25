@@ -305,7 +305,7 @@ public static class EnemyModes
 }
 
 /// <summary>A weapon as the hero uses it: inventory slot (-1 = fists), damage, seconds per swing, reach, tool shown in the hand.</summary>
-public readonly record struct HeroWeapon(int Slot, string Item, float Damage, float Seconds, float Reach, string Tool);
+public readonly record struct HeroWeapon(int Slot, string Item, float Damage, float Seconds, float Reach, string Tool, float Pierce = 0f);
 
 /// <summary>Rules of combat shared by the authority, the views and the tests.</summary>
 public static class CombatRules
@@ -392,7 +392,7 @@ public static class CombatRules
         : MilitaryRules.Get(u?.Kind) is { } t && (t.Siege || t.Mounted) ? (t.Siege ? 0.8f : 0.45f) : UnitRules.Radius; // 0.33: the Rammbock and the Reiter are bigger
 
     /// <summary>
-    /// The hero's weapon (0.34: from the gear slots, GearRules): the weapon slot (a bow only while arrows are in the bag),
+    /// The hero's weapon (0.34: from the gear slots, GearRules): the weapon slot (a bow or crossbow only while arrows are in the bag),
     /// else the axe, pickaxe or other tool slot at GearRules.ToolAsWeaponFactor (the strongest), else fists.
     /// HeroWeapon.Slot is the gear slot (-1 = fists).
     /// </summary>
@@ -420,7 +420,7 @@ public static class CombatRules
         if (def == null) return null;
         float reach = def.Reach > 0 ? def.Reach : DefaultReach;
         if (def.Damage > 0)
-            return new HeroWeapon(slot, def.Id, def.Damage, def.AttackSeconds > 0 ? def.AttackSeconds : ToolSeconds, reach, ToolShown(def));
+            return new HeroWeapon(slot, def.Id, def.Damage, def.AttackSeconds > 0 ? def.AttackSeconds : ToolSeconds, reach, ToolShown(def), def.ArmourPierce);
         if (string.Equals(def.ToolClass, "axe", StringComparison.OrdinalIgnoreCase))
             return new HeroWeapon(slot, def.Id, AxeDamage * Math.Max(1f, def.ToolPower * 0.8f + 0.2f), ToolSeconds, reach, "axe");
         if (string.Equals(def.ToolClass, "pickaxe", StringComparison.OrdinalIgnoreCase))

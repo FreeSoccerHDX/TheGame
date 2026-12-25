@@ -365,6 +365,18 @@
       "duration": 5.0,
       "station": "weapon_bench",
     },
+    { // 0.52: locked until tech.crossbows, which lists the item in "unlocks"
+      "id": "recipe.crossbow_bench",
+      "inputs": [
+        { "item": "item.iron_bar", "count": 2 },
+        { "item": "item.wood", "count": 4 },
+      ],
+      "outputs": [
+        { "item": "item.crossbow", "count": 1 },
+      ],
+      "duration": 10.0,
+      "station": "weapon_bench",
+    },
     {
       "id": "recipe.arrows_bench",
       "name": "Pfeile (10)",

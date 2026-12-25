@@ -52,6 +52,8 @@ public sealed class ItemDef
     public float AttackSeconds { get; set; }
     /// <summary>0.14 combat: reach of a hit in metres beyond the figure (0 = CombatRules.DefaultReach).</summary>
     public float Reach { get; set; }
+    /// <summary>0.52: so much of a target's armour does not count against hits with this weapon.</summary>
+    public float ArmourPierce { get; set; }
     /// <summary>0.15 toolmaking: what a worker takes from the village stockpile to make this tool (null = workers never make it).</summary>
     public List<BuildCost> WorkerCost { get; set; }
     /// <summary>0.15: building where a worker makes this tool (null = on the spot at the stockpile).</summary>
@@ -165,6 +167,11 @@ public static class ItemDatabase
         {
             warnings.Add($"{def.Id}: items with a durability stack to 1");
             def.StackSize = 1;
+        }
+        if (!float.IsFinite(def.ArmourPierce) || def.ArmourPierce < 0f)
+        {
+            warnings.Add($"{def.Id}: armourPierce {def.ArmourPierce} invalid, using 0");
+            def.ArmourPierce = 0f;
         }
         def.Food = NutritionValue(def, "food", def.Food, warnings);
         def.Water = NutritionValue(def, "water", def.Water, warnings);

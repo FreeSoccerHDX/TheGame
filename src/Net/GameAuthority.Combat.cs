@@ -178,11 +178,11 @@ public sealed partial class GameAuthority
         }
         if (Distance(p, u.X, u.Z) > reach) return; // out of reach (latency): ignored, the next swing tries again
         double now = Changes.Now;
-        if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return; // 0.16: "Angriffstempo"
+        if (HitsTooFast(netId, w, now)) return; // 0.52 (GameAuthority.Crossbow52.cs)
         bool ranged = HeroRanged(w);
         if (!ranged && TooHigh(netId, u)) return; // 0.46
         if (ranged && !FlightRules.Flies(u) && ShotBlocked(p.X, p.Z, u.X, u.Z, p.Up, u.Up)) { CountBlocked(netId); return; } // 0.36: no shot through walls (no arrow used)
-        _lastHit[netId] = now;
+        NoteHit(netId, w, now);
         var (ax, az, flight) = ranged ? AimAtUnit(p.X, p.Z, u) : (u.X, u.Z, 0.0);
         if (!UseArrow(netId, p, w, ax, az, u.Id)) return; // 0.34: a bow shot uses an arrow (GameAuthority.Gear.cs)
         if (w.Slot >= 0 && WearHeroGear(netId, p, w.Slot)) SyncInventory(netId, p);
@@ -193,12 +193,12 @@ public sealed partial class GameAuthority
             LaunchAtUnit(u, ax, az, flight, hit =>
             {
                 Provoke(hit, 0, netId, fx, fz);
-                HurtUnit(hit, dmg, 0, netId);
+                HurtUnit(hit, dmg, 0, netId, w.Pierce); // 0.52: a crossbow bolt goes through armour
             });
             return;
         }
         Provoke(u, 0, netId, p.X, p.Z);
-        HurtUnit(u, dmg, 0, netId);
+        HurtUnit(u, dmg, 0, netId, w.Pierce);
         PushBack49(u, p.X, p.Z); // 0.49 (GameAuthority.Targets49.cs)
     }
 

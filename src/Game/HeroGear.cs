@@ -17,20 +17,20 @@ namespace Gnomeworks.Game;
 public static class GearRules
 {
     public const int Weapon = 0, Axe = 1, Pickaxe = 2, Tool = 3, SlotCount = 4;
-    /// <summary>0.45: made by the Waffenschmiede for the troops only.</summary>
+    /// <summary>0.45: made by the Waffenschmiede for the troops; 0.52: the hero shoots the crossbow too.</summary>
     public const string Crossbow = "item.crossbow", PlateArmour = "item.plate_armour";
     public const string SteelSword = "item.steel_sword", CrystalBlade = "item.crystal_blade"; // 0.49
     public const string Sword = "item.sword", Bow = "item.bow", Arrows = "item.arrows", Spear = "item.spear";
     /// <summary>Shared with agent E (smelting): iron bars, needed for swords.</summary>
     public const string IronBar = "item.iron_bar";
-    public const string BowClass = "bow";
+    public const string BowClass = "bow", CrossbowClass = "crossbow";
     /// <summary>Damage factor of a tool used as a weapon (no weapon in the slot, or a bow without arrows).</summary>
     public const float ToolAsWeaponFactor = 0.7f;
 
     static readonly string[] Names = { "Waffe", "Axt", "Spitzhacke", "Werkzeug" };
     static readonly string[] Hints =
     {
-        "Schwert, Speer, Bogen oder Keule: damit kämpft der Held.",
+        "Schwert, Speer, Bogen, Armbrust oder Keule: damit kämpft der Held.",
         "Fällt Bäume – wird beim Holzhacken von selbst benutzt.",
         "Baut Stein und Erz ab – wird beim Abbauen von selbst benutzt.",
         "Harke, Hammer, Sichel … – für die passende Arbeit.",
@@ -67,11 +67,15 @@ public static class GearRules
         return Tool;
     }
 
-    /// <summary>A ranged weapon (the bow): needs arrows, shoots from afar.</summary>
-    public static bool IsRanged(ItemDef def) => def != null && string.Equals(def.ToolClass, BowClass, StringComparison.OrdinalIgnoreCase);
+    /// <summary>A ranged weapon (bow, 0.52 crossbow): needs arrows, shoots from afar.</summary>
+    public static bool IsRanged(ItemDef def) => def != null && string.Equals(def.ToolClass, BowClass, StringComparison.OrdinalIgnoreCase) || Reloads(def);
+
+    /// <summary>0.52: has to be spanned after every shot (CrossbowRules).</summary>
+    public static bool Reloads(ItemDef def) => def != null && string.Equals(def.ToolClass, CrossbowClass, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>How good an item is for its slot (auto-equip picks the highest): weapons by damage, tools by power.</summary>
-    public static float Rank(ItemDef def) => def == null ? 0f : def.Damage > 0 ? def.Damage : def.ToolPower;
+    /// <remarks>0.52: a crossbow by its damage per second: one the hero only carries to the Schießstand does not take the place of a sword.</remarks>
+    public static float Rank(ItemDef def) => def == null ? 0f : def.Damage <= 0 ? def.ToolPower : Reloads(def) ? def.Damage / Math.Max(1f, def.AttackSeconds) : def.Damage;
 
     /// <summary>Weapons the village stock takes and troops are trained with (Waffenschmiede, carriers).</summary>
     public static bool IsVillageWeapon(string item) => item == Sword || item == Spear || item == Bow || item == Crossbow || item == PlateArmour; // 0.45: the gear of Armbrustschützen and Ritter

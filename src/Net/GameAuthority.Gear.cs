@@ -147,7 +147,7 @@ public sealed partial class GameAuthority
         if (left == 0) Sink?.Send(netId, new NoticeEvent($"{GearRules.TextNoArrows}. Neue Pfeile: {CraftSources.Short(GearRules.Arrows, Tech?.Of(TeamOf(netId)))}", true)); // 0.40
         if (Sink != null)
         {
-            var e = new TroopArrowEvent(0, target, Math.Round(p.X, 2), Math.Round(p.Z, 2), Math.Round(tx, 2), Math.Round(tz, 2));
+            var e = new TroopArrowEvent(0, target, Math.Round(p.X, 2), Math.Round(p.Z, 2), Math.Round(tx, 2), Math.Round(tz, 2), GearRules.Reloads(ItemDatabase.Get(w.Item))); // 0.52: a bolt looks and sounds different
             double r2 = DefenseRules.EventRadius * DefenseRules.EventRadius;
             foreach (var (id, other) in _players)
             {

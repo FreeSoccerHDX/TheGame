@@ -970,7 +970,8 @@ public sealed record StoneThrowEvent(long Unit, double FromX, double FromZ, doub
 /// <summary>0.46: the flash of a Teslaturm hit these units one after the other (to the players near it; the damage is applied at once).</summary>
 public sealed record TeslaFlashEvent(long Tower, List<long> Units) : GameEvent;
 /// <summary>An archer shot an arrow from (FromX, FromZ) at a unit (to the players near it; the damage is applied at once like a tower's).</summary>
-public sealed record TroopArrowEvent(long Unit, long Target, double FromX, double FromZ, double ToX, double ToZ) : GameEvent;
+/// <param name="Bolt">0.52: shot with the hero's crossbow (look and sound only).</param>
+public sealed record TroopArrowEvent(long Unit, long Target, double FromX, double FromZ, double ToX, double ToZ, bool Bolt = false) : GameEvent;
 
 // ---------------------------------------------------------------- 0.32 map waypoints (src/Game/Waypoints.cs, GameAuthority.Waypoints.cs)
 

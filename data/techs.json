@@ -580,7 +580,7 @@
     {
       "id": "tech.crossbows",
       "name": "Armbrüste",
-      "description": "Der Schießstand bildet Armbrustschützen aus, der Waffenschmied fertigt Armbrüste. Auch die Schützen auf den Türmen treffen härter.",
+      "description": "Der Schießstand bildet Armbrustschützen aus, der Waffenschmied fertigt Armbrüste, der Held baut sich eine an der Waffenwerkbank. Auch die Schützen auf den Türmen treffen härter.",
       "area": "combat",
       "age": "age.iron",
       "building": "building.war_academy",
@@ -594,7 +594,7 @@
       ],
       "seconds": 60,
       "effects": [ { "modifier": "tower.damage", "value": 30 } ],
-      "unlocks": [ "troop.crossbow" ],
+      "unlocks": [ "troop.crossbow", "item.crossbow" ],
     },
     {
       "id": "tech.stone_walls",

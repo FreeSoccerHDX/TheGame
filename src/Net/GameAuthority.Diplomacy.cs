@@ -590,17 +590,17 @@ public sealed partial class GameAuthority
         var w = CombatRules.HeroWeapon(p.Inventory);
         if (Distance(p, u.X, u.Z) > PlayerRadius + w.Reach + CombatRules.RadiusOf(u) + ReachSlack) return;
         double now = Changes.Now;
-        if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return;
+        if (HitsTooFast(netId, w, now)) return; // 0.52 (GameAuthority.Crossbow52.cs)
         bool ranged = HeroRanged(w);
         if (!ranged && TooHigh(netId, u)) return; // 0.46
         if (ranged && !FlightRules.Flies(u) && ShotBlocked(p.X, p.Z, u.X, u.Z, p.Up, u.Up)) { CountBlocked(netId); return; } // 0.36
-        _lastHit[netId] = now;
+        NoteHit(netId, w, now);
         var (ax, az, flight) = ranged ? AimAtUnit(p.X, p.Z, u) : (u.X, u.Z, 0.0);
         if (!UseArrow(netId, p, w, ax, az, u.Id)) return; // 0.34
         if (w.Slot >= 0 && WearHeroGear(netId, p, w.Slot)) SyncInventory(netId, p);
         float dmg = HeroDamage(netId, w.Damage);
-        if (ranged) LaunchAtUnit(u, ax, az, flight, hit => HurtUnit(hit, dmg, 0, netId)); // 0.36: hurts when the arrow arrives
-        else HurtUnit(u, dmg, 0, netId);
+        if (ranged) LaunchAtUnit(u, ax, az, flight, hit => HurtUnit(hit, dmg, 0, netId, w.Pierce)); // 0.36: hurts when the arrow arrives
+        else HurtUnit(u, dmg, 0, netId, w.Pierce);
         DiplomacyChanged?.Invoke($"#{netId} hit unit #{u.Id} of team {u.Team} (war)");
     }
 
@@ -615,8 +615,8 @@ public sealed partial class GameAuthority
         var w = CombatRules.HeroWeapon(p.Inventory);
         if (b.GetFootprint().DistanceTo(p.X, p.Z) > PlayerRadius + w.Reach + ReachSlack + 0.5) return;
         double now = Changes.Now;
-        if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return;
-        _lastHit[netId] = now;
+        if (HitsTooFast(netId, w, now)) return; // 0.52 (GameAuthority.Crossbow52.cs)
+        NoteHit(netId, w, now);
         if (!UseArrow(netId, p, w, b.GetFootprint().CenterX, b.GetFootprint().CenterZ, 0)) return; // 0.34
         float dmg = HeroDamage(netId, w.Damage);
         if (HeroRanged(w)) LaunchAtBuilding(b, ProjectileRules.FlightSeconds(Dist(p.X, p.Z, b.GetFootprint().CenterX, b.GetFootprint().CenterZ)), hit => HurtBuilding(hit, dmg, 0)); // 0.36

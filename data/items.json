@@ -900,15 +900,22 @@
       "attackSeconds": 1.4,
       "reach": 14
     },
-    // 0.45: gear of the Waffenschmiede for the troops only (the hero carries neither).
+    // 0.45: gear of the Waffenschmiede for the troops; 0.52: the hero shoots the crossbow too (src/Game/Crossbow52.cs): half the
+    // pace of the bow, twice its damage, bolts ("item.arrows") go through armour.
     {
       "id": "item.crossbow",
       "name": "Armbrust",
       "plural": "Armbrüste",
-      "description": "Ein kurzer Stahlbogen auf einem Holzschaft. Damit bildet der Schießstand Armbrustschützen aus.",
+      "description": "Ein kurzer Stahlbogen auf einem Holzschaft. Seine Bolzen treffen hart und durchschlagen Rüstung, aber jeder Schuss braucht einen Pfeil und danach Zeit zum Spannen. Der Schießstand bildet damit auch Armbrustschützen aus.",
       "category": "tool",
-      "stackSize": 5,
-      "icon": "crossbow.png"
+      "stackSize": 1,
+      "icon": "crossbow.png",
+      "toolClass": "crossbow",
+      "durability": 250,
+      "damage": 28,
+      "attackSeconds": 3,
+      "reach": 14,
+      "armourPierce": 4
     },
     {
       "id": "item.plate_armour",
@@ -924,7 +931,7 @@
       "name": "Pfeile",
       "plural": "Pfeile",
       "one": "Pfeil",
-      "description": "Gefiederte Pfeile mit Steinspitze für den Bogen. Jeder Schuss verbraucht einen.",
+      "description": "Gefiederte Pfeile mit Steinspitze für Bogen und Armbrust des Helden. Jeder Schuss verbraucht einen.",
       "category": "tool",
       "stackSize": 50,
       "icon": "arrows.png"
