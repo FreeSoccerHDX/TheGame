@@ -9,7 +9,7 @@ namespace Gnomeworks.Game;
 //   point), plus closed places (caves, world edge) and buildings in the water (piers, water wheels) as obstacles.
 // - WaterRules: shore placement of buildings (harbour, fisher), the size of the open water, the nearest navigable point.
 // - WaterRoute (WaterRoute.cs): routes over the water, in slices with a work budget.
-// Boats themselves: Boats.cs (kinds, state, motion), GameAuthority.Boats.cs, World/BoatView.cs.
+// Boats themselves: Boats.cs (kinds, state, motion), BoatFleet.cs, World/BoatView.cs.
 
 /// <summary>Water depths of a world on a lattice of <see cref="Cell"/> metres (lazily sampled, kept). Not thread-safe.</summary>
 public sealed class WaterMap

@@ -34,7 +34,7 @@ public sealed partial class GameAuthority
             var list = new List<TerrainEdit>();
             foreach (var b in Buildings?.All ?? Enumerable.Empty<Building>())
             {
-                if (b.Level > 0 || StandsInWater(BuildingDatabase.Get(b.Def))) continue;
+                if (b.Level > 0 || BoatFleet.StandsInWater(BuildingDatabase.Get(b.Def))) continue;
                 var f = b.GetFootprint();
                 float h = Math.Max(GroundAt(f.CenterX, f.CenterZ), WaterLevel + NewGroundLow);
                 list.Add(PadRules.Make(-b.Id, f, h, b.Team, (float)Math.Clamp(Math.Max(f.W, f.D) * 0.6, 2.5, 5.0)));

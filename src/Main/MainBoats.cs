@@ -6,7 +6,7 @@ using Gnomeworks.World;
 
 namespace Gnomeworks;
 
-// 0.40 boats and ships in the game flow (agent W; rules: GameAuthority.Boats.cs, GameAuthority.Ships.cs).
+// 0.40 boats and ships in the game flow (agent W; rules: BoatFleet.cs, GameAuthority.Ships.cs).
 public partial class Main
 {
     /// <summary>Boats keep this far from the edge of the world (m).</summary>

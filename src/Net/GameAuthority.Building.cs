@@ -188,7 +188,7 @@ public sealed partial class GameAuthority
             ?? LandProblem(netId, f.CenterX, f.CenterZ) // 0.49: land around foreign town centres (GameAuthority.HomeClan49.cs)
             ?? ShoreBuildingProblem(def, f, c.Rotation) // 0.40: the harbour faces deep water (GameAuthority.Harbour.cs)
             ?? DrillPlacementProblem(def, f, TeamOf(netId)) // 0.46: deposits the clan knows (GameAuthority.Drill46.cs)
-            ?? FisherPlacementProblem(def, f, c.Rotation) // 0.40: boats need navigable water (GameAuthority.Fishing.cs)
+            ?? Fishing.PlacementProblem(def, f, c.Rotation) // 0.40: boats need navigable water (FishingFleet.cs)
             ?? ClearingProblem(TeamOf(netId), info.Nodes); // 0.49 (GameAuthority.SiteClear49.cs)
         if (problem != null)
         {

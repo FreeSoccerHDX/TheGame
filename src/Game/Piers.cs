@@ -6,7 +6,7 @@ namespace Gnomeworks.Game;
 // 0.40 piers ("Steg", agent W), Godot-free: single wooden cells drawn as a line (like a path) from the shore over the
 // water. A finished cell is simply ground at PierRules.Deck for everybody who walks (PierDecks: the authority's GroundAt
 // and the view's TileBuilder.SurfaceHeight ask it), so heroes, workers and soldiers need no extra walking rules. Boats see
-// a pier as an obstacle (GameAuthority.Boats.cs), passengers get on and off there as on any shore.
+// a pier as an obstacle (BoatFleet.cs), passengers get on and off there as on any shore.
 
 /// <summary>Numbers, texts and the placement rule of piers.</summary>
 public static class PierRules
