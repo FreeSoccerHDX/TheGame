@@ -33,7 +33,7 @@ public static class ClanMoveAsk
         then?.Invoke(c);
     }
 
-    /// <summary>Accepts an invitation (asks first when the hero gives up a clan for it).</summary>
+    /// <summary>Accepts an invitation or returns to a resting clan (asks first when the hero gives up a clan for it).</summary>
     public static void Join(Node from, WorldSession session, string me, PlayerTeam target, DiplomacyCommand join)
     {
         var teams = session?.Teams;

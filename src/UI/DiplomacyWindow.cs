@@ -349,7 +349,7 @@ public partial class DiplomacyWindow : Control, INeedsMouse
                 if (ClanRules.IsAbandoned(team)) // 0.43: a resting clan takes back its former members only
                 {
                     bool former = ClanRules.IsFormerMember(team, LocalPlayerId);
-                    Btn(row, former ? "Zurückkehren" : "Verlassen – kein Beitritt", () => Send(new DiplomacyCommand("request", t, Travel: true)), former);
+                    Btn(row, former ? "Zurückkehren" : "Verlassen – kein Beitritt", () => ClanMoveAsk.Join(this, _session, LocalPlayerId, team, new DiplomacyCommand("request", t, Travel: true)), former); // 0.51: asks first
                 }
                 else Btn(row, asked ? "Anfrage gesendet" : "Beitritt anfragen", () => Send(new DiplomacyCommand("request", t, Travel: true)), !asked);
             }

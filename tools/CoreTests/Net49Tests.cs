@@ -222,6 +222,11 @@ public static class Net49Tests
         Assert.Equal(ClanMove.Free, ClanMoves.Of(home, home, Bodo, many), "a guest gives up nothing");
         Assert.Equal(ClanMove.Free, ClanMoves.Of(null, home, Bodo, many), "no clan");
         Assert.Equal(ClanMove.Free, ClanMoves.Of(many, home, Anna, many), "already there");
+        var resting = new PlayerTeam { Id = 4, Name = "Ruh", FormerMembers = { Bodo } };
+        Assert.Equal(ClanMove.HandsOver, ClanMoves.Of(alone, home, Bodo, resting), "back into a resting clan: the own village goes along, asked first");
+        Assert.Equal(ClanMove.LeavesOthers, ClanMoves.Of(many, home, Bodo, resting), "back into a resting clan while others stay");
+        string window = File.ReadAllText(Path.Combine(Program.DataFolder, "..", "src", "UI", "DiplomacyWindow.cs"));
+        Assert.True(window.Split('\n').Single(l => l.Contains("\"Zurückkehren\"")).Contains("ClanMoveAsk.Join("), "the button 'Zurückkehren' asks first");
         var c = new ClanCountEvent(12, 9, 0, 0);
         Assert.Equal("12 Gebäude und 9 Arbeiter bleiben beim Clan, ebenso die Forschung. Du nimmst nur mit, was dein Held bei sich trägt.", ClanMoves.LeavesText(c, many, Anna), "member");
         Assert.True(ClanMoves.LeavesText(c, many, Bodo).EndsWith("\nDie Führung geht an ein anderes Mitglied über."), "leader");

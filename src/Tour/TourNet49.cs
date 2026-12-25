@@ -139,6 +139,34 @@ public partial class Main
             await Frames(4);
             Say("clan window: members, guest who asks, new players", clan.ShownText.Contains("Gustl – Gast, möchte Mitglied werden") && clan.ShownText.Contains("Mia"));
             await Both("clan");
+            // 0.51: both ways into another clan ask first: an invitation while others stay, "Zurückkehren" as the last member.
+            var data = _session.Teams.Data;
+            var resting = new PlayerTeam { Id = 78, Name = "Südbund", FormerMembers = { s.PlayerId } };
+            var alone = new PlayerTeam { Id = 77, Name = "Nordbund", Founder = s.PlayerId, Members = { s.PlayerId } };
+            data.Teams.Add(resting);
+            async Task<string> Question(string picture)
+            {
+                bool open = await WaitFor(() => ConfirmPanel.Find(_hud) is { IsOpen: true }, 5);
+                await Both(picture);
+                string text = open ? ConfirmPanel.Find(_hud).Text : "";
+                if (open) ConfirmPanel.Find(_hud).Cancel();
+                await Frames(3);
+                return text;
+            }
+            ClanMoveAsk.Join(clan, _session, s.PlayerId, resting, new DiplomacyCommand("join", 78));
+            string invited = await Question("clanfrage_einladung");
+            data.Teams.Add(alone);
+            _session.Teams.Reindex();
+            clan.Close();
+            clan.Open();
+            await Frames(4);
+            var back = clan.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => !b.IsQueuedForDeletion() && b.Text == "Zurückkehren");
+            back?.EmitSignal(BaseButton.SignalName.Pressed);
+            string returned = back == null ? "no button" : await Question("clanfrage_zurueck");
+            data.Teams.Remove(alone);
+            data.Teams.Remove(resting);
+            _session.Teams.Reindex();
+            Say($"clan questions '{invited.Replace("\n", " / ")}' and '{returned.Replace("\n", " / ")}'", invited.Contains("Du nimmst nur mit") && returned.Contains("Du bist das letzte Mitglied"));
             clan.Close();
             clan.Players = players0;
             teamHome.Requests.Clear();
