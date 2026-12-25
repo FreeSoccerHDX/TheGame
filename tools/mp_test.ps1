@@ -31,7 +31,7 @@
                      neither Anna's server nor the host, keys only checked with Anna start no host, the second "Anna" and
                      Ben's rejoins are left out (unless a key needs them) and Anna leaves once Ben has gone.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, admin_web, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, portals42, camview, widecam, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, piles40, fisher40, heromove40, biomes, towns, doors, workorders, pings42, cavegate42, guard43, wall40, join42, ui42c, clan43, combat43, ident43, ages44, heroattack44, speed44, handcart45, brickworks45, leader45). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, admin_web, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, portals42, camview, widecam, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, shiptrade52, piles40, fisher40, heromove40, biomes, towns, doors, workorders, pings42, cavegate42, guard43, wall40, join42, ui42c, clan43, combat43, ident43, ages44, heroattack44, speed44, handcart45, brickworks45, leader45). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -305,7 +305,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
     'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'clan43' = @('clan43'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'widecam' = @('widecam'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42'); 'guard43' = @('guard43'); 'ident43' = @('ident43'); 'combat43' = @('combat43'); 'combat49' = @('combat49'); 'balance49' = @('balance49'); 'heroattack44' = @('heroattack44')
-    'ages44' = @('ages44'); 'look49' = @('look49'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46'); 'drones46' = @('drones46'); 'ai47' = @('ai47'); 'ai47rel' = @('ai47rel'); 'windows49' = @('windows49'); 'units49' = @('units49'); 'rights49' = @('rights49'); 'caves49' = @('caves49'); 'crossbow52' = @('crossbow52') }
+    'ages44' = @('ages44'); 'look49' = @('look49'); 'speed44' = @('speed44'); 'oremap45' = @('oremap45'); 'handcart45' = @('handcart45'); 'leader45' = @('leader45'); 'housing45' = @('housing45'); 'brickworks45' = @('brickworks45'); 'castle45' = @('castle45'); 'housing46' = @('housing46'); 'drill46' = @('drill46'); 'power46' = @('power46'); 'factory46' = @('factory46'); 'military46' = @('military46'); 'wonder46' = @('wonder46'); 'drones46' = @('drones46'); 'ai47' = @('ai47'); 'ai47rel' = @('ai47rel'); 'windows49' = @('windows49'); 'units49' = @('units49'); 'rights49' = @('rights49'); 'caves49' = @('caves49'); 'crossbow52' = @('crossbow52'); 'shiptrade52' = @('shiptrade52') }
 # 0.46: a key nobody knows ran nothing and still said "ALLES OK".
 $script:KnownKeys = @($script:GroupKeys.Values | ForEach-Object { $_ } | Select-Object -Unique)
 $script:BadKeys = @($script:OnlyKeys | Where-Object { $script:KnownKeys -notcontains $_ })
@@ -315,7 +315,7 @@ $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:O
 # -Connection short: which of the two shared worlds (Anna's server, the host with Dora) the selected keys need. A key in
 # neither list needs both. Add-Result checks the lists in every run that has these worlds.
 $script:OwnWorldKeys = @('assets', 'admin', 'admin_web', 'diplomacy', 'clan', 'clan43', 'military', 'waypoints', 'clanevents', 'minimap',
-    'cavalry', 'siege', 'raids', 'conquest', 'marks39', 'maptypes', 'ships40', 'biomes', 'towns', 'pings42', 'cavegate42',
+    'cavalry', 'siege', 'raids', 'conquest', 'marks39', 'maptypes', 'ships40', 'shiptrade52', 'biomes', 'towns', 'pings42', 'cavegate42',
     'join42', 'guard43', 'ident43', 'combat43', 'combat49', 'balance49', 'heroattack44', 'speed44', 'oremap45',
     'handcart45', 'leader45', 'housing45', 'castle45', 'housing46', 'drill46', 'military46', 'wonder46', 'drones46',
     'ai47', 'ai47rel', 'windows49', 'units49', 'rights49', 'caves49')
@@ -3950,6 +3950,46 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'biomes') {
 }
 
 # ---------------------------------------------------------------- 0.40 ships
+
+# 0.52 trading ships on a dedicated server: Silke starts a trip with the window, Hauke of the same clan sees it, ends it and
+# unloads; a player of another clan sees the ship only and may not order it. Then a whole trip.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'shiptrade52') {
+    $stport = Get-FreeUdpPort
+    $stjoin = "127.0.0.1:$stport"
+    $setTS = Write-Settings 'stsrv' 'Server' 'f0000000000000000000000000000052'
+    $setTA = Write-Settings 'sta' 'Silke' 'a0000000000000000000000000000052'
+    $setTB = Write-Settings 'stb' 'Hauke' 'b0000000000000000000000000000052'
+    $setTC = Write-Settings 'stc' 'Fremde' 'c0000000000000000000000000000052'
+    $stStop = Join-Path $RunDir 'shiptrade_stop.txt'
+    Start-Game 'stsrv' @('--server', '--world=TradeTest', '--seed=1', '--size=10000', "--port=$stport", '--bind=127.0.0.1',
+        "--saves=$RunDir\stsrv_saves", "--settings=$setTS", "--stop-file=$stStop", '--quit-after=700', '--debug-commands') -Server | Out-Null
+    $stReady = Wait-Line 'stsrv' '^\[server\] ready' 90
+    Add-Result 'shiptrade52' 'server for the trade test starts' ([bool]$stReady) "$stReady"
+    if ($stReady) {
+        Start-Game 'sta' @("--join=$stjoin", '--name=Silke', '--mp-test=sta', '--mp-time=560', "--saves=$RunDir\sta_saves", "--settings=$setTA") | Out-Null
+        Start-Game 'stb' @("--join=$stjoin", '--name=Hauke', '--mp-test=stb', '--mp-time=500', "--saves=$RunDir\stb_saves", "--settings=$setTB") | Out-Null
+        Start-Game 'stc' @("--join=$stjoin", '--name=Fremde', '--mp-test=stc', '--mp-time=400', "--saves=$RunDir\stc_saves", "--settings=$setTC") | Out-Null
+        Wait-Exit 'sta' 600 | Out-Null
+        Wait-Exit 'stb' 60 | Out-Null
+        Wait-Exit 'stc' 60 | Out-Null
+        $checks = @(
+            @('sta', '^\[mp\] shiptrade: ways found ', 'the window finds a settlement the ship reaches'),
+            @('sta', '^\[mp\] shiptrade: visited ', 'Silke starts a trip with the window, the ship loads'),
+            @('stb', '^\[mp\] shiptrade: mate sees ', 'Hauke (same clan) sees trip and hold'),
+            @('stb', '^\[mp\] shiptrade: mate ends ', 'he ends the trip and unloads'),
+            @('sta', '^\[mp\] shiptrade: clan mate ', 'nothing is lost: the goods are back in the store'),
+            @('stc', '^\[mp\] shiptrade: stranger', 'another clan sees neither hold nor trip and gives no orders'),
+            @('sta', '^\[mp\] shiptrade: back with ', 'a whole trip brings the goods into the store')
+        )
+        foreach ($c in $checks) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'shiptrade52' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+    }
+    [IO.File]::WriteAllText($stStop, 'stop')
+    Wait-Exit 'stsrv' 90 | Out-Null
+    Test-Errors 'shiptrade52' @('stsrv', 'sta', 'stb', 'stc')
+}
 
 # A dedicated server: Silke orders a ship in a harbour and goes aboard with two workers; Hauke boards the same ship, both
 # sail out; his game ends at sea, his seat stays and he is aboard again after joining (shc). Back at the coast everybody

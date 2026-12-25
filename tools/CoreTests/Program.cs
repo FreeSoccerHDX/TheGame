@@ -221,6 +221,7 @@ public static class Program
         BuildMenu44Tests.Register(Add); // 0.44 (agent E): build menu groups and the age rule of its cards
         WaterTests.Register(Add); // 0.40: water depth, shore rule, routes, boats
         ShipTests.Register(Add); // 0.40: piers, harbour, ships
+        ShipTrade52Tests.Register(Add); // 0.52: trading ships
         Fishing40Tests.Register(Add); // 0.40: the fisher with boats
         Boats50Tests.Register(Add); // 0.50: fixed courses of boats and fishers
         Ui42CTests.Register(Add); // 0.42 (agent C): sawmill wood reserve, little experience for fences, short build menu texts

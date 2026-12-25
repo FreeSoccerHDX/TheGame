@@ -28,6 +28,7 @@ public partial class UnitView
     {
         _shipPanel = new ShipPanel { Name = "ShipPanel" };
         _shipPanel.Send = c => _view.Session?.Actions?.Send(c);
+        _shipPanel.SiteName = id => _view.Generator?.Factions?.Get(id)?.Name ?? ""; // 0.52
         _layer.AddChild(_shipPanel);
     }
 

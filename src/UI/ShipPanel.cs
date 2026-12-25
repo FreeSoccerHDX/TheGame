@@ -21,18 +21,28 @@ public partial class ShipPanel : Control
     const float NameWidth = 128f;
 
     readonly PanelContainer _panel;
-    readonly Label _title, _line, _seats;
+    readonly Label _title, _line, _seats, _hold, _trip;
     readonly HelpDot _help = new(); // 0.49: the controls
     readonly ProgressBar _health;
     readonly StyleBoxFlat _fill;
     readonly GridContainer _people;
     readonly Button _off, _stop, _scrap;
+    readonly Button _trade, _unload, _end; // 0.52
     List<Boat> _ships = new();
     string _key = "";
     bool _sure;
 
     /// <summary>Sends a command (UnitView).</summary>
     public Action<GameCommand> Send { get; set; }
+
+    /// <summary>0.52: opens the trade window of a ship (ShipTradeWindow), and the name of a settlement.</summary>
+    public Action<long> OpenTrade { get; set; }
+    public Func<int, string> SiteName { get; set; } = _ => "";
+    public string HoldText => _hold.Text;
+    public string TripText => _trip.Visible ? _trip.Text : "";
+    public Button TradeButton => _trade;
+    public Button UnloadButton => _unload;
+    public Button EndButton => _end;
 
     /// <summary>Its place over the hint bar or above the open build menu.</summary>
     public BottomSlide Slide { get; } = new();
@@ -79,6 +89,27 @@ public partial class ShipPanel : Control
         _seats.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _seats.CustomMinimumSize = new Vector2(130, 0);
         buttons.AddChild(_seats);
+        _hold = UiTheme.Label("", 14, UiTheme.AccentHover);
+        _hold.MouseFilter = MouseFilterEnum.Pass;
+        buttons.AddChild(_hold);
+        _trade = Make("Handel …", 90, "Mit einer Siedlung handeln: Das Schiff holt die Ware im Hafen, tauscht sie dort und bringt das Ergebnis ins Dorflager.");
+        _trade.Pressed += () =>
+        {
+            if (_ships.Count == 1) OpenTrade?.Invoke(_ships[0].Id);
+        };
+        buttons.AddChild(_trade);
+        // 0.52: what a trading ship does, and how to stop it
+        var trip = UiTheme.HBox(6);
+        v.AddChild(trip);
+        _trip = UiTheme.Label("", 14, UiTheme.Text);
+        _trip.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        trip.AddChild(_trip);
+        _unload = Make("Ausladen", 100, "Das Schiff bringt die Ware zum Hafen ins Dorflager");
+        _unload.Pressed += () => Each(b => new ShipTradeCommand("unload", b.Id));
+        _end = Make("Fahrt beenden", 120, "Das Schiff hält an. Seine Ware bleibt an Bord und kann im Hafen ausgeladen werden.");
+        _end.Pressed += () => Each(b => new ShipTradeCommand("end", b.Id));
+        trip.AddChild(_unload);
+        trip.AddChild(_end);
         _people = new GridContainer { Columns = 4 };
         _people.AddThemeConstantOverride("h_separation", 4);
         _people.AddThemeConstantOverride("v_separation", 4);
@@ -148,6 +179,18 @@ public partial class ShipPanel : Control
         _scrap.Visible = mine && one != null && aboard == 0;
         if (!_scrap.Visible) _sure = false;
         if (!_sure) _scrap.Text = "Abwracken";
+        // 0.52: hold and trade trip
+        int cargo = ships.Sum(ShipTradeRules.Cargo);
+        _hold.Visible = mine;
+        _hold.Text = $"Laderaum: {cargo} von {ships.Sum(b => b.Spec.Hold)}";
+        _hold.TooltipText = one != null ? ShipTradeRules.CargoText(one) : "";
+        _trade.Visible = mine && one != null;
+        bool trading = mine && one?.Trip != null;
+        _trip.Text = trading || cargo > 0 && mine && one != null ? TradeText(one, SiteName) : "";
+        _trip.AddThemeColorOverride("font_color", one?.Trip?.Wait is { Length: > 0 } ? UiTheme.Warning : UiTheme.Text);
+        _end.Visible = trading;
+        _unload.Visible = mine && one != null && !trading && cargo > 0;
+        ((Control)_trip.GetParent()).Visible = _trip.Text.Length > 0;
         bool guest = one != null && one == own && !mine;
         if (guest) _line.Text += " · " + ShipTexts.NotHelm;
         _help.Visible = !guest;
@@ -155,6 +198,19 @@ public partial class ShipPanel : Control
         float room = GetViewportRect().Size.X;
         _people.Columns = room < 1200 ? 3 : 4; // 0.51: a column is as wide as its longest name
         ShowPeople(one, me, mine);
+    }
+
+    /// <summary>0.52: state of a trade trip in one line: what it does, why it waits, what is aboard, how long until it is back.</summary>
+    public static string TradeText(Boat b, Func<int, string> site)
+    {
+        int cargo = ShipTradeRules.Cargo(b);
+        var t = b.Trip;
+        if (t == null) return cargo > 0 ? $"An Bord: {ShipTradeRules.CargoText(b)}" : $"Laderaum für {b.Spec.Hold} Stück";
+        string text = t.Wait.Length > 0 ? t.Wait : ShipTradeRules.StageText(t, cargo > 0 && t.Back, site(t.Faction));
+        if (t.Wait.Length == 0 && cargo > 0) text += $" · {ShipTradeRules.CargoText(b)}";
+        if (t.Eta > 0) text += t.Stage == TripStage.Home ? $" · im Hafen in {ShipTradeRules.TimeText(t.Eta)}" : $" · zurück in {ShipTradeRules.TimeText(t.Eta)}";
+        if (t.Repeat && t.Runs > 0) text += Plural.Text(t.Runs, " · {0} Fahrt bisher", " · {0} Fahrten bisher");
+        return text;
     }
 
     void ShowPeople(Boat b, int me, bool mine)

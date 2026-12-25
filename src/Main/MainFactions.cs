@@ -76,6 +76,9 @@ public partial class Main
         var ruinWindow = RuinWindow.Ensure(_hud, _session);
         if (_world.Player != null) (_world.Player.RuinPick, _world.Player.RuinUse) = (_ruinView.Pick, ruinWindow.Open);
         FactionHud.Ensure(_hud).Bind(_world, _session);
+        var trade = ShipTradeWindow.Ensure(_hud); // 0.52
+        trade.Bind(_world, _session);
+        if (_world?.Units?.ShipPanel is { } ships) ships.OpenTrade = trade.Open;
         _factionActions = _session.Actions;
         BindCombat49(); // 0.49 raid banner, marker of lost goods, fight music (MainCombat49.cs)
         ThreatWatch44.Ensure(_hud, _factionActions); // 0.44: the threat line of the town centre window
