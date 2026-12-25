@@ -30,7 +30,7 @@ public static class FactoryRules
     {
         new SmeltProcess(IndustryRules46.Factory, Bar, 3, IndustryRules46.Gear, 8, 24, false, Planks, 6),
         new SmeltProcess(IndustryRules46.Factory, Bar, 6, IndustryRules46.Steel, 5, 24, false, SmeltRules.Coal, 4),
-        new SmeltProcess(IndustryRules46.Factory, Bar, 4, IndustryRules46.Coil, 3, 24, false, CraftRules45.Brick, 2),
+        new SmeltProcess(IndustryRules46.Factory, Bar, 4, IndustryRules46.Coil, 3, 24, false, CraftRules45.Brick, 2, OreMapRules.Gold, 1), // 0.51: gold for the wire
     };
 
     public static bool Is(string defId) => defId == IndustryRules46.Factory;

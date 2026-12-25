@@ -28,6 +28,7 @@ public static class BuildingStock
         var recipe = WorkRecipe.Of(b, def);
         if (recipe != null) list.Add(recipe.Input);
         if (recipe?.Input2 != null) list.Add(recipe.Input2); // 0.46
+        if (recipe?.Input3 != null) list.Add(recipe.Input3); // 0.51
         if (FactoryRules.Is(def?.Id)) return list; // only the material of the chosen series
         foreach (var c in def?.Inputs ?? new List<BuildCost>())
             if (c != null && !string.IsNullOrEmpty(c.Item) && !list.Contains(c.Item)) list.Add(c.Item);

@@ -157,12 +157,13 @@ public static class Industry46Tests
         a.Handle(NetConst.HostNetId, new BuildingSettingsCommand(b.Id, Product: Coil));
         Assert.Equal(Coil, b.Clone().Product, "coils from the Elektrozeit, kept by copies");
         Assert.True(SmeltRules.Unwanted(b, Planks) && SmeltRules.Unwanted(b, Gear) && !SmeltRules.Unwanted(b, Brick) && !SmeltRules.Unwanted(b, Coil), "planks and finished gears go to the store at once, coils like every product");
-        Assert.True(string.Join(",", BuildingStock.Inputs(BuildingDatabase.Get(b.Def), b)) == $"{Bar},{Brick}", "the window shows the material of the chosen series");
+        Assert.True(string.Join(",", BuildingStock.Inputs(BuildingDatabase.Get(b.Def), b)) == $"{Bar},{Brick},{OreMapRules.Gold}", "the window shows the material of the chosen series");
         a.Village.Add(Team, Bar, 8);
         a.Village.Add(Team, Brick, 4);
+        a.Village.Add(Team, OreMapRules.Gold, 2); // 0.51
         for (int i = 0; i < 8; i++) a.SpawnWorker(Team, 10 + i, 2);
         Run(a, 120, () => a.Village.Count(Team, Coil) + In(b, Coil) > 0);
-        Assert.True(In(b, Bar) >= 4 && In(b, Brick) >= 2 && a.Units.All.Any(u => u.Target == b.Id && u.Order == UnitOrder.Work), "the material is there and workers too");
+        Assert.True(In(b, Bar) >= 4 && In(b, Brick) >= 2 && In(b, OreMapRules.Gold) >= 1 && a.Units.All.Any(u => u.Target == b.Id && u.Order == UnitOrder.Work), "the material is there and workers too");
         Assert.Equal(0, a.Village.Count(Team, Coil) + In(b, Coil), "nothing is made without power");
         var f = b.GetFootprint();
         var plant = a.Buildings.Add(new Building { Def = PowerRules.PowerPlant, X = (int)f.X0, Z = (int)f.Z1 + 4, Team = Team, Storage = new List<SlotData>() });

@@ -18,14 +18,14 @@ namespace Gnomeworks.Game;
 // log does (30 s instead of 8, PowerRules.FuelSecondsOf); it has no input and no product of its own. Its wood reserve starts at 0.
 // Godot-free: the worker tick is in src/Net/GameAuthority.Smelting.cs, the window part in src/UI/FuelSection.cs.
 
-/// <summary>What one batch of the Schmelze or the Köhlerei turns into what (0.46: with a second material for the late workshops, Industry46.cs).</summary>
-public sealed record SmeltProcess(string Building, string Input, int InputCount, string Output, int OutputCount, double Seconds, bool NeedsFuel, string Input2 = null, int Input2Count = 0)
+/// <summary>What one batch of the Schmelze or the Köhlerei turns into what (0.46: with a second material for the late workshops, Industry46.cs; 0.51: a third one, the gold of the coils).</summary>
+public sealed record SmeltProcess(string Building, string Input, int InputCount, string Output, int OutputCount, double Seconds, bool NeedsFuel, string Input2 = null, int Input2Count = 0, string Input3 = null, int Input3Count = 0)
 {
-    public IReadOnlyList<BuildCost> Inputs { get; } = Input2 == null ? new[] { new BuildCost { Item = Input, Amount = InputCount } }
-        : new[] { new BuildCost { Item = Input, Amount = InputCount }, new BuildCost { Item = Input2, Amount = Input2Count } };
+    public IReadOnlyList<BuildCost> Inputs { get; } = new[] { (Input, InputCount), (Input2, Input2Count), (Input3, Input3Count) }
+        .Where(i => i.Item1 != null).Select(i => new BuildCost { Item = i.Item1, Amount = i.Item2 }).ToArray();
 
     /// <summary>How much of an item one batch takes (0 = it is no material).</summary>
-    public int Need(string item) => item == null ? 0 : item == Input ? InputCount : item == Input2 ? Input2Count : 0;
+    public int Need(string item) => item == null ? 0 : item == Input ? InputCount : item == Input2 ? Input2Count : item == Input3 ? Input3Count : 0;
 }
 
 /// <summary>Ids, numbers, fuel choice and German texts of the Schmelze and the Köhlerei.</summary>
