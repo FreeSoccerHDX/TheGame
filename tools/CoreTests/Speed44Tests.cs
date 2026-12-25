@@ -125,7 +125,7 @@ public static class Speed44Tests
         public void Broadcast(GameEvent e) => Events.Add(e);
     }
 
-    static (GameAuthority A, WorldChanges C) Setup(double hour, bool night = true, bool far = false)
+    internal static (GameAuthority A, WorldChanges C) Setup(double hour, bool night = true, bool far = false)
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "items.json")));
@@ -140,7 +140,7 @@ public static class Speed44Tests
         return (a, changes);
     }
 
-    static bool Run(GameAuthority a, WorldChanges c, double seconds, Func<bool> until = null)
+    internal static bool Run(GameAuthority a, WorldChanges c, double seconds, Func<bool> until = null)
     {
         for (double t = 0; t < seconds; t += 0.05)
         {
@@ -152,7 +152,7 @@ public static class Speed44Tests
     }
 
     /// <summary>A worker at the building; 0.49: employed by the village (whom the player placed himself works at night too).</summary>
-    static Unit Employ(GameAuthority a, Building b, double dx = 3, double dz = -3, bool auto = true)
+    internal static Unit Employ(GameAuthority a, Building b, double dx = 3, double dz = -3, bool auto = true)
     {
         var f = b.GetFootprint();
         long id = a.SpawnWorker(Team, f.CenterX + dx, f.Z0 + dz);
@@ -161,14 +161,14 @@ public static class Speed44Tests
         return a.Units.Get(id);
     }
 
-    static Building Mill(GameAuthority a, int grain = 60)
+    internal static Building Mill(GameAuthority a, int grain = 60)
     {
         var mill = a.Buildings.Add(new Building { Def = FoodRules.Mill, X = 4, Z = 4, Team = Team });
         a.InsertInto(mill, FoodRules.Grain, grain);
         return mill;
     }
 
-    static int Bread(Building mill) => GameAuthority.StoredCount(mill, FoodRules.Bread);
+    internal static int Bread(Building mill) => GameAuthority.StoredCount(mill, FoodRules.Bread);
 
     static void NightRest()
     {

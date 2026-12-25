@@ -123,6 +123,9 @@ public sealed partial class GameAuthority
             case SetWorkerRulesCommand c:
                 SetWorkerRules(netId, c.Rules);
                 return true;
+            case NightRestCommand n: // 0.51 (GameAuthority.NightRest44.cs)
+                SetNightRest(netId, n.On);
+                return true;
             case WorkerMindCommand m: // 0.30 levels 0-2 (GameAuthority.WorkerMind.cs)
                 SetWorkerMind(netId, m.Units, m.Cap);
                 return true;

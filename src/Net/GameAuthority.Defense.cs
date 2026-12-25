@@ -37,6 +37,8 @@ public sealed partial class GameAuthority
 {
     /// <summary>A building took damage: building, damage dealt, destroyed (tests, logs).</summary>
     public event Action<Building, float, bool> BuildingHit;
+    /// <summary>0.51: a unit, a building or a hero of this team was hit, wherever it stands (the hit events reach only players near it).</summary>
+    public event Action<int> TeamHit;
     /// <summary>A tower shot: tower, target (tests, logs).</summary>
     public event Action<Building, Unit> ArrowShot;
     /// <summary>A building got repaired: building, hit points given back (tests, logs).</summary>
@@ -264,6 +266,7 @@ public sealed partial class GameAuthority
         bool destroyed = RuinRules.Falls(def) && b.Damage >= max - 1e-3f;
         if (dealt <= 0 && !destroyed) return false;
         var f = b.GetFootprint(def);
+        TeamHit?.Invoke(VillageRules.TeamOf(b)); // 0.51
         SendNear(new BuildingHitEvent(b.Id, byUnit, dealt, destroyed, f.CenterX, f.CenterZ), f.CenterX, f.CenterZ);
         if (byUnit != 0) DefenseNotice($"hit:{VillageRules.TeamOf(b)}", DefenseRules.TextWallHit, VillageRules.TeamOf(b), WarningRules.KindAttack, b);
         if (destroyed) DestroyBuilding(b, def);

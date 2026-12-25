@@ -60,6 +60,9 @@ public sealed class WorkerRulesData
     public int Start { get; set; } = IntelligenceRules.StartLevel;
     /// <summary>Carriers the player wants (null = the village decides by the priority of "Transport", TransportRules.Quota).</summary>
     public int? Porters { get; set; }
+    /// <summary>0.51 the clan's choice for "Feierabend" in the running world (NightRestCommand); null = as the world was made (WorldConfig.NightRest).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? NightRest { get; set; }
 
     public WorkerRulesData Clone() => new()
     {
@@ -69,6 +72,7 @@ public sealed class WorkerRulesData
         RuleAlarm = RuleAlarm,
         Start = Start,
         Porters = Porters,
+        NightRest = NightRest,
     };
 
     public bool IsActive(int index) => Active != null && Active.Contains(index);

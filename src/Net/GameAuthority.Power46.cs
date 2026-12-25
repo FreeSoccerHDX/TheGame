@@ -55,7 +55,7 @@ public sealed partial class GameAuthority
     bool StaffWantsPower(Building b, bool on)
     {
         if (!_employed.TryGetValue(b.Id, out var set)) return false;
-        bool night = NightCheck();
+        bool night = NightCheck(VillageRules.TeamOf(b));
         foreach (long id in set)
         {
             var u = Units.Get(id);
@@ -82,7 +82,7 @@ public sealed partial class GameAuthority
     bool BoilerStaffed(Building b)
     {
         bool here = WorkersAt(b.Id) > 0;
-        if (!here) here = (NightCheck() || SleepNight) && _employed.TryGetValue(b.Id, out var set) && set.Count > 0;
+        if (!here) here = (NightCheck(VillageRules.TeamOf(b)) || SleepNight) && _employed.TryGetValue(b.Id, out var set) && set.Count > 0;
         if (here || !_plantStaffed.ContainsKey(b.Id) && b.Power > 0.5f) _plantStaffed[b.Id] = _powerClock; // a loaded world goes on
         return here || _plantStaffed.TryGetValue(b.Id, out double at) && _powerClock - at <= PlantCoastSeconds;
     }

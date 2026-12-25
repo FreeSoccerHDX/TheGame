@@ -260,7 +260,7 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- damage and death
 
     /// <summary>Takes health from a unit and tells the players near it; at 0 it dies. Returns true if it died.</summary>
-    bool HurtUnit(Unit u, float amount, long byUnit, int byNet, float pierce = 0f)
+    internal bool HurtUnit(Unit u, float amount, long byUnit, int byNet, float pierce = 0f)
     {
         if (u == null || amount <= 0 || Units.Get(u.Id) != u) return false;
         AiHurt47(u, byUnit, byNet); // 0.47: relations of AI villages (VillageAi.Relations.cs)
@@ -273,6 +273,7 @@ public sealed partial class GameAuthority
         _unitsDirty.Add(u.Id);
         _hurt.Add(u.Id);
         bool dead = CombatRules.Health(u) <= 1e-3f;
+        TeamHit?.Invoke(u.Team); // 0.51
         SendHit(new CombatHitEvent(u.Id, 0, byUnit, byNet, amount, dead, u.X, u.Z), u.X, u.Z);
         if (dead)
         {
@@ -329,6 +330,7 @@ public sealed partial class GameAuthority
         p.Vitals.Set(p.Vitals.Food, p.Vitals.Water, Math.Max(0f, p.Vitals.Health - amount));
         Portals.HeroHurt(netId); // 0.40: a hit ends the warm-up of a portal trip (PortalNetwork.Gate.cs)
         bool dead = p.Vitals.Health <= 1e-3f;
+        TeamHit?.Invoke(TeamOf(netId)); // 0.51
         SendHit(new CombatHitEvent(0, netId, by?.Id ?? 0, 0, amount, dead, p.X, p.Z), p.X, p.Z);
         if (dead) DefeatHero(netId, p, KillerName49(by));
         else if (_vitalsTrack.TryGetValue(netId, out var track)) SendVitals(netId, p, track, force: true);

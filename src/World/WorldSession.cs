@@ -63,6 +63,8 @@ public sealed class WorldSession
     public BoatStore Boats { get; set; } = new();
     /// <summary>Hunger and thirst are on in this world (0.11 world setting).</summary>
     public bool NeedsEnabled { get; set; } = true;
+    /// <summary>0.51: the world setting "Feierabend" (a clan's own choice: WorkerRulesData.NightRest).</summary>
+    public bool NightRest { get; set; } = true;
 
     public WorldSession(WorldChanges changes, PileStore piles, Inventory inventory)
     {

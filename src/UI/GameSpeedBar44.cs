@@ -15,10 +15,13 @@ public partial class GameSpeedBar : PanelContainer
     public event Action<int> Chosen;
     /// <summary>A key: -1 slower, +1 faster, 0 pause / go on.</summary>
     public event Action<int> Stepped;
+    /// <summary>0.51: "Morgen »" was clicked: fast-forward to the morning, or cancel it.</summary>
+    public event Action Forward;
     /// <summary>The keys work now (playing, no overlay).</summary>
     public Func<bool> Playing { get; set; }
 
     readonly Button[] _buttons = new Button[GameSpeedRules.Steps.Length];
+    readonly Button _forward;
     int _shown = -1;
     bool _may = true;
 
@@ -40,19 +43,44 @@ public partial class GameSpeedBar : PanelContainer
         for (int i = 0; i < _buttons.Length; i++)
         {
             int step = GameSpeedRules.Steps[i];
-            var b = new Button { Name = "Speed" + step, Text = step == 0 ? "‖" : GameSpeedRules.Label(step), FocusMode = FocusModeEnum.None, ToggleMode = true };
-            b.CustomMinimumSize = new Vector2(27, 22);
-            HudText.Fit(b, 14);
-            b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent, 5, null, 0, 6, 2)); // the current step
-            b.AddThemeColorOverride("font_pressed_color", UiTheme.Text);
-            foreach (var s in new[] { "normal", "disabled", "focus" }) b.AddThemeStyleboxOverride(s, new StyleBoxEmpty());
-            b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.PanelLight, 5, null, 0, 6, 2));
-            b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(UiTheme.AccentHover, 5, null, 0, 6, 2));
+            var b = StepButton(step == 0 ? "‖" : GameSpeedRules.Label(step), 27);
+            b.Name = "Speed" + step;
             b.Pressed += () => Chosen?.Invoke(step);
             row.AddChild(b);
             _buttons[i] = b;
         }
+        _forward = StepButton("Morgen »", 74); // 0.51
+        _forward.Name = "Forward";
+        _forward.Visible = false;
+        _forward.Pressed += () => Forward?.Invoke();
+        row.AddChild(_forward);
         Visible = false;
+    }
+
+    static Button StepButton(string text, float width)
+    {
+        var b = new Button { Text = text, FocusMode = FocusModeEnum.None, ToggleMode = true };
+        b.CustomMinimumSize = new Vector2(width, 22);
+        HudText.Fit(b, 14);
+        b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent, 5, null, 0, 3, 2)); // the current step
+        b.AddThemeColorOverride("font_pressed_color", UiTheme.Text);
+        foreach (var s in new[] { "normal", "disabled", "focus" }) b.AddThemeStyleboxOverride(s, new StyleBoxEmpty());
+        b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.PanelLight, 5, null, 0, 3, 2));
+        b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(UiTheme.AccentHover, 5, null, 0, 3, 2));
+        return b;
+    }
+
+    /// <summary>0.51: the button "Morgen »" (only at night, highlighted while it runs).</summary>
+    public Button ForwardButton => _forward;
+
+    /// <summary>0.51 Main, every frame after <see cref="Show"/>: fast-forward runs, and whether its button shows.</summary>
+    public void ShowForward(bool active, bool offered)
+    {
+        if (_forward.Visible != offered) _forward.Visible = offered;
+        _forward.Disabled = !_may;
+        _forward.SetPressedNoSignal(active);
+        string tip = !_may ? GameSpeedRules.TextForced : active ? "Vorspulen abbrechen" : "Bis zum Morgen (5 Uhr) vorspulen.\nHält bei Gefahr oder Hunger von selbst an; ein Klick bricht ab.";
+        if (_forward.TooltipText != tip) _forward.TooltipText = tip;
     }
 
     /// <summary>The step shown (tests).</summary>

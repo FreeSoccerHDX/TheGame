@@ -520,6 +520,7 @@ public partial class NetClient : Node, IPlayerDirectory
         session.Progress = mirror.Progress; // 0.16: experience, skills, equipment
         session.WorldEvents = mirror.WorldEvents; // 0.17: event log and buffs
         session.NeedsEnabled = mirror.NeedsEnabled;
+        session.NightRest = mirror.NightRest; // 0.51
         session.Entities = EntityStore.FromList(w.Snapshot?.Entities);
         session.Actions = mirror;
 

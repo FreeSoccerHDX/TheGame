@@ -473,6 +473,7 @@ public sealed partial class GameAuthority
     {
         snapshot.Village = Village?.ToData() ?? new List<VillageTeamData>();
         snapshot.NeedsEnabled = NeedsEnabled;
+        snapshot.NightRest = NightRestEnabled; // 0.51
     }
 
     /// <summary>A building placed by this rule set becomes a construction site.</summary>

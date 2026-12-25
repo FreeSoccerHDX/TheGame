@@ -103,7 +103,7 @@ public static class Rights49Tests
         int wood = a.VillageCount(1, "item.wood");
         a.Handle(P2, new VillageWithdrawCommand(tc.Id, "item.wood", 5));
         Assert.True(a.VillageCount(1, "item.wood") == wood && s.LastNoticeTo(P2) == HomeClanRules.TextGuest, "nothing out of the store");
-        foreach (GameCommand c in new GameCommand[] { new UpgradeBuildingCommand(house.Id), new CancelResearchCommand("x"), new JobPriorityCommand("build", 1), new RuinCommand(0, false), new EventChoiceCommand(1, 0) })
+        foreach (GameCommand c in new GameCommand[] { new UpgradeBuildingCommand(house.Id), new CancelResearchCommand("x"), new JobPriorityCommand("build", 1), new NightRestCommand(true), new RuinCommand(0, false), new EventChoiceCommand(1, 0) })
         {
             s.Events.Clear();
             a.Handle(P2, c);

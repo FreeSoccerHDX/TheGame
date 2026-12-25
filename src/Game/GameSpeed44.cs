@@ -48,6 +48,11 @@ public static class NightRestRules
     /// <summary>Wait reason of a worker who sleeps where he stands (no house with a free place).</summary>
     public const string TextResting = "Feierabend – schläft hier";
     public const string HintResting = "Von 22 bis 5 Uhr ruhen die Arbeiter. Baustellen, Brunnen und Wachen gehen weiter,\nebenso jeder, den du selbst eingesetzt hast (Rechtsklick auf den Arbeitsplatz).\nOhne freien Platz in einem Haus schläft er an Ort und Stelle.";
+    /// <summary>0.51: notices to the clan after the switch in the town centre, and the switch itself.</summary>
+    public const string TextOn = "Feierabend an: Von 22 bis 5 Uhr ruhen die Arbeiter.";
+    public const string TextOff = "Feierabend aus: Die Arbeiter arbeiten auch nachts.";
+    public const string TextSwitch = "Von 22 bis 5 Uhr ruhen";
+    public const string TipSwitch = "An: Von 22 bis 5 Uhr schlafen die Arbeiter (im Haus oder an Ort und Stelle).\nBaustellen, Brunnen und Wachen gehen weiter, ebenso jeder, den du selbst eingesetzt hast.\nAus: Alle arbeiten rund um die Uhr. Gilt für das ganze Dorf.";
     /// <summary>Wait reason while he walks home for the night.</summary>
     public const string TextGoingHome = "Feierabend – geht nach Hause";
 

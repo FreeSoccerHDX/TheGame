@@ -60,6 +60,8 @@ public sealed class ClientMirror : IGameActions
     public int InterestUpdates { get; private set; }
     /// <summary>Hunger and thirst are on in the server's world (snapshot; 0.11).</summary>
     public bool NeedsEnabled { get; private set; } = true;
+    /// <summary>0.51: the world setting "Feierabend" from the snapshot.</summary>
+    public bool NightRest { get; private set; } = true;
 
     public ClientMirror(WorldChanges changes, PileStore piles, Inventory inventory, int localNetId, Action<GameCommand> send)
     {
@@ -109,6 +111,7 @@ public sealed class ClientMirror : IGameActions
         WorldEvents?.ReplaceAll(snapshot.WorldEvents); // 0.17 events
         Teams?.ReplaceAll(snapshot.Teams); // 0.19 player factions
         NeedsEnabled = snapshot.NeedsEnabled ?? true;
+        NightRest = snapshot.NightRest ?? true; // 0.51
         InterestArea = snapshot.Interest == null ? null : new HashSet<RegionKey>(snapshot.Interest); // 0.20
     }
 

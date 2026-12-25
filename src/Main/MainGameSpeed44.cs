@@ -41,6 +41,7 @@ public partial class Main
     {
         SpeedWorld44();
         int others = SpeedOthers;
+        if (_forward.Active && !GameSpeedMayChange) StopForward(others > 0 ? GameSpeedRules.TextForced : GameSpeedRules.TextOff); // 0.51
         if (others > 0 && _speedWanted != 1)
         {
             _speedWanted = _speedBeforePause = 1;
@@ -48,13 +49,15 @@ public partial class Main
             _hud?.Feed.Message(GameSpeedRules.TextForced, false);
         }
         _speedNow = GameSpeedRules.Effective(_speedWanted, SpeedOption, SpeedRunsWorld, others);
+        if (_forward.Active) _speedNow = _forward.Speed; // 0.51
         if (AwayPaused49) _speedNow = 0; // 0.49: another program has the focus
         UnitView.SimRate = ViewRate49; // 0.49: also still in the pause menu
-        if (_world?.Player != null) _world.Player.SimRate = (float)ViewRate49; // 0.45: the hero follows the game speed
+        if (_world?.Player != null) _world.Player.SimRate = (float)Math.Min(ViewRate49, GameSpeedRules.Max); // 0.45: the hero follows the game speed (0.51: not beyond 3×)
         if (_hud != null)
         {
             _speedBar ??= BindSpeedBar44();
             _speedBar.Show(_speedNow, GameSpeedMayChange, SpeedOption && SpeedRunsWorld && !_overlay.IsOpen);
+            _speedBar.ShowForward(_forward.Active, _forward.Active || FastForward.Offered(_authority?.Clock)); // 0.51
         }
         return _speedNow;
     }
@@ -64,6 +67,7 @@ public partial class Main
     {
         if (ReferenceEquals(_speedFor, _save)) return;
         _speedFor = _save;
+        StopForward(null); // 0.51
         _speedWanted = _speedBeforePause = 1;
     }
 
@@ -72,6 +76,7 @@ public partial class Main
         var bar = GameSpeedBar.Ensure(_hud);
         bar.Playing = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
         bar.Chosen += speed => SetGameSpeed(speed);
+        bar.Forward += () => ToggleFastForward(); // 0.51
         bar.Stepped += dir =>
         {
             if (dir == 0) SetGameSpeed(_speedWanted == 0 ? Math.Max(1, _speedBeforePause) : 0);
@@ -90,6 +95,7 @@ public partial class Main
             if (speed != 1) _hud?.Feed.Message(!SpeedOption ? GameSpeedRules.TextOff : GameSpeedRules.TextOnlyAlone, true);
             return speed == 1;
         }
+        if (_forward.Active) StopForward(FastForward.TextCancelled); // 0.51: a speed chosen by hand
         if (speed == _speedWanted) return true;
         if (_speedWanted > 0) _speedBeforePause = _speedWanted;
         _speedWanted = speed;

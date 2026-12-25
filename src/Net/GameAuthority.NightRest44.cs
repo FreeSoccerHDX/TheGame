@@ -13,10 +13,13 @@ namespace Gnomeworks.Net;
 // (mill, mine, sawmill …) stays inside and pauses. Idle workers take only building work from the board at night. In the
 // morning (or when the order changes so that the rule no longer applies) he goes on with his order. The far (coarse)
 // simulation does the same in its steps: it is a check before the step, the step itself is skipped.
-// Nothing new goes over the network: Activity and the wait reason travel as before (UnitUpsertEvent).
+// Activity and the wait reason travel as before (UnitUpsertEvent).
+// 0.51: a clan switches its evening rest on and off in the running world (NightRestCommand, right "manage"). The choice is
+// WorkerRulesData.NightRest: saved in village.json, sent with WorkerRulesEvent and the snapshot. Without one the world
+// option holds (NightRestEnabled), so an older world goes on as it was made.
 public sealed partial class GameAuthority
 {
-    /// <summary>World option "Feierabend" (WorldConfig.NightRest; Main sets it, off in the test modes). Off = 0.43 behaviour.</summary>
+    /// <summary>World option "Feierabend" (WorldConfig.NightRest; Main sets it, off in the test modes). Off = 0.43 behaviour. 0.51: only for clans without a choice of their own.</summary>
     public bool NightRestEnabled { get; set; }
 
     /// <summary>Workers that stopped for the night so far: in a house / where they stood (tests, logs).</summary>
@@ -28,20 +31,42 @@ public sealed partial class GameAuthority
     double _nightAt = double.NaN;
     bool _nightNow;
 
-    /// <summary>It is night for the Feierabend now (option on, a running clock).</summary>
+    /// <summary>It is night for the Feierabend now (world option on, a running clock).</summary>
     public bool NightRestNow => NightRestEnabled && Clock != null && !Clock.Frozen && SleepRules.IsRestHour(Clock.HourOfDay);
 
     /// <summary>Tests: the unit rests for the night where it stands (or inside its workplace).</summary>
     public bool NightResting(long unitId) => _nightResting.Contains(unitId);
 
-    bool NightCheck()
+    /// <summary>0.51: the evening rest of a clan: its own choice, else the world option.</summary>
+    public bool NightRestOf(int team) => Village?.RulesOf(team)?.NightRest ?? NightRestEnabled;
+
+    /// <summary>0.51 NightRestCommand (the right is checked in HandleDiplomacy). Switched off at night, everybody who can work gets up at once.</summary>
+    void SetNightRest(int netId, bool on)
+    {
+        if (Village == null) return;
+        int team = TeamOf(netId);
+        if (NightRestOf(team) == on) return;
+        var d = (Village.RulesOf(team) ?? new WorkerRulesData { Level = IntelligenceOf(team) }).Clone();
+        d.NightRest = on;
+        Commit(team, d);
+        if (!on)
+        {
+            foreach (var u in Units.All)
+                if (u.Team == team && u.Home != 0 && WorkReady(u) != false) WakeUp(u);
+            FlushUnits();
+        }
+        foreach (int id in _players.Keys)
+            if (TeamOf(id) == team) Sink?.Send(id, new NoticeEvent(on ? NightRestRules.TextOn : NightRestRules.TextOff, false));
+    }
+
+    bool NightCheck(int team)
     {
         if (_nightAt != JobTime)
         {
             _nightAt = JobTime;
-            _nightNow = NightRestNow;
+            _nightNow = Clock is { Frozen: false } && SleepRules.IsRestHour(Clock.HourOfDay);
         }
-        return _nightNow;
+        return _nightNow && NightRestOf(team);
     }
 
     BuildingDef NightWorkplace(Unit u) => u.Order == UnitOrder.Work ? BuildingDefOf(u.Target) : null;
@@ -58,7 +83,7 @@ public sealed partial class GameAuthority
     /// </summary>
     bool NightRestStep(Unit u, UnitBrain b)
     {
-        bool night = NightCheck();
+        bool night = NightCheck(u.Team);
         if (_nightResting.Count > 0 && _nightResting.Contains(u.Id))
         {
             if (night && NightRestApplies(u))
@@ -108,7 +133,7 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>The board gives an idle worker only building work at night (NightJob); without any he rests where he is.</summary>
-    bool NightHoldsIdle(Unit u) => u.Order == UnitOrder.Idle && NightCheck() && NightRestApplies(u);
+    bool NightHoldsIdle(Unit u) => u.Order == UnitOrder.Idle && NightCheck(u.Team) && NightRestApplies(u);
 
     /// <summary>Work that goes on at night: building sites, repairs, upgrades and their material.</summary>
     static bool NightJob(OpenJob job) => job.Order == UnitOrder.Build || job.Up;

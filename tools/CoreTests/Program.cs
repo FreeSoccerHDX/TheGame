@@ -200,6 +200,7 @@ public static class Program
         BuildingSizes37Tests.Register(Add); // building sizes and model scales
         Walls40Tests.Register(Add); // 0.40: one stone wall, z-fighting scan
         WaysTests.Register(Add); // 0.37: "Wege und Ebenen" (wall walks, stone stairs and ramps, paths, levelling)
+        Night51Tests.Register(Add); // 0.51: fast-forward to the morning, evening rest per village
         Speed44Tests.Register(Add); // 0.44: game speed, paths in the path search, Feierabend, carriers not from the own building
         FixedTickTests.Register(Add); // 0.37: fixed-step simulation, ticks on events, timings in ticks
         Area38Tests.Register(Add); // 0.38: work area radius (levels, centre clamp, saved), saplings only on even ground

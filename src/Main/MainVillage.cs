@@ -32,7 +32,7 @@ public partial class Main
         authority.Village = session.Village;
         session.NeedsEnabled = authority.NeedsEnabled = save.Config.NeedsEnabled;
         bool testSites = _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only");
-        authority.NightRestEnabled = save.Config.NightRest && !testSites; // 0.44 Feierabend; the test modes keep working at night (night44 turns it on)
+        session.NightRest = authority.NightRestEnabled = save.Config.NightRest && !testSites; // 0.44 Feierabend (0.51: until a clan chooses itself, GameAuthority.NightRest44.cs); the test modes keep working at night (night44 turns it on)
         authority.PopulationCapEnabled = !testSites; // 0.45 population limit per age; the test modes keep housing only (popcap45 turns it on)
         authority.PopulationLimit = Gnomeworks.Game.PopulationRules.WorldLimit(save.Config.PopulationLimit);
         authority.OreDeposits = Gnomeworks.Game.DepositRules.Option(save.Config.OreDeposits); // 0.46

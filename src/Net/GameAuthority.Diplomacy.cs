@@ -150,7 +150,7 @@ public sealed partial class GameAuthority
     static ClanRight RightOf(GameCommand command) => command switch
     {
         RemoveBuildingCommand or UpgradeBuildingCommand or CollectiveUpgradeCommand or VillageWithdrawCommand or ResearchCommand or CancelResearchCommand
-            or JobPriorityCommand or SetWorkerRulesCommand or TradeCommand or FactionCommand or BuildingSettingsCommand => ClanRight.Manage, // 0.36: building settings
+            or JobPriorityCommand or SetWorkerRulesCommand or NightRestCommand or TradeCommand or FactionCommand or BuildingSettingsCommand => ClanRight.Manage, // 0.36: building settings
         RuinCommand { Rebuild: false } or EventChoiceCommand or BoatCommand { Op: "scrap" } => ClanRight.Manage, // 0.49: gone for good, or decided for all
         _ => ClanRight.Use,
     };

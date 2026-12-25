@@ -394,6 +394,13 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Welten:** `schemaVersion` 2; ein dedizierter Server mit älterer Welt endet mit Code 3, ohne etwas zu schreiben.
 * **Tests:** `mp_test.ps1 -Only oremap45,handcart45,leader45,housing45,brickworks45,castle45`.
 
+## 0.51 – Feierabend in laufender Welt (Protokollnummer legt die Leitung fest)
+
+* **Befehl:** `NightRestCommand(On)` (`night-rest`), Recht „Verwalten“; Antwort ist das vorhandene `WorkerRulesEvent` an alle.
+* **Felder:** `WorkerRulesData.NightRest` (Wahl des Dorfs, leer = Welt-Einstellung; gespeichert in `village.json`), `WorldSnapshot.NightRest` (Welt-Einstellung).
+* **Vorspulen bis zum Morgen** ist ein Spieltempo: nur allein, nichts davon geht übers Netz.
+* **Tests:** `mp_test.ps1 -Only speed44,rights49`.
+
 ## 0.49 – Protokoll 35 (Einstieg)
 - `LookMsg(NetId, Skin)` (`look`): „Held gestalten“ im laufenden Spiel. Der Client schickt sein neues Aussehen, der Server bereinigt den Code (`HeroSkin.Clean`), merkt ihn in `PlayerInfo` und schickt ihn an alle anderen.
 - Neue Nachrichten: `ask` (`StatusAskMsg`), `status` (`StatusMsg`), `slots` (`SlotsMsg`), `wait` (`JoinWaitMsg`: der Host entscheidet noch).
