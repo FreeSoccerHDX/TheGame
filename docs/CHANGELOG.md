@@ -5,6 +5,14 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 <!-- tools/build_release.ps1 copies the section "## <version>" into the release notes. -->
 
+## 0.51.0
+
+**Behoben**
+
+- **Server:** `/ban`, `/op` und `/grant` lehnen einen vertippten Namen jetzt ab. Bisher landete er in der Sperrliste oder bekam sogar Rechte. `/unban` ohne Namen hebt keine Sperre mehr auf.
+- **Mods:** `game.take("water", …)` entnimmt Wasser aus dem Dorflager.
+- **Portale:** Wird ein Portal beim Aufwärmen stark beschädigt, steht das auch so in der Meldung. Eine alte Portalmeldung kommt nicht mehr ein zweites Mal, wenn Einheiten den Weg zum Schiff abbrechen.
+
 ## 0.50.0
 
 Ein Umbau im Inneren, am Spiel selbst ändert sich nichts. Deine Welten laufen weiter.

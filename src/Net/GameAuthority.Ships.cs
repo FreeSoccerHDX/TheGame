@@ -443,8 +443,7 @@ public sealed partial class GameAuthority
             StopPortalTrip(u, why); // idle where he is, one notice per clan and reason
         }
         foreach (long id in _boardDone) _boarders.Remove(id);
-        foreach (var ((team, text), n) in _portalNotices) TeamNotice(team, n > 1 ? $"{text} ({n} Einheiten)" : text);
-        _portalNotices.Clear();
+        TellStoppedTrips();
         if (changed) FlushUnits();
     }
 

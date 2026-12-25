@@ -24,6 +24,7 @@ public static class ScriptTests
         add("scripts: deterministic (same steps, same random numbers, pairs in insertion order)", Determinism);
         add("scripts: hooks from the authority (building, unit, crafted, enemy killed, event fired, on_tick, on_day_start at dawn)", Hooks);
         add("scripts: game API actions are validated like player commands; errors switch the script off with a German message", Actions);
+        add("scripts51: game.take knows water by its short name", TakeWater);
         add("scripts: example mods: dawn script gives 5 apples when bread < 10; endless loop is stopped and switched off", ExampleMods);
         add("scripts: manifest field 'scripts', file order, scripts in the content hash, debug command only with debug commands", Manifest);
     }
@@ -287,6 +288,22 @@ function on_tick(s) ticks = ticks + 1 end
         Assert.True(w.A.Units.Get(wolf2) == null, "wolf killed by the hero (and the ordered worker)");
         Assert.True(Seen(u).Contains("killed:wolf"), $"on_enemy_killed: {string.Join(" ", Seen(u))}");
         Assert.False(u.Disabled, "the recorder never failed");
+    }
+
+    static void TakeWater()
+    {
+        var w = Setup();
+        w.A.Village.Add(Team, VillageRules.Water, 10);
+        int before = w.A.VillageCount(Team, VillageRules.Water);
+        var u = Load(w, @"
+function on_tick()
+  taken = game.take('water', 3)
+  on_tick = nil
+end");
+        w.A.Tick(1.0);
+        Assert.False(u.Disabled, "water is known (docs/MODDING.md): " + u.Error);
+        Assert.Equal(3.0, u.Vm.Globals.Get("taken"), "3 taken");
+        Assert.Equal(before - 3, w.A.VillageCount(Team, VillageRules.Water), "gone from the stock");
     }
 
     static void Actions()

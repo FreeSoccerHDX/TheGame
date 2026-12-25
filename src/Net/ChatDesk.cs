@@ -269,7 +269,7 @@ public sealed partial class ChatDesk
             {
                 if (Admin == null) return ("Keine Server-Konfiguration.", true);
                 string spec = AdminCommands.Rest(t, 1);
-                var ban = Admin.Bans.Match(spec);
+                var ban = spec.Length == 0 ? null : Admin.Bans.Match(spec);
                 if (ban == null) return ($"„{spec}“ ist nicht gesperrt.", true);
                 Admin.Unban(ban.PlayerId);
                 return ($"Sperre von {(ban.Name.Length > 0 ? ban.Name : ban.PlayerId)} aufgehoben.", false);

@@ -76,6 +76,10 @@ public static class PortalRules
     public static bool IsPortal(BuildingDef def) => def?.Id == Portal;
     public static bool IsPortal(Building b) => b != null && b.Def == Portal;
 
+    /// <summary>Why a portal that is not Ready cannot be used: still a site, or wrecked.</summary>
+    public static string NotReadyText(Building b) =>
+        b.Construction == null && DefenseRules.Wrecked(b) ? string.Format(DefenseRules.TextWreckedRefused, "Das Portal") : TextNotReady;
+
     /// <summary>A finished portal that works (not a site, not below 20 %).</summary>
     public static bool Ready(Building b) => IsPortal(b) && b.Construction == null && !DefenseRules.Wrecked(b);
 

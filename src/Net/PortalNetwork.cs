@@ -89,7 +89,7 @@ public sealed partial class PortalNetwork
         if (!PortalRules.IsPortal(from)) { Refuse(netId, PortalRules.TextGone); return; }
         if (!_host.Hero(netId, out var p) || p.Down) return;
         if (!_host.MayUse(netId, VillageRules.TeamOf(from))) { Refuse(netId, PortalRules.TextNotOwn); return; }
-        if (!PortalRules.Ready(from)) { Refuse(netId, DefenseRules.Wrecked(from) ? string.Format(DefenseRules.TextWreckedRefused, "Das Portal") : PortalRules.TextNotReady); return; }
+        if (!PortalRules.Ready(from)) { Refuse(netId, PortalRules.NotReadyText(from)); return; }
         if (from.GetFootprint().DistanceTo(p.X, p.Z) > PortalRules.UseReach + GameAuthority.ReachSlack) { Refuse(netId, PortalRules.TextWalkCloser); return; }
         if (p.Swimming) { Refuse(netId, GameAuthority.TextInWater); return; }
         if (JourneyProblem(netId, from, to) is { } problem) { Refuse(netId, problem); return; }

@@ -114,7 +114,7 @@ public sealed partial class GameAuthority
 
         public void EndStep()
         {
-            foreach (var ((team, text), n) in _a._portalNotices) _a.TeamNotice(team, n > 1 ? $"{text} ({n} Einheiten)" : text);
+            _a.TellStoppedTrips();
             _a.FlushUnits();
         }
     }
@@ -135,6 +135,13 @@ public sealed partial class GameAuthority
         else SetIdle(u);
         var key = (u.Team, why);
         _portalNotices[key] = _portalNotices.TryGetValue(key, out int n) ? n + 1 : 1;
+    }
+
+    /// <summary>The notices collected by StopPortalTrip, each told once.</summary>
+    void TellStoppedTrips()
+    {
+        foreach (var ((team, text), n) in _portalNotices) TeamNotice(team, n > 1 ? $"{text} ({n} Einheiten)" : text);
+        _portalNotices.Clear();
     }
 
     void TeamNotice(int team, string text)

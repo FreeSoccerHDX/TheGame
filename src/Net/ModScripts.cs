@@ -277,7 +277,7 @@ public sealed partial class ModScripts
             Runtime.CountAction("take");
             string key = ScriptKey(ScriptVm.StrArg(a, 0, "game.take"));
             int n = ScriptAmount(a, 1, "game.take");
-            if (key != VillageRules.Food && ItemDatabase.Get(key) == null) throw new ScriptError($"game.take: unbekannter Gegenstand „{key}“");
+            if (key is not (VillageRules.Food or VillageRules.Water) && ItemDatabase.Get(key) == null) throw new ScriptError($"game.take: unbekannter Gegenstand „{key}“");
             int taken = _host.TakeFromStock(team, key, n);
             Acted(unit, "take", $"{key} -{taken} (wanted {n})");
             return ScriptVm.One((double)taken);

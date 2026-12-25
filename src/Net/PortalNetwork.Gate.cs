@@ -52,7 +52,7 @@ public sealed partial class PortalNetwork
         if (!PortalRules.IsPortal(from)) return PortalRules.TextGone;
         int team = VillageRules.TeamOf(from);
         if (!_host.MayUse(netId, team)) return PortalRules.TextNotOwn;
-        if (!PortalRules.Ready(from)) return from.Construction == null ? string.Format(DefenseRules.TextWreckedRefused, "Das Portal") : PortalRules.TextNotReady;
+        if (!PortalRules.Ready(from)) return PortalRules.NotReadyText(from);
         if (PortalRules.TargetProblem(from, to, Range(from), t => _host.MayUse(netId, t)) is { } problem) return problem;
         string missing = _host.Missing(team, netId, Fee(team));
         return missing.Length > 0 ? string.Format(PortalRules.TextMissing, missing) : null;
@@ -149,7 +149,7 @@ public sealed partial class PortalNetwork
         var to = Buildings.Get(j.To);
         int team = from != null ? VillageRules.TeamOf(from) : 0;
         string broken = !PortalRules.IsPortal(from) ? PortalRules.TextGone
-            : !PortalRules.Ready(from) ? PortalRules.TextNotReady
+            : !PortalRules.Ready(from) ? PortalRules.NotReadyText(from)
             : PortalRules.TargetProblem(from, to, double.MaxValue, t => _host.MayUse(netId, t));
         if (broken != null)
         {

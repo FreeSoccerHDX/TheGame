@@ -17,8 +17,12 @@ public static class Portals50Tests
     const int Me = NetConst.HostNetId, Two = 2, Team = VillageRules.DefaultTeam;
     const string Stone = "item.stone", Wood = "item.wood", Wall = "building.stone_wall";
 
-    public static void Register(Action<string, Action> add) =>
+    public static void Register(Action<string, Action> add)
+    {
         add("portals50: the same course to the last message as before the portals got a class of their own", Course);
+        add("portals51: a notice of stopped trips comes once, not again with the next unit that finds no ship", NoticeOnce);
+        add("portals51: a portal wrecked while it warms up says so, not that it is unfinished", WreckedWhileWarming);
+    }
 
     sealed class Sink : IEventSink
     {
@@ -147,6 +151,44 @@ public static class Portals50Tests
         public string Sum => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Text.ToString())))[..16];
     }
 
+    static void NoticeOnce()
+    {
+        var w = new World();
+        var a = w.A;
+        var from = w.Portal(0, 0);
+        w.Bind(from, w.Portal(300, 60));
+        a.Village.Take(Team, Stone, 100000);
+        a.Village.Take(Team, "item.bread", 100000);
+        var walkers = w.Workers(5, 5, 60);
+        w.Send(walkers, from);
+        w.Run(25);
+        int Missing() => w.Text.ToString().Split("Dem Dorf fehlt").Length - 1;
+        int before = Missing();
+        Assert.True(before > 0, "the store is empty: the clan is told");
+        var sailor = a.Units.Get(walkers[0]);
+        a.OrderUnits(Me, new UnitOrderCommand(new List<long> { sailor.Id }, UnitOrder.Move, sailor.X + 2, sailor.Z + 4));
+        sailor.BoatTrip = 999;
+        w.Run(4);
+        Assert.True(sailor.BoatTrip == 0, "his ship is gone, he stopped");
+        Assert.Equal(before, Missing(), "not told again");
+    }
+
+    static void WreckedWhileWarming()
+    {
+        var w = new World();
+        var from = w.Portal(0, 0);
+        var home = w.Portal(300, 0);
+        w.Bind(from, home);
+        w.At(from, 0, 3);
+        w.Travel(from, home);
+        w.Run(0.5);
+        from.Damage = DefenseRules.MaxHealth(from) * 0.9f;
+        w.Run(0.5);
+        string text = w.Text.ToString();
+        Assert.True(text.Contains("Reise abgebrochen"), "the journey ends");
+        Assert.False(text.Contains("noch nicht fertig"), "it is finished, only wrecked");
+    }
+
     static void Course()
     {
         GameEvent.CurrentTick = 0; // static: messages before the first tick would carry the stamp of the test before
@@ -161,7 +203,8 @@ public static class Portals50Tests
         foreach (var p in done) Assert.Equal(p.Sum, p.World.Sum, p.Name);
     }
 
-    const string SumCommands = "356BCB485A9EBA2F", SumJourneys = "9B16600680D7A2C3", SumUnits = "34845774B3BA2BA5",
+    // 0.51: SumJourneys and SumUnits changed on purpose, compared line by line: a wrecked portal says so, and one notice is no longer repeated.
+    const string SumCommands = "356BCB485A9EBA2F", SumJourneys = "064049445F00115B", SumUnits = "B1D58A8994FB06C0",
         SumAttackers = "D73538D66B602651", SumArrivals = "EBE71F66538F8AD7";
 
     static void Has(World w, params (string What, int Least)[] all)

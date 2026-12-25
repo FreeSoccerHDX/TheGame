@@ -24,6 +24,7 @@ public static class AdminTests
         add("admin: command parser, quotes, aliases, permission table", Parser);
         add("admin: a non-admin is refused (German), an admin kicks and bans, the console is always admin", Permissions);
         add("admin: /op and /deop change the roles and the admin list event", OpDeop);
+        add("admin51: a mistyped name is no player: /ban, /op and /grant refuse it", UnknownName);
         add("admin: /time, /weather and /say run through the authority; plain chat goes to everybody", TimeWeatherSay);
     }
 
@@ -283,6 +284,25 @@ public static class AdminTests
             c.List.Add(new PlayerInfo(net, id, name, 0));
         }
         return (a, sink, c, admin);
+    }
+
+    static void UnknownName()
+    {
+        string dir = Program.NewTempFolder("admin51");
+        var (a, _, _, admin) = Server(dir);
+        int admins = admin.Config.Admins.Count, players = admin.Config.Permissions.Players.Count;
+        foreach (string cmd in new[] { "ban Niemand", "op Niemand", "grant Niemand game.command.time" })
+            Assert.True(a.Chat.RunConsole(cmd).Contains("Niemand"), cmd + ": the reply names what was not found");
+        Assert.True(admin.Bans.Entries.Count == 0, "nobody banned");
+        Assert.True(admin.Config.Admins.Count == admins && admin.Config.Permissions.Players.Count == players, "nobody got rights");
+        const string id = "c0000000000000000000000000000051";
+        a.Chat.RunConsole("ban " + id);
+        Assert.True(admin.BanText(id) != null, "a player id still can be banned before its first join");
+        a.Chat.RunConsole("unban");
+        Assert.True(admin.BanText(id) != null, "/unban without a name lifts no ban");
+        admin.Config.Admins.Add("Vertippt"); // entered by an older version
+        a.Chat.RunConsole("deop Vertippt");
+        Assert.False(admin.IsAdminId("Vertippt"), "and an old wrong entry can be removed");
     }
 
     static void Permissions()

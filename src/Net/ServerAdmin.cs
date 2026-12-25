@@ -222,13 +222,17 @@ public sealed class ServerAdmin
 
     /// <summary>
     /// 0.43: the PlayerId meant by a console or web command for a player who is not connected: the name of an earlier
-    /// join (identities.json), else the text itself when it is a valid id; null = neither.
+    /// join (identities.json), else the text itself when it is a player id: one known here or of the form every game
+    /// makes (32 hex digits). null = neither, so a mistyped name is nobody.
     /// </summary>
     public string OfflineId(string spec)
     {
         spec = (spec ?? "").Trim();
-        return Identities.FindByName(spec) ?? (NetRules.IsValidPlayerId(spec) && !spec.StartsWith("#") ? spec : null);
+        return Identities.FindByName(spec) ?? (IsPlayerId(spec) ? spec : null);
     }
+
+    bool IsPlayerId(string id) => NetRules.IsValidPlayerId(id)
+        && (Guid.TryParseExact(id, "N", out _) || Identities.Players.ContainsKey(id) || IsAdminId(id) || Config.Permissions.Players.ContainsKey(id));
 
     /// <summary>Reads server.json and bans.json (next to it).</summary>
     public static ServerAdmin Load(string configPath)
