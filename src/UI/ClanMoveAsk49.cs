@@ -8,7 +8,7 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.49 before a clan is given up: accepting an invitation as the last member hands the whole village over, leaving takes
-/// nothing along. The server counts what stands there (a client only knows its surroundings, ClanCountEvent), then the
+/// nothing along; 0.51: neither does accepting one while others stay behind. The server counts what stands there (a client only knows its surroundings, ClanCountEvent), then the
 /// question names it. One question at a time; used by the clan window and the invitation box.
 /// </summary>
 public static class ClanMoveAsk
@@ -33,15 +33,22 @@ public static class ClanMoveAsk
         then?.Invoke(c);
     }
 
-    /// <summary>Accepts an invitation (or asks for it when a village would move over).</summary>
+    /// <summary>Accepts an invitation (asks first when the hero gives up a clan for it).</summary>
     public static void Join(Node from, WorldSession session, string me, PlayerTeam target, DiplomacyCommand join)
     {
         var teams = session?.Teams;
         if (teams == null || session.Actions is not { } actions) return;
-        var own = teams.Get(teams.TeamOfPlayer(me));
-        if (own == null || own.Members.Count != 1 || !own.Members.Contains(me))
+        var own = teams.ClanOf(teams.TeamOfPlayer(me));
+        var move = ClanMoves.Of(own, teams.Home, me, target);
+        if (move == ClanMove.Free)
         {
             actions.Send(join);
+            return;
+        }
+        if (move == ClanMove.LeavesOthers)
+        {
+            Count(actions, c => ConfirmPanel.Ask(from, $"Von „{own.Name}“ zu „{teams.NameOf(target.Id)}“ wechseln?", ClanMoves.LeavesText(c, own, me),
+                "Clan wechseln", () => actions.Send(join)));
             return;
         }
         Count(actions, c => ConfirmPanel.Ask(from, $"Mit „{own.Name}“ zu „{teams.NameOf(target.Id)}“ wechseln?",
