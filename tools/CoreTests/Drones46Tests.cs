@@ -211,7 +211,7 @@ public static class Drones46Tests
         for (int i = 0; i < 8; i++) a.SpawnWorker(Team, 6, 6 + i);
         a.Handle(Me, new TransportCommand(TransportCommand.Count, Value: 8));
         int returned = 0, drone = 0, unit = 0;
-        a.DroneCarried += (_, at, item, n, taken) =>
+        a.Drones.Carried += (_, at, item, n, taken) =>
         {
             if (taken) return;
             if (at == 0 && item == Wood) returned += n;
@@ -267,7 +267,7 @@ public static class Drones46Tests
         Assert.Equal(100, All(a, Wood), "the loads lie there at once");
         Assert.True(a.Piles.All.Count() > 0 && a.Piles.All.All(p => Math.Abs(p.X - 17.5) < 8 && Math.Abs(p.Z - 3) < 8), "beside the port");
         Run(a, 20);
-        Assert.True(GameAuthority.StoredCount(mill, Wood) == 0 && a.DroneCounts().Ports == 0 && All(a, Wood) == 100, "no more drones");
+        Assert.True(GameAuthority.StoredCount(mill, Wood) == 0 && a.Drones.Counts().Ports == 0 && All(a, Wood) == 100, "no more drones");
     }
 
     static void StoreFull()
@@ -478,9 +478,9 @@ public static class Drones46Tests
                 ticks++;
             }
             if (round > 0) ms += (System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - cpu0).TotalMilliseconds;
-            most = Math.Max(most, a.DroneCounts().Flying);
+            most = Math.Max(most, a.Drones.Counts().Flying);
         }
-        var (ports, drones, _) = a.DroneCounts(Team);
+        var (ports, drones, _) = a.Drones.Counts(Team);
         Console.WriteLine($"       drones46: {drones} drones in {ports} ports, up to {most} in the air: whole tick {ms / ticks:0.00} ms (worst {worst:0.0} ms)");
         Assert.True(drones == 200 && most > 150, $"{drones} drones, {most} in the air");
         Assert.True(ms / ticks < 1.5, $"{ms / ticks:0.00} ms CPU per tick");
@@ -510,8 +510,8 @@ public static class Drones46Tests
             if (e is DronesEvent or PileUpsertEvent or PileRemovedEvent) text.Append(JsonSerializer.Serialize<GameEvent>(e, opt)).Append('\n');
         };
         int carried = 0, built = 0, relayed = 0;
-        a.DroneCarried += (port, at, item, n, taken) => text.Append(FormattableString.Invariant($"carry {port.Id} {at} {item} {n} {taken} {carried++}\n"));
-        a.DroneBuilt += (port, site, done) => text.Append(FormattableString.Invariant($"build {port.Id} {site.Id} {done} {built++}\n"));
+        a.Drones.Carried += (port, at, item, n, taken) => text.Append(FormattableString.Invariant($"carry {port.Id} {at} {item} {n} {taken} {carried++}\n"));
+        a.Drones.Built += (port, site, done) => text.Append(FormattableString.Invariant($"build {port.Id} {site.Id} {done} {built++}\n"));
         void Go(double seconds)
         {
             int tick = 0;

@@ -80,7 +80,7 @@ public sealed partial class GameAuthority
         RegisterIndustryWorkplaces(); // 0.16: steam engine (GameAuthority.Industry.cs)
         RegisterWeaponSmith(); // 0.34: Waffenschmiede; 0.38: the smith works inside (GameAuthority.Weapons.cs)
         RegisterWoodcutters(); // GameAuthority.Woodcutters.cs
-        RegisterDrones46(); // 0.46: Drohnenhafen (GameAuthority.Drones46.cs)
+        RegisterDrones46(); // 0.46: Drohnenhafen (DroneFleet.cs)
         RegisterSmelting(); // 0.39: Schmelze, Köhlerei (GameAuthority.Smelting.cs)
         RegisterShips(); // 0.40: harbour, ships (GameAuthority.Harbour.cs, GameAuthority.Ships.cs)
     }
@@ -307,7 +307,7 @@ public sealed partial class GameAuthority
         TickBoats(dt); prof.Lap("boats"); // 0.40: boats, routes over the water, boarding (GameAuthority.Boats.cs, .Ships.cs)
         TickPileMerging(dt); prof.Lap("piles"); // 0.40: piles close together become one (GameAuthority.Piles40.cs)
         TickFishing(dt); prof.Lap("fishing"); // 0.40: the fishers' boats (GameAuthority.Fishing.cs)
-        TickDrones46(dt); prof.Lap("drones"); // 0.46: drones of the Drohnenhäfen (GameAuthority.Drones46.cs)
+        TickDrones46(dt); prof.Lap("drones"); // 0.46: drones of the Drohnenhäfen (DroneFleet.cs)
         TickDrill46(dt); // 0.46: running drills, refresh of the deposits (GameAuthority.Drill46.cs)
         TickCaveFinds49(dt); prof.Lap("cavefinds"); // 0.49: caves the clans found (GameAuthority.CaveFinds49.cs)
         TickOreMap45(dt); prof.Lap("oremap"); // 0.45: explored ore deposits per clan (GameAuthority.OreMap45.cs)

@@ -75,8 +75,8 @@ public partial class Main
             PutNow46(PowerRules.Pole, ox + 5, oz + 5, team, placed);
             int carried = 0;
             int hammered = 0;
-            a.DroneCarried += OnCarried;
-            a.DroneBuilt += OnBuilt;
+            a.Drones.Carried += OnCarried;
+            a.Drones.Built += OnBuilt;
             void OnBuilt(Building b, Building site, bool done) => hammered++;
             void OnCarried(Building b, long at, string item, int n, bool taken) { if (b.Id == portId && !taken && at == millId) carried += n; }
             a.SetJobPriorities(team, JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Key is "transport" or "build" ? JobRules.VeryHigh : 0));
@@ -157,8 +157,8 @@ public partial class Main
             }
             finally
             {
-                a.DroneCarried -= OnCarried;
-                a.DroneBuilt -= OnBuilt;
+                a.Drones.Carried -= OnCarried;
+                a.Drones.Built -= OnBuilt;
             }
 
             // 5. The looks of the levels.
@@ -209,7 +209,7 @@ public partial class Main
                 most = Math.Max(most, view.Count);
             }
             await Shot(dir, "drones46_many");
-            GD.Print(Invariant($"[auto] drones46: {most} drones drawn, {ms:0.00} ms in the cheapest frame, flying {a.DroneCounts(team).Flying} ok={most >= 200 && ms < 3}"));
+            GD.Print(Invariant($"[auto] drones46: {most} drones drawn, {ms:0.00} ms in the cheapest frame, flying {a.Drones.Counts(team).Flying} ok={most >= 200 && ms < 3}"));
             foreach (var b in many) b.Drones = null;
         }
         finally

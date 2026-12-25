@@ -316,7 +316,7 @@ public sealed partial class GameAuthority
             t.Porters++;
             if (u.Order != UnitOrder.Idle) t.Busy++;
         }
-        DronesServe(_transportServed); // 0.46
+        Drones.Serve(_transportServed); // 0.46
         foreach (var w in _transportWaits.Values) w.Served = true; // still standing still? set again below
         var stuck = new List<(Building B, TransportWait W)>();
         foreach (var b in Buildings.All)

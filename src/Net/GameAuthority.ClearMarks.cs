@@ -32,7 +32,7 @@ public sealed partial class GameAuthority
     /// <summary>ClearMarksEvents sent so far (tests).</summary>
     public int ClearMarkEventsSent { get; private set; }
 
-    sealed class ClearTarget
+    internal sealed class ClearTarget
     {
         public ResourceId Id;
         public NodeFacts F;
