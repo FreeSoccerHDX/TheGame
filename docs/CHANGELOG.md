@@ -14,6 +14,7 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 **Geändert**
 
+- **Armbrust und Bogen neu gestaltet:** Für die Armbrust setzt der Held die Spitze auf den Boden, stellt den Fuß in den Bügel und zieht die Sehne mit beiden Händen hoch. Beide Waffen biegen sich beim Spannen, Pfeile kommen aus einem Köcher am Gürtel. Auch die Ansicht in Höhlen, Symbole und Töne sind neu.
 - Der Tooltip des Bogens nennt den Schaden „je Schuss“ statt „je Schlag“.
 
 **Mods**
