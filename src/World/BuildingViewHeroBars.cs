@@ -79,7 +79,7 @@ public partial class BuildingView
                 AddChild(h.Bar.Root);
             }
             h.Bar.Root.Visible = dx * dx + dz * dz <= SiteBarRange * SiteBarRange;
-            h.Bar.Root.Position = node.Position + new Vector3(0f, Math.Max(1.2f, (def?.Height ?? 2f) * node.Scale.Y) + 0.9f, 0f);
+            h.Bar.Root.Position = node.Position + new Vector3(0f, Math.Max(1.2f, BuildingModels.HeightOf(node, def) * node.Scale.Y) + 0.9f, 0f);
             float progress;
             string text;
             if (busy)

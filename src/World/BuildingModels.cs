@@ -17,16 +17,18 @@ public static class BuildingModels
     /// Builds the model of a building type (by def.Model, else def.Id). Unknown id: null (the view
     /// then uses a plain box).
     /// </summary>
-    public static Node3D Create(BuildingDef def, int tier = 0)
+    public static Node3D Create(BuildingDef def, int look = 0)
     {
         if (def == null) return null;
         if (Gnomeworks.Core.ModAssets.BuildingModel(def) is { } packModel) return packModel; // stage 45: a mod's glb/gltf
         string id = string.IsNullOrEmpty(def.Model) ? def.Id : def.Model;
-        Look48.Dress(id, LevelLooks.Has(def) ? tier : 0); // 0.52.1: roof and walls of its level
+        int tier = look & 15; // 0.52.1: Look.Step; the other upgrade lines matter to Look48.Rise only
+        bool rises = Look48.Rises(id);
+        Look48.Dress(id, rises ? look : LevelLooks.Has(def) ? tier : 0); // 0.52.1: roof and walls of its level
         Node3D model;
         try
         {
-        model = id switch
+        model = rises ? Look48.Rise(id, Look.Of(look)) : id switch // 0.52.1: drawn anew for every level (src/World/Rise)
         {
             "building.chest" or "chest" => Look48.Chest(), // 0.48
             "building.workbench" or "workbench" => Look48.Workbench(),
@@ -59,7 +61,7 @@ public static class BuildingModels
         model ??= CraftModels45.Create(id, def); // Ziegelei, Weberei (0.45)
         model ??= IndustryModels46.Create(id, def); // Mechanikwerkstatt, Hochofen, Fabrik (0.46)
         model ??= HarbourModels.Create(id, def); // Hafen, Steg (0.40)
-        if (LevelLooks.Has(def)) Look48.AddLevel(model, id, tier);
+        if (!rises && LevelLooks.Has(def)) Look48.AddLevel(model, id, tier);
         }
         finally
         {
@@ -71,6 +73,7 @@ public static class BuildingModels
             // Models drawn for a smaller footprint are scaled uniformly to the real one (ModelSizes.cs).
             model.SetMeta(SizeMeta, id);
             FitToFootprint(model, def);
+            if (rises) model.SetMeta(TopMeta, TopOf(model));
         }
         Gnomeworks.Core.ModAssets.ApplyBuildingTexture(def, model); // stage 45: a mod's texture over the model
         return model;
@@ -78,6 +81,26 @@ public static class BuildingModels
 
     /// <summary>0.37: meta on a procedural model: its model id (for <see cref="FitToFootprint"/>; mod models have none).</summary>
     public const string SizeMeta = "sizeModel";
+
+    /// <summary>0.52.1: meta on a model of Look48.Rise: how high it reaches (labels and bars stay above it).</summary>
+    public const string TopMeta = "top";
+
+    /// <summary>Upper end of all parts, in metres of the building node.</summary>
+    static float TopOf(Node3D model)
+    {
+        float top = 0f;
+        void Walk(Node3D n, Transform3D at)
+        {
+            if (n is MeshInstance3D { Mesh: { } mesh }) top = Mathf.Max(top, (at * mesh.GetAabb()).End.Y);
+            foreach (var c in n.GetChildren()) if (c is Node3D child) Walk(child, at * child.Transform);
+        }
+        Walk(model, model.Transform);
+        return top;
+    }
+
+    /// <summary>Height of a building as it looks now: its model's, else the one of its type.</summary>
+    public static float HeightOf(Node3D building, BuildingDef def, float fallback = 2f) =>
+        building?.GetNodeOrNull<Node3D>("Model") is { } m && m.HasMeta(TopMeta) ? (float)m.GetMeta(TopMeta) : def?.Height ?? fallback;
 
     /// <summary>0.37: scales a procedural model (made by <see cref="Create"/>) to the footprint of <paramref name="def"/> (ModelSizes.ModelScale).</summary>
     public static void FitToFootprint(Node3D model, BuildingDef def)

@@ -16,6 +16,7 @@ namespace Gnomeworks.Tour;
 /// --sheet-scan: no pictures, lists faces that would flicker (parts by size @ centre, like the tour steps zfight and rainview).
 /// --sheet-trees: the near tree meshes instead (tree_&lt;kind&gt;.png); --sheet-far: buildings as beyond PartRange (without the fine detail).
 /// --sheet-logic: no pictures, lists parts that hang in the air or stand out of the footprint; --sheet-map: heights over the footprint.
+/// --sheet-row: one picture per building and upgrade line, DIR/&lt;id&gt;_row_&lt;line&gt;.png: all levels side by side in one scale on their plots, with a gnome.
 /// Writes DIR/&lt;id&gt;.png (id without "building.") and, for buildings with further looks, DIR/&lt;id&gt;_t1.png …
 /// </summary>
 public partial class ModelSheet : Node
@@ -26,7 +27,7 @@ public partial class ModelSheet : Node
         {
             string dir = null;
             string[] only = null;
-            bool trees = false, far = false, scan = false, upgraded = false, logic = false, map = false;
+            bool trees = false, far = false, scan = false, upgraded = false, logic = false, map = false, row = false;
             string settle = null;
             foreach (string a in OS.GetCmdlineUserArgs())
             {
@@ -37,6 +38,7 @@ public partial class ModelSheet : Node
                 upgraded |= a == "--sheet-upgraded";
                 logic |= a == "--sheet-logic"; // 0.52.1: ModelLogic52.cs
                 map |= a == "--sheet-map";
+                row |= a == "--sheet-row";
                 far |= a == "--sheet-far";
                 if (a.StartsWith("--sheet-only=")) only = a["--sheet-only=".Length..].Split(',');
             }
@@ -80,6 +82,49 @@ public partial class ModelSheet : Node
                 GD.Print($"sheet {file} parts={parts} tris={tris} size={box.Size.X:0.0}x{box.Size.Y:0.0}x{box.Size.Z:0.0} {info}");
                 holder.QueueFree();
             }
+            async System.Threading.Tasks.Task Row(BuildingDef def, string id)
+            {
+                var all = LevelLooks.All(def);
+                var top = new Look(all.Max(l => l.Step), all.Max(l => l.Store), all.Max(l => l.Speed), all.Max(l => l.Focus));
+                bool town = StoreRules.IsTownCentre(def);
+                var rows = new System.Collections.Generic.List<(string Line, Look[] Looks)>();
+                if (top.Step > 0) rows.Add(("step", Enumerable.Range(0, top.Step + 1).Select(i => new Look(i)).ToArray()));
+                if (top.Store > 0) rows.Add(("store", Enumerable.Range(0, top.Store + 1).Select(i => new Look(town ? 2 : 0, i)).ToArray()));
+                if (top.Speed > 0) rows.Add(("speed", Enumerable.Range(0, top.Speed + 1).Select(i => new Look(0, 0, i)).ToArray()));
+                if (top.Focus > 0) rows.Add(("focus", Enumerable.Range(0, top.Focus + 1).Select(i => new Look(0, 0, 0, i)).ToArray()));
+                if (rows.Count > 1) rows.Add(("max", new[] { new Look(0), top }));
+                var size = view.Size;
+                view.Size = new Vector2I(1500, 560);
+                foreach (var (line, looks) in rows)
+                {
+                    var all_ = new Node3D();
+                    view.AddChild(all_);
+                    float gap = def.SizeX + 1.6f, w = gap * looks.Length;
+                    for (int i = 0; i < looks.Length; i++)
+                    {
+                        var place = new Node3D { Position = new Vector3((i - (looks.Length - 1) / 2f) * gap, 0, 0), RotationDegrees = new Vector3(0, 180, 0) };
+                        all_.AddChild(place);
+                        place.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(def.SizeX, 0.04f, def.SizeZ) }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.47f, 0.33f) } });
+                        if (BuildingModels.Create(def, looks[i].Key) is { } model) place.AddChild(model);
+                        var (box, parts, tris) = Measure(place);
+                        GD.Print($"row {id} {line} look '{looks[i].Suffix}' parts={parts} tris={tris} size={box.Size.X:0.0}x{box.Size.Y:0.0}x{box.Size.Z:0.0}");
+                    }
+                    all_.AddChild(new WorkerModel { Position = new Vector3(-w / 2 - 0.2f, 0, def.SizeZ / 2f + 0.6f) });
+                    var (_, high, _) = (0, Measure(all_).Item1.Size.Y, 0);
+                    // The game's look down: from the front, somewhat from the side.
+                    var dir_ = new Vector3(0.12f, 0.6f, 1f).Normalized();
+                    float half = Mathf.DegToRad(15f), aspect = 1500f / 560f;
+                    float dist = Mathf.Max((w / 2 + 1.6f) / (Mathf.Tan(half) * aspect), (high / 2 + def.SizeZ * 0.5f + 1f) / Mathf.Tan(half)) + def.SizeZ / 2f;
+                    cam.Position = new Vector3(0, high / 2, 0) + dir_ * dist;
+                    cam.LookAt(new Vector3(0, high / 2, 0), Vector3.Up);
+                    for (int i = 0; i < 5; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    view.GetTexture().GetImage().SavePng(Path.Combine(dir, $"{id}_row_{line}.png"));
+                    all_.QueueFree();
+                }
+                view.Size = size;
+            }
+
             if (settle != null) SettleAll(settle, only, view);
             else if (OS.GetCmdlineUserArgs().Contains("--sheet-handle"))
                 foreach (bool handIn in new[] { true, false }) // a gnome at the store, eight pictures of one bend
@@ -115,7 +160,8 @@ public partial class ModelSheet : Node
                 string id = def.Id.Replace("building.", "");
                 if (only != null && !only.Contains(id)) continue;
                 string last = null;
-                for (int tier = 0; tier <= (StoreRules.IsTownCentre(def) ? TechDatabase.Ages.Count - 1 : 4); tier++)
+                if (row) { await Row(def, id); continue; }
+                foreach (int tier in LevelLooks.All(def).Select(l => l.Key))
                 {
                     var model = BuildingModels.Create(def, tier);
                     if (model == null) { GD.Print($"sheet {id}: no model"); break; }
@@ -123,11 +169,11 @@ public partial class ModelSheet : Node
                     {
                         float scale = model.Scale.X;
                         if (map && tier == 0) GD.Print($"map {id} scale {scale:0.00}\n{ModelLogic.Roofs(model)}{ModelLogic.Map(model, def.SizeX / scale, def.SizeZ / scale, 99f)}low parts:\n{ModelLogic.Map(model, def.SizeX / scale, def.SizeZ / scale, 0.9f)}");
-                        if (logic) foreach (string problem in ModelLogic.Problems(model, def.SizeX / scale, def.SizeZ / scale)) GD.Print($"logic {id} level {tier + 1}: {problem}");
+                        if (logic) foreach (string problem in ModelLogic.Problems(model, def.SizeX / scale, def.SizeZ / scale)) GD.Print($"logic {id} look {Look.Of(tier).Suffix}: {problem}");
                         model.Free();
                         continue;
                     }
-                    if (scan) { Scan(def, id, tier, model, view); if (!StoreRules.IsTownCentre(def) && (tier > 1 || !UpgradeRules.CanUpgrade(def) && !LevelLooks.Has(def))) break; continue; }
+                    if (scan) { Scan(def, id, tier, model, view); continue; }
                     var holder = new Node3D { RotationDegrees = new Vector3(0, 180, 0) }; // the front (−Z) towards the sun and the camera
                     holder.AddChild(model);
                     if (LevelRules.IsPlatform(def)) holder.Position = new Vector3(0, LevelRules.Height, 0); // its posts reach down
@@ -139,7 +185,7 @@ public partial class ModelSheet : Node
                     last = sig;
                     if (upgraded && UpgradeRules.CanUpgrade(def)) UpgradeDecor.Refresh(holder, new Building { Def = def.Id, Tier = 2 });
                     if (far && StaticBatch.Bake(model) > 0 && model.GetNodeOrNull<Node3D>(StaticBatch.DetailName) is { } fine) fine.Visible = false;
-                    await Shoot(holder, tier == 0 ? id : $"{id}_t{tier}", $"foot={def.SizeX}x{def.SizeZ} h={def.Height}");
+                    await Shoot(holder, id + Look.Of(tier).Suffix, $"foot={def.SizeX}x{def.SizeZ} h={def.Height}");
                 }
             }
             GetTree().Quit();
@@ -158,7 +204,7 @@ public partial class ModelSheet : Node
         {
             string id = def.Id.Replace("building.", "");
             if (only != null && !only.Contains(id)) continue;
-            for (int tier = 0; tier <= (StoreRules.IsTownCentre(def) ? TechDatabase.Ages.Count - 1 : 2); tier++) // a look per level, or per age
+            foreach (int tier in LevelLooks.All(def).Select(l => l.Key)) // a look per level, or per age
             {
                 Look48.Trace = new();
                 var model = BuildingModels.Create(def, tier);
@@ -250,7 +296,7 @@ public partial class ModelSheet : Node
         holder.AddChild(model);
         if (Foundations.Has(def, 0)) holder.AddChild(BuildingView.CreateFoundation(def, 0.6f));
         view.AddChild(holder);
-        if (UpgradeRules.CanUpgrade(def)) UpgradeDecor.Refresh(holder, new Building { Def = def.Id, Tier = tier }); // corner stones and banner of a level
+        if (UpgradeRules.CanUpgrade(def)) UpgradeDecor.Refresh(holder, new Building { Def = def.Id, Tier = tier & 15 }); // corner stones and banner of a level
         var col = new CoplanarCollect(Vector3.Zero);
         var fine = new System.Collections.Generic.HashSet<int>();
         foreach (var m in holder.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())

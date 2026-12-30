@@ -91,7 +91,7 @@ public partial class BuildingView
                     AddChild(bar.Root);
                 }
                 bar.Root.Visible = true;
-                bar.Root.Position = node.Position + new Vector3(0f, Math.Max(1.2f, (def?.Height ?? 2f) * node.Scale.Y) + 0.7f, 0f);
+                bar.Root.Position = node.Position + new Vector3(0f, Math.Max(1.2f, BuildingModels.HeightOf(node, def) * node.Scale.Y) + 0.7f, 0f);
                 SetHealthBar(bar, b);
             }
             else if (_hpBars.TryGetValue(b.Id, out var hidden)) hidden.Root.Visible = false;
