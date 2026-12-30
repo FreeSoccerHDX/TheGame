@@ -36,7 +36,7 @@ static partial class Look48
         _level = level;
         _roof = default;
         var (from, second, third) = RoofLadder(Plain(id));
-        if (level > 0 && from != null) _roof = (from, level == 1 ? second : third);
+        if (level > 0 && from != null && !Rises(id)) _roof = (from, level == 1 ? second : third);
     }
 
     public static void Undress() => (_level, _roof) = (0, default);
