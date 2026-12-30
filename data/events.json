@@ -250,7 +250,7 @@
       "cooldownSeconds": 4800,
       "conditions": { "seasons": ["autumn"] },
       // 0.36: "harvest" picks a food the workers produce that is in the stockpile (else the first one) and adds about
-      // "amount" Nahrung of it, as whole items: e.g. 8 Brot or 20 Äpfel
+      // "amount" Nahrung of it, as whole items: e.g. 8 Brot or 34 Äpfel
       "effects": [{ "type": "harvest", "amount": 240, "items": ["item.bread", "item.apple", "item.fish", "item.egg", "item.meat", "item.venison"] }],
     },
   ],

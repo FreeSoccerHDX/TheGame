@@ -47,8 +47,6 @@ public static class PayRules
 {
     /// <summary>First words of every "something is missing" message.</summary>
     public const string TextMissing = "Es fehlt";
-    /// <summary>Where the costs come from (windows, tooltips).</summary>
-    public const string TextSources = "zuerst aus dem Dorflager, der Rest aus deinem Inventar";
 
     /// <summary>Count of an item in the bag slots (never the gear slots); Nahrung = the points of the food in the bag.</summary>
     public static int PackCount(Inventory bag, string item)

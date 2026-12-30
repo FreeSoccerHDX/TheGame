@@ -72,6 +72,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         UnhookTerrainShadows(); // 0.18 (BuildingViewGround.cs)
         UnhookPathLayer(); // 0.38
         FreePrototypes(); // 0.40
+        FreeGhostModels(); // 0.52.1
         UnhookLod(); // 0.47
         if (_store == null) return;
         _store.Added -= Add;
@@ -240,14 +241,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             HideGhost();
             return;
         }
-        _ghostMaterial ??= new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            CullMode = BaseMaterial3D.CullModeEnum.Back,
-        };
-        _ghostTint ??= (StandardMaterial3D)_ghostMaterial.Duplicate();
-        _ghostEdge ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+        GhostMaterials();
         bool diagonal = BuildAngle.Diagonal(rotation) && BuildAngle.AllowsDiagonal(def); // 0.36: a gate at 45°
         string ghostKey = diagonal ? def.Id + "@45" : def.Id;
         bool fresh = _ghost == null || _ghostDef != ghostKey;
@@ -257,12 +251,14 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             {
                 // 0.34: out of the tree at once: a node still named "Ghost" until the end of the frame made Godot rename the
                 // new one, and PowerView (wire preview) and SeasonLook find the ghost by that name.
+                KeepGhostModel(); // 0.52.1
                 _ghost.GetParent()?.RemoveChild(_ghost);
                 _ghost.QueueFree();
             }
             _ghost = new Node3D { Name = "Ghost" };
-            var model = ModelStore.Copy(def) ?? CreateModel(def); // 0.49: a copy (ModelStore49.cs)
-            ApplyGhostMaterial(model);
+            var model = ModelStore.Copy(def); // 0.49: a copy (ModelStore49.cs)
+            if (model == null && !DefenseRules.IsGate(def)) model = KeptGhost(def); // 0.52.1 (BuildingViewGhosts.cs)
+            else ApplyGhostMaterial(model ??= CreateModel(def)); // a gate at 45° changes its model
             _ghost.AddChild(model);
             if (!diagonal) GhostEdge(def); // 0.49
             // Footprint plate: one flat tile per cell, so the grid snapping is visible (0.36: a 45° gate: the cells

@@ -17,12 +17,18 @@ public static class BuildingModels
     /// Builds the model of a building type (by def.Model, else def.Id). Unknown id: null (the view
     /// then uses a plain box).
     /// </summary>
-    public static Node3D Create(BuildingDef def, int tier = 0)
+    public static Node3D Create(BuildingDef def, int look = 0)
     {
         if (def == null) return null;
         if (Gnomeworks.Core.ModAssets.BuildingModel(def) is { } packModel) return packModel; // stage 45: a mod's glb/gltf
         string id = string.IsNullOrEmpty(def.Model) ? def.Id : def.Model;
-        Node3D model = id switch
+        int tier = look & 15; // 0.52.1: Look.Step; the other upgrade lines matter to Look48.Rise only
+        bool rises = Look48.Rises(id);
+        Look48.Dress(rises ? look : LevelLooks.Has(def) ? tier : 0); // 0.52.1: shifts of its level (Look48Settle.cs)
+        Node3D model;
+        try
+        {
+        model = rises ? Look48.Rise(id, Look.Of(look)) : id switch // 0.52.1: drawn anew for every level (src/World/Rise)
         {
             "building.chest" or "chest" => Look48.Chest(), // 0.48
             "building.workbench" or "workbench" => Look48.Workbench(),
@@ -31,37 +37,29 @@ public static class BuildingModels
         };
         model ??= VillageModels.Create(id, def, tier); // town centre, storehouse, house (0.11)
         model ??= FoodModels.Create(id, def); // field, mill, huts, forester (0.12)
-        model ??= WoodcutterModels.Create(id, def); // Holzfällerhütte (0.36)
-        model ??= DrillModels.Create(id, def, tier); // Bohrturm (0.46)
         model ??= WonderModels.Create(id, def, tier); // Weltenuhr (0.46)
-        model ??= MineModels.Create(id, def); // mine (0.13)
-        model ??= WellModels.Create(id, def); // well (0.13)
         model ??= HerdModels.Create(id, def); // pasture, chicken coop (0.14)
         model ??= DefenseModels.Create(id, def); // palisade, gate, watchtower (0.14)
         model ??= ResearchModels.Create(id, def); // barracks, laboratory (0.15)
-        model ??= ToolmakerModels.Create(id, def); // Werkzeugmacher (0.15)
-        model ??= SawmillModels.Create(id, def); // sawmill (0.15)
-        model ??= SteamModels.Create(id, def); // steam engine (0.16)
-        model ??= PowerPlantModels.Create(id, def); // Kraftwerk (0.46)
-        model ??= DronePortModels46.Create(id, def); // Drohnenhafen (0.46)
         model ??= MilitaryModels.Create(id, def); // Schießstand (0.30)
         model ??= StableModels.Create(id, def); // Stall (0.33)
         model ??= WaypointModels.Create(id, def); // waypoint marker (0.32)
         model ??= DecoModels.Create(id, def); // decoration, build menu "Deko" (0.34)
         model ??= WeaponModels.Create(id, def); // Waffenwerkbank, Waffenschmiede (0.34)
         model ??= WarAcademyModels.Create(id, def); // Kriegsakademie (0.37)
-        model ??= PortalModels.Create(id, def); // Portal (0.37)
-        model ??= SmeltModels.Create(id, def); // Schmelze, Köhlerei (0.39)
-        model ??= CraftModels45.Create(id, def); // Ziegelei, Weberei (0.45)
-        model ??= IndustryModels46.Create(id, def); // Mechanikwerkstatt, Hochofen, Fabrik (0.46)
         model ??= HarbourModels.Create(id, def); // Hafen, Steg (0.40)
-        if (model != null) model.Name = "Model";
+        }
+        finally
+        {
+            Look48.Undress();
+        }
         if (model != null)
         {
             model.Name = "Model";
             // Models drawn for a smaller footprint are scaled uniformly to the real one (ModelSizes.cs).
             model.SetMeta(SizeMeta, id);
             FitToFootprint(model, def);
+            if (rises || LevelLooks.Has(def)) model.SetMeta(TopMeta, TopOf(model));
         }
         Gnomeworks.Core.ModAssets.ApplyBuildingTexture(def, model); // stage 45: a mod's texture over the model
         return model;
@@ -69,6 +67,33 @@ public static class BuildingModels
 
     /// <summary>0.37: meta on a procedural model: its model id (for <see cref="FitToFootprint"/>; mod models have none).</summary>
     public const string SizeMeta = "sizeModel";
+
+    /// <summary>0.52.1: meta on a model of Look48.Rise: how high it reaches (labels and bars stay above it).</summary>
+    public const string TopMeta = "top";
+
+    /// <summary>0.52.1: meta on a tower's model: height of the platform its archers stand on (as drawn, before <see cref="FitToFootprint"/>).</summary>
+    public const string DeckMeta = "deck";
+
+    /// <summary>Height of the platform of a tower as it looks now: its model's, else a share of the height of its type.</summary>
+    public static float DeckOf(Node3D building, BuildingDef def) =>
+        building?.GetNodeOrNull<Node3D>("Model") is { } m && m.HasMeta(DeckMeta) ? (float)m.GetMeta(DeckMeta) * m.Scale.Y : (def?.Height ?? 5f) * 0.64f;
+
+    /// <summary>Upper end of all parts, in metres of the building node.</summary>
+    static float TopOf(Node3D model)
+    {
+        float top = 0f;
+        void Walk(Node3D n, Transform3D at)
+        {
+            if (n is MeshInstance3D { Mesh: { } mesh }) top = Mathf.Max(top, (at * mesh.GetAabb()).End.Y);
+            foreach (var c in n.GetChildren()) if (c is Node3D { Visible: true } child && !child.Name.ToString().StartsWith("Smoke")) Walk(child, at * child.Transform);
+        }
+        Walk(model, model.Transform);
+        return top;
+    }
+
+    /// <summary>Height of a building as it looks now: its model's, else the one of its type.</summary>
+    public static float HeightOf(Node3D building, BuildingDef def, float fallback = 2f) =>
+        building?.GetNodeOrNull<Node3D>("Model") is { } m && m.HasMeta(TopMeta) ? (float)m.GetMeta(TopMeta) : def?.Height ?? fallback;
 
     /// <summary>0.37: scales a procedural model (made by <see cref="Create"/>) to the footprint of <paramref name="def"/> (ModelSizes.ModelScale).</summary>
     public static void FitToFootprint(Node3D model, BuildingDef def)
@@ -133,9 +158,6 @@ void fragment() {
         parent.AddChild(mi);
         return mi;
     }
-
-    static MeshInstance3D Box(Node3D parent, Vector3 size, Material mat, Vector3 pos, Vector3? rotDeg = null) =>
-        Add(parent, new BoxMesh { Size = size }, mat, pos, rotDeg);
 
     static MeshInstance3D Log(Node3D parent, float radius, float length, Material mat, Vector3 pos, Vector3 rotDeg, int sides = 6) =>
         Add(parent, new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = length, RadialSegments = sides, Rings = 1 }, mat, pos, rotDeg);

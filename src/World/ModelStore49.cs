@@ -49,6 +49,13 @@ public static class ModelStore
         return (Node3D)original.Duplicate();
     }
 
+    /// <summary>0.52.1: this kind is known not to be copied (its model has moving parts or changes).</summary>
+    public static bool NeedsOwn(BuildingDef def)
+    {
+        Collect();
+        return !Suits(def) || Originals.TryGetValue(def, out var original) && original == null;
+    }
+
     /// <summary>Makes all originals that are missing on a worker thread. Call it again whenever the buildings may have changed.</summary>
     public static void Prepare()
     {

@@ -202,42 +202,6 @@ static partial class Look48
         }
     }
 
-    /// <summary>The burner generator (1×1) without its fire glow (PowerModels adds "Glow" at the front).</summary>
-    public static Node3D Generator()
-    {
-        var root = new Node3D();
-        var rng = Start(504);
-        var green = C(0.17f, 0.36f, 0.30f);
-        StoneBody(root, 0.88f, 0.13f, 0.88f, 0f, Masonry, rng, 0, 0, 0.13f, false);
-        // Brick fire box at the front, iron boiler lying on it, brass bands and rivets.
-        StoneWall(Group(root, new Vector3(0, 0.13f, -0.36f)), 0.62f, 0.42f, Bricks, rng, 0.105f, 1f);
-        Box(root, 0.62f, 0.42f, 0.66f, Bricks[1], new Vector3(0, 0.34f, -0.02f));
-        foreach (float s in new[] { -1f, 1f }) StoneWall(Group(root, new Vector3(s * 0.31f, 0.13f, -0.02f), -90 * s), 0.62f, 0.42f, Bricks, rng, 0.105f, 1f);
-        Cyl(root, 0.27f, 0.27f, 0.76f, green, new Vector3(0, 0.74f, 0), new Vector3(90, 0, 0), 18);
-        foreach (float z in new[] { -0.37f, -0.12f, 0.13f, 0.37f }) Cyl(root, 0.284f, 0.284f, 0.04f, Brass, new Vector3(0, 0.74f, z), new Vector3(90, 0, 0), 18);
-        Cyl(root, 0.24f, 0.24f, 0.03f, Iron, new Vector3(0, 0.74f, -0.39f), new Vector3(90, 0, 0), 18);
-        for (int i = 0; i < 8; i++) Ball(root, 0.018f, Brass, new Vector3(Mathf.Sin(i * Mathf.Pi / 4) * 0.2f, 0.74f + Mathf.Cos(i * Mathf.Pi / 4) * 0.2f, -0.405f), null, 5);
-        // Pressure gauge, chimney with a hood, steam dome with a valve.
-        Cyl(root, 0.085f, 0.085f, 0.04f, Cream, new Vector3(0, 0.76f, -0.42f), new Vector3(90, 0, 0), 12);
-        Ring(root, 0.075f, 0.105f, Brass, new Vector3(0, 0.76f, -0.435f), new Vector3(90, 0, 0), 14);
-        Beam(root, new Vector3(0, 0.75f, -0.448f), new Vector3(0.04f, 0.81f, -0.448f), 0.014f, Red);
-        Cyl(root, 0.075f, 0.085f, 0.46f, Iron, new Vector3(0, 1.17f, 0.24f), null, 12);
-        Cyl(root, 0.1f, 0.08f, 0.07f, Brass, new Vector3(0, 1.4f, 0.24f), null, 12);
-        Cyl(root, 0.1f, 0.12f, 0.12f, Brass, new Vector3(0, 1.04f, -0.1f), null, 12);
-        Ball(root, 0.1f, Brass, new Vector3(0, 1.1f, -0.1f), new Vector3(1, 0.7f, 1), 10);
-        // Fire door frame.
-        Box(root, 0.4f, 0.05f, 0.05f, Iron, new Vector3(0, 0.47f, -0.41f));
-        Box(root, 0.4f, 0.05f, 0.05f, Iron, new Vector3(0, 0.19f, -0.41f));
-        foreach (float x in new[] { -0.19f, 0.19f }) Box(root, 0.05f, 0.32f, 0.06f, Iron, new Vector3(x, 0.33f, -0.41f));
-        Box(root, 0.33f, 0.24f, 0.02f, Dark, new Vector3(0, 0.33f, -0.398f));
-        for (int i = 0; i < 3; i++) Box(root, 0.022f, 0.25f, 0.022f, Iron, new Vector3(-0.08f + i * 0.08f, 0.33f, -0.455f));
-        // Dynamo with a copper coil at the side, coal at the other.
-        for (int i = 0; i < 4; i++) Cyl(root, 0.105f, 0.105f, 0.045f, Copper, new Vector3(0.4f, 0.27f, -0.14f + i * 0.07f), new Vector3(90, 0, 0), 12);
-        Cyl(root, 0.08f, 0.08f, 0.4f, Iron, new Vector3(0.4f, 0.27f, -0.03f), new Vector3(90, 0, 0), 10);
-        Rocks(root, new Vector3(-0.39f, 0.12f, -0.22f), 0.05f, 0.055f, 5, new[] { Coal, C(0.18f, 0.18f, 0.20f) }, rng);
-        return root;
-    }
-
     /// <summary>Wooden power pole; the wires hang at <paramref name="top"/> on the insulators.</summary>
     public static Node3D PowerPole(float top)
     {

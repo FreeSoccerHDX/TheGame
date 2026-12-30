@@ -21,16 +21,13 @@ public static class PortalModels
     /// <summary>Highest point of the opening.</summary>
     public const float OpeningTop = Spring + HalfOpening;
 
-    static StandardMaterial3D _stone, _stoneLight, _stoneDark, _rune, _flash;
+    static StandardMaterial3D _rune, _flash;
     static ShaderMaterial _gate;
     static MultiMesh _runes;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.9f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough };
 
-    static StandardMaterial3D Stone => Mat(ref _stone, new Color(0.55f, 0.54f, 0.54f));
-    static StandardMaterial3D StoneLight => Mat(ref _stoneLight, new Color(0.64f, 0.62f, 0.59f));
-    static StandardMaterial3D StoneDark => Mat(ref _stoneDark, new Color(0.37f, 0.37f, 0.40f));
     static StandardMaterial3D Rune => _rune ??= new StandardMaterial3D
     {
         AlbedoColor = new Color(0.40f, 0.62f, 1.0f), EmissionEnabled = true, Emission = new Color(0.32f, 0.5f, 1.0f), EmissionEnergyMultiplier = 1.3f,
@@ -90,9 +87,9 @@ void fragment() {
     /// <summary>The rune stones in the portal's frame: middle, turn around Z, order 0..1 in which they light up (feet to keystone), front or back face.</summary>
     public static readonly IReadOnlyList<(Vector3 At, float Turn, float Order, bool Front)> RuneSpots = MakeRunes();
 
-    const int Wedges = 11;
+    internal const int Wedges = 11;
 
-    static float WedgeDepth(int i) => i == Wedges / 2 ? 1.34f : i % 2 == 0 ? 1.06f : 1.16f;
+    internal static float WedgeDepth(int i) => i == Wedges / 2 ? 1.34f : i % 2 == 0 ? 1.06f : 1.16f;
 
     static List<(Vector3, float, float, bool)> MakeRunes()
     {
@@ -114,9 +111,6 @@ void fragment() {
         return list;
     }
 
-    /// <summary>Model of the portal, or null for other ids.</summary>
-    public static Node3D Create(string id, BuildingDef def) => id is PortalRules.Portal or "portal" ? Portal() : null;
-
     static MeshInstance3D Add(Node3D parent, Mesh mesh, Material mat, Vector3 pos, Vector3? rotDeg = null)
     {
         var mi = new MeshInstance3D { Mesh = mesh, MaterialOverride = mat, Position = pos };
@@ -125,40 +119,9 @@ void fragment() {
         return mi;
     }
 
-    static MeshInstance3D Box(Node3D parent, float w, float h, float d, Material mat, float x, float y, float z, float turn = 0f) =>
-        Add(parent, new BoxMesh { Size = new Vector3(w, h, d) }, mat, new Vector3(x, y, z), turn == 0f ? null : new Vector3(0, 0, turn));
-
-    static Node3D Portal()
+    /// <summary>What every level of the portal shares (Rise/Portal.cs): the runes, the glowing gate and its light.</summary>
+    internal static void AddGate(Node3D root)
     {
-        var root = new Node3D();
-        // Floor: the slab of the passage (low enough to walk onto) with a darker threshold strip under the gate.
-        Box(root, 4.16f, Slab, 2.72f, Stone, 0f, Slab * 0.5f, 0f);
-        Box(root, 3.98f, 0.05f, 0.62f, StoneDark, 0f, Slab - 0.005f, 0f);
-        foreach (float s in new[] { -1f, 1f })
-        {
-            // Plinth over the whole depth of the solid cells, pillar, capital.
-            // 0.42: 0.49 m, not 0.46: the level-3 corner blocks of UpgradeDecor end at 0.46 m (z-fighting since portals upgrade).
-            Box(root, 0.94f, 0.49f, 2.86f, StoneDark, s * 2.51f, 0.245f, 0f);
-            Box(root, 0.86f, 0.20f, 1.72f, Stone, s * 2.5f, 0.55f, 0f);
-            Box(root, 0.76f, 1.80f, 1.14f, StoneLight, s * 2.5f, 1.52f, 0f);
-            Box(root, 0.92f, 0.20f, 1.32f, StoneDark, s * 2.5f, 2.46f, 0f);
-            // Crystals on the front and back ends of the plinth.
-            foreach (var (dx, dz, h, tilt) in new[] { (0.06f, -1.12f, 0.72f, 7f), (-0.16f, -1.2f, 0.42f, -14f), (0.1f, 1.16f, 0.6f, 9f) })
-            {
-                var crystal = Add(root, new CylinderMesh { TopRadius = 0.0f, BottomRadius = 0.13f, Height = h, RadialSegments = 5, Rings = 1 }, Rune,
-                    new Vector3(s * (2.5f + dx), 0.44f + h * 0.48f, dz), new Vector3(0, s * 20f, -s * tilt));
-                crystal.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            }
-        }
-        // The arch: wedge stones, neighbours with different depth and tone, a bigger keystone.
-        for (int i = 0; i < Wedges; i++)
-        {
-            float a = Mathf.Pi * (i + 0.5f) / Wedges;
-            bool key = i == Wedges / 2;
-            float radius = key ? ArchRadius + 0.1f : ArchRadius;
-            Box(root, key ? 0.74f : 0.72f, key ? 1.02f : 0.78f, WedgeDepth(i), key ? StoneDark : i % 2 == 0 ? Stone : StoneLight,
-                Mathf.Cos(a) * radius, Spring + Mathf.Sin(a) * radius, 0f, Mathf.RadToDeg(a) - 90f);
-        }
         // Rune stones on both faces (one draw call; PortalFx lights them one after the other).
         _runes ??= RuneMesh();
         root.AddChild(new MultiMeshInstance3D { Name = "PortalRunes", Multimesh = _runes, MaterialOverride = Rune, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
@@ -167,7 +130,6 @@ void fragment() {
         glow.Name = GlowName;
         glow.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         root.AddChild(new OmniLight3D { LightColor = new Color(0.45f, 0.55f, 1.0f), LightEnergy = 0.7f, OmniRange = 6f, Position = new Vector3(0, 2.1f, 0), ShadowEnabled = false });
-        return root;
     }
 
     static MultiMesh RuneMesh()

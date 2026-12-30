@@ -220,7 +220,7 @@ public partial class Main
     {
         SetTourTime(10.0);
         var view = _world.Buildings;
-        foreach (var (def, name, d) in new[] { ("building.house", "haus", 16f), ("building.storehouse", "lager", 25f), ("building.stone_wall", "mauer", 14f), (WayRules.Path, "weg", 12f), ("building.mill", "muehle", 60f) })
+        foreach (var (def, name, d) in new[] { ("building.house", "haus", 16f), ("building.storehouse", "lager", 25f), ("building.storehouse", "lager_nah", 9f), ("building.stone_wall", "mauer", 14f), (WayRules.Path, "weg", 12f), ("building.mill", "muehle", 60f) })
         {
             var b = ids.Select(i => _session.Buildings.Get(i)).Where(x => x?.Def == def).OrderBy(x => def == WayRules.Path ? -x.Z : 0).FirstOrDefault();
             if (b == null) continue;

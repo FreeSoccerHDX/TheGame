@@ -34,6 +34,7 @@ public sealed partial class GameAuthority
     bool WorkerFoodStep(Unit u, UnitBrain b, ref double dt)
     {
         if (!NeedsEnabled || !(dt > 0) || u.Kind != UnitRules.Worker) return false;
+        WorkerThirstStep(u, b, ref dt); // 0.52.1
         float before = u.Hunger;
         u.Hunger = (float)Math.Min(WorkerFoodRules.MaxHunger, before + dt * WorkerFoodRules.HungerPerSecond * WorkerHungerScale * SeasonHunger); // 0.19: winter
         if (u.Hunger >= WorkerFoodRules.EatAt && u.FoodCount > 0) EatFromSlot(u);

@@ -93,7 +93,14 @@ public static class WorkerLevelTests
     static void Rules()
     {
         LoadAll();
-        Assert.Equal(0, IntelligenceRules.StartLevel, "a new world starts with level 0");
+        Assert.Equal(0, IntelligenceRules.StartLevel, "nothing known: level 0");
+        Assert.Equal(1, IntelligenceRules.WorldStart, "0.52.1: a new world starts with level 1");
+        Assert.True(WorldDifficulty.All.All(d => d.WorkerStart == IntelligenceRules.WorldStart), "every difficulty too");
+        var given = new VillageStore();
+        given.SetRules(1, new WorkerRulesData { Level = 1, Start = 1 });
+        var facts = new OnboardFacts { Team = 1, Village = given };
+        OnboardTaskDef Task(int level) => new() { Id = "t", Kind = OnboardRules.Level, Amount = level };
+        Assert.True(facts.Given(Task(1)) && !facts.Given(Task(2)), "no task for the level the world starts with");
         Assert.True(IntelligenceRules.ClampStart(0) == 0 && IntelligenceRules.ClampStart(3) == 2 && IntelligenceRules.ClampStart(-1) == 0, "the world option offers 0..2");
         Assert.True(IntelligenceRules.MindOf(-1) == 0 && IntelligenceRules.MindOf(0) == 1 && IntelligenceRules.MindOf(2) == 3 && IntelligenceRules.MindOf(3) == 0, "Mind values");
         Assert.True(IntelligenceRules.CapOf(0) == -1 && IntelligenceRules.CapOf(1) == 0 && IntelligenceRules.CapOf(3) == 2 && IntelligenceRules.CapOf(9) == -1, "caps");

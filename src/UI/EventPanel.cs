@@ -380,7 +380,8 @@ public partial class EventPanel : Control, INeedsMouse
                     b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                     bool ok = def == null || i >= def.Choices.Count || EventRules.Affordable(def.Choices[i], stock);
                     b.Disabled = !ok;
-                    b.TooltipText = cost.Length == 0 ? "Kostenlos" : ok ? $"Kosten: {cost}\n({PayRules.TextSources})" : $"Kosten: {cost}\n{PayRules.Missing(EventRules.Price(def.Choices[i]), from)}";
+                    b.TooltipText = cost.Length == 0 ? "Kostenlos" : def == null || i >= def.Choices.Count ? $"Kosten: {cost}"
+                        : "Kosten:\n" + UiTables.Rich(TableRules.CostRows(EventRules.Price(def.Choices[i]), from.Have));
                     if (cost.Length > 0) b.Text = $"{e.Choices[i]}  –  {cost}";
                     int index = i;
                     long entry = e.Id;

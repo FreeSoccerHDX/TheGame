@@ -5,7 +5,7 @@ namespace Gnomeworks.World;
 
 /// <summary>
 /// Models of the energy buildings (stage 24): water wheel (child "Wheel" turns while working),
-/// burner generator, power pole (wire anchor at <see cref="PoleTop"/>), electric lamp (child "Light"
+/// power pole (wire anchor at <see cref="PoleTop"/>), electric lamp (child "Light"
 /// switched by PowerView). Same conventions as BuildingModels: origin at the footprint centre on the ground.
 /// </summary>
 public static class PowerModels
@@ -18,11 +18,9 @@ public static class PowerModels
     public static float WireHeight(BuildingDef def) =>
         def?.Id == "building.power_pylon" ? PylonTop - 0.12f : def?.PowerRange > 0 ? PoleTop - 0.05f : (def?.Height ?? 1f) * 0.7f;
 
-    static StandardMaterial3D _wood, _dark, _iron, _stone, _glass, _bulb;
+    static StandardMaterial3D _iron, _stone, _glass, _bulb;
     static StandardMaterial3D M(ref StandardMaterial3D slot, Color c, float metal = 0f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = 0.8f, Metallic = metal };
-    static StandardMaterial3D Wood => M(ref _wood, new Color(0.55f, 0.37f, 0.21f));
-    static StandardMaterial3D Dark => M(ref _dark, new Color(0.33f, 0.21f, 0.12f));
     static StandardMaterial3D Iron => M(ref _iron, new Color(0.26f, 0.27f, 0.3f), 0.6f);
     static StandardMaterial3D Stone => M(ref _stone, new Color(0.5f, 0.49f, 0.46f));
     static StandardMaterial3D Glass => M(ref _glass, new Color(0.95f, 0.88f, 0.6f));
@@ -38,7 +36,6 @@ public static class PowerModels
     public static Node3D Create(string id, BuildingDef def) => id switch
     {
         "building.water_wheel" => Look48.WaterWheel(), // 0.48
-        "building.burner_generator" => Generator(),
         "building.power_pole" => Look48.PowerPole(PoleTop),
         "building.power_pylon" => Pylon(), // 0.33
         "building.lamp" => Lamp(),
@@ -57,14 +54,6 @@ public static class PowerModels
     static MeshInstance3D Box(Node3D p, Vector3 size, Material m, Vector3 pos, Vector3? rot = null) => Add(p, new BoxMesh { Size = size }, m, pos, rot);
     static MeshInstance3D Cyl(Node3D p, float r, float h, Material m, Vector3 pos, Vector3? rot = null, int sides = 8) =>
         Add(p, new CylinderMesh { TopRadius = r, BottomRadius = r, Height = h, RadialSegments = sides, Rings = 1 }, m, pos, rot);
-
-    static Node3D Generator()
-    {
-        var root = Look48.Generator(); // 0.48
-        Add(root, new BoxMesh { Size = new Vector3(0.3f, 0.21f, 0.03f) }, BulbOff, new Vector3(0, 0.33f, -0.42f), null, "Glow");
-        return root;
-    }
-
 
     /// <summary>0.33: Hochspannungsmast - stone base, a tapering metal lattice tower, two cross arms with insulators.</summary>
     static Node3D Pylon()
@@ -108,6 +97,7 @@ public static class PowerModels
             foreach (float x in new[] { -half + 0.08f, half - 0.08f })
                 Cyl(root, 0.045f, 0.2f, Glass, new Vector3(x, y - 0.12f, 0));
         }
+        Box(root, new Vector3(0.26f, 0.05f, 0.26f), Iron, new Vector3(0, top + 0.01f, 0)); // 0.52.1: the rod stands on a plate
         Cyl(root, 0.03f, 0.35f, Iron, new Vector3(0, top + 0.17f, 0)); // lightning rod
         return root;
     }

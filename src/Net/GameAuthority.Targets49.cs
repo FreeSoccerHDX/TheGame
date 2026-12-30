@@ -3,8 +3,8 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.Net;
 
-// 0.49 sensible targets of enemies (TargetRules49): somebody who hits an enemy from close by gets its attention when it has
-// not reached its old target for a moment; a raider that runs after somebody it cannot catch gives up, leaves him alone for
+// 0.49 sensible targets of enemies (TargetRules49): whoever hits an enemy gets its attention at once (0.52.1),
+// unless it is fighting somebody who hits it too: then only from close by and when it has not reached him for a moment; a raider that runs after somebody it cannot catch gives up, leaves him alone for
 // a while and goes on with the raid, so one hero can no longer lead a whole raid around the village.
 public sealed partial class GameAuthority
 {
@@ -20,15 +20,17 @@ public sealed partial class GameAuthority
         c.TargetUnit = unit;
         c.TargetNet = net;
         c.LastReach = _combatClock;
+        c.TargetHitAt = double.NegativeInfinity;
     }
 
     /// <summary>Provoke: does the enemy with a target turn on the attacker?</summary>
     bool SwitchesTo49(Unit enemy, CombatState c, long byUnit, int byNet, double fromX, double fromZ)
     {
         if (c.TargetUnit == byUnit && c.TargetNet == byNet) return false;
-        if (_combatClock - c.LastReach < TargetRules49.SwitchSeconds) return false;
         var kind = EnemyDatabase.Get(enemy.Kind);
         if (kind == null || kind.Siege) return false;
+        if (_combatClock - c.TargetHitAt >= TargetRules49.FightsBackSeconds) return true; // 0.52.1: its target does not fight, this one does
+        if (_combatClock - c.LastReach < TargetRules49.SwitchSeconds) return false;
         double close = kind.Reach + kind.Radius + PlayerRadius + TargetRules49.CloseSlack;
         return Dist(enemy.X, enemy.Z, fromX, fromZ) <= Math.Max(close, kind.Range);
     }

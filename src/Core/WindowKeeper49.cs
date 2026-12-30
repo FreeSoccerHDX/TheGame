@@ -70,7 +70,7 @@ public partial class WindowKeeper : Node
         AddChild(layer);
         _note = new Label
         {
-            Text = "Angehalten, solange ein anderes Fenster aktiv ist", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
+            Text = "Angehalten, solange ein anderes Fenster aktiv ist\nAbschalten: Einstellungen, Seite „Grafik & Leistung“, „Im Hintergrund anhalten“", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         _note.AddThemeFontOverride("font", UI.UiTheme.Bold);

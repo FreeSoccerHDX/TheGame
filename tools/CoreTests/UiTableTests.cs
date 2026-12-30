@@ -30,7 +30,7 @@ public static class UiTableTests
         var cost = new List<BuildCost> { new() { Item = "item.wood", Amount = 3 }, new() { Item = "item.bow", Amount = 1 } };
         var rows = TableRules.CostRows(cost, item => item == "item.wood" ? 10 : 0);
         Assert.Equal(2, rows.Count, "two cost rows");
-        Assert.Equal(new TableRow(ItemDatabase.NameOf("item.wood"), "3", RowTone.Good), rows[0], "enough wood: amount, green");
+        Assert.Equal(new TableRow(ItemDatabase.NameOf("item.wood"), "3", RowTone.Good) { Item = "item.wood" }, rows[0], "enough wood: amount, green");
         Assert.Equal("0/1", rows[1].Value, "missing bow: have/need");
         Assert.Equal(RowTone.Bad, rows[1].Tone, "missing bow is red");
         Assert.False(TableRules.AllThere(rows), "not all there");

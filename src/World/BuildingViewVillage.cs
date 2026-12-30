@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using Gnomeworks.Game;
 
@@ -11,6 +12,19 @@ public partial class BuildingView
     static readonly string[] ModelNames = { "Model", "Fallback", VillageModels.SiteName };
 
     const string HouseTierMeta = "houseTier";
+
+    /// <summary>0.52.1: age index of a team (set by Main); the town centre has a model for every age.</summary>
+    public Func<int, int> AgeOf;
+
+    int LookOf(Building b, BuildingDef def) => LevelLooks.Of(b, def, b == null ? 0 : AgeOf?.Invoke(b.Team) ?? 0);
+
+    /// <summary>0.52.1: a team reached another age: its town centres change their look.</summary>
+    public void RefreshAge(int team)
+    {
+        if (_store == null) return;
+        foreach (var b in _store.All)
+            if (b.Team == team && NodeOf(b.Id) is { } node && StoreRules.IsTownCentre(BuildingDatabase.Get(b.Def))) UpdateSiteModel(b, node);
+    }
 
     /// <summary>The site scaffold for a construction site, otherwise the building's model.</summary>
     Node3D CreateModelFor(Building b, BuildingDef def)
@@ -36,13 +50,26 @@ public partial class BuildingView
             house.SetMeta(HouseTierMeta, tier);
             return house;
         }
-        if (b != null && b.Construction == null && ModelStore.Copy(def) is { } copy) return copy; // 0.49 (ModelStore49.cs)
+        int look = b?.Construction == null ? LookOf(b, def) : 0; // 0.52.1
+        bool leveled = look > 0 && !DrillRules.IsDrill(def) && !WonderRules.Is(def);
+        if (leveled && !MineRules.IsMine(def) && !ModelStore.NeedsOwn(def))
+        {
+            var copyOfLevel = CopyOf($"level:{def.Id}:{look}", () =>
+            {
+                var m = CreateModel(def, look);
+                StaticBatch.Bake(m);
+                return m;
+            });
+            copyOfLevel.SetMeta(HouseTierMeta, look);
+            return copyOfLevel;
+        }
+        if (b != null && b.Construction == null && !leveled && ModelStore.Copy(def) is { } copy) return copy; // 0.49 (ModelStore49.cs)
         bool drill = (DrillRules.IsDrill(def) || WonderRules.Is(def)) && b != null; // 0.46: a look per level too; not a copy: its moving parts are a script
-        var model = b?.Construction != null ? VillageModels.Site(def, VillageRules.Progress(b, def)) : CreateModel(def, drill ? UpgradeRules.Tier(b) : 0);
+        var model = b?.Construction != null ? VillageModels.Site(def, VillageRules.Progress(b, def)) : CreateModel(def, look);
         // 0.48: buildings of one type share the baked meshes. Mines are fitted to their cliff, a mod may swap a model: these keep their own.
         bool same = def != null && b?.Construction == null && !MineRules.IsMine(def);
-        StaticBatch.Bake(model, same ? $"{def.Id}:{(drill ? UpgradeRules.Tier(b) : 0)}" : null); // 0.31: the plain parts as one mesh per look (StaticBatch.cs)
-        if (drill) model.SetMeta(HouseTierMeta, UpgradeRules.Tier(b));
+        StaticBatch.Bake(model, same ? $"{def.Id}:{look}" : null); // 0.31: the plain parts as one mesh per look (StaticBatch.cs)
+        if (drill || look > 0) model.SetMeta(HouseTierMeta, look);
         return model;
     }
 
@@ -63,7 +90,7 @@ public partial class BuildingView
             return;
         }
         if (model != null && isSite == (b.Construction != null)
-            && (isSite || !HousingRules.HasLevels(def) && !DrillRules.IsDrill(def) && !WonderRules.Is(def) || (int)model.GetMeta(HouseTierMeta, 0) == UpgradeRules.Tier(b))) return; // 0.45: a new house level
+            && (isSite || (int)model.GetMeta(HouseTierMeta, 0) == LookOf(b, def))) return; // 0.45: a new house level
         if (model != null)
         {
             node.RemoveChild(model);

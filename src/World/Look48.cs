@@ -69,9 +69,9 @@ static partial class Look48
     /// </summary>
     static Random Start(int model)
     {
-        Model = model;
+        Model = model + 1000 * _level; // 0.52.1: a level has its own shifts (Look48Levels52.cs)
         _part = _settled = 0;
-        _settle = Trace == null ? Settle.GetValueOrDefault(model) : null;
+        _settle = Trace == null ? Settle.GetValueOrDefault(Model) : null;
         return new Random(model);
     }
 
@@ -432,6 +432,7 @@ static partial class Look48
     static void WallBanner(Node3D face, float x, float top, float w, float h, StandardMaterial3D cloth)
     {
         Cyl(face, 0.025f, 0.025f, w + 0.14f, WoodDark, new Vector3(x, top, -0.1f), new Vector3(0, 0, 90), 6);
+        foreach (float s in new[] { -1f, 1f }) Box(face, 0.035f, 0.035f, 0.18f, Iron, new Vector3(x + s * w * 0.42f, top, -0.02f)); // 0.52.1: held by the wall
         Box(face, w, h, 0.03f, cloth, new Vector3(x, top - h / 2, -0.1f));
         Add(face, new PrismMesh { Size = new Vector3(w, w * 0.45f, 0.03f) }, cloth, new Vector3(x, top - h - w * 0.22f, -0.1f), new Vector3(0, 0, 180));
         Box(face, w * 0.4f, w * 0.4f, 0.03f, Gold, new Vector3(x, top - h * 0.5f, -0.115f), new Vector3(0, 0, 45));

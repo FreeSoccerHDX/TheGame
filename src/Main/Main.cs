@@ -146,6 +146,7 @@ public partial class Main : Node
         else if (_args.Has("load-probe")) _ = RunLoadProbe(_args.Get("load-probe")); // 0.39 (Tour/TourLoading39.cs)
         else if (_args.Has("bench-units")) _ = RunBenchRender(); // 0.12 (Tour/Bench.cs)
         else if (_args.Has("bench-perf40")) _ = RunBenchPerf40(); // 0.40 (Tour/BenchPerf40.cs)
+        else if (_args.Has("bench-buildclick")) _ = RunBenchBuildClick(); // 0.52.1 (Tour/BenchBuildClick.cs)
         else if (_args.Has("bench-firstuse")) _ = RunBenchFirstUse49(); // 0.49 (Tour/BenchFirstUse49.cs)
         else if (_args.Has("bench-city")) _ = RunBenchCity47(); // 0.47 dense town (Tour/BenchCity47.cs)
         else
@@ -1062,6 +1063,7 @@ public partial class Main : Node
     {
         _state = State.Playing;
         LoadTrace.End(); // 0.49
+        _world.Buildings?.EndGhostWarmUp(); // 0.52.1
         _loading.FadeOut();
         _hud.Visible = true;
         _world.InputEnabled = !_overlay.IsOpen;
@@ -1240,7 +1242,7 @@ public partial class Main : Node
     public override void _UnhandledInput(InputEvent e)
     {
         if (_state == State.Server) return;
-        if ((_state is State.Playing or State.Paused) && e.IsActionPressed("toggle_debug") && _world != null && DebugAccess49.Allowed)
+        if ((_state is State.Playing or State.Paused) && e.IsActionPressed("toggle_debug") && _world != null)
         {
             _hud.ToggleDebug();
             GetViewport().SetInputAsHandled();
@@ -2014,6 +2016,8 @@ public partial class Main : Node
         ("materials39", TourMaterials39), // 0.39 payments from store + backpack, builders with full hands (TourMaterials39.cs)
         ("workorders", TourWorkOrders), // orders by hand: hut workers, reasons, fence order, steady windows (TourWorkOrders.cs)
         ("build49", TourBuild49), // 0.49 building: sites at once, obstacles named, lines, undo, pipette, slim row (TourBuild49.cs)
+        ("looks52", TourLooks52), // 0.52.1 every level and every age of the town centre has a look of its own (TourLooks52.cs)
+        ("fence52", TourFence52), // 0.52.1 the hero builds a fence from one side, without running round it (TourFence52.cs)
         ("demolish39", TourDemolish39), // 0.39 demolish tool: Entf, the hero walks to far buildings, marked trees and rocks, workers clear them (TourDemolish39.cs)
         ("economy40", TourEconomy40), // 0.40 goods of a tear-down, steam engine fuels, mine focus, tab "Ausbauten" (TourEconomy40.cs)
         ("harbour40", TourHarbour40), // 0.40 harbour, piers, boarding, helm, ship panel (TourHarbour40.cs)

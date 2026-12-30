@@ -104,7 +104,7 @@ public partial class FocusSection : PanelContainer, IBuildingWindowSection
         var purse = PaySource.Of(session?.Village, VillageRules.TeamOf(b), session?.Inventory, b);
         string lack = session?.Village == null ? "" : PayRules.Missing(cost, purse) ?? "";
         _detail.Text = "Doppelt so viel Erz, dafür weniger Stein."; // 0.49: what is missing stands red in the table
-        UiTables.Fill(_costs, new[] { new TableRow("Kosten (Dorflager, dann Inventar)", "") }.Concat(TableRules.CostRows(cost, session?.Village == null ? null : purse.Have)));
+        UiTables.Fill(_costs, new[] { new TableRow("Kosten", "") }.Concat(TableRules.CostRows(cost, session?.Village == null ? null : purse.Have)));
         _start.Text = $"Fokus auf Stufe {level + 1}";
         _start.Disabled = lack.Length > 0;
         _start.TooltipText = $"{Tip}\n{FocusRules.Seconds(level + 1):0} s Arbeit („Bauen“); die Mine arbeitet weiter." + (lack.Length > 0 ? "\n" + lack : "");

@@ -4,18 +4,18 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.World;
 
-// 0.46 (package G) the wonder "Weltenuhr" (building.wonder, 8×8, 15 m), one look per finished section:
+// 0.46 (package G) the wonder "Weltenuhr" (building.wonder, 8×8, 15 m, 0.52.1: 18 m), one look per finished section:
 //   1 Fundament        round stone steps on a square base, a brass dial with twelve marks, four corner posts
 //   2 Räderwerk        boiler with brass bands under a stone floor, big gears on three sides, pipes
-//   3 Uhrturm          square tower with a clock on every side, brass posts, balcony and copper cap
+//   3 Uhrturm          square tower with a clock on every side, brass posts, balcony and copper cap; turrets on the corners
 //   4 Himmelsringe     three brass rings around a dark globe, held by four claws
-//   5 Leuchtender Kern the globe glows, inner rings turn with their planets, glow coils on the corner posts
+//   5 Leuchtender Kern the globe glows, inner rings turn with their planets, a star on top, the corner turrets become high pylons with glow coils
 // Origin at the footprint centre on the ground, front towards −Z. Parts overlap or stay at least 1 cm apart (zfight).
 // The gears, hands and rings turn (WonderMotion); everything else is one baked mesh per surface look (StaticBatch).
 public static class WonderModels
 {
     /// <summary>Height of the model after each section (scaffold, effects).</summary>
-    static readonly float[] Tops = { 2.0f, 5.6f, 9.6f, 14.8f, 15.0f };
+    static readonly float[] Tops = { 2.0f, 5.6f, 9.6f, 14.8f, 18.4f };
     public const float CoreHeight = 12.3f;
 
     static StandardMaterial3D _stone, _stoneLight, _brick, _iron, _boiler, _brass, _copper, _dial, _dark, _glow, _warm, _wood;
@@ -48,7 +48,7 @@ public static class WonderModels
         if (id is not (WonderRules.Wonder or "wonder")) return null;
         var root = new Node3D();
         root.SetMeta("wonderTier", tier);
-        Foundation(root, tier >= 4);
+        Foundation(root, tier);
         if (tier < 1) return root;
         var motion = new WonderMotion { Name = "Motion", Speed = tier >= 4 ? 1f : 0.45f };
         root.AddChild(motion);
@@ -134,7 +134,7 @@ public static class WonderModels
         return g;
     }
 
-    static void Foundation(Node3D root, bool lit)
+    static void Foundation(Node3D root, int tier)
     {
         Box(root, new Vector3(7.84f, 0.40f, 7.84f), Stone, new Vector3(0, 0.20f, 0));
         Cyl(root, 3.64f, 3.58f, 0.50f, StoneLight, new Vector3(0, 0.50f, 0), null, 32);
@@ -155,15 +155,35 @@ public static class WonderModels
             Box(root, new Vector3(0.92f, 1.10f, 0.92f), Brick, new Vector3(x, 0.83f, z));
             Box(root, new Vector3(1.08f, 0.16f, 1.08f), StoneLight, new Vector3(x, 1.42f, z));
             Cyl(root, 0.26f, 0.20f, 0.16f, Brass, new Vector3(x, 1.55f, z));
-            if (!lit)
-            {
-                Ball(root, 0.22f, Brass, new Vector3(x, 1.78f, z));
-                continue;
-            }
-            Cyl(root, 0.09f, 0.09f, 1.30f, Iron, new Vector3(x, 2.20f, z), null, 10);
-            for (int i = 0; i < 4; i++) Ring(root, 0.17f, 0.27f, Glow, new Vector3(x, 1.90f + i * 0.24f, z), null, 18);
-            Ball(root, 0.23f, Glow, new Vector3(x, 2.98f, z), 12);
+            if (tier < 2) Ball(root, 0.22f, Brass, new Vector3(x, 1.78f, z));
+            else CornerTower(root, x, z, tier >= 4);
         }
+    }
+
+    /// <summary>0.52.1: the corner posts grow with the wonder: turrets beside the clock tower, in the end pylons with glow coils as high as its balcony.</summary>
+    static void CornerTower(Node3D root, float x, float z, bool lit)
+    {
+        var turn = new Vector3(0, 45, 0);
+        float top = lit ? 7.6f : 4.4f;
+        Cyl(root, 0.54f, 0.44f, top - 1.45f, StoneLight, new Vector3(x, (top + 1.45f) / 2, z), turn, 4);
+        Cyl(root, 0.62f, 0.60f, 0.24f, Brick, new Vector3(x, 1.75f, z), turn, 4);
+        if (lit) Cyl(root, 0.58f, 0.57f, 0.16f, Brass, new Vector3(x, 4.4f, z), turn, 4);
+        Cyl(root, 0.52f, 0.70f, 0.24f, Brass, new Vector3(x, top + 0.06f, z), turn, 4);
+        if (!lit)
+        {
+            Cyl(root, 0.66f, 0.06f, 0.95f, Copper, new Vector3(x, top + 0.64f, z), turn, 4);
+            Ball(root, 0.13f, Brass, new Vector3(x, top + 1.15f, z), 12);
+            return;
+        }
+        Cyl(root, 0.13f, 0.11f, 1.9f, Iron, new Vector3(x, top + 1.1f, z), null, 10);
+        for (int i = 0; i < 4; i++) Ring(root, 0.09f, 0.42f - 0.03f * i, Glow, new Vector3(x, top + 0.55f + i * 0.34f, z), null, 12);
+        Ball(root, 0.36f, Glow, new Vector3(x, top + 2.2f, z), 14);
+        // A brace over to the balcony of the clock tower.
+        float s = Mathf.Sign(x), t = Mathf.Sign(z);
+        var knee = new Vector3(s * 2.5f, 8.35f, t * 2.5f);
+        Beam(root, new Vector3(x - s * 0.2f, 7.3f, z - t * 0.2f), knee, 0.13f, Copper);
+        Beam(root, knee, new Vector3(s * 1.5f, 8.70f, t * 1.5f), 0.13f, Copper);
+        Ball(root, 0.2f, Brass, knee, 12);
     }
 
     static void Works(Node3D root, WonderMotion motion)
@@ -279,6 +299,17 @@ public static class WonderModels
     static void Core(Node3D root, WonderMotion motion)
     {
         var c = new Vector3(0, CoreHeight, 0);
+        // 0.52.1: the star over the rings, the highest point of the settlement.
+        Cyl(root, 0.15f, 0.07f, 2.1f, Brass, new Vector3(0, CoreHeight + 3.45f, 0), null, 12);
+        Ball(root, 0.24f, Brass, new Vector3(0, CoreHeight + 2.5f, 0), 12);
+        var star = new Vector3(0, CoreHeight + 4.85f, 0);
+        Ball(root, 0.40f, Glow, star, 16);
+        for (int i = 0; i < 8; i++)
+        {
+            var dir = new Vector3(Mathf.Sin(Mathf.Tau * i / 8), Mathf.Cos(Mathf.Tau * i / 8), 0);
+            var ray = Cyl(root, 0.12f, 0.01f, i % 2 == 0 ? 0.95f : 0.6f, Brass, star + dir * (i % 2 == 0 ? 0.80f : 0.62f), null, 6);
+            ray.RotationDegrees = new Vector3(0, 0, -45 * i);
+        }
         Ball(root, 0.80f, Glow, c, 28);
         root.AddChild(new OmniLight3D { Name = "CoreLight", Position = c, LightColor = new Color(0.55f, 0.92f, 1f), LightEnergy = 2.6f, OmniRange = 24f, ShadowEnabled = false });
         foreach (var (r, axis, speed, planet) in new[] { (1.16f, new Vector3(0.3f, 1f, 0.1f), 0.7f, 0.15f), (1.44f, new Vector3(-0.5f, 1f, 0.4f), -0.45f, 0.19f), (1.68f, new Vector3(0.1f, 1f, -0.6f), 0.28f, 0.13f) })

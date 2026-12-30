@@ -18,7 +18,7 @@ public static class ScriptChat50Tests
 {
     const int Team = VillageRules.DefaultTeam;
     // 0.51: ScriptSum and ChatSum changed on purpose, compared line by line: game.take('water') works, and unknown names get no ban and no rights.
-    const string ScriptSum = "0963813245E05EF6", ChatSum = "14FD81CE930806B4", OwnerSum = "9960DC58F1EE14D4";
+    const string ScriptSum = "1AE5BB5480DBE7A1", ChatSum = "1BA47F468B335864", OwnerSum = "1C1870DB5DD464A6";
 
     public static void Register(Action<string, Action> add)
     {

@@ -21,7 +21,11 @@ public enum RowTone
 }
 
 /// <summary>One row: "Holz" | "20" or "Tragekraft der Arbeiter" | "10 → 15".</summary>
-public sealed record TableRow(string Label, string Value, RowTone Tone = RowTone.Neutral);
+public sealed record TableRow(string Label, string Value, RowTone Tone = RowTone.Neutral)
+{
+    /// <summary>0.52.1: the material of a cost row; tooltips show its icon in place of the name.</summary>
+    public string Item { get; init; }
+}
 
 /// <summary>Builds the rows of cost and effect tables (0.36).</summary>
 public static class TableRules
@@ -61,13 +65,13 @@ public static class TableRules
             string name = VillageRules.NameOf(c.Item);
             if (have == null)
             {
-                rows.Add(new TableRow(name, c.Amount.ToString(German)));
+                rows.Add(new TableRow(name, c.Amount.ToString(German)) { Item = c.Item });
                 continue;
             }
             int n = Math.Max(0, have(c.Item));
             rows.Add(n >= c.Amount
-                ? new TableRow(name, c.Amount.ToString(German), RowTone.Good)
-                : new TableRow(name, $"{n.ToString(German)}/{c.Amount.ToString(German)}", RowTone.Bad));
+                ? new TableRow(name, c.Amount.ToString(German), RowTone.Good) { Item = c.Item }
+                : new TableRow(name, $"{n.ToString(German)}/{c.Amount.ToString(German)}", RowTone.Bad) { Item = c.Item });
         }
         return rows;
     }

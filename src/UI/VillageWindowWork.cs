@@ -160,7 +160,7 @@ public partial class VillageWindow
     void RefreshPorters()
     {
         _nightRest.SetPressedNoSignal(NightRestShown); // 0.51
-        _nightRest.Disabled = _session?.Actions == null;
+        _nightRest.Disabled = !CanAct;
         var rules = _village.RulesOf(Team);
         int level = rules?.Level ?? IntelligenceRules.StartLevel, workers = 0, porters = 0, busy = 0, waiting = 0, carts = 0;
         foreach (var u in _session?.Units?.All ?? (IEnumerable<Unit>)Array.Empty<Unit>())
@@ -180,7 +180,7 @@ public partial class VillageWindow
             + (CartRules.Text(carts, _village.Count(Team, CartRules.Item), CartRules.Unlocked(_session?.Tech?.Of(Team))) is { Length: > 0 } cartText ? "\n" + cartText : "") // 0.45
             + (waiting > 0 ? $"\n{(waiting == 1 ? "1 Betrieb steht still" : $"{waiting} Betriebe stehen still")}: {TransportRules.TextOutputFull}" : "");
         _porterText.AddThemeColorOverride("font_color", waiting > 0 ? UiTheme.Warning : UiTheme.Text);
-        bool can = board && _session?.Actions != null;
+        bool can = board && CanAct;
         _porterLess.Disabled = !can || _porterQuota <= 0;
         _porterMore.Disabled = !can || _porterQuota >= workers;
         _porterAuto.Disabled = !can || rules?.Porters == null;

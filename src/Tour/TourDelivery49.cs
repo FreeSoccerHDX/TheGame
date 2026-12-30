@@ -74,7 +74,7 @@ public partial class Main
     async Task TourDelivery49(string dir)
     {
         var s = GameSettings.Current;
-        var (debug0, check0, last0, found0, scale0) = (s.DebugWindow, s.CheckUpdates, s.LastUpdateCheckUtc, s.FoundUpdate, s.UiScale);
+        var (check0, last0, found0, scale0) = (s.CheckUpdates, s.LastUpdateCheckUtc, s.FoundUpdate, s.UiScale);
         var window = GetWindow();
         var size0 = window.Size;
         bool scripted0 = DebugAccess49.Scripted;
@@ -89,11 +89,8 @@ public partial class Main
         void Note(string what, bool ok, string detail = "") => GD.Print($"[auto] delivery49: {what}{(detail.Length > 0 ? $" ({detail})" : "")} ok={ok}");
         try
         {
-            // 1) The debug window belongs to the option, for players off.
+            // 1) 0.52.1: F2 opens and closes the debug window for every player, above other windows.
             DebugAccess49.Scripted = false;
-            s.DebugWindow = false;
-            _hud.OnSettingsChanged();
-            bool off = !DebugAccess49.Allowed;
             async Task F2()
             {
                 foreach (bool down in new[] { true, false })
@@ -103,33 +100,17 @@ public partial class Main
                 }
             }
             bool shown0 = _hud.Debug.Visible;
-            await F2();
-            bool closed = !_hud.Debug.Visible;
-            Pause();
-            await Frames(3);
-            _pause.Visible = false;
-            _options.Open();
-            _options.ShowSection(OptionsMenu.SectionGame);
-            await Frames(3);
-            var toggle = _options.Toggle("debugwindow");
-            bool startsOff = !toggle.ButtonPressed && _options.Toggle("checkupdates").ButtonPressed == s.CheckUpdates;
-            toggle.ButtonPressed = true;
-            await Frames(2);
-            for (Node n = toggle; n != null; n = n.GetParent())
-                if (n is ScrollContainer sc) { sc.EnsureControlVisible(toggle); break; }
-            await Frames(3);
-            await Shot(dir, "delivery49_options");
-            bool stored = s.DebugWindow;
-            _options.Close();
-            Resume();
+            var over = ResearchWindow.Ensure(_hud, _session);
+            over.Open();
             await Frames(3);
             await F2();
-            bool openedNow = _hud.Debug.Visible;
-            s.DebugWindow = false;
-            _hud.OnSettingsChanged();
-            await Frames(2);
+            bool openedNow = _hud.Debug.Visible, top = over.IsOpen && _hud.Debug.ZIndex > over.ZIndex;
+            await Frames(10);
+            await Shot(dir, "delivery49_debug");
+            await F2();
             bool closes = !_hud.Debug.Visible;
-            Note("F2 only with the option", off && !shown0 && closed && startsOff && stored && openedNow && closes, $"off {off}, F2 does nothing {closed}, switch starts off {startsOff}, stored {stored}, F2 opens {openedNow}, switching off closes {closes}");
+            over.Close();
+            Note("F2 opens the debug window above the others", !shown0 && openedNow && top && closes, $"opens {openedNow}, on top {top}, closes {closes}");
             DebugAccess49.Scripted = scripted0;
 
             // 2) "Fehler melden" in the pause menu, 1280×720.
@@ -276,7 +257,7 @@ public partial class Main
             if (_crashDialog.Visible) _crashDialog.HandleCancel();
             if (_state == State.Paused) Resume();
             _hud.Visible = true;
-            (s.DebugWindow, s.CheckUpdates, s.LastUpdateCheckUtc, s.FoundUpdate, s.UiScale) = (debug0, check0, last0, found0, scale0);
+            (s.CheckUpdates, s.LastUpdateCheckUtc, s.FoundUpdate, s.UiScale) = (check0, last0, found0, scale0);
             s.Save();
             ShowKnownUpdate49();
             _hud.OnSettingsChanged();

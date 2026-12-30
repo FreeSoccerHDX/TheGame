@@ -42,6 +42,8 @@ public sealed class ItemDef
     public float ToolPower { get; set; } = 1f;
     /// <summary>Food points one item restores when eaten (0..PlayerVitals.Max; 0 = not food).</summary>
     public float Food { get; set; }
+    /// <summary>0.52.1: how many of this item fit into a team's stores, times the usual number of its kind (1 = as many as others).</summary>
+    public float StoreFactor { get; set; } = 1f;
     /// <summary>Water points one item restores when eaten or drunk (0..PlayerVitals.Max).</summary>
     public float Water { get; set; }
     /// <summary>0.13: strikes a tool lasts before it breaks (0 = never wears out). Tools with durability stack to 1.</summary>

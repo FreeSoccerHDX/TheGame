@@ -3,31 +3,20 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.World;
 
-// 0.45 (agent F): 3D models of the Ziegelei (5x4: a domed brick kiln with a chimney beside an open drying shed with rows of
-// bricks) and the Weberei (4x4: a half-timbered house, a loom under its porch). Origin at the footprint centre on the ground,
-// front with the door towards -Z. The kiln burns like the Schmelze (SmeltModels.Animate); the loom weaves while a weaver works.
+// 0.45: brick stacks of the Ziegelei and the loom of the Weberei, which weaves while a weaver works (both buildings are drawn
+// in src/World/Rise).
 public static class CraftModels45
 {
     const string LoomName = "Loom", BeaterName = "Beater", ShuttleName = "Shuttle", ClothName = "Cloth";
 
-    static StandardMaterial3D _clothRed, _clothBlue, _clothOchre, _yarn, _wool, _brickLight, _wicker;
+    static StandardMaterial3D _clothRed, _clothOchre, _yarn, _brickLight;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c) => slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = 0.95f };
 
     static StandardMaterial3D ClothRed => Mat(ref _clothRed, new Color(0.62f, 0.20f, 0.20f));
-    static StandardMaterial3D ClothBlue => Mat(ref _clothBlue, new Color(0.22f, 0.36f, 0.52f));
     static StandardMaterial3D ClothOchre => Mat(ref _clothOchre, new Color(0.76f, 0.56f, 0.22f));
     static StandardMaterial3D Yarn => Mat(ref _yarn, new Color(0.90f, 0.86f, 0.74f));
-    static StandardMaterial3D Wool => Mat(ref _wool, new Color(0.93f, 0.91f, 0.85f));
     static StandardMaterial3D BrickLight => Mat(ref _brickLight, new Color(0.70f, 0.40f, 0.28f));
-    static StandardMaterial3D Wicker => Mat(ref _wicker, new Color(0.60f, 0.45f, 0.26f));
-
-    public static Node3D Create(string id, BuildingDef def) => id switch
-    {
-        CraftRules45.Brickworks or "brickworks" => Brickworks(),
-        CraftRules45.Weaving or "weaving_mill" => WeavingMill(),
-        _ => null,
-    };
 
     /// <summary>Every frame (PowerView): the beater swings, the shuttle runs and the cloth grows while the weaver works.</summary>
     public static void AnimateLoom(Node3D model, bool working, double delta)
@@ -47,48 +36,17 @@ public static class CraftModels45
         SmeltModels.Box(p, new Vector3(w, h, d), m, new Vector3(x, y, z), rot);
 
     /// <summary>Rows of bricks with gaps: <paramref name="n"/> long, <paramref name="rows"/> high.</summary>
-    static void BrickStack(Node3D root, float x, float y, float z, int n, int rows)
+    internal static void BrickStack(Node3D root, float x, float y, float z, int n, int rows)
     {
         for (int r = 0; r < rows; r++)
             for (int i = 0; i < n; i++)
                 Box(root, 0.19f, 0.1f, 0.34f, (i + r) % 3 == 0 ? BrickLight : SmeltModels.Brick, x + i * 0.22f + (r % 2) * 0.05f, y + r * 0.11f, z);
     }
 
-    static Node3D Brickworks()
+    /// <summary>The loom with its moving parts (0.52.1: every level of the Weberei has it, src/World/Rise/WeavingMill.cs).</summary>
+    internal static void AddLoom(Node3D root, Vector3 at)
     {
-        var root = Look48.BrickYard(); // 0.48: kiln and drying shed
-        var k = new Vector3(1.2f, 0, 0.45f);
-        SteamModels.AddSmoke(root, k + new Vector3(0, 4.05f, 0));
-        var fire = Box(root, 0.52f, 0.5f, 0.06f, SmeltModels.CoalMat, k.X, 0.42f, k.Z - 1.28f);
-        fire.Name = SteamModels.FireName;
-        root.AddChild(new OmniLight3D { Name = SmeltModels.LightName, Position = new Vector3(k.X, 0.8f, k.Z - 1.7f), LightColor = new Color(1f, 0.55f, 0.2f), OmniRange = 4f, LightEnergy = 1.5f, Visible = false });
-        // Shelves of bricks in the shed.
-        for (int s = 0; s < 3; s++)
-        {
-            Box(root, 1.7f, 0.05f, 0.5f, SmeltModels.Wood, -1.25f, 0.45f + s * 0.55f, 1.25f);
-            BrickStack(root, -1.95f, 0.53f + s * 0.55f, 1.25f, 7, 2);
-        }
-        // Moulding table with wet bricks, a heap of stone, finished bricks at the front.
-        Box(root, 1.0f, 0.08f, 0.6f, SmeltModels.Wood, -1.75f, 0.75f, -0.55f);
-        foreach (float x in new[] { -2.15f, -1.35f }) Box(root, 0.1f, 0.72f, 0.45f, SmeltModels.WoodDark, x, 0.38f, -0.55f);
-        for (int i = 0; i < 3; i++) Box(root, 0.22f, 0.1f, 0.34f, BrickLight, -2.05f + i * 0.28f, 0.84f, -0.55f);
-        for (int i = 0; i < 8; i++)
-        {
-            float a = i * 2.4f, r = i == 0 ? 0 : 0.14f + 0.03f * i;
-            Box(root, 0.28f, 0.24f, 0.26f, i % 3 == 0 ? SmeltModels.StoneDark : SmeltModels.Stone, -1.75f + r * Mathf.Cos(a), 0.34f - 0.022f * i, -1.4f + 0.5f * r * Mathf.Sin(a), new Vector3(20 * i, 37 * i, 0));
-        }
-        BrickStack(root, 1.85f, 0.14f, -1.5f, 3, 5);
-        BrickStack(root, 0.35f, 0.14f, -1.55f, 2, 3);
-        return root;
-    }
-
-    static Node3D WeavingMill()
-    {
-        const float front = -0.3f;
-        var root = Look48.WeavingHall(); // 0.48
-        SmeltModels.Door(root, front - 0.14f, 0.85f, 1.75f);
-        // Loom under the porch on the left.
-        var loom = new Node3D { Name = LoomName, Position = new Vector3(-1.08f, 0.1f, -1.1f) };
+        var loom = new Node3D { Name = LoomName, Position = at };
         root.AddChild(loom);
         foreach (float x in new[] { -0.55f, 0.55f })
         {
@@ -110,18 +68,5 @@ public static class CraftModels45
         Box(beater, 1.05f, 0.1f, 0.06f, SmeltModels.WoodDark, 0, -0.36f, 0);
         var shuttle = Box(loom, 0.24f, 0.06f, 0.07f, SmeltModels.Wood, 0, 1.06f, -0.07f);
         shuttle.Name = ShuttleName;
-        // Wool in a basket and rolls of cloth on a rack on the right.
-        SmeltModels.Cyl(root, 0.3f, 0.23f, 0.36f, Wicker, new Vector3(0.95f, 0.28f, -1.5f), null, 10);
-        foreach (var (x, y, z) in new[] { (0.87f, 0.5f, -1.5f), (1.04f, 0.5f, -1.42f), (0.97f, 0.56f, -1.58f) })
-            root.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.15f, Height = 0.26f, RadialSegments = 8, Rings = 4 }, MaterialOverride = Wool, Position = new Vector3(x, y, z) });
-        foreach (float x in new[] { 0.75f, 1.55f }) Box(root, 0.08f, 1.2f, 0.4f, SmeltModels.WoodDark, x, 0.7f, -0.65f);
-        var rolls = new[] { ClothRed, ClothBlue, ClothOchre };
-        for (int i = 0; i < 3; i++)
-        {
-            float y = 0.4f + i * 0.36f;
-            Box(root, 0.8f, 0.05f, 0.36f, SmeltModels.Wood, 1.15f, y, -0.65f);
-            SmeltModels.Cyl(root, 0.12f, 0.12f, 0.62f, rolls[i], new Vector3(1.15f, y + 0.15f, -0.68f), new Vector3(0, 0, 90), 10);
-        }
-        return root;
     }
 }

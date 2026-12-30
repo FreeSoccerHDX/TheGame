@@ -22,7 +22,7 @@ public partial class LoadingScreen : Control
         "Tipp: {key:command} auf Baum, Felsen, Beutel, Baustelle oder Gegner: hinlaufen und loslegen. Auf freiem Boden läuft der Held; halte die Taste, und er folgt dem Zeiger.",
         "Tipp: Halte die mittlere Maustaste gedrückt, um die Kamera zu drehen und zu neigen. Ohne mittlere Taste gehen auch {key:cam_rot_left} und {key:cam_rot_right}.",
         "Tipp: Das Mausrad zoomt zwischen Nahansicht und Übersicht.",
-        "Tipp: Am Anfang tun Arbeiter nur, was du befiehlst. Die Forschung „Arbeiter: Wiederholen“ im Dorfzentrum macht sie selbstständiger.",
+        "Tipp: Arbeiter wiederholen am Anfang nur deinen Befehl. Mit der Forschung „Arbeiter: Dorf koordiniert“ im Dorfzentrum suchen sie sich selbst Arbeit.",
         "Tipp: Ist der Ausgang eines Betriebs voll, steht er still. Öffne ihn und drücke „Träger schicken“ – ab Arbeiter-Stufe 2 holen Träger die Ware selbst.",
         "Tipp: Schickst du einen Arbeiter in ein Gebäude wie Mühle oder Mine, bleibt er dort und arbeitet, solange es etwas zu tun gibt.",
         "Tipp: {key:toggle_help} öffnet die Hilfe mit allen Tasten, Gebäuden und Abläufen.",

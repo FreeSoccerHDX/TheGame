@@ -56,6 +56,8 @@ public partial class StoreUpgradeSection : PanelContainer
     }
 
     public string DetailText => _detail.Text;
+    /// <summary>The button "Lagerplatz" on the screen (tests).</summary>
+    public Rect2 CapacityRect => _capacity.GetGlobalRect();
     /// <summary>Presses "Lagerplatz" (tests); false while it is disabled or hidden.</summary>
     public bool PressCapacity()
     {
@@ -118,11 +120,13 @@ public partial class StoreUpgradeSection : PanelContainer
         button.Text = problem == UpgradeRules.TextMaxLevel ? $"{StoreRules.KindName(kind)}: max." : label;
         button.Disabled = problem != null || missing.Length > 0;
         string effect = kind == StoreRules.KindSpeed
-            ? $"Stufe {to}: Arbeiter laden {StoreRules.SecondsPerItem(new Building { Def = b.Def, SpeedLevel = to }, def, 0):0.##} s je Stück statt {StoreRules.SecondsPerItem(b, def, 0):0.##} s."
-            : $"Stufe {to}: dieses Lager fasst +{StoreRules.PercentPerLevel * to} % seiner Grundmenge.\nForschung schaltet die Stufen frei (jetzt bis Stufe {maxLevel}).";
-        button.TooltipText = $"{StoreRules.KindName(kind)} ausbauen\n{effect}\nKosten ({PayRules.TextSources}): {UpgradeRules.CostText(cost)}\nDas Material im Lager liegt schon hier: Es wird sofort gebaut."
-            + $"\n{StoreRules.Seconds(kind, to):0} s Arbeit („Bauen“)."
-            + (problem != null ? $"\n{problem}" : missing.Length > 0 ? $"\n{missing}" : "");
+            ? $"Stufe {to}: Arbeiter laden {StoreRules.SecondsPerItem(new Building { Def = b.Def, SpeedLevel = to }, def, 0):0.##} s je Stück statt {StoreRules.SecondsPerItem(b, def, 0):0.##} s"
+            : $"Stufe {to}: dieses Lager fasst +{StoreRules.PercentPerLevel * to} % seiner Grundmenge\nForschung schaltet die Stufen frei (jetzt bis Stufe {maxLevel})";
+        // 0.52.1: short; what is missing stands red in its cost row
+        var purse = village == null ? null : PaySource.Of(village, team, _session?.Inventory, b);
+        button.TooltipText = $"{StoreRules.KindName(kind)} ausbauen\n{effect}\nKosten:\n{UiTables.Rich(TableRules.CostRows(cost, purse == null ? null : purse.Have))}"
+            + $"\n{StoreRules.Seconds(kind, to):0} s Arbeit („Bauen“)"
+            + (problem != null ? $"\n{problem}" : "");
     }
 
     public override void _Process(double delta)

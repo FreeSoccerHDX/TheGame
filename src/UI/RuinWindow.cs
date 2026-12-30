@@ -101,7 +101,7 @@ public partial class RuinWindow : PanelContainer, INeedsMouse
         var def = BuildingDatabase.Get(r.Of.Def);
         bool own = r.Of.Team == VillageRules.LocalTeam;
         _title.Text = $"Ruine: {def?.Name ?? r.Of.Def}";
-        _info.Text = own ? $"Wiederaufbau zum halben Preis, bezahlt {PayRules.TextSources}:" : RuinRules.TextNotOwn;
+        _info.Text = own ? "Wiederaufbau zum halben Preis:" : RuinRules.TextNotOwn;
         var cost = own ? RuinRules.Cost(def) : null;
         var purse = PaySource.Of(_session.Village, VillageRules.LocalTeam, _session.Inventory);
         UiTables.Fill(_cost, cost == null ? null : TableRules.CostRows(cost, purse.Have));

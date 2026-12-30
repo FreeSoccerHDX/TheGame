@@ -96,7 +96,7 @@ public static class VillageTests
         Assert.True(house.Population == 5 && !house.DropOff, "house");
         // Default build time from the cost: chest = 6 planks → 3 s (clamped 3..60).
         Assert.Near(3, VillageRules.BuildSeconds(BuildingDatabase.Get("building.chest")), 1e-6, "default build time");
-        Assert.Equal(12, VillageRules.FoodValue(Apple), "apple food value");
+        Assert.Equal(7, VillageRules.FoodValue(Apple), "apple food value");
         Assert.True(VillageRules.CanDeposit(Wood) && VillageRules.CanDeposit(Apple) && !VillageRules.CanDeposit(Axe) && VillageRules.CanDeposit("item.sapling_conifer"), "what can be deposited (0.13: saplings too)");
     }
 
@@ -109,7 +109,7 @@ public static class VillageTests
         Assert.Equal(0, w.A.VillageDeposit(Team, Axe, 1), "tool refused");
         Assert.Equal(0, w.A.VillageDeposit(Team, Wood, 0), "nothing");
         Assert.Equal(5, w.A.VillageCount(Team, Wood), "wood count");
-        Assert.Equal(36, w.A.VillageCount(Team, Food), "3 apples = 36 Nahrung");
+        Assert.Equal(21, w.A.VillageCount(Team, Food), "3 apples = 21 Nahrung");
         Assert.Equal(3, w.A.VillageCount(Team, Apple), "0.15: apples stay real items");
         Assert.Equal(0, w.A.VillageCount(2, Wood), "other team");
         Assert.Equal(2, s.Take(Team, Wood, 2), "take");
@@ -127,7 +127,7 @@ public static class VillageTests
         back.Load(dir);
         Assert.True(back.FromFile && back.LastError == null, "loaded");
         Assert.Equal(7, back.Count(Team, Stone), "stone after load");
-        Assert.Equal(36, back.Count(Team, Food), "food after load");
+        Assert.Equal(21, back.Count(Team, Food), "food after load");
         var missing = new VillageStore();
         missing.Load(Program.NewTempFolder("village_none"));
         Assert.False(missing.FromFile, "no file = new village");
@@ -154,7 +154,7 @@ public static class VillageTests
         w.A.Handle(Me, new VillageDepositCommand(lager.Id));
         Assert.Equal(20, w.A.VillageCount(Team, Wood), "wood stored");
         Assert.Equal(4, w.A.VillageCount(Team, Stone), "stone stored");
-        Assert.Equal(24, w.A.VillageCount(Team, Food), "apples became Nahrung");
+        Assert.Equal(14, w.A.VillageCount(Team, Food), "apples became Nahrung");
         Assert.Equal(0, w.Inv.Count(Wood) + w.Inv.Count(Apple) + w.Inv.Count(Stone), "inventory emptied of resources");
         Assert.Equal(1, w.Inv.Count(Axe) + (w.Inv.Gear(GearRules.Axe).Item == Axe ? 1 : 0), "the axe stays (0.34: in its gear slot)");
         w.A.Handle(Me, new VillageDepositCommand(lager.Id));
@@ -363,7 +363,7 @@ public static class VillageTests
             var json = JsonSerializer.Serialize<GameEvent>(e, opts);
             mirror.Deliver(JsonSerializer.Deserialize<GameEvent>(json, opts));
         }
-        Assert.Equal(24, mirror.Village.Count(Team, Food), "delta event");
+        Assert.Equal(14, mirror.Village.Count(Team, Food), "delta event");
         Assert.Equal(9, mirror.Village.Count(Team, Wood), "other entries kept");
         Assert.True(changed >= 1, "Changed raised");
         var older = new WorldSnapshot();

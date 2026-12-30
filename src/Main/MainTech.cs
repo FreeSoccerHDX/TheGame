@@ -23,7 +23,7 @@ public partial class Main
     const double TestAgeTimeScale = 12.0;
 
     /// <summary>Tours and MP tests gate only the "Dorf" buildings (the older checks place workbenches, furnaces, …).</summary>
-    bool TechTestGating => !_tourRealGating && (_args.Has("bench-perf40") || _args.Has("bench-city") || _args.Has("bench-firstuse") || _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only"));
+    bool TechTestGating => !_tourRealGating && (_args.Has("bench-perf40") || _args.Has("bench-city") || _args.Has("bench-firstuse") || _args.Has("bench-buildclick") || _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only"));
     /// <summary>0.45: a tour step wants the gating of a real game for every building.</summary>
     bool _tourRealGating;
 
@@ -64,6 +64,7 @@ public partial class Main
     {
         var w = ResearchWindow.Ensure(_hud, _session);
         w.Close();
+        ResearchWindow.IgnoreReach = AutomatedRun;
         w.CanToggle = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
         _hud.Build.LockOf = LocalBuildingLock;
         _hud.Build.AuthorityGround = _authority?.GroundAt == null ? null : _authority.GridGround;
@@ -75,6 +76,11 @@ public partial class Main
         if (_techWatched != null) _techWatched.Changed -= OnTechChanged;
         _techWatched = _session?.Tech;
         if (_techWatched != null) _techWatched.Changed += OnTechChanged;
+        if (_world?.Buildings is { } view)
+        {
+            view.AgeOf = team => TechRules.AgeIndex(_session?.Tech?.Of(team));
+            foreach (int team in (_session?.Buildings?.All.Select(b => b.Team).Distinct() ?? []).ToList()) view.RefreshAge(team);
+        }
         var t = _session?.Tech?.Of(VillageRules.LocalTeam);
         _shownAge = TechRules.CurrentAge(t)?.Id;
         _shownResearched = new HashSet<string>(t?.Researched ?? new List<string>());
@@ -92,6 +98,7 @@ public partial class Main
 
     void OnTechChanged(int team)
     {
+        _world?.Buildings?.RefreshAge(team); // 0.52.1: a town centre for every age
         if (team != VillageRules.LocalTeam || _session?.Tech == null) return;
         var t = _session.Tech.Of(team);
         var age = TechRules.CurrentAge(t);

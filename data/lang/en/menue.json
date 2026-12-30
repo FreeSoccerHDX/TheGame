@@ -185,7 +185,7 @@
     "Eigene Einstellungen": "Custom settings",
     "Unter „Erweitert“ hast du Werte geändert.": "You changed values under “Advanced”.",
     "Entspannt": "Relaxed",
-    "Keine Überfälle, nur scheue Wölfe. KI-Dörfer wachsen langsam. Arbeiter wiederholen Befehle von Anfang an.": "No raids, only shy wolves. AI villages grow slowly. Workers repeat commands from the start.",
+    "Keine Überfälle, nur scheue Wölfe. KI-Dörfer wachsen langsam.": "No raids, only shy wolves. AI villages grow slowly.",
     "Wolfsrudel und Banditen, Überfälle wachsen mit deinem Dorf. Für das erste Spiel empfohlen.": "Wolf packs and bandits; raids grow with your village. Recommended for your first game.",
     "Mehr und stärkere Gegner, schnelle KI-Dörfer. Dein Held muss essen und trinken.": "More and stronger enemies, fast AI villages. Your hero has to eat and drink."
   },
@@ -328,10 +328,9 @@
     "Die Seite „{0}“ ist wieder auf Standard.": "The page “{0}” is back to its defaults."
   },
   "src/UI/OptionsMenu.Delivery49.cs": {
-    "Updates und Fehlersuche": "Updates and troubleshooting",
+    "Updates": "Updates",
     "Beim Start nach Updates suchen": "Check for updates at start",
-    "Das Spiel fragt höchstens einmal am Tag bei GitHub nach, ob es eine neue Version gibt, und zeigt sie im Hauptmenü an.\nInstalliert wird nur, wenn du es dort auswählst.": "The game asks GitHub for a new version at most once a day and shows it in the main menu.\nIt is only installed if you choose to.",
-    "Erlaubt das Fenster mit Messwerten für die Fehlersuche ({key:toggle_debug}). Zum Spielen brauchst du es nicht.": "Allows the window with measurements for troubleshooting ({key:toggle_debug}). You do not need it to play."
+    "Das Spiel fragt höchstens einmal am Tag bei GitHub nach, ob es eine neue Version gibt, und zeigt sie im Hauptmenü an.\nInstalliert wird nur, wenn du es dort auswählst.": "The game asks GitHub for a new version at most once a day and shows it in the main menu.\nIt is only installed if you choose to."
   },
   "src/UI/OptionsMenu.Display42.cs": {
     "Anzeige-Treiber": "Display driver",

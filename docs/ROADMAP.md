@@ -338,9 +338,11 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Bleibt drin:** Aufträge und Transport, Forschung, Diplomatie, Einheiten und Kampf, dazu Schiffsbefehle, Einsteigen und Häfen; dort wäre die Schnittstelle zu groß.
 - **Vergleichstests** (`drones50`, `portals50`, `ai50`, `scripts50`, `chatcmd50`, `boats50`, `fishing50`): Prüfsumme über Nachrichten und Zustand eines festen Ablaufs, aufgenommen mit dem Code von 0.49.
 
+**0.52.1 – Fehler und Ausbaustufen.** Langhaus und Steinhaus mit drei Stufen, ein Dorfzentrum je Zeitalter, Durst der Arbeiter, viele Fehler aus dem Spieltest, Protokoll 38, Weltformat 3.
+
 **0.52 – Armbrust und Handelsschiffe.** Der Held schießt mit der Armbrust, Schiffe fahren Handelsfahrten zu Siedlungen, Protokoll 37, Weltformat 3.
 
-**0.53 – Soldaten räumen Höhlen.** Siegchance vorab, Verluste und Verwundete, die Schatztruhe wird zum Dorfzentrum getragen. Der Held bleibt vorerst draußen. Protokoll 38, Weltformat 3.
+**0.53 – Soldaten räumen Höhlen.** Siegchance vorab, Verluste und Verwundete, die Schatztruhe wird zum Dorfzentrum getragen. Der Held bleibt vorerst draußen. Protokoll 39, Weltformat 3.
 
 **0.51 – Reste der Prüfung.** Einzelabgleich der 178 Funde aus 0.48 mit dem Code, Protokoll 36, Weltformat 3.
 - **Feierabend:** Nacht vorspulen, Feierabend je Dorf im laufenden Spiel; dazu Gold als Rohstoff für Leuchtspulen, Handel und Weltenuhr, eigene Klänge für Maschinen und Tiere, Rückfragen beim Clanwechsel.

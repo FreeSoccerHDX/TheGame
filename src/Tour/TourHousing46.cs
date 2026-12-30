@@ -10,7 +10,7 @@ using Gnomeworks.UI;
 
 namespace Gnomeworks;
 
-// 0.46 late dwellings (rules: src/Game/Housing45.cs, models: HouseModels46.cs): tour step "housing46" and multiplayer group
+// 0.46 late dwellings (rules: src/Game/Housing45.cs, models: src/World/Rise): tour step "housing46" and multiplayer group
 // "housing46" (tools/mp_test.ps1).
 public partial class Main
 {

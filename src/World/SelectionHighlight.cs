@@ -17,14 +17,14 @@ namespace Gnomeworks.World;
 /// </summary>
 /// <remarks>
 /// Technique: stencil outline. A copy of the object's mesh (welded, smooth normals) is drawn
-/// three times in the transparent pass: a mask that writes stencil 1 over the whole silhouette
+/// four times in the transparent pass: a soft tint of the visible surface (shaders/highlight_tint.gdshader), a mask that writes stencil 1 over the whole silhouette
 /// (shaders/highlight_mask.gdshader), then a thin line and a wider faint halo, each the same mesh
 /// grown by a fixed number of screen pixels and drawn only where the stencil is still 0
 /// (shaders/highlight_outline.gdshader). So the outline is a clean band outside the silhouette at
 /// every zoom, never fills the object (a crown cut away by CanopyFade stays see-through; the band
 /// of a cut crown is dropped for hover, kept faint for the target, using the canopy globals) and
-/// never covers the visible player figure (stencil 64, CharacterModel). The mask also gives the
-/// object's visible surface a very soft rim tint (flashes on a new target). Ground rings are
+/// never covers the visible player figure (stencil 64, CharacterModel). The tint pass gives the
+/// object's visible surface a very soft rim (flashes on a new target). Ground rings are
 /// terrain-following disc meshes (shaders/highlight_ring.gdshader) built once per target. Target
 /// outline and ring keep a faint x-ray where something opaque hides them.
 /// The setters may be called every frame or only on changes (same id / pile = no reset, no pulse);
@@ -61,7 +61,7 @@ public partial class SelectionHighlight : Node3D
     // Order in the transparent pass (character x-ray and water are 0): the rings first, so the
     // figure's silhouette is drawn over them and highlight masks do not cut them; then masks,
     // lines and halos. Floating texts and pile icons (9, 10) stay on top.
-    const int RingPriority = -1, MaskPriority = 1, LinePriority = 2, HaloPriority = 3;
+    const int RingPriority = -1, TintPriority = 0, MaskPriority = 1, LinePriority = 2, HaloPriority = 3;
 
     // Ring disc: centre + RingRings circles of RingSegments vertices (fixed topology).
     const int RingSegments = 48, RingRings = 10;
@@ -83,7 +83,7 @@ public partial class SelectionHighlight : Node3D
     {
         public Node3D Root;
         public readonly MeshInstance3D[] Parts = new MeshInstance3D[2];
-        public ShaderMaterial Mask, Line, Halo;
+        public ShaderMaterial Tint, Mask, Line, Halo;
         public bool Shown;
     }
 
@@ -134,7 +134,7 @@ public partial class SelectionHighlight : Node3D
     // Per instance (not static), so nothing outlives the world.
     readonly ArrayMesh[] _nodeMeshes = new ArrayMesh[TreeKinds.LayerCount];
     ArrayMesh _sackMesh, _knotMesh;
-    Shader _maskShader, _outlineShader, _ringShader;
+    Shader _tintShader, _maskShader, _outlineShader, _ringShader;
     float[] _rockExtent; // horizontal mesh vertices of the rock (x, y, z triples), for the ring radius
 
     // Ring build buffers (reused).
@@ -535,9 +535,9 @@ public partial class SelectionHighlight : Node3D
         o.Halo.SetShaderParameter(PAlpha, alpha * haloAlpha);
         o.Halo.SetShaderParameter(PWidth, haloPx);
         o.Halo.SetShaderParameter(POccluded, haloXray);
-        o.Mask.SetShaderParameter(PTintColor, color);
-        o.Mask.SetShaderParameter(PTint, tint);
-        o.Mask.SetShaderParameter(PEnergy, energy);
+        o.Tint.SetShaderParameter(PTintColor, color);
+        o.Tint.SetShaderParameter(PTint, tint);
+        o.Tint.SetShaderParameter(PEnergy, energy);
     }
 
     static void ApplyRing(Ring r, Color color, float energy, float radius, float flash, float alpha, float glow, float fill, float xray)
@@ -649,6 +649,7 @@ public partial class SelectionHighlight : Node3D
         _built = true;
 
         CanopyFade.EnsureGlobals(); // the outline shader reads the canopy fade's global parameters
+        _tintShader = GD.Load<Shader>("res://shaders/highlight_tint.gdshader");
         _maskShader = GD.Load<Shader>("res://shaders/highlight_mask.gdshader");
         _outlineShader = GD.Load<Shader>("res://shaders/highlight_outline.gdshader");
         _ringShader = GD.Load<Shader>("res://shaders/highlight_ring.gdshader");
@@ -683,10 +684,12 @@ public partial class SelectionHighlight : Node3D
         var o = new Outline
         {
             Root = new Node3D { Name = name, Visible = false },
+            Tint = new ShaderMaterial { Shader = _tintShader, RenderPriority = TintPriority },
             Mask = new ShaderMaterial { Shader = _maskShader, RenderPriority = MaskPriority },
             Line = new ShaderMaterial { Shader = _outlineShader, RenderPriority = LinePriority },
             Halo = new ShaderMaterial { Shader = _outlineShader, RenderPriority = HaloPriority },
         };
+        o.Tint.NextPass = o.Mask;
         o.Mask.NextPass = o.Line;
         o.Line.NextPass = o.Halo;
         for (int i = 0; i < o.Parts.Length; i++)
@@ -696,7 +699,7 @@ public partial class SelectionHighlight : Node3D
             {
                 Name = "Part" + i,
                 Mesh = mesh,
-                MaterialOverride = o.Mask,
+                MaterialOverride = o.Tint,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 GIMode = GeometryInstance3D.GIModeEnum.Disabled,
                 Visible = i == 0 || mesh != null,

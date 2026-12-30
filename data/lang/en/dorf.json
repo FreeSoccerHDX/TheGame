@@ -195,7 +195,6 @@
     "{0} im Gebäude": "{0} in the building",
     "{0}, {1} im Inventar": "{0}, {1} in inventory",
     "Es fehlt": "Missing",
-    "zuerst aus dem Dorflager, der Rest aus deinem Inventar": "first from the village storage, the rest from your inventory",
     "je {0}": "per {0}",
     "Kostet nichts": "Costs nothing",
     "{0}{1} · aus Lager: {2} · Inventar: {3}": "{0}{1} · from storage: {2} · inventory: {3}",
@@ -637,7 +636,7 @@
     "Schiff bauen": "Build ship",
     "{0} – für {1} Leute": "{0} – for {1} {1|person|people}",
     "{0} m/s · {1} Leben · {2} s Arbeit": "{0} m/s · {1} health · {2} s of work",
-    "{0} in Auftrag geben. Bezahlt wird {1}.": "Order {0}. Paid {1}.",
+    "{0} in Auftrag geben": "Order {0}",
     "Auftrag streichen – das Material kommt zurück ins Dorflager": "Cancel the order – the material goes back to the village storage"
   },
   "src/UI/HousingSection45.cs": {
@@ -650,10 +649,11 @@
     "Portale deines Dorfes mit ihrem Namen": "Your village's portals with their names"
   },
   "src/UI/PortalWindow.cs": {
+    "Kosten: {0}": "Cost: {0}",
     "Schließen (Esc)": "Close (Esc)",
     "Name des Portals (bis {0} Zeichen)\nErscheint in den Ziellisten aller Portale und auf der Karte.\nLeer = „Portal bei x / z“.": "Name of the portal (up to {0} characters)\nShown in the destination lists of all portals and on the map.\nEmpty = “Portal at x / z”.",
     "Umbenennen\nDen Namen aus dem Feld übernehmen (auch mit Eingabe).": "Rename\nUse the name from the field (Enter works too).",
-    "Kosten je Reise, fällig bei der Abreise (Dorflager, dann Inventar)": "Cost per journey, due on departure (village storage, then inventory)",
+    "Kosten je Reise": "Cost per journey",
     "Kosten einer Reise des Helden\nNahrung zählt jedes Essen nach seinem Nahrungswert.\nGrün: genug im Dorflager, rot: fehlt (vorhanden/nötig).\nForschung im Dorfzentrum und im Labor macht Reisen billiger.": "Cost of one journey of the hero\nFor food, every meal counts by its food value.\nGreen: enough in the village storage, red: missing (available/needed).\nResearch in the town center and the laboratory makes travel cheaper.",
     "Heimportal": "Home portal",
     "Zum Heimportal": "To the home portal",
@@ -668,7 +668,7 @@
     "noch nicht fertig": "not finished yet",
     "{0} m – zu weit": "{0} m – too far",
     "Reisen nicht möglich\n{0}": "Travel not possible\n{0}",
-    "Reisen\nZu {0} ({1} m).\nKostet {2}, {3}.": "Travel\nTo {0} ({1} m).\nCosts {2}, {3}.",
+    "Reisen\nZu {0} ({1} m)\nKosten: {2}": "Travel\nTo {0} ({1} m)\nCost: {2}",
     "Lösen": "Unbind",
     "Als Heimportal binden": "Bind as home portal",
     "Heimportal lösen\nDieses Portal ist dann nicht mehr fest verbunden.": "Unbind home portal\nThis portal is then no longer permanently linked.",
@@ -677,7 +677,6 @@
     "Heim {0} {1} [Reisen]": "Home {0} {1} [Travel]",
     "{0} {1} [Reisen]": "{0} {1} [Travel]",
     "Noch kein anderes Portal. Baue ein zweites Portal (bis {0} m entfernt) oder ein Heimportal an einem beliebigen Ort.": "No other portal yet. Build a second portal (up to {0} m away) or a home portal anywhere.",
-    "Kosten: {0}": "Cost: {0}",
     "Kosten: {0} (fehlt)": "Cost: {0} (missing)",
     "Heimportal: {0}": "Home portal: {0}"
   },
@@ -744,6 +743,7 @@
   "src/UI/RemoteView.cs": {
     "Zu weit weg – nur ansehen": "Too far away – view only",
     "Dein Held ist zu weit weg.\nGeh mit ihm zum Gebäude, um etwas herauszunehmen oder hineinzulegen.": "Your hero is too far away.\nGo to the building with them to take something out or put something in.",
+    "Dein Held ist zu weit weg.\nGeh mit ihm zum Gebäude, um hier etwas zu ändern.": "Your hero is too far away.\nGo to the building with them to change something here.",
     "Dein Held ist zu weit weg.\nGeh mit ihm zum Gebäude, um hier auszubilden.": "Your hero is too far away.\nGo to the building with them to train here."
   },
   "src/UI/ResourceBar.cs": {
@@ -769,7 +769,7 @@
     "{0} abräumen?": "Clear {0}?",
     "Der Bauplatz wird frei. Der Wiederaufbau zum halben Preis ist dann nicht mehr möglich.": "The building spot becomes free. Rebuilding at half price is then no longer possible.",
     "Ruine: {0}": "Ruin: {0}",
-    "Wiederaufbau zum halben Preis, bezahlt {0}": "Rebuild at half price, paid {0}"
+    "Wiederaufbau zum halben Preis": "Rebuilding at half the price"
   },
   "src/UI/SectionFold49.cs": {
     "Einklappen": "Collapse",
@@ -844,10 +844,10 @@
     "{0}\nWird ausgebaut: {1} – {2} %": "{0}\nBeing upgraded: {1} – {2}%",
     "Lagerplatz +{0} %": "Storage space +{0}%",
     "{0}: max.": "{0}: max.",
-    "Stufe {0}: Arbeiter laden {1} s je Stück statt {2} s.": "Level {0}: workers load {1} s per item instead of {2} s.",
-    "Stufe {0}: dieses Lager fasst +{1} % seiner Grundmenge.\nForschung schaltet die Stufen frei (jetzt bis Stufe {2}).": "Level {0}: this storage holds +{1}% of its base amount.\nResearch unlocks the levels (now up to level {2}).",
-    "{0} ausbauen\n{1}\nKosten ({2}): {3}\nDas Material im Lager liegt schon hier: Es wird sofort gebaut.\n{4} s Arbeit („Bauen“).\n{5}": "Upgrade {0}\n{1}\nCost ({2}): {3}\nThe material in storage is already here: Building starts at once.\n{4} s of work (“Build”).\n{5}",
-    "{0} ausbauen\n{1}\nKosten ({2}): {3}\nDas Material im Lager liegt schon hier: Es wird sofort gebaut.\n{4} s Arbeit („Bauen“).": "Upgrade {0}\n{1}\nCost ({2}): {3}\nThe material in storage is already here: Building starts at once.\n{4} s of work (“Build”)."
+    "Stufe {0}: Arbeiter laden {1} s je Stück statt {2} s": "Level {0}: workers load {1} s per item instead of {2} s",
+    "Stufe {0}: dieses Lager fasst +{1} % seiner Grundmenge\nForschung schaltet die Stufen frei (jetzt bis Stufe {2})": "Level {0}: this storage holds +{1}% of its base amount\nResearch unlocks the levels (now up to level {2})",
+    "{0} ausbauen\n{1}\nKosten:\n{2}\n{3} s Arbeit („Bauen“)\n{4}": "Upgrade {0}\n{1}\nCost:\n{2}\n{3} s of work (“Build”)\n{4}",
+    "{0} ausbauen\n{1}\nKosten:\n{2}\n{3} s Arbeit („Bauen“)": "Upgrade {0}\n{1}\nCost:\n{2}\n{3} s of work (“Build”)"
   },
   "src/UI/TowerSection.cs": {
     "Bogenschützen holen": "Call archers",
@@ -856,7 +856,7 @@
     "Ein Platz weniger – ein Bogenschütze steigt herab\nund bewacht den Platz neben dem Turm.": "One place fewer – an archer climbs down\nand guards the spot next to the tower.",
     "Ein Platz mehr – ein freier Bogenschütze\nin der Nähe steigt auf.": "One place more – a free archer\nnearby climbs up.",
     "Selbst reparieren": "Repair yourself",
-    "Dein Held hämmert am Turm, bis er heil ist\n(Material aus dem Dorflager, der Rest aus deinem Inventar).": "Your hero hammers at the tower until it is whole\n(material from the village storage, the rest from your inventory).",
+    "Dein Held hämmert am Turm, bis er heil ist": "Your hero hammers at the tower until it is whole",
     "Stufe {0}: Reichweite {1} m · {2} Schaden je Pfeil · ein Pfeil je {3} s und Schütze": "Level {0}: Range {1} m · {2} damage per arrow · one arrow every {3} s per archer",
     "Reichweite {0} m · {1} Schaden je Pfeil · ein Pfeil je {2} s und Schütze": "Range {0} m · {1} damage per arrow · one arrow every {2} s per archer",
     "{0}\nBei Alarm steigen freie Bogenschützen in der Nähe auf alle Plätze.\nNur Bogenschützen besetzen Türme – Arbeiter haben keinen Bogen.": "{0}\nDuring an alarm, free archers nearby climb to all places.\nOnly archers man towers – workers have no bow.",
@@ -889,7 +889,7 @@
     "Bewohner {0} / {1} (davon {2}) · Unterhalt {3} Nahrung pro Minute · Nahrung im Lager {4}": "Villagers {0} / {1} (including {2}) · Upkeep {3} food per minute · Food in storage {4}",
     "Achtung: die Nahrung reicht nicht für den Unterhalt": "Warning: there is not enough food for the upkeep",
     "{0} ist noch nicht freigeschaltet.\n{1}\n(Knopf „Forschung“ oben rechts: Kriegsakademie)": "{0} is not unlocked yet.\n{1}\n(“Research” button at the top right: war academy)",
-    "{0} ausbilden ({1} s):\n{2}\nBezahlt wird {3}.": "Train {0} ({1} s):\n{2}\nPaid {3}.",
+    "{0} ausbilden ({1} s):\n{2}": "Train {0} ({1} s):\n{2}",
     "Niemand in Ausbildung.": "Nobody in training.",
     "Sammelpunkt: gesetzt ({0}, {1}) – Fahne in der Welt": "Rally point: set ({0}, {1}) – flag in the world",
     "Sammelpunkt: keiner – neue Truppen bleiben am Gebäude": "Rally point: none – new troops stay at the building",
@@ -921,12 +921,14 @@
     "Wohnplätze: {0}": "Housing: {0}",
     "Reichweite +{0} m durch den Ausbau": "Range +{0} m from the upgrade",
     "{0} Drohnen · Reichweite {1} m": "{0} {0|drone|drones} · Range {1} m",
-    "Stufe {0} bringt:\nKosten ({1}): {2}\n{3}": "Level {0} brings:\nCost ({1}): {2}\n{3}",
-    "Stufe {0} bringt:\nKosten ({1}): {2}": "Level {0} brings:\nCost ({1}): {2}",
+    "Stufe {0} bringt:\nKosten: {1}\n{2}": "Level {0} brings:\nCost: {1}\n{2}",
+    "Stufe {0} bringt:\nKosten: {1}": "Level {0} brings:\nCost: {1}",
     "Stufe {0} bringt": "Level {0} brings",
     "Auf Stufe {0} ausbauen": "Upgrade to level {0}",
-    "{0}Material aus dem Lager wird reserviert, Träger bringen es zum Gebäude.\nWas du im Inventar hast, übergibst du sofort.\nArbeiter bauen den Ausbau wie eine kleine Baustelle ({1} s Arbeit); das Gebäude arbeitet weiter.\nEisenbarren: Minen an eisenhaltigen Hängen fördern Eisenerz,\nder Ofen schmilzt 2 Eisenerz zu 1 Eisenbarren. Dann ins Dorflager bringen.": "{0}Material from storage is reserved, carriers bring it to the building.\nWhat you have in your inventory you hand over at once.\nWorkers build the upgrade like a small construction site ({1} s of work); the building keeps working.\nIron bars: mines on slopes with iron yield iron ore,\nor the oven smelts 2 iron ore into 1 iron bar. Then take them to the village storage.",
-    "{0}Material aus dem Lager wird reserviert, Träger bringen es zum Gebäude.\nWas du im Inventar hast, übergibst du sofort.\nArbeiter bauen den Ausbau wie eine kleine Baustelle ({1} s Arbeit); das Gebäude arbeitet weiter.": "{0}Material from storage is reserved, carriers bring it to the building.\nWhat you have in your inventory you hand over at once.\nWorkers build the upgrade like a small construction site ({1} s of work); the building keeps working."
+    "{0}\nKosten:\n{1}\nArbeiter („Bauen“): {2} s, das Gebäude arbeitet weiter\nEisenbarren: Minen an eisenhaltigen Hängen fördern Eisenerz,\nder Ofen schmilzt 2 Eisenerz zu 1 Eisenbarren. Dann ins Dorflager bringen.": "{0}\nCost:\n{1}\nWorkers (“Build”): {2} s, the building keeps working\nIron bars: mines on slopes with iron dig iron ore,\nthe furnace smelts 2 iron ore into 1 iron bar. Then bring them to the village stockpile.",
+    "{0}\nKosten:\n{1}\nArbeiter („Bauen“): {2} s, das Gebäude arbeitet weiter": "{0}\nCost:\n{1}\nWorkers (“Build”): {2} s, the building keeps working",
+    "Kosten:\n{0}\nArbeiter („Bauen“): {1} s, das Gebäude arbeitet weiter\nEisenbarren: Minen an eisenhaltigen Hängen fördern Eisenerz,\nder Ofen schmilzt 2 Eisenerz zu 1 Eisenbarren. Dann ins Dorflager bringen.": "Cost:\n{0}\nWorkers (“Build”): {1} s, the building keeps working\nIron bars: mines on slopes with iron dig iron ore,\nthe furnace smelts 2 iron ore into 1 iron bar. Then bring them to the village stockpile.",
+    "Kosten:\n{0}\nArbeiter („Bauen“): {1} s, das Gebäude arbeitet weiter": "Cost:\n{0}\nWorkers (“Build”): {1} s, the building keeps working"
   },
   "src/UI/VillageWindow.cs": {
     "Arbeit": "Work",
@@ -1017,7 +1019,7 @@
     "Niemand baut gerade. Arbeiter kommen über „Bauen“, oder du baust selbst.": "Nobody is building right now. Workers come through “Build”, or you build yourself.",
     "Für den nächsten Abschnitt fehlt noch Material.": "Material is still missing for the next section.",
     "Alles Material ist da.": "All the material is there.",
-    "Material (Dorflager, dann Inventar)": "Material (village storage, then inventory)",
+    "Material": "Material",
     "„{0}“ beginnen": "Start “{0}”",
     "Arbeitszeit: {0} Arbeiterminuten. Je mehr Arbeiter bauen, desto schneller geht es.\n{1}": "Work time: {0} worker {0|minute|minutes}. The more workers build, the faster it goes.\n{1}",
     "Dein Clan hat das große Ziel erreicht. Dauerhafter Bonus: {0}.\n{1}": "Your clan has reached the great goal. Permanent bonus: {0}.\n{1}"

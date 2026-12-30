@@ -83,6 +83,23 @@ public partial class Main
                           && column.RowTexts[0].Contains("Testwarnung 39") && column.PanelRect.End.Y <= GetViewport().GetVisibleRect().End.Y + 0.5f;
             await Shot(dir, "warn44_history");
             GD.Print($"[auto] warn44: history open {column.Expanded} all read {allRead}, capped at {column.Log.Entries.Count}, on screen {column.PanelRect.End.Y <= GetViewport().GetVisibleRect().End.Y + 0.5f} ok={all && capped}");
+            // 0.52.1: whatever the number and length of the lines, the list keeps its size (the scroll bar made it jump each frame).
+            int restless = 0;
+            for (int lines = 4; lines <= 16; lines++)
+            {
+                column.Log.Clear();
+                for (int i = 0; i < lines; i++) column.Log.Add("test", $"Warnung {i}: {string.Concat(Enumerable.Repeat("Lager ist voll ", 1 + (i + lines) % 4))}", TestClock);
+                await Frames(6);
+                var calm = column.PanelRect;
+                bool still = true;
+                for (int f = 0; f < 6; f++)
+                {
+                    await Frames(1);
+                    still &= column.PanelRect.Size.IsEqualApprox(calm.Size);
+                }
+                if (!still) restless++;
+            }
+            GD.Print($"[auto] warn44: list keeps its size with 4 to 16 long lines, restless {restless} ok={restless == 0}");
             column.Toggle();
 
             // 4) A click on a line pans the camera there.

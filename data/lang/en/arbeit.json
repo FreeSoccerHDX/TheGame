@@ -718,6 +718,9 @@
     "Herausgeholt – wartet auf deinen Befehl": "Taken out – waiting for your order",
     "Arbeitet drinnen": "Working inside"
   },
+  "src/Game/WorkerThirst52.cs": {
+    "Kein Wasser im Dorflager: Arbeiter sind durstig und arbeiten langsamer. Ein Brunnen mit Arbeiter hilft.": "No water in the village storage: workers are thirsty and work more slowly. A well with a worker helps."
+  },
   "src/Main/MainTech.cs": {
     "team={0} age={1} researched={2} queue={3} school={4} storage={5}": "team={0} age={1} researched={2} queue={3} school={4} storage={5}",
     "Zeitalter: {0}\nNächstes: {1} (Forschung im Dorfzentrum)": "Age: {0}\nNext: {1} (research in the town center)",
@@ -846,7 +849,7 @@
     "Wird gebaut: {0} %": "Under construction: {0}%",
     "Erst wird „{0}“ fertig gebaut.": "“{0}” is being finished first.",
     "Doppelt so viel Erz, dafür weniger Stein.": "Twice as much ore, but less stone.",
-    "Kosten (Dorflager, dann Inventar)": "Cost (village storage, then inventory)",
+    "Kosten": "Cost",
     "Fokus auf Stufe {0}": "Focus to level {0}",
     "{0}\n{1} s Arbeit („Bauen“); die Mine arbeitet weiter.\n{2}": "{0}\n{1} s of work (“Build”); the mine keeps working.\n{2}",
     "{0}\n{1} s Arbeit („Bauen“); die Mine arbeitet weiter.": "{0}\n{1} s of work (“Build”); the mine keeps working."
@@ -873,8 +876,7 @@
     "{0}: 1 je {1} alle {2} s (mit Hirte) · {3} Nahrung pro Stück": "{0}: 1 per {1} every {2} s (with a herder) · {3} food per piece",
     "{0}: 1 je {1} alle {2} s (mit Hirte)": "{0}: 1 per {1} every {2} s (with a herder)",
     "Wächst die Herde über {0}, schlachtet der Hirte das überzählige Tier ({1} Fleisch, {2}).": "If the herd grows beyond {0}, the herder slaughters the surplus animal ({1} meat, {2}).",
-    "{0} kaufen ({1} Nahrung)": "Buy {0} ({1} food)",
-    "Bezahlt wird {0}.": "Paid {0}."
+    "{0} kaufen ({1} Nahrung)": "Buy {0} ({1} food)"
   },
   "src/UI/JobsSection.cs": {
     "1 Arbeiter": "1 worker",
@@ -943,7 +945,6 @@
     "Neu: {0}": "New: {0}",
     "Jetzt: Arbeiter-{0}": "Now: worker {0}",
     "Feste Reihenfolge: braucht zuerst „{0}“": "Fixed order: needs “{0}” first",
-    "Kosten kommen zuerst aus dem Dorflager, der Rest aus deinem Inventar.": "Costs are paid from village storage first, the rest from your inventory.",
     "✓ Vorhanden (Start der Welt)": "✓ Available (from the start)",
     "Erforschen": "Research",
     "Warteschlange {0}": "Queue: {0}",

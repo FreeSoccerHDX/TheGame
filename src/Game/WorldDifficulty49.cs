@@ -15,12 +15,12 @@ public sealed record WorldDifficulty(string Key, string Label, string Text, Enem
 
     public static readonly IReadOnlyList<WorldDifficulty> All = new[]
     {
-        new WorldDifficulty("relaxed", "Entspannt", "Keine Überfälle, nur scheue Wölfe. KI-Dörfer wachsen langsam. Arbeiter wiederholen Befehle von Anfang an.",
+        new WorldDifficulty("relaxed", "Entspannt", "Keine Überfälle, nur scheue Wölfe. KI-Dörfer wachsen langsam.",
             EnemyMode.Peaceful, AiVillageRules.Easy, IntelligenceRules.RepeatLevel, false),
         new WorldDifficulty("normal", "Normal", "Wolfsrudel und Banditen, Überfälle wachsen mit deinem Dorf. Für das erste Spiel empfohlen.",
-            EnemyMode.Normal, AiVillageRules.DefaultDifficulty, IntelligenceRules.StartLevel, false),
+            EnemyMode.Normal, AiVillageRules.DefaultDifficulty, IntelligenceRules.WorldStart, false),
         new WorldDifficulty("hard", "Schwer", "Mehr und stärkere Gegner, schnelle KI-Dörfer. Dein Held muss essen und trinken.",
-            EnemyMode.Strong, AiVillageRules.Hard, IntelligenceRules.StartLevel, true),
+            EnemyMode.Strong, AiVillageRules.Hard, IntelligenceRules.WorldStart, true),
     };
 
     /// <summary>The difficulty these values belong to, or <see cref="Own"/>.</summary>

@@ -201,6 +201,8 @@ public sealed class OnboardFacts
 
     public int Age => Tech == null ? 0 : TechRules.AgeIndex(Tech);
     public int WorkerLevel => Village?.RulesOf(Team)?.Level ?? IntelligenceRules.StartLevel;
+    /// <summary>0.52.1: a worker level the world started with: nothing to research, so no task.</summary>
+    public bool Given(OnboardTaskDef t) => t.Kind == OnboardRules.Level && t.Amount <= (Village?.RulesOf(Team)?.Start ?? IntelligenceRules.StartLevel);
 }
 
 /// <summary>Rules of the task list, the tips and the key bar.</summary>

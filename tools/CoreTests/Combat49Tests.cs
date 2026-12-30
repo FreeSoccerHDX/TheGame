@@ -18,6 +18,7 @@ public static class Combat49Tests
         add("combat49: the banner's texts for every state", BannerTexts);
         add("combat49: a raid is announced, counted down, counted off and ended for its clan", RaidStates);
         add("combat49: a raider lets go of a hero it cannot catch and turns on somebody close by", Targets);
+        add("combat49: 0.52.1 an enemy turns on whoever hits it, at once, also from outside its leash", FightsBack);
         add("combat49: the wolf event brings what the colony can take and says so", Wolves);
         add("combat49: a defeated hero keeps his arrows, his goods stay marked (also after loading), the killer is named", Death);
         add("combat49: the dodge roll: pause, protection, refused when down; hits are avoided", Dodge);
@@ -255,6 +256,33 @@ public static class Combat49Tests
         Run(b, 4, () => b.A.EnemyTargetOf(id) != (0, 0));
         Assert.True(b.A.EnemyTargetOf(id).Net == Me, $"the hero is nearer: {b.A.EnemyTargetOf(id)}");
         Assert.True(b.A.Units.Get(worker) != null && e != null, "both live");
+    }
+
+    static void FightsBack()
+    {
+        // It goes for a worker; the hero hits it: it turns on him at once.
+        var b = Setup(130, 0);
+        long worker = b.A.SpawnWorker(Team, 107, 0);
+        long id = b.A.SpawnEnemy("bandit", 103, 0, 103, 0);
+        var e = b.A.Units.Get(id);
+        b.A.VitalsOf(Me).Set(100, 100, 100);
+        Run(b, 4, () => b.A.EnemyTargetOf(id).Unit == worker);
+        Assert.Equal(worker, b.A.EnemyTargetOf(id).Unit, "after the worker");
+        b.A.UpdatePosition(Me, e.X - 1.2, e.Z, false);
+        b.A.Handle(Me, new HitEnemyCommand(id));
+        Assert.True(e.Damage > 0, "the blow hit");
+        Assert.Equal(Me, b.A.EnemyTargetOf(id).Net, "it turns on the hero at once");
+
+        // Far from home: it does not walk back while he keeps hitting it.
+        double leash = EnemyDatabase.Get("bandit").Leash;
+        b = Setup(103 + leash + 6, 0);
+        id = b.A.SpawnEnemy("bandit", 103 + leash + 4.8, 0, 103, 0);
+        e = b.A.Units.Get(id);
+        b.A.VitalsOf(Me).Set(100, 100, 100);
+        b.A.Handle(Me, new HitEnemyCommand(id));
+        Assert.True(e.Damage > 0, "hit outside the leash");
+        Run(b, 2);
+        Assert.Equal(Me, b.A.EnemyTargetOf(id).Net, "fights back outside its leash");
     }
 
     static void Wolves()

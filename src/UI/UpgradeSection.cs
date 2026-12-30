@@ -141,11 +141,11 @@ public partial class UpgradeSection : PanelContainer
         var purse = PaySource.Of(village, team, session?.Inventory, b); // 0.39: the building itself, stockpile, backpack
         string missing = village == null ? "" : PayRules.Missing(cost, purse) ?? "";
         _detail.TooltipText = "";
-        _detailPlain = $"Stufe {level + 1} bringt:\nKosten ({PayRules.TextSources}): {UpgradeRules.CostText(cost)}"
+        _detailPlain = $"Stufe {level + 1} bringt:\nKosten: {UpgradeRules.CostText(cost)}"
             + (missing.Length > 0 ? $"\n{missing}" : "");
         _detail.Text = $"Stufe {level + 1} bringt:"; // 0.49: what is missing stands red in the cost table and, with its places, in the button's tooltip
         var costRows = TableRules.CostRows(cost, village == null ? null : purse.Have);
-        UiTables.Fill(_costs, new[] { new TableRow("Kosten (Dorflager, dann Inventar)", "") }.Concat(costRows));
+        UiTables.Fill(_costs, new[] { new TableRow("Kosten", "") }.Concat(costRows));
         _upgrade.Visible = true;
         _upgrade.Text = $"Auf Stufe {level + 1} ausbauen";
         string age = HousingRules.AgeProblem(def, level + 1, TechRules.AgeIndex(session?.Tech?.Of(team))); // 0.45
@@ -155,8 +155,8 @@ public partial class UpgradeSection : PanelContainer
             _detailPlain = $"{age}\n{_detailPlain}";
         }
         _upgrade.Disabled = missing.Length > 0 || age != null;
-        _upgrade.TooltipText = (age != null ? UiTables.Colored(age, RowTone.Bad) + "\n" : "") + (missing.Length > 0 ? UiTables.Colored(missing, RowTone.Bad) + "\n" : "") // 0.36: what is missing, in red; 0.39: and where it lies
-            + "Material aus dem Lager wird reserviert, Träger bringen es zum Gebäude.\nWas du im Inventar hast, übergibst du sofort.\n" + $"Arbeiter bauen den Ausbau wie eine kleine Baustelle ({UpgradeRules.Seconds(def, level + 1):0} s Arbeit); das Gebäude arbeitet weiter."
+        _upgrade.TooltipText = (age != null ? UiTables.Colored(age, RowTone.Bad) + "\n" : "") + $"Kosten:\n{UiTables.Rich(costRows)}" // 0.52.1: icons, missing ones red
+            + $"\nArbeiter („Bauen“): {UpgradeRules.Seconds(def, level + 1):0} s, das Gebäude arbeitet weiter"
             + (UpgradeRules.IronBars(def, level + 1) > 0 ? "\nEisenbarren: Minen an eisenhaltigen Hängen fördern Eisenerz,\nder Ofen schmilzt 2 Eisenerz zu 1 Eisenbarren. Dann ins Dorflager bringen." : ""); // 0.34
     }
 

@@ -15,6 +15,7 @@ public static class UnitSimTests
 
     public static void Register(Action<string, Action> add)
     {
+        add("unit sim: after a move the load goes to the drop-off that is near now", NearestDropOffAfterMove);
         add("unit sim: a far worker gathers and delivers by timers (coarse, no path search)", CoarseGatherCycle);
         add("unit sim: a coarse worker comes back to the full simulation near a player, on a free spot", Reconstruction);
         add("unit sim: a client gets units only within its interest area, catch-up on approach", InterestFilter);
@@ -87,6 +88,34 @@ public static class UnitSimTests
     }
 
     // ---------------------------------------------------------------- tests
+
+    /// <summary>0.52.1: a worker who used one store takes his next load, far from it, to the drop-off that is near now.</summary>
+    static void NearestDropOffAfterMove()
+    {
+        var w = Setup();
+        const double X = 2000;
+        var far = AddChest(w, (int)X - 3, 0);
+        var near = AddChest(w, (int)X + 40, 0);
+        var at = new List<double>();
+        w.A.DropOffOverride = b => b.Id == far.Id || b.Id == near.Id;
+        w.A.DepositOverride = (team, item, count) => count;
+        w.A.UnitDeposited += (u, item, offered, accepted) => at.Add(u.X);
+        long id = w.A.SpawnWorker(1, X, 2);
+        var unit = w.A.Units.Get(id);
+        void Load(double x)
+        {
+            unit.X = x;
+            unit.Order = UnitOrder.Carry;
+            unit.Carry = unit.Want = "item.wood";
+            unit.CarryCount = 3;
+            unit.Delivering = true;
+            int before = at.Count;
+            Run(w, 40, () => at.Count > before);
+        }
+        Load(X);
+        Load(X + 30);
+        Assert.True(at.Count == 2 && at[0] < X + 10 && at[1] > X + 25, $"each load goes to the near store (handed in at {string.Join(", ", at)})");
+    }
 
     static void CoarseGatherCycle()
     {

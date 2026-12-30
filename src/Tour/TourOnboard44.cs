@@ -66,7 +66,7 @@ public partial class Main
             _session.Inventory.Remove("item.wood", 20);
             await Wait(0.6);
             bool stays = _tasks44.IsDone("wood") && deposit;
-            var chapter = OnboardRules.Chapter(OnboardDatabase.Tasks, 0);
+            var chapter = OnboardRules.Chapter(OnboardDatabase.Tasks, 0).Where(t => !TaskFacts().Given(t)).ToList();
             bool tasksOk = listShown && first0 == "[ ] Holz sammeln 0/20" && first1 == "[x] Holz sammeln" && saved1 && stays
                 && ui.TasksTitle.Contains($"Aufgaben {chapter.Count(t => _tasks44.IsDone(t.Id))}/{chapter.Count} · {TechDatabase.Ages[0].Name}");
 

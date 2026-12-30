@@ -56,7 +56,7 @@ public static class StableModels
         root.AddChild(head);
         Cyl(head, 0.13f, 0.15f, 0.6f, Coat, new Vector3(0, 0.05f, 0.1f), new Vector3(-35, 0, 0));
         Box(head, new Vector3(0.2f, 0.22f, 0.5f), Coat, new Vector3(0, 0.25f, -0.2f), new Vector3(15, 0, 0));
-        Box(head, new Vector3(0.06f, 0.4f, 0.1f), Mane, new Vector3(0, 0.25f, 0.25f), new Vector3(-35, 0, 0));
+        Box(head, new Vector3(0.06f, 0.4f, 0.1f), Mane, new Vector3(0, 0.23f, 0.2f), new Vector3(-35, 0, 0));
         foreach (var x in new[] { -0.07f, 0.07f })
             Cyl(head, 0f, 0.04f, 0.14f, Coat, new Vector3(x, 0.44f, -0.02f));
         // Hay inside and a bale outside, a water trough at the side.

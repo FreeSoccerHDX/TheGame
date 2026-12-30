@@ -28,7 +28,7 @@
       "id": "wiki.start",
       "title": "Erste Schritte",
       "category": "grundlagen",
-      "text": "Du führst einen Helden und ein Dorf aus Arbeiter-Gnomen. Der Held kann selbst fällen, abbauen und bauen – die meiste Arbeit machen aber die Arbeiter.\n\n- Am Dorfzentrum zwei Arbeiter ausbilden und einen zum Baum schicken.\n- Mit {key:toggle_build} das Baumenü öffnen: zuerst eine Sammlerhütte für Nahrung, dann ein Lager nah am Wald und eine Hütte.\n- „Arbeiter: Wiederholen“ und „Arbeiter: Dorf koordiniert“ erforschen: Danach arbeitet das Dorf von selbst.\n- „Tragekörbe“ erforschen und ins Zeitalter Dorf aufsteigen.\n\nDie Aufgaben oben links führen dich durch alle Zeitalter. „Zeig mir“ öffnet das passende Fenster.",
+      "text": "Du führst einen Helden und ein Dorf aus Arbeiter-Gnomen. Der Held kann selbst fällen, abbauen und bauen – die meiste Arbeit machen aber die Arbeiter.\n\n- Am Dorfzentrum zwei Arbeiter ausbilden und einen zum Baum schicken.\n- Mit {key:toggle_build} das Baumenü öffnen: zuerst eine Sammlerhütte für Nahrung, dann ein Lager nah am Wald und eine Hütte.\n- „Arbeiter: Dorf koordiniert“ erforschen: Danach arbeitet das Dorf von selbst.\n- „Tragekörbe“ erforschen und ins Zeitalter Dorf aufsteigen.\n\nDie Aufgaben oben links führen dich durch alle Zeitalter. „Zeig mir“ öffnet das passende Fenster.",
       "see": ["wiki.mouse", "wiki.workers", "wiki.forestry"],
     },
     {
@@ -52,7 +52,7 @@
       "title": "Zeitalter",
       "category": "grundlagen",
       "aliases": ["Forschung"],
-      "text": "Es gibt {ages:count} Zeitalter: {ages:names}. Jedes schaltet neue Gebäude und Forschungen frei und erlaubt mehr Bewohner. Das Baumenü zeigt die Gebäude des nächsten Zeitalters grau, spätere noch nicht.\n\n**Forschung:** im Dorfzentrum „Forschung und Zeitalter“. Jede Forschung läuft in ihrem Gebäude (Dorfzentrum, Schule, Labor, Kriegsakademie) und kostet aus dem Dorflager. Das nächste Zeitalter läuft neben der übrigen Forschung des Dorfzentrums.",
+      "text": "Es gibt {ages:count} Zeitalter: {ages:names}. Jedes schaltet neue Gebäude und Forschungen frei und erlaubt mehr Bewohner. Das Baumenü zeigt die Gebäude des nächsten Zeitalters grau, spätere noch nicht. Das Dorfzentrum bekommt in jedem Zeitalter ein neues Aussehen.\n\n**Forschung:** im Dorfzentrum „Forschung und Zeitalter“. Jede Forschung läuft in ihrem Gebäude (Dorfzentrum, Schule, Labor, Kriegsakademie) und kostet aus dem Dorflager. Das nächste Zeitalter läuft neben der übrigen Forschung des Dorfzentrums.",
       "see": ["building.school", "building.laboratory"],
     },
     {
@@ -68,7 +68,7 @@
       "title": "Hunger und Durst",
       "category": "grundlagen",
       "aliases": ["Durst", "Hunger"],
-      "text": "Eine Einstellung pro Welt (Standard aus). Ist sie an, sinken Sättigung und Wasser des Helden. Essen: Rechtsklick im Inventar. Trinken: {key:command} auf Wasser oder einen Brunnen. Leer sinkt das Leben.",
+      "text": "Eine Einstellung pro Welt (Standard aus). Ist sie an, sinken Sättigung und Wasser des Helden, und Arbeiter essen und trinken aus dem Dorflager: jeder 1 Wasser pro Minute. Ohne Wasser arbeiten sie langsamer, ein Brunnen mit Arbeiter reicht für 30. Essen: Rechtsklick im Inventar. Trinken: {key:command} auf Wasser oder einen Brunnen. Leer sinkt das Leben.",
       "see": ["wiki.food", "building.well"],
     },
     {
@@ -221,7 +221,7 @@
       "title": "Arbeiter-Stufen",
       "category": "arbeiter",
       "aliases": ["Arbeiter-Stufe"],
-      "text": "Neue Welten beginnen auf Arbeiter-Stufe 0 (beim Anlegen einstellbar). Höhere erforschst du im Dorfzentrum unter „Forschung und Zeitalter“, der Reiter „Arbeit“ zeigt die jetzige.\n\n- 0 Befehle: nur was du sagst\n- 1 Wiederholen: bleiben an ihrer Arbeit\n- 2 Dorf koordiniert: suchen sich Aufträge selbst\n- 3 Selbstständig\n- 4 Programmierbar: Wenn-dann-Regeln\n- 5 Vernetzt: Der freie Arbeiter mit dem kürzesten Weg übernimmt den Auftrag",
+      "text": "Neue Welten beginnen auf Arbeiter-Stufe 1 (beim Anlegen einstellbar). Höhere erforschst du im Dorfzentrum unter „Forschung und Zeitalter“, der Reiter „Arbeit“ zeigt die jetzige.\n\n- 0 Befehle: nur was du sagst\n- 1 Wiederholen: bleiben an ihrer Arbeit\n- 2 Dorf koordiniert: suchen sich Aufträge selbst\n- 3 Selbstständig\n- 4 Programmierbar: Wenn-dann-Regeln\n- 5 Vernetzt: Der freie Arbeiter mit dem kürzesten Weg übernimmt den Auftrag",
       "see": ["wiki.jobs"],
     },
     {
@@ -243,7 +243,7 @@
       "title": "Wohnen",
       "category": "arbeiter",
       "aliases": ["Wohnhaus", "Häuser", "Hausbonus"],
-      "text": "Jeder Arbeiter braucht einen Platz. Die Hütte (5) baust du aus: im Dorf zum Haus (7), im Handwerk zum Großen Haus (9). Dazu kommen das Langhaus (14, ab Handwerk) und das Steinhaus (18, ab Ritterzeit, aus Steinziegeln), später das Mietshaus (30 bis 50, ab Dampfzeit) und der Wohnblock (60 bis 100, ab Elektrozeit). Die größeren Ausbauten brauchen Tuch aus der Weberei.\n\n**Hausbonus:** Wer nachts im Haus schläft, arbeitet am nächsten Tag 10 % schneller.\n\n**Bedürfnisse:** Größere Häuser geben den Bonus nur mit mehreren Sorten Nahrung im Lager (2 bis 4) und einem Brunnen in der Nähe, Mietshaus und Wohnblock brauchen dazu Strom. Fehlt etwas, entfällt nur der Bonus. Das Hausfenster zeigt, was fehlt.",
+      "text": "Jeder Arbeiter braucht einen Platz. Die Hütte (5) baust du aus: im Dorf zum Haus (7), im Handwerk zum Großen Haus (9). Dazu kommen das Langhaus (14 bis 20, ab Handwerk) und das Steinhaus (18 bis 26, ab Ritterzeit), später das Mietshaus (30 bis 50, ab Dampfzeit) und der Wohnblock (60 bis 100, ab Elektrozeit). Die größeren Ausbauten brauchen Tuch aus der Weberei.\n\n**Hausbonus:** Wer nachts im Haus schläft, arbeitet am nächsten Tag 10 % schneller.\n\n**Bedürfnisse:** Größere Häuser geben den Bonus nur mit mehreren Sorten Nahrung im Lager (2 bis 4) und einem Brunnen in der Nähe, Mietshaus und Wohnblock brauchen dazu Strom. Fehlt etwas, entfällt nur der Bonus. Das Hausfenster zeigt, was fehlt.",
       "see": ["building.house", "building.longhouse", "building.stone_house", "building.tenement", "building.apartment_block", "wiki.night_rest"],
     },
     {

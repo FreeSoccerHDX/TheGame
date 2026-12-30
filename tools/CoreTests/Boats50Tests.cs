@@ -19,7 +19,7 @@ public static class Boats50Tests
 {
     const int P1 = NetConst.HostNetId, P2 = 2, P3 = 3;
     const int Team = VillageRules.DefaultTeam;
-    const string BoatSum = "DB1BF2B8A9C7F2B4", FishSum = "79A74704F3F4C317";
+    const string BoatSum = "559B27E7B8777ED2", FishSum = "CBDF554A4D54D16B";
 
     static readonly JsonSerializerOptions Opt = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 

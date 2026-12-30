@@ -272,6 +272,7 @@ public partial class Hud : Control
     {
         Debug.Title = _worldName;
         Debug.Toggle();
+        Debug.MoveToFront(); // 0.52.1: with its ZIndex above every other window
         _hintBar.Visible = Debug.IsOpen;
         _fps.Visible = GameSettings.Current.ShowFps && !Debug.IsOpen;
     }
@@ -292,7 +293,6 @@ public partial class Hud : Control
     {
         ShowControlHint();
         _refresh = 0;
-        if (Debug.IsOpen && !DebugAccess49.Allowed) ToggleDebug(); // 0.49: switched off in the options
     }
 
     /// <summary>Shows the control hint in the bottom bar.</summary>

@@ -19,7 +19,7 @@ namespace Gnomeworks.UI;
 /// <param name="AiVillages">0.47 world option "KI-Dörfer": how well and fast AI villages follow (AiVillageRules: 0 Leicht, 1 Mittel, 2 Schwer).</param>
 /// <param name="WonderLegacy">0.49 world option "Erbe der Weltenuhr": a big start stock (open once a wonder was finished).</param>
 public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal", Gnomeworks.Game.ModSelection Mods = null,
-    string Events = "normal", int SeasonDays = Gnomeworks.Game.SeasonRules.DefaultSeasonDays, int WorkerStart = Gnomeworks.Game.IntelligenceRules.StartLevel,
+    string Events = "normal", int SeasonDays = Gnomeworks.Game.SeasonRules.DefaultSeasonDays, int WorkerStart = Gnomeworks.Game.IntelligenceRules.WorldStart,
     string MapType = "continent", bool LandBridges = true, bool GameSpeed = true, bool NightRest = true,
     int PopulationLimit = Gnomeworks.Game.PopulationRules.DefaultWorldLimit, int OreDeposits = Gnomeworks.Game.DepositRules.DefaultOption,
     int AiVillages = Gnomeworks.Game.AiVillageRules.DefaultDifficulty, bool WonderLegacy = false);
@@ -180,7 +180,7 @@ public partial class NewWorldDialog : Control
         AddRow(grid, "Ereignisse", _events);
         _workerStart = new OptionButton { Name = "WorkerStart", SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
         _workerStart.AddThemeFontSizeOverride("font_size", 17);
-        for (int l = 0; l <= Gnomeworks.Game.IntelligenceRules.MaxStart; l++) _workerStart.AddItem(Gnomeworks.Game.IntelligenceRules.LevelText(l) + (l == Gnomeworks.Game.IntelligenceRules.StartLevel ? " (Standard)" : ""));
+        for (int l = 0; l <= Gnomeworks.Game.IntelligenceRules.MaxStart; l++) _workerStart.AddItem(Gnomeworks.Game.IntelligenceRules.LevelText(l) + (l == Gnomeworks.Game.IntelligenceRules.WorldStart ? " (Standard)" : ""));
         _workerStart.TooltipText = string.Join("\n", Enumerable.Range(0, Gnomeworks.Game.IntelligenceRules.MaxStart + 1)
             .Select(l => $"{Gnomeworks.Game.IntelligenceRules.LevelText(l)}: {Gnomeworks.Game.IntelligenceRules.Description(l)}")) + "\nHöhere Stufen erforscht das Dorf im Dorfzentrum.";
         _workerText = UiTheme.Label("", 13, UiTheme.TextDim);
@@ -189,7 +189,7 @@ public partial class NewWorldDialog : Control
         _workerStart.ItemSelected += SelectWorkerStart;
         AddRow(grid, "Arbeiter", _workerStart);
         AddRow(grid, "", _workerText);
-        SelectWorkerStart(Gnomeworks.Game.IntelligenceRules.StartLevel);
+        SelectWorkerStart(Gnomeworks.Game.IntelligenceRules.WorldStart);
         RefreshDifficulty49();
 
         var buttons = UiTheme.HBox(12);

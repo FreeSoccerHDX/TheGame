@@ -8,7 +8,7 @@ namespace Gnomeworks.World;
 static partial class Look48
 {
     static readonly StandardMaterial3D[] Ashlars = { StoneLight, C(0.72f, 0.70f, 0.66f), C(0.65f, 0.64f, 0.61f), C(0.75f, 0.72f, 0.66f), C(0.61f, 0.59f, 0.55f) };
-    static readonly StandardMaterial3D ClanGreen = C(0.25f, 0.45f, 0.30f), ClanGreenDark = C(0.18f, 0.33f, 0.23f);
+    static readonly StandardMaterial3D ClanGreen = C(0.25f, 0.45f, 0.30f);
 
     // ---------------------------------------------------------------- shared parts
 
@@ -77,7 +77,7 @@ static partial class Look48
     /// <summary>A burning torch in an iron holder on a wall face.</summary>
     static void Torch(Node3D face, float x, float y)
     {
-        Beam(face, new Vector3(x, y - 0.16f, -0.02f), new Vector3(x, y + 0.1f, -0.14f), 0.045f, WoodDark);
+        Beam(face, new Vector3(x, y - 0.26f, 0.05f), new Vector3(x, y + 0.1f, -0.14f), 0.045f, WoodDark);
         Cyl(face, 0.06f, 0.035f, 0.09f, Iron, new Vector3(x, y + 0.11f, -0.145f), null, 7);
         Cyl(face, 0f, 0.05f, 0.17f, Glass, new Vector3(x, y + 0.23f, -0.145f), null, 6);
     }
@@ -111,46 +111,6 @@ static partial class Look48
             }
             _detail = false;
         }
-    }
-
-    // ---------------------------------------------------------------- stone tower (2 × 2)
-
-    /// <summary>The stone tower without its archer; the deck lies at height − 1.3 m.</summary>
-    public static Node3D StoneTowerBody(float height)
-    {
-        var root = new Node3D();
-        var rng = Start(530);
-        float deck = height - 1.3f;
-        Box(root, 1.9f, 0.9f, 1.9f, StoneDark, new Vector3(0, -0.42f, 0)); // in the ground, for slopes
-        for (int i = 0; i < 2; i++) Box(root, 2.16f - i * 0.05f, 0.2f, 2.16f - i * 0.05f, i == 0 ? StoneDark : Stone, new Vector3(0, 0.1f + i * 0.19f, 0));
-        SquareTower(root, 0, 0, 0.36f, deck - 0.5f, Mathf.RoundToInt((deck - 0.5f) / 0.3f), 0.965f, 0.9f, rng);
-        for (int s = 0; s < 4; s++)
-        {
-            var face = Face(root, s, 1.88f, 1.88f, 0);
-            Slit(face, 0, deck * 0.76f);
-            if (s != 0) Slit(Group(face, new Vector3(0, 0, -0.035f)), 0, deck * 0.3f, 0.45f);
-            for (int i = 0; i < 5; i++) // corbels under the platform
-            {
-                float x = -0.8f + i * 0.4f;
-                Box(face, 0.16f, 0.17f, 0.2f, StoneLight, new Vector3(x, deck - 0.24f, 0.0f));
-                Box(face, 0.14f, 0.15f, 0.12f, Stone, new Vector3(x, deck - 0.39f, 0.02f));
-            }
-            var top = Face(root, s, 2.28f, 2.28f, deck + 0.12f);
-            Box(top, 2.28f - s % 2 * 0.4f, 0.42f, 0.2f, Joint, new Vector3(0, 0.21f, 0.1f));
-            StoneWall(top, 2.24f, 0.42f, Ashlars, rng, 0.21f, 0.9f);
-            Merlons(Group(top, new Vector3(0, 0.42f, 0)), 2.28f, 4, 0.4f, 0.2f, 0.1f);
-        }
-        Box(root, 2.24f, 0.26f, 2.24f, StoneDark, new Vector3(0, deck, 0));
-        for (int i = 0; i < 6; i++) Box(root, 1.86f, 0.03f, 0.29f, Pick(rng, Boards), new Vector3(0, deck + 0.14f, -0.775f + i * 0.31f));
-        // Arched door with steps, torches, the clan's cloth and ivy on the corner.
-        var front = Face(root, 0, 2.02f, 2.02f, 0);
-        Door(front, 0, 0.36f, 0.66f, 1.15f, WoodDark, StoneLight, true);
-        for (int i = 0; i < 2; i++) Box(root, 1.0f + i * 0.2f, 0.18f, 0.18f, i == 0 ? StoneLight : Stone, new Vector3(0, 0.27f - i * 0.18f, -1.12f - i * 0.12f));
-        foreach (float x in new[] { -0.62f, 0.62f }) Torch(front, x, 1.35f);
-        WallBanner(Face(root, 0, 1.86f, 1.86f, 0), 0, deck * 0.62f, 0.5f, 0.85f, ClanGreen);
-        Ivy(Face(root, 1, 1.98f, 1.98f, 0.1f), 0.5f, 0.6f, 2.3f, rng);
-        Flag(root, new Vector3(0.78f, deck + 0.14f, 0.78f), 1.9f, 0.7f, 0.4f, ClanGreen, Gold);
-        return root;
     }
 
     // ---------------------------------------------------------------- cannon tower (2 × 2)
@@ -190,7 +150,7 @@ static partial class Look48
         Slit(Group(root, new Vector3(0, 0, -0.92f)), 0, 2.5f);
         Beam(root, new Vector3(0, 4.2f, 0.8f), new Vector3(0, 4.2f, 1.3f), 0.1f, WoodDark);
         Cyl(root, 0.1f, 0.1f, 0.1f, Brass, new Vector3(0, 4.12f, 1.22f), new Vector3(0, 0, 90), 10);
-        Cyl(root, 0.014f, 0.014f, 2.6f, Rope, new Vector3(0, 2.8f, 1.31f), null, 5);
+        Cyl(root, 0.014f, 0.014f, 2.85f, Rope, new Vector3(0, 2.675f, 1.31f), null, 5);
         Barrel(root, new Vector3(0, 1.1f, 1.31f), 0.15f, 0.36f);
         foreach (var (x, z, y) in new[] { (-0.78f, 1.02f, 0.0f), (-0.55f, 1.08f, 0.0f), (-0.67f, 1.05f, 0.18f) }) Ball(root, 0.12f, Iron, new Vector3(x, y + 0.11f, z), null, 9);
         Barrel(root, new Vector3(0.75f, 0, 0.98f), 0.16f, 0.42f);
@@ -304,53 +264,6 @@ static partial class Look48
         Ivy(Face(root, 0, 6.65f, 6.65f, 0.1f), -2.0f, 0.5f, 1.6f, rng);
         Barrel(root, new Vector3(1.95f, 0.05f, -3.62f), 0.2f, 0.52f);
         Crate(root, new Vector3(2.3f, 0.05f, -3.85f), 0.36f, 18);
-        return root;
-    }
-
-    // ---------------------------------------------------------------- stone house (6 × 6)
-
-    /// <summary>The stone house: two storeys of light stone, a gabled middle, a slate roof with two chimneys.</summary>
-    public static Node3D StoneHouse()
-    {
-        var root = new Node3D();
-        var rng = Start(533);
-        const float w = 5.1f, d = 4.6f, y = 0.35f, h1 = 2.2f, h2 = 1.9f, eave = y + h1 + h2;
-        var blue = C(0.25f, 0.39f, 0.52f);
-        StoneBody(root, 5.7f, y, 5.3f, 0, Masonry, rng, 0, 0, 0.18f);
-        StoneBody(root, w, h1, d, y, Ashlars, rng, 0, 0, 0.28f);
-        StoneBody(root, w - 0.04f, h2, d - 0.04f, y + h1, Ashlars, rng, 0, 0, 0.28f);
-        Box(root, w + 0.18f, 0.14f, d + 0.18f, StoneLight, new Vector3(0, y + h1, 0));
-        Box(root, w + 0.22f, 0.16f, d + 0.22f, StoneLight, new Vector3(0, eave - 0.06f, 0));
-        for (int s = 0; s < 4; s++)
-        {
-            var face = Group(Face(root, s, w, d, y), new Vector3(0, 0, -0.012f));
-            foreach (float x in s % 2 == 0 ? new[] { -1.75f, 1.75f } : new[] { -1.15f, 1.15f })
-            {
-                Window(face, x, 1.2f, 0.56f, 0.78f, blue);
-                Window(face, x, h1 + 0.98f, 0.52f, 0.72f, blue);
-                if (s == 0) FlowerBox(face, x, 0.64f, 0.8f, x < 0 ? Red : Gold);
-            }
-            if (s == 2) Window(face, 0, h1 + 0.98f, 0.52f, 0.72f, blue);
-        }
-        // The middle of the front stands out under its own gable, with the door and a balcony.
-        StoneBody(root, 1.9f, h1 + h2 + 0.2f, 0.5f, y, Ashlars, rng, 0, -d / 2 - 0.02f, 0.28f);
-        var front = Group(root, new Vector3(0, y, -d / 2 - 0.28f));
-        Door(front, 0, 0, 0.92f, 1.5f, blue, StoneLight, true);
-        foreach (float x in new[] { -0.72f, 0.72f }) Lantern(front, new Vector3(x, 1.5f, -0.12f), 1.7f);
-        Window(front, 0, h1 + 1.0f, 0.6f, 0.95f, blue);
-        Box(front, 1.6f, 0.1f, 0.5f, StoneLight, new Vector3(0, h1 + 0.12f, -0.22f));
-        for (int i = 0; i < 9; i++) Box(front, 0.035f, 0.42f, 0.035f, Iron, new Vector3(-0.74f + i * 0.185f, h1 + 0.37f, -0.44f));
-        Box(front, 1.6f, 0.05f, 0.06f, Iron, new Vector3(0, h1 + 0.6f, -0.44f));
-        foreach (float x in new[] { -0.6f, 0.6f }) Beam(front, new Vector3(x, h1 - 0.24f, -0.02f), new Vector3(x, h1 + 0.08f, -0.36f), 0.09f, StoneLight);
-        for (int i = 0; i < 2; i++) Box(root, 1.5f + i * 0.3f, 0.17f, 0.24f, i == 0 ? StoneLight : Stone, new Vector3(0, 0.25f - i * 0.17f, -2.74f - i * 0.16f));
-        Gable(root, w, d, eave, 2.05f, 0.16f, 0.2f, 9, 0.36f, 0.06f, Slate, Ashlars[2], WoodDark, rng);
-        FrontGable(root, 0, -1.55f, 2.1f, 1.9f, eave + 0.18f, 0.95f, 5, 0.3f, Slate, Ashlars[2], WoodDark, rng);
-        RoundWindow(Group(root, new Vector3(0, eave + 0.3f, -2.6f)), 0, 0.22f, 0.2f, WoodLight);
-        foreach (int s in new[] { 1, 3 }) foreach (float x in new[] { -0.45f, 0.45f }) Window(Face(root, s, w, d, eave), x, 0.6f, 0.34f, 0.5f, null, false);
-        foreach (float x in new[] { -1.75f, 1.75f }) Chimney(root, new Vector3(x, eave + 0.9f, 0.75f), 0.52f, 1.75f, Masonry, rng);
-        Ivy(Face(root, 0, w, d, y), 2.35f, 0.45f, 2.4f, rng);
-        foreach (float x in new[] { -2.4f, -1.2f, 1.2f, 2.4f }) Plant(root, new Vector3(x, 0.02f, -2.82f), 0.2f, Mathf.Abs(x) > 2 ? Cream : Red, rng);
-        Barrel(root, new Vector3(-2.35f, 0.02f, 2.78f), 0.18f, 0.5f, Water);
         return root;
     }
 

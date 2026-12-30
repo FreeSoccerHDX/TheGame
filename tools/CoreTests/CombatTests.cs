@@ -22,6 +22,7 @@ public static class CombatTests
         add("combat: enemies.json loads (kinds, spawn, modes); the world option parses (old worlds = peaceful)", Data);
         add("combat: the hero's weapon (club > axe > fists), reach and rate checked by the authority, loot pile at death", HeroHits);
         add("combat: wolves notice by the aggro radius, chase, bite, and give up at the leash (home, healed)", AggroLeash);
+        add("combat: 0.52.1 an enemy that cannot move on keeps its wounds; no healing while it is shot at", StuckKeepsWounds);
         add("combat: peaceful wolves run away and never bite", Peaceful);
         add("combat: an attacked worker runs away (0.36: no longer fights back); right-click orders attack", WorkerDefends);
         add("combat: a hurt worker flees to the town centre, heals there faster and goes back to work", WorkerFlees);
@@ -189,6 +190,35 @@ public static class CombatTests
         w.Changes.Now += 1;
         w.A.Handle(Me, new HitEnemyCommand(worker));
         Assert.Equal(0f, w.A.Units.Get(worker).Damage, "workers cannot be hit by the hero");
+    }
+
+    static void StuckKeepsWounds()
+    {
+        // No way home (water all round): the wounds stay.
+        var w = Setup(px: 120, pz: 0, townCentre: false);
+        long id = w.A.SpawnEnemy(CombatRules.Wolf, 100, 0, 100, 0);
+        var wolf = w.A.Units.Get(id);
+        (wolf.X, wolf.Z) = (126, 0);
+        w.A.GroundAt = (x, z) => Dist(x, z, 126, 0) < 4 ? 2f : -6f;
+        Run(w, 3, () => Hits(w).Count > 0);
+        wolf.Damage = 10;
+        w.A.UpdatePosition(Me, 100 + EnemyDatabase.Get(CombatRules.Wolf).Leash + 15, 0, false);
+        Run(w, 4);
+        Assert.True(Dist(wolf.X, wolf.Z, 100, 0) > 10, $"not home ({wolf.X:0.0}, {wolf.Z:0.0})");
+        Assert.True(wolf.Damage >= 9, $"cannot move on: no healing (damage {wolf.Damage:0.0})");
+
+        // At home, shot at by a hero it cannot reach: it gives up the chase, but stays wounded.
+        w = Setup(px: 106, pz: 0, townCentre: false);
+        id = w.A.SpawnEnemy(CombatRules.Wolf, 100, 0, 100, 0);
+        wolf = w.A.Units.Get(id);
+        w.A.GroundAt = (x, z) => x is > 102.5 and < 104.5 ? -6f : 2f;
+        float least = float.MaxValue;
+        w.A.HurtForTest(id, 10);
+        Run(w, 4, () => { least = Math.Min(least, wolf.Damage); return false; });
+        Assert.True(least >= 9, $"hit a moment ago: no healing at home (damage {least:0.0})");
+        w.A.UpdatePosition(Me, 300, 0, false);
+        Run(w, 40, () => wolf.Damage == 0);
+        Assert.Equal(0f, wolf.Damage, "left alone at home: healed later");
     }
 
     static void AggroLeash()

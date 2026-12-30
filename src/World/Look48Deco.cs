@@ -135,7 +135,7 @@ static partial class Look48
             Box(root, 0.11f, 0.045f, 0.5f, Wood, new Vector3(x, 0.71f, 0.0f)); // arm rest
             Cyl(root, 0.06f, 0.06f, 0.05f, Wood, new Vector3(x, 0.7f, -0.25f), null, 10);
         }
-        Box(root, 1.46f, 0.06f, 0.05f, WoodDark, new Vector3(0, 0.17f, 0.02f));
+        Box(root, 1.46f, 0.06f, 0.05f, WoodDark, new Vector3(0, 0.355f, 0.02f)); // 0.52.1: joins the side rails
         for (int i = 0; i < 4; i++) Box(root, 1.78f, 0.045f, 0.105f, Boards[(i + 1) % 4], new Vector3(R(rng, -0.01f, 0.01f), 0.46f + i % 2 * 0.004f, -0.2f + i * 0.118f));
         foreach (float y in new[] { 0.6f, 0.94f }) Box(root, 1.5f, 0.09f, 0.04f, WoodLight, new Vector3(0, y, 0.225f + (y - 0.55f) * 0.19f), new Vector3(11, 0, 0));
         for (int i = 0; i < 9; i++)
@@ -645,6 +645,7 @@ static partial class Look48
         Box(root, 0.035f, 0.022f, 0.17f, WoodDark, new Vector3(0.29f, top + 0.014f, 0.17f), new Vector3(0, -10, 0));
         // The saw hanging on the right side.
         var saw = Group(root, new Vector3(len / 2 + 0.045f, 0.66f, 0.02f));
+        Beam(root, new Vector3(len / 2 - 0.1f, 0.73f, 0.25f), new Vector3(len / 2 + 0.07f, 0.73f, 0.25f), 0.03f, WoodDark); // 0.52.1: its peg
         Beam(saw, new Vector3(0, 0.04f, 0.2f), new Vector3(0, -0.12f, -0.2f), 0.012f, Steel, 0.13f);
         for (int i = 0; i < 8; i++) Box(saw, 0.013f, 0.028f, 0.028f, Steel, new Vector3(0, -0.04f - i * 0.0185f, 0.19f - i * 0.046f), new Vector3(24, 0, 0));
         Ring(saw, 0.032f, 0.06f, Wood, new Vector3(0, 0.07f, 0.23f), new Vector3(0, 0, 90), 9);

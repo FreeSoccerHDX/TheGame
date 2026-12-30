@@ -320,6 +320,13 @@ public partial class PlayerCharacter
                 StopUsing();
                 return;
             }
+            // 0.52.1: a site: a free spot beside it, first one he reaches straight. The point below can lie in the piece of a
+            // fence he has just finished: he was sent to the other side and ran round the whole fence, back and forth.
+            if (_useTries == 1 && !OnStructure && WorkedFromOutside(b) && SpotBeside(new[] { f }) is { } spot)
+            {
+                WalkTo(spot.X, spot.Z);
+                return;
+            }
             // The closest point beside the footprint, from another side on later tries.
             double cx = Math.Clamp(WorldX, f.X0, f.X1), cz = Math.Clamp(WorldZ, f.Z0, f.Z1);
             double ux = WorldX - cx, uz = WorldZ - cz, d = Math.Sqrt(ux * ux + uz * uz);

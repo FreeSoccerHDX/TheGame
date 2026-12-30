@@ -139,7 +139,7 @@ public partial class MenuVillage49 : Node3D
         var (floor, bottom) = Foundations.Extent(world, (x, z) => Ground(x, z));
         var node = new Node3D { Name = $"B{_buildings.Count}", Position = new Vector3((float)area.CenterX, floor, (float)area.CenterZ), Rotation = new Vector3(0f, -Mathf.DegToRad(BuildAngle.Degrees(rot)), 0f) };
         AddChild(node);
-        var model = BuildingModels.Create(def, def.Id == VillageRules.House ? _buildings.Count % 2 : 0);
+        var model = BuildingModels.Create(def, def.Id == VillageRules.House ? _buildings.Count % 2 : def.Id == VillageRules.TownCenter ? 2 : 0);
         if (model != null)
         {
             node.AddChild(model);

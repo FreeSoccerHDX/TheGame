@@ -245,6 +245,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         }
         _building = target;
         _buildingId = b?.Id ?? 0;
+        LookOnly = FarAway();
         _scroll.ScrollVertical = 0;
         _scroll.ScrollHorizontal = 0;
         Visible = true;
@@ -296,6 +297,29 @@ public partial class ResearchWindow : Control, INeedsMouse
         }
     }
 
+    /// <summary>0.52.1: the hero stands too far from the building (without "Gedankenlenkung"): the page only shows, nothing can be started or cancelled.</summary>
+    public bool LookOnly { get; private set; }
+    double _reachCheck;
+    /// <summary>Tours and multiplayer tests research from anywhere (a step of its own checks the reach).</summary>
+    public static bool IgnoreReach { get; set; }
+
+    bool FarAway()
+    {
+        if (IgnoreReach || RemoteView.StaysOpen || _store?.Get(_buildingId) is not { } b) return false;
+        return RemoteView.Beyond(this, b, RemoteView.VillageRange(BuildingDatabase.Get(b.Def)) + (LookOnly ? 0.7 : 1.0)); // 0.3 m: no flicker at the edge
+    }
+
+    void CheckReach(double delta)
+    {
+        if ((_reachCheck -= delta) > 0) return;
+        _reachCheck = 0.25;
+        bool far = FarAway();
+        if (far == LookOnly) return;
+        LookOnly = far;
+        _dirty = true;
+        _shownKey = "";
+    }
+
     public override void _Process(double delta)
     {
         using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
@@ -305,6 +329,7 @@ public partial class ResearchWindow : Control, INeedsMouse
             Close();
             return;
         }
+        CheckReach(delta);
         if (_dirty) Refresh();
         _clockNow += delta; // 0.36: smooth bars between the half-second updates
         UpdateProgress();
@@ -333,6 +358,13 @@ public partial class ResearchWindow : Control, INeedsMouse
     {
         Focus(id);
         return IsOpen && _buttons.TryGetValue(id, out var b) && IsInstanceValid(b) && b.IsVisibleInTree() ? b.GetGlobalRect() : new Rect2();
+    }
+
+    /// <summary>0.52.1 (tests): the action button of a tech or age is there and grey.</summary>
+    public bool ButtonOff(string id)
+    {
+        Focus(id);
+        return _buttons.TryGetValue(id, out var b) && IsInstanceValid(b) && b.Disabled;
     }
 
     /// <summary>Text of the action button of a tech or age ("" if none).</summary>
@@ -485,7 +517,8 @@ public partial class ResearchWindow : Control, INeedsMouse
         string key = Key();
         var t = State;
         var age = TechRules.CurrentAge(t);
-        _subtitle.Text = age == null ? "" : $"Zeitalter: {age.Name}";
+        _subtitle.Text = (age == null ? "" : $"Zeitalter: {age.Name}") + (LookOnly ? (age == null ? "" : " · ") + RemoteView.TextFar : "");
+        _subtitle.AddThemeColorOverride("font_color", LookOnly ? UiTheme.Warning : UiTheme.AccentHover);
         if (key == _shownKey)
         {
             if (_selected != _shownSelected) RefreshDetail(t, TechRules.AgeIndex(t)); // 0.44: only the details change
@@ -997,7 +1030,7 @@ public partial class ResearchWindow : Control, INeedsMouse
             lines.Add($"Jetzt: Arbeiter-{IntelligenceRules.LevelText(TechRules.WorkerLevelOf(t))}");
             if (tech.WorkerLevel > 1 && TechRules.WorkerTech(tech.WorkerLevel - 1) is { } prev) lines.Add($"Feste Reihenfolge: braucht zuerst „{prev.Name}“");
         }
-        if (!done && tech.Cost.Count > 0) lines.Add("Kosten kommen zuerst aus dem Dorflager, der Rest aus deinem Inventar.");
+        if (!done && tech.Cost.Count > 0) lines.Add("Kosten:\n" + UiTables.Rich(TableRules.CostRows(tech.Cost, i => StockOf(i) + HeroOf(i))));
         return string.Join("\n", lines.Where(l => !string.IsNullOrEmpty(l)));
     }
 
@@ -1155,6 +1188,7 @@ public partial class ResearchWindow : Control, INeedsMouse
     /// </summary>
     void AddAction(Container parent, string id, string text, float width, Func<Color> color, Func<string> problem, Func<string> missing, Action pressed)
     {
+        if (LookOnly) problem = () => RemoteView.TextFar;
         string first = problem();
         var why = Wrapped(first ?? "", 12, color(), width);
         why.Name = "Problem";
@@ -1176,6 +1210,7 @@ public partial class ResearchWindow : Control, INeedsMouse
 
     void AddButton(Container parent, string id, string text, bool cancel, string problem, Action pressed)
     {
+        if (LookOnly) problem = RemoteView.TipLook;
         var b = CraftingStyle.SmallButton(text, 0, 28, 14);
         b.Name = "Action";
         b.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
@@ -1203,5 +1238,8 @@ public partial class ResearchWindow : Control, INeedsMouse
         return l;
     }
 
-    void Send(GameCommand command) => _session?.Actions?.Send(command);
+    void Send(GameCommand command)
+    {
+        if (!FarAway()) _session?.Actions?.Send(command);
+    }
 }

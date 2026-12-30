@@ -142,7 +142,7 @@ public partial class IconSheet : Node
             Clip(holder, -0.75f);
             return;
         }
-        var model = BuildingModels.Create(def, tier);
+        var model = BuildingModels.Create(def, StoreRules.IsTownCentre(def) ? 2 : tier);
         if (model == null)
         {
             Terrain(holder, id);

@@ -170,13 +170,13 @@ public partial class Main
         return true;
     }
 
-    void OpenVillage(long buildingId)
+    void OpenVillage(long buildingId, bool look = false)
     {
         _hud.Storage.Close();
         _hud.Crafting.Close();
         _hud.GetNodeOrNull<MachineWindow>("Machine")?.Close();
         StationWindow.Find(_hud)?.Close();
-        VillageWindow.OpenFor(_hud, _session, buildingId);
+        VillageWindow.OpenFor(_hud, _session, buildingId, look);
     }
 
     void StartHeroBuild(Building site)

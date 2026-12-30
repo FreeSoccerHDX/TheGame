@@ -92,7 +92,7 @@ public static class VitalsTests
             Assert.True(def.IsConsumable, $"{def.Id} is consumable");
             Assert.False(def.IsTool, $"{def.Id} is no tool");
         }
-        Assert.Equal(12f, apple.Food, "apple food");
+        Assert.Equal(7f, apple.Food, "apple food (0.52.1: 12 before)");
         Assert.Equal(4f, apple.Water, "apple water");
         Assert.Equal(30f, meat.Food, "dried meat food");
         Assert.False(ItemDatabase.Get(Wood).IsConsumable, "wood is not food");
@@ -211,7 +211,9 @@ public static class VitalsTests
         authority.Handle(Me, new ConsumeSlotCommand(apple));
         authority.Handle(Me, new ConsumeSlotCommand(apple));
         authority.Handle(Me, new ConsumeSlotCommand(apple));
-        Assert.Near(36, v.Food, 1e-3, "three apples");
+        Assert.Near(21, v.Food, 1e-3, "three apples");
+        v.Set(36f, v.Water);
+        authority.Tick(0.1); // no longer low
         Assert.Equal(1f, VitalsRules.SpeedFactor(v, b), "normal speed again");
         sink.Clear();
         authority.Tick(9 * 60); // −12 → 24
@@ -236,11 +238,11 @@ public static class VitalsTests
         authority.Handle(Me, new ConsumeSlotCommand(apple));
         Assert.Equal(2, inv.Count(Apple), "one apple eaten");
         Assert.Equal(2, inv[apple].Count, "taken from exactly that slot");
-        Assert.Near(62, v.Food, 1e-4, "food +12");
+        Assert.Near(57, v.Food, 1e-4, "food +7");
         Assert.Near(94, v.Water, 1e-4, "water +4");
         Assert.Equal(1, sink.Of<InventorySyncEvent>(Me).Count, "inventory sync");
         var ev = sink.Of<VitalsEvent>(Me).Single();
-        Assert.Near(62, ev.Food, 1e-4, "vitals event at once");
+        Assert.Near(57, ev.Food, 1e-4, "vitals event at once");
 
         v.Set(95f, 99.9f);
         authority.Handle(Me, new ConsumeSlotCommand(apple));
@@ -386,7 +388,7 @@ public static class VitalsTests
 
         authority.Handle(Other, new ConsumeSlotCommand(SlotOf(inv2, Meat)));
         Assert.Near(70, v2.Food, 1e-4, "player 2 ate dried meat");
-        Assert.Near(62, v1.Food, 1e-4, "player 1 unchanged");
+        Assert.Near(57, v1.Food, 1e-4, "player 1 unchanged");
         Assert.Equal(1, inv2.Count(Meat), "from player 2's inventory");
         Assert.Equal(2, inv.Count(Apple), "player 1's inventory untouched");
 

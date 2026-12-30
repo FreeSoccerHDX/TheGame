@@ -208,7 +208,7 @@
     "keine Ausgabe": "no output"
   },
   "src/Core/WindowKeeper49.cs": {
-    "Angehalten, solange ein anderes Fenster aktiv ist": "Paused while another window is active"
+    "Angehalten, solange ein anderes Fenster aktiv ist\nAbschalten: Einstellungen, Seite „Grafik & Leistung“, „Im Hintergrund anhalten“": "Paused while another window is active\nTurn off: Settings, page “Graphics & Performance”, “Pause in background”"
   },
   "src/Core/WorldBackups.cs": {
     "Beim Beenden": "On quitting",

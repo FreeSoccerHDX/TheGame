@@ -9,7 +9,7 @@ namespace Gnomeworks.Game;
 public static class GreenhouseRules
 {
     public const string Id = "building.greenhouse", Tech = "tech.greenhouse";
-    public const int GrainPerBatch = 2, ApplesPerBatch = 6;
+    public const int GrainPerBatch = 2, ApplesPerBatch = 10; // 0.52.1: 6 before, an apple feeds less
     public const double BatchSeconds = 60;
     public const string TextNoGrain = "Wartet auf Getreide", TextWork = "Pflegt und pflückt unter Glas";
     public const string TextDetail = "Hier wächst es im Winter so schnell wie im Sommer. Getreide liefert ein Feld.";

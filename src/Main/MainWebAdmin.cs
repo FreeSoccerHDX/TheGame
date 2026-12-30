@@ -537,7 +537,7 @@ public partial class Main
         {
             Seed = SaveSystem.SeedFromText(seedText), SeedText = seedText, Width = width, Height = height,
             Enemies = EnemyModes.Key(EnemyModes.Parse(Str(j, "enemies") ?? "normal")), Events = EventIntensities.Key(Str(j, "events")),
-            WorkerStart = Math.Clamp(Int(j, "workerStart", IntelligenceRules.StartLevel), 0, 2),
+            WorkerStart = Math.Clamp(Int(j, "workerStart", IntelligenceRules.WorldStart), 0, 2),
         };
         ServerMapType(config, mapKey, Bool(j, "landBridges", true) ? "on" : "off", true); // MainMapTypes.cs: the same rules as --map=
         var save = SaveSystem.CreateWorld(name, config);

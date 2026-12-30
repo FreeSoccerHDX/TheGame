@@ -98,6 +98,16 @@ public partial class Main
             string missing = "";
             if (vw != null && level0 < StoreRules.MaxCapacityLevel && _authority.StoreMaxLevel(team) > level0)
             {
+                // 0.52.1: the tooltip shows the cost as icon and amount
+                var over = UiScale.ToWindow(vw.StoreUpgrade.CapacityRect.GetCenter());
+                GetViewport().PushInput(new InputEventMouseMotion { Position = over, GlobalPosition = over });
+                await Wait(0.3);
+                GetViewport().PushInput(new InputEventMouseMotion { Position = over + new Vector2(1, 0), GlobalPosition = over + new Vector2(1, 0) });
+                bool icons = await WaitFor(() => UiTables.LastRich.Contains("[item=") && TooltipStyler.LastWrapped.Contains("Kosten:"), 4);
+                await Wait(0.2);
+                await Shot(dir, "economy36_tooltip");
+                GD.Print($"[auto] economy36: store tooltip with icons '{TooltipStyler.LastWrapped.Replace('\n', '|')}' ok={icons}");
+                GetViewport().PushInput(new InputEventMouseMotion { Position = new Vector2(5, 5), GlobalPosition = new Vector2(5, 5) });
                 started = vw.StoreUpgrade.PressCapacity();
                 reserved = await WaitFor(() => _session.Buildings.Get(tc.Id) is { Upgrade: not null, UpgradeMissing: null, UpgradeWait: null }, 5);
                 await Wait(0.5);

@@ -294,8 +294,10 @@ public partial class TroopWindow : Control, INeedsMouse
             btn.Text = n > 1 ? $"{n} ausbilden" : "Ausbilden";
             btn.Disabled = problem != null;
             string table = UiTables.Rich(costRows);
-            btn.TooltipText = problem == null ? $"{k.Name} ausbilden ({k.TrainSeconds:0} s):\n{table}\nBezahlt wird {PayRules.TextSources}."
-                : TableRules.AllThere(costRows) ? problem : $"{problem}\n{table}";
+            btn.TooltipText = problem == null ? $"{k.Name} ausbilden ({k.TrainSeconds:0} s):\n{table}"
+                : TableRules.AllThere(costRows) ? problem
+                : problem.StartsWith(PayRules.TextMissing) ? $"{k.Name} ausbilden ({k.TrainSeconds:0} s):\n{table}" // 0.52.1: the red row says it
+                : $"{problem}\n{table}";
         }
 
         if (queued == 0)

@@ -21,6 +21,7 @@ public static class WorkerFoodTests
         add("foodstock: 0.32 Nahrung refunds respect the per-item caps; Shift/Ctrl+click deposits one slot or one item", SlotDepositAndRefund);
         add("foodstock: the mirror follows food payments (item entries and change) through VillageEvents", MirrorSync);
         add("workerfood: a hungry worker walks to the town centre, fills its slot, eats; hunger drops", FetchAndEat);
+        add("workerfood: 0.52.1 workers drink from the stock; without water they get slow, told once", Thirst);
         add("workerfood: hungry workers are slower; starving workers stop building until food arrives", HungryAndStarving);
         add("workerfood: the hero gives food into the slot and takes it back (reach, kind, room)", GiveAndTake);
         add("workerfood: hunger rises in the coarse far simulation too; off with hunger/thirst off", CoarseAndNeedsOff);
@@ -89,20 +90,21 @@ public static class WorkerFoodTests
         Assert.Equal(3, w.A.VillageDeposit(Team, Apple, 3), "apples accepted");
         Assert.Equal(2, Stock(w, Bread), "bread stays bread");
         Assert.Equal(3, Stock(w, Apple), "apples stay apples");
-        Assert.Equal(2 * 30 + 3 * 12, Stock(w, Food), "Nahrung = points of all food");
+        Assert.Equal(2 * 30 + 3 * 7, Stock(w, Food), "Nahrung = points of all food");
         Assert.Equal(0, s.RawCount(Team, Food), "no abstract entry");
-        // A cost of 50 Nahrung: from the food with the most points (bread 60 > apples 36), change kept exactly.
+        // A cost of 50 Nahrung: from the food with the most points (bread 60 > apples 21), change kept exactly.
         Assert.Equal(50, s.Take(Team, Food, 50), "50 taken");
-        Assert.Equal(96 - 50, Stock(w, Food), "exactly 50 less");
+        Assert.Equal(81 - 50, Stock(w, Food), "exactly 50 less");
         Assert.True(s.RawCount(Team, Food) < 30, "only a small change entry");
-        Assert.Equal(46, s.Take(Team, Food, 1000), "rest taken, no more than there is");
+        Assert.Equal(31, s.Take(Team, Food, 1000), "rest taken, no more than there is");
         Assert.Equal(0, Stock(w, Food), "empty");
         Assert.Equal(0, s.Of(Team).Count(kv => kv.Value > 0 && (VillageRules.IsFood(kv.Key) || kv.Key == Food)), "no food entries left");
         // Refund / grant: points come back as bread and apples, the rest as change.
         s.Add(Team, Food, 100);
         Assert.Equal(100, Stock(w, Food), "100 back");
         Assert.Equal(3, Stock(w, Bread), "3 bread");
-        Assert.Equal(10, s.RawCount(Team, Food), "10 change (less than an apple)");
+        Assert.Equal(1, Stock(w, Apple), "1 apple");
+        Assert.Equal(3, s.RawCount(Team, Food), "3 change (less than an apple)");
         // Training pays and refunds through the same rules.
         s.Add(Team, Food, 400);
         int before = Stock(w, Food);
@@ -143,6 +145,7 @@ public static class WorkerFoodTests
         Assert.Equal(7, Stock(w, Apple), "seven apples in the stockpile");
         Assert.Equal(4, w.Inv.Count(Wood), "the other slot stays");
         // A full item stays in the inventory.
+        cap = w.A.StorageCapacity(Team, Apple); // 0.52.1: more apples fit than bread
         w.A.Village.Add(Team, Apple, cap - Stock(w, Apple));
         w.Inv.Add(Apple, 3);
         slot = Enumerable.Range(0, w.Inv.SlotCount).First(i => w.Inv[i].Item == Apple);
@@ -204,6 +207,29 @@ public static class WorkerFoodTests
     {
         long id = w.A.SpawnWorker(Team, x, z);
         return w.A.Units.Get(id);
+    }
+
+    static void Thirst()
+    {
+        const string water = VillageRules.Water;
+        var w = Setup();
+        w.A.Village.Add(Team, water, 20);
+        var u = Worker(w, 14, 2);
+        Run(w, 600, dt: 0.5);
+        Assert.True(Stock(w, water) is >= 9 and <= 11, $"about one water a minute ({20 - Stock(w, water)} in 10 minutes)");
+        w.A.Village.Take(Team, water, 100);
+        int Told() => w.Sink.Of<NoticeEvent>().Count(n => n.Text == WorkerThirstRules.TextThirsty);
+        Run(w, 200, dt: 0.5);
+        Assert.Equal(0, Told(), "a dry store is no trouble at once");
+        Run(w, 200, dt: 0.5);
+        Assert.Equal(1, Told(), "thirsty: the village is told once");
+        w.A.Village.Add(Team, water, 5);
+        Run(w, 10, dt: 0.5);
+        Assert.Equal(4, Stock(w, water), "drinks as soon as there is water, one is enough");
+        w.A.Village.Take(Team, water, 100);
+        w.A.NeedsEnabled = false;
+        Run(w, 700, dt: 0.5);
+        Assert.Equal(1, Told(), "hunger and thirst off: no thirst");
     }
 
     static void FetchAndEat()

@@ -367,14 +367,14 @@ public sealed partial class GameAuthority
     /// The drops of one strike: PerUnit for every unit taken plus OnDepleted when the node is used
     /// up, from the deterministic sequence of (seed, node, game time, units before the strike).
     /// </summary>
-    public static List<ItemStack> StrikeDrops(int seed, ResourceId id, ResourceDef def, double now, double unitsBefore, int taken, bool depleted)
+    public static List<ItemStack> StrikeDrops(int seed, ResourceId id, ResourceDef def, double now, double unitsBefore, int taken, bool depleted, bool worker = false)
     {
         var drops = new List<ItemStack>();
         if (def == null || taken <= 0) return drops;
         int step = unchecked((int)Math.Floor(now * 8.0) * 64 + (int)unitsBefore);
         var rng = ResourceRules.RngFor(seed, id, step);
-        for (int i = 0; i < taken; i++) ResourceRules.RollDrops(def.PerUnit, rng, drops);
-        if (depleted) ResourceRules.RollDrops(def.OnDepleted, rng, drops);
+        for (int i = 0; i < taken; i++) ResourceRules.RollDrops(def.PerUnit, rng, drops, worker);
+        if (depleted) ResourceRules.RollDrops(def.OnDepleted, rng, drops, worker);
         return drops;
     }
 

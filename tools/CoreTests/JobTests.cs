@@ -104,12 +104,13 @@ public static class JobTests
         Add(w, VillageRules.TownCenter, 0, 0);
         Assert.Equal(200, w.A.StorageCapacity(Team, Wood), "town centre: 200 per item");
         Assert.Equal(int.MaxValue, w.A.StorageCapacity(Team, Food), "0.32: Nahrung (the sum) has no cap of its own");
-        Assert.Equal(60, w.A.StorageCapacity(Team, Apple), "0.32: town centre: 60 of each food item");
+        Assert.Equal(60, w.A.StorageCapacity(Team, "item.bread"), "0.32: town centre: 60 of each food item");
+        Assert.Equal(100, w.A.StorageCapacity(Team, Apple), "0.52.1: more apples fit");
         var lager = Add(w, VillageRules.Storehouse, 10, 0, site: true);
         Assert.Equal(200, w.A.StorageCapacity(Team, Wood), "a storehouse site adds nothing yet");
         w.A.AddBuildWork(lager.Id, 1000);
         Assert.Equal(300, w.A.StorageCapacity(Team, Wood), "finished storehouse: +100");
-        Assert.Equal(90, w.A.StorageCapacity(Team, Apple), "finished storehouse: +30 of each food item");
+        Assert.Equal(150, w.A.StorageCapacity(Team, Apple), "finished storehouse: +30 of each food item");
         Assert.Equal(0, w.A.StorageCapacity(2, Wood) == int.MaxValue ? 0 : 1, "other team without buildings: no limit");
 
         Assert.Equal(250, w.A.VillageDeposit(Team, Wood, 250), "250 fit");
@@ -117,7 +118,7 @@ public static class JobTests
         Assert.Equal(300, w.A.VillageCount(Team, Wood), "full");
         Assert.True(w.A.IsStorageFull(Team, Wood), "IsStorageFull");
         Assert.Equal(0, w.A.StorageFree(Team, Wood), "no room");
-        Assert.Equal(90, w.A.StorageFree(Team, Apple), "room for apples");
+        Assert.Equal(150, w.A.StorageFree(Team, Apple), "room for apples");
 
         // "Alles einlagern" keeps what does not fit.
         w.Inv.Add(Wood, 20);

@@ -15,29 +15,19 @@ public static partial class VillageModels
     public const string SiteName = "Site";
     const string ProgressName = "Progress";
 
-    static StandardMaterial3D _wood, _woodDark, _woodLight, _stone, _stoneDark, _dirt, _glass;
+    static StandardMaterial3D _wood, _woodLight, _stoneDark, _dirt;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.9f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough };
 
     static StandardMaterial3D Wood => Mat(ref _wood, new Color(0.55f, 0.37f, 0.21f));
-    static StandardMaterial3D WoodDark => Mat(ref _woodDark, new Color(0.30f, 0.19f, 0.11f));
     static StandardMaterial3D WoodLight => Mat(ref _woodLight, new Color(0.76f, 0.60f, 0.38f));
-    static StandardMaterial3D Stone => Mat(ref _stone, new Color(0.56f, 0.55f, 0.52f));
     static StandardMaterial3D StoneDark => Mat(ref _stoneDark, new Color(0.40f, 0.39f, 0.37f));
     static StandardMaterial3D Dirt => Mat(ref _dirt, new Color(0.46f, 0.38f, 0.28f), 1f);
-    static StandardMaterial3D Glass => _glass ??= new StandardMaterial3D { AlbedoColor = new Color(0.95f, 0.80f, 0.45f), Roughness = 0.4f, ResourceName = NightGlass.WindowMark }; // 0.49: glows at night
 
     /// <summary>Model for a village model id, or null.</summary>
     public static Node3D Create(string id, BuildingDef def, int tier = 0) => id switch
     {
-        "building.town_center" or "town_center" => Look48.TownCenter(), // 0.48
-        "building.storehouse" or "storehouse" => Look48.Storehouse(),
-        "building.house" or "house" => tier switch { 0 => Look48.Hut(), 1 => Look48.Cottage(), _ => Look48.Townhouse() }, // 0.45: a look per level (HouseModels45.cs)
-        HousingRules.Longhouse or "longhouse" => Look48.Longhouse(),
-        HousingRules.StoneHouse or "stone_house" => Look48.StoneHouse(),
-        HousingRules.Tenement or "tenement" => Tenement(tier), // 0.46 (HouseModels46.cs)
-        HousingRules.ApartmentBlock or "apartment_block" => ApartmentBlock(tier),
         "building.school" or "school" => Look48.School(), // 0.12: research building; 0.48 look
         _ => null,
     };
@@ -45,19 +35,6 @@ public static partial class VillageModels
     static MeshInstance3D Box(Node3D parent, Vector3 size, Material mat, Vector3 pos, Vector3? rotDeg = null)
     {
         var mi = new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = mat, Position = pos };
-        if (rotDeg is { } r) mi.RotationDegrees = r;
-        parent.AddChild(mi);
-        return mi;
-    }
-
-    static MeshInstance3D Cyl(Node3D parent, float top, float bottom, float height, Material mat, Vector3 pos, Vector3? rotDeg = null, int sides = 8)
-    {
-        var mi = new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = top, BottomRadius = bottom, Height = height, RadialSegments = sides, Rings = 1 },
-            MaterialOverride = mat,
-            Position = pos,
-        };
         if (rotDeg is { } r) mi.RotationDegrees = r;
         parent.AddChild(mi);
         return mi;

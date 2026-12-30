@@ -25,8 +25,8 @@ public static class BuildMenuTexts
         ["building.town_center"] = "Herz des Dorfes: Arbeiter, Lager, Wohnraum.",
         ["building.storehouse"] = "Abgabestelle und mehr Lagerplatz.",
         ["building.house"] = "Platz für 5 Arbeiter, ausbaubar bis 9.",
-        ["building.longhouse"] = "Wohnraum für 14 Arbeiter.",
-        ["building.stone_house"] = "Wohnraum für 18 Arbeiter.",
+        ["building.longhouse"] = "Wohnraum für 14 Arbeiter, ausbaubar.",
+        ["building.stone_house"] = "Wohnraum für 18 Arbeiter, ausbaubar.",
         ["building.tenement"] = "Wohnraum für 30 Arbeiter, ausbaubar.", // 0.46
         ["building.apartment_block"] = "Wohnraum für 60 Arbeiter, ausbaubar.",
         ["building.school"] = "Forschung für deine Arbeiter.",
