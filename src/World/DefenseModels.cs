@@ -276,20 +276,26 @@ public static partial class DefenseModels
         return root;
     }
 
-    static Node3D StoneTower(float height)
+    /// <summary>The archer of a tower ("Guard", shown while it is manned); shots start from the height it stands on (0.52.1: BuildingModels.DeckOf).</summary>
+    internal static void Archer(Node3D root, Vector3 at, bool helmet)
     {
-        var root = Look48.StoneTowerBody(height); // 0.48
-        float deck = height - 1.3f;
-        // The archer (shown while the tower is manned).
-        var guard = new Node3D { Name = "Guard", Position = new Vector3(0, deck + 0.15f, 0), Visible = false };
+        root.SetMeta(BuildingModels.DeckMeta, at.Y);
+        var guard = new Node3D { Name = "Guard", Position = at, Visible = false };
         root.AddChild(guard);
         Cyl(guard, 0.16f, 0.2f, 0.75f, Cloth, new Vector3(0, 0.38f, 0), null, 8);
         var head = new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.15f, Height = 0.3f, RadialSegments = 10, Rings = 6 }, MaterialOverride = Skin, Position = new Vector3(0, 0.9f, 0) };
         guard.AddChild(head);
-        Cyl(guard, 0.17f, 0.17f, 0.06f, Iron, new Vector3(0, 1.02f, 0), null, 10);
+        Cyl(guard, 0.17f, 0.17f, 0.06f, helmet ? Iron : Cloth, new Vector3(0, 1.02f, 0), null, 10);
         Box(guard, new Vector3(0.05f, 0.95f, 0.05f), Bow, new Vector3(0.12f, 0.6f, -0.28f));
         Box(guard, new Vector3(0.24f, 0.07f, 0.07f), Skin, new Vector3(0.06f, 0.62f, -0.2f));
-        BakeLater("stone_tower/Guard", guard);
+        BakeLater(helmet ? "stone_tower/Guard" : "tower/Guard", guard);
+    }
+
+    static Node3D StoneTower(float height)
+    {
+        var root = Look48.StoneTowerBody(height); // 0.48
+        float deck = height - 1.3f;
+        Archer(root, new Vector3(0, deck + 0.15f, 0), true);
         return root;
     }
 
@@ -345,16 +351,7 @@ public static partial class DefenseModels
             float t = (y - foot.Y) / along.Y;
             Box(root, new Vector3(0.44f, 0.05f, 0.05f), StakeDark, foot + along * t, new Vector3(lean, 0, 0));
         }
-        // The archer (shown while the tower is manned).
-        var guard = new Node3D { Name = "Guard", Position = new Vector3(0, deck + 0.08f, 0), Visible = false };
-        root.AddChild(guard);
-        Cyl(guard, 0.16f, 0.2f, 0.75f, Cloth, new Vector3(0, 0.38f, 0), null, 8);
-        var head = new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.15f, Height = 0.3f, RadialSegments = 10, Rings = 6 }, MaterialOverride = Skin, Position = new Vector3(0, 0.9f, 0) };
-        guard.AddChild(head);
-        Cyl(guard, 0.17f, 0.17f, 0.06f, Cloth, new Vector3(0, 1.02f, 0), null, 10);
-        Box(guard, new Vector3(0.05f, 0.95f, 0.05f), Bow, new Vector3(0.12f, 0.6f, -0.28f), new Vector3(0, 0, 0));
-        Box(guard, new Vector3(0.24f, 0.07f, 0.07f), Skin, new Vector3(0.06f, 0.62f, -0.2f));
-        BakeLater("tower/Guard", guard);
+        Archer(root, new Vector3(0, deck + 0.08f, 0), false);
         return root;
     }
 }
