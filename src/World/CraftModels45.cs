@@ -47,7 +47,7 @@ public static class CraftModels45
         SmeltModels.Box(p, new Vector3(w, h, d), m, new Vector3(x, y, z), rot);
 
     /// <summary>Rows of bricks with gaps: <paramref name="n"/> long, <paramref name="rows"/> high.</summary>
-    static void BrickStack(Node3D root, float x, float y, float z, int n, int rows)
+    internal static void BrickStack(Node3D root, float x, float y, float z, int n, int rows)
     {
         for (int r = 0; r < rows; r++)
             for (int i = 0; i < n; i++)
@@ -82,13 +82,10 @@ public static class CraftModels45
         return root;
     }
 
-    static Node3D WeavingMill()
+    /// <summary>The loom with its moving parts (0.52.1: every level of the Weberei has it, src/World/Rise/WeavingMill.cs).</summary>
+    internal static void AddLoom(Node3D root, Vector3 at)
     {
-        const float front = -0.3f;
-        var root = Look48.WeavingHall(); // 0.48
-        SmeltModels.Door(root, front - 0.14f, 0.85f, 1.75f);
-        // Loom under the porch on the left.
-        var loom = new Node3D { Name = LoomName, Position = new Vector3(-1.08f, 0.1f, -1.1f) };
+        var loom = new Node3D { Name = LoomName, Position = at };
         root.AddChild(loom);
         foreach (float x in new[] { -0.55f, 0.55f })
         {
@@ -110,6 +107,14 @@ public static class CraftModels45
         Box(beater, 1.05f, 0.1f, 0.06f, SmeltModels.WoodDark, 0, -0.36f, 0);
         var shuttle = Box(loom, 0.24f, 0.06f, 0.07f, SmeltModels.Wood, 0, 1.06f, -0.07f);
         shuttle.Name = ShuttleName;
+    }
+
+    static Node3D WeavingMill()
+    {
+        const float front = -0.3f;
+        var root = Look48.WeavingHall(); // 0.48
+        SmeltModels.Door(root, front - 0.14f, 0.85f, 1.75f);
+        AddLoom(root, new Vector3(-1.08f, 0.1f, -1.1f)); // under the porch on the left
         // Wool in a basket and rolls of cloth on a rack on the right.
         SmeltModels.Cyl(root, 0.3f, 0.23f, 0.36f, Wicker, new Vector3(0.95f, 0.28f, -1.5f), null, 10);
         foreach (var (x, y, z) in new[] { (0.87f, 0.5f, -1.5f), (1.04f, 0.5f, -1.42f), (0.97f, 0.56f, -1.58f) })
