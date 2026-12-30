@@ -93,7 +93,7 @@ public partial class Main
 
             // 2) The model: no coplanar faces, drawn for its size.
             var holder = new Node3D();
-            holder.AddChild(PortalModels.Create(def.Id, def));
+            holder.AddChild(BuildingModels.Create(def));
             var hits = ZFightScan.Find(holder);
             foreach (var h in hits.Take(6)) GD.Print($"[auto] portalgate: z-fight {h.A} / {h.B} on {h.Plane}");
             holder.Free();

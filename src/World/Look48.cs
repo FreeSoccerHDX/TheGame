@@ -71,7 +71,7 @@ static partial class Look48
     {
         Model = model + 1000 * _level; // 0.52.1: a level has its own shifts (Look48Levels52.cs)
         _part = _settled = 0;
-        _settle = Trace == null ? Settle.GetValueOrDefault(Model) ?? Settle.GetValueOrDefault(model) : null;
+        _settle = Trace == null ? Settle.GetValueOrDefault(Model) : null;
         return new Random(model);
     }
 

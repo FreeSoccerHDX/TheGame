@@ -12,14 +12,9 @@ namespace Gnomeworks.World;
 // - Fit: a placed mine gets its exterior fitted to the real terrain ("CliffSet": the rock mass hugs the wall behind it,
 //   fills the strip up to it = the solid MineBodyRules boxes) and the plain model is hidden. Rebuilt only when the
 //   footprint, base, level, vein, construction stage or ground change. Same conventions as BuildingModels: origin at the
-//   footprint centre on the ground, front towards −Z. Hooked into BuildingModels.Create and BuildingView.PlaceBuilding.
+//   footprint centre on the ground, front towards −Z. Hooked into Rise/Mine.cs and BuildingView.PlaceBuilding.
 public static class MineModels
 {
-    /// <summary>Model of a mine id (or any def with a "mine" block), or null.</summary>
-    public static Node3D Create(string id, BuildingDef def) =>
-        id == MineRules.Mine || id == "mine" || MineRules.IsWallMine(def) ? Mine(def) : null;
-
-    static Node3D Mine(BuildingDef def) => MineExterior.Commit(PlainOf(def).Value, "Mine");
 
     static Lazy<MineExterior.Shape> PlainOf(BuildingDef def)
     {
@@ -31,7 +26,7 @@ public static class MineModels
         Plain.GetOrAdd((w, d, tier, focus), static s => new Lazy<MineExterior.Shape>(() => PlainShape(s.W, s.D, s.Tier, s.Focus)));
 
     /// <summary>0.52.1: the plain exterior with free places for the works of a look (Look48, Rise/Mine.cs).</summary>
-    public static Node3D Plain0521(Look look) => MineExterior.Commit(PlainOf(5, 4, look.Step, look.Focus).Value, "Mine");
+    public static Node3D PlainFor(Look look) => MineExterior.Commit(PlainOf(5, 4, look.Step, look.Focus).Value, "Mine");
 
     /// <summary>0.52.1: the works by look and ore, baked once; a fitted mine gets a copy (main thread only).</summary>
     static readonly Dictionary<(int Look, VeinKind Ore), PackedScene> Works = new();

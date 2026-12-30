@@ -37,9 +37,7 @@ public static class BuildingModels
         };
         model ??= VillageModels.Create(id, def, tier); // town centre, storehouse, house (0.11)
         model ??= FoodModels.Create(id, def); // field, mill, huts, forester (0.12)
-        model ??= DrillModels.Create(id, def, tier); // Bohrturm (0.46)
         model ??= WonderModels.Create(id, def, tier); // Weltenuhr (0.46)
-        model ??= MineModels.Create(id, def); // mine (0.13)
         model ??= HerdModels.Create(id, def); // pasture, chicken coop (0.14)
         model ??= DefenseModels.Create(id, def); // palisade, gate, watchtower (0.14)
         model ??= ResearchModels.Create(id, def); // barracks, laboratory (0.15)
@@ -50,7 +48,6 @@ public static class BuildingModels
         model ??= WeaponModels.Create(id, def); // Waffenwerkbank, Waffenschmiede (0.34)
         model ??= WarAcademyModels.Create(id, def); // Kriegsakademie (0.37)
         model ??= HarbourModels.Create(id, def); // Hafen, Steg (0.40)
-        if (!rises && LevelLooks.Has(def)) Look48.AddLevel(model, id, tier);
         }
         finally
         {

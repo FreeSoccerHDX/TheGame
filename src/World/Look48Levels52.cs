@@ -112,35 +112,6 @@ static partial class Look48
 
     // ---------------------------------------------------------------- the additions
 
-    /// <summary>The parts a building gains with its level (1 = "II", 2 = "III", with those of II).</summary>
-    public static void AddLevel(Node3D root, string id, int level)
-    {
-        if (root == null || level <= 0) return;
-        id = Plain(id);
-        bool third = level >= 2;
-        switch (id)
-        {
-            case "mine":
-            {
-                foreach (float x in new[] { -1.65f, 1.65f }) LampPole(root, new Vector3(x, 0, -2.0f), 1.7f);
-                Crate(root, new Vector3(-1.62f, 0, -1.55f), 0.42f, 12);
-                Crate(root, new Vector3(-1.2f, 0, -1.75f), 0.34f, -20);
-                Crate(root, new Vector3(-1.5f, 0.42f, -1.55f), 0.3f, 30);
-                // A winding frame over the entrance yard; level III: its cog and lamps.
-                foreach (float x in new[] { -1.15f, 1.15f }) Cyl(root, 0.09f, 0.11f, 3.4f, WoodDark, new Vector3(x, 1.4f, -2.1f), null, 8);
-                Box(root, 2.7f, 0.18f, 0.2f, WoodDark, new Vector3(0, 3.08f, -2.1f));
-                if (!third) break;
-                CogSign(Group(root, new Vector3(0, 3.0f, -2.2f)), 0, 0, 0.42f, Brass);
-                foreach (float x in new[] { -0.8f, 0.8f })
-                {
-                    Cyl(root, 0.015f, 0.015f, 0.3f, Iron, new Vector3(x, 2.88f, -2.1f), null, 5);
-                    Lantern(root, new Vector3(x, 2.68f, -2.1f), 1.5f);
-                }
-                break;
-            }
-        }
-    }
-
     static Vector3 Turn(float degrees, float r) => new(Mathf.Cos(Mathf.DegToRad(degrees)) * r, 0, Mathf.Sin(Mathf.DegToRad(degrees)) * r);
 
     /// <summary>A wall face at distance <paramref name="r"/> of a turned group (round towers).</summary>

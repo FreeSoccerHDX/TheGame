@@ -18,7 +18,7 @@ static partial class Look48
 
     static Node3D MineLevels(Look k)
     {
-        var root = MineModels.Plain0521(k);
+        var root = MineModels.PlainFor(k);
         root.AddChild(MineWorks(k, k.Focus > 0 ? VeinKind.Iron : VeinKind.None));
         return root;
     }
@@ -26,7 +26,7 @@ static partial class Look48
     /// <summary>The works of a placed mine, for the exterior that is fitted to its cliff.</summary>
     public static Node3D MineWorksOf(Look k, VeinKind ore)
     {
-        Dress("mine", k.Key);
+        Dress(k.Key);
         try { return MineWorks(k, ore); }
         finally { Undress(); }
     }
