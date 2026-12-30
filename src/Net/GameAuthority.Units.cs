@@ -88,6 +88,8 @@ public sealed partial class GameAuthority
         public Building Drop;
         public Footprint DropFoot;
         public int DropGen = -1;
+        /// <summary>0.52.1: the shortest distance to <see cref="Drop"/> since it was chosen (CachedDropOff).</summary>
+        public double DropNear;
         /// <summary>0.13: JobTime at which a gatherer without a tool looks into the stockpile again (GameAuthority.Tools.cs).</summary>
         public double NextToolCheck;
         /// <summary>0.13: the tool item whose definition is cached (no item lookup per strike cycle).</summary>
@@ -95,6 +97,8 @@ public sealed partial class GameAuthority
         public ItemDef ToolDef;
         /// <summary>0.15: JobTime at which a hungry worker without food looks into the stockpile again (GameAuthority.WorkerFood.cs).</summary>
         public double NextFoodCheck;
+        /// <summary>0.52.1: play seconds since the last drink (-1 = not set yet), and when he looks for water again (GameAuthority.WorkerThirst52.cs).</summary>
+        public double SinceDrink = -1, NextDrink;
         /// <summary>0.49: the food trip goes to this building because the store has no food (GameAuthority.Famine49.cs; 0 = to the store).</summary>
         public long FoodAt;
         /// <summary>0.36: the store handling time of the current hand-in/take-out has been waited (StoreHandlingWait).</summary>
@@ -702,7 +706,7 @@ public sealed partial class GameAuthority
         WearUnitTool(u, brain ?? Brain(u), node.Def.ToolClass, taken); // 0.13 (GameAuthority.Tools.cs)
         bool depleted = Changes.IsDepleted(id);
         if (depleted) ForgetObstacles(node.X, node.Z);
-        var drops = StrikeDrops(Changes.Seed, id, node.Def, Changes.Now, before, taken, depleted);
+        var drops = StrikeDrops(Changes.Seed, id, node.Def, Changes.Now, before, taken, depleted, worker: true);
         Changes.TryGet(id, out var state);
         var fx = !depleted ? NodeFx.Strike : id.Kind == ResourceKind.Tree ? NodeFx.Felled : NodeFx.Depleted;
         if (_unitCoarseMode) fx = NodeFx.None; // nobody near: no effect to show

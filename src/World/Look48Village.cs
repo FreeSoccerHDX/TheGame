@@ -43,6 +43,7 @@ static partial class Look48
         Cyl(root, 0.06f, 0.17f, 0.24f, Brass, new Vector3(0, by + 0.5f, 0), null, 10);
         Cyl(root, 0.19f, 0.19f, 0.03f, Brass, new Vector3(0, by + 0.38f, 0), null, 10);
         Ball(root, 0.045f, Iron, new Vector3(0, by + 0.34f, 0), null, 6);
+        Box(root, 0.07f, 0.14f, 0.07f, WoodDark, new Vector3(0, by + 0.67f, 0)); // 0.52.1: the bell hangs from the roof beam
         Box(root, 0.98f, 0.09f, 0.98f, WoodDark, new Vector3(0, by + 0.75f, 0));
         Spire(root, new Vector3(0, by + 0.79f, 0), 0.84f, 0.03f, 0.78f, 4, 4, RedTiles);
         Cyl(root, 0.02f, 0.03f, 0.32f, Iron, new Vector3(0, by + 1.68f, 0), null, 5);
@@ -234,7 +235,7 @@ static partial class Look48
         for (int i = 0; i < 4; i++) Ring(tower, tr - 0.012f, tr + 0.022f, Brass, new Vector3(0, 2.38f, 0), new Vector3(90, 22 + i * 45, 0), 20);
         var scope = Group(tower, new Vector3(0.05f, 2.775f, -0.53f));
         scope.Basis = Basis.LookingAt(new Vector3(0.1f, 0.45f, -0.66f), Vector3.Up);
-        Cyl(scope, 0.125f, 0.125f, 0.62f, Brass, new Vector3(0, 0, 0.02f), new Vector3(90, 0, 0), 12);
+        Cyl(scope, 0.125f, 0.125f, 0.74f, Brass, new Vector3(0, 0, -0.04f), new Vector3(90, 0, 0), 12);
         Cyl(scope, 0.155f, 0.155f, 0.09f, Iron, new Vector3(0, 0, -0.42f), new Vector3(90, 0, 0), 12);
         Cyl(scope, 0.115f, 0.115f, 0.03f, C(0.55f, 0.80f, 0.90f), new Vector3(0, 0, -0.46f), new Vector3(90, 0, 0), 12);
         RoundWindow(Group(tower, new Vector3(0, 1.55f, -tr + 0.005f)), 0, 0, 0.17f, Brass);
@@ -281,7 +282,7 @@ static partial class Look48
             float a = Mathf.Tau * i / sides;
             var face = Group(root, new Vector3(Mathf.Sin(a) * 1.21f * cos, 0.26f, Mathf.Cos(a) * 1.21f * cos), Mathf.RadToDeg(a) + 180);
             face.RotationDegrees = new Vector3(-7f, Mathf.RadToDeg(a) + 180, 0);
-            StoneWall(Group(face, new Vector3(0, 0, -0.045f)), 0.88f, 1.0f, Masonry, rng, 0.2f, 0.85f);
+            StoneWall(Group(face, new Vector3(0, 0, 0.01f)), 0.88f, 1.0f, Masonry, rng, 0.2f, 0.85f);
         }
         Frustum(root, 0.84f, 1.08f, 2.3f, Plaster, new Vector3(0, 2.42f, 0), sides);
         for (int i = 0; i < sides; i++)

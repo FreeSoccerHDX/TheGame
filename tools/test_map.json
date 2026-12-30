@@ -17,7 +17,7 @@
       "files": ["ItemPile*.cs", "HeroPileMarker49.cs", "GameAuthority.Piles40.cs"] },
     { "name": "Vitalwerte und Gesundheit", "tour": "vitals,food,welldrink,ui34,combat49", "mp": "vitals,food,ui34",
       "files": ["PlayerVitals.cs", "MealBuff.cs", "VitalsDisplay.cs", "HeroBar.cs", "GameAuthority.Vitals.cs", "GameAuthority.PlayerHealth.cs", "PlayerWellDrink.cs", "MainWell.cs", "WellModels.cs"] },
-    { "name": "Bauen: Karten, Vorschau, Bauplatz", "tour": "building,construction,buildhint,build49,buildmenu44,orders,workorders,digits44", "mp": "building,construction,orders,workorders",
+    { "name": "Bauen: Karten, Vorschau, Bauplatz", "tour": "building,construction,buildhint,build49,fence52,buildmenu44,orders,workorders,digits44", "mp": "building,construction,orders,workorders",
       "files": ["BuildMenu*.cs", "BuildCard.cs", "BuildPrices.cs", "SiteRules49.cs", "PlacementCache.cs", "MainConstruction.cs", "GameAuthority.BuildingOrder.cs", "GameAuthority.SiteClear49.cs", "PlayerBuilding.cs", "GroundSection.cs", "BuildingViewSiteBars.cs", "BuildingViewObstacle49.cs", "SiteDust.cs", "TileBuilder.cs", "AreaOverlay*.cs", "MainHeroAutoBuild.cs"] },
     { "name": "Gebäude: Grundregeln", "tour": "building,construction,village,buildings34,buildings36,sizes37,materials39", "mp": "building,construction,village,buildings34,sizes37,materials39",
       "files": ["Buildings.cs", "BuildingRoles.cs", "BuildingStock.cs", "ModelSizes.cs", "GameAuthority.Building.cs", "PayRules.cs", "GameAuthority.Payments39.cs", "GameAuthority.Builders39.cs", "GameAuthority.Wrecked.cs", "GameAuthority.Inside.cs", "GameAuthority.Occupants.cs", "data/buildings.json"] },

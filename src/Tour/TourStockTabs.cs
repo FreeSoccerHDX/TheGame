@@ -55,7 +55,7 @@ public partial class Main
             int breadMore = _authority.VillageDeposit(team, Bread, 5);
             int appleIn = _authority.VillageDeposit(team, Apple, 5);
             int sum = store.Count(team, VillageRules.Food);
-            GD.Print($"[auto] stocktabs: caps bread {capBread}, apple {capApple}, wood {capWood}, Nahrung without cap {noSum}; full bread takes {breadMore} more, apples {appleIn}, Nahrung {sum} ok={capBread > 0 && capBread < capWood && capApple == capBread && noSum && breadMore == 0 && appleIn == 5 && sum >= capBread * 30}");
+            GD.Print($"[auto] stocktabs: caps bread {capBread}, apple {capApple}, wood {capWood}, Nahrung without cap {noSum}; full bread takes {breadMore} more, apples {appleIn}, Nahrung {sum} ok={capBread > 0 && capBread < capWood && capApple > capBread && noSum && breadMore == 0 && appleIn == 5 && sum >= capBread * 30}");
             store.Take(team, Bread, capBread - 10); // leave room for the later checks
 
             // 2) Tabs: one size on both, the last one is remembered. 0.38: with many kinds in the inventory (a long

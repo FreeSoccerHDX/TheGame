@@ -348,7 +348,7 @@
     {
       "id": "building.longhouse",
       "name": "Langhaus",
-      "description": "Ein langes Holzhaus für 14 Arbeiter. Für den Hausbonus brauchen die Bewohner 2 Sorten Nahrung im Lager und einen Brunnen in der Nähe.",
+      "description": "Ein langes Holzhaus für 14 Arbeiter, ausbaubar auf 17 und 20 Plätze. Für den Hausbonus brauchen die Bewohner 2 Sorten Nahrung im Lager und einen Brunnen in der Nähe.",
       "category": "Dorf",
       "group": "Wohnhaus",
       "age": "age.craft",
@@ -363,12 +363,22 @@
       "icon": "longhouse.png",
       "buildSeconds": 45,
       "population": 14,
-      "housing": { "foods": 2, "well": true },
+      "housing": {
+        "foods": 2, "well": true,
+        // 0.52.1: three levels like the hut
+        "levels": [
+          { "name": "Langhaus", "places": 14 },
+          { "name": "Großes Langhaus", "places": 17, "age": "age.iron", "seconds": 35,
+            "cost": [ { "item": "item.planks", "amount": 40 }, { "item": "item.stone", "amount": 40 }, { "item": "item.iron_bar", "amount": 6 } ] },
+          { "name": "Festhalle", "places": 20, "age": "age.castle", "seconds": 45,
+            "cost": [ { "item": "item.stone_brick", "amount": 40 }, { "item": "item.planks", "amount": 30 }, { "item": "item.cloth", "amount": 6 } ] },
+        ],
+      },
     },
     {
       "id": "building.stone_house",
       "name": "Steinhaus",
-      "description": "Ein zweistöckiges Haus aus Steinziegeln für 18 Arbeiter. Für den Hausbonus brauchen die Bewohner 3 Sorten Nahrung im Lager und einen Brunnen in der Nähe.",
+      "description": "Ein zweistöckiges Haus aus Steinziegeln für 18 Arbeiter, ausbaubar auf 22 und 26 Plätze. Für den Hausbonus brauchen die Bewohner 3 Sorten Nahrung im Lager und einen Brunnen in der Nähe.",
       "category": "Dorf",
       "group": "Wohnhaus",
       "age": "age.castle",
@@ -383,7 +393,16 @@
       "icon": "stone_house.png",
       "buildSeconds": 60,
       "population": 18,
-      "housing": { "foods": 3, "well": true },
+      "housing": {
+        "foods": 3, "well": true,
+        "levels": [
+          { "name": "Steinhaus", "places": 18 },
+          { "name": "Großes Steinhaus", "places": 22, "age": "age.guild", "seconds": 45,
+            "cost": [ { "item": "item.stone_brick", "amount": 40 }, { "item": "item.planks", "amount": 30 }, { "item": "item.cloth", "amount": 6 } ] },
+          { "name": "Herrenhaus", "places": 26, "age": "age.mechanics", "seconds": 60,
+            "cost": [ { "item": "item.stone_brick", "amount": 50 }, { "item": "item.planks", "amount": 30 }, { "item": "item.gear", "amount": 4 } ] },
+        ],
+      },
     },
     // 0.46 (plan46, package D): the dwellings of the late ages. "power" = the residents want electricity for the house
     // bonus (a house never stands still without it); "powerUse" is what the house draws from the net.
@@ -1744,7 +1763,7 @@
     {
       "id": "building.greenhouse",
       "name": "Gewächshaus",
-      "description": "Ein Haus aus Glas und Messing. Bis zu drei Gärtner ziehen darin Äpfel, im Winter so schnell wie im Sommer: Aus 2 Getreide werden 6 Äpfel. Wärme und Licht brauchen Strom.",
+      "description": "Ein Haus aus Glas und Messing. Bis zu drei Gärtner ziehen darin Äpfel, im Winter so schnell wie im Sommer: Aus 2 Getreide werden 10 Äpfel. Wärme und Licht brauchen Strom.",
       "category": "Nahrung",
       "age": "age.gnometech",
       "requires": [ "tech.greenhouse" ],

@@ -49,7 +49,7 @@ public static class TooltipStyler
                 if (!UiTables.IsRich(lines[i])) lines[i] = Wrap(lines[i], font, size);
             string rich = string.Join("\n", lines);
             UiTables.MakeRich(label, rich, font, size);
-            LastWrapped = label.Text;
+            LastWrapped = UiTables.Strip(rich);
             return;
         }
         string wrapped = Wrap(text, font, size);

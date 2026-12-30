@@ -290,7 +290,8 @@
       "category": "food",
       "stackSize": 20,
       "icon": "apple.png",
-      "food": 12,
+      "food": 7, // 0.52.1: 12 before; other food is to be worth the work
+      "storeFactor": 1.67, // more of them fit into the stores: 100 in the town centre, 50 in a storehouse
       "water": 4
     },
     {

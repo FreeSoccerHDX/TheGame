@@ -75,6 +75,7 @@ static partial class Look48
         for (int i = 0; i < 9; i++) Beam(root, new Vector3(-1.88f + i * 0.47f, yf - 0.09f, zf + 0.03f), new Vector3(-1.88f + i * 0.47f, yb - 0.09f, zb - 0.03f), 0.08f, Wood);
         // The sign: a tied sack in a wreath of iron; lanterns, a hoist at the left post.
         var sign = Group(root, new Vector3(0, 2.42f, -pz - 0.2f));
+        foreach (float x in new[] { -0.2f, 0.2f }) Box(sign, 0.035f, 0.035f, 0.2f, Iron, new Vector3(x, 0.53f, 0.11f)); // 0.52.1: hooks in the beam
         foreach (float x in new[] { -0.2f, 0.2f }) Cyl(sign, 0.012f, 0.012f, 0.4f, Iron, new Vector3(x, 0.33f, 0.03f), null, 5);
         Cyl(sign, 0.3f, 0.3f, 0.05f, WoodLight, Vector3.Zero, new Vector3(90, 0, 0), 16);
         Ring(sign, 0.27f, 0.33f, Iron, new Vector3(0, 0, -0.012f), new Vector3(90, 0, 0), 16);
@@ -242,6 +243,7 @@ static partial class Look48
         foreach (float x in new[] { 0.42f, 0.72f })
         {
             Cyl(wall, 0.075f, 0.055f, 0.5f, x < 0.5f ? Red : Boards[2], new Vector3(x, 1.12f, -0.12f), new Vector3(0, 0, 8), 8);
+            Box(wall, 0.05f, 0.05f, 0.16f, Iron, new Vector3(x, 1.24f, -0.04f)); // 0.52.1: its hook
             for (int i = 0; i < 3; i++) Arrow(wall, new Vector3(x - 0.07f + i * 0.03f, 1.58f, -0.13f + i % 2 * 0.03f), new Vector3(x - 0.01f, 1.2f, -0.12f), 0.016f, i == 1 ? Gold : Cream);
         }
         Barrel(root, new Vector3(1.38f, 0.12f, 1.0f), 0.21f, 0.52f);

@@ -94,6 +94,7 @@
     "{0}sees {1} {2}", "{0}removed {1}", "game.register_command: {0}"
   ],
   "ignoreLike": [
+    "^\\[item=$", // tag of a material icon in tooltips (UiTables.Rich)
     "^/[a-z]+( (--ip|<[^>]*>|\\[[^\\]]*\\]))*$", // usage of a chat command: English in every language
     "^\\[(?!/?(b|i|u|color|font|center|url|img|ul|ol|bgcolor|hint)\\b)[a-z0-9 _-]+\\]", // log lines "[save] …"
     "\\(\\?|\\\\[sbdw\\[(]|^\\^|\\[\\]|\\.gz$|yyyy-|CurrentVersion|^[a-z]+:\\{0\\}|^key:|\\{key:\\(|\\{0\\} \\{1\\} \\{2\\}x", // regular expressions, internal keys

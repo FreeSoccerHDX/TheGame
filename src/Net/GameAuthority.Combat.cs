@@ -55,6 +55,10 @@ public sealed partial class GameAuthority
         public bool HasChase;
         public bool Running;
         public bool Returning;
+        /// <summary>0.52.1: came home wounded while the last blow was fresh; heals there a little later.</summary>
+        public bool HealsSoon;
+        /// <summary>0.52.1: when its present target last hit it (an enemy turns on attackers first).</summary>
+        public double TargetHitAt = double.NegativeInfinity;
         /// <summary>0.49 (GameAuthority.Targets49.cs): when it last stood in reach of its target, and whom it leaves alone for a while.</summary>
         public double LastReach, IgnoreUntil = double.NegativeInfinity;
         public long IgnoreUnit;
@@ -404,11 +408,17 @@ public sealed partial class GameAuthority
             c.FleeUntil = _combatClock + 6;
             return;
         }
+        if ((c.TargetUnit != 0 || c.TargetNet != 0) && c.TargetUnit == byUnit && c.TargetNet == byNet)
+        {
+            c.TargetHitAt = c.LastReach = _combatClock; // still at it: it does not let go of him
+            return;
+        }
         if ((c.TargetUnit != 0 || c.TargetNet != 0) && !SwitchesTo49(enemy, c, byUnit, byNet, fromX, fromZ)) return;
-        if (Ignored49(c, byUnit, byNet) && Dist(enemy.X, enemy.Z, fromX, fromZ) > 4) return; // 0.49: it let go of him a moment ago
         if (byUnit != 0 && !FlightRules.CanHit(enemy, Units.Get(byUnit))) return; // 0.46: it cannot reach a drone: goes on with what it does
         if (c.TargetUnit != 0 || c.TargetNet != 0) TargetsSwitched++;
         SetTarget49(c, byUnit, byNet);
+        c.TargetHitAt = _combatClock;
+        c.IgnoreUntil = double.NegativeInfinity; // 0.52.1: whoever hits it is not left alone
         c.HasChase = false;
         c.Returning = false;
     }
@@ -586,7 +596,8 @@ public sealed partial class GameAuthority
         }
         if (TargetOf(c, out double tx, out double tz, out float tr, out Unit tu, out Player tp, out int tnet))
         {
-            if (!CombatRules.WithinLeash(hx, hz, tx, tz, leash))
+            bool angry = _combatClock - c.TargetHitAt < TargetRules49.AngrySeconds; // 0.52.1: not home at once when hit from outside the leash
+            if (!CombatRules.WithinLeash(hx, hz, tx, tz, angry ? leash + TargetRules49.AngryLeash : leash))
             {
                 // Out of the leash: back home (and heal there).
                 c.TargetUnit = 0;
@@ -630,12 +641,21 @@ public sealed partial class GameAuthority
         if (c.Returning)
         {
             c.Running = false;
-            if (Walk(u, b, hx, hz, 2.0, dt) != WalkResult.Walking)
+            var way = Walk(u, b, hx, hz, 2.0, dt);
+            if (way != WalkResult.Walking)
             {
                 c.Returning = false;
-                if (u.Damage > 0) { u.Damage = 0; Mark(u); }
+                // 0.52.1: healed only near home and out of the fight (below). Before, one that could not move on (no way home, or no way
+                // to whoever shot at it from a safe place) was at full health again at once.
+                c.HealsSoon = u.Damage > 0;
             }
             return;
+        }
+        // Came home while the last blow was fresh: healed once the fight is over for RegenDelay seconds.
+        if (c.HealsSoon && !raiding && _combatClock - c.LastHurt >= CombatRules.RegenDelay && Dist(u.X, u.Z, hx, hz) <= kind.WanderRadius + 2)
+        {
+            c.HealsSoon = false;
+            if (u.Damage > 0) { u.Damage = 0; Mark(u); }
         }
         c.Running = raiding && Dist(u.X, u.Z, hx, hz) > 10;
         WanderStep(u, b, c, kind, hx, hz, raiding ? 8 : kind.WanderRadius, dt);

@@ -65,7 +65,12 @@ public partial class WarningColumn : Control
         _header.Pressed += Toggle;
         _header.Draw += DrawSign;
         col.AddChild(_header);
-        _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(Width, 0) };
+        // 0.52.1: the place of the scroll bar is always kept: it made the lines narrower, they wrapped, the list grew, the bar went again …
+        _scroll = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve,
+            CustomMinimumSize = new Vector2(Width, 0),
+        };
         col.AddChild(_scroll);
         _rows = UiTheme.VBox(2);
         _rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;

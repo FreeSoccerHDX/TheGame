@@ -98,7 +98,16 @@ public static class Housing45Tests
         Assert.True(types[2].Cost.Any(c => c.Item == "item.stone_brick"), "Steinhaus costs stone bricks");
         Assert.True(!HousingRules.HasNeeds(house) && types.Skip(1).All(HousingRules.HasNeeds), "only the larger types have needs");
         Assert.Near(0.1, HousingRules.WorkBonus, 1e-6, "bonus of balancing.json");
-        Assert.False(UpgradeRules.CanUpgrade(types[1]) || UpgradeRules.CanUpgrade(types[2]), "the larger types have no levels");
+        // 0.52.1: three levels each; every level more places, from a later age, at a price of known items.
+        Assert.Equal("14,17,20", string.Join(",", types[1].Housing.Levels.Select(l => l.Places)), "Langhaus: places");
+        Assert.Equal("18,22,26", string.Join(",", types[2].Housing.Levels.Select(l => l.Places)), "Steinhaus: places");
+        foreach (var d in types.Skip(1))
+        {
+            Assert.True(UpgradeRules.CanUpgrade(d), $"{d.Id}: can be upgraded");
+            Assert.True(d.Housing.Levels.Skip(1).All(l => l.Seconds > 0 && l.Cost.Count > 0 && l.Cost.All(c => ItemDatabase.Get(c.Item) != null)), $"{d.Id}: level costs");
+            var ages = d.Housing.Levels.Select(l => TechDatabase.Ages.ToList().FindIndex(a => a.Id == (l.Age ?? d.Age))).ToList();
+            Assert.True(ages.Zip(ages.Skip(1), (a, b) => b > a).All(ok => ok), $"{d.Id}: a later age per level");
+        }
     }
 
     static void Levels()

@@ -34,7 +34,7 @@
       "onDepleted": [
         { "item": "item.sticks", "min": 2, "max": 4 },
         { "item": "item.sapling_broadleaf", "min": 1, "max": 1 }, // 0.34: always one (it takes root if left lying, ForestryRules.PileSproutAt)
-        { "item": "item.apple", "min": 1, "max": 3, "chance": 0.4 },
+        { "item": "item.apple", "min": 1, "max": 3, "chance": 0.4, "workerChance": 0.32 },
       ],
       "regenPerHourMin": 0,
       "regenPerHourMax": 0,

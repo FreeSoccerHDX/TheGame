@@ -394,6 +394,10 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Welten:** `schemaVersion` 2; ein dedizierter Server mit älterer Welt endet mit Code 3, ohne etwas zu schreiben.
 * **Tests:** `mp_test.ps1 -Only oremap45,handcart45,leader45,housing45,brickworks45,castle45`.
 
+## 0.52.1 – Protokoll 38 (Stufen für Langhaus und Steinhaus)
+
+- Keine neuen Nachrichten. Neue Gebäudestufen in `data/buildings.json` und geänderte Werte für Äpfel: Server und Spieler brauchen dieselben Daten.
+
 ## 0.52 – Protokoll 37 (Armbrust, Handelsschiffe)
 
 - `TroopArrowEvent` hat `Bolt`: Schuss mit der Armbrust des Helden, nur für Aussehen und Ton. Den Takt des Spannens misst der Server ab dem letzten Armbrustschuss.

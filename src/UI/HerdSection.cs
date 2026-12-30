@@ -83,7 +83,7 @@ public partial class HerdSection : PanelContainer
         _buy.Text = $"{k.Animal} kaufen ({k.BuyCost} Nahrung)";
         string missing = PayRules.Missing(HerdRules.BuyPrice(k), PaySource.Of(session?.Village, VillageRules.TeamOf(b), session?.Inventory)); // 0.39
         _buy.Disabled = h.Count >= k.Capacity || missing != null;
-        _buy.TooltipText = h.Count >= k.Capacity ? $"Kein Platz für weitere {k.Animals}" : missing ?? $"Bezahlt wird {PayRules.TextSources}.";
+        _buy.TooltipText = h.Count >= k.Capacity ? $"Kein Platz für weitere {k.Animals}" : "Kosten:\n" + UiTables.Rich(TableRules.CostRows(HerdRules.BuyPrice(k), PaySource.Of(session?.Village, VillageRules.TeamOf(b), session?.Inventory).Have));
     }
 
     public override void _Process(double delta)

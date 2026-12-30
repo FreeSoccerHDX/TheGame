@@ -15,6 +15,7 @@ namespace Gnomeworks.Tour;
 /// --sheet-upgraded: with the additions of level 3.
 /// --sheet-scan: no pictures, lists faces that would flicker (parts by size @ centre, like the tour steps zfight and rainview).
 /// --sheet-trees: the near tree meshes instead (tree_&lt;kind&gt;.png); --sheet-far: buildings as beyond PartRange (without the fine detail).
+/// --sheet-logic: no pictures, lists parts that hang in the air or stand out of the footprint; --sheet-map: heights over the footprint.
 /// Writes DIR/&lt;id&gt;.png (id without "building.") and, for buildings with further looks, DIR/&lt;id&gt;_t1.png …
 /// </summary>
 public partial class ModelSheet : Node
@@ -25,7 +26,7 @@ public partial class ModelSheet : Node
         {
             string dir = null;
             string[] only = null;
-            bool trees = false, far = false, scan = false, upgraded = false;
+            bool trees = false, far = false, scan = false, upgraded = false, logic = false, map = false;
             string settle = null;
             foreach (string a in OS.GetCmdlineUserArgs())
             {
@@ -34,6 +35,8 @@ public partial class ModelSheet : Node
                 if (a.StartsWith("--sheet-settle=")) settle = a["--sheet-settle=".Length..];
                 scan |= a == "--sheet-scan";
                 upgraded |= a == "--sheet-upgraded";
+                logic |= a == "--sheet-logic"; // 0.52.1: ModelLogic52.cs
+                map |= a == "--sheet-map";
                 far |= a == "--sheet-far";
                 if (a.StartsWith("--sheet-only=")) only = a["--sheet-only=".Length..].Split(',');
             }
@@ -112,11 +115,19 @@ public partial class ModelSheet : Node
                 string id = def.Id.Replace("building.", "");
                 if (only != null && !only.Contains(id)) continue;
                 string last = null;
-                for (int tier = 0; tier <= 4; tier++)
+                for (int tier = 0; tier <= (StoreRules.IsTownCentre(def) ? TechDatabase.Ages.Count - 1 : 4); tier++)
                 {
                     var model = BuildingModels.Create(def, tier);
                     if (model == null) { GD.Print($"sheet {id}: no model"); break; }
-                    if (scan) { Scan(def, id, tier, model, view); if (tier > 1 || !UpgradeRules.CanUpgrade(def)) break; continue; }
+                    if (logic || map)
+                    {
+                        float scale = model.Scale.X;
+                        if (map && tier == 0) GD.Print($"map {id} scale {scale:0.00}\n{ModelLogic.Roofs(model)}{ModelLogic.Map(model, def.SizeX / scale, def.SizeZ / scale, 99f)}low parts:\n{ModelLogic.Map(model, def.SizeX / scale, def.SizeZ / scale, 0.9f)}");
+                        if (logic) foreach (string problem in ModelLogic.Problems(model, def.SizeX / scale, def.SizeZ / scale)) GD.Print($"logic {id} level {tier + 1}: {problem}");
+                        model.Free();
+                        continue;
+                    }
+                    if (scan) { Scan(def, id, tier, model, view); if (!StoreRules.IsTownCentre(def) && (tier > 1 || !UpgradeRules.CanUpgrade(def) && !LevelLooks.Has(def))) break; continue; }
                     var holder = new Node3D { RotationDegrees = new Vector3(0, 180, 0) }; // the front (−Z) towards the sun and the camera
                     holder.AddChild(model);
                     if (LevelRules.IsPlatform(def)) holder.Position = new Vector3(0, LevelRules.Height, 0); // its posts reach down
@@ -147,7 +158,7 @@ public partial class ModelSheet : Node
         {
             string id = def.Id.Replace("building.", "");
             if (only != null && !only.Contains(id)) continue;
-            for (int tier = 0; tier <= 2; tier++) // houses have a look per level
+            for (int tier = 0; tier <= (StoreRules.IsTownCentre(def) ? TechDatabase.Ages.Count - 1 : 2); tier++) // a look per level, or per age
             {
                 Look48.Trace = new();
                 var model = BuildingModels.Create(def, tier);
@@ -159,7 +170,11 @@ public partial class ModelSheet : Node
         Look48.Trace = null;
         string head = File.ReadAllText(file);
         string open = "Settle = new()";
-        head = head[..(head.IndexOf('{', head.IndexOf(open, StringComparison.Ordinal)) + 1)];
+        int body = head.IndexOf('{', head.IndexOf(open, StringComparison.Ordinal)) + 1;
+        if (only != null) // 0.52.1: the other models keep their line
+            foreach (System.Text.RegularExpressions.Match old in System.Text.RegularExpressions.Regex.Matches(head[body..], @"\[(\d+)\] = new short\[\] \{ ([^}]*) \}"))
+                if (!tables.ContainsKey(int.Parse(old.Groups[1].Value))) tables[int.Parse(old.Groups[1].Value)] = old.Groups[2].Value;
+        head = head[..body];
         File.WriteAllText(file, head + "\n" + string.Concat(tables.Where(t => t.Value != "").Select(t => $"        [{t.Key}] = new short[] {{ {t.Value} }},\n")) + "    };\n}\n");
     }
 

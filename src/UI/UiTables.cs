@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Godot;
 using Gnomeworks.Game;
 
@@ -98,9 +99,13 @@ public static class UiTables
         foreach (var r in rows ?? Enumerable.Empty<TableRow>())
         {
             if (sb.Length > 0) sb.Append('\n');
-            sb.Append(Escape(r.Label));
-            if (string.IsNullOrEmpty(r.Value)) continue;
-            sb.Append(": ");
+            if (r.Item != null && !string.IsNullOrEmpty(r.Value)) sb.Append("[item=").Append(r.Item).Append(']').Append(Escape(r.Label)).Append(": [/item]"); // 0.52.1: drawn as its icon
+            else
+            {
+                sb.Append(Escape(r.Label));
+                if (string.IsNullOrEmpty(r.Value)) continue;
+                sb.Append(": ");
+            }
             if (r.Tone == RowTone.Neutral) sb.Append(Escape(r.Value));
             else sb.Append("[color=#").Append(ColorOf(r.Tone).ToHtml(false)).Append(']').Append(Escape(r.Value)).Append("[/color]");
         }
@@ -112,7 +117,7 @@ public static class UiTables
         string.IsNullOrEmpty(text) || tone == RowTone.Neutral ? Escape(text ?? "") : $"[color=#{ColorOf(tone).ToHtml(false)}]{Escape(text)}[/color]";
 
     /// <summary>True if a tooltip text carries colour tags of <see cref="Rich"/>.</summary>
-    public static bool IsRich(string text) => !string.IsNullOrEmpty(text) && text.Contains("[color=#", StringComparison.Ordinal);
+    public static bool IsRich(string text) => !string.IsNullOrEmpty(text) && (text.Contains("[color=#", StringComparison.Ordinal) || text.Contains("[item=", StringComparison.Ordinal));
 
     /// <summary>The text without the colour tags (what a plain label would show).</summary>
     public static string Strip(string text)
@@ -123,7 +128,8 @@ public static class UiTables
         {
             if (text[i] == '[')
             {
-                if (string.CompareOrdinal(text, i, "[color=#", 0, 8) == 0 || string.CompareOrdinal(text, i, "[/color]", 0, 8) == 0)
+                if (string.CompareOrdinal(text, i, "[color=#", 0, 8) == 0 || string.CompareOrdinal(text, i, "[/color]", 0, 8) == 0
+                    || string.CompareOrdinal(text, i, "[item=", 0, 6) == 0 || string.CompareOrdinal(text, i, "[/item]", 0, 7) == 0)
                 {
                     int end = text.IndexOf(']', i);
                     if (end > i)
@@ -153,8 +159,10 @@ public static class UiTables
     /// </summary>
     internal static void MakeRich(Label label, string rich, Font font, int size)
     {
-        string plain = Strip(rich);
-        label.Text = plain;
+        // 0.52.1: a cost row shows the icon of the material; the plain label keeps room for it with spaces.
+        float icon = Mathf.Round(font.GetHeight(size));
+        float space = Mathf.Max(1f, font.GetStringSize("    ", HorizontalAlignment.Left, -1, size).X / 4f);
+        label.Text = Strip(ItemTag.Replace(rich, m => IconOf(m) == null ? m.Value : new string(' ', Mathf.CeilToInt(icon / space) + 2)));
         var color = label.GetThemeColor("font_color");
         label.AddThemeColorOverride("font_color", Colors.Transparent);
         label.AddThemeColorOverride("font_shadow_color", Colors.Transparent);
@@ -174,10 +182,26 @@ public static class UiTables
         rtl.AddThemeColorOverride("default_color", color);
         rtl.AddThemeConstantOverride("line_separation", label.GetThemeConstant("line_spacing"));
         rtl.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        rtl.Text = rich;
         label.AddChild(rtl);
+        int at = 0;
+        foreach (Match m in ItemTag.Matches(rich))
+        {
+            var texture = IconOf(m);
+            rtl.AppendText(rich[at..m.Index] + (texture == null ? m.Groups[2].Value : ""));
+            if (texture != null)
+            {
+                rtl.AddImage(texture, (int)icon, (int)icon, null, InlineAlignment.Center);
+                rtl.AppendText("  ");
+            }
+            at = m.Index + m.Length;
+        }
+        rtl.AppendText(rich[at..]);
         LastRich = rich;
     }
+
+    static readonly Regex ItemTag = new(@"\[item=([^\]]+)\](.*?)\[/item\]", RegexOptions.CultureInvariant);
+
+    static Texture2D IconOf(Match tag) => GameData.Icon(tag.Groups[1].Value);
 
     /// <summary>The last rich tooltip shown (tests).</summary>
     public static string LastRich { get; private set; } = "";

@@ -31,11 +31,11 @@ public static partial class VillageModels
     /// <summary>Model for a village model id, or null.</summary>
     public static Node3D Create(string id, BuildingDef def, int tier = 0) => id switch
     {
-        "building.town_center" or "town_center" => Look48.TownCenter(), // 0.48
+        "building.town_center" or "town_center" => Look48.TownCenter(tier), // 0.48; 0.52.1: tier = age (TownCentre52.cs)
         "building.storehouse" or "storehouse" => Look48.Storehouse(),
         "building.house" or "house" => tier switch { 0 => Look48.Hut(), 1 => Look48.Cottage(), _ => Look48.Townhouse() }, // 0.45: a look per level (HouseModels45.cs)
-        HousingRules.Longhouse or "longhouse" => Look48.Longhouse(),
-        HousingRules.StoneHouse or "stone_house" => Look48.StoneHouse(),
+        HousingRules.Longhouse or "longhouse" => Look48.Longhouse(tier),
+        HousingRules.StoneHouse or "stone_house" => Look48.StoneHouse(tier),
         HousingRules.Tenement or "tenement" => Tenement(tier), // 0.46 (HouseModels46.cs)
         HousingRules.ApartmentBlock or "apartment_block" => ApartmentBlock(tier),
         "building.school" or "school" => Look48.School(), // 0.12: research building; 0.48 look

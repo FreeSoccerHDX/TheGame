@@ -30,7 +30,7 @@ public partial class BuildingView
     readonly List<(MeshInstance3D Source, MeshInstance3D Copy, Welded Mesh)> _outlined = new();
     readonly List<MeshInstance3D> _outlineNodes = new();
     Node3D _outlineRoot;
-    ShaderMaterial _outlineMask, _outlineLine, _outlineHalo, _rimMaterial;
+    ShaderMaterial _outlineTint, _outlineMask, _outlineLine, _outlineHalo, _rimMaterial;
     MeshInstance3D _rim;
     long _outlineOf;
     ulong _outlineModel;
@@ -109,9 +109,9 @@ public partial class BuildingView
             copy.Visible = show;
         }
         float width = 0.9f + 0.2f * breathe;
-        _outlineMask.SetShaderParameter(TintColorName, color);
-        _outlineMask.SetShaderParameter(TintName, _highlightRemove ? RemoveTint : UseTint);
-        _outlineMask.SetShaderParameter(EnergyName, _highlightRemove ? 1f : 1.25f);
+        _outlineTint.SetShaderParameter(TintColorName, color);
+        _outlineTint.SetShaderParameter(TintName, _highlightRemove ? RemoveTint : UseTint);
+        _outlineTint.SetShaderParameter(EnergyName, _highlightRemove ? 1f : 1.25f);
         for (int i = 0; i < 2; i++)
         {
             var (m, px, share) = i == 0 ? (_outlineLine, 2f, 1f) : (_outlineHalo, 4.5f, 0.32f);
@@ -140,6 +140,8 @@ public partial class BuildingView
         _outlineMask = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/highlight_mask.gdshader"), RenderPriority = 1 };
         _outlineLine = new ShaderMaterial { Shader = outline, RenderPriority = 2 };
         _outlineHalo = new ShaderMaterial { Shader = outline, RenderPriority = 3 };
+        _outlineTint = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/highlight_tint.gdshader"), RenderPriority = 0 };
+        _outlineTint.NextPass = _outlineMask;
         _outlineMask.NextPass = _outlineLine;
         _outlineLine.NextPass = _outlineHalo;
     }
@@ -159,7 +161,7 @@ public partial class BuildingView
                 {
                     var made = new MeshInstance3D
                     {
-                        MaterialOverride = _outlineMask, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                        MaterialOverride = _outlineTint, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                         GIMode = GeometryInstance3D.GIModeEnum.Disabled, Visible = false,
                     };
                     _outlineRoot.AddChild(made);

@@ -116,7 +116,7 @@ public partial class PortalWindow : Control, INeedsMouse
         nameRow.AddChild(_rename);
         col.AddChild(_upgrade);
 
-        col.AddChild(Caption("Kosten je Reise, fällig bei der Abreise (Dorflager, dann Inventar)"));
+        col.AddChild(Caption("Kosten je Reise"));
         _fee = UiTables.CostRows(Array.Empty<BuildCost>(), null, 14);
         _fee.TooltipText = "Kosten einer Reise des Helden\nNahrung zählt jedes Essen nach seinem Nahrungswert.\nGrün: genug im Dorflager, rot: fehlt (vorhanden/nötig).\nForschung im Dorfzentrum und im Labor macht Reisen billiger.";
         _fee.MouseFilter = MouseFilterEnum.Pass;
@@ -275,7 +275,7 @@ public partial class PortalWindow : Control, INeedsMouse
             go.Name = "Travel";
             go.FocusMode = FocusModeEnum.None;
             go.Disabled = problem != null || !affordable;
-            go.TooltipText = problem != null ? $"Reisen nicht möglich\n{problem}" : !affordable ? $"Reisen nicht möglich\n{string.Format(PortalRules.TextMissing, PayRules.MissingList(fee, Purse))}" : $"Reisen\nZu {PortalRules.Label(b)} ({UiTheme.Number(d)} m).\nKostet {PortalRules.FeeText(fee)}, {PayRules.TextSources}.";
+            go.TooltipText = problem != null ? $"Reisen nicht möglich\n{problem}" : !affordable ? $"Reisen nicht möglich\n{string.Format(PortalRules.TextMissing, PayRules.MissingList(fee, Purse))}" : $"Reisen\nZu {PortalRules.Label(b)} ({UiTheme.Number(d)} m)\nKosten: {PortalRules.FeeText(fee)}";
             long target = b.Id;
             go.Pressed += () => Travel(target);
             row.AddChild(go);

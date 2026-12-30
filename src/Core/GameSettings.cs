@@ -101,8 +101,6 @@ public sealed class GameSettings
     public bool ProfilerFrame { get; set; }
     /// <summary>0.15: tick profiler overlay (F2 + T): what each system of the authority tick costs.</summary>
     public bool ProfilerTick { get; set; }
-    /// <summary>0.49: the debug window and the profiler overlays may be opened (UI.DebugAccess49).</summary>
-    public bool DebugWindow { get; set; }
     /// <summary>0.49: looks for a new version at the start, at most once a day (Main.QuietUpdateCheck49); installs nothing.</summary>
     public bool CheckUpdates { get; set; } = true;
     /// <summary>0.49: time of the last quiet check (UTC) and the version it found (null = nothing newer).</summary>

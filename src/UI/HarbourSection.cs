@@ -99,7 +99,7 @@ public partial class HarbourSection : PanelContainer, IBuildingWindowSection
             bool paid = TableRules.AllThere(rows);
             string problem = team != VillageRules.LocalTeam ? DiplomacyRules.TextNotYours : queued >= HarbourRules.MaxQueue ? HarbourRules.TextQueueFull : paid ? null : BuildRules.TextMissing;
             build.Disabled = problem != null;
-            build.TooltipText = problem ?? $"{spec.Name} in Auftrag geben. Bezahlt wird {PayRules.TextSources}.";
+            build.TooltipText = problem ?? $"{spec.Name} in Auftrag geben";
         }
         _bar.Visible = queued > 0;
         _bar.Value = HarbourRules.Progress(b);

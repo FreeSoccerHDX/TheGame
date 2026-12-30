@@ -114,6 +114,7 @@ public partial class Main
             village?.Close();
             GD.Print($"[auto] start49: job board without worker level 2: window {opened}, grey {locked}, button to the research {toResearch} ok={opened && locked && toResearch}");
 
+            await LookFromAfar(dir, centre);
             await DigitHint49(dir, ui, settings.Onboard, p);
             await PauseHelp49(dir);
 

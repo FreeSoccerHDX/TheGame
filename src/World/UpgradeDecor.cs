@@ -6,7 +6,7 @@ namespace Gnomeworks.World;
 /// <summary>
 /// 0.15 building upgrades on the model (BuildingView calls <see cref="Refresh"/> when a building is added or changes):
 /// from level 2 a banner pole with one pennant per level and a shield with the level ("II", "III") stands at the
-/// front right corner and stone corner blocks reinforce the footprint; while an upgrade runs a light scaffold stands
+/// front right corner (0.52.1: the building itself changes too, LevelLooks52.cs; the stone corner blocks are gone); while an upgrade runs a light scaffold stands
 /// around the building. Also turns the sawmill blade (SawmillModels). Children of the building node, in model space
 /// (origin at the footprint centre, front −Z).
 /// </summary>
@@ -15,7 +15,7 @@ public static class UpgradeDecor
     const string MarksName = "UpgradeMarks";
     const string ScaffoldName = "UpgradeScaffold";
 
-    static StandardMaterial3D _pole, _pennant, _shield, _stone, _scaffold;
+    static StandardMaterial3D _pole, _pennant, _shield, _scaffold;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.9f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough };
@@ -23,7 +23,6 @@ public static class UpgradeDecor
     static StandardMaterial3D Pole => Mat(ref _pole, new Color(0.30f, 0.19f, 0.11f));
     static StandardMaterial3D Pennant => Mat(ref _pennant, new Color(0.86f, 0.66f, 0.12f), 0.7f);
     static StandardMaterial3D Shield => Mat(ref _shield, new Color(0.55f, 0.14f, 0.12f));
-    static StandardMaterial3D StoneMat => Mat(ref _stone, new Color(0.60f, 0.58f, 0.54f));
     static StandardMaterial3D Scaffold => Mat(ref _scaffold, new Color(0.70f, 0.55f, 0.33f));
 
     /// <summary>Level marks shown on a building node (tests): 0 = none (level 1).</summary>
@@ -76,10 +75,6 @@ public static class UpgradeDecor
         var root = new Node3D { Name = MarksName };
         root.SetMeta("tier", tier);
         float w = def.SizeX, d = def.SizeZ, h = Mathf.Clamp(def.Height, 1.5f, 4.5f);
-        // Stone corner blocks (0.40: 3 cm proud of the footprint, clear of the stone plinth's sides).
-        foreach (float x in new[] { -w / 2 + 0.13f, w / 2 - 0.13f })
-        foreach (float z in new[] { -d / 2 + 0.13f, d / 2 - 0.13f })
-            Box(root, new Vector3(0.32f, 0.22f + 0.12f * tier, 0.32f), StoneMat, new Vector3(x, (0.22f + 0.12f * tier) / 2, z));
         // Banner pole at the front right corner, a pennant per level.
         float px = w / 2 + 0.12f, pz = -d / 2 - 0.12f, poleH = h + 0.9f;
         root.AddChild(new MeshInstance3D

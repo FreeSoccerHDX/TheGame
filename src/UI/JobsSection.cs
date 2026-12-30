@@ -144,9 +144,14 @@ public partial class JobsSection : PanelContainer
             b.AddThemeStyleboxOverride("hover", UiTheme.Box(bg.Lightened(0.1f), 5, UiTheme.Text, 1, 6, 2));
             b.AddThemeColorOverride("font_color", UiTheme.Text);
             b.AddThemeColorOverride("font_hover_color", UiTheme.Text);
+            // 0.52.1: only a look from afar: the choice stays readable
+            b.AddThemeStyleboxOverride("disabled", UiTheme.Box(bg.Darkened(0.25f), 5, UiTheme.Text with { A = 0.4f }, 1, 6, 2));
+            b.AddThemeColorOverride("font_disabled_color", UiTheme.Text with { A = 0.85f });
         }
         else
         {
+            b.AddThemeStyleboxOverride("disabled", UiTheme.Box(new Color(0.12f, 0.21f, 0.27f, 0.35f), 5, new Color(1, 1, 1, 0.03f), 1, 6, 2));
+            b.AddThemeColorOverride("font_disabled_color", UiTheme.TextDim with { A = 0.5f });
             b.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.12f, 0.21f, 0.27f), 5, new Color(1, 1, 1, 0.06f), 1, 6, 2));
             b.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.17f, 0.32f, 0.41f), 5, UiTheme.AccentHover, 1, 6, 2));
             b.AddThemeColorOverride("font_color", UiTheme.TextDim);

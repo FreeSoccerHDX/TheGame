@@ -47,12 +47,14 @@ public partial class Main
         _session.Buildings?.All.Where(b => b.Def == def && b.Team == VillageRules.LocalTeam && (!finished || b.Construction == null))
             .OrderBy(b => _world?.Player is { } p ? b.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) : 0).FirstOrDefault();
 
-    /// <summary>The hero walks to the own building and its window opens on arrival; null = there is none.</summary>
+    /// <summary>The window of the own building: at once next to it, else the hero walks there and it opens on arrival; null = there is none.</summary>
     string OpenOwn(string def)
     {
         if (OwnBuilding(def) is not { } b) return null;
         CloseForWay();
-        HeroAtBuilding(b, BuildingDatabase.Get(def));
+        var building = BuildingDatabase.Get(def);
+        if (building != null && !InOpenReach(b, building) && !MayUseRemotely(b)) _hud.Feed.Message($"Dein Held geht zum Gebäude: {building.Name}", false);
+        if (!OpenClickedBuilding(b)) HeroAtBuilding(b, BuildingDatabase.Get(def)); // 0.52.1: before, the window opened from afar and closed at once
         return "open " + def;
     }
 
@@ -61,7 +63,11 @@ public partial class Main
         if (OwnBuilding(VillageRules.TownCenter) is not { } b) return ShowBuildCard(VillageRules.TownCenter);
         GameSettings.Current.TownCentreTab = tab; // the window opens on it
         if (VillageWindow.Find(_hud) is { IsOpen: true } w && w.BuildingId == b.Id) w.ShowTab(tab);
-        else OpenOwn(VillageRules.TownCenter);
+        else
+        {
+            CloseForWay();
+            OpenVillage(b.Id, look: true); // 0.52.1: from afar only a look, it can be changed as soon as the hero stands there
+        }
         return "town centre " + tab;
     }
 

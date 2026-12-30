@@ -81,10 +81,12 @@ public sealed class WorkerRulesData
 /// <summary>Numbers, texts and the pure rule logic of worker intelligence (authority, client windows and tests).</summary>
 public static class IntelligenceRules
 {
-    /// <summary>Start level of a new world without another choice.</summary>
+    /// <summary>The level as long as nothing else is known (no rules yet, worlds saved without one).</summary>
     public const int StartLevel = 0;
     /// <summary>Levels (file header); <see cref="MaxStart"/> = the highest a world may start with.</summary>
     public const int OrdersLevel = 0, RepeatLevel = 1, BoardLevel = 2, PlanLevel = 3, ProgramLevel = 4, NetworkLevel = 5, MaxLevel = NetworkLevel, MaxStart = BoardLevel;
+    /// <summary>0.52.1: start level of a new world without another choice: workers repeat orders, "Dorf koordiniert" is the first step to research.</summary>
+    public const int WorldStart = RepeatLevel;
     /// <summary>Unit.Mind values: 0 = the team's level, 1..3 = held at level 0..2.</summary>
     public const byte MindTeam = 0;
     public const string ActionPriority = "priority", ActionLeast = "least", ActionMost = "most", ActionSquad = "squad",

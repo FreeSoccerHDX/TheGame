@@ -5,6 +5,41 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 <!-- tools/build_release.ps1 copies the section "## <version>" into the release notes. -->
 
+## 0.52.1
+
+**Neu**
+
+- **Langhaus und Steinhaus ausbauen:** Beide haben jetzt drei Stufen. Aus dem Langhaus (14 Plätze) wird das Große Langhaus (17, ab der Eisenzeit) und die Festhalle (20, ab der Ritterzeit). Aus dem Steinhaus (18) wird das Große Steinhaus (22, ab der Gildenzeit) und das Herrenhaus (26, ab der Mechanikzeit).
+- **Ein Dorfzentrum für jedes Zeitalter:** Zehn Modelle, von der Blockhalle bis zur Gnomentechnik mit Kristall. Es wechselt, sobald dein Dorf das nächste Zeitalter erreicht.
+- **Ausbau ist zu sehen:** Ausbaubare Gebäude sehen auf jeder Stufe anders aus.
+- **Arbeiter haben Durst:** Sie trinken ab und zu Wasser aus dem Dorflager. Fehlt es, arbeiten sie langsamer. Ein Brunnen mit Arbeiter versorgt etwa 30 von ihnen. Gilt nur, wenn Hunger und Durst in der Welt an sind.
+
+**Geändert**
+
+- **Äpfel** geben 7 statt 12 Nahrung, dafür passen mehr ins Lager. Arbeiter finden sie seltener, dein Held so oft wie bisher.
+- **Forschung und Prioritäten** lassen sich auch aus der Ferne ansehen. Ändern geht nur beim Gebäude.
+- **F2** öffnet das Debug-Fenster immer, und es liegt über allen anderen Fenstern. Der Schalter in den Einstellungen ist weg.
+- Hält das Spiel im Hintergrund an, steht jetzt dabei, wo du das abschaltest.
+- Tooltips zeigen Kosten mit Symbolen statt als langen Text.
+
+**Behoben**
+
+- Der erste Klick auf ein Gebäude im Baumenü ruckelt nicht mehr.
+- Arbeiter bringen ihre Ware zum nahen Dorfzentrum, statt daran vorbei zu einem fernen Lager zu laufen.
+- Beim Bauen von Zäunen läuft der Held nicht mehr ständig um den Zaun herum.
+- Wölfe und Banditen sind nicht mehr sofort wieder gesund, wenn sie nicht weiterkommen.
+- Gegner wehren sich sofort gegen den, der sie angreift.
+- Das Warnungsfenster flackert nicht mehr, und „Zeig mir“ bei „2 Soldaten ausbilden“ funktioniert.
+- Im Ping-Rad steht jeder Name in seinem eigenen Feld.
+- Fehler am Start von „Wiederholen“ behoben, ebenso helle Flecken am Lagerhaus.
+- Viele schwebende Teile an Gebäuden sitzen jetzt fest.
+
+**Mods**
+
+- Neue Felder: `storeFactor` bei Gegenständen (Platz im Lager) und `workerChance` bei Funden (Chance für Arbeiter).
+
+**Mehrspieler:** Protokoll 38, alle Spieler brauchen dieselbe Version. Welten aus 0.52 laden weiter.
+
 ## 0.52.0
 
 **Neu**

@@ -366,16 +366,28 @@ public sealed partial class GameAuthority
 
     int _dropOffsGen;
 
-    /// <summary>The drop-off found last time for this unit while the list of drop-offs is unchanged (else the nearest).</summary>
+    /// <summary>0.52.1: a worker this much farther from his drop-off than he already was (m) has worked elsewhere: the nearest one is looked for again.</summary>
+    const double DropOffMoved = 6;
+
+    /// <summary>
+    /// The drop-off found last time for this unit while the list of drop-offs is unchanged and he comes closer to it (else the
+    /// nearest). 0.52.1: before, he kept it for good and walked past a near town centre to the store of his former work.
+    /// </summary>
     Building CachedDropOff(Unit u, UnitBrain b, out Footprint footprint)
     {
         NearestDropOffList();
         if (b.DropGen == _dropOffsGen && b.Drop != null)
         {
-            footprint = b.DropFoot;
-            return b.Drop;
+            double away = b.DropFoot.DistanceTo(u.X, u.Z);
+            if (away <= b.DropNear + DropOffMoved)
+            {
+                b.DropNear = Math.Min(b.DropNear, away);
+                footprint = b.DropFoot;
+                return b.Drop;
+            }
         }
         b.Drop = NearestDropOff(u, out footprint, byWay: true);
+        b.DropNear = b.Drop == null ? 0 : footprint.DistanceTo(u.X, u.Z);
         b.DropFoot = footprint;
         b.DropGen = _dropOffsGen;
         return b.Drop;

@@ -101,7 +101,7 @@ public static class Workers49Tests
     {
         var w = Setup();
         var hut = Add(w, "building.gatherer", 16, 0);
-        w.A.InsertInto(hut, "item.apple", 12);
+        w.A.InsertInto(hut, "item.apple", 20); // 140 Nahrung
         var units = Spawn(w, 5, 6, 14);
         Starve(units);
         int ate = 0;

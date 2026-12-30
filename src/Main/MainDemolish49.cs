@@ -34,9 +34,9 @@ public partial class Main
             {
                 StorageWindow w => Strip(w, () => w.BuildingId),
                 StationWindow w => Strip(w, () => w.BuildingId),
-                VillageWindow w => Strip(w, () => w.BuildingId),
+                VillageWindow w => Strip(w, () => w.LookOnly ? 0 : w.BuildingId), // 0.52.1: only a look from afar
                 TroopWindow w => Strip(w, () => w.BuildingId),
-                ResearchWindow w => Strip(w, () => w.BuildingId),
+                ResearchWindow w => Strip(w, () => w.LookOnly ? 0 : w.BuildingId),
                 MachineWindow w => Strip(w, () => w.BuildingId),
                 PortalWindow w => Strip(w, () => w.BuildingId),
                 _ => null,

@@ -270,7 +270,6 @@ public partial class OptionsMenu
                 s.Onboard.Tips = d.Onboard.Tips;
                 s.Onboard.KeyBar = d.Onboard.KeyBar;
                 s.CheckUpdates = d.CheckUpdates;
-                s.DebugWindow = d.DebugWindow;
                 break;
             case SectionKeys:
                 s.ResetBindings();

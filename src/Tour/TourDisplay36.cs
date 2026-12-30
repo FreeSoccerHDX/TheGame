@@ -113,7 +113,7 @@ public partial class Main
             await Wait(0.6);
             var tw = TroopWindow.Find(_hud);
             string trainTip = tw?.TrainTooltip(MilitaryRules.Archer) ?? "";
-            bool redBow = trainTip.Contains($"{ItemDatabase.NameOf(GearRules.Bow)}: [color=#") && trainTip.Contains("0/1");
+            bool redBow = trainTip.Contains($"{ItemDatabase.NameOf(GearRules.Bow)}: [/item][color=#") && trainTip.Contains("0/1");
             await Shot(dir, "display36_troops");
             window.Size = new Vector2I(1280, 720);
             await Wait(0.5);

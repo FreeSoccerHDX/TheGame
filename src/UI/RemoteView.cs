@@ -11,11 +11,13 @@ namespace Gnomeworks.UI;
 /// reach and only shows things there: contents, history, work distribution, crew, upgrades. Taking out, putting in and
 /// training stay disabled with <see cref="TextFar"/> until the hero stands next to the building (the authority refuses
 /// them anyway: TransferStorage, VillageBuildingInReach). Without the research a window closes out of reach as before.
+/// 0.52.1: without the research the town centre opened by the task list and every research page only show from afar (<see cref="TipLook"/>).
 /// </summary>
 public static class RemoteView
 {
     public const string TextFar = "Zu weit weg – nur ansehen";
     public const string TipFar = "Dein Held ist zu weit weg.\nGeh mit ihm zum Gebäude, um etwas herauszunehmen oder hineinzulegen.";
+    public const string TipLook = "Dein Held ist zu weit weg.\nGeh mit ihm zum Gebäude, um hier etwas zu ändern.";
     public const string TipTrainFar = "Dein Held ist zu weit weg.\nGeh mit ihm zum Gebäude, um hier auszubilden.";
 
     /// <summary>The local team has "Gedankenlenkung" (set by Main.BindResearchPerks; null = no).</summary>

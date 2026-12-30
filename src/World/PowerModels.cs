@@ -108,6 +108,7 @@ public static class PowerModels
             foreach (float x in new[] { -half + 0.08f, half - 0.08f })
                 Cyl(root, 0.045f, 0.2f, Glass, new Vector3(x, y - 0.12f, 0));
         }
+        Box(root, new Vector3(0.26f, 0.05f, 0.26f), Iron, new Vector3(0, top + 0.01f, 0)); // 0.52.1: the rod stands on a plate
         Cyl(root, 0.03f, 0.35f, Iron, new Vector3(0, top + 0.17f, 0)); // lightning rod
         return root;
     }

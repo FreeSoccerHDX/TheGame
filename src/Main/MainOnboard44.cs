@@ -128,11 +128,11 @@ public partial class Main
         }
         var facts = TaskFacts();
         int age = facts.Age;
-        var chapter = OnboardRules.Chapter(OnboardDatabase.Tasks, age);
+        var chapter = OnboardRules.Chapter(OnboardDatabase.Tasks, age).Where(t => !facts.Given(t)).ToList();
         bool first = _onboardAge < 0, newAge = !first && age != _onboardAge;
         bool wasAll = _tasks44.AllDone(chapter);
         _onboardAge = age;
-        var ticked = OnboardRules.Update(_tasks44, OnboardDatabase.Tasks, facts);
+        var ticked = OnboardRules.Update(_tasks44, OnboardDatabase.Tasks.Where(t => !facts.Given(t)).ToList(), facts);
         if (ticked.Count > 0)
         {
             _tasks44.Save(_tasks44Path);

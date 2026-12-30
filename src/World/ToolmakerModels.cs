@@ -92,7 +92,7 @@ public static class ToolmakerModels
         Box(root, new Vector3(0.36f, 0.05f, 0.05f), WoodDark, new Vector3(-0.63f, 1.04f, front - 0.075f));
         Box(root, new Vector3(0.36f, 0.05f, 0.05f), WoodDark, new Vector3(-0.63f, 1.36f, front - 0.075f));
         // A sign with an axe over the door.
-        Box(root, new Vector3(0.5f, 0.28f, 0.03f), WoodDark, new Vector3(0, 1.66f, front - 0.06f));
+        Box(root, new Vector3(0.5f, 0.28f, 0.08f), WoodDark, new Vector3(0, 1.66f, front - 0.035f));
         Box(root, new Vector3(0.32f, 0.04f, 0.02f), WoodLight, new Vector3(0, 1.66f, front - 0.085f), new Vector3(0, 0, 25));
         Box(root, new Vector3(0.1f, 0.15f, 0.025f), StoneLight, new Vector3(0.11f, 1.72f, front - 0.09f), new Vector3(0, 0, 25));
         // Rack with finished tools (axe, pickaxe, rake) on the back wall.

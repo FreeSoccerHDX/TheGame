@@ -87,7 +87,7 @@ public static class Playtest36HTests
         Assert.Equal("item.bread", EventRules.HarvestItem(items, _ => 0, 0.7), "nothing in stock: the first");
         Assert.Equal("item.fish", EventRules.HarvestItem(items, i => i == "item.bread" ? 0 : 3, 0.9), "picked among those in stock");
         Assert.Equal(8, EventRules.HarvestCount("item.bread", 240), "240 Nahrung = 8 Brot");
-        Assert.Equal(20, EventRules.HarvestCount("item.apple", 240), "= 20 Äpfel");
+        Assert.Equal(34, EventRules.HarvestCount("item.apple", 240), "= 34 Äpfel");
         var w = new GameAuthority(new WorldChanges(5) { Now = 1000 }, new PileStore(), new NoNodes())
         {
             Sink = new NetSink(), Events = new EventBus(), EnemySpawning = false, RandomEvents = false, AllowDebugCommands = true,

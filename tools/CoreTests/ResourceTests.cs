@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gnomeworks.Game;
+using Gnomeworks.Net;
 using Gnomeworks.World;
 
 namespace Gnomeworks.CoreTests;
@@ -15,7 +16,18 @@ public static class ResourceTests
         add("resources: drop rolls deterministic per (seed, id, step)", DeterministicDrops);
         add("resources: drop amounts and chances match the data", DropStatistics);
         add("resources: RollDrops merges same items", RollDropsMerges);
+        add("resources: 0.52.1 workers find fewer apples than the hero", WorkerChance);
         add("resources: regen rate deterministic per seed, differs across seeds", RegenRates);
+    }
+
+    static void WorkerChance()
+    {
+        var tree = ResourceDatabase.All.First(d => d.OnDepleted.Any(o => o.Item == FoodRules.Apple));
+        int Trees(bool worker) => Enumerable.Range(0, 5000).Count(i => GameAuthority.StrikeDrops(7, new ResourceId(ResourceKind.Tree, i, 3), tree, 10, 1, 1, true, worker)
+            .Any(s => s.Item == FoodRules.Apple));
+        int hero = Trees(false), workers = Trees(true);
+        Assert.True(hero is > 1850 and < 2150, $"hero: 40 % of the trees ({hero} of 5000)");
+        Assert.True(workers is > 1450 and < 1750, $"workers: a fifth less, 32 % ({workers} of 5000)");
     }
 
     static void ResourceIds()

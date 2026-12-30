@@ -77,7 +77,7 @@ static partial class Look48
     /// <summary>A burning torch in an iron holder on a wall face.</summary>
     static void Torch(Node3D face, float x, float y)
     {
-        Beam(face, new Vector3(x, y - 0.16f, -0.02f), new Vector3(x, y + 0.1f, -0.14f), 0.045f, WoodDark);
+        Beam(face, new Vector3(x, y - 0.26f, 0.05f), new Vector3(x, y + 0.1f, -0.14f), 0.045f, WoodDark);
         Cyl(face, 0.06f, 0.035f, 0.09f, Iron, new Vector3(x, y + 0.11f, -0.145f), null, 7);
         Cyl(face, 0f, 0.05f, 0.17f, Glass, new Vector3(x, y + 0.23f, -0.145f), null, 6);
     }
@@ -190,7 +190,7 @@ static partial class Look48
         Slit(Group(root, new Vector3(0, 0, -0.92f)), 0, 2.5f);
         Beam(root, new Vector3(0, 4.2f, 0.8f), new Vector3(0, 4.2f, 1.3f), 0.1f, WoodDark);
         Cyl(root, 0.1f, 0.1f, 0.1f, Brass, new Vector3(0, 4.12f, 1.22f), new Vector3(0, 0, 90), 10);
-        Cyl(root, 0.014f, 0.014f, 2.6f, Rope, new Vector3(0, 2.8f, 1.31f), null, 5);
+        Cyl(root, 0.014f, 0.014f, 2.85f, Rope, new Vector3(0, 2.675f, 1.31f), null, 5);
         Barrel(root, new Vector3(0, 1.1f, 1.31f), 0.15f, 0.36f);
         foreach (var (x, z, y) in new[] { (-0.78f, 1.02f, 0.0f), (-0.55f, 1.08f, 0.0f), (-0.67f, 1.05f, 0.18f) }) Ball(root, 0.12f, Iron, new Vector3(x, y + 0.11f, z), null, 9);
         Barrel(root, new Vector3(0.75f, 0, 0.98f), 0.16f, 0.42f);
@@ -309,11 +309,13 @@ static partial class Look48
 
     // ---------------------------------------------------------------- stone house (6 × 6)
 
-    /// <summary>The stone house: two storeys of light stone, a gabled middle, a slate roof with two chimneys.</summary>
-    public static Node3D StoneHouse()
+    /// <summary>The stone house: two storeys of light stone, a gabled middle, a slate roof with two chimneys.
+    /// 0.52.1 levels: 1 = dormers, a round bay tower at the left corner; 2 = towers at both corners, copper roofs, a lantern on the ridge.</summary>
+    public static Node3D StoneHouse(int tier = 0)
     {
         var root = new Node3D();
-        var rng = Start(533);
+        var rng = Start(533 + (tier > 0 ? 160 + tier : 0));
+        var roof = tier >= 2 ? CopperTiles : Slate;
         const float w = 5.1f, d = 4.6f, y = 0.35f, h1 = 2.2f, h2 = 1.9f, eave = y + h1 + h2;
         var blue = C(0.25f, 0.39f, 0.52f);
         StoneBody(root, 5.7f, y, 5.3f, 0, Masonry, rng, 0, 0, 0.18f);
@@ -343,14 +345,34 @@ static partial class Look48
         Box(front, 1.6f, 0.05f, 0.06f, Iron, new Vector3(0, h1 + 0.6f, -0.44f));
         foreach (float x in new[] { -0.6f, 0.6f }) Beam(front, new Vector3(x, h1 - 0.24f, -0.02f), new Vector3(x, h1 + 0.08f, -0.36f), 0.09f, StoneLight);
         for (int i = 0; i < 2; i++) Box(root, 1.5f + i * 0.3f, 0.17f, 0.24f, i == 0 ? StoneLight : Stone, new Vector3(0, 0.25f - i * 0.17f, -2.74f - i * 0.16f));
-        Gable(root, w, d, eave, 2.05f, 0.16f, 0.2f, 9, 0.36f, 0.06f, Slate, Ashlars[2], WoodDark, rng);
-        FrontGable(root, 0, -1.55f, 2.1f, 1.9f, eave + 0.18f, 0.95f, 5, 0.3f, Slate, Ashlars[2], WoodDark, rng);
+        Gable(root, w, d, eave, 2.05f, 0.16f, 0.2f, 9, 0.36f, 0.06f, roof, Ashlars[2], WoodDark, rng);
+        FrontGable(root, 0, -1.55f, 2.1f, 1.9f, eave + 0.18f, 0.95f, 5, 0.3f, roof, Ashlars[2], WoodDark, rng);
         RoundWindow(Group(root, new Vector3(0, eave + 0.3f, -2.6f)), 0, 0.22f, 0.2f, WoodLight);
         foreach (int s in new[] { 1, 3 }) foreach (float x in new[] { -0.45f, 0.45f }) Window(Face(root, s, w, d, eave), x, 0.6f, 0.34f, 0.5f, null, false);
         foreach (float x in new[] { -1.75f, 1.75f }) Chimney(root, new Vector3(x, eave + 0.9f, 0.75f), 0.52f, 1.75f, Masonry, rng);
         Ivy(Face(root, 0, w, d, y), 2.35f, 0.45f, 2.4f, rng);
         foreach (float x in new[] { -2.4f, -1.2f, 1.2f, 2.4f }) Plant(root, new Vector3(x, 0.02f, -2.82f), 0.2f, Mathf.Abs(x) > 2 ? Cream : Red, rng);
         Barrel(root, new Vector3(-2.35f, 0.02f, 2.78f), 0.18f, 0.5f, Water);
+        if (tier == 0) return root;
+        var measure = new Roof(0, 0, w, eave, 2.05f, d + 0.16f);
+        foreach (float x in new[] { -1.72f, 1.72f }) Dormer(root, measure, x, 0.8f, roof, rng);
+        foreach (float x in new[] { -1.3f, 0f, 1.3f }) Dormer(root, measure, x, 0.8f, roof, rng, true);
+        foreach (float s in tier == 1 ? new[] { 1f } : new[] { -1f, 1f }) // corner towers
+        {
+            var at = new Vector3(s * 2.42f, 0, -2.18f);
+            float high = eave + (tier == 1 ? 0.45f : 0.8f);
+            Cyl(root, 0.56f, 0.6f, high, Ashlars[1], at + new Vector3(0, high / 2, 0), null, 14);
+            foreach (float at_ in new[] { 0.3f, y + h1, eave - 0.05f }) Cyl(root, 0.66f, 0.66f, 0.13f, StoneLight, at + new Vector3(0, at_, 0), null, 14);
+            foreach (float a in new[] { s * -90f, s * -45f, 0f })
+                foreach (float wy in new[] { 1.35f, y + h1 + 0.95f }) Window(Group(root, at + Turn(-90 - a, 0.55f), a), 0, wy, 0.26f, 0.62f, null, false);
+            Cyl(root, 0.68f, 0.68f, 0.12f, StoneLight, at + new Vector3(0, high, 0), null, 14);
+            Spire(root, at + new Vector3(0, high + 0.05f, 0), 0.78f, 0.03f, 1.55f, 6, 14, roof);
+            Ball(root, 0.09f, Brass, at + new Vector3(0, high + 1.64f, 0), null, 8);
+        }
+        if (tier == 1) return root;
+        Cupola(root, new Vector3(0, measure.Ridge, 0), 1.3f, CopperTiles, Ashlars[1], LampGlass);
+        Crest(root, measure with { X = -1.5f, W = 1.6f });
+        Crest(root, measure with { X = 1.5f, W = 1.6f });
         return root;
     }
 

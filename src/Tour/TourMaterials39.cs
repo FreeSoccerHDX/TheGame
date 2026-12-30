@@ -107,7 +107,7 @@ public partial class Main
             _session.Actions.Send(new TrainTroopsCommand(range.Id, MilitaryRules.Archer, -1));
             bool refunded = await WaitFor(() => village.Count(team, bow) == 1, 5);
             tw.Close();
-            bool named = tip0.Contains("Es fehlt: 1 Bogen (0 im Lager, 0 im Inventar)");
+            bool named = tip0.Contains("Bogen: 0/1");
             GD.Print($"[auto] materials39: archer without a bow disabled {off0} '{tip0.Replace("\n", " | ")}', with one in the backpack enabled {on} '{tip1.Replace("\n", " | ")}', queued {queued}, paid by the backpack (equipped bow kept) {paid}, cancel refunds to the store {refunded} ok={off0 && named && on && queued && paid && refunded}");
 
             // 2) Upgrade of a sawmill: part from the store, the rest handed over by the player.

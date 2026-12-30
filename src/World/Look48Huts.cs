@@ -50,8 +50,8 @@ static partial class Look48
         for (int i = 0; i < 4; i++)
         {
             float x = 0.4f + i * 0.125f;
-            Ball(root, 0.13f, i % 2 == 0 ? fish : C(0.66f, 0.72f, 0.74f), new Vector3(x, 0.88f, -0.77f), new Vector3(0.36f, 1f, 0.22f), 6);
-            Add(root, new PrismMesh { Size = new Vector3(0.09f, 0.08f, 0.02f) }, fish, new Vector3(x, 0.74f, -0.77f));
+            Ball(root, 0.13f, i % 2 == 0 ? fish : C(0.66f, 0.72f, 0.74f), new Vector3(x, 0.94f, -0.77f), new Vector3(0.36f, 1f, 0.22f), 6);
+            Add(root, new PrismMesh { Size = new Vector3(0.09f, 0.08f, 0.02f) }, fish, new Vector3(x, 0.8f, -0.77f));
         }
         // Mooring posts with a rope, a barrel, a bucket of water, a rod in the corner.
         foreach (float x in new[] { -0.9f, 0.14f }) Cyl(root, 0.055f, 0.065f, 0.5f, WoodDark, new Vector3(x, 0.44f, -0.9f), null, 7);
@@ -161,6 +161,7 @@ static partial class Look48
         {
             float a = Mathf.Pi + (i < 3 ? -1.55f + i * 0.3f : 0.95f + (i - 3) * 0.3f);
             var at = new Vector3(Mathf.Sin(a) * 0.84f, 0.8f, Mathf.Cos(a) * 0.84f);
+            Beam(hut, at + new Vector3(0, 0.1f, 0), at + new Vector3(0, 0.36f, 0), 0.015f, Rope); // 0.52.1: tied to the eave
             Cyl(hut, 0.03f, 0.075f, 0.24f, i % 3 == 0 ? Leaf : i % 3 == 1 ? C(0.60f, 0.42f, 0.66f) : LeafLight, at, null, 6);
             Cyl(hut, 0.034f, 0.034f, 0.04f, Rope, at + new Vector3(0, 0.1f, 0), null, 6);
         }

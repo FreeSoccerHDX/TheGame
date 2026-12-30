@@ -140,7 +140,7 @@ public static class FoodTests
         Assert.Equal(1, w.A.VillageDeposit(Team, FoodRules.Fish, 1), "fish");
         Assert.Equal(1, w.A.VillageDeposit(Team, FoodRules.Venison, 1), "meat");
         Assert.Equal(1, w.A.VillageDeposit(Team, FoodRules.Apple, 1), "apple");
-        Assert.Equal(2 * 30 + 15 + 25 + 12, w.A.VillageCount(Team, VillageRules.Food), "Nahrung from food values");
+        Assert.Equal(2 * 30 + 15 + 25 + 7, w.A.VillageCount(Team, VillageRules.Food), "Nahrung from food values");
         Assert.Equal(4, w.A.VillageDeposit(Team, FoodRules.Grain, 4), "grain");
         Assert.Equal(4, w.A.VillageCount(Team, FoodRules.Grain), "grain stays an item");
     }

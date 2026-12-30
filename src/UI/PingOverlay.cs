@@ -90,7 +90,9 @@ public partial class PingOverlay : Control
         public double Age;
     }
 
-    public const float WheelRadius = 112f, WheelDeadZone = 26f;
+    public const float WheelRadius = 150f, WheelDeadZone = 30f;
+    /// <summary>0.52.1: the disc, and how far from its centre the middle of a symbol with its name lies (every name stays inside its own sector).</summary>
+    const float WheelDisc = WheelRadius + 22f, WheelItems = 108f;
 
     WorldView _world;
     readonly List<Active> _pings = new();
@@ -393,43 +395,40 @@ public partial class PingOverlay : Control
         var c = _centre;
         int n = PingRules.Count;
         float step = Mathf.Tau / n;
-        DrawCircle(c, WheelRadius + 30f, new Color(0.03f, 0.06f, 0.08f, 0.72f));
+        static Vector2 At(float a) => new(Mathf.Cos(a), Mathf.Sin(a));
+        DrawCircle(c, WheelDisc, new Color(0.03f, 0.06f, 0.08f, 0.8f), true, -1f, true);
+        // Below everything: the picked sector lit, then all separators; symbols and names on top of them.
+        if (_selected >= 0 && _selected < n)
+        {
+            var col = PingIcons.ColorOf((PingKind)_selected);
+            float a0 = -Mathf.Pi / 2 + _selected * step - step / 2;
+            var pts = new List<Vector2>();
+            for (int i = 0; i <= 24; i++) pts.Add(c + At(a0 + step * i / 24f) * WheelDisc);
+            for (int i = 8; i >= 0; i--) pts.Add(c + At(a0 + step * i / 8f) * WheelDeadZone);
+            DrawColoredPolygon(pts.ToArray(), col with { A = 0.35f });
+            DrawArc(c, WheelDisc - 2f, a0, a0 + step, 24, col, 4f, true);
+        }
+        for (int k = 0; k < n; k++)
+        {
+            var dir = At(-Mathf.Pi / 2 + k * step - step / 2);
+            DrawLine(c + dir * WheelDeadZone, c + dir * WheelDisc, new Color(1, 1, 1, 0.18f), 1.5f, true);
+        }
+        DrawArc(c, WheelDisc, 0, Mathf.Tau, 64, new Color(1, 1, 1, 0.25f), 1.5f, true);
+        DrawArc(c, WheelDeadZone, 0, Mathf.Tau, 32, new Color(1, 1, 1, 0.35f), 1.5f, true);
         for (int k = 0; k < n; k++)
         {
             var kind = (PingKind)k;
             var (dx, dy) = PingRules.SectorDir(k);
-            var dir = new Vector2((float)dx, (float)dy);
             bool sel = k == _selected;
-            if (sel)
-            {
-                // the picked sector lit
-                float a0 = -Mathf.Pi / 2 + k * step - step / 2;
-                var pts = new List<Vector2> { c + new Vector2(Mathf.Cos(a0), Mathf.Sin(a0)) * WheelDeadZone };
-                for (int i = 0; i <= 12; i++)
-                {
-                    float a = a0 + step * i / 12f;
-                    pts.Add(c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (WheelRadius + 28f));
-                }
-                float a1 = a0 + step;
-                pts.Add(c + new Vector2(Mathf.Cos(a1), Mathf.Sin(a1)) * WheelDeadZone);
-                DrawColoredPolygon(pts.ToArray(), PingIcons.ColorOf(kind) with { A = 0.35f });
-            }
-            // separators
-            float sa = -Mathf.Pi / 2 + k * step - step / 2;
-            DrawLine(c + new Vector2(Mathf.Cos(sa), Mathf.Sin(sa)) * WheelDeadZone, c + new Vector2(Mathf.Cos(sa), Mathf.Sin(sa)) * (WheelRadius + 28f), new Color(1, 1, 1, 0.15f), 1.5f);
-            var at = c + dir * (WheelRadius * 0.62f);
-            PingIcons.DrawBadge(this, at, sel ? 19f : 16f, kind);
-            if (font != null)
-            {
-                string label = L.T(PingRules.Label(kind));
-                var sz = font.GetStringSize(label, HorizontalAlignment.Left, -1, 14);
-                var lp = at + new Vector2(-sz.X * 0.5f, 36f);
-                DrawStringOutline(font, lp, label, HorizontalAlignment.Left, -1, 14, 4, Colors.Black);
-                DrawString(font, lp, label, HorizontalAlignment.Left, -1, 14, sel ? Colors.White : new Color(0.85f, 0.88f, 0.9f));
-            }
+            var mid = c + new Vector2((float)dx, (float)dy) * WheelItems;
+            PingIcons.DrawBadge(this, mid + new Vector2(0, -13f), sel ? 22f : 19f, kind);
+            if (font == null) continue;
+            string label = L.T(PingRules.Label(kind));
+            var lp = mid + new Vector2(-font.GetStringSize(label, HorizontalAlignment.Left, -1, 14).X * 0.5f, 27f);
+            DrawStringOutline(font, lp, label, HorizontalAlignment.Left, -1, 14, 4, Colors.Black);
+            DrawString(font, lp, label, HorizontalAlignment.Left, -1, 14, sel ? Colors.White : new Color(0.85f, 0.88f, 0.9f));
         }
-        DrawArc(c, WheelDeadZone, 0, Mathf.Tau, 24, new Color(1, 1, 1, 0.35f), 1.5f, true);
         // the pointer
-        DrawCircle(c + _virtual, 4f, new Color(1, 1, 1, 0.9f));
+        DrawCircle(c + _virtual.LimitLength(WheelRadius), 4f, new Color(1, 1, 1, 0.9f), true, -1f, true);
     }
 }

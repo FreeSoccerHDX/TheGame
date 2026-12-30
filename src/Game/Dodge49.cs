@@ -58,6 +58,10 @@ public static class TargetRules49
     public const double SwitchSeconds = 2;
     /// <summary>Seconds a raider runs after somebody it does not reach, and how long it leaves him alone afterwards.</summary>
     public const double ChaseSeconds = 7, IgnoreSeconds = 12;
+    /// <summary>0.52.1: whoever hits an enemy comes first: it turns on him at once, unless its target has hit it itself within this many seconds.</summary>
+    public const double FightsBackSeconds = 4;
+    /// <summary>0.52.1: hit within the last so many seconds it follows the attacker this much farther from home (m).</summary>
+    public const double AngrySeconds = 8, AngryLeash = 20;
     /// <summary>How far a blow of the hero pushes a light enemy back (m); trolls, rams and ironclads stand firm.</summary>
     public const double PushBack = 0.35;
     public static bool Light(EnemyKindDef kind) => !kind.Siege && kind.Radius <= 0.5f && kind.Health <= 100;

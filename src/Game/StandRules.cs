@@ -35,7 +35,7 @@ public static class StandRules
         }
         foreach (var f in sites)
         {
-            if (f.DistanceTo(x, z) > 12) continue; // the far end of a long wall line
+            if (sites.Count > 1 && f.DistanceTo(x, z) > 12) continue; // the far end of a long wall line
             double cx = Math.Clamp(x, f.X0, f.X1), cz = Math.Clamp(z, f.Z0, f.Z1);
             Add(f.X0 - Stand, cz);
             Add(f.X1 + Stand, cz);

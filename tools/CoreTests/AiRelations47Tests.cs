@@ -336,7 +336,7 @@ public static class AiRelations47Tests
         Assert.Equal(CourseHard, hard, "Schwer");
     }
 
-    const string CourseNormal = "9C82AC29FEC52DDA", CourseHard = "370CD0F638187836";
+    const string CourseNormal = "0EF0A6F97D44B7EB", CourseHard = "366DCF1B4D42D76D"; // 0.52.1: workers take their load to the drop-off that is near now
 
     static string CourseSum(int difficulty)
     {

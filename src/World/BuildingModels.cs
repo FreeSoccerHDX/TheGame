@@ -22,7 +22,11 @@ public static class BuildingModels
         if (def == null) return null;
         if (Gnomeworks.Core.ModAssets.BuildingModel(def) is { } packModel) return packModel; // stage 45: a mod's glb/gltf
         string id = string.IsNullOrEmpty(def.Model) ? def.Id : def.Model;
-        Node3D model = id switch
+        Look48.Dress(id, LevelLooks.Has(def) ? tier : 0); // 0.52.1: roof and walls of its level
+        Node3D model;
+        try
+        {
+        model = id switch
         {
             "building.chest" or "chest" => Look48.Chest(), // 0.48
             "building.workbench" or "workbench" => Look48.Workbench(),
@@ -55,7 +59,12 @@ public static class BuildingModels
         model ??= CraftModels45.Create(id, def); // Ziegelei, Weberei (0.45)
         model ??= IndustryModels46.Create(id, def); // Mechanikwerkstatt, Hochofen, Fabrik (0.46)
         model ??= HarbourModels.Create(id, def); // Hafen, Steg (0.40)
-        if (model != null) model.Name = "Model";
+        if (LevelLooks.Has(def)) Look48.AddLevel(model, id, tier);
+        }
+        finally
+        {
+            Look48.Undress();
+        }
         if (model != null)
         {
             model.Name = "Model";

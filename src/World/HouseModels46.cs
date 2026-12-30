@@ -331,6 +331,7 @@ public static partial class VillageModels
         Cyl(root, 0.1f, 0.1f, 1.5f, Iron46, new Vector3(0, top + 3.0f, uz), null, 10);
         for (int i = 0; i < 4; i++) Cyl(root, 0.34f - i * 0.05f, 0.34f - i * 0.05f, 0.09f, Coil46, new Vector3(0, top + 2.65f + i * 0.28f, uz), null, 16);
         Cyl(root, 0.16f, 0.16f, 0.2f, Brass46, new Vector3(0, top + 3.8f, uz), null, 12);
+        Box(root, new Vector3(0.3f, 0.3f, 0.26f), Iron46, new Vector3(0, deck + 1.95f, uz - uh - 0.1f)); // 0.52.1: holds the clock
         Gear46(root, new Vector3(0, deck + 1.95f, uz - uh - 0.24f), 0.5f, Dial46);
         return root;
     }

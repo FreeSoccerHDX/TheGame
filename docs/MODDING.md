@@ -178,6 +178,9 @@ dessen Kosten einen unbekannten Gegenstand nennen, wird ausgelassen.
 **Mehrzahl.** Gegenstände haben neben `name` („Steinaxt“) ein Feld `plural` („Steinäxte“); ist der Name selbst schon eine Mehrzahl
 („Bretter“), nennt `one` das einzelne Stück („Brett“). Ohne diese Felder steht bei jeder Anzahl der Name.
 
+**Platz im Lager:** `storeFactor` an einem Gegenstand ändert, wie viel davon ins Lager passt (1 = normal, 1.67 = zwei Drittel mehr).
+**Funde für Arbeiter:** `workerChance` neben `chance` in `resources.json` gilt nur für Arbeiter; ohne das Feld gilt `chance` für alle.
+
 **Waffen des Helden** haben `damage`, `attackSeconds` und `reach`. `toolClass` legt Haltung und Verhalten fest: `sword`, `spear`, `bow` (schießt
 mit Pfeilen) oder `crossbow` (schießt mit Pfeilen und wird nach jedem Schuss gespannt, `attackSeconds` ist der ganze Ablauf).
 `armourPierce` zieht so viel von der Rüstung des Ziels ab.
@@ -476,7 +479,7 @@ Sprache legst du `lang/en.json` in den Ordner der Mod: links der Text genau wie 
 
 - Der Mod-Manager zeigt zu jeder Mod alle Meldungen mit Datei und Zeile.
 - Im Hauptmenü steht unten rechts, wie viele deiner Mods geladen sind; der Hinweis beim Daraufzeigen nennt die ersten Warnungen.
-- **Optionen → Spiel → „Debug-Fenster“** schaltet das Fenster auf F2 frei. Es listet Mods, Warnungen und Skripte.
+- **F2** öffnet das Debug-Fenster. Es listet Mods, Warnungen und Skripte.
 - Das Protokoll liegt in `%APPDATA%\Gnomeworks\logs`; Zeilen mit `[mods]`, `[data]` und `[scripts]` gehören zu Mods.
 
 ## Mods im Mehrspieler

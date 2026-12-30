@@ -442,7 +442,7 @@ static partial class Look48
             Box(root, 0.035f, 0.5f, 0.15f, Cream, new Vector3(x + 0.03f, 1.9f, -0.02f + lean), new Vector3(-7, 0, 0));
         }
         // A gull on the ridge.
-        var gull = Group(root, new Vector3(1.7f, ridge + 0.2f, cz), 30);
+        var gull = Group(root, new Vector3(1.7f, ridge + 0.12f, cz), 30);
         Ball(gull, 0.09f, Cream, new Vector3(0, 0.05f, 0), new Vector3(1.6f, 0.9f, 0.9f), 8);
         Ball(gull, 0.06f, Cream, new Vector3(0.13f, 0.14f, 0), null, 7);
         Box(gull, 0.2f, 0.03f, 0.17f, Stone, new Vector3(-0.05f, 0.1f, 0), new Vector3(0, 0, 8));

@@ -51,7 +51,7 @@ public partial class Main
             int free = _authority.StorageFree(team, Wood);
             if (free < 100) store.Take(team, Wood, 100 - free);
 
-            // 0) "Neue Welt": the option "Arbeiter" (Stufe 0 default; Stufe 2 reaches the request).
+            // 0) "Neue Welt": the option "Arbeiter" (Stufe 1 default since 0.52.1; Stufe 2 reaches the request).
             var dialog = new NewWorldDialog();
             var opt = dialog.FindChild("WorkerStart", true, false) as OptionButton;
             string first = opt != null && opt.ItemCount > 0 ? opt.GetItemText(opt.Selected) : "";
@@ -63,7 +63,7 @@ public partial class Main
             dialog.Submit();
             int choices = opt?.ItemCount ?? 0;
             dialog.Free();
-            bool ok0 = choices == 3 && first.Contains(IntelligenceRules.LevelText(0)) && sentence == IntelligenceRules.Description(0) && req?.WorkerStart == 2;
+            bool ok0 = choices == 3 && first.Contains(IntelligenceRules.LevelText(IntelligenceRules.WorldStart)) && sentence == IntelligenceRules.Description(IntelligenceRules.WorldStart) && req?.WorkerStart == 2;
             GD.Print($"[auto] workerlevels: new world option '{first}' ({sentence}), {choices} choices, request start {req?.WorkerStart.ToString() ?? "-"} ok={ok0}");
 
             // 1) Level-2 world: "Wiederholen" is not needed (research card "Vorhanden (Start der Welt)").

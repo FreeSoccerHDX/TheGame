@@ -72,6 +72,8 @@ public sealed class DropDef
     public int Max { get; set; } = 1;
     /// <summary>0..1, rolled once per drop entry.</summary>
     public float Chance { get; set; } = 1f;
+    /// <summary>0.52.1: the chance when a worker does the job (null = <see cref="Chance"/>, the hero's).</summary>
+    public float? WorkerChance { get; set; }
 }
 
 /// <summary>One harvestable resource type from data/resources.json.</summary>
@@ -190,6 +192,7 @@ public static class ResourceDatabase
             if (d.Max < d.Min) d.Max = d.Min;
             if (!(d.Chance >= 0f)) d.Chance = 0f;
             if (d.Chance > 1f) d.Chance = 1f;
+            if (d.WorkerChance is { } w) d.WorkerChance = w >= 0f ? Math.Min(w, 1f) : 0f;
             result.Add(d);
         }
         return result;
@@ -233,7 +236,7 @@ public static class ResourceRules
     }
 
     /// <summary>Rolls drops and adds them to 'into' (same items merged into one entry).</summary>
-    public static void RollDrops(IEnumerable<DropDef> drops, Random rng, List<ItemStack> into)
+    public static void RollDrops(IEnumerable<DropDef> drops, Random rng, List<ItemStack> into, bool worker = false)
     {
         if (drops == null || rng == null || into == null) return;
         foreach (var d in drops)
@@ -244,7 +247,7 @@ public static class ResourceRules
             int lo = Math.Max(0, d.Min);
             int hi = Math.Max(lo, d.Max);
             int count = hi == int.MaxValue ? rng.Next(lo, hi) : rng.Next(lo, hi + 1);
-            if (roll >= d.Chance || count <= 0) continue;
+            if (roll >= (worker && d.WorkerChance is { } chance ? chance : d.Chance) || count <= 0) continue;
             AddMerged(into, d.Item, count);
         }
     }

@@ -99,6 +99,31 @@ public partial class VillageWindow : Control, INeedsMouse
 
     /// <summary>0.40: opened from afar ("Gedankenlenkung", RemoteView): work distribution, alarm, research, upgrade and history work, the stockpile and the training only show.</summary>
     public bool OutOfReach { get; private set; }
+    /// <summary>0.52.1: opened from afar without "Gedankenlenkung" (the task list): nothing at all can be changed until the hero stands next to it.</summary>
+    public bool LookOnly { get; private set; }
+    bool _look; // opened to look: stays open out of reach
+    readonly List<BaseButton> _locked = new();
+
+    bool CanAct => _session?.Actions != null && !LookOnly;
+
+    /// <summary>Greys the buttons of a part that knows nothing of <see cref="LookOnly"/>; <see cref="Unlock"/> gives them back.</summary>
+    void Lock(Node part)
+    {
+        foreach (var node in part.FindChildren("*", "BaseButton", true, false))
+            if (node is BaseButton { Disabled: false } b)
+            {
+                b.Disabled = true;
+                _locked.Add(b);
+            }
+    }
+
+    void Unlock()
+    {
+        foreach (var b in _locked)
+            if (IsInstanceValid(b)) b.Disabled = false;
+        _locked.Clear();
+    }
+
     /// <summary>0.40: the reason in the header while <see cref="OutOfReach"/> ("" = in reach; tests).</summary>
     public string FarText => OutOfReach && _status.Text.Contains(RemoteView.TextFar) ? RemoteView.TextFar : "";
     /// <summary>0.40: "Alles einlagern" can be pressed (tests).</summary>
@@ -106,9 +131,12 @@ public partial class VillageWindow : Control, INeedsMouse
 
     void UpdateReach(Building b, BuildingDef def)
     {
-        bool far = RemoteView.OutOfReach(this, b, RemoteView.VillageRange(def) - (OutOfReach ? 0.3 : 0));
-        if (far == OutOfReach) return;
+        bool far = (RemoteView.StaysOpen || _look) && RemoteView.Beyond(this, b, RemoteView.VillageRange(def) - (OutOfReach ? 0.3 : 0));
+        bool lookOnly = far && !RemoteView.StaysOpen;
+        if (far == OutOfReach && lookOnly == LookOnly) return;
         OutOfReach = far;
+        LookOnly = lookOnly;
+        if (!lookOnly) Unlock();
         _dirty = true;
         if (Visible) HookInventoryWindow();
     }
@@ -254,7 +282,7 @@ public partial class VillageWindow : Control, INeedsMouse
     public string CapacityText => _capText.Text;
 
     /// <summary>Finds or creates the window under the HUD and opens it for a village building.</summary>
-    public static VillageWindow OpenFor(Control hud, WorldSession session, long buildingId)
+    public static VillageWindow OpenFor(Control hud, WorldSession session, long buildingId, bool look = false)
     {
         var w = hud.GetNodeOrNull<VillageWindow>("Village");
         if (w == null)
@@ -263,7 +291,7 @@ public partial class VillageWindow : Control, INeedsMouse
             hud.AddChild(w);
         }
         w.Bind(session);
-        w.Open(buildingId);
+        w.Open(buildingId, look);
         return w;
     }
 
@@ -572,13 +600,15 @@ public partial class VillageWindow : Control, INeedsMouse
     void OnVillageChanged(int team) => _dirty = true;
     void OnInventoryChanged() => _dirty = true;
 
-    public void Open(long buildingId)
+    /// <summary>Opens the window; <paramref name="look"/> (0.52.1): it also stays open out of the hero's reach and then only shows.</summary>
+    public void Open(long buildingId, bool look = false)
     {
         var b = _store?.Get(buildingId);
         var def = BuildingDatabase.Get(b?.Def);
         if (def == null || !(VillageRules.IsDropOff(def) || VillageRules.Trains(def))) return;
         bool same = Visible && BuildingId == buildingId;
         BuildingId = buildingId;
+        _look = look;
         _title.Text = def.Name;
         _trainColumn.Visible = VillageRules.Trains(def);
         _research.Visible = VillageRules.Trains(def);
@@ -657,7 +687,7 @@ public partial class VillageWindow : Control, INeedsMouse
             var b = _store?.Get(BuildingId);
             var def = BuildingDatabase.Get(b?.Def);
             UpdateReach(b, def); // 0.40
-            if (b == null || b.Construction != null || (!RemoteView.StaysOpen && RemoteView.Beyond(this, b, RemoteView.VillageRange(def) + 1.0)))
+            if (b == null || b.Construction != null || (!RemoteView.StaysOpen && !_look && RemoteView.Beyond(this, b, RemoteView.VillageRange(def) + 1.0)))
             {
                 Close();
                 return;
@@ -724,6 +754,11 @@ public partial class VillageWindow : Control, INeedsMouse
         _deposit.TooltipText = OutOfReach ? RemoteView.TipFar : TipDeposit;
         _cancel.Disabled = OutOfReach;
         if (!OutOfReach) return;
+        if (LookOnly)
+        {
+            Lock(_storeUpgrade);
+            Lock(_pageUpgrades);
+        }
         _status.Text = RemoteView.TextFar + (_status.Text.Length > 0 ? " · " + _status.Text : "");
         _status.AddThemeColorOverride("font_color", UiTheme.Warning);
         _take.Disabled = _deposit.Disabled = _train.Disabled = true;
@@ -749,7 +784,8 @@ public partial class VillageWindow : Control, INeedsMouse
         bool on = AlarmOn;
         _alarm.Text = on ? "Entwarnung" : "Alarm";
         _alarm.TooltipText = on ? "Die Arbeiter gehen wieder an ihre Arbeit" : "Alle Arbeiter laufen zum Dorfzentrum und warten dort (heilen schneller)";
-        _alarm.Disabled = _session?.Actions == null;
+        _alarm.Disabled = !CanAct;
+        _alarm.Visible = !LookOnly; // room for the reason in the header
     }
 
     void RefreshJobs()
@@ -771,11 +807,11 @@ public partial class VillageWindow : Control, INeedsMouse
         // 0.17: a holding rule sets the priority of a category; 0.49: "(Regel)" in its row. The level line and the rules window.
         var rules = _village.RulesOf(Team);
         var ov = IntelligenceRules.Overrides(rules, rules?.Level ?? IntelligenceRules.StartLevel);
-        _jobs.ShowState(prios, counts, ov, _session?.Actions != null, rules?.Level ?? IntelligenceRules.StartLevel);
+        _jobs.ShowState(prios, counts, ov, CanAct, rules?.Level ?? IntelligenceRules.StartLevel);
         int intelLevel = rules?.Level ?? IntelligenceRules.StartLevel;
         _intelLine.Text = IntelligenceRules.Summary(rules) + "\n" + IntelligenceRules.Description(intelLevel) + (IntelligenceRules.NextText(intelLevel) is { } next ? "\n" + next : "");
         _intelLine.TooltipText = IntelligenceRules.Tooltip(rules); // 0.30: start of the world and the next level
-        _rulesPopup.ShowState(rules, _session?.Actions != null);
+        _rulesPopup.ShowState(rules, CanAct);
         ShowRuleLines(rules); // 0.39
         JobsText = string.Join(" | ", parts);
     }
@@ -1142,5 +1178,8 @@ public partial class VillageWindow : Control, INeedsMouse
         return true;
     }
 
-    void Send(GameCommand command) => _session?.Actions?.Send(command);
+    void Send(GameCommand command)
+    {
+        if (CanAct) _session.Actions.Send(command);
+    }
 }

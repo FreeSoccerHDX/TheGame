@@ -281,6 +281,7 @@ public static class StorageRules
             if (b.Construction != null) continue;
             cap += Math.Max(0, StoreRules.Scale(food ? def.EffectiveFoodItemCap : water ? def.WaterStorageCap : def.StorageCap, b)); // 0.36: +50 % per store level
         }
+        if (ItemDatabase.Get(key) is { StoreFactor: > 0f and not 1f } item) cap = (long)Math.Round(cap * (double)item.StoreFactor); // 0.52.1
         return any ? (int)Math.Min(cap, int.MaxValue - 1) : int.MaxValue;
     }
 

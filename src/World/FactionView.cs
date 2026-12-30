@@ -324,7 +324,7 @@ public partial class FactionView : Node3D
         var key = (b.Kind, b.Def, f.W, f.D);
         if (!_prototypes.TryGetValue(key, out var proto))
         {
-            proto = TownModels.Own(b.Kind) ? TownModels.Ring(b.Kind, f) : BuildingModels.Create(BuildingDatabase.Get(b.Def), b.Def == VillageRules.House ? 1 : 0); // 0.45: other villages live in level 2 houses
+            proto = TownModels.Own(b.Kind) ? TownModels.Ring(b.Kind, f) : BuildingModels.Create(BuildingDatabase.Get(b.Def), b.Def == VillageRules.House ? 1 : b.Def == VillageRules.TownCenter ? 2 : 0); // 0.45: other villages live in level 2 houses
             if (proto == null) return null;
             StaticBatch.Bake(proto);
             _prototypes[key] = proto;
