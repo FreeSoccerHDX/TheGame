@@ -19,6 +19,7 @@ public partial class Main
         (new Vector2I(1280, 720), 2, "1280x720"), (new Vector2I(1280, 720), 3, "1280x720_ui125"),
         (new Vector2I(1600, 900), 2, "1600x900"), (new Vector2I(1600, 900), 3, "1600x900_ui125"),
         (new Vector2I(1920, 1080), 2, "1920x1080"), (new Vector2I(1920, 1080), 3, "1920x1080_ui125"),
+        (new Vector2I(1024, 600), 2, "1024x600"), // 0.54
     };
 
     /// <summary>Every part of the HUD that is shown now (windows are no part: they lie above it on purpose; the build menu is one).</summary>
@@ -50,6 +51,10 @@ public partial class Main
             if (board.KeyBarShown) Add("key bar", board.KeyBarRect);
         }
         Add("warnings", Warnings?.PanelRect);
+        Add("warning chip", Warnings?.ChipRect);
+        Part("help", _hud.GetNodeOrNull<Control>("WikiHudButton"));
+        if (HudNotices.Find(_hud) is { } notices) // 0.54
+            for (int i = 0; i < notices.Texts.Count; i++) Add($"notice {i + 1}", notices.RowRect(i));
         Add("chat", _chat?.ShownRect);
         if (HeroBar.Find(_hud) is { } hero && hero.IsVisibleInTree() && !HudLayout.BarsCovered) Add("abilities", hero.PanelRect);
         if (!HudLayout.BarsCovered) Part("vitals", _hud.Vitals.Panel);
@@ -171,8 +176,12 @@ public partial class Main
                 Feed();
                 await Wait(0.6);
                 bool merged = _hud.Feed.MessageRows.Count(t => t.StartsWith("Zu weit weg")) == 1 && _hud.Feed.MessageRows.Any(t => t.Contains("×3"));
-                bool shown = column.RowTexts.Count >= 1 && events.LineShown && events.BadgeRect.Size.X > 120 && merged && _chat.ShownRect.Size.Y > 0;
-                await Check("village", l.Name, shown, "warnings, event line, chat and one feed row with ×3 shown");
+                bool shown = HudNotices.Find(_hud)?.Texts.Count == HudNotices.MaxRows && column.ChipRect.Size.X > 0 && column.PanelRect.Size.Y <= 0 && events.LineShown && events.BadgeRect.Size.X > 120 && merged && _chat.ShownRect.Size.Y > 0;
+                await Check("village", l.Name, shown, "three notices, the warning chip, event line, chat and one feed row with ×3 shown");
+                column.Toggle(); // 0.54: the history below tasks and tip
+                await Wait(0.3);
+                await Check("history", l.Name, column.PanelRect.Size.Y > 0 && column.RowTexts.Count == 3, "warning history open");
+                column.Toggle();
 
                 // 2) A raid: banner, soldiers selected, the event card opened by hand.
                 _authority.Sink.Broadcast(new RaidWarningEvent(45, p.WorldX + 90, p.WorldZ, "Osten", "mittlere Bande"));
@@ -180,10 +189,11 @@ public partial class Main
                 ui.CloseTip();
                 await Wait(0.3);
                 events.Expand();
+                Warn();
                 Talk(2);
                 Feed();
                 await Wait(0.5);
-                await Check("raid", l.Name, RaidHud.Find(_hud)?.Showing == true && events.CardRect.Size.X > 0, "raid banner and event card shown");
+                await Check("raid", l.Name, RaidHud.Find(_hud)?.Showing == true && events.CardRect.Size.X > 0 && HudNotices.Find(_hud)?.Texts.Count > 0, "raid banner, event card and notices shown");
                 _authority.Sink.Broadcast(new RaidWarningEvent(0, p.WorldX + 90, p.WorldZ, "Osten", "mittlere Bande"));
                 events.Fold();
 

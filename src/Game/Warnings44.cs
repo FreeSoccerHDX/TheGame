@@ -147,6 +147,17 @@ public sealed class WarningLog
     }
 }
 
+/// <summary>0.54: how bad a warning is, worst first; each has its own symbol (HudNotices54.cs).</summary>
+public enum WarningLevel
+{
+    /// <summary>Somebody attacks (red).</summary>
+    Attack,
+    /// <summary>Something is lost (amber).</summary>
+    Loss,
+    /// <summary>Something stands still or waits (neutral).</summary>
+    Hint,
+}
+
 /// <summary>0.44: kinds and German texts of the warning column; which worker wait reasons become a warning.</summary>
 public static class WarningRules
 {
@@ -193,6 +204,14 @@ public static class WarningRules
         _ => null,
     };
 
-    /// <summary>Danger lines (red) against the rest (yellow).</summary>
+    /// <summary>0.54: the level of a kind.</summary>
+    public static WarningLevel LevelOf(string kind) => kind switch
+    {
+        KindRaid or KindAttack => WarningLevel.Attack,
+        KindDestroyed or KindFallen or KindTownCentre => WarningLevel.Loss,
+        _ => WarningLevel.Hint,
+    };
+
+    /// <summary>Kinds that end a fast forward at once (FastForward51.cs).</summary>
     public static bool IsDanger(string kind) => kind is KindRaid or KindAttack or KindDestroyed or KindFallen or KindTownCentre;
 }

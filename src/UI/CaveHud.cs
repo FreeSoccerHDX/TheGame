@@ -41,6 +41,10 @@ public partial class CaveHud : Control
         }
     }
 
+    /// <summary>0.54: lower edge of the cave's name and the boss bar at the top centre (0 = neither); the notices start below.</summary>
+    public float TopBottom => !IsVisibleInTree() ? 0f : _bossPanel.Visible ? _bossPanel.GetGlobalRect().End.Y
+        : _caveName.Visible && _caveName.Text.Length > 0 ? _caveName.GetGlobalRect().End.Y : 0f;
+
     /// <summary>Lower edge of the prompt from the bottom of the screen: over the hotbar, or over the panel of the selection and the build menu.</summary>
     float PromptBottom(bool firstPerson)
     {

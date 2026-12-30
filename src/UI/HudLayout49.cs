@@ -11,10 +11,12 @@ namespace Gnomeworks.UI;
 //   Banner, top centre      A countdown that concerns the whole village and that you prepare for:
 //   (RaidHud,               the announced raid, the running age advance; the new age (AgeAnnouncement) for a few seconds.
 //    AgeProgressBanner)     A raid gets no line anywhere else; when the countdown is over it goes to the warning history (read).
-//   Event card, right       World events (EventPanel): one line with title and time left, a click opens text and answers.
-//                           No feed line, no warning. The sound comes from Main.OnWorldEventMessage.
-//   Warnings, left          Something is wrong in the village and has a place to jump to (WarningColumn): attacked, destroyed,
-//                           fallen, no way, store full, hunger, no power. States leave by themselves once they are solved,
+//   Notice, top centre      0.54: whatever is new in the two channels below, for a few seconds under the banner (HudNotices);
+//                           a click opens the event or jumps to the place. Nothing else writes there.
+//   Event card, right       World events (EventPanel): a question keeps a line with its time left, a click opens text and
+//                           answers. No feed line, no warning. The sound comes from Main.OnWorldEventMessage.
+//   Warnings, chip at "?"   Something is wrong in the village and has a place to jump to (WarningColumn, a click opens the history):
+//                           attacked, destroyed, fallen, no way, store full, hunger, no power. States leave by themselves once they are solved,
 //                           events go to the history after WarningRules.ShownSeconds. The server marks such notices with
 //                           NoticeEvent.Topic, so the client does not repeat them in the feed.
 //   Feed, bottom right      The answer to something the player just did or got (PickupFeed): "+3 Holz", "Zu weit weg",
@@ -27,9 +29,9 @@ namespace Gnomeworks.UI;
 /// 0.49: who stands where in the HUD (UI units; numbers and formulas: Game/HudLayoutRules49.cs). The parts place themselves,
 /// this class tells them their borders, measured from the real rectangles, so they never overlap at any window size or scale:
 /// <code>
-/// [?]              [ resource bar ]        [speed][clock]     right edge = RightEdge for the whole right side
+/// [?][warnings]    [ resource bar ]        [speed][clock]     right edge = RightEdge for the whole right side
 /// tasks, tip        raid / age banner     (compass)[minimap]
-/// warnings                                 [event line/card]
+/// (history)         notices                [event line/card]
 ///   ↓ grows to the floor                     ↓ grows to the floor
 ///   ↑ chat                                   ↑ feed
 /// abilities        selection panel
@@ -103,14 +105,14 @@ public static class HudLayout
                 }
         RaidShown = RaidHud.BottomOf(hud) > 0;
         if (hud.Build.IsOpen) Obstacles.Add(Box(hud.Build.PanelRect));
-        // Left side: tasks and tip, warnings, chat; the warnings leave the chat its newest lines, the chat takes the rest.
+        // Left side: tasks and tip, open warning history, chat; the history leaves the chat its newest lines, the chat takes the rest.
         // Too little room for all: the task list folds to its title until there is more.
         var warnings = WarningColumn.Find(hud);
         var board = Onboard44.Find(hud);
         float floor = Floor(WarningColumn.Left, WarningColumn.Left + WarningColumn.Width + 12f, HudLayoutRules.FeedBottom);
         float reserve = hud.GetNodeOrNull<ChatBox>("Chat")?.Reserve ?? 0f;
         if (reserve > 0) reserve += HudLayoutRules.Gap;
-        float least = warnings is { Visible: true } ? (warnings.SignOnly ? 40f : WarningColumn.LeastHeight) + 8f : 0f;
+        float least = warnings is { Visible: true, Expanded: true } ? WarningColumn.LeastHeight + 8f : 0f; // 0.54: only the open history
         board?.FitInto(floor - reserve - least);
         float left = board?.ColumnBottom ?? 0;
         if (warnings != null) left = Mathf.Max(left, warnings.PanelRect.End.Y);

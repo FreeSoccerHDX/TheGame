@@ -107,7 +107,7 @@ public partial class Onboard44 : Control
         list.AddChild(_rows);
 
         _tipPanel = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(Width, 0), MouseFilter = MouseFilterEnum.Stop };
-        _tipPanel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(0.07f, 0.12f, 0.16f, 0.95f), 8, UiTheme.Accent with { A = 0.8f }, 2, 12, 8), 10, 0.35f));
+        _tipPanel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Section with { A = 0.95f }, 8, UiTheme.Accent with { A = 0.8f }, 2, 12, 8), 10, 0.35f));
         _column.AddChild(_tipPanel);
         var tip = UiTheme.VBox(4);
         _tipPanel.AddChild(tip);

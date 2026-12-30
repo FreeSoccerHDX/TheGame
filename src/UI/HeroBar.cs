@@ -9,8 +9,9 @@ using Gnomeworks.World;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// 0.16 hero progression in the HUD (roadmap stages 38-39): a small panel just above the health display in the bottom
-/// left corner with the hero's level, a slim experience bar, free skill points, and one button per unlocked ability
+/// 0.16 hero progression in the HUD (roadmap stages 38-39): the upper half of the hero's block in the bottom left corner
+/// (0.54, the vitals are the lower one): one line with the level, free skill points and a slim experience bar (numbers in
+/// the tooltip), below it one button per unlocked ability
 /// (Kampfschrei on F3, Wirbelschlag on F4 since 0.49) with its cooldown counting down. Keys and clicks send
 /// UseAbilityCommand; the server checks the cooldown. Reads session.Progress (the mirror's on a client). Created by
 /// Main.BindHeroSkills as child "HeroBar" of the HUD.
@@ -41,8 +42,9 @@ public partial class HeroBar : Control
     readonly PanelContainer _panel;
     readonly Label _level;
     readonly ProgressBar _xp;
-    readonly Label _xpText;
+    readonly HBoxContainer _top, _buttons;
     readonly Label _points;
+    string _xpText = "", _pointsText = "";
     readonly HBoxContainer _abilities;
     readonly HBoxContainer _orders;
     readonly List<AbilityView> _views = new(), _orderViews = new();
@@ -84,17 +86,14 @@ public partial class HeroBar : Control
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Ignore };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.7f }), 8, UiTheme.Line(0.06f), 1, 12, 7));
+        _panel.AddThemeStyleboxOverride("panel", VitalsDisplay.BlockStyle(top: true));
+        _panel.CustomMinimumSize = new Vector2(VitalsDisplay.BlockWidth, 0);
         AddChild(_panel);
-        var row = UiTheme.HBox(10);
-        row.MouseFilter = MouseFilterEnum.Ignore;
-        _panel.AddChild(row);
-
         var col = UiTheme.VBox(3);
         col.MouseFilter = MouseFilterEnum.Ignore;
-        row.AddChild(col);
-        var top = UiTheme.HBox(8);
-        top.MouseFilter = MouseFilterEnum.Ignore;
+        _panel.AddChild(col);
+        var top = _top = UiTheme.HBox(6);
+        top.MouseFilter = MouseFilterEnum.Pass; // tooltip
         col.AddChild(top);
         _level = UiTheme.Label("Stufe 1", 14, UiTheme.Text, bold: true);
         _level.MouseFilter = MouseFilterEnum.Ignore;
@@ -102,17 +101,20 @@ public partial class HeroBar : Control
         _points = UiTheme.Label("", 14, UiTheme.Warning, bold: true);
         _points.MouseFilter = MouseFilterEnum.Ignore;
         top.AddChild(_points);
-        _xp = UiTheme.WorkBar(150, 7);
+        _xp = UiTheme.WorkBar(60, 6);
+        _xp.MouseFilter = MouseFilterEnum.Ignore;
+        _xp.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _xp.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _xp.AddThemeStyleboxOverride("fill", UiTheme.Box(new Color(0.93f, 0.74f, 0.32f), 4, null, 0, 0, 0));
-        col.AddChild(_xp);
-        _xpText = UiTheme.Label("", 14, UiTheme.TextDim);
-        _xpText.MouseFilter = MouseFilterEnum.Ignore;
-        col.AddChild(_xpText);
+        top.AddChild(_xp);
 
-        _abilities = UiTheme.HBox(6);
+        var row = _buttons = UiTheme.HBox(4);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        col.AddChild(row);
+        _abilities = UiTheme.HBox(4);
         _abilities.MouseFilter = MouseFilterEnum.Ignore;
         row.AddChild(_abilities);
-        _orders = UiTheme.HBox(6); // 0.45: orders to the soldiers near the hero
+        _orders = UiTheme.HBox(4); // 0.45: orders to the soldiers near the hero
         _orders.MouseFilter = MouseFilterEnum.Ignore;
         _orders.Visible = false;
         row.AddChild(_orders);
@@ -214,7 +216,7 @@ public partial class HeroBar : Control
     {
         var g = _session?.Progress;
         if (g == null) return "";
-        string s = $"{_level.Text} · {_xpText.Text}" + (_points.Text.Length > 0 ? $" · {_points.Text}" : "");
+        string s = $"{_level.Text} · {_xpText}" + (_pointsText.Length > 0 ? $" · {_pointsText}" : "");
         foreach (var v in _views)
         {
             double cd = CooldownLeft(v.Def.Id);
@@ -255,11 +257,13 @@ public partial class HeroBar : Control
         RefreshOrders(delta);
         foreach (var v in _views) ShowAbility(v);
         if (_orders.Visible) foreach (var v in _orderViews) ShowAbility(v);
-        // Just above the health display (its panel grows upwards from the bottom left corner).
+        _abilities.Visible = _views.Count > 0;
+        _buttons.Visible = _abilities.Visible || _orders.Visible;
+        // On top of the vitals (their panel grows upwards from the bottom left corner), without a gap: one block.
         var vitals = (GetParent() as Hud)?.Vitals;
-        float bottom = vitals != null && vitals.Visible ? vitals.Panel.GetGlobalRect().Position.Y - 8 : GetViewportRect().Size.Y - 150;
+        float bottom = vitals != null && vitals.Visible ? vitals.Panel.GetGlobalRect().Position.Y : GetViewportRect().Size.Y - 150;
         _panel.Size = _panel.GetCombinedMinimumSize();
-        _panel.Position = new Vector2(Left, Mathf.Round(bottom - _panel.Size.Y));
+        _panel.Position = new Vector2(Left, Mathf.Floor(bottom - _panel.Size.Y));
     }
 
     /// <summary>0.36: the key that shows the hero (K if bound, else the inventory key E: the combined window).</summary>
@@ -276,9 +280,12 @@ public partial class HeroBar : Control
         _shownLevel = level;
         _level.Text = $"Stufe {level}";
         _xp.Value = need <= 0 ? 1 : Math.Clamp((g.Xp - from) / (double)need, 0, 1);
-        _xpText.Text = need <= 0 ? "Höchste Stufe" : $"{g.Xp - from} / {need} EP";
+        _xpText = need <= 0 ? "Höchste Stufe" : $"{g.Xp - from} / {need} EP";
         int points = g.Points;
-        _points.Text = points > 0 ? $"{Plural.SkillPoints(points)} ({HeroKey()})" : "";
+        _pointsText = points > 0 ? $"{Plural.SkillPoints(points)} ({HeroKey()})" : "";
+        _points.Text = points > 0 ? $"+{points}" : "";
+        _points.Visible = points > 0;
+        _top.TooltipText = _pointsText.Length > 0 ? $"{_xpText}\n{_pointsText}" : _xpText;
         var unlocked = SkillRules.UnlockedAbilities(g.Skills);
         string key = string.Join(",", unlocked.Select(a => a.Id));
         if (key == _shownAbilities) return;
@@ -295,7 +302,7 @@ public partial class HeroBar : Control
     AbilityView AddAbility(AbilityDef a, Container parent, string action, Action use)
     {
         var v = new AbilityView { Def = a, Action = action };
-        v.Button = new Button { Name = "Ability_" + a.Id, CustomMinimumSize = new Vector2(46, 46), FocusMode = FocusModeEnum.None, ClipContents = true };
+        v.Button = new Button { Name = "Ability_" + a.Id, CustomMinimumSize = new Vector2(36, 36), FocusMode = FocusModeEnum.None, ClipContents = true };
         v.Button.AddThemeStyleboxOverride("normal", UiTheme.Box((UiTheme.Well with { A = 0.95f }), 7, UiTheme.Line(0.14f), 1, 0, 0));
         v.Button.AddThemeStyleboxOverride("hover", UiTheme.Box((UiTheme.ButtonFill with { A = 0.95f }), 7, UiTheme.AccentHover, 1, 0, 0));
         v.Button.AddThemeStyleboxOverride("pressed", UiTheme.Box((UiTheme.ButtonFill with { A = 0.95f }), 7, UiTheme.AccentHover, 2, 0, 0));
@@ -307,8 +314,8 @@ public partial class HeroBar : Control
             MouseFilter = MouseFilterEnum.Ignore,
         };
         icon.SetAnchorsPreset(LayoutPreset.FullRect);
-        icon.OffsetLeft = icon.OffsetTop = 4;
-        icon.OffsetRight = icon.OffsetBottom = -4;
+        icon.OffsetLeft = icon.OffsetTop = 3;
+        icon.OffsetRight = icon.OffsetBottom = -3;
         v.Button.AddChild(icon);
         v.Shade = new ColorRect { Color = new Color(0, 0, 0, 0.6f), MouseFilter = MouseFilterEnum.Ignore };
         v.Shade.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -321,7 +328,7 @@ public partial class HeroBar : Control
         UiTheme.Outlined(v.Cooldown, 4);
         v.Button.AddChild(v.Cooldown);
         v.Key = UiTheme.Label("", 14, UiTheme.Text, bold: true);
-        v.Key.Position = new Vector2(4, 1);
+        v.Key.Position = new Vector2(3, -2);
         v.Key.MouseFilter = MouseFilterEnum.Ignore;
         UiTheme.Outlined(v.Key, 3);
         v.Button.AddChild(v.Key);
