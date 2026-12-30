@@ -14,10 +14,11 @@ namespace Gnomeworks.UI;
 public partial class VillageWindow
 {
     Label _ovPeople, _ovIdle, _ruleLines;
-    GridContainer _ovJobs, _ovStock, _ovBuildings, _ovSites;
+    GridContainer _ovJobs, _ovBuildings, _ovSites;
+    Control _sitesPart, _rulesPart;
 
     /// <summary>The overview of the tab "Dorf" as text (tests).</summary>
-    public string OverviewText => _ovPeople == null ? "" : $"{_ovPeople.Text} | {UiTables.PlainOf(_ovJobs)} | {_ovIdle.Text} | {UiTables.PlainOf(_ovStock)} | {UiTables.PlainOf(_ovBuildings)} | {UiTables.PlainOf(_ovSites)}".Replace("\n", ", ");
+    public string OverviewText => _ovPeople == null ? "" : $"{_ovPeople.Text} | {UiTables.PlainOf(_ovJobs)} | {_ovIdle.Text} | {UiTables.PlainOf(_ovBuildings)} | {UiTables.PlainOf(_ovSites)}".Replace("\n", ", ");
     /// <summary>The short rule list on the tab "Arbeit" (tests).</summary>
     public string RuleLinesText => _ruleLines?.Text ?? "";
     /// <summary>"Lager-Verlauf" can be pressed, and its tooltip (tests).</summary>
@@ -62,8 +63,9 @@ public partial class VillageWindow
         var head = CraftingStyle.Quiet(UiTheme.HBox(10));
         col.AddChild(head);
         var heading = Heading("Arbeitsverteilung");
-        heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(heading);
+        head.AddChild(new HelpDot { Text = JobsSection.Help, SizeFlagsVertical = SizeFlags.ShrinkCenter }); // 0.54: instead of a paragraph below the table
+        head.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }));
         jobs = new JobsSection();
         jobs.Chosen += ChoosePriority;
         col.AddChild(jobs);
@@ -77,11 +79,11 @@ public partial class VillageWindow
         intelligence = WrapText("Intelligence", 13, new Color(0.56f, 0.71f, 0.94f));
         intelligence.MouseFilter = MouseFilterEnum.Pass; // 0.30: tooltip
         left.AddChild(intelligence);
-        row.AddChild(SectionColumn("Regeln", out var right));
+        row.AddChild(_rulesPart = SectionColumn("Regeln", out var right));
         _ruleLines = WrapText("RuleLines", 13, UiTheme.Text);
         rulesButton = CraftingStyle.SmallButton("Arbeiterregeln", 150, 30, 14);
         rulesButton.Name = "RulesButton";
-        rulesButton.TooltipText = "Wenn-dann-Regeln für die Arbeiter: Priorität, Mindest- und Höchstzahl, Trupps, Pausen, Alarm.\n" + IntelligenceRules.TextNeedsRules;
+        rulesButton.TooltipText = "Priorität, Mindest- und Höchstzahl, Trupps, Pausen und Alarm nach Wenn-dann-Regeln\n" + IntelligenceRules.TextNeedsRules;
         rulesButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         rulesButton.Pressed += () =>
         {
@@ -113,7 +115,7 @@ public partial class VillageWindow
         _porterText = CraftingStyle.Text("", 14, UiTheme.Text);
         _porterText.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _porterText.MouseFilter = MouseFilterEnum.Pass;
-        _porterText.TooltipText = "Träger holen volle Ausgänge ab und bringen Material. Nur sie tragen Ware für das Dorf.\nAutomatisch: so viele, wie die Priorität von „Transport“ erlaubt.\nEinzelne Arbeiter machst du in ihrer Leiste zum Träger.\nHandkarren holen sie sich selbst aus dem Dorflager; der Werkzeugmacher baut sie (Forschung „Handkarren“).";
+        _porterText.TooltipText = "Nur Träger holen volle Ausgänge ab und bringen Material.\nAutomatisch: so viele, wie die Priorität von „Transport“ erlaubt.\nEinzelne Arbeiter machst du in ihrer Leiste zum Träger.\nHandkarren baut der Werkzeugmacher (Forschung „Handkarren“).";
         row.AddChild(_porterText);
         Button Add(string name, string text, float width, Func<int> count)
         {
@@ -191,49 +193,50 @@ public partial class VillageWindow
     {
         var rules = data?.Rules ?? new List<WorkerRule>();
         const int shown = 3;
-        _ruleLines.Text = rules.Count == 0 ? "Noch keine Regeln."
+        _rulesPart.Visible = rules.Count > 0; // 0.54
+        _ruleLines.Text = rules.Count == 0 ? ""
             : string.Join("\n", rules.Take(shown).Select((r, i) => IntelligenceRules.Text(r) + (data.IsActive(i) ? " (gilt gerade)" : "")))
               + (rules.Count > shown ? $"\n… und {rules.Count - shown} weitere" : "");
     }
 
     // ---------------------------------------------------------------- tab "Dorf": overview
 
-    Control BuildOverview()
+    /// <summary>0.54: below the training: how many people, what they do and why some do nothing, side by side.</summary>
+    Control BuildWorkers()
     {
-        var column = SectionColumn("Dorf im Überblick", out var box);
+        var column = SectionColumn("Arbeiter bei der Arbeit", out var box);
         column.Name = "Overview";
-        _ovPeople = WrapText("People", 15, UiTheme.Text);
+        _ovPeople = WrapText("People", 14, UiTheme.Text);
         box.AddChild(_ovPeople);
-        var tables = CraftingStyle.Quiet(UiTheme.HBox(36));
-        box.AddChild(tables);
-        VBoxContainer Part(string title, out GridContainer table)
-        {
-            var part = CraftingStyle.Quiet(UiTheme.VBox(4));
-            part.AddChild(CraftingStyle.Text(title, 13, UiTheme.AccentHover, bold: true));
-            part.AddChild(table = UiTables.Table(null, 14, 110));
-            table.AddThemeConstantOverride("v_separation", 3);
-            return part;
-        }
-        tables.AddChild(Part("Arbeiter bei der Arbeit", out _ovJobs));
-        tables.AddChild(Part("Vorräte", out _ovStock));
+        var row = CraftingStyle.Quiet(UiTheme.HBox(16));
+        box.AddChild(row);
+        row.AddChild(_ovJobs = UiTables.Table(null, 14, 100));
+        _ovJobs.AddThemeConstantOverride("v_separation", 3);
         _ovIdle = WrapText("Idle", 14, UiTheme.Text);
-        box.AddChild(_ovIdle);
-        FillHeight(column, "Gebäude und Arbeitsplätze", out _ovBuildings);
+        _ovIdle.CustomMinimumSize = new Vector2(120, 0);
+        _ovIdle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _ovIdle.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        row.AddChild(_ovIdle);
         return column;
     }
 
-    /// <summary>The construction sites below the training; both columns of the tab reach down to the end of the page.</summary>
-    void BuildSites(VBoxContainer column) => FillHeight(column, "Baustellen", out _ovSites);
-
-    static void FillHeight(VBoxContainer column, string heading, out GridContainer table)
+    /// <summary>The right column: the buildings and, only while there are any (0.54), the construction sites.</summary>
+    Control BuildOverview()
     {
-        column.SizeFlagsVertical = SizeFlags.ExpandFill;
-        var part = SectionColumn(heading, out var inner);
-        part.SizeFlagsVertical = SizeFlags.ExpandFill;
-        part.GetChild<Control>(1).SizeFlagsVertical = SizeFlags.ExpandFill;
-        inner.AddChild(table = UiTables.Table(null, 14, 200));
-        table.AddThemeConstantOverride("v_separation", 3);
-        column.AddChild(part);
+        var column = CraftingStyle.Quiet(UiTheme.VBox(8));
+        column.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        Control Part(string heading, out GridContainer table)
+        {
+            var part = SectionColumn(heading, out var inner);
+            inner.AddChild(table = UiTables.Table(null, 14, 200));
+            table.AddThemeConstantOverride("v_separation", 3);
+            column.AddChild(part);
+            return part;
+        }
+        Part("Gebäude und Arbeitsplätze", out _ovBuildings);
+        _sitesPart = Part("Baustellen", out _ovSites);
+        _sitesPart.Visible = false;
+        return column;
     }
 
     /// <summary>Most buildings first: their number, workplaces with the workers they have.</summary>
@@ -259,8 +262,8 @@ public partial class VillageWindow
             kinds[def.Name] = (k.Count + 1, k.Crew + crew.GetValueOrDefault(b.Id), k.Slots + UpgradeRules.WorkerSlots(b, def));
         }
         if (siteCount > sites.Count) sites.Add(new TableRow($"… und {siteCount - sites.Count} weitere", ""));
-        if (siteCount == 0) sites.Add(new TableRow("Keine Baustelle", ""));
-        const int shown = 7;
+        _sitesPart.Visible = siteCount > 0;
+        const int shown = 10;
         var rows = kinds.OrderByDescending(k => k.Value.Slots > 0).ThenByDescending(k => k.Value.Count).ThenBy(k => k.Key).Take(shown)
             .Select(k => new TableRow(k.Value.Count > 1 ? $"{k.Key} × {k.Value.Count}" : k.Key,
                 k.Value.Slots > 0 ? $"{k.Value.Crew} / {k.Value.Slots} Arbeiter" : "", RowTone.Neutral)).ToList();
@@ -272,9 +275,8 @@ public partial class VillageWindow
     void RefreshOverview()
     {
         if (_tab != TabVillage) return;
-        var (all, cap) = _village.Population(Team);
-        int soldiers = _village.Soldiers(Team);
-        _ovPeople.Text = DisplayTexts.Population(all, soldiers, cap);
+        int soldiers = Math.Max(0, _village.Soldiers(Team)), workers = Math.Max(0, _village.Population(Team).Item1 - soldiers);
+        _ovPeople.Text = $"Arbeiter {workers}" + (soldiers > 0 ? $" · Soldaten {soldiers}" : ""); // 0.54: the places stand at the training
         var counts = new int[JobRules.CategoryCount];
         var waits = new Dictionary<string, int>();
         int idle = 0;
@@ -290,14 +292,9 @@ public partial class VillageWindow
             else if (JobRules.CategoryOf(u, id => BuildingDatabase.Get(_store.Get(id)?.Def)) is { } c) counts[(int)c]++;
         }
         UiTables.Fill(_ovJobs, Enumerable.Range(0, JobRules.CategoryCount).Select(i => new TableRow(JobRules.NameOf((JobCategory)i), counts[i].ToString())));
-        _ovIdle.Text = idle == 0 ? "Alle Arbeiter haben zu tun."
+        _ovIdle.Text = idle == 0 ? "Alle haben zu tun"
             : $"Untätig: {idle}\n" + string.Join("\n", waits.OrderByDescending(w => w.Value).Take(3).Select(w => $"{w.Value} × {w.Key}"));
         _ovIdle.AddThemeColorOverride("font_color", idle == 0 ? UiTheme.TextDim : UiTheme.Warning);
-        UiTables.Fill(_ovStock, VillageRules.BarKeys.Select(key =>
-        {
-            int n = _village.Count(Team, key);
-            return new TableRow(VillageRules.NameOf(key), UiTheme.Number(n), n == 0 ? RowTone.Bad : RowTone.Neutral);
-        }));
         RefreshBuildings();
     }
 

@@ -23,7 +23,7 @@ public partial class PortalWindow : Control, INeedsMouse
     const int ListHeight = 190;
 
     readonly PanelContainer _panel;
-    readonly Label _title, _info, _homeLine, _hint, _empty;
+    readonly Label _title, _info, _homeLine, _empty;
     readonly GridContainer _fee;
     readonly VBoxContainer _rows;
     readonly Button _homeTravel;
@@ -78,7 +78,7 @@ public partial class PortalWindow : Control, INeedsMouse
         var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
         _panel.AddChild(margin);
         var col = CraftingStyle.Quiet(UiTheme.VBox(8));
-        col.CustomMinimumSize = new Vector2(560, 0);
+        col.CustomMinimumSize = new Vector2(620, 0);
         margin.AddChild(col);
 
         var header = CraftingStyle.Quiet(UiTheme.HBox(12));
@@ -86,6 +86,7 @@ public partial class PortalWindow : Control, INeedsMouse
         _title = CraftingStyle.Text("Portal", 24, UiTheme.Text, bold: true);
         _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(_title);
+        header.AddChild(new HelpDot { SizeFlagsVertical = SizeFlags.ShrinkCenter, Text = "Rechtsklick auf das Portal: Der Held reist zum Heimportal.\nWeggehen oder ein Treffer bricht das Aufladen ab.\nArbeiter und Soldaten auswählen und Rechtsklick auf das Portal:\nSie reisen zum Heimportal, jeder für ein Viertel der Gebühr." }); // 0.54: instead of a paragraph at the end
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
@@ -103,7 +104,7 @@ public partial class PortalWindow : Control, INeedsMouse
         col.AddChild(nameRow);
         _nameEdit = new LineEdit { Name = "NameEdit", PlaceholderText = PortalRules.TextNameHint, MaxLength = PortalRules.MaxNameLength, CustomMinimumSize = new Vector2(0, 34) };
         _nameEdit.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _nameEdit.TooltipText = $"Name des Portals (bis {PortalRules.MaxNameLength} Zeichen)\nErscheint in den Ziellisten aller Portale und auf der Karte.\nLeer = „Portal bei x / z“.";
+        _nameEdit.TooltipText = $"Bis {PortalRules.MaxNameLength} Zeichen, leer = „Portal bei x / z“";
         _nameEdit.TextSubmitted += t => { Rename(t); _nameEdit.ReleaseFocus(); };
         _nameEdit.FocusEntered += () => Typing?.Invoke(true);
         _nameEdit.FocusExited += () => Typing?.Invoke(false);
@@ -111,14 +112,14 @@ public partial class PortalWindow : Control, INeedsMouse
         _rename = UiTheme.Button("Umbenennen", 130, 34, 14);
         _rename.Name = "Rename";
         _rename.FocusMode = FocusModeEnum.None;
-        _rename.TooltipText = "Umbenennen\nDen Namen aus dem Feld übernehmen (auch mit Eingabe).";
+        _rename.TooltipText = "Auch mit Eingabe";
         _rename.Pressed += () => { Rename(_nameEdit.Text); _nameEdit.ReleaseFocus(); };
         nameRow.AddChild(_rename);
         col.AddChild(_upgrade);
 
         col.AddChild(Caption("Kosten je Reise"));
         _fee = UiTables.CostRows(Array.Empty<BuildCost>(), null, 14);
-        _fee.TooltipText = "Kosten einer Reise des Helden\nNahrung zählt jedes Essen nach seinem Nahrungswert.\nGrün: genug im Dorflager, rot: fehlt (vorhanden/nötig).\nForschung im Dorfzentrum und im Labor macht Reisen billiger.";
+        _fee.TooltipText = "Nahrung zählt jedes Essen nach seinem Nahrungswert.\nForschung im Dorfzentrum und im Labor macht Reisen billiger.";
         _fee.MouseFilter = MouseFilterEnum.Pass;
         col.AddChild(_fee);
 
@@ -133,11 +134,11 @@ public partial class PortalWindow : Control, INeedsMouse
         _homeTravel = UiTheme.Button("Zum Heimportal", 0, 34, 15);
         _homeTravel.Name = "HomeTravel";
         _homeTravel.FocusMode = FocusModeEnum.None;
-        _homeTravel.TooltipText = "Zum Heimportal reisen\nDas gebundene Heimportal ist immer erreichbar, egal wie weit.\nKostet die Gebühr oben.";
+        _homeTravel.TooltipText = "Immer erreichbar, egal wie weit";
         _homeTravel.Pressed += () => { if (_session?.Buildings?.Get(PortalId) is { PortalHome: > 0 } b) Travel(b.PortalHome); };
         homeRow.AddChild(_homeTravel);
 
-        col.AddChild(Caption("Ziele (nächste zuerst)"));
+        col.AddChild(Caption("Ziele"));
         var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, ListHeight), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve };
         col.AddChild(scroll);
         _rows = CraftingStyle.Quiet(UiTheme.VBox(4));
@@ -147,11 +148,6 @@ public partial class PortalWindow : Control, INeedsMouse
         _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _empty.CustomMinimumSize = new Vector2(520, 0);
         _rows.AddChild(_empty);
-
-        _hint = CraftingStyle.Text("Mit Heimportal: einfach in das Tor gehen (Rechtsklick auf das Portal). Weggehen oder ein Treffer bricht das Aufladen ab.\nArbeiter und Soldaten: auswählen und mit Rechtsklick auf dieses Portal schicken – sie reisen zum Heimportal (je ein Viertel der Gebühr).", 13, UiTheme.TextDim);
-        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _hint.CustomMinimumSize = new Vector2(540, 0);
-        col.AddChild(_hint);
     }
 
     static Label Caption(string text) => CraftingStyle.Text(text, 14, UiTheme.AccentHover, bold: true);
@@ -229,8 +225,7 @@ public partial class PortalWindow : Control, INeedsMouse
         int level = UpgradeRules.Level(from);
         _info.Text = (string.IsNullOrEmpty(from.PortalName) ? "" : PortalRules.PlaceLabel(from) + " · ")
             + $"Stufe {level} / {UpgradeRules.MaxLevel} · Reichweite {UiTheme.Number(range)} m"
-            + (level < UpgradeRules.MaxLevel ? $" (Stufe {level + 1}: {UiTheme.Number(range + PortalRules.RangePerLevel)} m)" : "")
-            + " · das Heimportal ist immer erreichbar";
+            + (level < UpgradeRules.MaxLevel ? $" (Stufe {level + 1}: {UiTheme.Number(range + PortalRules.RangePerLevel)} m)" : "");
         var fee = Fee;
         UiTables.Fill(_fee, TableRules.CostRows(fee, Stock));
         bool affordable = PortalRules.Missing(fee, Stock).Length == 0;
@@ -244,7 +239,7 @@ public partial class PortalWindow : Control, INeedsMouse
         }
         else
         {
-            _homeLine.Text = from.PortalHome != 0 ? PortalRules.HomeProblem(from, id => _session.Buildings.Get(id), MayUse) + "." : "Kein Heimportal gebunden – unten „Als Heimportal binden“ wählen."; // 0.38: gone, site or wrecked
+            _homeLine.Text = from.PortalHome != 0 ? PortalRules.HomeProblem(from, id => _session.Buildings.Get(id), MayUse) + "." : "Keins gebunden"; // 0.38: gone, site or wrecked
             _homeTravel.Visible = false;
         }
 
@@ -267,7 +262,7 @@ public partial class PortalWindow : Control, INeedsMouse
             name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             CraftingStyle.Ellipsis(name); // 0.49
             row.AddChild(name);
-            string state = problem == null ? $"{UiTheme.Number(d)} m" : !PortalRules.Ready(b) ? (DefenseRules.Wrecked(b) ? "beschädigt" : "noch nicht fertig") : $"{UiTheme.Number(d)} m – zu weit";
+            string state = problem == null ? $"{UiTheme.Number(d)} m" : !PortalRules.Ready(b) ? (DefenseRules.Wrecked(b) ? "beschädigt" : "noch nicht fertig") : $"{UiTheme.Number(d)} m, zu weit";
             var dist = CraftingStyle.Text(state, 14, problem == null ? UiTheme.Positive : UiTheme.TextDim);
             dist.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(dist);
@@ -282,14 +277,14 @@ public partial class PortalWindow : Control, INeedsMouse
             var bind = UiTheme.Button(isHome ? "Lösen" : "Als Heimportal binden", 190, 32, 14);
             bind.Name = isHome ? "Unbind" : "Bind";
             bind.FocusMode = FocusModeEnum.None;
-            bind.TooltipText = isHome ? "Heimportal lösen\nDieses Portal ist dann nicht mehr fest verbunden." : "Als Heimportal binden\nDas Heimportal ist immer erreichbar, egal wie weit.\nArbeiter und Soldaten, die du auf dieses Portal schickst, reisen dorthin.\nJederzeit änderbar.";
+            bind.TooltipText = isHome ? "Die feste Verbindung aufheben" : "Immer erreichbar, egal wie weit.\nArbeiter und Soldaten, die du auf dieses Portal schickst, reisen dorthin.";
             bind.Pressed += () => Bind(isHome ? 0 : target);
             row.AddChild(bind);
             _rows.AddChild(row);
             lines.Add($"{(isHome ? "Heim " : "")}{PortalRules.Label(b)} {state}{(go.Disabled ? "" : " [Reisen]")}");
         }
         _empty.Visible = all.Count == 0;
-        _empty.Text = $"Noch kein anderes Portal. Baue ein zweites Portal (bis {UiTheme.Number(range)} m entfernt) oder ein Heimportal an einem beliebigen Ort.";
+        _empty.Text = $"Noch kein anderes Portal (Reichweite {UiTheme.Number(range)} m, ein Heimportal beliebig weit)";
         ShownText = string.Join(" | ", new[] { _title.Text, _info.Text, "Kosten: " + PortalRules.FeeText(fee) + (affordable ? "" : " (fehlt)"), "Heimportal: " + _homeLine.Text }
             .Concat(all.Count == 0 ? new[] { _empty.Text } : lines));
     }
