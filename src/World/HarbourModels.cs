@@ -4,10 +4,8 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.World;
 
-// 0.40 (agent W): 3D models of the Hafen (6×5: boat shed with an open front, slipway with a hull on the stocks, crane,
-// timber and barrels) and of one cell of the Steg (planks on beams, posts only on some cells). Both are drawn at full
-// size as merged meshes with vertex colours: a harbour is two draw calls, a pier cell one or two.
-// Conventions as in BuildingModels: origin at the footprint centre, front (water side) towards −Z. A pier's origin lies
+// 0.40 (agent W): 3D model of one cell of the Steg (planks on beams, posts only on some cells), drawn at full size as merged
+// meshes with vertex colours: one or two draw calls (the Hafen: Look48.HarbourRise). A pier's origin lies
 // on the water line; its deck is PierRules.Deck above it.
 public static class HarbourModels
 {
@@ -20,7 +18,6 @@ public static class HarbourModels
 
     public static Node3D Create(string id, BuildingDef def) => id switch
     {
-        HarbourRules.Harbour or "harbour" => Look48.HarbourShed(),
         PierRules.Pier or "pier" => Pier(),
         _ => null,
     };

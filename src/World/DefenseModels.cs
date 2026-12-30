@@ -7,9 +7,7 @@ namespace Gnomeworks.World;
 
 // 3D models of the defence buildings (0.14): the palisade segment (1×1, a row of sharpened stakes along +X with
 // a binding beam), the gate (3×1, two heavy posts with a lintel and two door leaves "DoorL"/"DoorR" that the
-// view swings open, BuildingViewDefense.cs) and the watchtower (2×2, four log legs, braces, a platform with a
-// parapet, a pointed roof, a ladder at the front and an archer "Guard" that the view shows while the tower is
-// manned). Same conventions as BuildingModels: origin at the footprint centre on the ground, front towards −Z.
+// view swings open, BuildingViewDefense.cs), walls and the late towers. Watchtower and stone tower: src/World/Rise. Same conventions as BuildingModels: origin at the footprint centre on the ground, front towards −Z.
 public static partial class DefenseModels
 {
     static StandardMaterial3D _stake, _stakeDark, _tip, _beam, _roof, _cloth, _skin, _bow, _stoneLight, _stoneMid, _stoneDarkM, _iron;
@@ -43,12 +41,10 @@ public static partial class DefenseModels
         DefenseRules.WattleFence or "wattle_fence" => Joined(id, WallJoin.E | WallJoin.W), // 0.36
         WayRules.WallWalk or "wall_walk" => Joined(id, WallJoin.E | WallJoin.W), // 0.37 (DefenseModelsWays.cs)
         DefenseRules.StoneGate or "stone_gate" => Baked("stone_gate", StoneGate(WayRules.Deck(def)), "DoorL", "DoorR"),
-        DefenseRules.StoneTower or "stone_tower" => StoneTower(def?.Height ?? 7.2f),
         CastleRules.Castle or "castle" => Castle(def?.Height ?? 10f), // 0.45 (CastleModel.cs)
         LateTowerRules.CannonTower or "cannon_tower" => CannonTower(), // 0.46 (LateTowerModels46.cs)
         LateTowerRules.TeslaTower or "tesla_tower" => Baked("tesla_tower", TeslaTower(), "Coil"),
         DefenseRules.Gate or "gate" => Gate(),
-        DefenseRules.Watchtower or "watchtower" => Watchtower(def?.Height ?? 5.4f),
         _ => null,
     };
 
@@ -291,14 +287,6 @@ public static partial class DefenseModels
         BakeLater(helmet ? "stone_tower/Guard" : "tower/Guard", guard);
     }
 
-    static Node3D StoneTower(float height)
-    {
-        var root = Look48.StoneTowerBody(height); // 0.48
-        float deck = height - 1.3f;
-        Archer(root, new Vector3(0, deck + 0.15f, 0), true);
-        return root;
-    }
-
     static Node3D Palisade()
     {
         var root = new Node3D();
@@ -331,27 +319,5 @@ public static partial class DefenseModels
     static void BakeLater(string key, Node3D part)
     {
         if (Look48.Trace == null) BakeGroup(key, part, Array.Empty<string>());
-    }
-
-    static Node3D Watchtower(float height)
-    {
-        var root = Look48.WatchtowerBody(height); // 0.48
-        float deck = height * 0.64f;
-        // Ladder at the front (−Z), 0.42 (playtest: "the ladder of the tower looks odd"): it leans against the platform –
-        // the foot out in front, the top at the edge of the deck – and its rails reach past the deck as handholds through
-        // the opening of the parapet; the rungs follow the rails.
-        var foot = new Vector3(0f, -0.1f, -1.52f);
-        var top = new Vector3(0f, deck + 0.78f, -1.1f);
-        var along = top - foot;
-        float lean = Mathf.RadToDeg(Mathf.Atan2(along.Z, along.Y));
-        foreach (float x in new[] { -0.22f, 0.22f })
-            Box(root, new Vector3(0.07f, along.Length(), 0.07f), Stake, (foot + top) * 0.5f + new Vector3(x, 0f, 0f), new Vector3(lean, 0, 0));
-        for (float y = 0.32f; y < deck - 0.1f; y += 0.36f)
-        {
-            float t = (y - foot.Y) / along.Y;
-            Box(root, new Vector3(0.44f, 0.05f, 0.05f), StakeDark, foot + along * t, new Vector3(lean, 0, 0));
-        }
-        Archer(root, new Vector3(0, deck + 0.08f, 0), false);
-        return root;
     }
 }

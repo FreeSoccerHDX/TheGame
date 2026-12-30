@@ -171,7 +171,6 @@ static partial class Look48
     /// <summary>One sloping roof side: overlapping rows of single shingles (or thatch bundles) from the eave up to the top edge.</summary>
     static void Shakes(Node3D parent, Vector3 eave, Vector3 top, float width, int rows, float seg, float thick, StandardMaterial3D[] tones, Random rng)
     {
-        tones = RoofTones(tones); // 0.52.1
         var up = (top - eave).Normalized();
         var n = up.Cross(Vector3.Right).Normalized();
         if (n.Y < 0) n = -n;
@@ -227,7 +226,6 @@ static partial class Look48
     /// <summary>A tent or cone roof: stepped rings from the eave to the tip (four sides = hipped roof).</summary>
     static void Spire(Node3D parent, Vector3 eave, float bottom, float top, float rise, int rows, int sides, StandardMaterial3D[] tones)
     {
-        tones = RoofTones(tones); // 0.52.1
         for (int i = 0; i < rows; i++)
         {
             float r0 = Mathf.Lerp(bottom, top, i / (float)rows), r1 = Mathf.Lerp(bottom, top, (i + 1f) / rows), h = rise / rows;

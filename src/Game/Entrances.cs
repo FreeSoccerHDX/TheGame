@@ -26,7 +26,7 @@ public static class EntranceRules
         if (def == null || def.Defense != null && !CastleRules.IsCastle(def) /* 0.45: knights come out of the Burg's gate */ || def.Role != null || def.StepHeight > 0 || def.PowerRange > 0) return false;
         return def.Population > 0 || def.DropOff || def.WorkerSlots > 0 || def.Trains != null || def.Inputs != null
             || def.Mine != null || def.Id == "building.school"
-            || def.Id == ForestryRules.WoodcutterHut // 0.38: the Holzfällerhütte got a door (WoodcutterModels)
+            || def.Id == ForestryRules.WoodcutterHut // 0.38: the Holzfällerhütte got a door
             || MilitaryRules.TrainsTroops(def) // 0.39: soldiers come out of Kaserne, Schießstand and Stall
             || def.Id == WarAcademyRules.WarAcademy || def.Id == Laboratory || def.Id == PortalRules.Portal; // 0.39: every building with a door (or gate) has its front kept free
     }

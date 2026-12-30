@@ -5,50 +5,30 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.World;
 
-// 3D models of the food and forestry buildings (0.12, stage 32): field (4×4 soil with crop rows that
-// grow in stages), mill (3×3 tower windmill whose sails turn while the miller works), fisher's hut,
-// hunting lodge, gatherer's hut and forester's house (2×2 each). Same conventions as BuildingModels:
-// origin at the footprint centre on the ground, front towards −Z. Hooked into BuildingModels.Create;
-// BuildingView calls Refresh after every change of a building (crop stage, sail). The forester's
-// saplings are drawn by PlantedTreeView.
+// The field (0.12, stage 32: soil with crop rows that grow in stages) and what changes on the food buildings: BuildingView
+// calls Refresh after every change of a building (crop stage, sails of the mill, herds). Mill, huts and forester are drawn
+// in src/World/Rise. Origin at the footprint centre on the ground, front towards −Z.
 public static class FoodModels
 {
     const string CropName = "Crop", EarsName = "Ears", SailsName = "Sails";
 
-    static StandardMaterial3D _wood, _woodDark, _woodLight, _stone, _thatch, _plaster, _sail,
-        _green, _greenYoung, _yellowGreen, _gold, _fish, _red, _bone, _leaf, _pelt, _water;
+    static StandardMaterial3D _woodDark, _green, _greenYoung, _yellowGreen, _gold, _leaf;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.9f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough };
 
-    static StandardMaterial3D Wood => Mat(ref _wood, new Color(0.55f, 0.37f, 0.21f));
     static StandardMaterial3D WoodDark => Mat(ref _woodDark, new Color(0.30f, 0.19f, 0.11f));
-    static StandardMaterial3D WoodLight => Mat(ref _woodLight, new Color(0.76f, 0.60f, 0.38f));
-    static StandardMaterial3D Stone => Mat(ref _stone, new Color(0.56f, 0.55f, 0.52f));
-    static StandardMaterial3D Thatch => Mat(ref _thatch, new Color(0.74f, 0.60f, 0.30f), 1f);
-    static StandardMaterial3D Plaster => Mat(ref _plaster, new Color(0.88f, 0.84f, 0.74f));
-    static StandardMaterial3D SailCloth => Mat(ref _sail, new Color(0.90f, 0.86f, 0.76f));
     static StandardMaterial3D Green => Mat(ref _green, new Color(0.30f, 0.58f, 0.22f));
     static StandardMaterial3D GreenYoung => Mat(ref _greenYoung, new Color(0.45f, 0.72f, 0.28f));
     static StandardMaterial3D YellowGreen => Mat(ref _yellowGreen, new Color(0.62f, 0.68f, 0.26f));
     static StandardMaterial3D Gold => Mat(ref _gold, new Color(0.90f, 0.72f, 0.30f));
-    static StandardMaterial3D FishSkin => Mat(ref _fish, new Color(0.52f, 0.62f, 0.70f), 0.5f);
-    static StandardMaterial3D Red => Mat(ref _red, new Color(0.78f, 0.20f, 0.14f));
-    static StandardMaterial3D Bone => Mat(ref _bone, new Color(0.90f, 0.86f, 0.76f));
     internal static StandardMaterial3D Leaf => Mat(ref _leaf, new Color(0.24f, 0.50f, 0.22f));
-    static StandardMaterial3D Pelt => Mat(ref _pelt, new Color(0.52f, 0.36f, 0.22f), 1f);
-    static StandardMaterial3D Water => Mat(ref _water, new Color(0.30f, 0.52f, 0.66f), 0.3f);
     internal static StandardMaterial3D Stem => WoodDark;
 
     /// <summary>Model of a food building id, or null.</summary>
     public static Node3D Create(string id, BuildingDef def) => id switch
     {
         FoodRules.Field or "field" => Field(def),
-        FoodRules.Mill or "mill" => Mill(),
-        FoodRules.Fisher or "fisher" => Look48.Fisher(),
-        FoodRules.Hunter or "hunter" => Look48.Hunter(),
-        FoodRules.Gatherer or "gatherer" => Look48.Gatherer(),
-        FoodRules.Forester or "forester" => Look48.Forester(),
         _ => null,
     };
 
@@ -73,14 +53,6 @@ public static class FoodModels
 
     // ---------------------------------------------------------------- helpers
 
-    static MeshInstance3D Box(Node3D parent, Vector3 size, Material mat, Vector3 pos, Vector3? rotDeg = null)
-    {
-        var mi = new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = mat, Position = pos };
-        if (rotDeg is { } r) mi.RotationDegrees = r;
-        parent.AddChild(mi);
-        return mi;
-    }
-
     static MeshInstance3D Cyl(Node3D parent, float top, float bottom, float height, Material mat, Vector3 pos, Vector3? rotDeg = null, int sides = 8)
     {
         var mi = new MeshInstance3D
@@ -93,9 +65,6 @@ public static class FoodModels
         parent.AddChild(mi);
         return mi;
     }
-
-    static void Ball(Node3D parent, float r, Material mat, Vector3 pos) =>
-        parent.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = r, Height = r * 2, RadialSegments = 8, Rings = 4 }, MaterialOverride = mat, Position = pos });
 
     // ---------------------------------------------------------------- field (4×4)
 
@@ -142,25 +111,6 @@ public static class FoodModels
     }
 
     // ---------------------------------------------------------------- mill (3×3)
-
-    static Node3D Mill()
-    {
-        var root = Look48.MillTower(); // 0.48
-        // Hub and four sails on the front, turning about the Z axis.
-        Cyl(root, 0.08f, 0.08f, 0.5f, WoodDark, new Vector3(0, 3.4f, -1.05f), new Vector3(90, 0, 0), 6);
-        var sails = new FoodSpinner { Name = SailsName, Position = new Vector3(0, 3.4f, -1.2f) };
-        root.AddChild(sails);
-        Cyl(sails, 0.14f, 0.14f, 0.12f, WoodDark, Vector3.Zero, new Vector3(90, 0, 0), 8);
-        for (int i = 0; i < 4; i++)
-        {
-            var arm = new Node3D { RotationDegrees = new Vector3(0, 0, 45 + i * 90) };
-            sails.AddChild(arm);
-            Box(arm, new Vector3(0.08f, 2.3f, 0.06f), Wood, new Vector3(0, 1.15f, 0));
-            Box(arm, new Vector3(0.42f, 1.7f, 0.03f), SailCloth, new Vector3(0.25f, 1.35f, 0.03f));
-            for (int k = 0; k < 4; k++) Box(arm, new Vector3(0.46f, 0.03f, 0.05f), WoodLight, new Vector3(0.25f, 0.6f + k * 0.5f, 0.015f));
-        }
-        return root;
-    }
 
     /// <summary>A small conifer sapling of height <paramref name="h"/> at <paramref name="pos"/> (also used by PlantedTreeView).</summary>
     public static void Sapling(Node3D parent, Vector3 pos, float h)

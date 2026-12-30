@@ -7,8 +7,7 @@ using Gnomeworks.Game;
 namespace Gnomeworks.World;
 
 // 0.14 animal husbandry (rules in src/Game/Herds.cs): models of the pasture (8×8 meadow with a wooden fence,
-// a gate at the front and a trough) and the chicken coop (3×3: a henhouse on short stilts with a fenced run in
-// front), plus the animals. The animals are drawn by a HerdView inside the model: the count and the grass come
+// a gate at the front and a trough), plus the animals of it and of the chicken coop (drawn by Look48.CoopRise). The animals are drawn by a HerdView inside the model: the count and the grass come
 // from the building (Building.Food.Herd, synced), where each animal is comes from HerdRules.AnimalPose with the
 // game time, so every client sees the same herd without any per-animal traffic. Sheep walk and graze (head
 // down), hens walk and peck. Now and then one of them bleats or clucks (quiet, positional, rate-limited).
@@ -18,15 +17,11 @@ public static class HerdModels
 {
     public const string ViewName = "Herd";
 
-    static StandardMaterial3D _wood, _woodDark, _woodLight, _thatch, _wool, _face, _hoof, _hen, _henBrown, _comb, _beak, _straw, _wire;
+    static StandardMaterial3D _wool, _face, _hoof, _hen, _henBrown, _comb, _beak;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.9f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough };
 
-    static StandardMaterial3D Wood => Mat(ref _wood, new Color(0.55f, 0.37f, 0.21f));
-    static StandardMaterial3D WoodDark => Mat(ref _woodDark, new Color(0.33f, 0.21f, 0.12f));
-    static StandardMaterial3D WoodLight => Mat(ref _woodLight, new Color(0.72f, 0.55f, 0.34f));
-    static StandardMaterial3D Thatch => Mat(ref _thatch, new Color(0.74f, 0.60f, 0.30f), 1f);
     internal static StandardMaterial3D Wool => Mat(ref _wool, new Color(0.93f, 0.91f, 0.85f), 1f);
     internal static StandardMaterial3D Face => Mat(ref _face, new Color(0.17f, 0.14f, 0.12f));
     internal static StandardMaterial3D Hoof => Mat(ref _hoof, new Color(0.12f, 0.10f, 0.09f));
@@ -34,14 +29,11 @@ public static class HerdModels
     internal static StandardMaterial3D HenBrown => Mat(ref _henBrown, new Color(0.62f, 0.36f, 0.18f));
     internal static StandardMaterial3D Comb => Mat(ref _comb, new Color(0.85f, 0.15f, 0.12f));
     internal static StandardMaterial3D Beak => Mat(ref _beak, new Color(0.93f, 0.68f, 0.18f));
-    static StandardMaterial3D Straw => Mat(ref _straw, new Color(0.86f, 0.74f, 0.42f), 1f);
-    static StandardMaterial3D Wire => Mat(ref _wire, new Color(0.62f, 0.62f, 0.60f), 0.5f);
 
     /// <summary>Model of a herd building id, or null.</summary>
     public static Node3D Create(string id, BuildingDef def) => id switch
     {
         HerdRules.Pasture or "pasture" => Pasture(),
-        HerdRules.Coop or "coop" => Coop(),
         _ => null,
     };
 
@@ -84,22 +76,6 @@ public static class HerdModels
         return mi;
     }
 
-    /// <summary>A straight fence from a to b (posts about every <paramref name="spacing"/> m, two rails).</summary>
-    static void Fence(Node3D root, Vector2 a, Vector2 b, float height, float spacing, Material post, Material rail, float railH = 0.07f)
-    {
-        float len = a.DistanceTo(b);
-        int n = Math.Max(1, (int)Math.Round(len / spacing));
-        for (int i = 0; i <= n; i++)
-        {
-            var p = a.Lerp(b, i / (float)n);
-            Box(root, new Vector3(0.12f, height, 0.12f), post, new Vector3(p.X, height / 2, p.Y));
-        }
-        var mid = (a + b) / 2;
-        float yaw = Mathf.RadToDeg(Mathf.Atan2(b.Y - a.Y, b.X - a.X));
-        foreach (float y in new[] { height * 0.42f, height * 0.85f })
-            Box(root, new Vector3(len, railH, 0.05f), rail, new Vector3(mid.X, y, mid.Y), new Vector3(0, -yaw, 0));
-    }
-
     // ---------------------------------------------------------------- models
 
     static Node3D Pasture()
@@ -112,27 +88,6 @@ public static class HerdModels
         return root;
     }
 
-    static Node3D Coop()
-    {
-        var root = new Node3D();
-        var k = HerdRules.Chickens;
-        // The run: packed earth with a little grass, a wire fence on short posts.
-        var ground = Box(root, new Vector3(2.9f, 0.08f, 2.9f), new StandardMaterial3D { AlbedoColor = HerdView.RunColor(1f), Roughness = 1f }, new Vector3(0, 0.04f, 0));
-        ground.Name = HerdView.GroundName;
-        const float e = 1.42f, h = 0.6f;
-        Fence(root, new Vector2(-e, -e), new Vector2(e, -e), h, 0.7f, WoodDark, Wire, 0.03f);
-        Fence(root, new Vector2(-e, -e), new Vector2(-e, 0.3f), h, 0.7f, WoodDark, Wire, 0.03f);
-        Fence(root, new Vector2(e, -e), new Vector2(e, 0.3f), h, 0.7f, WoodDark, Wire, 0.03f);
-        // The henhouse on stilts at the back, with a ramp down into the run.
-        var house = new Node3D { Position = new Vector3(0, 0, 0.85f) };
-        root.AddChild(house);
-        Look48.Henhouse(house); // 0.48
-        // Feed trough in the run.
-        Box(root, new Vector3(0.5f, 0.12f, 0.22f), Wood, new Vector3((float)k.TroughX, 0.1f, (float)k.TroughZ));
-        Box(root, new Vector3(0.42f, 0.03f, 0.15f), Straw, new Vector3((float)k.TroughX, 0.17f, (float)k.TroughZ));
-        root.AddChild(new HerdView(k) { Name = ViewName });
-        return root;
-    }
 }
 
 /// <summary>
