@@ -3,23 +3,18 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.World;
 
-// 3D model of the steam engine (0.16, "Dampfmaschine", src/Net/GameAuthority.Industry.cs): a 3×2 stone base with a
-// riveted boiler along X, a brick firebox with a glowing door at the front-left, a tall chimney at the back-right,
-// a piston cylinder and a big flywheel on the right side, and a pile of logs. Same conventions as BuildingModels:
-// origin at the footprint centre on the ground, front towards −Z. PowerView calls Animate every frame: while the
+// 0.16: what moves on the steam engine (drawn by Look48.SteamEngineRise): PowerView calls Animate every frame; while the
 // engine runs (Building.Power) the flywheel turns, the fire glows and smoke puffs rise from the chimney.
 public static class SteamModels
 {
     const string WheelName = "Flywheel", SmokeName = "Smoke";
     public const string FireName = "Fire"; // 0.39: shared with SmeltModels
 
-    static StandardMaterial3D _iron, _brass, _smoke, _fireOn, _fireOff;
+    static StandardMaterial3D _smoke, _fireOn, _fireOff;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.85f, float metal = 0f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough, Metallic = metal };
 
-    static StandardMaterial3D Iron => Mat(ref _iron, new Color(0.22f, 0.22f, 0.25f), 0.5f, 0.6f);
-    static StandardMaterial3D Brass => Mat(ref _brass, new Color(0.78f, 0.62f, 0.28f), 0.35f, 0.8f);
     static StandardMaterial3D SmokeMat => _smoke ??= new StandardMaterial3D
     {
         AlbedoColor = new Color(0.82f, 0.82f, 0.84f, 0.55f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
@@ -30,9 +25,6 @@ public static class SteamModels
         AlbedoColor = new Color(1f, 0.55f, 0.15f), EmissionEnabled = true, Emission = new Color(1f, 0.45f, 0.1f), EmissionEnergyMultiplier = 3f,
     };
     static StandardMaterial3D FireOff => Mat(ref _fireOff, new Color(0.12f, 0.1f, 0.09f));
-
-    /// <summary>Model of the steam engine id, or null.</summary>
-    public static Node3D Create(string id, BuildingDef def) => id is "building.steam_engine" or "steam_engine" ? Engine() : null;
 
     /// <summary>The flywheel of a steam engine model turns (tests).</summary>
     public static bool Running(Node3D buildingNode) =>
@@ -79,51 +71,6 @@ public static class SteamModels
             puff.SetMeta(FromMeta, from);
             smoke.AddChild(puff);
         }
-    }
-
-    static MeshInstance3D Box(Node3D parent, Vector3 size, Material mat, Vector3 pos, Vector3? rotDeg = null)
-    {
-        var mi = new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = mat, Position = pos };
-        if (rotDeg is { } r) mi.RotationDegrees = r;
-        parent.AddChild(mi);
-        return mi;
-    }
-
-    static MeshInstance3D Cyl(Node3D parent, float radius, float length, Material mat, Vector3 pos, Vector3 rotDeg, int sides = 12)
-    {
-        var mi = new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = length, RadialSegments = sides, Rings = 1 },
-            MaterialOverride = mat,
-            Position = pos,
-            RotationDegrees = rotDeg,
-        };
-        parent.AddChild(mi);
-        return mi;
-    }
-
-    static Node3D Engine()
-    {
-        var root = Look48.SteamEngine(); // 0.48
-        // The fire behind the open door.
-        var fire = Box(root, new Vector3(0.42f, 0.36f, 0.04f), FireOff, new Vector3(-0.95f, 0.65f, -0.67f));
-        fire.Name = FireName;
-        // Flywheel on the right side (turns about X).
-        var wheel = new Node3D { Name = WheelName, Position = new Vector3(1.38f, 1.05f, -0.35f) };
-        root.AddChild(wheel);
-        var rim = new MeshInstance3D
-        {
-            Mesh = new TorusMesh { InnerRadius = 0.62f, OuterRadius = 0.72f, Rings = 24, RingSegments = 8 },
-            MaterialOverride = Iron,
-            RotationDegrees = new Vector3(0, 0, 90),
-        };
-        wheel.AddChild(rim);
-        for (int i = 0; i < 6; i++)
-            Box(wheel, new Vector3(0.06f, 1.28f, 0.07f), Iron, Vector3.Zero, new Vector3(i * 30f, 0, 0));
-        Cyl(wheel, 0.12f, 0.16f, Brass, Vector3.Zero, new Vector3(0, 0, 90), 10);
-        // Smoke puffs above the chimney (visible while running).
-        AddSmoke(root, new Vector3(1.05f, 4.0f, 0.55f));
-        return root;
     }
 
     /// <summary>Smoke puffs at a chimney top, moved by <see cref="Animate"/> (0.39: also the Schmelze and the Köhlerei).</summary>

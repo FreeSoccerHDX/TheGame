@@ -24,7 +24,7 @@ public static class BuildingModels
         string id = string.IsNullOrEmpty(def.Model) ? def.Id : def.Model;
         int tier = look & 15; // 0.52.1: Look.Step; the other upgrade lines matter to Look48.Rise only
         bool rises = Look48.Rises(id);
-        Look48.Dress(id, rises ? look : LevelLooks.Has(def) ? tier : 0); // 0.52.1: roof and walls of its level
+        Look48.Dress(rises ? look : LevelLooks.Has(def) ? tier : 0); // 0.52.1: shifts of its level (Look48Settle.cs)
         Node3D model;
         try
         {
@@ -37,29 +37,18 @@ public static class BuildingModels
         };
         model ??= VillageModels.Create(id, def, tier); // town centre, storehouse, house (0.11)
         model ??= FoodModels.Create(id, def); // field, mill, huts, forester (0.12)
-        model ??= WoodcutterModels.Create(id, def); // Holzfällerhütte (0.36)
         model ??= DrillModels.Create(id, def, tier); // Bohrturm (0.46)
         model ??= WonderModels.Create(id, def, tier); // Weltenuhr (0.46)
         model ??= MineModels.Create(id, def); // mine (0.13)
-        model ??= WellModels.Create(id, def); // well (0.13)
         model ??= HerdModels.Create(id, def); // pasture, chicken coop (0.14)
         model ??= DefenseModels.Create(id, def); // palisade, gate, watchtower (0.14)
         model ??= ResearchModels.Create(id, def); // barracks, laboratory (0.15)
-        model ??= ToolmakerModels.Create(id, def); // Werkzeugmacher (0.15)
-        model ??= SawmillModels.Create(id, def); // sawmill (0.15)
-        model ??= SteamModels.Create(id, def); // steam engine (0.16)
-        model ??= PowerPlantModels.Create(id, def); // Kraftwerk (0.46)
-        model ??= DronePortModels46.Create(id, def); // Drohnenhafen (0.46)
         model ??= MilitaryModels.Create(id, def); // Schießstand (0.30)
         model ??= StableModels.Create(id, def); // Stall (0.33)
         model ??= WaypointModels.Create(id, def); // waypoint marker (0.32)
         model ??= DecoModels.Create(id, def); // decoration, build menu "Deko" (0.34)
         model ??= WeaponModels.Create(id, def); // Waffenwerkbank, Waffenschmiede (0.34)
         model ??= WarAcademyModels.Create(id, def); // Kriegsakademie (0.37)
-        model ??= PortalModels.Create(id, def); // Portal (0.37)
-        model ??= SmeltModels.Create(id, def); // Schmelze, Köhlerei (0.39)
-        model ??= CraftModels45.Create(id, def); // Ziegelei, Weberei (0.45)
-        model ??= IndustryModels46.Create(id, def); // Mechanikwerkstatt, Hochofen, Fabrik (0.46)
         model ??= HarbourModels.Create(id, def); // Hafen, Steg (0.40)
         if (!rises && LevelLooks.Has(def)) Look48.AddLevel(model, id, tier);
         }
@@ -172,9 +161,6 @@ void fragment() {
         parent.AddChild(mi);
         return mi;
     }
-
-    static MeshInstance3D Box(Node3D parent, Vector3 size, Material mat, Vector3 pos, Vector3? rotDeg = null) =>
-        Add(parent, new BoxMesh { Size = size }, mat, pos, rotDeg);
 
     static MeshInstance3D Log(Node3D parent, float radius, float length, Material mat, Vector3 pos, Vector3 rotDeg, int sides = 6) =>
         Add(parent, new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = length, RadialSegments = sides, Rings = 1 }, mat, pos, rotDeg);
