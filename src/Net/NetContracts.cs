@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 37;
+    public const int ProtocolVersion = 38; // 0.53: squads for caves
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -141,6 +141,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(SetGeneratorCommand), "generator")] // 0.32 generator window: "Aktiviert" / "Deaktiviert"
 [JsonDerivedType(typeof(CaveCommand), "cave")] // 0.16 caves
 [JsonDerivedType(typeof(DebugCaveCommand), "cave-debug")]
+[JsonDerivedType(typeof(CaveRaidCommand), "cave-raid")] // 0.53 soldiers clear caves (GameAuthority.CaveRaids53.cs)
 [JsonDerivedType(typeof(SocketRuneCommand), "rune")] // 0.16 runes
 [JsonDerivedType(typeof(UnsocketRuneCommand), "rune-")]
 [JsonDerivedType(typeof(DebugRuneCommand), "rune-debug")]
@@ -415,6 +416,8 @@ public sealed record CaveCommand(int Cave, CaveAction Action) : GameCommand;
 /// "reset" (untouched cave), "respawn-due" (cleared long ago), "teleport" (sender to the entrance outside); 0.40: "slam",
 /// "sweep" (the boss starts this special attack at once when a hero is near).</summary>
 public sealed record DebugCaveCommand(int Cave, string Op) : GameCommand;
+/// <summary>0.53 a squad of soldiers for a cave: "odds" (answer: CaveRaidOddsEvent), "start", and "open" for the hero at a chest they brought out.</summary>
+public sealed record CaveRaidCommand(string Op, int Cave = -1, List<long> Units = null, int Chest = 0) : GameCommand;
 /// <summary>
 /// 0.16 runes (GameAuthority.Runes.cs): put one rune from inventory slot InventorySlot into rune slot RuneSlot
 /// (-1 = the first free one); a rune already there goes back into the inventory. The authority checks the item.
@@ -559,6 +562,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(ThreatEvent), "threat")] // 0.44 threat line of the town centre window (GameAuthority.Threat44.cs)
 [JsonDerivedType(typeof(DronesEvent), "drones")] // 0.46 drones that started a new flight or task (DroneFleet.cs)
 [JsonDerivedType(typeof(OreSeenEvent), "ore-seen")] // 0.46 the clan's explored area, only what is new (GameAuthority.Drill46.cs)
+[JsonDerivedType(typeof(CaveRaidOddsEvent), "cave-raid-odds")] // 0.53
+[JsonDerivedType(typeof(CaveRaidsEvent), "cave-raids")] // 0.53 squads of the clan and chests
 [JsonDerivedType(typeof(CaveFindsEvent), "cave-finds")] // 0.49 the caves the clan has found (GameAuthority.CaveFinds49.cs)
 [JsonDerivedType(typeof(OreMapEvent), "ore-map")] // 0.45 rare ore deposits the clan has explored (GameAuthority.OreMap45.cs)
 [JsonDerivedType(typeof(RuinEvent), "ruin")]
@@ -792,6 +797,10 @@ public sealed record ThreatEvent(string Text) : GameEvent;
 /// after joining or changing clan; otherwise the caves that are new in it were found just now (GameAuthority.CaveFinds49.cs).
 /// </summary>
 public sealed record CaveFindsEvent(bool Reset, List<int> Found, int Hint) : GameEvent;
+/// <summary>0.53 to the player who asked: the chance (0..1) of these soldiers in a cave, how many come back on average after a victory and a defeat, the monsters there, and why nobody can go (null = go).</summary>
+public sealed record CaveRaidOddsEvent(int Cave, int Count, double Chance, double BackWon, double BackLost, int Foes, string Problem) : GameEvent;
+/// <summary>0.53 to one player: the squads of his clan and all chests out of caves.</summary>
+public sealed record CaveRaidsEvent(List<CaveRaidInfo> Raids, List<CaveChestInfo> Chests) : GameEvent;
 /// <summary>0.45: to a player when his clan's explored area grew (or he joined / changed clan): all rare ore deposits the clan may see (GameAuthority.OreMap45.cs).</summary>
 public sealed record OreMapEvent(List<OreSpot> Spots) : GameEvent;
 /// <summary>0.46: to a player: chunks his clan has explored since the last one (runs, OreExplored.Pack); Reset = forget the ones before (GameAuthority.Drill46.cs).</summary>

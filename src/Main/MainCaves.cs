@@ -90,6 +90,10 @@ public partial class Main
         if (_hud.CompassView != null && caveMap.GetIndex() > _hud.CompassView.GetIndex() + 2)
             _hud.MoveChild(caveMap, _hud.CompassView.GetIndex() + 1); // below every window in the draw order (like the minimap)
         CaveHud.Ensure(_hud).Bind(_world, _session, _caveView);
+        var raid = CaveRaidWindow.Ensure(_hud); // 0.53 soldiers for a cave
+        raid.Bind(_world, _session);
+        _caveView.RaidRequested = raid.Open;
+        if (_world.Units != null) _world.Units.MouthCommand = _caveView.CommandSoldiers;
         _caveActions = _session.Actions;
         if (_caveActions != null) _caveActions.EventReceived += OnCaveEvent;
         MapLayers.Register(new MapLayer("caves", "Höhlen", true, 25, DrawCaves, "Höhlen, die dein Clan entdeckt hat, mit Stufe: gelb leicht, rot schwer, grau geräumt.\nHeld, Arbeiter und Soldaten entdecken eine Höhle, wenn sie in ihre Nähe kommen.\nEin „?“ zeigt, wo die nächste Höhle sein soll."));
@@ -101,6 +105,11 @@ public partial class Main
         {
             foreach (int id in _session.CavesKnown.Take(f.Reset, f.Found, f.Hint))
                 if (_world?.Generator?.Caves?.Get(id) is { } site) _hud.Feed.Message(CaveFindRules.FoundText(site));
+            return;
+        }
+        if (e is CaveRaidsEvent r) // 0.53
+        {
+            _session?.CaveRaids.Take(r.Raids, r.Chests);
             return;
         }
         if (e is not CaveTravelEvent t || _world?.Player == null) return;

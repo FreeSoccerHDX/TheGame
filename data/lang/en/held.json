@@ -77,10 +77,31 @@
     "? – hier soll eine Höhle sein": "? – there is said to be a cave here",
     "Höhle entdeckt: {0} · {1}": "Cave discovered: {0} · {1}"
   },
+  "src/Game/CaveRaids53.cs": {
+    "Trupp schicken": "Send squad",
+    "Dein Held geht nicht mehr selbst in Höhlen – schick Soldaten hinein": "Your hero no longer enters caves – send soldiers instead",
+    "Kein Soldat ausgewählt": "No soldier selected",
+    "Diese Höhle kennt dein Clan noch nicht": "Your clan hasn't found this cave yet",
+    "Dort ist schon ein Trupp unterwegs": "A squad is already on its way there",
+    "Diese Höhle ist geräumt": "This cave has been cleared",
+    "Belagerungsgeräte passen nicht in eine Höhle": "Siege engines don't fit into a cave",
+    "Diese Truhe gehört einem anderen Clan": "This chest belongs to another clan",
+    "Die Truhe wird noch getragen": "The chest is still being carried",
+    "{0}: {1} im Kampf, Siegchance {2}": "{0}: {1} in battle, chance to win {2}",
+    "ohne Verluste": "no losses",
+    "{0} geräumt, {1}. Dein Trupp bringt die Schatztruhe heim.": "{0} cleared, {1}. Your squad is bringing the treasure chest home.",
+    "{0}: Dein Trupp ist nicht zurückgekehrt": "{0}: Your squad did not return",
+    "{0}: Dein Trupp wurde zurückgeschlagen, {1}. Verwundet zurück: {2}": "{0}: Your squad was driven back, {1}. Returned wounded: {2}",
+    "{0}: Die Schatztruhe steht am Dorfzentrum. Dein Held kann sie öffnen.": "{0}: The treasure chest is at the Town Center. Your hero can open it.",
+    "{0}: Die Schatztruhe steht am Boden. Dein Held kann sie dort öffnen.": "{0}: The treasure chest is on the ground. Your hero can open it there.",
+    "Kampf in der Höhle, {0}": "Fighting in the cave, {0}",
+    "auf dem Heimweg, {0}": "on the way home, {0}",
+    "unterwegs zur Höhle, {0}": "on the way to the cave, {0}"
+  },
   "src/Game/Caves.cs": {
+    "Truhe öffnen": "Open chest",
     "Höhle betreten": "Enter cave",
     "Höhle verlassen": "Leave cave",
-    "Truhe öffnen": "Open chest",
     "geräumt": "cleared",
     "Arbeiter betreten keine Höhlen": "Workers do not enter caves",
     "Der Höhlenwächter ist besiegt – die Truhe ist offen!": "The cave guardian is defeated – the chest is open!",
@@ -97,10 +118,10 @@
     "Du betrittst: {0} · {1} – {2}": "You are entering: {0} · {1} – {2}"
   },
   "src/Game/ClanCount49.cs": {
-    "1 Gebäude": "1 building",
-    "{0} Gebäude": "{0} {0|building|buildings}",
     "1 Soldat": "1 soldier",
     "{0} Soldaten": "{0} {0|soldier|soldiers}",
+    "1 Gebäude": "1 building",
+    "{0} Gebäude": "{0} {0|building|buildings}",
     "1 Ware im Lager": "1 item in storage",
     "{0} Waren im Lager": "{0} {0|item|items} in storage",
     "{0} geht an „{1}“.": "{0} goes to “{1!}”.",
@@ -625,6 +646,9 @@
   "src/Net/GameAuthority.CameraFocus.cs": {
     "Kamerapunkt": "Camera point"
   },
+  "src/Net/GameAuthority.CaveRaids53.cs": {
+    "{0} findet keinen Weg zur Höhle": "{0} can't find a way to the cave"
+  },
   "src/Net/GameAuthority.ClearMarks.cs": {
     "team {0}: all marked nodes are cleared": "team {0}: all marked nodes are cleared"
   },
@@ -821,15 +845,26 @@
     "Kopieren und Formular öffnen": "Copy and Open Form"
   },
   "src/UI/CaveHud.cs": {
+    "Schatztruhe": "Treasure Chest",
     "hineinlaufen und kurz stehen bleiben": "walk in and stand still for a moment",
     "Wächter": "Guardian",
     "Ausgang · {0}": "Exit · {0}",
-    "Schatztruhe": "Treasure Chest",
     "Leere Truhe": "Empty Chest",
     "Truhe des Wächters": "Guardian's Chest"
   },
   "src/UI/CaveMinimap.cs": {
     "Höhlenkarte": "Cave map"
+  },
+  "src/UI/CaveRaidWindow.cs": {
+    "Dein Clan hat keine freien Soldaten. Bilde welche in der Kaserne oder am Schießstand aus.": "Your clan has no free soldiers. Train some at the Barracks or the Archery Range.",
+    "Mehr, stärkere und gesunde Soldaten erhöhen die Chance und senken die Verluste. Wer zurückkommt, ist verwundet und erholt sich mit der Zeit. Nach einem Sieg trägt der Trupp die Schatztruhe zum Dorfzentrum.": "More, stronger and healthy soldiers raise the chance and lower the losses. Those who return are wounded and recover over time. After a victory the squad carries the treasure chest to the Town Center.",
+    "Mit Umschalt fünf auf einmal": "Hold Shift for five at a time",
+    "Dein Trupp: {0}": "Your squad: {0}",
+    "{0} Gegner warten darin": "{0} {0|enemy waits|enemies wait} inside",
+    "{0} ({1} verwundet)": "{0} ({1} wounded)",
+    "Siegchance {0}": "Chance to win {0}",
+    "Von {0} kommen etwa zurück: {1} nach einem Sieg, {2} nach einer Niederlage.": "Of {0}, about this many return: {1} after a victory, {2} after a defeat.",
+    "Siegchance": "Chance to win"
   },
   "src/UI/CharacterWindow.Dock.cs": {
     "Taste {0} (mit dem Inventar)": "Key {0} (with the inventory)"

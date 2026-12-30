@@ -5,6 +5,17 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 <!-- tools/build_release.ps1 copies the section "## <version>" into the release notes. -->
 
+## 0.53.0
+
+**Neu**
+
+- **Soldaten räumen Höhlen:** Wähle Soldaten aus und klicke mit rechts auf eine Höhle. Ein Fenster zeigt die Siegchance und wie viele etwa zurückkommen, bevor du den Trupp losschickst. Es zählen Anzahl, Art, Rüstung und Gesundheit der Soldaten sowie die Gegner, die noch in der Höhle leben. Auch bei guter Chance fallen einige, die anderen kommen verwundet zurück und erholen sich.
+- **Schatztruhe zum Mitnehmen:** Nach einem Sieg trägt ein Soldat die Truhe auf den Schultern zum Dorfzentrum. Dort öffnet sie dein Held. Bekommt der Träger einen anderen Befehl oder fällt er, übernimmt ein Kamerad. Ist keiner mehr da, bleibt sie am Boden stehen.
+
+**Geändert**
+
+- **Der Held bleibt draußen:** Er kann Höhlen vorerst nicht mehr selbst betreten.
+
 ## 0.52.0
 
 **Neu**

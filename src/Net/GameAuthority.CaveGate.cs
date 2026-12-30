@@ -49,7 +49,7 @@ public sealed partial class GameAuthority
             g.LastX = p.X;
             g.LastZ = p.Z;
             var zone = CaveGateRules.ZoneAt(Caves, p.X, p.Z);
-            if (zone == null)
+            if (zone == null || zone.Value.Action == CaveAction.Enter && !CaveRaidRules.HeroEnters) // 0.53: heroes stay outside
             {
                 StopCaveGate(id, g);
                 g.Cave = -1;

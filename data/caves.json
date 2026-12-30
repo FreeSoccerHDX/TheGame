@@ -25,6 +25,11 @@
 //                rune (hook CaveRules.RuneLoot, connected to the runes after the 0.16 merge)
 // respawnSeconds world seconds after clearing until monsters move in again (0 = never)
 // find           0.49: a clan finds a cave when a hero is within heroRadius metres of its mouth, or a worker or soldier within crewRadius
+// heroEnters     0.53: false = heroes stay outside, soldiers are sent in ("raid")
+// raid           0.53: a squad of soldiers in a cave (CaveRaids53.cs): pack = how many monsters fight at once (higher = harder),
+//                seconds + secondsPerLevel inside, minChance/maxChance = bounds of the chance to win; risk of each soldier to
+//                fall = loss * (1 - chance)^lossPower, * winLoss after a victory, * failLoss after a defeat (70 % chance:
+//                about 46 % fall); woundMin/woundMax = share of health the others have left
 // useReach       metres to the entrance, exit or chest to use it; sleepSeconds: an empty cave stops after this
 // names          German cave names in order
 // themes         0.49: caves whose name is in "caves" look and live differently: tint = factors on the colours of rock and stone,
@@ -93,6 +98,9 @@
   "runeChance": 0.5,
   "respawnSeconds": 14400,
   "find": { "heroRadius": 110, "crewRadius": 60 },
+  "heroEnters": false,
+  "raid": { "pack": 1.7, "seconds": 40, "secondsPerLevel": 12, "minChance": 0.02, "maxChance": 0.97, "loss": 0.9, "lossPower": 0.56,
+    "winLoss": 0.87, "failLoss": 1.3, "woundMin": 0.15, "woundMax": 0.55 },
   "useReach": 3.5,
   "sleepSeconds": 8,
   "names": [ "Fledermausgrotte", "Spinnenhöhle", "Knochenkluft", "Tiefe Grotte", "Kristallhöhle", "Trollloch", "Schattenschlund", "Frostgrotte",

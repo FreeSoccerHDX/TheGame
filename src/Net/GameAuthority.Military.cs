@@ -245,6 +245,7 @@ public sealed partial class GameAuthority
             return 0;
         }
         if (c.Op != "stance") LeaderFree(units); // 0.45
+        if (c.Op != "stance") RaidFree(units); // 0.53: another order takes them out of a squad for a cave
         if (c.Op is "stop" or "patrol" || c.Op == "hold" && c.Value != 1) ClearQueues(units); // 0.49
         switch (c.Op)
         {

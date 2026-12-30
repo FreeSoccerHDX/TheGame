@@ -31,6 +31,8 @@ public partial class UnitView
     public const float DragThreshold = 8f;
 
     readonly HashSet<long> _selected = new();
+    /// <summary>0.53: a right click with units on a cave mouth (CaveView.CommandSoldiers; true = consumed).</summary>
+    public Func<Vector2, IReadOnlyCollection<long>, bool> MouthCommand { get; set; }
     CanvasLayer _layer;
     UnitPanel _panel;
     bool _pressed, _dragging, _dragShift, _dragAll;
@@ -153,6 +155,7 @@ public partial class UnitView
         if (OrderShips(at, heroOnly)) return true; // go aboard, selected ships sail (UnitControlShips.cs)
         LastRoute = ControlRules.RouteRightClick(_selected.Count, heroOnly);
         if (LastRoute != RightClickRoute.Units) return false;
+        if (MouthCommand?.Invoke(at, _selected) == true) return true; // 0.53: soldiers and a cave (CaveChests53.cs)
         Order(at, queue: keys?.ShiftPressed == true); // 0.49: Shift = after the current order
         return true;
     }

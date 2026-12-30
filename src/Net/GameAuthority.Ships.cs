@@ -413,7 +413,7 @@ public sealed partial class GameAuthority
         if (Units == null || ReferenceEquals(_boardersFor, Units)) return;
         _boardersFor = Units; // a loaded world
         _boarders.Clear();
-        Units.ReserveIds(Boats.MaxUnitId);
+        Units.ReserveIds(Math.Max(Boats.MaxUnitId, CaveStates?.Raids.MaxUnitId ?? 0)); // 0.53: and of soldiers in a cave
         foreach (var u in Units.All)
             if (u.BoatTrip > 0) _boarders[u.Id] = new Boarder { Ship = u.BoatTrip, Ended = true };
     }

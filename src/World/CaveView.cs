@@ -304,6 +304,7 @@ public partial class CaveView : Node3D
         }
         UpdateShell(delta); // 0.38: rock shell, decoration, lantern (CaveViewShell.cs)
         PlaceInside();
+        UpdateHauls(); // 0.53 (CaveChests53.cs)
         UpdateSlams((float)(delta * UnitView.SimRate)); // 0.49: game time, like the blow itself
         UpdatePending(delta);
         UpdateMouthGlow(); // 0.40 (CaveMouthClicks.cs)
@@ -391,6 +392,7 @@ public partial class CaveView : Node3D
             if (Dist(x, z, cx, cz) <= reach) return (site.Id, CaveAction.OpenChest, cx, cz);
             return null;
         }
+        if (HaulNear(x, z, reach) is { } haul) return (haul.Id, CaveAction.OpenHaul, haul.X, haul.Z); // 0.53
         foreach (var s in _caves.Open)
             if (Dist(x, z, s.EntranceX, s.EntranceZ) <= reach) return (s.Id, CaveAction.Enter, s.EntranceX, s.EntranceZ);
         return null;
@@ -399,7 +401,13 @@ public partial class CaveView : Node3D
     /// <summary>Sends the command for a cave thing at once (the prompt button).</summary>
     public void Use(int cave, CaveAction action)
     {
-        _session?.Actions?.Send(new CaveCommand(cave, action));
+        if (action == CaveAction.Enter && !CaveRaidRules.HeroEnters) // 0.53
+        {
+            RaidRequested?.Invoke(cave, null);
+            _pending = null;
+            return;
+        }
+        _session?.Actions?.Send(action == CaveAction.OpenHaul ? new CaveRaidCommand("open", Chest: cave) : new CaveCommand(cave, action));
         CommandsSent++;
         _pending = null;
     }

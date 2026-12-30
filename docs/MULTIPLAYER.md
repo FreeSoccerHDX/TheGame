@@ -394,6 +394,13 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Welten:** `schemaVersion` 2; ein dedizierter Server mit älterer Welt endet mit Code 3, ohne etwas zu schreiben.
 * **Tests:** `mp_test.ps1 -Only oremap45,handcart45,leader45,housing45,brickworks45,castle45`.
 
+## 0.53 – Protokoll 38 (Trupps in Höhlen)
+
+- Befehl `CaveRaidCommand(Op, Cave, Units, Chest)`: `odds` fragt die Siegchance ab, `start` schickt den Trupp los, `open` öffnet eine heimgetragene Truhe. Antwort auf `odds` ist `CaveRaidOddsEvent` nur an den Fragenden.
+- `CaveRaidsEvent`: Trupps gehen nur an den eigenen Clan, Truhen an alle. Chance, Verluste und Beute würfelt allein der Server.
+- `CaveCommand` mit `Enter` lehnt der Server ab, solange `heroEnters` in `data/caves.json` auf `false` steht.
+- **Tests:** `mp_test.ps1 -Only caves49`.
+
 ## 0.52 – Protokoll 37 (Armbrust, Handelsschiffe)
 
 - `TroopArrowEvent` hat `Bolt`: Schuss mit der Armbrust des Helden, nur für Aussehen und Ton. Den Takt des Spannens misst der Server ab dem letzten Armbrustschuss.

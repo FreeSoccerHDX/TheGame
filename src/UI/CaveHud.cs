@@ -265,6 +265,9 @@ public partial class CaveHud : Control
         _gatePanel.Visible = true;
     }
 
+    /// <summary>0.53: what the clan's squad does at this cave, or null.</summary>
+    string RaidLine(int cave) => _session?.CaveRaids.Raids.Find(r => r.Cave == cave) is { } r ? CaveRaidRules.PhaseText(r) : null;
+
     /// <summary>The prompt's button (tests click it through <see cref="Press"/>).</summary>
     public void Press()
     {
@@ -330,6 +333,8 @@ public partial class CaveHud : Control
             var st = _session?.Caves?.Get(us.Cave);
             (string text, string button) = us.Action switch
             {
+                CaveAction.OpenHaul => (CaveRaidRules.TextChest, CaveRaidRules.TextOpen), // 0.53
+                CaveAction.Enter when !CaveRaidRules.HeroEnters => (RaidLine(us.Cave) ?? CaveFindRules.Label(gen.Caves.Get(us.Cave), st, _session?.CavesKnown), CaveRaidRules.TextSend),
                 CaveAction.Enter => ($"{CaveFindRules.Label(gen.Caves.Get(us.Cave), st, _session?.CavesKnown)} · {TextWalkIn}", CaveRules.TextEnter), // 0.42: or walk in and stand
                 CaveAction.Leave => ($"Ausgang · {TextWalkIn}", CaveRules.TextLeave),
                 _ => (st?.Cleared == true ? (st.Chest.Count > 0 ? "Schatztruhe" : "Leere Truhe") : "Truhe des Wächters", CaveRules.TextChest),

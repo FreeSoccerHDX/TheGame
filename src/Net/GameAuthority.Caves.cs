@@ -101,6 +101,9 @@ public sealed partial class GameAuthority
                 HookCaves();
                 CaveAct(netId, p, c);
                 return true;
+            case CaveRaidCommand r: // 0.53
+                HookCaves();
+                return HandleCaveRaid(netId, p, r);
             case DebugCaveCommand d:
                 HookCaves();
                 if (AllowDebugCommands) DebugCave(netId, p, d);
@@ -127,6 +130,11 @@ public sealed partial class GameAuthority
             case CaveAction.Enter:
             {
                 if (site.Contains(p.X, p.Z)) return;
+                if (!CaveRaidRules.HeroEnters) // 0.53
+                {
+                    Sink?.Send(netId, new NoticeEvent(CaveRaidRules.TextHeroStays, true));
+                    return;
+                }
                 if (p.Swimming)
                 {
                     Sink?.Send(netId, new NoticeEvent(TextInWater, true));
@@ -202,16 +210,24 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(CaveRules.TextChestEmpty, false));
             return;
         }
+        var items = s.Chest.ToList();
+        s.Chest.Clear();
+        s.Looted = true;
+        TakeChest(netId, p, items, cx, cz);
+        PublishCave(s);
+    }
+
+    /// <summary>The content of a chest at (cx, cz) goes to the hero, the rest onto the ground beside it.</summary>
+    void TakeChest(int netId, Player p, List<ItemStack> items, double cx, double cz)
+    {
         var gained = new List<ItemStack>();
         var overflow = new List<ItemStack>();
-        foreach (var stack in s.Chest)
+        foreach (var stack in items)
         {
             int rest = p.Inventory.Add(stack.Item, stack.Count);
             if (stack.Count - rest > 0) gained.Add(new ItemStack(stack.Item, stack.Count - rest));
             if (rest > 0) overflow.Add(new ItemStack(stack.Item, rest));
         }
-        s.Chest.Clear();
-        s.Looted = true;
         if (gained.Count > 0)
         {
             SyncInventory(netId, p);
@@ -224,7 +240,6 @@ public sealed partial class GameAuthority
             if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
             Sink?.Send(netId, new NoticeEvent(TextInventoryFullDropped, true));
         }
-        PublishCave(s);
     }
 
     void DebugCave(int netId, Player p, DebugCaveCommand d)
@@ -301,6 +316,7 @@ public sealed partial class GameAuthority
         }
         foreach (var (id, run) in _caveRuns)
             if (run.Active && run.Boss != 0) BossStep(Caves.Get(id), run, dt);
+        TickCaveRaids(dt); // 0.53 squads of soldiers (GameAuthority.CaveRaids53.cs)
         TickCaveMaps(dt); // 0.34 cave minimap (GameAuthority.CaveMaps.cs)
         TickCaveGates(dt); // 0.42 standing in a mouth or the exit goes through (GameAuthority.CaveGate.cs)
     }

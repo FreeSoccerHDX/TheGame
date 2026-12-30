@@ -112,6 +112,7 @@ public partial class Main : Node
         }
 #endif
         SetupSignals(); // 0.42: Ctrl+C, SIGTERM, SIGHUP save and quit (MainSignals.cs)
+        if (_args.Has("mp-test") || _args.Has("shots") || _args.Has("debug-commands")) CaveRaidRules.HeroEntersForTest = true; // 0.53: the steps for the inside of caves; "caveraid53" plays as everybody
         if (_args.Has("server"))
         {
             RunDedicatedServer();
@@ -1871,6 +1872,7 @@ public partial class Main : Node
         ("animals", TourAnimals), // 0.14 animal husbandry (TourAnimals.cs)
         ("ramp", TourRamp), // 0.14: digging a ramp up a cliff band (TourRamp.cs)
         ("combat49", TourCombat49), // 0.49 fighting back, dodge roll, raid banner, fair defeat (TourCombat49.cs)
+        ("caveraid53", TourCaveRaid53), // 0.53 soldiers clear a cave: window with the chance, fight, chest to the town centre (TourCaveRaid53.cs)
         ("caves49", TourCaves49), // 0.49 finding caves, themes, the hand in first person, ability keys (TourCaves49.cs)
         ("combat", TourCombat), // 0.14 enemies and combat (TourCombat.cs)
         ("strike", TourStrike), // 0.32 combat timing: enemy blows land when the swing hits (TourStrike.cs)

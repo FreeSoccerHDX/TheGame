@@ -57,6 +57,8 @@ public sealed class WorldSession
     public OreExplored OreExplored { get; set; }
     /// <summary>0.49: the caves the own clan has found, as the server told it (every game; CaveFindsEvent).</summary>
     public CaveKnown CavesKnown { get; } = new();
+    /// <summary>0.53: the clan's squads in caves and the chests they brought out (CaveRaidsEvent).</summary>
+    public CaveRaidsKnown CaveRaids { get; } = new();
     /// <summary>0.46: what was dug out of the deposits (entities/oredug.json; authority only).</summary>
     public OreDug OreDug { get; set; }
     /// <summary>0.40: boats (the authority's store on a host, entities/boats.json; the mirror's on a client).</summary>

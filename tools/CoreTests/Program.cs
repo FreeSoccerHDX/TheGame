@@ -221,6 +221,7 @@ public static class Program
         BuildMenu44Tests.Register(Add); // 0.44 (agent E): build menu groups and the age rule of its cards
         WaterTests.Register(Add); // 0.40: water depth, shore rule, routes, boats
         ShipTests.Register(Add); // 0.40: piers, harbour, ships
+        CaveRaids53Tests.Register(Add); // 0.53: soldiers clear caves
         ShipTrade52Tests.Register(Add); // 0.52: trading ships
         Fishing40Tests.Register(Add); // 0.40: the fisher with boats
         Boats50Tests.Register(Add); // 0.50: fixed courses of boats and fishers
@@ -254,6 +255,7 @@ public static class Program
             if (index++ % parts != part) continue;
             if (!string.IsNullOrEmpty(only) && !name.Contains(only, StringComparison.OrdinalIgnoreCase)) continue;
             var watch = System.Diagnostics.Stopwatch.StartNew();
+            Gnomeworks.Game.CaveRaidRules.HeroEntersForTest = true; // 0.53: the tests of the inside of caves
             try
             {
                 LoadRealData();

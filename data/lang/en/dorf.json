@@ -414,13 +414,13 @@
     "Bäume je Setzling {0} → {1}": "Trees per sapling {0} → {1}"
   },
   "src/Game/Warnings44.cs": {
+    "{0} gefallen": "{0} has fallen",
     "Warnungen": "Warnings",
     "Überfall aus {0}": "Raid from the {0}",
     "Überfall aus {0} – {1}": "Raid from the {0} – {1}",
     "unbekannter Richtung": "unknown direction",
     "{0} wird angegriffen": "{0} is under attack",
     "{0} zerstört": "{0} destroyed",
-    "{0} gefallen": "{0} has fallen",
     "Arbeiter finden keinen Weg": "Workers can't find a way",
     "Arbeiter erreichen kein Lager": "Workers can't reach any storage",
     "Lager voll, Arbeiter warten": "Storage full, workers are waiting",
