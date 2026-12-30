@@ -13,7 +13,7 @@ static partial class Look48
     {
         var rng = Start(912);
         var root = new Node3D();
-        var (deck, foot, head, crown) = k.Step switch { 0 => (2.75f, 0.76f, 0.7f, 0.84f), 1 => (4.5f, 0.92f, 0.83f, 1.04f), _ => (5.9f, 1.0f, 0.88f, 1.16f) };
+        var (deck, foot, head, crown) = k.Step switch { 0 => (4.3f, 0.8f, 0.72f, 0.86f), 1 => (5.6f, 0.92f, 0.83f, 1.04f), _ => (7.0f, 1.0f, 0.88f, 1.16f) };
         StoneTowerShaft(root, k.Step, deck, foot, head, rng);
         StoneTowerCrown(root, k.Step, deck, crown, rng);
         switch (k.Step)

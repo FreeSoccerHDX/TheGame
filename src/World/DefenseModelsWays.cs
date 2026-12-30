@@ -179,12 +179,12 @@ public static partial class DefenseModels
             {
                 if ((mask & TowerDoorBit(i, k)) == 0) continue;
                 var (_, sx, sz, _) = WalkSides[i];
-                // In the middle of the cell the wall ends at; proud of the narrowing body.
+                // In the middle of the cell the wall ends at; proud of the narrowing body, a porch that reaches back to the slim first tower (0.52.1).
                 var at = new Vector3(sx != 0 ? sx * 0.955f : k - 0.5f, deck, sz != 0 ? sz * 0.955f : k - 0.5f);
                 var n = new Node3D { Position = at, Rotation = new Vector3(0f, Mathf.Atan2(sx, sz), 0f) };
                 root.AddChild(n);
-                Box(n, new Vector3(0.64f, 1.62f, 0.12f), StoneDark, new Vector3(0, 0.75f, 0));
-                Box(n, new Vector3(0.48f, 1.5f, 0.16f), DoorDark, new Vector3(0, 0.74f, 0));
+                Box(n, new Vector3(0.64f, 1.62f, 0.38f), StoneDark, new Vector3(0, 0.75f, -0.13f));
+                Box(n, new Vector3(0.48f, 1.5f, 0.42f), DoorDark, new Vector3(0, 0.74f, -0.13f));
             }
         return Baked($"towerdoors:{deck:0.00}:{mask}", root);
     }

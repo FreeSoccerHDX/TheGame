@@ -75,7 +75,7 @@ static partial class Look48
         foreach (float x in new[] { -1f, 1f })
         foreach (float c in new[] { -1f, 1f })
             for (int i = 0; i < 5; i++)
-                Box(root, i % 2 == 0 ? 0.36f : 0.24f, h1 / 5 - 0.02f, i % 2 == 0 ? 0.24f : 0.36f, StoneLight,
+                Box(root, i % 2 == 0 ? 0.36f : 0.24f, h1 / 5 - 0.06f, i % 2 == 0 ? 0.24f : 0.36f, StoneLight,
                     new Vector3(x * (w / 2 - (i % 2 == 0 ? 0.14f : 0.08f)), y + (i + 0.5f) * h1 / 5, z + c * (d / 2 - (i % 2 == 0 ? 0.08f : 0.14f))));
         foreach (int s in new[] { 1, 3 }) Window(Face(root, s, w, d, y, 0, z), 0, 0.95f, 0.5f, 0.6f);
         foreach (float x in new[] { -1.5f, 0f, 1.5f }) Window(Face(root, 2, w, d, y, 0, z), x, 0.95f, 0.5f, 0.6f);
