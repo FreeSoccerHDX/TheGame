@@ -16,6 +16,9 @@ public partial class CharacterWindow
     public const int TabRunes = 0, TabEquipment = 1, TabSkills = 2;
     static readonly string[] TabNames = { "Werte und Runen", "Ausrüstung", "Skillbäume" };
 
+    const string EquipHint = "Anlegen hier oder per Rechtsklick im Inventar. Fellkappe, Fellwams und Glücksbringer entstehen an der Werkbank; " +
+                             "das Wolfszahn-Amulett findest du selten bei Wölfen und Banditen. Schwert, Speer, Bogen, Armbrust und Pfeile macht die Waffenwerkbank.";
+
     Label _levelLabel;
     readonly List<Button> _tabButtons = new();
     Control _runeBody;
@@ -46,6 +49,7 @@ public partial class CharacterWindow
         _runeBody = body;
         _levelLabel = CraftingStyle.Text("", 15, UiTheme.Warning, bold: true);
         _levelLabel.Name = "Level";
+        _levelLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(_levelLabel);
         header.MoveChild(_levelLabel, 1);
 
@@ -69,23 +73,20 @@ public partial class CharacterWindow
         col.AddChild(_equipPanel);
         var left = CraftingStyle.Quiet(UiTheme.VBox(8));
         left.CustomMinimumSize = new Vector2(430, 0);
+        left.SizeFlagsHorizontal = SizeFlags.ExpandFill; // 0.54: both columns share the full width
         _equipPanel.AddChild(left);
         left.AddChild(CraftingStyle.Text("Angelegt", 17, UiTheme.Text, bold: true));
         _equipSlots = CraftingStyle.Quiet(UiTheme.VBox(6));
         left.AddChild(_equipSlots);
         var right = CraftingStyle.Quiet(UiTheme.VBox(8));
-        right.CustomMinimumSize = new Vector2(440, 0);
+        right.CustomMinimumSize = new Vector2(430, 0);
+        right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _equipPanel.AddChild(right);
-        right.AddChild(CraftingStyle.Text("Ausrüstung im Inventar", 17, UiTheme.Text, bold: true));
-        var hint = CraftingStyle.Text("Anlegen hier oder per Rechtsklick im Inventar. Fellkappe, Fellwams und Glücksbringer entstehen an der Werkbank; " +
-                                      "das Wolfszahn-Amulett findest du selten bei Wölfen und Banditen. Schwert, Speer, Bogen, Armbrust und Pfeile macht die Waffenwerkbank.", 13, UiTheme.TextDim);
-        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        hint.CustomMinimumSize = new Vector2(440, 0);
-        right.AddChild(hint);
+        right.AddChild(Hint(CraftingStyle.Text("Ausrüstung im Inventar", 17, UiTheme.Text, bold: true), EquipHint));
         _equipBag = CraftingStyle.Quiet(UiTheme.VBox(6));
         right.AddChild(_equipBag);
         right.AddChild(UiTheme.Spacer(4));
-        right.AddChild(CraftingStyle.Text("Werte mit allem, was der Held trägt und gelernt hat", 15, UiTheme.Text, bold: true));
+        right.AddChild(StatHeader("Werte des Helden", 17));
         _equipStats = CraftingStyle.Quiet(UiTheme.VBox(4));
         right.AddChild(_equipStats);
 
@@ -207,6 +208,8 @@ public partial class CharacterWindow
         fightLabel.Name = "FightText";
         fightLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         fightLabel.CustomMinimumSize = new Vector2(400, 0);
+        // 0.54: the weapon's row says it all already; only fighting with something else (or no arrows) needs the line.
+        fightLabel.Visible = noArrows || weapon.Item == null || weapon.Slot != GearRules.Weapon;
         _equipSlots.AddChild(fightLabel);
         _rowTexts["fight"] = fight;
         _equipSlots.AddChild(UiTheme.Spacer(4));
@@ -214,8 +217,7 @@ public partial class CharacterWindow
         for (int i = 0; i < EquipmentRules.SlotCount; i++)
         {
             string item = g.EquippedIn(i);
-            _equipSlots.AddChild(EquipRow(EquipmentRules.SlotName(i), item, item == null ? "leer" : string.Join(", ", EquipmentRules.EffectLines(item)),
-                item == null ? null : "Ablegen", i));
+            _equipSlots.AddChild(EquipRow(i, item));
         }
         bool any = false;
         if (inv != null)
@@ -228,44 +230,54 @@ public partial class CharacterWindow
                 else continue;
                 any = true;
             }
-        if (!any) _equipBag.AddChild(CraftingStyle.Text("Keine Ausrüstung, Waffen oder Werkzeuge im Inventar.", 14, UiTheme.TextDim));
+        if (!any) _equipBag.AddChild(Hint(CraftingStyle.Text("leer", 14, UiTheme.TextDim), EquipHint));
         foreach (var id in new[] { HeroStats.Health, HeroStats.Armor, HeroStats.Damage, HeroStats.WorkSpeed, HeroStats.GatherSpeed })
             if (AttributeDatabase.Get(id) is { } def) _equipStats.AddChild(StatRow(def, Value(id), selectable: false));
+    }
+
+    /// <summary>0.54: what gear and equipment slots share: slot name, icon, item name and details; an empty slot is one dim "leer".</summary>
+    HBoxContainer FillSlotRow(InventoryDropCard row, string key, string slotName, string item, string detail, Color detailColor)
+    {
+        row.AddThemeStyleboxOverride("panel", Padded(CraftingStyle.Row));
+        var h = CraftingStyle.Quiet(UiTheme.HBox(8));
+        row.AddChild(h);
+        var slotLabel = CraftingStyle.Text(slotName, 13, UiTheme.TextDim);
+        slotLabel.CustomMinimumSize = new Vector2(76, 0);
+        h.AddChild(slotLabel);
+        if (item != null) h.AddChild(CraftingStyle.Icon(item, 38));
+        else h.AddChild(new Control { CustomMinimumSize = new Vector2(38, 38), MouseFilter = MouseFilterEnum.Ignore });
+        var v = CraftingStyle.Quiet(UiTheme.VBox(1));
+        v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        v.Alignment = BoxContainer.AlignmentMode.Center;
+        h.AddChild(v);
+        v.AddChild(CraftingStyle.Text(item == null ? "leer" : ItemDatabase.NameOf(item), 14, item == null ? UiTheme.TextDim : UiTheme.Text, bold: item != null));
+        AddFlashLabel(v, key, "Angelegt");
+        if (item == null) return h;
+        var t = CraftingStyle.Text(detail, 12, detailColor);
+        t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        t.CustomMinimumSize = new Vector2(150, 0);
+        v.AddChild(t);
+        return h;
     }
 
     /// <summary>0.34: one gear slot (Waffe, Axt, Spitzhacke, Werkzeug) with its item, wear and "Ablegen".</summary>
     Control GearRow(int slot, ItemStack s)
     {
         var row = new InventoryDropCard { Name = $"Gear{slot}", MouseFilter = MouseFilterEnum.Pass };
-        row.AddThemeStyleboxOverride("panel", CraftingStyle.Row);
         RegisterDrop(row, "gear" + slot, it => GearRules.SlotFor(it) == slot, i => _session?.Actions?.Send(new EquipCommand(i))); // 0.36
-        var h = CraftingStyle.Quiet(UiTheme.HBox(8));
-        row.AddChild(h);
-        var slotLabel = CraftingStyle.Text(GearRules.SlotName(slot), 13, UiTheme.TextDim);
-        slotLabel.CustomMinimumSize = new Vector2(84, 0);
-        h.AddChild(slotLabel);
-        if (!s.IsEmpty) h.AddChild(CraftingStyle.Icon(s.Item, 38));
-        else h.AddChild(new Control { CustomMinimumSize = new Vector2(38, 38), MouseFilter = MouseFilterEnum.Ignore });
-        var v = CraftingStyle.Quiet(UiTheme.VBox(1));
-        v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        h.AddChild(v);
-        v.AddChild(CraftingStyle.Text(s.IsEmpty ? "–" : ItemDatabase.NameOf(s.Item), 14, s.IsEmpty ? UiTheme.TextDim : UiTheme.Text, bold: !s.IsEmpty));
-        AddFlashLabel(v, "gear" + slot, "Angelegt");
         var def = ItemDatabase.Get(s.Item);
-        string detail = s.IsEmpty ? GearRules.SlotHint(slot)
-            : slot == GearRules.Weapon ? $"Schaden {AttributeFormat.Number(def?.Damage ?? 0, 1)} · {WeaponReachText.OfItem(def)}" + (GearRules.IsRanged(def) ? " · braucht Pfeile" : "") + (def?.ArmourPierce > 0f ? $" · durchschlägt {def.ArmourPierce:0} Rüstung" : "") // 0.36: Angriffsreichweite
+        int arrows = _session?.Inventory?.Count(GearRules.Arrows) ?? 0;
+        string detail = s.IsEmpty ? ""
+            : slot == GearRules.Weapon ? $"Schaden {AttributeFormat.Number(def?.Damage ?? 0, 1)} · {WeaponReachText.OfItem(def)}" + (!GearRules.IsRanged(def) ? "" : arrows > 0 ? " · " + ItemDatabase.Amount(GearRules.Arrows, arrows) : " · braucht Pfeile") + (def?.ArmourPierce > 0f ? $" · durchschlägt {def.ArmourPierce:0} Rüstung" : "") // 0.36: Angriffsreichweite
             : $"Arbeitstempo ×{AttributeFormat.Number(def?.ToolPower ?? 1, 2)}";
         string wear = s.IsEmpty ? "" : ToolWear.Text(s.Item, s.Wear);
         if (wear.Length > 0) detail += " · " + wear;
-        var t = CraftingStyle.Text(detail, 12, s.IsEmpty ? UiTheme.TextDim : UiTheme.Positive);
-        t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        t.CustomMinimumSize = new Vector2(200, 0);
-        v.AddChild(t);
+        var h = FillSlotRow(row, "gear" + slot, GearRules.SlotName(slot), s.IsEmpty ? null : s.Item, detail, UiTheme.TextDim);
         if (!s.IsEmpty)
         {
             var b = CraftingStyle.SmallButton("Ablegen", 92, 30, 14);
             b.Name = $"UnequipGear{slot}";
-            b.TooltipText = "Zurück ins Inventar. Der Platz bleibt leer, bis du wieder etwas anlegst.";
+            b.TooltipText = "Zurück ins Inventar";
             _buttons[b.Name] = b;
             int i = slot;
             b.Pressed += () => _session?.Actions?.Send(new UnequipGearCommand(i));
@@ -281,7 +293,7 @@ public partial class CharacterWindow
     Control GearBagRow(int invSlot, ItemStack s, Inventory inv)
     {
         var row = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
-        row.AddThemeStyleboxOverride("panel", CraftingStyle.Row);
+        row.AddThemeStyleboxOverride("panel", Padded(CraftingStyle.Row));
         var h = CraftingStyle.Quiet(UiTheme.HBox(8));
         row.AddChild(h);
         h.AddChild(CraftingStyle.Icon(s.Item, 38));
@@ -291,7 +303,8 @@ public partial class CharacterWindow
         int slot = GearRules.SlotFor(s.Item);
         v.AddChild(CraftingStyle.Text($"{ItemDatabase.NameOf(s.Item)} · {GearRules.SlotName(slot)}", 14, UiTheme.Text, bold: true));
         string wear = ToolWear.Text(s.Item, s.Wear);
-        v.AddChild(CraftingStyle.Text(wear.Length > 0 ? wear : GearRules.SlotHint(slot), 12, UiTheme.TextDim));
+        if (wear.Length > 0) v.AddChild(CraftingStyle.Text(wear, 12, UiTheme.TextDim));
+        row.TooltipText = GearRules.SlotHint(slot);
         var worn = inv.Gear(slot);
         var b = CraftingStyle.SmallButton(worn.IsEmpty ? "Anlegen" : "Tauschen", 92, 30, 14);
         b.Name = "EquipGear";
@@ -303,45 +316,29 @@ public partial class CharacterWindow
         return row;
     }
 
-    Control EquipRow(string slotName, string item, string text, string button, int slot)
+    /// <summary>One slot of the worn equipment (Kopf, Körper, Amulett) with its item, effects and "Ablegen".</summary>
+    Control EquipRow(int slot, string item)
     {
-        var row = new InventoryDropCard { Name = slot < 0 ? "Weapon" : $"Equip{slot}", MouseFilter = MouseFilterEnum.Pass };
-        row.AddThemeStyleboxOverride("panel", CraftingStyle.Row);
-        if (slot >= 0) RegisterDrop(row, "equip" + slot, it => EquipmentRules.IsEquipment(it) && EquipmentRules.SlotOf(it) == slot, i => _session?.Actions?.Send(new EquipCommand(i))); // 0.36
-        var h = CraftingStyle.Quiet(UiTheme.HBox(8));
-        row.AddChild(h);
-        var slotLabel = CraftingStyle.Text(slotName, 13, UiTheme.TextDim);
-        slotLabel.CustomMinimumSize = new Vector2(64, 0);
-        h.AddChild(slotLabel);
-        if (item != null) h.AddChild(CraftingStyle.Icon(item, 38));
-        else h.AddChild(new Control { CustomMinimumSize = new Vector2(38, 38), MouseFilter = MouseFilterEnum.Ignore });
-        var v = CraftingStyle.Quiet(UiTheme.VBox(1));
-        v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        h.AddChild(v);
-        v.AddChild(CraftingStyle.Text(item == null ? (slot < 0 ? "Keine Waffe" : "–") : ItemDatabase.NameOf(item), 14, item == null ? UiTheme.TextDim : UiTheme.Text, bold: item != null));
-        if (slot >= 0) AddFlashLabel(v, "equip" + slot, "Angelegt");
-        var t = CraftingStyle.Text(text, 12, slot >= 0 && item != null ? UiTheme.Positive : UiTheme.TextDim);
-        t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        t.CustomMinimumSize = new Vector2(220, 0);
-        v.AddChild(t);
-        if (button != null)
+        var row = new InventoryDropCard { Name = $"Equip{slot}", MouseFilter = MouseFilterEnum.Pass };
+        RegisterDrop(row, "equip" + slot, it => EquipmentRules.IsEquipment(it) && EquipmentRules.SlotOf(it) == slot, i => _session?.Actions?.Send(new EquipCommand(i))); // 0.36
+        var h = FillSlotRow(row, "equip" + slot, EquipmentRules.SlotName(slot), item, item == null ? "" : string.Join(", ", EquipmentRules.EffectLines(item)), UiTheme.Positive);
+        if (item != null)
         {
-            var b = CraftingStyle.SmallButton(button, 92, 30, 14);
+            var b = CraftingStyle.SmallButton("Ablegen", 92, 30, 14);
             b.Name = $"Unequip{slot}";
             _buttons[b.Name] = b;
-            int s = slot;
-            b.Pressed += () => _session?.Actions?.Send(new UnequipCommand(s));
+            b.Pressed += () => _session?.Actions?.Send(new UnequipCommand(slot));
             h.AddChild(b);
+            row.TooltipText = EquipmentRules.TooltipText(item);
         }
-        if (item != null) row.TooltipText = EquipmentRules.IsEquipment(item) ? EquipmentRules.TooltipText(item) : EquipmentRules.TextWeaponHint;
-        _rowTexts[slot < 0 ? "weapon" : $"equip{slot}"] = item ?? "";
+        _rowTexts[$"equip{slot}"] = item ?? "";
         return row;
     }
 
     Control EquipBagRow(int invSlot, string item)
     {
         var row = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
-        row.AddThemeStyleboxOverride("panel", CraftingStyle.Row);
+        row.AddThemeStyleboxOverride("panel", Padded(CraftingStyle.Row));
         var h = CraftingStyle.Quiet(UiTheme.HBox(8));
         row.AddChild(h);
         h.AddChild(CraftingStyle.Icon(item, 38));
@@ -373,9 +370,10 @@ public partial class CharacterWindow
         free.Name = "FreePoints";
         _rowTexts["points"] = g.Points > 0 ? $"{PointsText(g.Points)} frei" : "0 Punkte frei";
         top.AddChild(free);
-        var info = CraftingStyle.Text($"Je Stufe {SkillDatabase.Data.Levels.PointsPerLevel} Punkt · Erfahrung durch Kämpfe, Bauen, Mitarbeit und Forschung", 13, UiTheme.TextDim);
-        info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        top.AddChild(info);
+        free.TooltipText = $"Je Stufe {SkillDatabase.Data.Levels.PointsPerLevel} Punkt · Erfahrung durch Kämpfe, Bauen, Mitarbeit und Forschung";
+        free.MouseFilter = MouseFilterEnum.Pass;
+        free.MouseDefaultCursorShape = CursorShape.Help;
+        top.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }));
         var reset = CraftingStyle.SmallButton($"Zurücksetzen ({SkillRules.ResetCostText()})", 0, 30, 13);
         reset.Name = "ResetSkills";
         reset.Disabled = g.Skills.Count == 0;
@@ -389,17 +387,13 @@ public partial class CharacterWindow
         var skills = g.Skills.ToList();
         foreach (var t in SkillDatabase.Trees)
         {
-            var column = new PanelContainer { Name = "Tree_" + t.Id, MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(296, 0) };
+            var column = new PanelContainer { Name = "Tree_" + t.Id, MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(296, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
             column.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
             trees.AddChild(column);
             var v = CraftingStyle.Quiet(UiTheme.VBox(6));
             column.AddChild(v);
             int learned = t.Nodes.Count(n => skills.Contains(n.Id));
-            v.AddChild(CraftingStyle.Text($"{t.Name}  {learned}/{t.Nodes.Count}", 17, new Color(t.Color), bold: true));
-            var d = CraftingStyle.Text(t.Description, 12, UiTheme.TextDim);
-            d.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            d.CustomMinimumSize = new Vector2(272, 0);
-            v.AddChild(d);
+            v.AddChild(Hint(CraftingStyle.Text($"{t.Name}  {learned}/{t.Nodes.Count}", 17, new Color(t.Color), bold: true), t.Description));
             foreach (var n in t.Nodes.OrderBy(n => n.Row)) v.AddChild(NodeCard(g, skills, t, n));
         }
 
@@ -411,18 +405,20 @@ public partial class CharacterWindow
             bool on = SkillRules.Unlocked(skills, a.Id);
             string keyName = Core.InputSetup.DescribeAction("ability_" + a.Key, 0, shortForm: true);
             var node = SkillDatabase.Nodes.FirstOrDefault(n => n.Ability == a.Id);
-            abilities.AddChild(CraftingStyle.Text($"Taste {keyName}: {a.Name} – {a.Description}" + (on ? "" : $" (gesperrt: Skill {node?.Name})"), 13, on ? UiTheme.Positive : UiTheme.TextDim));
+            var line = CraftingStyle.Text($"Taste {keyName}: {a.Name} – {a.Description}" + (on ? "" : $" (gesperrt: Skill {node?.Name})"), 13, on ? UiTheme.Positive : UiTheme.TextDim);
+            line.AutowrapMode = TextServer.AutowrapMode.WordSmart; // 0.54: also in the narrow hero half
+            abilities.AddChild(line);
         }
     }
 
     static string PointsText(int n) => Plural.Text(n, "{0} Punkt", "{0} Punkte");
 
     /// <summary>A small coloured plate (price of a skill, free points).</summary>
-    static PanelContainer Badge(string text, int size, Color color)
+    static PanelContainer Badge(string text, int size, Color color, bool quiet = false)
     {
         var b = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        b.AddThemeStyleboxOverride("panel", UiTheme.Box(color with { A = 0.16f }, 5, color with { A = 0.75f }, 1, 8, 1));
-        b.AddChild(CraftingStyle.Text(text, size, color, bold: true));
+        b.AddThemeStyleboxOverride("panel", quiet ? UiTheme.Box(Colors.Transparent, 5, null, 0, 8, 1) : UiTheme.Box(color with { A = 0.16f }, 5, color with { A = 0.75f }, 1, 8, 1));
+        b.AddChild(CraftingStyle.Text(text, size, color, bold: !quiet));
         return b;
     }
 
@@ -461,14 +457,16 @@ public partial class CharacterWindow
         var name = CraftingStyle.Text(n.Name, 14, has || why == null ? UiTheme.Text : UiTheme.TextDim, bold: true);
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         v.AddChild(name);
-        // The price is on every card, above the button: green = enough points, red = not enough.
+        // The price is on every card, above the button: green = enough points, red = not enough;
+        // 0.54: a plain dim text while something else than points keeps the skill locked.
         var side = CraftingStyle.Quiet(UiTheme.VBox(4));
         side.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         side.CustomMinimumSize = new Vector2(76, 0);
         h.AddChild(side);
         string price = has ? "gelernt" : PointsText(n.Cost);
         bool enough = g.Points >= n.Cost;
-        var badge = Badge(price, 14, has ? new Color(t.Color) : enough ? UiTheme.Positive : CraftingStyle.Missing);
+        bool locked = why != null && why != SkillRules.TextNoPoints;
+        var badge = Badge(price, locked ? 13 : 14, has ? new Color(t.Color) : locked ? UiTheme.TextDim : enough ? UiTheme.Positive : CraftingStyle.Missing, quiet: locked);
         badge.GetChild<Label>(0).HorizontalAlignment = HorizontalAlignment.Center;
         side.AddChild(badge);
         var fx = CraftingStyle.Text(string.Join("\n", SkillRules.EffectLines(n)), 12, has || why == null ? UiTheme.Positive : UiTheme.TextDim);
@@ -512,7 +510,7 @@ public partial class CharacterWindow
         if (n == null)
         {
             _skillDetailTitle.Text = "Skill-Details";
-            _skillDetail.Text = "Klicke auf einen Skill, um seine Wirkung, Voraussetzungen und Kosten hier zu sehen.";
+            _skillDetail.Text = "Skill anklicken";
             return;
         }
         var g = Progress;
@@ -525,8 +523,10 @@ public partial class CharacterWindow
         if (!string.IsNullOrEmpty(n.Description)) lines.Add(n.Description);
         var fx = SkillRules.EffectLines(n).ToList();
         if (fx.Count > 0) lines.Add("Wirkung: " + string.Join(", ", fx));
-        if (n.Requires.Count > 0) lines.Add("Benötigt: " + string.Join(", ", n.Requires.Select(r => SkillDatabase.Node(r)?.Name ?? r)));
-        if (n.MinLevel > 0) lines.Add($"Ab Stufe {n.MinLevel}");
+        // 0.54: what the status line names anyway is not listed a second time.
+        string needs = "Benötigt: " + string.Join(", ", n.Requires.Select(r => SkillDatabase.Node(r)?.Name ?? r));
+        if (n.Requires.Count > 0 && needs != why) lines.Add(needs);
+        if (n.MinLevel > 0 && why != $"Benötigt Stufe {n.MinLevel}") lines.Add($"Ab Stufe {n.MinLevel}");
         if (!has) lines.Add($"Preis: {PointsText(n.Cost)} (du hast {g.Points})");
         lines.Add(has ? "Status: gelernt" : why == null ? "Status: lernbar" : $"Status: {why}");
         _skillDetail.Text = string.Join("\n", lines);
