@@ -67,9 +67,9 @@ public partial class HerdSection : PanelContainer
         if (!Visible) return;
         var h = b.Food?.Herd ?? HerdRules.Initial(k);
         _count.Text = $"{k.Animals} {h.Count} / {k.Capacity}";
-        string ground = $"{k.Ground}: {HerdRules.GrassStep(h, k) * 10} %" + (HerdRules.Fed(h) ? "" : " – hungrig, Getreide als Futter hilft");
+        string ground = $"{k.Ground}: {HerdRules.GrassStep(h, k) * 10} %" + (HerdRules.Fed(h) ? "" : " – hungrig, braucht Getreide");
         double birth = HerdRules.SecondsToBirth(h, k);
-        string growth = h.Count >= HerdRules.Limit(h, k) ? "Herde voll" + (h.Slaughter ? " – der Hirte schlachtet den Überschuss" : "")
+        string growth = h.Count >= HerdRules.Limit(h, k) ? "Herde voll"
             : h.Count < 2 ? "Zu wenige Tiere für Nachwuchs"
             : double.IsNaN(birth) ? "Kein Nachwuchs (hungrig)"
             : $"Nachwuchs in {CraftingStyle.Seconds(birth)}";

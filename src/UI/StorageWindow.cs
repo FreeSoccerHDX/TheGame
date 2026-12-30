@@ -21,13 +21,16 @@ namespace Gnomeworks.UI;
 /// </summary>
 /// <remarks>
 /// Layout: like the other windows a full-screen, input-transparent root holds the panel and the
-/// tooltip. The panel sits left of the inventory panel (12 px gap), top aligned with it, with four
-/// slot columns (0.54: centred as a pair); when the crafting window is open as well and they do not fit between it
-/// and the inventory (1280×720), it uses fewer.
+/// tooltip. Panel and inventory stand side by side, centred as a pair. 0.54: the parts of a workplace
+/// stand in two columns where there is room (TwoColumns54.cs), else in one that scrolls; a chest has six slot columns,
+/// fewer beside the build menu or when they do not fit between the crafting window and the inventory.
 /// </remarks>
 public partial class StorageWindow : Control, INeedsMouse
 {
-    public const int Columns = 4; // 0.49: three left half of the window empty; with more the build menu no longer fits beside it
+    public const int Columns = 6; // 0.54: like the inventory
+    const int ColumnsWithSettings = 5, ColumnsBesideMenu = 4;
+    /// <summary>0.54: what the panel needs beside its body: margins, border, scroll bar.</summary>
+    const float Chrome = 50;
     const int SlotGap = 6;
     const float Gap = 12;
     const float ScreenMargin = 24;
@@ -36,6 +39,7 @@ public partial class StorageWindow : Control, INeedsMouse
 
     readonly PanelContainer _panel;
     readonly BoundedScroll _body; // 0.40
+    readonly TwoColumns _columns = new() { Name = "Columns" }; // 0.54
     readonly Label _title;
     readonly Label _usage;
     readonly GridContainer _grid;
@@ -67,8 +71,11 @@ public partial class StorageWindow : Control, INeedsMouse
         _ => 8,
     };
 
+    /// <summary>0.54: what the player sets, power and upgrades stand in the right column.</summary>
+    static bool IsRight(Control part) => part is PowerSection or BuildingSettingsSection or FuelSection or WorkAreaSection or UpgradeSection or FocusSection;
+
     /// <summary>0.49 (tests): the names of the shown parts from top to bottom.</summary>
-    public List<string> ShownParts => _workplace.GetParent().GetChildren().OfType<Control>().Where(c => c.Visible).Select(c => c.Name.ToString()).ToList();
+    public List<string> ShownParts => _columns.GetChildren().OfType<Control>().Where(c => c.Visible).Select(c => c.Name.ToString()).ToList();
     /// <summary>0.49: the buttons below the slots (tests).</summary>
     public StorageBulkBar Bulk => _bulk;
     /// <summary>0.49: the button "Inventar" (tests).</summary>
@@ -118,9 +125,7 @@ public partial class StorageWindow : Control, INeedsMouse
         header.AddChild(WikiWindow.Spot()); // 0.49: "?" beside ×
         header.AddChild(close);
         // 0.40: steam engine (upgrade, power, fuels) and mine (upgrade, focus) are higher than a small screen: all below the title scrolls.
-        var outer = col;
-        col = CraftingStyle.Quiet(UiTheme.VBox(10));
-        outer.AddChild(_body = UiDialogs.Scroll(col, 1f));
+        col.AddChild(_body = UiDialogs.Scroll(_columns, 1f));
         _body.BelowBar = true; // 0.49
 
         _farNote = CraftingStyle.Text(RemoteView.TextFar, 14, UiTheme.Warning, bold: true); // 0.40 "Gedankenlenkung"
@@ -128,8 +133,8 @@ public partial class StorageWindow : Control, INeedsMouse
         _farNote.MouseFilter = MouseFilterEnum.Pass;
         _farNote.TooltipText = RemoteView.TipFar;
         _farNote.Visible = false;
-        outer.AddChild(_farNote); // stays visible above the scrolled part
-        outer.MoveChild(_farNote, _body.GetParent() == outer ? _body.GetIndex() : 1);
+        col.AddChild(_farNote); // stays visible above the scrolled part
+        col.MoveChild(_farNote, _body.GetIndex());
 
         _workplace = new WorkplaceSection(this); // 0.15: above the storage
         _grid = new GridContainer { Columns = Columns, MouseFilter = MouseFilterEnum.Ignore };
@@ -147,7 +152,7 @@ public partial class StorageWindow : Control, INeedsMouse
         // player sets, who lives there, and the upgrades last.
         foreach (var factory in BuildingWindowSections.Factories)
             if (factory?.Invoke() is { } part) _extras.Add(part); // 0.15
-        foreach (var part in new Control[] { _workplace, _tower, _content, _herd, _upgrade }.Concat(_extras).OrderBy(OrderOf)) col.AddChild(part);
+        foreach (var part in new Control[] { _workplace, _tower, _content, _herd, _upgrade }.Concat(_extras).OrderBy(OrderOf)) _columns.Add(part, IsRight(part));
 
         _tooltip = new ItemTooltip { Name = "Tooltip", Visible = false, ZIndex = 50 }; // 0.54: over the inventory too
         AddChild(_tooltip);
@@ -204,13 +209,12 @@ public partial class StorageWindow : Control, INeedsMouse
         bool wasOpen = Visible && BuildingId == buildingId;
         if (!wasOpen) _body.ScrollVertical = 0; // 0.40
         BuildingId = buildingId;
-        _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Truhe" : HousingRules.NameOf(b, def))
-            + (BuildingUseRules.AcceptsSomePlayerItems(def) || WorkplaceSection.HandlesBuilding(def) || def.StorageSlots <= 0 ? "" : " – Vorrat (nur Entnahme)"); // 0.31: sawmill, steam engine say it in their section // 0.13; 0.15: work buildings say it in their section; 0.16: no storage
+        _title.Text = string.IsNullOrWhiteSpace(def.Name) ? "Truhe" : HousingRules.NameOf(b, def); // 0.54: "nur Entnahme" stands in the hint
         RoleTag.Attach(_title, def); // 0.15: player or village building
         // 0.49: "Spielerlager" says it already; without the tag the build menu keeps its place beside the window.
         if (_title.GetParent().GetNodeOrNull<Label>(RoleTag.TagName) is { } tag && _title.Text.StartsWith("Spieler", StringComparison.Ordinal)) tag.Visible = false;
         EnsureSlots(UpgradeRules.StorageSlots(b, def)); // 0.15: upgraded buildings hold more
-        _hint.Text = BuildingUseRules.AcceptsPlayerItems(def) ? HintPut : BuildingUseRules.AcceptsSomePlayerItems(def) ? HintSaplings : HintTake; // 0.13; 0.15: forester
+        _hint.Text = BuildingUseRules.AcceptsPlayerItems(def) ? HintPut : HintTake; // 0.13
         _usage.Visible = _slots.Count > 0; // 0.15
         UpdateReach(b); // 0.40
         _content.Visible = _grid.Visible = _slots.Count > 0 && !BuildingStock.ShowsAsFlow(def);
@@ -425,7 +429,7 @@ public partial class StorageWindow : Control, INeedsMouse
         _tower.Show(shown, _session); // 0.31
         foreach (var part in _extras)
         {
-            if (part is TransportSection transport) transport.StateAbove = _workplace.SaysOutputFull; // 0.49: one message, not two
+            if (part is TransportSection transport) transport.SaidAbove = _workplace.Says; // 0.49: one message, not two
             if (part is IBuildingWindowSection section) section.ShowFor(shown, BuildingDatabase.Get(shown?.Def), _session);
         }
         _bulk.Show(_grid.Visible && !OutOfReach, AcceptsItems, used > 0, _session?.Actions != null);
@@ -471,9 +475,8 @@ public partial class StorageWindow : Control, INeedsMouse
     internal bool CanAcceptInventoryDrop(Variant data) => Visible && AcceptsItems && _inventoryWindow != null && _inventoryWindow.IsOwnDrag(data, out _);
 
     /// <summary>0.13: the open building takes items from the player (chests, fuel slots); workplaces do not (BuildingUseRules).</summary>
-    const string HintPut = "Klick: Stapel nehmen · Rechtsklick: Hälfte\nUmschalt+Klick im Inventar: hineinlegen";
-    const string HintTake = "Arbeiter füllen und leeren den Vorrat"; // 0.34: the click hint only in player storage
-    const string HintSaplings = "Der Förster pflanzt seine Setzlinge selbst"; // 0.15: forester; 0.36: no put-in hint outside the store
+    const string HintPut = "Klick: Stapel nehmen · Rechtsklick: Hälfte"; // 0.54: how to put in stands in the inventory window
+    const string HintTake = "Nur Entnahme: Arbeiter füllen den Vorrat"; // 0.34: the click hint only in player storage
     Label _hint;
 
     public bool AcceptsItems => !OutOfReach && BuildingUseRules.AcceptsSomePlayerItems(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def)); // 0.15: or saplings (forester)
@@ -541,7 +544,12 @@ public partial class StorageWindow : Control, INeedsMouse
         // Fewer columns when they do not fit between an open crafting window and the inventory (1280×720).
         var crafting = GetParent()?.GetNodeOrNull<CraftingWindow>("Crafting");
         float left = crafting != null && crafting.IsOpen ? crafting.PanelRect.End.X + Gap : 8;
-        for (int columns = Columns; columns >= 2; columns--)
+        // 0.54: two columns where they fit; beside the open build menu the window stays narrow, its cards need the room.
+        bool menu = GetParent()?.GetNodeOrNull<BuildMenu>("Build") is { IsOpen: true }, both = _columns.BothSides;
+        int most = menu ? ColumnsBesideMenu : both ? ColumnsWithSettings : Columns;
+        _grid.Columns = most;
+        _columns.Wide = both && !menu && _columns.WidthOf(true) + Chrome <= right - left;
+        for (int columns = most; columns >= 2; columns--)
         {
             _grid.Columns = columns;
             _panel.ResetSize();

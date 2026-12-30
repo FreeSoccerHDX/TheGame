@@ -35,7 +35,7 @@ public partial class TowerSection : PanelContainer
     /// <summary>0.46: the parts about the crew (a Teslaturm has none).</summary>
     void ShowCrew(bool on) => _archers.Visible = _call.Visible = _crewRow.Visible = on;
 
-    readonly Label _heading = CraftingStyle.Text("Wachturm", 13, UiTheme.AccentHover, bold: true);
+    readonly Label _heading = CraftingStyle.Text("Verteidigung", 13, UiTheme.AccentHover, bold: true);
 
     public TowerSection()
     {
@@ -50,10 +50,13 @@ public partial class TowerSection : PanelContainer
         _stats = CraftingStyle.Text("", 14, UiTheme.Text);
         _stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _stats.CustomMinimumSize = new Vector2(280, 0);
+        _stats.MouseFilter = MouseFilterEnum.Pass; // 0.54: its tooltip was never shown
         col.AddChild(_stats);
 
         _crewLine = CraftingStyle.Text("", 15, UiTheme.Text, bold: true);
         _crewLine.Name = "Crew";
+        _crewLine.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _crewLine.CustomMinimumSize = new Vector2(280, 0);
         col.AddChild(_crewLine);
         _archers = CraftingStyle.Quiet(UiTheme.VBox(4));
         _archers.Name = "Archers";
@@ -91,7 +94,9 @@ public partial class TowerSection : PanelContainer
         col.AddChild(_health);
         _healthBar = UiTheme.WorkBar(280, 10);
         col.AddChild(_healthBar);
-        _repair = CraftingStyle.Text("", 13, UiTheme.TextDim);
+        _repair = CraftingStyle.Text("", 13, UiTheme.Warning);
+        _repair.MouseFilter = MouseFilterEnum.Pass;
+        _repair.TooltipText = "Arbeiter („Bauen“) reparieren ihn, solange das Material im Dorflager reicht.";
         _repair.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _repair.CustomMinimumSize = new Vector2(280, 0);
         col.AddChild(_repair);
@@ -143,7 +148,6 @@ public partial class TowerSection : PanelContainer
         Visible = b != null && b.Construction == null && DefenseRules.IsTower(def);
         _buildingId = Visible ? b.Id : 0;
         if (!Visible) return;
-        _heading.Text = CastleRules.IsCastle(def) ? "Verteidigung" : LateTowerRules.IsLate(def) ? def.Name : "Wachturm"; // 0.45
         var d = def.Defense;
         int slots = UpgradeRules.WorkerSlots(b, def), crew = TowerRules.CrewSlots(b, def);
         _stats.Text = $"{(UpgradeRules.CanUpgrade(def) ? $"Stufe {UpgradeRules.Level(b)}: " : "")}Reichweite {TowerRules.Range(b, d):0} m · {TowerRules.Damage(b, d):0.#} Schaden je Pfeil · ein Pfeil je {d.Seconds:0.#} s und Schütze";
@@ -169,23 +173,13 @@ public partial class TowerSection : PanelContainer
             row.Text.Text = $"{GnomeNames.Full(u)} · {(u.Activity == UnitActivity.Inside ? "oben, schießt" : "auf dem Weg")}";
             UnitLinks.Mark(row.Text, u); // 0.49
         }
-        if (archers.Count == 0)
-        {
-            if (_rows.Count == 0) AddRow();
-            var line = (Control)_rows[0].Text.GetParent();
-            line.Visible = true;
-            _rows[0] = (_rows[0].Text, _rows[0].Kick, 0);
-            UnitLinks.Mark(_rows[0].Text, null);
-            _rows[0].Text.Text = crew > 0 ? "Noch kein Schütze – nur Bogenschützen besetzen den Turm.\nWähle welche aus und klicke mit Rechts auf den Turm\noder drücke „Bogenschützen holen“." : "Keine Besatzung erlaubt.";
-            _rows[0].Kick.Visible = false;
-        }
-        else foreach (var r in _rows) r.Kick.Visible = r.Id != 0;
+        foreach (var r in _rows) r.Kick.Visible = r.Id != 0;
         _crewValue.Text = $"{crew} / {slots}";
         _less.Disabled = crew <= 0;
         _more.Disabled = crew >= slots;
         _call.Disabled = archers.Count >= crew; // 0.34
         ShowCrew(slots > 0); // 0.46: nobody sits in a Teslaturm
-        if (slots <= 0) _crewLine.Text = PowerNeedRules.Powered(b, def) ? "Ohne Besatzung: lädt sich, sobald Gegner in der Nähe sind." : "Ohne Strom schießt er nicht.";
+        if (slots <= 0) _crewLine.Text = PowerNeedRules.Powered(b, def) ? "Ohne Besatzung · lädt sich bei Gegnern in der Nähe" : "Ohne Strom schießt er nicht.";
 
         float hp = DefenseRules.Health(b), max = DefenseRules.MaxHealth(b);
         _health.Text = $"Zustand: {hp:0} / {max:0} Lebenspunkte";
@@ -194,15 +188,9 @@ public partial class TowerSection : PanelContainer
         if (damaged)
         {
             var cost = DefenseRules.RepairCost(def, b.Damage).Select(c => VillageRules.Amount(c.Item, (long)Math.Ceiling(c.Amount)));
-            _repair.Text = $"Beschädigt – Arbeiter („Bauen“) reparieren ihn, solange das Material im Dorflager reicht.\nVolle Reparatur kostet: {string.Join(", ", cost)}";
-            _repair.AddThemeColorOverride("font_color", UiTheme.Warning);
+            _repair.Text = $"Beschädigt · volle Reparatur: {string.Join(", ", cost)}";
         }
-        else
-        {
-            _repair.Text = "Unbeschädigt.";
-            _repair.AddThemeColorOverride("font_color", UiTheme.TextDim);
-        }
-        _repairButton.Visible = damaged;
+        _repair.Visible = _repairButton.Visible = damaged; // 0.54: undamaged shows the full bar
     }
 
     void AddRow()

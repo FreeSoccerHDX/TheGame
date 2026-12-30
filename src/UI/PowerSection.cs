@@ -38,14 +38,16 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
     {
         Name = "PowerSection";
         Visible = false;
-        MouseFilter = MouseFilterEnum.Ignore;
+        MouseFilter = MouseFilterEnum.Pass; // 0.54: its tooltip explains
         AddThemeStyleboxOverride("panel", CraftingStyle.Section);
         var col = UiTheme.VBox(4);
         col.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(col);
         _title = CraftingStyle.Text("Strom", 13, UiTheme.AccentHover, bold: true);
         col.AddChild(_title);
-        _net = CraftingStyle.Text("", 15, UiTheme.Text, bold: true);
+        _net = CraftingStyle.Text("", 14, UiTheme.Text);
+        _net.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _net.CustomMinimumSize = new Vector2(230, 0);
         col.AddChild(_net);
         _detail = CraftingStyle.Text("", 13, UiTheme.TextDim);
         _detail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -113,9 +115,10 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
         var ids = graph.NetworkIds(b.Id);
         int links = graph.Links.Count(l => l.A == b.Id || l.B == b.Id);
         bool alone = ids == null || ids.Length <= 1;
-        _net.Text = alone
-            ? def.PowerRange > 0 ? "Noch nichts in Reichweite" : "Nicht verbunden – kein Strommast in Reichweite"
-            : "Netz: " + PowerInfo.NetworkLine(b, all);
+        bool range = def.PowerRange > 0, industry = PowerRules.IsIndustry(def);
+        // 0.54: not connected and not needed is one quiet line.
+        _net.Text = !alone ? "Netz: " + PowerInfo.NetworkLine(b, all)
+            : range ? "Noch nichts in Reichweite" : industry ? "Strom: nicht verbunden (mit Strom doppelt so schnell)" : "Strom: nicht verbunden";
         _detail.Text = Detail(b, def, links, alone, all);
         var problem = PowerNeedRules.Problem(b, def, ids?.Length ?? 0); // 0.46: required power
         _detail.AddThemeColorOverride("font_color", problem == PowerProblem.None ? UiTheme.TextDim : problem == PowerProblem.Starting ? UiTheme.Positive : UiTheme.Danger);
@@ -124,6 +127,13 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
             var (s, d) = PowerInfo.Of(b, all) ?? (0f, 0f);
             _detail.Text = $"{PowerNeedRules.Title(problem)} – {(problem == PowerProblem.Starting ? "" : "steht still: ")}{PowerNeedRules.Cause(problem, s, Math.Max(d, def.PowerUse))}. Braucht {def.PowerUse:0} kW.";
         }
+        _title.Visible = !alone || range || GeneratorRules.IsFuelGenerator(def) || problem != PowerProblem.None;
+        _net.Visible = !(alone && problem != PowerProblem.None); // the cause below says it
+        _net.AddThemeColorOverride("font_color", alone ? UiTheme.TextDim : UiTheme.Text);
+        _detail.Visible = _detail.Text != "";
+        TooltipText = range ? "Alles in Reichweite wird von selbst angeschlossen."
+            : def.PowerUse > 0 && alone ? $"Braucht {def.PowerUse:0} kW: ein Strommast in Reichweite, verbunden mit einem Stromerzeuger."
+            : PowerNeedRules.Requires(def) ? "Ohne Strom steht es still." : "";
         _title.Text = def.PowerRange > 0 && PowerRules.LocalRange(def) < def.PowerRange ? $"Strom · Reichweite {def.PowerRange:0} m zu Masten, {PowerRules.LocalRange(def):0} m zu Gebäuden" // 0.33
             : def.PowerRange > 0 ? $"Strom · Reichweite {def.PowerRange:0} m" : "Strom";
         ShowFuel(b, def, all);
@@ -162,8 +172,10 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
         double total = _burnItem == null ? 0 : PowerRules.FuelSecondsOf(b, def, _burnItem);
         _burnBar.Value = total > 0 ? System.Math.Clamp(left / total, 0, 1) : 0;
         string name = _burnItem == null ? "" : VillageRules.NameOf(_burnItem);
-        string state = _off ? (_burnItem != null && left > 0 ? $"Ausgeschaltet – {name} wartet (noch {GeneratorRules.Duration(left)})" : "Ausgeschaltet – verbrennt nichts")
-            : _burnItem == null || left <= 0 ? (_stored > 0 ? (def.WorkerSlots > 0 ? "Wartet auf den Heizer" : "Zündet an …") : def.WorkerSlots > 0 ? "Kalt – wartet auf Brennstoff aus dem Dorflager" : "Kalt – lege Brennstoff ein")
+        bool burns = _burnItem != null && left > 0;
+        // 0.54: a stoker's building says above what it waits for; the button below says that it is off.
+        string state = !burns ? _off || def.WorkerSlots > 0 ? "Kalt" : _stored > 0 ? "Zündet an …" : "Kalt – lege Brennstoff ein"
+            : _off ? $"{name} – noch {GeneratorRules.Duration(left)}"
             : _drawing ? $"Brennt: {name} – noch {GeneratorRules.Duration(left)}"
             : $"Glüht: {name} – noch {GeneratorRules.Duration(left)} (brennt nur bei Verbrauch)";
         double all = left + _stored;
@@ -174,26 +186,17 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
 
     static string Detail(Building b, BuildingDef def, int links, bool alone, System.Collections.Generic.IEnumerable<Building> all)
     {
-        if (def.PowerRange > 0 && PowerRules.LocalRange(def) < def.PowerRange) // 0.33: Hochspannungsmast
-            return Plural.Text(links, "Verbunden mit {0} Gebäude.", "Verbunden mit {0} Gebäuden.") + $" Andere Masten bis {def.PowerRange:0} m, Erzeuger und Verbraucher bis {PowerRules.LocalRange(def):0} m werden von selbst angeschlossen.";
-        if (def.PowerRange > 0)
-            return Plural.Text(links, "Verbunden mit {0} Gebäude.", "Verbunden mit {0} Gebäuden.") + " Alles im Kreis wird von selbst angeschlossen – Leitungen verlegst du nicht.";
-        if (PowerRules.IsBoiler(def.Id))
-        {
-            if (b.Off) return "Ausgeschaltet – der Heizer wartet";
-            if (b.Power > 0.5f) return $"Läuft · liefert {GeneratorRules.Output(b, def):0} kW · verbrennt nur bei Verbrauch Brennstoff"; // 0.33: by level; 0.40: the fuels are in FuelSection
-            return PowerRules.StoredFuelSeconds(b, def) <= 0 && b.BurnLeft <= 0 ? "Steht still – wartet auf Brennstoff aus dem Dorflager" : "Steht still – wartet auf den Heizer";
-        }
+        if (def.PowerRange > 0) return alone ? "" : Plural.Text(links, "Verbunden mit {0} Gebäude.", "Verbunden mit {0} Gebäuden."); // 0.54: the reach stands in the title
+        if (GeneratorRules.IsFuelGenerator(def)) return ""; // 0.54: the fuel part says what burns and what it delivers
         if (def.PowerOutput > 0) return b.Power > 0.5f ? $"Läuft · liefert {GeneratorRules.Output(b, def):0} kW" : b.Off ? "Ausgeschaltet" : "Steht still";
         if (PowerRules.IsIndustry(def))
         {
-            double f = PowerRules.SpeedFactor(b.Power);
-            if (alone || b.Power <= 0.01f)
-                return $"Ohne Strom: normale Geschwindigkeit. Mit Strom ({def.PowerUse:0} kW, über einen Strommast mit einem Stromerzeuger verbunden) arbeitet es doppelt so schnell.";
-            return $"Mit Strom: arbeitet ×{f:0.0} so schnell ({def.PowerUse:0} kW während der Arbeit)".Replace('.', ',');
+            if (alone) return "";
+            if (b.Power <= 0.01f) return $"Ohne Strom normale Geschwindigkeit, mit {def.PowerUse:0} kW doppelt so schnell";
+            return $"Arbeitet ×{PowerRules.SpeedFactor(b.Power):0.0} so schnell ({def.PowerUse:0} kW während der Arbeit)".Replace('.', ',');
         }
         if (SleepRules.IsHouse(def)) return HousingRules.PowerText(b, def); // 0.46
-        if (PowerNeedRules.Requires(def)) return $"Versorgt · braucht {def.PowerUse:0} kW, ohne Strom steht es still"; // 0.46
+        if (PowerNeedRules.Requires(def)) return $"Versorgt · braucht {def.PowerUse:0} kW"; // 0.46
         if (def.PowerUse > 0) return b.Power > 0.01f ? $"Bekommt {(int)Math.Round(b.Power * 100)} % Strom ({def.PowerUse:0} kW)" : $"Kein Strom ({def.PowerUse:0} kW nötig)";
         return "";
     }

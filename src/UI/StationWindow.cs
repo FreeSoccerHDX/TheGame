@@ -196,9 +196,9 @@ public partial class StationWindow : Control, INeedsMouse
         _queueList = CraftingStyle.Quiet(UiTheme.VBox(RowGap));
         _queueList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _queueScroll.AddChild(_queueList);
-        _ordersEmpty = CraftingStyle.Text("Keine Aufträge. Die Zutaten wandern beim Auftrag hierher, die Station arbeitet auch, wenn du weggehst.", 13, UiTheme.TextDim);
-        _ordersEmpty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _ordersEmpty.CustomMinimumSize = new Vector2(RightWidth, 0);
+        _ordersEmpty = CraftingStyle.Text("Keine Aufträge", 13, UiTheme.TextDim);
+        _ordersEmpty.MouseFilter = MouseFilterEnum.Pass;
+        _ordersEmpty.TooltipText = "Die Zutaten wandern beim Auftrag hierher, die Station arbeitet auch, wenn du weggehst."; // 0.54
         right.AddChild(_ordersEmpty);
         right.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }));
         right.AddChild(CraftingStyle.Text("Ausgabe", 15, UiTheme.AccentHover, bold: true));

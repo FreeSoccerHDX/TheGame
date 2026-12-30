@@ -77,7 +77,7 @@ public partial class Main
             await Wait(0.4);
             string toggles = string.Join(" | ", sec?.ToggleTexts ?? Enumerable.Empty<string>());
             await Shot(dir, "economy36_forester");
-            GD.Print($"[auto] economy36: forester window {winOpen}, settings shown {shown}, priority {F()?.Priority}, switches '{toggles}' ok={winOpen && shown && toggled && applied && toggles.Contains("gesperrt")}");
+            GD.Print($"[auto] economy36: forester window {winOpen}, settings shown {shown}, priority {F()?.Priority}, switches '{toggles}' ok={winOpen && shown && toggled && applied && toggles.Contains("Aus")}");
             _hud.Storage.Close();
 
             // 2) Town centre "Lager" page: the store upgrade is paid; 0.39: nothing is "missing", builders can start at once; then level 1.
