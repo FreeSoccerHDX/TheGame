@@ -21,7 +21,7 @@ public partial class FactionHud : Control
     WorldView _world;
     WorldSession _session;
     PanelContainer _promptPanel, _window;
-    Label _promptText, _title, _subtitle, _desc, _relation, _goal, _hint;
+    Label _promptText, _title, _subtitle, _relation, _goal;
     Button _promptButton, _war;
     Button _annex;
     Label _siege;
@@ -116,15 +116,16 @@ public partial class FactionHud : Control
         header.AddChild(close);
         _subtitle = CraftingStyle.Text("", 15, UiTheme.TextDim);
         col.AddChild(_subtitle);
-        _desc = CraftingStyle.Text("", 14, UiTheme.TextDim);
-        _desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        col.AddChild(_desc);
+        _subtitle.MouseFilter = MouseFilterEnum.Pass; // 0.54: its tooltip describes the clan
         var info = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
         info.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
         col.AddChild(info);
         var infoCol = CraftingStyle.Quiet(UiTheme.VBox(4));
         info.AddChild(infoCol);
         _relation = CraftingStyle.Text("", 17, UiTheme.Text, bold: true);
+        // 0.54: how the relation changes is its tooltip, no line of its own.
+        _relation.MouseFilter = MouseFilterEnum.Pass;
+        _relation.TooltipText = "Handel verbessert die Beziehung. Freundliche Siedlungen geben mehr; feindliche nehmen nur Tribut.";
         infoCol.AddChild(_relation);
         _goal = CraftingStyle.Text("", 14, UiTheme.TextDim);
         infoCol.AddChild(_goal);
@@ -141,12 +142,9 @@ public partial class FactionHud : Control
         _annex.TooltipText = TownRules.TextAnnexTooltip;
         _annex.Pressed += Annex;
         warRow.AddChild(_annex);
-        col.AddChild(CraftingStyle.Text("Angebote – bezahlt wird aus dem Dorflager", 16, UiTheme.Text, bold: true));
+        col.AddChild(CraftingStyle.Text("Angebote", 16, UiTheme.Text, bold: true));
         _rows = CraftingStyle.Quiet(UiTheme.VBox(6));
         col.AddChild(_rows);
-        _hint = CraftingStyle.Text("Handel verbessert die Beziehung. Freundliche Siedlungen geben mehr; feindliche nehmen nur Tribut.", 12, UiTheme.TextDim);
-        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        col.AddChild(_hint);
         // 0.51: the declaration of war stands alone at the foot of the window, far from the "Tauschen" buttons.
         col.AddChild(CraftingStyle.Quiet(UiTheme.Spacer(6)));
         col.AddChild(new ColorRect { Color = UiTheme.Line(0.12f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
@@ -313,7 +311,7 @@ public partial class FactionHud : Control
         var stance = FactionRules.Stance(s, team); // 0.34: "unterworfen" too
         _title.Text = site.Name;
         _subtitle.Text = Plural.Text(s.Trades, "{1} · {2} · bisher {0} Tausch", "{1} · {2} · bisher {0} Tausche", a?.Name, FactionRules.LevelName(s.Level));
-        _desc.Text = a?.Description ?? "";
+        _subtitle.TooltipText = a?.Description ?? "";
         _relation.Text = $"Beziehung: {FactionRules.StanceText(stance)} ({rel:0})";
         _relation.AddThemeColorOverride("font_color", FactionView.StanceColor(stance));
         _goal.Text = $"Ziel: {FactionRules.GoalText(s.Goal)} · Stärke {s.Strength:0}" + (s.Raids > 0 ? Plural.Text(s.Raids, " · {0} Überfall", " · {0} Überfälle") : "") + "\n" + TownText(site, s);

@@ -57,8 +57,9 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
         var header = CraftingStyle.Quiet(UiTheme.HBox(10));
         col.AddChild(header);
         var title = CraftingStyle.Text("Arbeiterregeln", 22, UiTheme.Text, bold: true);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(title);
+        header.AddChild(new HelpDot { Text = Help, SizeFlagsVertical = SizeFlags.ShrinkCenter }); // 0.54: instead of a paragraph at the end
+        header.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }));
         var close = UiTheme.Button("×", 34, 34, 22);
         close.Name = "Close";
         close.FocusMode = FocusModeEnum.None;
@@ -70,13 +71,14 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
 
         _level = CraftingStyle.Text("", 16, Leader, bold: true);
         _level.Name = "Level";
+        _level.MouseFilter = MouseFilterEnum.Pass; // 0.54: what the level means is its tooltip
         col.AddChild(_level);
-        _levelInfo = CraftingStyle.Text("", 13, UiTheme.TextDim);
+        _levelInfo = CraftingStyle.Text(IntelligenceRules.TextNeedsRules, 13, UiTheme.Warning);
         _levelInfo.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _levelInfo.CustomMinimumSize = new Vector2(760, 0);
         col.AddChild(_levelInfo);
 
-        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
+        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(760, 0) };
         box.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
         col.AddChild(box);
         var inner = CraftingStyle.Quiet(UiTheme.VBox(8));
@@ -93,20 +95,16 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
             () => new WorkerRule { Subject = "item.wood", Below = true, Amount = 50, Action = IntelligenceRules.ActionPriority, Category = "wood", Value = JobRules.VeryHigh });
         _addSquad = AddButton("AddSquad", "+ Trupp", "Wenn Nahrung < 50, dann ein Trupp von 2 Arbeitern für Nahrung",
             () => new WorkerRule { Subject = VillageRules.Food, Below = true, Amount = 50, Action = IntelligenceRules.ActionSquad, Category = "food", Value = 2 });
-        _addAlarm = AddButton("AddAlarm", "+ Alarm bei Feinden", "Wenn Feinde im Dorf > 0, dann Alarm – Entwarnung von selbst, wenn es 10 s ruhig war",
+        _addAlarm = AddButton("AddAlarm", "+ Alarm bei Feinden", "Wenn Feinde im Dorf > 0, dann Alarm. Entwarnung nach 10 s Ruhe.",
             () => new WorkerRule { Subject = IntelligenceRules.Enemies, Below = false, Amount = 0, Action = IntelligenceRules.ActionAlarm });
-        _addWorkers = AddButton("AddWorkers", "+ Arbeiterzahl", "Im Winter mindestens 2 Arbeiter beim Holz: hält eine Mindest- oder Höchstzahl ein",
+        _addWorkers = AddButton("AddWorkers", "+ Arbeiterzahl", "Im Winter mindestens 2 Arbeiter beim Holz",
             () => new WorkerRule { Subject = IntelligenceRules.Season, Param = SeasonRules.Winter.ToString(), Below = false, Amount = 0, Action = IntelligenceRules.ActionLeast, Category = "wood", Value = 2 });
-        _addPause = AddButton("AddPause", "+ Betriebspause", "Wenn Holz < 20 %, dann pausiert die Köhlerei: ihre Arbeiter machen anderes",
+        _addPause = AddButton("AddPause", "+ Betriebspause", "Wenn Holz < 20 %, dann pausiert die Köhlerei",
             () => new WorkerRule { Subject = "item.wood", Below = true, Percent = true, Amount = 20, Action = IntelligenceRules.ActionPause, Building = SmeltRules.Kiln });
         foreach (var b in new[] { _addStock, _addWorkers, _addSquad, _addPause, _addAlarm }) add.AddChild(b);
-
-        var hint = CraftingStyle.Text("Regeln werden jede Sekunde geprüft. Eine Vorratsregel gibt nach, wenn der Vorrat 10 % über der Schwelle liegt. "
-            + "Spätere Regeln gehen vor. % = Anteil am Lagerplatz dieser Ware.", 12, UiTheme.TextDim);
-        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        hint.CustomMinimumSize = new Vector2(760, 0);
-        col.AddChild(hint);
     }
+
+    const string Help = "Eine Vorratsregel gibt nach, wenn der Vorrat 10 % über der Schwelle liegt.\nSpätere Regeln gehen vor.\n% = Anteil am Lagerplatz dieser Ware";
 
     Button AddButton(string name, string text, string tip, Func<WorkerRule> make)
     {
@@ -166,7 +164,8 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
         _enabled = enabled;
         _rules = (data.Rules ?? new List<WorkerRule>()).Where(r => r != null).Select(r => r.Clone()).ToList();
         _level.Text = $"Arbeiter-{IntelligenceRules.LevelText(level)}" + (data.RuleAlarm ? " · Alarm durch Regel" : "");
-        _levelInfo.Text = IntelligenceRules.Description(level) + (level < IntelligenceRules.ProgramLevel ? "\n" + IntelligenceRules.TextNeedsRules : "");
+        _level.TooltipText = IntelligenceRules.Description(level);
+        _levelInfo.Visible = level < IntelligenceRules.ProgramLevel;
         foreach (var c in _rows.GetChildren())
         {
             _rows.RemoveChild(c); // out at once: the new rows reuse the names

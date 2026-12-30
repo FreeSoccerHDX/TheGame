@@ -186,7 +186,7 @@ public partial class VillageWindow : Control, INeedsMouse
     readonly Label _stockEmpty, _depositInfo;
     readonly Button _deposit;
     readonly VBoxContainer _trainColumn;
-    readonly Label _trainCost, _population, _queueText, _reason;
+    readonly Label _trainCost, _queueText, _reason;
     readonly GridContainer _trainCosts; // 0.36: cost table (missing in red)
     readonly AmountSelector _amount;
     readonly Button _train, _cancel;
@@ -326,12 +326,14 @@ public partial class VillageWindow : Control, INeedsMouse
         // 0.12: opens the research window (ResearchWindow.cs); 0.13: the only way in (no key any more).
         _research = AccentButton("Forschung und Zeitalter", 230);
         _research.Name = "Research";
-        _research.TooltipText = "Forschungen und der Aufstieg ins nächste Zeitalter – bezahlt aus dem Dorflager";
+        _research.TooltipText = "Bezahlt aus dem Dorflager";
         _research.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _research.Pressed += ResearchPressed;
         header.AddChild(_research);
         // 0.14: "Alarm" sends every worker to the town centre (sheltered, they heal faster); again = "Entwarnung".
-        _alarm = AccentButton("Alarm", 130);
+        _alarm = UiTheme.Button("Alarm", 110, 36, 16); // 0.54: a warning, not a second main button
+        _alarm.FocusMode = FocusModeEnum.None;
+        StyleAlarm(false);
         _alarm.Name = "Alarm";
         _alarm.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _alarm.Pressed += () =>
@@ -358,11 +360,11 @@ public partial class VillageWindow : Control, INeedsMouse
         _tabs = CraftingStyle.Quiet(UiTheme.HBox(6));
         _tabs.Name = "Tabs";
         col.AddChild(_tabs);
-        _tabVillage = TabButton(TabVillage, "Arbeiter ausbilden und das Dorf im Überblick");
+        _tabVillage = TabButton(TabVillage, "Arbeiter, Gebäude und Baustellen");
         _tabWork = TabButton(TabWork, "Arbeitsverteilung, Arbeiter-Stufe und Arbeiterregeln"); // 0.39
         _tabUpgrades = TabButton(TabUpgrades, "Viele Gebäude auf einmal ausbauen (Forschung „Bauplanung“)"); // 0.40
         _tabPower = TabButton(TabPower, "Stromnetze: Erzeugung, Verbrauch und Engpass"); // 0.46
-        _tabStock = TabButton(TabStock, "Das Dorflager: Vorräte ansehen, entnehmen und einlagern");
+        _tabStock = TabButton(TabStock, "Vorräte ansehen, entnehmen und einlagern");
         _pages = CraftingStyle.Quiet(new MarginContainer { Name = "Pages" });
         _pages.SizeFlagsVertical = SizeFlags.ExpandFill;
         col.AddChild(_pages);
@@ -393,6 +395,8 @@ public partial class VillageWindow : Control, INeedsMouse
         stockCol.AddChild(_stockEmpty);
         _capText = CraftingStyle.Text("", 12, UiTheme.TextDim);
         _capText.Name = "Capacity";
+        _capText.MouseFilter = MouseFilterEnum.Pass;
+        _capText.TooltipText = "Jedes Lager erweitert den Platz.";
         _capText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _capText.CustomMinimumSize = new Vector2(StockWidth - 24, 0);
         stockCol.AddChild(_capText);
@@ -408,13 +412,13 @@ public partial class VillageWindow : Control, INeedsMouse
         stockRight.SizeFlagsVertical = SizeFlags.ExpandFill;
         stockRightScroll.AddChild(stockRight);
         // 0.13: "Entnehmen" of the selected stockpile entry.
-        stockRight.AddChild(CraftingStyle.Text("Entnehmen und einlagern", 15, UiTheme.AccentHover, bold: true));
+        stockRight.AddChild(CraftingStyle.Text("Entnehmen", 15, UiTheme.AccentHover, bold: true));
         var takeBox = new PanelContainer { Name = "Take", MouseFilter = MouseFilterEnum.Pass };
         takeBox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
         stockRight.AddChild(takeBox);
         var takeCol = CraftingStyle.Quiet(UiTheme.VBox(6));
         takeBox.AddChild(takeCol);
-        _takeTitle = CraftingStyle.Text("Entnehmen", 14, UiTheme.Text, bold: true);
+        _takeTitle = CraftingStyle.Text("", 14, UiTheme.Text, bold: true); // 0.54: only the goods chosen
         takeCol.AddChild(_takeTitle);
         _takeAmount = new AmountSelector { Name = "TakeAmount" };
         _takeAmount.Changed += v =>
@@ -459,9 +463,7 @@ public partial class VillageWindow : Control, INeedsMouse
         _quickHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _quickHint.CustomMinimumSize = new Vector2(ColumnWidth, 0);
         _quickHint.MouseFilter = MouseFilterEnum.Pass;
-        _quickHint.TooltipText = "Umschalt+Linksklick auf einen Inventarplatz: der ganze Stapel kommt ins Dorflager.\n"
-                                 + "Strg+Linksklick: nur ein Stück.\n"
-                                 + "Was nicht mehr ins Lager passt, bleibt im Inventar.";
+        _quickHint.TooltipText = "Was nicht mehr ins Lager passt, bleibt im Inventar.";
         stockRight.AddChild(_quickHint);
 
         // ---- page "Dorf": worker training (left), overview (right, 0.39)
@@ -485,7 +487,6 @@ public partial class VillageWindow : Control, INeedsMouse
         var htext = CraftingStyle.Quiet(UiTheme.VBox(1));
         htext.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(htext);
-        htext.AddChild(CraftingStyle.Text("Arbeiter", 18, UiTheme.Text, bold: true));
         _trainCost = CraftingStyle.Text("", 13, UiTheme.TextDim);
         _trainCost.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _trainCost.CustomMinimumSize = new Vector2(ColumnWidth - 90, 0);
@@ -493,9 +494,7 @@ public partial class VillageWindow : Control, INeedsMouse
         _trainCosts = UiTables.Table(null, 13);
         _trainCosts.Name = "TrainCosts";
         htext.AddChild(_trainCosts);
-        _population = CraftingStyle.Text("", 14, UiTheme.Text);
-        tcol.AddChild(_population);
-        tcol.AddChild(_popCap45 = CraftingStyle.Text("", 14, UiTheme.TextDim)); // 0.45 (VillageWindowPopCap45.cs)
+        tcol.AddChild(_popCap45 = CraftingStyle.Text("", 14, UiTheme.Text)); // 0.45 (VillageWindowPopCap45.cs); 0.54: the only line about the places
         _amount = new AmountSelector { Name = "Amount" };
         _amount.Changed += v =>
         {
@@ -515,18 +514,19 @@ public partial class VillageWindow : Control, INeedsMouse
         _trainColumn.AddChild(qrow);
         _queueText = CraftingStyle.Text("", 14, UiTheme.Text);
         _queueText.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        CraftingStyle.Ellipsis(_queueText);
         qrow.AddChild(_queueText);
         _cancel = CraftingStyle.SmallButton("Abbrechen", 0, 28, 13);
         _cancel.Name = "Cancel";
-        _cancel.TooltipText = "Einen Arbeiter weniger – die Kosten kommen ins Dorflager zurück";
+        _cancel.TooltipText = "Einen Arbeiter weniger. Die Kosten kommen ins Dorflager zurück.";
         _cancel.Pressed += () => Send(new TrainUnitCommand(BuildingId, -1));
         qrow.AddChild(_cancel);
         _progress = UiTheme.WorkBar(ColumnWidth, 10);
         _trainColumn.AddChild(_progress);
 
-        BuildSites(_trainColumn); // 0.39
+        _trainColumn.AddChild(BuildWorkers()); // 0.54: people on the left, buildings on the right
         villageRow.SizeFlagsVertical = SizeFlags.ExpandFill;
-        villageRow.AddChild(BuildOverview()); // 0.39: the village at a glance (VillageWindowWork.cs)
+        villageRow.AddChild(BuildOverview()); // 0.39: buildings and sites (VillageWindowWork.cs)
         // ---- page "Arbeit" (0.39): priorities, worker intelligence and rules in one place (VillageWindowWork.cs)
         _pageWork = BuildWorkPage(out _jobs, out _intelLine, out _rulesButton);
         _jobs.ResearchRequested += () => // 0.49: straight to the next worker research
@@ -781,11 +781,27 @@ public partial class VillageWindow : Control, INeedsMouse
     /// <summary>0.14: true while own workers shelter in the town centre (the authority's alarm order).</summary>
     public bool AlarmOn => (_session?.Units?.All ?? Array.Empty<Unit>()).Any(u => u.Team == Team && u.Order == UnitOrder.Flee && u.Want == "alarm");
 
+    bool _alarmStyled;
+
+    /// <summary>0.54: "Alarm" with a warning outline, filled only while the alarm is on.</summary>
+    void StyleAlarm(bool on)
+    {
+        _alarmStyled = on;
+        var bg = on ? UiTheme.Warning.Darkened(0.6f) : UiTheme.ButtonFill;
+        _alarm.AddThemeStyleboxOverride("normal", UiTheme.Box(bg, 6, UiTheme.Warning with { A = 0.7f }, 1, 12, 4));
+        _alarm.AddThemeStyleboxOverride("hover", UiTheme.Box(bg.Lightened(0.08f), 6, UiTheme.Warning, 1, 12, 4));
+        _alarm.AddThemeStyleboxOverride("pressed", UiTheme.Box(bg.Darkened(0.15f), 6, UiTheme.Warning, 1, 12, 4));
+        _alarm.AddThemeColorOverride("font_color", UiTheme.Warning);
+        _alarm.AddThemeColorOverride("font_hover_color", UiTheme.Warning.Lightened(0.2f));
+        _alarm.AddThemeColorOverride("font_pressed_color", UiTheme.Warning);
+    }
+
     void RefreshAlarm()
     {
         bool on = AlarmOn;
+        if (on != _alarmStyled) StyleAlarm(on);
         _alarm.Text = on ? "Entwarnung" : "Alarm";
-        _alarm.TooltipText = on ? "Die Arbeiter gehen wieder an ihre Arbeit" : "Alle Arbeiter laufen zum Dorfzentrum und warten dort (heilen schneller)";
+        _alarm.TooltipText = on ? "Die Arbeiter gehen wieder an ihre Arbeit" : "Alle Arbeiter laufen zum Dorfzentrum. Dort heilen sie schneller.";
         _alarm.Disabled = !CanAct;
         _alarm.Visible = !LookOnly; // room for the reason in the header
     }
@@ -811,8 +827,8 @@ public partial class VillageWindow : Control, INeedsMouse
         var ov = IntelligenceRules.Overrides(rules, rules?.Level ?? IntelligenceRules.StartLevel);
         _jobs.ShowState(prios, counts, ov, CanAct, rules?.Level ?? IntelligenceRules.StartLevel);
         int intelLevel = rules?.Level ?? IntelligenceRules.StartLevel;
-        _intelLine.Text = IntelligenceRules.Summary(rules) + "\n" + IntelligenceRules.Description(intelLevel) + (IntelligenceRules.NextText(intelLevel) is { } next ? "\n" + next : "");
-        _intelLine.TooltipText = IntelligenceRules.Tooltip(rules); // 0.30: start of the world and the next level
+        _intelLine.Text = IntelligenceRules.Summary(rules) + (IntelligenceRules.NextText(intelLevel) is { } next ? "\n" + next : "");
+        _intelLine.TooltipText = IntelligenceRules.Tooltip(rules); // 0.30: what the level means (0.54: only here)
         _rulesPopup.ShowState(rules, CanAct);
         ShowRuleLines(rules); // 0.39
         JobsText = string.Join(" | ", parts);
@@ -835,7 +851,7 @@ public partial class VillageWindow : Control, INeedsMouse
         _stockEmpty.Visible = items.Count == 0;
         int capItems = Capacity("item.wood"), capFood = Capacity(FoodRules.Bread), capWater = Capacity(VillageRules.Water);
         // 0.32: every food item has its own (lower) limit; Nahrung is only their sum.
-        _capText.Text = capItems == int.MaxValue ? "" : $"Platz je Rohstoff: {UiTheme.Number(capItems)} · je Lebensmittel: {UiTheme.Number(capFood)} · Wasser: {UiTheme.Number(capWater)} (jedes Lager erweitert ihn)";
+        _capText.Text = capItems == int.MaxValue ? "" : $"Platz je Rohstoff: {UiTheme.Number(capItems)} · je Lebensmittel: {UiTheme.Number(capFood)} · Wasser: {UiTheme.Number(capWater)}";
         _capText.Visible = _capText.Text.Length > 0;
         // 0.13: the rows are buttons (select for "Entnehmen") and stay while their key stays, so a click is never
         // lost to the periodic refresh. 0.31: grouped by top category (StockCategories); the Nahrung row is the
@@ -860,7 +876,7 @@ public partial class VillageWindow : Control, INeedsMouse
             var g = StockGroup(cat);
             _stock.MoveChild(g.Box, groupIndex++);
             bool food = cat == StockCategories.Food;
-            g.Header.Visible = !food; // the Nahrung row is its own header
+            g.Header.Visible = !food && groupKeys.Any(k => VillageRules.NameOf(k) != cat); // the Nahrung row is its own header; 0.54: so is "Wasser"
             int index = 0;
             foreach (var key in groupKeys)
             {
@@ -999,8 +1015,8 @@ public partial class VillageWindow : Control, INeedsMouse
         bool can = _takeKey != null && VillageRules.CanWithdraw(_takeKey);
         if (!can)
         {
-            _takeTitle.Text = "Entnehmen";
-            _takeInfo.Text = "Klicke links auf einen Rohstoff, um ihn ins Inventar zu nehmen. Umschalt+Klick nimmt gleich einen Stapel.";
+            _takeTitle.Visible = false;
+            _takeInfo.Text = "Ware links anklicken · Umschalt+Klick: ganzer Stapel";
             _takeInfo.AddThemeColorOverride("font_color", UiTheme.TextDim); // 0.40: after a look from afar
             _takeAmount.SetMax(0);
             _takeAmount.SetEnabled(false);
@@ -1011,12 +1027,13 @@ public partial class VillageWindow : Control, INeedsMouse
         int stock = _village.Count(Team, _takeKey);
         int space = _inventory?.SpaceFor(_takeKey) ?? 0;
         int max = Math.Min(stock, space);
-        _takeTitle.Text = $"{VillageRules.NameOf(_takeKey)} entnehmen";
+        _takeTitle.Visible = true;
+        _takeTitle.Text = VillageRules.NameOf(_takeKey);
         _takeCount = Math.Clamp(_takeCount, 1, Math.Max(1, max));
         _takeAmount.SetEnabled(max > 0);
         _takeAmount.SetMax(max);
         _takeAmount.SetValue(_takeCount);
-        _takeInfo.Text = space <= 0 ? "Kein Platz im Inventar." : $"Im Lager {UiTheme.Number(stock)} · Platz im Inventar {UiTheme.Number(space)}";
+        _takeInfo.Text = space <= 0 ? "Kein Platz im Inventar" : $"Im Lager {UiTheme.Number(stock)} · Platz im Inventar {UiTheme.Number(space)}";
         _takeInfo.AddThemeColorOverride("font_color", space <= 0 ? UiTheme.Warning : UiTheme.TextDim);
         _take.Disabled = max <= 0 || _session?.Actions == null;
         _take.Text = max > 0 ? $"{_takeCount} entnehmen" : "Entnehmen";
@@ -1037,7 +1054,7 @@ public partial class VillageWindow : Control, INeedsMouse
             for (int i = 0; i < _inventory.SlotCount; i++)
                 if (VillageRules.IsSpareTool(_inventory, i) && !VillageRules.CanDeposit(_inventory[i].Item)) parts.Add($"1 {ItemDatabase.NameOf(_inventory[i].Item)}");
         _keep.SetPressedNoSignal(GameSettings.Current.KeepProvisions);
-        _depositInfo.Text = parts.Count == 0 ? "Nichts zum Einlagern im Inventar." : "Aus dem Inventar: " + string.Join(", ", parts);
+        _depositInfo.Text = parts.Count == 0 ? "Nichts zum Einlagern" : "Aus dem Inventar: " + string.Join(", ", parts);
         _deposit.Disabled = parts.Count == 0 || _session?.Actions == null;
     }
 
@@ -1045,13 +1062,12 @@ public partial class VillageWindow : Control, INeedsMouse
     {
         var t = b.Training ?? new TrainingState();
         var cost = def.TrainCost ?? new List<BuildCost>();
-        _trainCost.Text = $"{CraftingStyle.Seconds(def.TrainSeconds)} je Arbeiter · Kosten:";
+        _trainCost.Text = $"{CraftingStyle.Seconds(def.TrainSeconds)} je Arbeiter";
         var purse = PaySource.Of(_village, Team, _inventory); // 0.39: stockpile, then the own backpack
         var costRows = TableRules.CostRows(cost, purse.Have); // 0.36
         UiTables.Fill(_trainCosts, costRows);
         var (workers, cap) = _village.Population(Team);
         int queued = VillageRules.Queued(_store.All, Team);
-        _population.Text = DisplayTexts.Population(workers, _village.Soldiers(Team), cap) + (queued > 0 ? $" · {queued} in Ausbildung" : ""); // 0.36: clear wording
         RefreshPopCap45(workers, cap); // 0.45
         int max = Math.Min(VillageRules.MaxQueue - t.Queued, cap - workers - queued);
         max = PayRules.Times(cost, purse, max);
@@ -1069,11 +1085,13 @@ public partial class VillageWindow : Control, INeedsMouse
         _train.TooltipText = (reason.Length > 0 ? reason + "\n" : "") + "Kosten je Arbeiter:\n" + UiTables.Rich(costRows); // 0.36
         _reason.Text = reason;
         _reason.Visible = reason.Length > 0;
-        _queueText.Text = t.Queued > 0 ? $"In Ausbildung: {t.Queued}" + (t.Status.Length > 0 ? $" · {t.Status}" : "") : "Niemand in Ausbildung";
-        _cancel.Visible = t.Queued > 0;
+        // 0.54: nobody in training = no line; the reason of a stop stands only here
+        _queueText.GetParent<Control>().Visible = t.Queued > 0;
+        bool stopped = t.Status?.Length > 0;
+        _queueText.Text = $"In Ausbildung: {t.Queued}" + (queued > t.Queued ? $" (im Dorf {queued})" : "") + (stopped ? $" · {t.Status}" : "");
+        _queueText.AddThemeColorOverride("font_color", stopped ? UiTheme.Warning : UiTheme.Text);
         _progress.Visible = t.Queued > 0;
-        _status.Text = t.Status ?? "";
-        _status.AddThemeColorOverride("font_color", t.Status?.Length > 0 ? UiTheme.Warning : UiTheme.TextDim);
+        _status.Text = "";
     }
 
     void UpdateProgress()

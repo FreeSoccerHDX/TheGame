@@ -75,6 +75,7 @@ public partial class CaveRaidWindow : Control, INeedsMouse
         _title = CraftingStyle.Text("", 22, UiTheme.Text, bold: true);
         _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(_title);
+        header.AddChild(new HelpDot { SizeFlagsVertical = SizeFlags.ShrinkCenter, Text = "Mehr, stärkere und gesunde Soldaten: bessere Chance, weniger Verluste.\nWer zurückkommt, ist verwundet und erholt sich mit der Zeit.\nNach einem Sieg trägt der Trupp die Schatztruhe zum Dorfzentrum." }); // 0.54: instead of a paragraph at the end
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
@@ -87,7 +88,7 @@ public partial class CaveRaidWindow : Control, INeedsMouse
         _rows = CraftingStyle.Quiet(UiTheme.VBox(6));
         col.AddChild(_rows);
         _none = Wrapped(15, UiTheme.Warning);
-        _none.Text = "Dein Clan hat keine freien Soldaten. Bilde welche in der Kaserne oder am Schießstand aus.";
+        _none.Text = "Keine freien Soldaten. Ausbildung: Kaserne oder Schießstand.";
         col.AddChild(_none);
         var pick = CraftingStyle.Quiet(UiTheme.HBox(8));
         col.AddChild(pick);
@@ -107,9 +108,6 @@ public partial class CaveRaidWindow : Control, INeedsMouse
         _send.FocusMode = FocusModeEnum.None;
         _send.Pressed += Send;
         col.AddChild(_send);
-        var hint = Wrapped(12, UiTheme.TextDim);
-        hint.Text = "Mehr, stärkere und gesunde Soldaten erhöhen die Chance und senken die Verluste. Wer zurückkommt, ist verwundet und erholt sich mit der Zeit. Nach einem Sieg trägt der Trupp die Schatztruhe zum Dorfzentrum.";
-        col.AddChild(hint);
     }
 
     static Label Wrapped(int size, Color color)
@@ -268,7 +266,7 @@ public partial class CaveRaidWindow : Control, INeedsMouse
         _chosen.RemoveWhere(id => !free.Any(u => u.Id == id));
         _title.Text = CaveRules.Label(site, _session.Caves?.Get(_cave));
         var raid = _session.CaveRaids.Raids.Find(r => r.Cave == _cave);
-        _state.Text = raid != null ? $"Dein Trupp: {CaveRaidRules.PhaseText(raid)}" : _odds != null ? $"{_odds.Foes} Gegner warten darin" : "";
+        _state.Text = raid != null ? $"Dein Trupp: {CaveRaidRules.PhaseText(raid)}" : _odds != null ? $"{_odds.Foes} Gegner" : "";
         _state.Visible = _state.Text.Length > 0;
         foreach (var def in MilitaryRules.Kinds)
         {
@@ -293,7 +291,7 @@ public partial class CaveRaidWindow : Control, INeedsMouse
         if (some && _odds != null)
         {
             _chance.Text = $"Siegchance {CaveRaidRules.Percent(_odds.Chance)}";
-            _back.Text = $"Von {_chosen.Count} kommen etwa zurück: {Math.Round(_odds.BackWon):0} nach einem Sieg, {Math.Round(_odds.BackLost):0} nach einer Niederlage.";
+            _back.Text = $"Zurück kommen etwa {Math.Round(_odds.BackWon):0} von {_chosen.Count} bei einem Sieg, {Math.Round(_odds.BackLost):0} bei einer Niederlage.";
             _bar.Value = _odds.Chance;
             var color = _odds.Chance >= 0.7 ? new Color(0.45f, 0.78f, 0.35f) : _odds.Chance >= 0.4 ? new Color(0.95f, 0.75f, 0.25f) : new Color(0.88f, 0.32f, 0.25f);
             _fill.BgColor = color;
