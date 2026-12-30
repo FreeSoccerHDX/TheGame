@@ -11,7 +11,8 @@ namespace Gnomeworks.World;
 // two faces lie in one plane (zfight). PowerView animates it: gear, fire, smoke and coils while Building.Power is up.
 public static class PowerPlantModels
 {
-    const string GearName = "Gear", Level2Name = "Level2", Level3Name = "Level3", GlowName = "Glow";
+    public const string GearName = "Gear", GlowName = "Glow", CoilsName = "Coils", Line2Name = "Line2"; // 0.52.1: drawn by Look48.PowerPlantRise
+    const string Level2Name = "Level2", Level3Name = "Level3";
 
     static StandardMaterial3D _stone, _brick, _iron, _boiler, _brass, _copper, _wood, _dark, _coilOn, _coilOff;
 
@@ -26,7 +27,7 @@ public static class PowerPlantModels
     static StandardMaterial3D Copper => Mat(ref _copper, new Color(0.66f, 0.38f, 0.24f), 0.45f, 0.7f);
     static StandardMaterial3D Wood => Mat(ref _wood, new Color(0.42f, 0.27f, 0.16f));
     static StandardMaterial3D Dark => Mat(ref _dark, new Color(0.10f, 0.10f, 0.11f), 0.6f);
-    static StandardMaterial3D CoilOff => Mat(ref _coilOff, new Color(0.30f, 0.42f, 0.46f), 0.3f, 0.3f);
+    public static StandardMaterial3D CoilOff => Mat(ref _coilOff, new Color(0.30f, 0.42f, 0.46f), 0.3f, 0.3f);
     static StandardMaterial3D CoilOn => _coilOn ??= new StandardMaterial3D
     {
         AlbedoColor = new Color(0.55f, 0.95f, 1f), EmissionEnabled = true, Emission = new Color(0.30f, 0.85f, 1f), EmissionEnergyMultiplier = 2.2f,
@@ -49,8 +50,9 @@ public static class PowerPlantModels
     {
         if (model == null) return;
         SteamModels.Animate(model, running, delta); // fire and smoke
+        SteamModels.Animate(model.Part<Node3D>(Line2Name), running, delta); // 0.52.1: those of the second boiler
         if (running && model.Part<Node3D>(GearName) is { } gear) gear.RotateZ((float)delta * 0.9f);
-        foreach (string level in new[] { "Base", Level2Name, Level3Name })
+        foreach (string level in new[] { CoilsName, "Base", Level2Name, Level3Name })
             if (model.Part<Node3D>(level) is { } part)
                 foreach (var child in part.GetChildren())
                     if (child is MeshInstance3D mi && mi.HasMeta(GlowName)) mi.MaterialOverride = running ? CoilOn : CoilOff;
