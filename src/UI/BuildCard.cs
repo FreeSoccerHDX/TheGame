@@ -1,13 +1,17 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Gnomeworks.Game;
 
 namespace Gnomeworks.UI;
 
-/// <summary>One building of the build menu: icon, name and cost (missing items in red); a click chooses it.</summary>
+/// <summary>One building of the build menu: icon, name and cost (material icon and number, "have/need" in red when short); a click chooses it.</summary>
 public partial class BuildCard : Button
 {
     const float Width = 160, Height = 92, IconSize = 40; // 0.49: the name has a line of its own above icon and cost
+    // 0.54: the cost never shrinks: icon and number at one size, up to four lines of one or two materials beside the icon.
+    const int CostFont = 13, CostIcon = 16, CostGap = 3;
+    const float MarginLeft = 5, MarginRight = 1, IconGap = 4, CostWidth = Width - MarginLeft - MarginRight - IconSize - IconGap;
     /// <summary>Width of a card (the menu sizes the card row with it).</summary>
     public const float CardWidth = Width;
 
@@ -33,10 +37,10 @@ public partial class BuildCard : Button
         TooltipText = BaseTooltip(def);
         ApplyStyle(this, false);
 
-        var margin = CraftingStyle.Quiet(UiTheme.Margin(6, 5, 2, 5));
+        var margin = CraftingStyle.Quiet(UiTheme.Margin((int)MarginLeft, 4, (int)MarginRight, 3));
         margin.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(margin);
-        var rows = CraftingStyle.Quiet(UiTheme.VBox(2));
+        var rows = CraftingStyle.Quiet(UiTheme.VBox(1));
         margin.AddChild(rows);
         var name = CraftingStyle.Text(def.Name, NameSize(def.Name), UiTheme.Text, bold: true);
         name.VerticalAlignment = VerticalAlignment.Center;
@@ -46,7 +50,7 @@ public partial class BuildCard : Button
         title.AddChild(name);
         title.AddChild(_arrowRoom);
         rows.AddChild(title);
-        var row = CraftingStyle.Quiet(UiTheme.HBox(6));
+        var row = CraftingStyle.Quiet(UiTheme.HBox((int)IconGap));
         rows.AddChild(row);
 
         var back = new Panel { CustomMinimumSize = new Vector2(IconSize, IconSize), MouseFilter = MouseFilterEnum.Ignore };
@@ -87,32 +91,62 @@ public partial class BuildCard : Button
         RoleBadge = role == BuildingRole.Player ? "Spieler" : "Dorf";
         var color = role == BuildingRole.Player ? new Color(0.45f, 0.72f, 0.95f) : new Color(0.62f, 0.86f, 0.48f);
         var badge = new PanelContainer { Name = "Role", MouseFilter = MouseFilterEnum.Ignore };
-        badge.AddThemeStyleboxOverride("panel", UiTheme.Box(color with { A = 0.16f }, 4, color with { A = 0.55f }, 1, 4, 0));
-        badge.AddChild(CraftingStyle.Text(RoleBadge, 10, color, bold: true));
+        badge.AddThemeStyleboxOverride("panel", UiTheme.Box(color with { A = 0.16f }, 4, color with { A = 0.55f }, 1, 2, 0));
+        badge.AddChild(CraftingStyle.Text(RoleBadge, 12, color, bold: true));
         badge.SetAnchorsPreset(LayoutPreset.BottomLeft); // 0.46: under the icon, off the third cost line
         badge.GrowHorizontal = GrowDirection.End;
         badge.GrowVertical = GrowDirection.Begin;
-        badge.OffsetLeft = 5;
-        badge.OffsetBottom = -4;
+        badge.OffsetLeft = 4;
+        badge.OffsetBottom = -3;
         AddChild(badge);
     }
 
     /// <summary>
-    /// Cost lines "6 Bretter" with the colour of what the inventory plus the village stockpile
+    /// Cost as icon and number with the colour of what the inventory plus the village stockpile
     /// <paramref name="stock"/> hold (red = missing; 0.11: the stockpile pays first).
     /// </summary>
     public void Refresh(Inventory inv, IReadOnlyDictionary<string, int> stock = null)
     {
         foreach (var c in _cost.GetChildren()) c.QueueFree();
-        // 0.36: the cost as a small table (name | amount), green when there, red "have/need" when missing.
         var rows = TableRules.CostRows(Def.Cost, inv == null ? null : item => BuildRules.Have(item, inv, stock));
         bool all = TableRules.AllThere(rows);
-        var table = UiTables.Table(rows, rows.Exists(r => r.Value.Length > 5) ? 9 : 11);
-        table.AddThemeConstantOverride("h_separation", 3); // 0.46: and the smaller type: "Steinziegel 60/140" stays on the card
-        _cost.AddChild(table);
-        _costTip = rows.Count > 0 ? "\nKosten:\n" + UiTables.Rich(rows) : "";
+        ShowCost(rows);
+        _costTip = rows.Count > 0 ? "\nKosten:\n" + string.Join("\n", rows.Select(TipLine)) : "";
         TooltipText = BaseTooltip(Def) + _costTip;
         Modulate = all || inv == null ? Colors.White : new Color(1, 1, 1, 0.85f);
+    }
+
+    /// <summary>0.54: "[icon] 0/6 Bretter": the card shows only icons, so its tooltip names the materials as well.</summary>
+    static string TipLine(TableRow r) => $"[item={r.Item}][/item]{UiTables.Colored(r.Value, r.Tone)} {r.Label}";
+
+    /// <summary>
+    /// 0.54: the materials beside the icon, two in a line where both fit (then in two columns), at most about four lines
+    /// ("199/250" needs one of its own).
+    /// </summary>
+    void ShowCost(List<TableRow> rows)
+    {
+        const float half = (CostWidth - CostGap) / 2;
+        HBoxContainer line = null;
+        float used = 0;
+        int lines = 0;
+        foreach (var r in rows)
+        {
+            float text = Mathf.Ceil(UiTheme.Bold.GetStringSize(r.Value, HorizontalAlignment.Left, -1, CostFont).X);
+            float width = Mathf.Max(half, CostIcon + 1 + text);
+            if (line == null || used + CostGap + width > CostWidth)
+            {
+                _cost.AddChild(line = CraftingStyle.Quiet(UiTheme.HBox(CostGap)));
+                used = 0;
+                lines++;
+            }
+            used += (used > 0 ? CostGap : 0) + width;
+            var part = CraftingStyle.Quiet(UiTheme.HBox(1));
+            part.CustomMinimumSize = new Vector2(width, 0);
+            part.AddChild(HudIcons.Icon(GameData.Icon(r.Item), CostIcon));
+            part.AddChild(CraftingStyle.Text(r.Value, CostFont, UiTables.ColorOf(r.Tone), bold: true));
+            line.AddChild(part);
+        }
+        _cost.AddThemeConstantOverride("separation", lines > 3 ? -2 : 0); // four lines still end above the lower edge
     }
 
     string _shown;
@@ -140,8 +174,10 @@ public partial class BuildCard : Button
         TooltipText = BaseTooltip(Def) + (text != null ? $"\n{text}" : _costTip); // 0.36: the cost table in colour
         if (text == null) return;
         foreach (var c in _cost.GetChildren()) c.QueueFree();
-        var l = CraftingStyle.Text(text, 11, UiTheme.Warning);
+        var l = CraftingStyle.Text(text, 13, UiTheme.Warning);
         l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        l.MaxLinesVisible = 3; // the tooltip has all of it
+        l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimWordEllipsis;
         _cost.AddChild(l);
         Modulate = new Color(1, 1, 1, 0.55f);
     }
@@ -187,12 +223,10 @@ public partial class BuildCard : Button
             l.MouseFilter = MouseFilterEnum.Ignore;
             if (b is BuildCard)
             {
-                l.SetAnchorsPreset(LayoutPreset.BottomRight);
-                l.GrowHorizontal = GrowDirection.Begin;
-                l.GrowVertical = GrowDirection.Begin;
-                l.OffsetRight = -6;
-                l.OffsetBottom = -3;
+                // 0.54: on the corner of the icon, off the cost lines.
+                l.Position = new Vector2(3, 21);
                 l.AddThemeFontSizeOverride("font_size", 15);
+                l.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Well with { A = 0.95f }, 4, UiTheme.Line(0.14f), 1, 4, 0));
             }
             else l.Position = new Vector2(4, 0);
             b.AddChild(l);

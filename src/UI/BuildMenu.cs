@@ -929,7 +929,7 @@ public partial class BuildMenu : Control, INeedsMouse
                 text = DemolishKey is { Length: > 0 } dk ? $"Rechtsklick oder {dk}: fertig" : "Rechtsklick: fertig"; // 0.39
                 break;
             default:
-                text = "Wähle ein Gebäude";
+                text = ""; // 0.54: the cards say it
                 break;
         }
         SetStatus(text, warn); // 0.40

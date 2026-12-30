@@ -93,7 +93,7 @@ public partial class BuildMenu
         _header.Visible = !slim;
         _slim.Visible = slim;
         _status.Visible = !slim && (place || remove);
-        _payLine.Visible = !slim && !remove;
+        _payLine.Visible = PayShown(_payLine.Text); // BuildMenuLayout.cs
         _placeBox.Visible = !slim && !remove;
         string title = remove ? "Abreißen und Markieren" : "Bauen";
         if (_title.Text != title) _title.Text = title;
