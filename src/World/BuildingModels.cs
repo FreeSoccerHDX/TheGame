@@ -99,7 +99,7 @@ public static class BuildingModels
         void Walk(Node3D n, Transform3D at)
         {
             if (n is MeshInstance3D { Mesh: { } mesh }) top = Mathf.Max(top, (at * mesh.GetAabb()).End.Y);
-            foreach (var c in n.GetChildren()) if (c is Node3D child) Walk(child, at * child.Transform);
+            foreach (var c in n.GetChildren()) if (c is Node3D { Visible: true } child && !child.Name.ToString().StartsWith("Smoke")) Walk(child, at * child.Transform);
         }
         Walk(model, model.Transform);
         return top;
