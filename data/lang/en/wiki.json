@@ -640,10 +640,11 @@
   },
   "src/UI/EventPanel.cs": {
     "Zuklappen": "Collapse",
+    "Die erste Antwort im Clan zählt.": "The first answer in the clan counts.",
     "Chronik ▾": "Chronicle ▾",
-    "Ereignisse ({0})": "Events ({0})",
-    "Das Dorf muss sich entscheiden. Klicken: Antworten zeigen": "The village has to decide. Click to show the answers",
+    "Klicken: Antworten zeigen": "Click: show the answers",
     "Klicken: lesen, was geschah": "Click to read what happened",
+    "Ereignisse ({0})": "Events ({0})",
     "Letzte Ereignisse und Chronik": "Recent events and chronicle",
     "EREIGNIS · TAG {0} · {1}": "EVENT · DAY {0} · {1}",
     "Kostenlos": "Free",
@@ -655,7 +656,7 @@
     "Chronik ({0}) ▾": "Chronicle ({0}) ▾",
     "Entscheidung offen": "Decision pending",
     "Tag {0} · {1}{2}": "Day {0} · {1}{2}",
-    "Dein Clan entscheidet – die erste Antwort zählt. Noch {0}, sonst „{1}“.": "Your clan decides – the first answer counts. {0} left, then “{1}”."
+    "Noch {0}, sonst „{1}“": "{0} left, otherwise “{1}”"
   },
   "src/UI/LoadingScreen.cs": {
     "Tipp: Oben links im Spiel stehen deine nächsten Aufgaben. „Zeig mir“ öffnet das passende Fenster.": "Tip: Your next tasks are at the top left of the game. “Show me” opens the right window.",
