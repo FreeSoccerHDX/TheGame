@@ -36,7 +36,7 @@ static partial class Look48
     /// <summary>A gear in front of a wall at <paramref name="wall"/>, on a shaft that comes out of it.</summary>
     static void FactoryGear(Node3D parent, float x, float y, float wall, float r, int teeth, Material mat, int spin, float speed, float depth)
     {
-        Cyl(parent, 0.05f, 0.05f, 0.34f, Iron, new Vector3(x, y, wall - 0.12f), new Vector3(90, 0, 0), 8);
+        Cyl(parent, 0.05f, 0.05f, 0.31f, Iron, new Vector3(x, y, wall - 0.105f), new Vector3(90, 0, 0), 8);
         IndustryModels46.Gear(parent, r, teeth, mat, new Vector3(x, y, wall - 0.24f), spin, speed, depth);
     }
 
@@ -174,7 +174,7 @@ static partial class Look48
         FactoryBricks(root, w, h, d, cx, cz, rng);
         FactoryTeeth(root, cx - w / 2, cx + w / 2, front, back, h + 0.1f, 0.85f, 3, RedTiles, Bricks[1], Iron, rng);
         var face = Face(root, 0, w, d, 0.08f, 0, cz);
-        foreach (float x in new[] { -2.2f, -0.88f, 0.88f, 2.0f }) Box(root, 0.24f, h - 0.1f, 0.16f, StoneDark, new Vector3(x, 0.08f + (h - 0.1f) / 2, front - 0.05f));
+        foreach (float x in new[] { -2.2f, -0.88f, 0.88f, 2.0f }) Box(root, 0.24f, h - 0.1f, 0.2f, StoneDark, new Vector3(x, 0.08f + (h - 0.1f) / 2, front - 0.05f));
         FactoryGate(face, 1.35f, 1.75f);
         FactoryWindow(face, -1.54f, 1.35f, 0.9f, 1.3f, 3, 3);
         FactoryWindow(face, 1.44f, 1.35f, 0.8f, 1.3f, 3, 3);
@@ -227,7 +227,7 @@ static partial class Look48
         StoneWall(Face(root, 0, tw, td, 2.2f, 0, tz), tw - 0.4f, 3.2f, Bricks, rng, 0.26f, 0.34f);
         foreach (float x in new[] { -1f, 1f })
         foreach (float z in new[] { tz0, tz1 }) Box(root, 0.28f, th, 0.28f, StoneLight, new Vector3(x * (tw / 2 - 0.08f), 0.08f + th / 2, z + (z < 0 ? 0.08f : -0.08f)));
-        foreach (float y in new[] { 2.2f, 4.35f }) Box(root, tw + 0.24f, 0.14f, td + 0.24f, StoneLight, new Vector3(0, y, tz));
+        foreach (float y in new[] { 2.2f, 4.35f }) Box(root, tw + 0.29f, 0.14f, td + 0.29f, StoneLight, new Vector3(0, y, tz));
         Box(root, tw + 0.36f, 0.18f, td + 0.36f, StoneDark, new Vector3(0, th + 0.12f, tz));
         var gate = Face(root, 0, tw, td, 0.08f, 0, tz);
         FactoryGate(gate, 1.1f, 1.8f);

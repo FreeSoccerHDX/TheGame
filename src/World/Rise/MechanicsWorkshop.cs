@@ -26,7 +26,7 @@ static partial class Look48
 
     static void MechanicsGear(Node3D parent, float x, float y, float wall, float r, int teeth, Material mat, int spin, float speed, float depth, float shaft = 0.5f)
     {
-        Cyl(parent, 0.045f, 0.045f, shaft, Iron, new Vector3(x, y, wall + 0.05f - shaft / 2), new Vector3(90, 0, 0), 8);
+        Cyl(parent, 0.045f, 0.045f, shaft - 0.03f, Iron, new Vector3(x, y, wall + 0.065f - shaft / 2), new Vector3(90, 0, 0), 8);
         IndustryModels46.Gear(parent, r, teeth, mat, new Vector3(x, y, wall + 0.1f - shaft), spin, speed, depth);
     }
 
@@ -58,7 +58,7 @@ static partial class Look48
     static void MechanicsDrill(Node3D root, float x, float y, float z)
     {
         Box(root, 0.46f, 0.1f, 0.4f, Iron, new Vector3(x, y + 0.05f, z));
-        Cyl(root, 0.06f, 0.06f, 1.5f, Steel, new Vector3(x + 0.1f, y + 0.8f, z + 0.06f), null, 8);
+        Cyl(root, 0.06f, 0.06f, 1.5f, Steel, new Vector3(x + 0.1f, y + 0.8f, z + 0.08f), null, 8);
         Box(root, 0.42f, 0.26f, 0.24f, BoilerGreen, new Vector3(x, y + 1.42f, z));
         Cyl(root, 0.03f, 0.05f, 0.45f, Steel, new Vector3(x - 0.13f, y + 1.1f, z), null, 8);
         Box(root, 0.36f, 0.06f, 0.3f, Brass, new Vector3(x - 0.06f, y + 0.72f, z));
@@ -75,9 +75,9 @@ static partial class Look48
             float len = s % 2 == 0 ? w : d;
             var face = Face(root, s, w, d, y, 0, cz);
             BoardWall(Group(face, new Vector3(0, 0.22f, 0)), len, h - 0.24f, Boards, rng, 0.24f);
-            Box(face, len + 0.1f, 0.24f, 0.1f, StoneDark, new Vector3(0, 0.12f, -0.01f - s % 2 * 0.01f));
+            Box(face, len + 0.13f, 0.24f, 0.14f, StoneDark, new Vector3(0, 0.12f, -0.01f - s % 2 * 0.01f));
             foreach (float q in new[] { -1f, 1f }) Box(face, 0.13f, h, 0.13f, WoodDark, new Vector3(q * (len / 2 - 0.02f), h / 2, 0.005f - s % 2 * 0.012f));
-            if (s == 0) Box(face, 0.86f, 1.42f, 0.08f, Dark, new Vector3(0, 0.71f, -0.012f));
+            if (s == 0) Box(face, 0.86f, 1.42f, 0.1f, Dark, new Vector3(0, 0.71f, -0.012f));
             else Window(face, 0, 0.98f, 0.5f, 0.44f, MechanicsBlue);
         }
         SmeltModels.Door(root, front - 0.05f, 0.8f, 1.4f);
@@ -154,7 +154,7 @@ static partial class Look48
             var face = Face(root, s, w2, d2, up, cx, cz);
             Frame(face, len, h2, 0.45f, s != 0, 0.14f);
             if (s == 1) continue; // the tower
-            foreach (float x in s == 0 ? new[] { -0.85f, 0f, 0.85f } : new[] { -0.6f, 0.6f }) Window(face, x, 0.8f, 0.42f, 0.5f);
+            foreach (float x in s == 0 ? new[] { -0.85f, 0f, 0.85f } : new[] { -0.6f, 0.6f }) Window(face, x, 0.84f, 0.42f, 0.5f);
         }
         var low = Face(root, 0, w, d, y, 0, cz);
         Box(low, 0.98f, 1.7f, 0.08f, Dark, new Vector3(0, 0.85f, -0.01f));
