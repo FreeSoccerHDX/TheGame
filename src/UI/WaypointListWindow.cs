@@ -38,7 +38,7 @@ public partial class WaypointListWindow : Control, INeedsMouse
     }
 
     readonly PanelContainer _panel;
-    readonly Label _title, _empty, _hint;
+    readonly Label _title, _empty;
     readonly VBoxContainer _rows;
     readonly ScrollContainer _scroll;
     readonly List<Row> _rowPool = new();
@@ -97,6 +97,7 @@ public partial class WaypointListWindow : Control, INeedsMouse
         _title = CraftingStyle.Text("Wegpunkte", 24, UiTheme.Text, bold: true);
         _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(_title);
+        header.AddChild(new HelpDot { SizeFlagsVertical = SizeFlags.ShrinkCenter, Text = KeyText.Resolve("Ziel: Kompass und Minikarte zeigen dorthin, bis du ankommst.\nUmschalt+Klick auf der Karte ({key:toggle_map}): neuer Wegpunkt") }); // 0.54: instead of two lines at the end
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
@@ -115,10 +116,6 @@ public partial class WaypointListWindow : Control, INeedsMouse
         _empty = CraftingStyle.Text(WaypointListRules.TextEmpty, 14, UiTheme.TextDim);
         _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_empty);
-
-        _hint = CraftingStyle.Text(KeyText.Resolve("Ziel: Kompass und Minikarte zeigen dorthin, bis du ankommst (nochmal klicken = aus).\nUmschalt+Klick auf der Karte ({key:toggle_map}) setzt neue Wegpunkte."), 13, UiTheme.TextDim);
-        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        col.AddChild(_hint);
     }
 
     public void Bind(WorldSession session, WaypointStore store)
@@ -188,8 +185,9 @@ public partial class WaypointListWindow : Control, INeedsMouse
             row.Info.Text = row.Info.TooltipText = $"{WaypointRules.IconName(w.Icon)} · {WaypointRules.ShareText(w.Share)} · {owner}{(w.Building != 0 ? " · Pfosten" : "")}";
             row.Distance.Text = $"{UiTheme.Number(e.Distance)} m {e.Direction}";
             row.Target.SetPressedNoSignal(w.Id == target);
-            row.Target.TooltipText = w.Id == target ? "Ziel aufheben" : $"Als Ziel setzen\nKompass und Minikarte zeigen auf „{w.Name}“,\nbis du dort ankommst.";
+            row.Target.TooltipText = w.Id == target ? "Ziel aufheben" : "Kompass und Minikarte zeigen dorthin, bis du ankommst";
             row.Edit.Text = e.CanEdit ? "Bearbeiten" : "Ansehen";
+            row.Edit.TooltipText = e.CanEdit ? "" : "Nur der Besitzer kann ihn ändern";
             row.Delete.Visible = e.CanDelete;
         }
         _empty.Visible = Entries.Count == 0;
@@ -232,13 +230,12 @@ public partial class WaypointListWindow : Control, INeedsMouse
         row.Edit = UiTheme.Button("Bearbeiten", 96, 30, 14);
         row.Edit.FocusMode = FocusModeEnum.None;
         row.Edit.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        row.Edit.TooltipText = "Öffnet den Wegpunkt: Name, Symbol, Farbe, Teilen mit.\nOhne Recht zum Ändern nur zum Ansehen.";
         row.Edit.Pressed += () => PressEdit(row.Id);
         h.AddChild(row.Edit);
         row.Delete = UiTheme.Button("Löschen", 74, 30, 14);
         row.Delete.FocusMode = FocusModeEnum.None;
         row.Delete.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        row.Delete.TooltipText = "Löschen\nEntfernt diesen Wegpunkt für alle, die ihn sehen.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten.";
+        row.Delete.TooltipText = "Entfernt den Wegpunkt für alle";
         ConfirmPanel.Danger(row.Delete);
         row.Delete.Pressed += () => AskDelete(row.Id); // 0.49
         h.AddChild(row.Delete);

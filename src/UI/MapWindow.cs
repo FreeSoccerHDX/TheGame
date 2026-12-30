@@ -351,7 +351,7 @@ public partial class MapWindow : Control, INeedsMouse
         list.Name = "WaypointList";
         list.FocusMode = FocusModeEnum.None;
         list.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        list.TooltipText = Game.KeyText.Resolve("Wegpunkte-Liste ({key:toggle_waypoint_list})\nAlle Wegpunkte, die du sehen darfst, nach Entfernung sortiert:\nals Ziel für den Kompass setzen, bearbeiten, eigene löschen.");
+        list.TooltipText = Game.KeyText.Resolve("Wegpunkte-Liste ({key:toggle_waypoint_list})");
         list.Pressed += () => ListRequested?.Invoke();
         header.AddChild(list);
         var hero = UiTheme.Button("Zum Helden", 0, 34, 15);
@@ -384,7 +384,7 @@ public partial class MapWindow : Control, INeedsMouse
         _hover = CraftingStyle.Text("", 14, UiTheme.Text);
         CraftingStyle.Ellipsis(_hover);
         footer.AddChild(_hover);
-        footer.AddChild(CraftingStyle.Ellipsis(CraftingStyle.Text("Mausrad zoomen · Ziehen verschieben · Klick zentriert · Rechtsklick: hinlaufen (Auswahl, sonst Held) · Strg+Rechtsklick: Kamera · Umschalt+Klick: Wegpunkt", 13, UiTheme.TextDim)));
+        footer.AddChild(CraftingStyle.Ellipsis(CraftingStyle.Text("Klick: zentrieren · Rechtsklick: Auswahl oder Held läuft hin · Strg+Rechtsklick: Kamera · Umschalt+Klick: Wegpunkt", 13, UiTheme.TextDim)));
         View.HoverChanged += () => _hover.Text = View.HoverText;
 
         BuildLayerButtons();
