@@ -151,7 +151,7 @@ static partial class Look48
         for (int c = 0; c < n; c++)
         {
             float r = Mathf.Lerp(r0, r1, (c + 0.5f) / n), cy = (c + 0.5f) * step;
-            Cyl(root, r - c % 2 * 0.02f, r - c % 2 * 0.02f, step + 0.004f, Bricks[(c * 2 + c / 3) % Bricks.Length], at + new Vector3(0, cy, 0), null, 12);
+            Cyl(root, r - c % 2 * 0.05f, r - c % 2 * 0.05f, step + 0.004f, Bricks[(c * 2 + c / 3) % Bricks.Length], at + new Vector3(0, cy, 0), null, 12);
             _detail = true;
             for (int i = 0; i < 2; i++)
             {
