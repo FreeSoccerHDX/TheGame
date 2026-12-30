@@ -171,6 +171,7 @@ public partial class HeroInventoryDock : Node
         float heroW = Mathf.Min(CharacterWindow.PanelWidth, home.Position.X - Gap - Margin);
         var (heroTop, heroH) = InventoryAnchor.HeroSpan(_hud.GetViewportRect().Size);
         _hero.Dock = new Rect2(home.Position.X - Gap - heroW, heroTop, heroW, heroH);
+        HudOrder.After(_hud, _hero, inv); // 0.54: its slots take the drags, not the drop zone of the inventory
         if (!_hero.IsOpen) _hero.Open();
     }
 }

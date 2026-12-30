@@ -29,6 +29,7 @@ public partial class MachineWindow : Control, INeedsMouse
     readonly List<Button> _slotButtons = new();
 
     WorldSession _session;
+    readonly InventoryBeside _beside; // 0.54: the inventory comes and goes with the window
     InventoryWindow _inventoryWindow;
     double _rangeCheck;
     bool _dirty = true;
@@ -55,6 +56,7 @@ public partial class MachineWindow : Control, INeedsMouse
 
     public MachineWindow()
     {
+        _beside = new InventoryBeside(this);
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
@@ -111,6 +113,7 @@ public partial class MachineWindow : Control, INeedsMouse
         RoleTag.Attach(_title, def); // 0.15: player or village building
         BuildSlots(def);
         BuildRecipes(def);
+        _beside.Want(_session, true); // 0.54
         HookInventoryWindow();
         Visible = true;
         _dirty = true;
@@ -125,6 +128,7 @@ public partial class MachineWindow : Control, INeedsMouse
         Visible = false;
         BuildingId = 0;
         UnhookInventoryWindow();
+        _beside.Release();
         AudioManager.Play(Sfx.ChestClose);
     }
 

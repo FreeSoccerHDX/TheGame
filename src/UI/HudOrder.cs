@@ -30,6 +30,40 @@ public static class HudOrder
         return first >= 0 && element.GetIndex() < first;
     }
 
+    /// <summary>HUD parts created on demand that would lie over the windows.</summary>
+    static readonly string[] LateParts = { "RaidWarning", "CaveHud", "GearHotbar", "Onboard44", "AgeProgress" };
+
+    /// <summary>0.54: names of the HUD parts drawn over the windows (tests: none while the inventory is open).</summary>
+    public static System.Collections.Generic.List<string> PartsOverWindows(Control hud)
+    {
+        var over = new System.Collections.Generic.List<string>();
+        foreach (string name in LateParts)
+            if (hud?.GetNodeOrNull<Control>(name) is { } part && !IsBelowWindows(hud, part)) over.Add(name);
+        return over;
+    }
+
+    /// <summary>
+    /// 0.54: the inventory opens: the HUD parts go below it, and it goes above an open window that does not use it (research,
+    /// troops, trade …). Windows that take items stay above it: its drop zone fills the screen while dragging.
+    /// </summary>
+    public static void InventoryOnTop(Control hud, InventoryWindow inventory)
+    {
+        if (hud == null || inventory.GetParent() != hud) return;
+        foreach (string name in LateParts) BelowWindows(hud, hud.GetNodeOrNull<Control>(name));
+        int top = -1;
+        foreach (var c in hud.GetChildren())
+            if (c is Control { Visible: true } and INeedsMouse and not (InventoryWindow or StorageWindow or StationWindow or MachineWindow or VillageWindow
+                or CharacterWindow or CraftingWindow or BuildMenu or ConfirmPanel or WikiWindow or DebugPanel or EventPanel or ClanPrompt)) top = c.GetIndex();
+        if (top > inventory.GetIndex()) hud.MoveChild(inventory, top);
+    }
+
+    /// <summary>0.54: draws <paramref name="window"/> after <paramref name="other"/>.</summary>
+    public static void After(Control hud, Control window, Control other)
+    {
+        if (hud == null || window?.GetParent() != hud || other?.GetParent() != hud || window.GetIndex() > other.GetIndex()) return;
+        hud.MoveChild(window, other.GetIndex());
+    }
+
     static int FirstWindowIndex(Control hud)
     {
         if (hud is Hud h && h.Build != null && h.Build.GetParent() == hud) return h.Build.GetIndex();

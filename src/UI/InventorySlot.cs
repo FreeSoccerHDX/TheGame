@@ -63,6 +63,16 @@ public partial class InventorySlot : Control
         Index = index;
     }
 
+    /// <summary>0.54: smaller slots beside a wide window on a small screen (InventoryWindow).</summary>
+    public void Resize(float size)
+    {
+        CustomMinimumSize = new Vector2(size, size);
+        float inset = Mathf.Round(size / 9);
+        _icon.OffsetLeft = _icon.OffsetTop = inset;
+        _icon.OffsetRight = _icon.OffsetBottom = -inset;
+        _count.AddThemeFontSizeOverride("font_size", size < InventoryPairRules.CompactBelow ? 15 : 17);
+    }
+
     /// <summary>Bold count label with outline, aligned bottom right.</summary>
     internal static Label MakeCountLabel()
     {

@@ -78,8 +78,8 @@ public partial class Main
             var st = StationWindow.Find(_hud);
             var screen0 = GetViewport().GetVisibleRect().Size;
             var sr0 = st?.PanelRect ?? new Rect2();
-            bool centred = st != null && Math.Abs(sr0.GetCenter().Y - screen0.Y / 2) <= 2
-                && (Math.Abs(sr0.GetCenter().X - screen0.X / 2) <= 2 || sr0.End.X <= _hud.Inventory.PanelRect.Position.X);
+            var pair0 = sr0.Merge(_hud.Inventory.PanelRect); // 0.54: window and inventory are centred together
+            bool centred = st != null && (pair0.GetCenter() - screen0 / 2).Abs() is { X: <= 2, Y: <= 2 } && sr0.End.X <= _hud.Inventory.PanelRect.Position.X;
             bool stOpen = st != null && st.IsOpen && st.BuildingId == bench.Id && _hud.Inventory.IsOpen && !craft.IsOpen
                 && !sr0.Intersects(_hud.Inventory.PanelRect);
             GD.Print($"[auto] stations: workbench window ok={stOpen && centred} (open {st?.IsOpen}, inventory {_hud.Inventory.IsOpen}, crafting window {craft.IsOpen}, centred {centred}: panel {sr0.Position.X:0},{sr0.Position.Y:0} {sr0.Size.X:0}×{sr0.Size.Y:0} on {screen0.X:0}×{screen0.Y:0})");

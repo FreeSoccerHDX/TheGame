@@ -22,7 +22,7 @@ namespace Gnomeworks.UI;
 /// <remarks>
 /// Layout: like the other windows a full-screen, input-transparent root holds the panel and the
 /// tooltip. The panel sits left of the inventory panel (12 px gap), top aligned with it, with four
-/// slot columns; when the crafting window is open as well and they do not fit between it
+/// slot columns (0.54: centred as a pair); when the crafting window is open as well and they do not fit between it
 /// and the inventory (1280×720), it uses fewer.
 /// </remarks>
 public partial class StorageWindow : Control, INeedsMouse
@@ -149,7 +149,7 @@ public partial class StorageWindow : Control, INeedsMouse
             if (factory?.Invoke() is { } part) _extras.Add(part); // 0.15
         foreach (var part in new Control[] { _workplace, _tower, _content, _herd, _upgrade }.Concat(_extras).OrderBy(OrderOf)) col.AddChild(part);
 
-        _tooltip = new ItemTooltip { Name = "Tooltip", Visible = false };
+        _tooltip = new ItemTooltip { Name = "Tooltip", Visible = false, ZIndex = 50 }; // 0.54: over the inventory too
         AddChild(_tooltip);
         EnsureSlots(12);
     }
@@ -216,7 +216,7 @@ public partial class StorageWindow : Control, INeedsMouse
         _content.Visible = _grid.Visible = _slots.Count > 0 && !BuildingStock.ShowsAsFlow(def);
         _hint.Visible = _grid.Visible && !OutOfReach; // 0.31: production buildings show their storage once (WorkplaceSection)
         _usage.TooltipText = BuildingStock.ShowsAsFlow(def) ? "Belegte Lagerplätze (jeder Platz hält einen Stapel)" : "";
-        if (!wasOpen) _beside.Want(_session, BuildingUseRules.OpensInventory(def) && !OutOfReach); // 0.49
+        if (!wasOpen) WantInventory(def); // 0.49
         HookInventoryWindow();
         if (_pointer.X < 0 && IsInsideTree()) _pointer = GetGlobalMousePosition();
         Visible = true;
@@ -318,7 +318,9 @@ public partial class StorageWindow : Control, INeedsMouse
         OutOfReach = far;
         _dragFrom = -1;
         _dirty = true;
-        if (Visible) HookInventoryWindow();
+        if (!Visible) return;
+        if (!far) WantInventory(BuildingDatabase.Get(b?.Def)); // 0.54: the hero arrived: now things can be moved
+        HookInventoryWindow();
     }
 
     /// <summary>The building still exists and the local player is within StationRange + 1 m of it (0.40: or looks from afar, RemoteView).</summary>
@@ -333,6 +335,8 @@ public partial class StorageWindow : Control, INeedsMouse
     }
 
     // ---------------------------------------------------------------- inventory window coupling
+
+    void WantInventory(BuildingDef def) => _beside.Want(_session, BuildingUseRules.OpensInventory(def) && !OutOfReach, always: BuildingUseRules.OpensInventory(def));
 
     InventoryWindow FindInventoryWindow() => GetParent()?.GetNodeOrNull<InventoryWindow>("Inventory");
 
@@ -527,12 +531,13 @@ public partial class StorageWindow : Control, INeedsMouse
 
     // ---------------------------------------------------------------- layout and tooltip
 
-    /// <summary>Left of the inventory panel (top aligned); without an open inventory at the same place it would have.</summary>
+    /// <summary>0.54: beside the inventory, centred as a pair; without an open inventory at the same place it would have.</summary>
     void Place()
     {
         var screen = GetViewportRect().Size;
-        var inv = _inventoryWindow?.PanelRect ?? new Rect2();
-        float right = inv.Size.X > 0 ? inv.Position.X - Gap : screen.X - InventoryAnchor.RightMargin - InventoryAnchor.Width - Gap; // 0.38: the inventory's one place
+        var bag = _inventoryWindow ?? FindInventoryWindow();
+        if (bag == null) return;
+        float right = screen.X - InventoryPairRules.Edge - bag.SizeAt(InventoryPairRules.Smallest).X - InventoryPairRules.Gap;
         // Fewer columns when they do not fit between an open crafting window and the inventory (1280×720).
         var crafting = GetParent()?.GetNodeOrNull<CraftingWindow>("Crafting");
         float left = crafting != null && crafting.IsOpen ? crafting.PanelRect.End.X + Gap : 8;
@@ -543,9 +548,9 @@ public partial class StorageWindow : Control, INeedsMouse
             if (right - left >= _panel.GetCombinedMinimumSize().X) break;
         }
         var size = _panel.GetCombinedMinimumSize();
-        float top = inv.Size.X > 0 ? inv.Position.Y : (screen.Y - size.Y) / 2;
-        top = WindowPlacement.Below(this, screen, size.Y, top); // 0.49: below the resource bar
-        _panel.Position = new Vector2(Mathf.Round(Mathf.Max(8, right - size.X)), Mathf.Round(top));
+        var at = bag.IsOpen ? bag.PlaceBeside(_panel, size, left) : bag.PairFor(size, left);
+        _panel.Scale = new Vector2(at.Scale, at.Scale);
+        _panel.Position = new Vector2(at.WindowX, at.WindowY);
         _panel.Size = size;
     }
 

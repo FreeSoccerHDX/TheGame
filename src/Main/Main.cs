@@ -666,8 +666,7 @@ public partial class Main : Node
         if (PortalUsed(building, def)) return; // 0.37 portal window (MainPortals.cs)
         if (def.StorageSlots > 0 || DefenseRules.IsTower(def) || def.Population > 0 || BuildingUseRules.InfoWindow(def)) // 0.38: Holzfällerhütte (work area); 0.31: the watchtower window (TowerSection); 0.36: houses (who sleeps inside, OccupantsSection)
         {
-            StationWindow.Find(_hud)?.Close();
-            VillageWindow.Find(_hud)?.Close();
+            CloseItemWindows(_hud.Storage);
             _hud.Storage.Open(building.Id);
         }
         else if (MachineRules.IsMachine(def)) OpenMachine(building.Id);
@@ -1273,7 +1272,7 @@ public partial class Main : Node
         if (_state == State.Playing && e.IsActionPressed("toggle_crafting") && _session != null && !_overlay.IsOpen)
         {
             _hud.Crafting.Toggle();
-            if (_hud.Crafting.IsOpen) StationWindow.Find(_hud)?.Close(); // both would share the screen centre-left
+            if (_hud.Crafting.IsOpen) CloseItemWindows(_hud.Storage); // they would share the screen centre-left; 0.54: only a chest fits beside both
             AudioManager.Play(_hud.Crafting.IsOpen ? Sfx.InventoryOpen : Sfx.InventoryClose);
             GetViewport().SetInputAsHandled();
             return;

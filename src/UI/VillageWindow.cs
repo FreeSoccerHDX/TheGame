@@ -138,7 +138,9 @@ public partial class VillageWindow : Control, INeedsMouse
         LookOnly = lookOnly;
         if (!lookOnly) Unlock();
         _dirty = true;
-        if (Visible) HookInventoryWindow();
+        if (!Visible) return;
+        if (!far) WantInventory(); // 0.54: the hero arrived: now things can be moved
+        HookInventoryWindow();
     }
 
     /// <summary>0.32: the shown tab (TabVillage, TabStock; 0.39: TabWork).</summary>
@@ -659,7 +661,7 @@ public partial class VillageWindow : Control, INeedsMouse
             inv.QuickMove = OutOfReach ? null : DepositStack; // 0.40: from afar only a look
             inv.QuickMoveArea = OverPanel; // 0.42: dropping a slot on the window stores it
             inv.QuickMoveOne = OutOfReach ? null : DepositOne;
-            inv.QuickMoveHint = OutOfReach ? null : "Umschalt+Klick oder Ziehen: Stapel einlagern · Strg+Klick: ein Stück";
+            inv.QuickMoveHint = OutOfReach ? null : "Umschalt+Klick: Stapel · Strg+Klick: 1 Stück";
         }
         if (inv == _inventoryWindow) return;
         UnhookInventoryWindow();

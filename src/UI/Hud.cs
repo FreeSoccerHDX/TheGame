@@ -132,7 +132,7 @@ public partial class Hud : Control
         AddChild(Feed);
         AddChild(Build);
         AddChild(Inventory);
-        Build.InventoryRect = () => InventoryAnchor.WithWindow(Inventory.HomeRect, Storage.PanelRect);
+        Build.InventoryRect = () => Inventory.PairCentred ? new Rect2() : InventoryAnchor.WithWindow(Inventory.HomeRect, Storage.PanelRect); // 0.54: the panel of the selection keeps its place under a centred pair
         Build.WindowRect = () => Storage.PanelRect; // 0.49
         AddChild(Crafting);
         AddChild(Storage);

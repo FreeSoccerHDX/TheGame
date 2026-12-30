@@ -47,7 +47,7 @@ public partial class Main
         if (!PortalRules.IsPortal(def)) return false;
         if (building.Construction != null) return false;
         _hud.Crafting.Close();
-        _hud.Storage.Close();
+        CloseItemWindows(); // 0.54
         PortalWindow.Find(_hud)?.OpenFor(building.Id);
         return true;
     }
