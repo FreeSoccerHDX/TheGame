@@ -223,7 +223,7 @@ public partial class BuildingView
     {
         if (!_nodes.TryGetValue(a.Tower, out var tower)) return;
         var def = BuildingDatabase.Get(tower.Building.Def);
-        var from = tower.Node.Position + new Vector3(0f, (def?.Height ?? 5f) * 0.64f + 1.0f, 0f);
+        var from = tower.Node.Position + new Vector3(0f, BuildingModels.DeckOf(tower.Node, def) + 1.0f, 0f);
         double tx = a.ToX, tz = a.ToZ; // 0.36: the aim point (where the target will be when the arrow arrives)
         var to = new Vector3((float)(tx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, tx, tz), -0.5f) + 0.9f + HoverOf(a.Target), (float)(tz - _view.OriginZ));
         LaunchArrow(from, to);

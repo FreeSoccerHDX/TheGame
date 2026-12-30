@@ -85,6 +85,13 @@ public static class BuildingModels
     /// <summary>0.52.1: meta on a model of Look48.Rise: how high it reaches (labels and bars stay above it).</summary>
     public const string TopMeta = "top";
 
+    /// <summary>0.52.1: meta on a tower's model: height of the platform its archers stand on (as drawn, before <see cref="FitToFootprint"/>).</summary>
+    public const string DeckMeta = "deck";
+
+    /// <summary>Height of the platform of a tower as it looks now: its model's, else a share of the height of its type.</summary>
+    public static float DeckOf(Node3D building, BuildingDef def) =>
+        building?.GetNodeOrNull<Node3D>("Model") is { } m && m.HasMeta(DeckMeta) ? (float)m.GetMeta(DeckMeta) * m.Scale.Y : (def?.Height ?? 5f) * 0.64f;
+
     /// <summary>Upper end of all parts, in metres of the building node.</summary>
     static float TopOf(Node3D model)
     {
