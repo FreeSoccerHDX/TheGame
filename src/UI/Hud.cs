@@ -223,11 +223,11 @@ public partial class Hud : Control
         bool overMachine = GetNodeOrNull<MachineWindow>("Machine") is { IsOpen: true } mw && mw.PanelRect.HasPoint(mouse);
         bool overStation = GetNodeOrNull<StationWindow>("Station") is { IsOpen: true } sw && sw.PanelRect.HasPoint(mouse);
         Interaction.HoverSuppressed = ConfirmPanel.Find(this)?.IsOpen == true || Inventory.IsPointerOver || Crafting.IsPointerOver || Storage.IsPointerOver || Build.IsPointerOver || overMachine || overStation
-            || Resources.PanelRect.HasPoint(mouse) || Resources.ListRect.HasPoint(mouse) || (GetNodeOrNull<VillageWindow>("Village") is { IsOpen: true } vw && vw.PanelRect.HasPoint(mouse))
+            || HudNotices.Find(this)?.HasPoint(mouse) == true || Resources.PanelRect.HasPoint(mouse) || Resources.ListRect.HasPoint(mouse) || (GetNodeOrNull<VillageWindow>("Village") is { IsOpen: true } vw && vw.PanelRect.HasPoint(mouse))
             || (GetNodeOrNull<ResearchWindow>("Research") is { IsOpen: true } rw && rw.PanelRect.HasPoint(mouse)) // 0.12
             || (GetNodeOrNull<WikiWindow>("Wiki") is { IsOpen: true } ww && ww.PanelRect.HasPoint(mouse)); // 0.42 help
         Players.Visible = WantPlayerList();
-        _toast.OffsetTop = Mathf.Max(64, Mathf.Max(AgeProgressBanner.BottomOf(this), RaidHud.BottomOf(this)) + 8); // 0.15: below a running age advance
+        _toast.OffsetTop = Mathf.Max(64, Mathf.Max(HudNotices.BottomOf(this), Mathf.Max(AgeProgressBanner.BottomOf(this), RaidHud.BottomOf(this))) + 8); // 0.15: below a running age advance; 0.54: and the notices
         // The crafting window sits on the left: the debug window moves beside it while both are open.
         float debugX = Crafting.IsOpen && Crafting.PanelRect.Size.X > 0 ? Crafting.PanelRect.End.X + 12 : 18;
         if (Debug.Position.X != debugX) Debug.Position = new Vector2(debugX, 18);

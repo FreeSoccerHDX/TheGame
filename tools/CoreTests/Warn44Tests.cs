@@ -61,6 +61,9 @@ public static class Warn44Tests
         Assert.Equal(WarningRules.KindHunger, WarningRules.ForWaitReason(WaitReasons.Starving)?.Kind, "hunger");
         Assert.True(WarningRules.ForWaitReason(WaitReasons.Sleeping) == null && WarningRules.ForWaitReason(null) == null, "ordinary waits are no warning");
         Assert.True(WarningRules.IsDanger(WarningRules.KindRaid) && !WarningRules.IsDanger(WarningRules.KindStoreFull), "danger kinds");
+        Assert.True(WarningRules.LevelOf(WarningRules.KindRaid) == WarningLevel.Attack && WarningRules.LevelOf(WarningRules.KindAttack) == WarningLevel.Attack
+            && WarningRules.LevelOf(WarningRules.KindFallen) == WarningLevel.Loss && WarningRules.LevelOf(WarningRules.KindTownCentre) == WarningLevel.Loss
+            && WarningRules.LevelOf(WarningRules.KindPower) == WarningLevel.Hint && WarningRules.LevelOf("other") == WarningLevel.Hint, "levels: attack, loss, hint");
         Assert.True(WarningRules.TextRaid("Osten", "kleine Bande").StartsWith("Überfall aus Osten"), "raid text");
     }
 

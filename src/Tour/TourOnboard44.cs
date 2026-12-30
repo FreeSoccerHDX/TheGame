@@ -70,12 +70,13 @@ public partial class Main
             bool tasksOk = listShown && first0 == "[ ] Holz sammeln 0/20" && first1 == "[x] Holz sammeln" && saved1 && stays
                 && ui.TasksTitle.Contains($"Aufgaben {chapter.Count(t => _tasks44.IsDone(t.Id))}/{chapter.Count} · {TechDatabase.Ages[0].Name}");
 
-            // 1b) The warning column (agent D, also top left) starts below the open list, moves up when it folds.
+            // 1b) The open warning history (agent D, also top left) starts below the open list, moves up when it folds.
             var column = Warnings;
             column?.Log.Clear();
             for (int i = 0; i < 3; i++) column?.Log.Add("test", $"Testwarnung {i}", TestClock);
+            if (column is { Expanded: false }) column.Toggle(); // 0.54: closed only the chip beside the help button
             await Frames(6);
-            bool Clear() => column != null && column.Visible && column.PanelRect.Position.Y >= ui.TaskRect.End.Y && !column.PanelRect.Intersects(ui.TaskRect);
+            bool Clear() => column != null && column.PanelRect.Size.Y > 0 && column.PanelRect.Position.Y >= ui.TaskRect.End.Y && !column.PanelRect.Intersects(ui.TaskRect);
             bool belowOpen = Clear();
             float topOpen = column?.PanelRect.Position.Y ?? 0;
             await Shot(dir, "onboard44_warnings");
@@ -91,7 +92,7 @@ public partial class Main
             bool unfolded = !ui.TasksCollapsed && !_tasks44.Collapsed;
             bool belowAgain = Clear();
             GD.Print(Inv($"[auto] onboard44: warning column below the task list: open {belowOpen} (top {topOpen:0}, list ends {ui.TaskRect.End.Y:0}), folded moves up {belowFolded}, unfolded {belowAgain} ok={belowOpen && belowFolded && belowAgain}"));
-            column?.Log.Clear();
+            column?.Reset();
 
             // 3) Key bar: world keys, build menu keys; tip on the first build menu only.
             bool keysWorld = ui.KeyBarShown && ui.KeyBarText.Contains("Bauen") && ui.KeyBarText.Contains("laufen");
