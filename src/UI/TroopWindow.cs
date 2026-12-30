@@ -11,8 +11,8 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.30 military: window of a troop building (Kaserne: Krieger and Speerträger; Schießstand: Bogenschützen).
-/// One card per troop kind (description, values, cost, "Ausbilden" ×1 / ×5 with the reason when not
-/// possible), the queue with the progress of the first soldier and "Letzten abbrechen" (refund), the
+/// One compact row per troop kind (0.54: picture, name, values, cost as have / need, amount and "Ausbilden"; description,
+/// attack interval and origin of the weapon in the tooltip; a kind not researched yet is a slim row at the end), the queue with the progress of the first soldier and "Letzten abbrechen" (refund), the
 /// population line (housing, soldiers, upkeep, hungry warning), the rally point ("Sammelpunkt setzen":
 /// the next right click on the ground sets it, see UnitView) and "Forschung" (0.37: the research page of the
 /// Kriegsakademie; troop buildings no longer research themselves). Shows session.Buildings / Village / Units, so every member of the team sees the same; sends
@@ -23,13 +23,14 @@ public partial class TroopWindow : Control, INeedsMouse
     static int Team => VillageRules.LocalTeam;
 
     readonly PanelContainer _panel;
-    readonly Label _title, _subtitle, _population, _queueText, _rally;
+    readonly Label _title, _population, _hungry, _queueText, _rally;
     readonly VBoxContainer _cards;
     readonly ProgressBar _bar;
     readonly Button _cancel, _rallyButton, _research;
     readonly Dictionary<string, Button> _train = new();
     readonly Dictionary<string, AmountSelector> _counts = new(); // 0.49
-    readonly Dictionary<string, Label> _locks = new(); // 0.33: "Benötigt: Forschung …" per card
+    readonly Dictionary<string, Control> _rows = new(); // 0.54: the row carries the long tooltip
+    readonly Dictionary<string, Label> _locks = new(); // 0.33: "Benötigt: Forschung …" or why nothing can be trained
     readonly Dictionary<string, HFlowContainer> _costs = new(); // 0.49: costs per card in one line with symbols (missing in red)
 
     WorldSession _session;
@@ -63,12 +64,15 @@ public partial class TroopWindow : Control, INeedsMouse
     }
 
     ScrollContainer _cardScroll;
+    readonly VBoxContainer _col;
 
     /// <summary>0.45: the cards scroll when the window would not fit on the screen.</summary>
     void FitCards()
     {
+        _col.CustomMinimumSize = new Vector2(Mathf.Clamp(GetViewportRect().Size.X - 56f, 560f, 900f), 0f); // 0.54: wide enough for values and costs in one line each
         float rest = _panel.GetCombinedMinimumSize().Y - _cardScroll.GetCombinedMinimumSize().Y;
-        float height = Mathf.Max(160f, Mathf.Min(_cards.GetCombinedMinimumSize().Y, GetViewportRect().Size.Y - rest - Mathf.Max(16f, WindowPlacement.BarBottom(this)) - 8f)) /* 0.49: below the resource bar */;
+        float cards = _cards.GetCombinedMinimumSize().Y;
+        float height = Mathf.Max(Mathf.Min(160f, cards), Mathf.Min(cards, GetViewportRect().Size.Y - rest - Mathf.Max(16f, WindowPlacement.BarBottom(this)) - 8f)) /* 0.49: below the resource bar */;
         if (Mathf.Abs(_cardScroll.CustomMinimumSize.Y - height) < 0.5f) return;
         _cardScroll.CustomMinimumSize = new Vector2(0f, height);
         _panel.ResetSize();
@@ -92,17 +96,18 @@ public partial class TroopWindow : Control, INeedsMouse
         var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
         _panel.AddChild(margin);
         var col = CraftingStyle.Quiet(UiTheme.VBox(8));
-        col.CustomMinimumSize = new Vector2(640, 0);
+        _col = col;
         margin.AddChild(col);
 
         var header = CraftingStyle.Quiet(UiTheme.HBox(12));
         col.AddChild(header);
         _title = CraftingStyle.Text("Kaserne", 24, UiTheme.Text, bold: true);
         header.AddChild(_title);
-        _subtitle = CraftingStyle.Text("Truppen ausbilden", 15, UiTheme.AccentHover);
-        _subtitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _subtitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        header.AddChild(_subtitle);
+        _population = CraftingStyle.Text("", 14, UiTheme.TextDim);
+        _population.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _population.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _population.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        header.AddChild(_population);
         _research = CraftingStyle.SmallButton("Forschung", 110, 30, 14);
         _research.Name = "Research";
         _research.FocusMode = FocusModeEnum.None;
@@ -119,11 +124,12 @@ public partial class TroopWindow : Control, INeedsMouse
         header.AddChild(WikiWindow.Spot()); // 0.49: "?" beside ×
         header.AddChild(close);
 
-        _population = CraftingStyle.Text("", 14, UiTheme.TextDim);
-        _population.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        col.AddChild(_population);
+        _hungry = CraftingStyle.Text("", 14, CraftingStyle.Missing, bold: true); // only while the food does not suffice
+        _hungry.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _hungry.Visible = false;
+        col.AddChild(_hungry);
 
-        _cards = CraftingStyle.Quiet(UiTheme.VBox(8));
+        _cards = CraftingStyle.Quiet(UiTheme.VBox(6));
         _cardScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; // 0.45: four kinds at the Kaserne
         _cards.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _cardScroll.AddChild(_cards);
@@ -234,15 +240,16 @@ public partial class TroopWindow : Control, INeedsMouse
         var def = BuildingDatabase.Get(b?.Def);
         if (b == null || def == null) return;
         var kinds = MilitaryRules.TrainedAt(def.Id).ToList();
-        string key = def.Id + "|" + string.Join(",", kinds.Select(k => k.Id));
+        var locks = kinds.ToDictionary(k => k.Id, k => MilitaryRules.TroopLock(k, _session.Tech?.Of(Team)));
+        kinds = kinds.OrderBy(k => locks[k.Id] != null).ToList(); // 0.54: what can be trained first
+        string key = def.Id + "|" + string.Join(",", kinds.Select(k => k.Id + (locks[k.Id] != null ? "-" : "")));
         if (key != _shownKey)
         {
             _shownKey = key;
-            BuildCards(kinds);
+            BuildCards(kinds, locks);
         }
         _title.Text = def.Name;
         _tower.Show(b, _session); // 0.45
-        _subtitle.Text = string.Join(", ", kinds.Select(k => k.Plural)) + " ausbilden";
         _research.Visible = WarAcademyRules.Techs().Count > 0; // 0.37: always the Kriegsakademie's page
 
         var buildings = _session.Buildings.All;
@@ -251,10 +258,9 @@ public partial class TroopWindow : Control, INeedsMouse
         int allQueued = VillageRules.Queued(buildings, Team) + MilitaryRules.Queued(buildings, Team);
         int upkeep = _session.Units == null ? 0 : MilitaryRules.Upkeep(_session.Units.All.Where(u => u.Team == Team && MilitaryRules.IsSoldier(u)));
         int food = _session.Village?.Count(Team, VillageRules.Food) ?? 0;
-        string pop = $"Bewohner {workers} / {cap} (davon {Plural.Soldiers(soldiers)}) · Unterhalt {upkeep} Nahrung pro Minute · Nahrung im Lager {food}";
-        if (upkeep > food) pop += " · Achtung: die Nahrung reicht nicht für den Unterhalt";
-        _population.Text = pop;
-        _population.AddThemeColorOverride("font_color", upkeep > food ? UiTheme.Danger : UiTheme.TextDim);
+        _population.Text = $"Bewohner {workers}/{cap} · Soldaten {soldiers} · Unterhalt {upkeep} Nahrung/min";
+        _hungry.Visible = upkeep > food;
+        _hungry.Text = upkeep > food ? $"Nahrung reicht nicht für den Unterhalt: nur {food} im Lager" : ""; // soldiers eat from the stockpile, never from a backpack
 
         OutOfReach = RemoteView.OutOfReach(this, b, RemoteView.VillageRange(def)); // 0.40: the authority trains only with the hero nearby
         var q = b.Troops;
@@ -262,25 +268,18 @@ public partial class TroopWindow : Control, INeedsMouse
         var purse = PaySource.Of(_session.Village, Team, _session.Inventory); // 0.39: stockpile, then the own backpack
         foreach (var k in kinds)
         {
+            if (_rows.TryGetValue(k.Id, out var row) && IsInstanceValid(row)) row.TooltipText = RowTooltip(k, locks[k.Id] != null, purse);
             if (!_train.TryGetValue(k.Id, out var btn) || !IsInstanceValid(btn)) continue;
             string problem = MilitaryRules.TrainProblem(k, queued, workers, allQueued, cap, purse);
             if (b.Construction != null) problem = "Noch im Bau";
             if (VillageRules.TeamOf(b) != Team) problem = DiplomacyRules.TextNotYours;
-            string locked = MilitaryRules.TroopLock(k, _session.Tech?.Of(Team));
-            if (locked != null && problem != DiplomacyRules.TextNotYours)
-                problem = $"{k.Name} ist noch nicht freigeschaltet.\n{locked}\n(Knopf „Forschung“ oben rechts: Kriegsakademie)"; // 0.33 unlocks, 0.37 academy
-            if (OutOfReach && locked == null && problem != DiplomacyRules.TextNotYours) problem = RemoteView.TextFar + "\n" + RemoteView.TipTrainFar; // 0.40
-            if (_locks.TryGetValue(k.Id, out var lockLabel) && IsInstanceValid(lockLabel))
-            {
-                lockLabel.Visible = locked != null;
-                lockLabel.Text = locked ?? "";
-            }
+            if (OutOfReach && problem != DiplomacyRules.TextNotYours) problem = RemoteView.TextFar + "\n" + RemoteView.TipTrainFar; // 0.40
             var costRows = TableRules.CostRows(k.Cost, purse.Have); // 0.36: what the village has / needs
-            // 0.49: a grey button says why on the card (no room to live, full queue); missing goods are red in the cost line.
-            if (locked == null && problem != null && !OutOfReach && lockLabel != null && IsInstanceValid(lockLabel) && TableRules.AllThere(costRows))
+            // 0.49: a grey button says why in the row (no room to live, full queue); missing goods are red in the cost line.
+            if (_locks.TryGetValue(k.Id, out var reason) && IsInstanceValid(reason))
             {
-                lockLabel.Visible = true;
-                lockLabel.Text = problem;
+                reason.Visible = problem != null && !OutOfReach && TableRules.AllThere(costRows);
+                reason.Text = reason.Visible ? problem : "";
             }
             _counts.TryGetValue(k.Id, out var count);
             if (count != null)
@@ -289,7 +288,6 @@ public partial class TroopWindow : Control, INeedsMouse
                 count.SetEnabled(problem == null);
             }
             int n = count?.Value ?? 1;
-            if (_weapons.TryGetValue(k.Id, out var w) && IsInstanceValid(w.Label)) w.Label.Text = WeaponText(k, w.Need); // 0.49
             if (_costs.TryGetValue(k.Id, out var line) && IsInstanceValid(line)) CostLine(line, k.Cost, n, purse);
             btn.Text = n > 1 ? $"{n} ausbilden" : "Ausbilden";
             btn.Disabled = problem != null;
@@ -322,48 +320,61 @@ public partial class TroopWindow : Control, INeedsMouse
         _rallyButton.Text = q?.Rally == true ? "Sammelpunkt versetzen" : "Sammelpunkt setzen"; // 0.34
     }
 
-    void BuildCards(List<TroopDef> kinds)
+    void BuildCards(List<TroopDef> kinds, Dictionary<string, string> locks)
     {
-        foreach (var c in _cards.GetChildren()) c.QueueFree();
+        foreach (var c in _cards.GetChildren())
+        {
+            ((Control)c).Visible = false; // gone at the end of the frame, must not count for the height until then
+            c.QueueFree();
+        }
         _train.Clear();
+        _rows.Clear();
         _locks.Clear();
         _costs.Clear();
-        _weapons.Clear();
         _counts.Clear();
         foreach (var k in kinds)
         {
+            bool locked = locks[k.Id] != null;
             var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, Name = k.Id };
-            box.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+            box.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.Section with { A = locked ? 0.5f : 0.9f }, 8, UiTheme.Line(0.05f), 1, 10, locked ? 4 : 6));
             _cards.AddChild(box);
+            _rows[k.Id] = box;
             var row = CraftingStyle.Quiet(UiTheme.HBox(12));
             box.AddChild(row);
+            var picture = CraftingStyle.Icon(PictureOf(k), locked ? 28 : 52);
+            row.AddChild(picture);
+            if (locked)
+            {
+                picture.Modulate = new Color(1f, 1f, 1f, 0.5f);
+                row.AddChild(CraftingStyle.Text(k.Name, 15, UiTheme.TextDim, bold: true));
+                var need = CraftingStyle.Text(locks[k.Id], 13, UiTheme.TextDim);
+                need.Name = "Lock";
+                need.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                need.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                need.HorizontalAlignment = HorizontalAlignment.Right;
+                row.AddChild(need);
+                _locks[k.Id] = need;
+                continue;
+            }
+
             var text = CraftingStyle.Quiet(UiTheme.VBox(2));
             text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            text.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(text);
-            text.AddChild(CraftingStyle.Text(k.Name, 17, UiTheme.Text, bold: true));
-            var desc = CraftingStyle.Text(k.Description, 13, UiTheme.TextDim);
-            desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            text.AddChild(desc);
-            text.AddChild(CraftingStyle.Text(MilitaryRules.StatsText(k), 13, UiTheme.Text));
-            if (k.Id == MilitaryRules.Archer) text.AddChild(CraftingStyle.Text(CraftSources.TextArchersNoArrows, 12, UiTheme.TextDim)); // 0.40
-            text.AddChild(CraftingStyle.Text($"Dauer {k.TrainSeconds:0} s · Unterhalt {k.Upkeep} Nahrung/min · Kosten", 13, UiTheme.AccentHover));
-            var costs = new HFlowContainer { Name = "Costs", MouseFilter = MouseFilterEnum.Ignore };
-            costs.AddThemeConstantOverride("h_separation", 12);
-            text.AddChild(costs);
+            var head = Flow(text, 12);
+            head.AddChild(CraftingStyle.Text(k.Name, 17, UiTheme.Text, bold: true));
+            head.AddChild(CraftingStyle.Text(TimeText(k), 13, UiTheme.TextDim));
+            Values(Flow(text, 12), k);
+            var costs = Flow(text, 12);
+            costs.Name = "Costs";
             _costs[k.Id] = costs;
-            if (string.Join(" und ", k.Cost.Where(c => GearRules.IsVillageWeapon(c.Item)).Select(c => $"{ItemDatabase.Amount(c.Item, c.Amount)}")) is { Length: > 0 } weapons) // 0.34: troops need a weapon from the stockpile
-            {
-                var wl = CraftingStyle.Text("", 12, UiTheme.TextDim);
-                _weapons[k.Id] = (wl, weapons);
-                wl.Name = "WeaponNeed";
-                wl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                text.AddChild(wl);
-            }
-            var lockText = CraftingStyle.Text("", 13, UiTheme.Danger, bold: true);
-            lockText.Name = "Lock";
-            lockText.Visible = false;
-            text.AddChild(lockText);
-            _locks[k.Id] = lockText;
+            var reason = CraftingStyle.Text("", 13, CraftingStyle.Missing, bold: true);
+            reason.Name = "Lock";
+            reason.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            reason.Visible = false;
+            text.AddChild(reason);
+            _locks[k.Id] = reason;
+
             var buttons = CraftingStyle.Quiet(UiTheme.VBox(6));
             buttons.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(buttons);
@@ -383,39 +394,94 @@ public partial class TroopWindow : Control, INeedsMouse
         }
     }
 
-    /// <summary>0.49: the line below the cost of a troop kind and "1 Schwert und 1 Plattenrüstung".</summary>
-    readonly Dictionary<string, (Label Label, string Need)> _weapons = new();
-
-    /// <summary>0.49: where the weapons come from in the clan's age: "… Hergestellt: Waffenwerkbank oder Waffenschmiede" / "Waffenschmiede (Arbeiter) – braucht Zeitalter Handwerk".</summary>
-    string WeaponText(TroopDef k, string need)
+    static HFlowContainer Flow(Control parent, int gap)
     {
-        var tech = _session?.Tech?.Of(Team);
-        var items = k.Cost.Where(c => GearRules.IsVillageWeapon(c.Item)).Select(c => c.Item).ToList();
-        string item = items.Find(i => CraftSources.Of(i, tech).TrueForAll(s => s.Lock != null)) ?? items[0]; // the one nobody can make yet
-        return $"Braucht {need} aus dem Dorflager oder deinem Inventar. Hergestellt: {CraftSources.Short(item, tech)}";
+        var flow = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+        flow.AddThemeConstantOverride("h_separation", gap);
+        flow.AddThemeConstantOverride("v_separation", 2);
+        parent.AddChild(flow);
+        return flow;
     }
 
-    /// <summary>The line about the weapons of a troop kind (tests).</summary>
-    internal string WeaponNeedText(string kind) => _weapons.TryGetValue(kind, out var w) && IsInstanceValid(w.Label) ? w.Label.Text : "";
+    /// <summary>0.54: picture of a troop kind: that of its research, else its weapon, else the first thing it costs.</summary>
+    static string PictureOf(TroopDef k) =>
+        TechDatabase.Get(k.Tech ?? "")?.Icon is { Length: > 0 } icon ? icon
+        : (k.Cost.Find(c => GearRules.IsVillageWeapon(c.Item)) ?? k.Cost.FirstOrDefault())?.Item;
 
-    /// <summary>0.49: symbol and "have / need" of every material side by side, for the chosen number.</summary>
+    static string TimeText(TroopDef k) => $"Dauer {k.TrainSeconds:0} s · Unterhalt {k.Upkeep} Nahrung/min";
+
+    /// <summary>0.54: the values side by side: health, damage and armour with a symbol, the rest in short words (in full: MilitaryRules.StatsText).</summary>
+    static void Values(HFlowContainer line, TroopDef k)
+    {
+        void Add(Control symbol, string text)
+        {
+            var part = CraftingStyle.Quiet(UiTheme.HBox(4));
+            if (symbol != null) part.AddChild(symbol);
+            part.AddChild(CraftingStyle.Text(text.Replace('.', ','), 13, UiTheme.Text));
+            line.AddChild(part);
+        }
+        static Control Symbol(string file) => HudIcons.Icon(GameData.IconFile(file), 18);
+        Add(new VitalsIcon
+        {
+            IconKind = VitalsIcon.Kind.Health, Tint = UiTheme.Danger, CustomMinimumSize = new Vector2(16, 16),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore,
+        }, $"{k.Health:0}");
+        Add(Symbol("sword.png"), k.Siege ? $"{k.BuildingDamage:0} an Gebäuden" : $"{k.Damage:0}");
+        if (k.SplashDamage > 0f) Add(null, $"{k.SplashDamage:0} am Einschlag");
+        Add(Symbol("iron_cuirass.png"), $"{k.Armour:0}");
+        if (k.MinRange > 0f) Add(null, $"Reichweite {k.MinRange:0} bis {k.Range:0} m");
+        else if (k.Ranged) Add(null, $"Reichweite {k.Range:0} m");
+        else if (!k.Siege) Add(null, $"Reichweite {k.Reach:0.0#} m");
+        if (k.Flying) Add(null, "fliegt");
+        if (k.ArmourPierce > 0f) Add(null, $"durchschlägt {k.ArmourPierce:0} Rüstung");
+        if (k.BeastBonus > 1f) Add(null, $"+{(k.BeastBonus - 1f) * 100:0} % gegen Wölfe");
+        if (k.MountedBonus > 1f) Add(null, $"+{(k.MountedBonus - 1f) * 100:0} % gegen Reiter");
+        if (k.ChargeBonus > 1f) Add(null, $"Anritt ×{k.ChargeBonus:0}");
+        if (k.Speed > 1.3f || k.Speed < 0.8f) Add(null, $"Tempo ×{k.Speed:0.0#}");
+    }
+
+    /// <summary>0.54: what the row leaves out: description, all values in words and where the weapons are made; a locked kind also time and cost.</summary>
+    string RowTooltip(TroopDef k, bool locked, PaySource purse)
+    {
+        var lines = new List<string> { k.Description, MilitaryRules.StatsText(k) };
+        if (k.Id == MilitaryRules.Archer) lines.Add(CraftSources.TextArchersNoArrows); // 0.40
+        var tech = _session?.Tech?.Of(Team);
+        foreach (var c in k.Cost.Where(c => GearRules.IsVillageWeapon(c.Item)))
+            if (CraftSources.Short(c.Item, tech) is { Length: > 0 } made) lines.Add($"{ItemDatabase.NameOf(c.Item)} kommt aus: {made}"); // 0.49
+        if (locked)
+        {
+            lines.Add(TimeText(k));
+            lines.Add(UiTables.Rich(TableRules.CostRows(k.Cost, purse.Have)));
+        }
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// 0.49: symbol and "have / need" of every material side by side, for the chosen number. 0.54: "have" counts the stockpile and
+    /// the own backpack; a small basket marks what the backpack adds, the tooltip names both.
+    /// </summary>
     static void CostLine(HFlowContainer line, IEnumerable<BuildCost> cost, int n, PaySource purse)
     {
         var list = cost.ToList();
         if (line.GetChildCount() != list.Count)
             foreach (var c in list)
             {
-                var part = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass, TooltipText = VillageRules.NameOf(c.Item) };
+                var part = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
                 part.AddThemeConstantOverride("separation", 4);
                 part.AddChild(CraftingStyle.Icon(VillageRules.IconItemOf(c.Item), 22));
                 part.AddChild(CraftingStyle.Text("", 13, UiTheme.Text));
+                part.AddChild(HudIcons.Icon(GameData.IconFile("tech_basket.png"), 16));
                 line.AddChild(part);
             }
         for (int i = 0; i < list.Count; i++)
         {
-            int have = purse.Have(list[i].Item), need = list[i].Amount * n;
-            var label = line.GetChild(i).GetChild<Label>(1);
-            label.Text = $"{VillageRules.NameOf(list[i].Item)} {have}/{need}";
+            string item = list[i].Item;
+            int have = purse.Have(item), pack = purse.Pack(item), need = list[i].Amount * n;
+            var part = line.GetChild<Control>(i);
+            part.TooltipText = VillageRules.NameOf(item) + "\n" + (pack > 0 ? $"Lager {purse.Stock(item)} + Inventar {pack}" : $"Lager {purse.Stock(item)}");
+            part.GetChild<Control>(2).Visible = pack > 0;
+            var label = part.GetChild<Label>(1);
+            label.Text = $"{have}/{need}";
             label.AddThemeColorOverride("font_color", have >= need ? UiTheme.Text : CraftingStyle.Missing);
         }
     }
@@ -443,9 +509,11 @@ public partial class TroopWindow : Control, INeedsMouse
     /// <summary>0.49: the amount selector of a troop kind (tests).</summary>
     public AmountSelector CountOf(string kind) => _counts.TryGetValue(kind, out var c) && IsInstanceValid(c) ? c : null;
     public string QueueText => _queueText.Text;
-    public string PopulationText => _population.Text;
+    public string PopulationText => _hungry.Visible ? _population.Text + " · " + _hungry.Text : _population.Text;
     /// <summary>0.33 (tests): the card's "Benötigt: Forschung …" line ("" when the kind is unlocked) and the train button state.</summary>
     public string LockText(string kind) => _locks.TryGetValue(kind, out var l) && IsInstanceValid(l) && l.Visible ? l.Text : "";
     public bool TrainDisabled(string kind) => !_train.TryGetValue(kind, out var b) || !IsInstanceValid(b) || b.Disabled;
-    public string TrainTooltip(string kind) => _train.TryGetValue(kind, out var b) && IsInstanceValid(b) ? b.TooltipText : "";
+    /// <summary>Tooltip of the button; a locked kind has none (0.54), there it is the tooltip of the row.</summary>
+    public string TrainTooltip(string kind) => _train.TryGetValue(kind, out var b) && IsInstanceValid(b) ? b.TooltipText
+        : _rows.TryGetValue(kind, out var r) && IsInstanceValid(r) ? r.TooltipText : "";
 }

@@ -104,7 +104,7 @@ public partial class Main
             await Shot(dir, "cavalry_locked_720p");
             window.Size = oldSize;
             await Wait(0.4);
-            GD.Print($"[auto] cavalry: window {open}, Reiter locked '{lockText}', button off {disabled}, tooltip '{tip.Replace("\n", " | ")}', 720p fits {fits} ({pr.Size.X:0}×{pr.Size.Y:0}) ok={open && lockText.Contains("Reiterei") && disabled && tip.Contains("Benötigt: Forschung") && fits}");
+            GD.Print($"[auto] cavalry: window {open}, Reiter locked '{lockText}', button off {disabled}, tooltip '{tip.Replace("\n", " | ")}', 720p fits {fits} ({pr.Size.X:0}×{pr.Size.Y:0}) ok={open && lockText.Contains("Reiterei") && lockText.Contains("Benötigt: Forschung") && disabled && tip.Contains("Leben") && tip.Contains("Anritt") && fits}");
 
             // 2) "Forschung" opens the Kriegsakademie's research (0.37); "Reiterei" is researched there (real clicks, time skipped).
             if (open) Click(w.ResearchRect.GetCenter());
