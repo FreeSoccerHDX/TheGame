@@ -118,7 +118,7 @@ public static partial class IndustryModels46
     }
 
     /// <summary>A toothed wheel facing -Z. <paramref name="spin"/> 0..3 = it turns with this speed, -1 = fixed.</summary>
-    static Node3D Gear(Node3D parent, float radius, int teeth, Material mat, Vector3 at, int spin = -1, float speed = 1f, float depth = 0.1f)
+    internal static Node3D Gear(Node3D parent, float radius, int teeth, Material mat, Vector3 at, int spin = -1, float speed = 1f, float depth = 0.1f)
     {
         var g = new Node3D { Position = at };
         if (spin >= 0)
@@ -141,7 +141,7 @@ public static partial class IndustryModels46
     }
 
     /// <summary>A copper coil on a post with glowing rings.</summary>
-    static void Coil(Node3D parent, float x, float y, float z, float scale)
+    internal static void Coil(Node3D parent, float x, float y, float z, float scale)
     {
         Cyl(parent, 0.14f * scale, 0.2f * scale, 0.2f * scale, SmeltModels.Iron, x, y + 0.1f * scale, z);
         Cyl(parent, 0.09f * scale, 0.09f * scale, 1.1f * scale, Copper, x, y + 0.72f * scale, z);
