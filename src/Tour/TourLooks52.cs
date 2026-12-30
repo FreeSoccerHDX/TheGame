@@ -25,19 +25,33 @@ public partial class Main
             m.Free();
             return all;
         }
+        static float Top(BuildingDef def, int look)
+        {
+            var m = BuildingModels.Create(def, look);
+            if (m == null) return 0f;
+            var holder = new Node3D();
+            holder.AddChild(m);
+            float top = BuildingModels.HeightOf(holder, def);
+            holder.Free();
+            return top;
+        }
         var same = new List<string>();
+        var flat = new List<string>();
         int checkedLooks = 0;
         foreach (var def in BuildingDatabase.All)
         {
-            bool town = StoreRules.IsTownCentre(def);
-            if (!town && !LevelLooks.Has(def) && !HousingRules.HasLevels(def)) continue;
-            int looks = town ? TechDatabase.Ages.Count : 3;
-            var seen = Enumerable.Range(0, looks).Select(i => Print(def, i)).ToList();
+            var all = LevelLooks.All(def); // every combination of its upgrade lines
+            int looks = all.Count;
+            if (looks < 2) continue;
+            var seen = all.Select(l => Print(def, l.Key)).ToList();
+            // Each step of the building itself is higher than the one before (the town centre's last ages are about equal).
+            var high = all.Where(l => l.Store + l.Speed + l.Focus == 0).Select(l => Top(def, l.Key)).ToList();
+            if (high.Count > 1 && !(high[^1] > high[0] * 1.3f) && !StoreRules.IsStore(def)) flat.Add($"{def.Id} {high[0]:0.0}-{high[^1]:0.0}");
             checkedLooks += looks;
             if (seen.Contains("") || seen.Distinct().Count() < looks) same.Add(def.Id);
             await Frames(1);
         }
-        GD.Print($"[auto] looks52: {checkedLooks} looks, buildings with two equal looks: {(same.Count == 0 ? "none" : string.Join(" ", same))} ok={same.Count == 0 && checkedLooks > 60}");
+        GD.Print($"[auto] looks52: {checkedLooks} looks, buildings with two equal looks: {(same.Count == 0 ? "none" : string.Join(" ", same))}, hardly growing: {(flat.Count == 0 ? "none" : string.Join(" ", flat))} ok={same.Count == 0 && flat.Count == 0 && checkedLooks > 150}");
 
         // 2) In the world: an upgrade and a new age change the model that stands there.
         var made = new List<long>();
