@@ -53,10 +53,31 @@ public static class SteamModels
             var p = puff.Position;
             p.Y += (float)delta * 0.9f;
             p.X += (float)delta * 0.15f;
-            if (p.Y > 2.4f) p = new Vector3(0, 0, 0);
+            var from = puff.HasMeta(FromMeta) ? puff.GetMeta(FromMeta).AsVector3() : Vector3.Zero; // 0.52.1: several stacks
+            if (p.Y > from.Y + 2.4f) p = from;
             puff.Position = p;
-            float s = 0.5f + p.Y * 0.55f;
+            float s = 0.5f + (p.Y - from.Y) * 0.55f;
             puff.Scale = new Vector3(s, s, s);
+        }
+    }
+
+    static readonly StringName FromMeta = "from";
+
+    /// <summary>0.52.1: smoke at a further chimney of a model that has <see cref="AddSmoke"/>; the same node shows and moves it.</summary>
+    public static void MoreSmoke(Node3D root, Vector3 at)
+    {
+        var smoke = root.GetNode<Node3D>(SmokeName);
+        var from = at - smoke.Position;
+        for (int i = 0; i < 4; i++)
+        {
+            var puff = new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 0.22f, Height = 0.44f, RadialSegments = 8, Rings = 4 },
+                MaterialOverride = SmokeMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Position = from + new Vector3(0.05f * i, 0.3f + i * 0.55f, 0),
+            };
+            puff.SetMeta(FromMeta, from);
+            smoke.AddChild(puff);
         }
     }
 

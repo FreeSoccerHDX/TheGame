@@ -77,9 +77,27 @@ public static partial class IndustryModels46
         if (model.Part<Node3D>(SkipName) is { } skip)
         {
             float s = 0.5f - 0.5f * Mathf.Cos((float)t * 0.7f); // up and down again
-            skip.Position = SkipLow.Lerp(SkipHigh, s);
+            skip.Position = skip.HasMeta(HighMeta) ? skip.GetMeta(LowMeta).AsVector3().Lerp(skip.GetMeta(HighMeta).AsVector3(), s) : SkipLow.Lerp(SkipHigh, s);
         }
     }
+
+    static readonly StringName LowMeta = "low", HighMeta = "high";
+
+    /// <summary>0.52.1: the moving parts of a blast furnace's hoist for Look48.BlastFurnaceLevels: the skip between low and high, the winch wheel.</summary>
+    internal static void HoistParts(Node3D root, Vector3 low, Vector3 high, Vector3 winch)
+    {
+        var dir = high - low;
+        var skip = new Node3D { Name = SkipName, Position = low, RotationDegrees = new Vector3(0, 0, Mathf.RadToDeg(Mathf.Atan2(dir.Y, dir.X))) };
+        skip.SetMeta(LowMeta, low);
+        skip.SetMeta(HighMeta, high);
+        root.AddChild(skip);
+        Box(skip, 0.52f, 0.34f, 0.34f, SmeltModels.Iron, 0, 0, 0);
+        Box(skip, 0.42f, 0.1f, 0.24f, SmeltModels.CoalMat, 0, 0.16f, 0);
+        Gear(root, 0.3f, 10, Brass, winch, 0, 1.6f, 0.09f);
+    }
+
+    /// <summary>0.52.1: a channel of a casting bed that glows while iron is cast.</summary>
+    internal static void Channel(Node3D root, Vector3 size, Vector3 at) => Lamp(Box(root, size.X, size.Y, size.Z, MeltCold, at.X, at.Y, at.Z), "melt");
 
     static void Spin(Node3D part, double delta)
     {

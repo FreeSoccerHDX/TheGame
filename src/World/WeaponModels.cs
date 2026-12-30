@@ -30,6 +30,9 @@ public static class WeaponModels
     };
     static StandardMaterial3D EmberOff => Mat(ref _emberOff, new Color(0.16f, 0.12f, 0.1f), 1f);
 
+    /// <summary>0.52.1: the forge without fire, for the models of Look48.WeaponSmithLevels.</summary>
+    internal static Material ColdFire => EmberOff;
+
     /// <summary>Model of the Waffenwerkbank or the Waffenschmiede, or null for other ids.</summary>
     public static Node3D Create(string id, BuildingDef def) => id switch
     {
