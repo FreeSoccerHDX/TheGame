@@ -13,9 +13,9 @@ namespace Gnomeworks.UI;
 public partial class UnitSlotView : PanelContainer
 {
     public const float SlotSize = 38f;
-    static readonly StyleBoxFlat EmptyStyle = UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 6, new Color(1, 1, 1, 0.07f), 1, 0, 0);
-    static readonly StyleBoxFlat FilledStyle = UiTheme.Box(new Color(0.10f, 0.175f, 0.225f), 6, new Color(1, 1, 1, 0.12f), 1, 0, 0);
-    static readonly StyleBoxFlat WarnStyle = UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 6, UiTheme.Warning with { A = 0.75f }, 1, 0, 0);
+    static readonly StyleBoxFlat EmptyStyle = UiTheme.Box((UiTheme.Well with { A = 0.95f }), 6, UiTheme.Line(0.07f), 1, 0, 0);
+    static readonly StyleBoxFlat FilledStyle = UiTheme.Box(UiTheme.Row, 6, UiTheme.Line(0.12f), 1, 0, 0);
+    static readonly StyleBoxFlat WarnStyle = UiTheme.Box((UiTheme.Well with { A = 0.95f }), 6, UiTheme.Warning with { A = 0.75f }, 1, 0, 0);
 
     readonly SlotBox _box;
     readonly TextureRect _icon;

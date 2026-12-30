@@ -96,7 +96,7 @@ public partial class UpdateDialog : Control
             CustomMinimumSize = new Vector2(0, 250),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
-        _notes.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.9f), 6, new Color(1, 1, 1, 0.07f), 1, 16, 12));
+        _notes.AddThemeStyleboxOverride("normal", UiTheme.Box((UiTheme.Field with { A = 0.9f }), 6, UiTheme.Line(0.07f), 1, 16, 12));
         _notes.AddThemeFontSizeOverride("normal_font_size", 16);
         _notes.AddThemeFontSizeOverride("bold_font_size", 16);
         _notes.AddThemeFontOverride("bold_font", UiTheme.Bold);

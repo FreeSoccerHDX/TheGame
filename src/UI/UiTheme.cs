@@ -5,14 +5,27 @@ namespace Gnomeworks.UI;
 /// <summary>Shared theme and small widget helpers for the code-built UI.</summary>
 public static class UiTheme
 {
-    public static readonly Color Panel = new(0.065f, 0.12f, 0.16f, 0.94f);
-    public static readonly Color PanelLight = new(0.10f, 0.18f, 0.23f, 1f);
+    // 0.54: warm, dark wood surfaces with a faint brass line, so that windows belong to the gnome world. Quiet on purpose:
+    // the blue accent marks what can be used, amber warns, red is danger. Every surface colour of the UI lives here.
+    public static readonly Color Panel = new(0.115f, 0.098f, 0.082f, 0.95f);
+    public static readonly Color PanelLight = new(0.17f, 0.145f, 0.12f, 1f);
+    public static readonly Color Field = new(0.065f, 0.055f, 0.046f);
+    public static readonly Color Well = new(0.09f, 0.076f, 0.063f);
+    public static readonly Color Section = new(0.075f, 0.063f, 0.053f);
+    public static readonly Color Row = new(0.16f, 0.135f, 0.11f);
+    public static readonly Color RowHover = new(0.235f, 0.205f, 0.17f);
+    public static readonly Color ButtonFill = new(0.20f, 0.168f, 0.135f);
+    public static readonly Color ButtonHover = new(0.285f, 0.24f, 0.19f);
+    public static readonly Color DisabledFill = new(0.135f, 0.118f, 0.10f);
     public static readonly Color Accent = new(0.26f, 0.58f, 0.74f);
     public static readonly Color AccentHover = new(0.33f, 0.67f, 0.84f);
-    public static readonly Color Text = new(0.92f, 0.95f, 0.97f);
-    public static readonly Color TextDim = new(0.63f, 0.71f, 0.77f);
+    public static readonly Color Text = new(0.95f, 0.93f, 0.89f);
+    public static readonly Color TextDim = new(0.74f, 0.69f, 0.61f);
     public static readonly Color Danger = new(0.78f, 0.29f, 0.26f);
-    public static readonly Color Dim = new(0f, 0.02f, 0.04f, 0.55f);
+    public static readonly Color Dim = new(0.03f, 0.02f, 0.01f, 0.55f);
+
+    /// <summary>0.54: thin border or separator in pale brass; <paramref name="alpha"/> is its strength (0.05 faint to 0.2 clear).</summary>
+    public static Color Line(float alpha) => new(1f, 0.86f, 0.62f, Mathf.Min(1f, alpha * 1.3f));
 
     static Font _bold;
     public static Font Bold => _bold ??= new FontVariation { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = 0.75f };
@@ -24,10 +37,10 @@ public static class UiTheme
 
         foreach (var type in new[] { "Button", "OptionButton" })
         {
-            t.SetStylebox("normal", type, Box(new Color(0.12f, 0.21f, 0.27f), 6, new Color(1, 1, 1, 0.06f), 1));
-            t.SetStylebox("hover", type, Box(new Color(0.17f, 0.32f, 0.41f), 6, AccentHover, 1));
+            t.SetStylebox("normal", type, Box(ButtonFill, 6, Line(0.06f), 1));
+            t.SetStylebox("hover", type, Box(ButtonHover, 6, AccentHover, 1));
             t.SetStylebox("pressed", type, Box(Accent.Darkened(0.15f), 6, AccentHover, 1));
-            t.SetStylebox("disabled", type, Box(new Color(0.10f, 0.15f, 0.18f, 0.7f), 6));
+            t.SetStylebox("disabled", type, Box(DisabledFill with { A = 0.7f }, 6));
             t.SetStylebox("focus", type, Box(new Color(0, 0, 0, 0), 6, AccentHover, 2));
             t.SetColor("font_color", type, Text);
             t.SetColor("font_hover_color", type, Colors.White);
@@ -39,9 +52,9 @@ public static class UiTheme
             t.SetColor("font_hover_pressed_color", type, Colors.White);
         }
 
-        t.SetStylebox("normal", "LineEdit", Box(new Color(0.04f, 0.08f, 0.11f), 5, new Color(1, 1, 1, 0.12f), 1, 12, 8));
+        t.SetStylebox("normal", "LineEdit", Box(Field, 5, Line(0.12f), 1, 12, 8));
         t.SetStylebox("focus", "LineEdit", Box(new Color(0, 0, 0, 0), 5, AccentHover, 2, 12, 8));
-        t.SetStylebox("read_only", "LineEdit", Box(new Color(0.06f, 0.10f, 0.13f, 0.7f), 5, new Color(1, 1, 1, 0.05f), 1, 12, 8));
+        t.SetStylebox("read_only", "LineEdit", Box(Section with { A = 0.7f }, 5, Line(0.05f), 1, 12, 8));
         t.SetColor("font_color", "LineEdit", Text);
         t.SetColor("font_uneditable_color", "LineEdit", TextDim);
         t.SetColor("font_placeholder_color", "LineEdit", TextDim.Darkened(0.25f));
@@ -51,16 +64,24 @@ public static class UiTheme
         // 0.49: a check box is a box with a text, not a button that lights up blue while it is on.
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
             t.SetStylebox(state, "CheckBox", Box(new Color(0, 0, 0, 0), 5, null, 0, 4, 6));
-        t.SetStylebox("panel", "PanelContainer", Box(Panel, 10, new Color(1, 1, 1, 0.07f), 1, 0, 0));
-        t.SetStylebox("panel", "PopupMenu", Box(PanelLight, 6, new Color(1, 1, 1, 0.1f), 1, 6, 6));
+        // 0.54: Godot's own empty box is nearly the panel's colour; ours has a clear border, also when it cannot be changed.
+        foreach (var side in new[] { "", "_mirrored" })
+        {
+            t.SetIcon("unchecked" + side, "CheckBox", CheckIcon(false));
+            t.SetIcon("checked" + side, "CheckBox", CheckIcon(true));
+            t.SetIcon("unchecked_disabled" + side, "CheckBox", CheckIcon(false, disabled: true));
+            t.SetIcon("checked_disabled" + side, "CheckBox", CheckIcon(true, disabled: true));
+        }
+        t.SetStylebox("panel", "PanelContainer", Box(Panel, 10, Line(0.07f), 1, 0, 0));
+        t.SetStylebox("panel", "PopupMenu", Box(PanelLight, 6, Line(0.1f), 1, 6, 6));
         t.SetStylebox("hover", "PopupMenu", Box(Accent.Darkened(0.2f), 4));
         t.SetColor("font_color", "PopupMenu", Text);
         t.SetColor("font_hover_color", "PopupMenu", Colors.White);
 
-        t.SetStylebox("background", "ProgressBar", Box(new Color(0.04f, 0.08f, 0.11f), 6, new Color(1, 1, 1, 0.08f), 1, 0, 0));
+        t.SetStylebox("background", "ProgressBar", Box(Field, 6, Line(0.08f), 1, 0, 0));
         t.SetStylebox("fill", "ProgressBar", Box(Accent, 6, null, 0, 0, 0));
         // 0.31: tooltips (Godot's own popup) in the game's look; TooltipStyler wraps their text at ~360 px.
-        t.SetStylebox("panel", "TooltipPanel", Box(Tooltip, 6, new Color(1, 1, 1, 0.14f), 1, 10, 7));
+        t.SetStylebox("panel", "TooltipPanel", Box(Tooltip, 6, Line(0.14f), 1, 10, 7));
         t.SetColor("font_color", "TooltipLabel", Text);
         t.SetFontSize("font_size", "TooltipLabel", 15);
         AddSettingsControls(t);
@@ -157,7 +178,7 @@ public static class UiTheme
     /// <summary>Translucent background of small HUD overlays (feed rows, hover tooltip, work bar).</summary>
     public static readonly Color Overlay = new(0.04f, 0.08f, 0.11f, 0.84f);
     /// <summary>Background of floating tooltips (slightly lighter than Panel, nearly opaque).</summary>
-    public static readonly Color Tooltip = new(0.08f, 0.145f, 0.19f, 0.97f);
+    public static readonly Color Tooltip = new(0.14f, 0.12f, 0.10f, 0.97f);
 
     /// <summary>Adds a soft drop shadow to a box; returns the same box.</summary>
     public static StyleBoxFlat Shadowed(StyleBoxFlat box, int size = 12, float alpha = 0.35f)
@@ -185,8 +206,8 @@ public static class UiTheme
             CustomMinimumSize = new Vector2(width, height),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        bar.AddThemeStyleboxOverride("background", Box(new Color(0.02f, 0.05f, 0.07f, 0.9f), 5, new Color(1, 1, 1, 0.10f), 1, 0, 0));
-        var fill = Box(AccentHover, 5, new Color(1, 1, 1, 0.22f), 1, 0, 0);
+        bar.AddThemeStyleboxOverride("background", Box(new Color(0.02f, 0.05f, 0.07f, 0.9f), 5, Line(0.10f), 1, 0, 0));
+        var fill = Box(AccentHover, 5, Line(0.22f), 1, 0, 0);
         fill.SetBorderWidthAll(0);
         fill.BorderWidthTop = 1;
         bar.AddThemeStyleboxOverride("fill", fill);
@@ -203,7 +224,7 @@ public static class UiTheme
     static void AddSettingsControls(Theme t)
     {
         // Slider: slim dark track, accent fill, round knob.
-        t.SetStylebox("slider", "HSlider", Box(new Color(0.03f, 0.06f, 0.08f), 4, new Color(1, 1, 1, 0.10f), 1, 0, 3));
+        t.SetStylebox("slider", "HSlider", Box(Field, 4, Line(0.10f), 1, 0, 3));
         t.SetStylebox("grabber_area", "HSlider", Box(Accent, 4, null, 0, 0, 3));
         t.SetStylebox("grabber_area_highlight", "HSlider", Box(AccentHover, 4, null, 0, 0, 3));
         t.SetIcon("grabber", "HSlider", Disc(20, Text, Accent, 2.5f));
@@ -232,10 +253,10 @@ public static class UiTheme
         t.SetColor("font_focus_color", "CheckButton", Text);
 
         // Slim vertical scroll bar.
-        t.SetStylebox("scroll", "VScrollBar", Box(new Color(0.03f, 0.06f, 0.08f, 0.6f), 5, null, 0, 5, 0));
-        t.SetStylebox("scroll_focus", "VScrollBar", Box(new Color(0.03f, 0.06f, 0.08f, 0.6f), 5, null, 0, 5, 0));
-        t.SetStylebox("grabber", "VScrollBar", Box(new Color(1, 1, 1, 0.20f), 5, null, 0, 5, 8));
-        t.SetStylebox("grabber_highlight", "VScrollBar", Box(new Color(1, 1, 1, 0.32f), 5, null, 0, 5, 8));
+        t.SetStylebox("scroll", "VScrollBar", Box(Field with { A = 0.6f }, 5, null, 0, 5, 0));
+        t.SetStylebox("scroll_focus", "VScrollBar", Box(Field with { A = 0.6f }, 5, null, 0, 5, 0));
+        t.SetStylebox("grabber", "VScrollBar", Box(Line(0.20f), 5, null, 0, 5, 8));
+        t.SetStylebox("grabber_highlight", "VScrollBar", Box(Line(0.32f), 5, null, 0, 5, 8));
         t.SetStylebox("grabber_pressed", "VScrollBar", Box(AccentHover, 5, null, 0, 5, 8));
     }
 
@@ -253,14 +274,40 @@ public static class UiTheme
         return ImageTexture.CreateFromImage(img);
     }
 
+    /// <summary>0.54: check box icon (18 × 18 px): dark box with a clear border, accent box with a tick when on.</summary>
+    static Texture2D CheckIcon(bool on, bool disabled = false)
+    {
+        const int size = 18;
+        var img = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        Color fill = on ? Accent : Field, border = on ? AccentHover : TextDim, tick = Colors.White;
+        if (disabled) { fill = fill.Darkened(0.4f); border = border.Darkened(0.4f); tick = TextDim; }
+        Vector2 a = new(4.5f, 9.5f), b = new(7.7f, 12.6f), c = new(13.5f, 5.8f);
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            var p = new Vector2(x + 0.5f, y + 0.5f);
+            // Distance to the edge of a box with round corners (radius 4), positive inside.
+            var q = (p - new Vector2(size / 2f, size / 2f)).Abs() - new Vector2(size / 2f - 4f, size / 2f - 4f);
+            float inside = 4f - q.Max(Vector2.Zero).Length() - Mathf.Min(Mathf.Max(q.X, q.Y), 0f);
+            var color = Shade(inside, fill, border, 1.6f);
+            if (on)
+            {
+                float d = Mathf.Min(p.DistanceTo(Geometry2D.GetClosestPointToSegment(p, a, b)), p.DistanceTo(Geometry2D.GetClosestPointToSegment(p, b, c)));
+                color = color.Lerp(tick with { A = color.A }, Mathf.Clamp(1.6f - d, 0f, 1f));
+            }
+            img.SetPixel(x, y, color);
+        }
+        return ImageTexture.CreateFromImage(img);
+    }
+
     /// <summary>On/off switch icon (44 × 24 px): accent track with the knob right when on, dark track with the knob left when off.</summary>
     public static Texture2D Switch(bool on, bool disabled = false)
     {
         const int w = 44, h = 24;
         const float knobInset = 3f;
         var img = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
-        Color track = on ? Accent : new Color(0.05f, 0.09f, 0.12f);
-        Color border = on ? AccentHover : new Color(1, 1, 1, 0.16f);
+        Color track = on ? Accent : Well;
+        Color border = on ? AccentHover : Line(0.16f);
         Color knob = on ? Colors.White : TextDim;
         if (disabled)
         {

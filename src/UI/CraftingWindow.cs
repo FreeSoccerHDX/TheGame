@@ -87,7 +87,7 @@ public partial class CraftingWindow : Control, INeedsMouse
 
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop, MouseForcePassScrollEvents = false };
         _panel.AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         _panel.CustomMinimumSize = new Vector2(PanelWidth, 0);
         AddChild(_panel);
 
@@ -110,8 +110,8 @@ public partial class CraftingWindow : Control, INeedsMouse
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(1, 1, 1, 0.14f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Line(0.14f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += () =>
         {
@@ -178,7 +178,7 @@ public partial class CraftingWindow : Control, INeedsMouse
         _craft.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover with { A = 0.6f }, 1, 12, 4));
         _craft.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1, 12, 4));
         _craft.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.35f), 6, UiTheme.AccentHover, 1, 12, 4));
-        _craft.AddThemeStyleboxOverride("disabled", UiTheme.Box(new Color(0.10f, 0.15f, 0.18f, 0.7f), 6, null, 0, 12, 4));
+        _craft.AddThemeStyleboxOverride("disabled", UiTheme.Box((UiTheme.DisabledFill with { A = 0.7f }), 6, null, 0, 12, 4));
         _craft.Pressed += CraftPressed;
         amount.AddChild(_craft);
 

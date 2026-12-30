@@ -85,7 +85,7 @@ public partial class WaypointListWindow : Control, INeedsMouse
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         AddChild(_panel);
         var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 14));
         _panel.AddChild(margin);
@@ -100,7 +100,7 @@ public partial class WaypointListWindow : Control, INeedsMouse
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.TooltipText = KeyText.Resolve("Schließen (Esc oder {key:toggle_waypoint_list})");
         close.Pressed += Close;

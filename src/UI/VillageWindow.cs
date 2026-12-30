@@ -304,7 +304,7 @@ public partial class VillageWindow : Control, INeedsMouse
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop, MouseForcePassScrollEvents = false };
         _panel.AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         _panel.AnchorLeft = _panel.AnchorRight = _panel.AnchorTop = _panel.AnchorBottom = 0.5f;
         _panel.GrowHorizontal = _panel.GrowVertical = GrowDirection.Both;
         AddChild(_panel);
@@ -343,7 +343,7 @@ public partial class VillageWindow : Control, INeedsMouse
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         _beside = new InventoryBeside(this, header); // 0.49: "Inventar" (InventoryBeside49.cs)
@@ -554,7 +554,7 @@ public partial class VillageWindow : Control, INeedsMouse
         b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover with { A = 0.6f }, 1, 12, 4));
         b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1, 12, 4));
         b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.35f), 6, UiTheme.AccentHover, 1, 12, 4));
-        b.AddThemeStyleboxOverride("disabled", UiTheme.Box(new Color(0.10f, 0.15f, 0.18f, 0.7f), 6, null, 0, 12, 4));
+        b.AddThemeStyleboxOverride("disabled", UiTheme.Box((UiTheme.DisabledFill with { A = 0.7f }), 6, null, 0, 12, 4));
         return b;
     }
 
@@ -917,7 +917,7 @@ public partial class VillageWindow : Control, INeedsMouse
     }
 
     static StyleBoxFlat RowNormal => UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 4, 2);
-    static StyleBoxFlat RowHover => UiTheme.Box(new Color(1, 1, 1, 0.07f), 6, null, 0, 4, 2);
+    static StyleBoxFlat RowHover => UiTheme.Box(UiTheme.Line(0.07f), 6, null, 0, 4, 2);
     static StyleBoxFlat RowSelected => UiTheme.Box(UiTheme.Accent with { A = 0.35f }, 6, UiTheme.AccentHover with { A = 0.7f }, 1, 4, 2);
 
     /// <summary>0.13: one stockpile entry (icon, name, count) as a flat button; real items can be selected for "Entnehmen".</summary>

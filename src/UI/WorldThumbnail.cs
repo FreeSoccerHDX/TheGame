@@ -44,7 +44,7 @@ public static class WorldThumbnail
             {
                 int x = mx + dx, z = mz + dz, d2 = dx * dx + dz * dz;
                 if (x < 0 || z < 0 || x >= Px || z >= Px || d2 > 25) continue;
-                img.SetPixel(x, z, d2 <= 10 ? Colors.White : new Color(0.05f, 0.08f, 0.1f));
+                img.SetPixel(x, z, d2 <= 10 ? Colors.White : UiTheme.Section);
             }
         return ImageTexture.CreateFromImage(img);
     }

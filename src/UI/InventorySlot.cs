@@ -11,12 +11,12 @@ namespace Gnomeworks.UI;
 /// </summary>
 public partial class InventorySlot : Control
 {
-    static readonly StyleBoxFlat EmptyStyle = UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 6, new Color(1, 1, 1, 0.045f), 1, 0, 0);
-    static readonly StyleBoxFlat FilledStyle = UiTheme.Box(new Color(0.10f, 0.175f, 0.225f), 6, new Color(1, 1, 1, 0.08f), 1, 0, 0);
-    static readonly StyleBoxFlat HoverStyle = UiTheme.Box(new Color(0.15f, 0.28f, 0.36f), 6, UiTheme.AccentHover, 1, 0, 0);
-    static readonly StyleBoxFlat SourceStyle = UiTheme.Box(new Color(0.045f, 0.085f, 0.11f), 6, UiTheme.AccentHover with { A = 0.45f }, 1, 0, 0);
+    static readonly StyleBoxFlat EmptyStyle = UiTheme.Box((UiTheme.Well with { A = 0.95f }), 6, UiTheme.Line(0.045f), 1, 0, 0);
+    static readonly StyleBoxFlat FilledStyle = UiTheme.Box(UiTheme.Row, 6, UiTheme.Line(0.08f), 1, 0, 0);
+    static readonly StyleBoxFlat HoverStyle = UiTheme.Box(UiTheme.RowHover, 6, UiTheme.AccentHover, 1, 0, 0);
+    static readonly StyleBoxFlat SourceStyle = UiTheme.Box(UiTheme.Section, 6, UiTheme.AccentHover with { A = 0.45f }, 1, 0, 0);
     static readonly StyleBoxFlat TargetStyle = UiTheme.Box(UiTheme.Accent.Darkened(0.35f), 6, UiTheme.AccentHover, 2, 0, 0);
-    internal static readonly StyleBoxFlat PreviewStyle = UiTheme.Shadowed(UiTheme.Box(new Color(0.15f, 0.28f, 0.36f, 0.9f), 8, UiTheme.AccentHover, 1, 0, 0), 10, 0.45f);
+    internal static readonly StyleBoxFlat PreviewStyle = UiTheme.Shadowed(UiTheme.Box((UiTheme.RowHover with { A = 0.9f }), 8, UiTheme.AccentHover, 1, 0, 0), 10, 0.45f);
 
     InventoryWindow _window;
     readonly TextureRect _icon;

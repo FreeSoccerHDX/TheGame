@@ -66,7 +66,7 @@ public partial class LoadingScreen : Control
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
-        var bg = new ColorRect { Color = new Color(0.035f, 0.07f, 0.095f, 1f), MouseFilter = MouseFilterEnum.Ignore };
+        var bg = new ColorRect { Color = UiTheme.Field, MouseFilter = MouseFilterEnum.Ignore };
         bg.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(bg);
 

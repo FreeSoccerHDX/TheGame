@@ -28,7 +28,7 @@ public partial class PickupFeed : Control
     const double FadeIn = 0.15;
     const double FlashTime = 0.25;
 
-    static readonly StyleBoxFlat RowStyle = UiTheme.Box(UiTheme.Overlay, 6, new Color(1, 1, 1, 0.06f), 1, 10, 4);
+    static readonly StyleBoxFlat RowStyle = UiTheme.Box(UiTheme.Overlay, 6, UiTheme.Line(0.06f), 1, 10, 4);
     static readonly StyleBoxFlat WarningStyle = MakeWarningStyle();
 
     sealed class Row

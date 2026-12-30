@@ -216,7 +216,7 @@ public partial class UpgradeWindow : Control, INeedsMouse
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         _panel.AnchorLeft = _panel.AnchorRight = 0.5f;
         _panel.AnchorTop = _panel.AnchorBottom = 0.5f;
         _panel.GrowHorizontal = _panel.GrowVertical = GrowDirection.Both;

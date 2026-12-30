@@ -13,9 +13,9 @@ public partial class StorageSlot : Control
 {
     public const float SlotSize = 66;
 
-    static StyleBoxFlat EmptyStyle => UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 6, new Color(1, 1, 1, 0.045f), 1, 0, 0);
-    static StyleBoxFlat FilledStyle => UiTheme.Box(new Color(0.10f, 0.175f, 0.225f), 6, new Color(1, 1, 1, 0.08f), 1, 0, 0);
-    static StyleBoxFlat HoverStyle => UiTheme.Box(new Color(0.15f, 0.28f, 0.36f), 6, UiTheme.AccentHover, 1, 0, 0);
+    static StyleBoxFlat EmptyStyle => UiTheme.Box((UiTheme.Well with { A = 0.95f }), 6, UiTheme.Line(0.045f), 1, 0, 0);
+    static StyleBoxFlat FilledStyle => UiTheme.Box(UiTheme.Row, 6, UiTheme.Line(0.08f), 1, 0, 0);
+    static StyleBoxFlat HoverStyle => UiTheme.Box(UiTheme.RowHover, 6, UiTheme.AccentHover, 1, 0, 0);
     static StyleBoxFlat TargetStyle => UiTheme.Box(UiTheme.Accent.Darkened(0.35f), 6, UiTheme.AccentHover, 2, 0, 0);
 
     readonly StyleBoxFlat _empty = EmptyStyle, _filled = FilledStyle, _hoverBox = HoverStyle, _targetBox = TargetStyle;

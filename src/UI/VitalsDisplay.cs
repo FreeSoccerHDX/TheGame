@@ -69,7 +69,7 @@ public partial class VitalsDisplay : Control
         Visible = false;
 
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Ignore };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.7f), 8, new Color(1, 1, 1, 0.06f), 1, 12, 8));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.7f }), 8, UiTheme.Line(0.06f), 1, 12, 8));
         _panel.SetAnchorsPreset(LayoutPreset.BottomLeft);
         _panel.GrowHorizontal = GrowDirection.End;
         _panel.GrowVertical = GrowDirection.Begin;
@@ -177,7 +177,7 @@ public partial class VitalsDisplay : Control
             MouseFilter = MouseFilterEnum.Ignore,
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
-        row.Bar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.02f, 0.05f, 0.07f, 0.9f), 4, new Color(1, 1, 1, 0.10f), 1, 0, 0));
+        row.Bar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.02f, 0.05f, 0.07f, 0.9f), 4, UiTheme.Line(0.10f), 1, 0, 0));
         row.Fill = UiTheme.Box(color, 4, null, 0, 0, 0);
         row.Bar.AddThemeStyleboxOverride("fill", row.Fill);
         h.AddChild(row.Bar);

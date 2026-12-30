@@ -84,7 +84,7 @@ public partial class Hud : Control
         AddChild(_fps);
 
         var hint = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        hint.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.7f), 8, null, 0, 14, 7));
+        hint.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.7f }), 8, null, 0, 14, 7));
         hint.SetAnchorsPreset(LayoutPreset.BottomWide); // 0.49: wraps; one line ran out of the window on both sides
         hint.GrowVertical = GrowDirection.Begin;
         hint.OffsetLeft = 16;

@@ -84,7 +84,7 @@ public partial class HeroBar : Control
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Ignore };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.7f), 8, new Color(1, 1, 1, 0.06f), 1, 12, 7));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.7f }), 8, UiTheme.Line(0.06f), 1, 12, 7));
         AddChild(_panel);
         var row = UiTheme.HBox(10);
         row.MouseFilter = MouseFilterEnum.Ignore;
@@ -296,9 +296,9 @@ public partial class HeroBar : Control
     {
         var v = new AbilityView { Def = a, Action = action };
         v.Button = new Button { Name = "Ability_" + a.Id, CustomMinimumSize = new Vector2(46, 46), FocusMode = FocusModeEnum.None, ClipContents = true };
-        v.Button.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.06f, 0.11f, 0.15f, 0.95f), 7, new Color(1, 1, 1, 0.14f), 1, 0, 0));
-        v.Button.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.12f, 0.22f, 0.29f, 0.95f), 7, UiTheme.AccentHover, 1, 0, 0));
-        v.Button.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(0.12f, 0.22f, 0.29f, 0.95f), 7, UiTheme.AccentHover, 2, 0, 0));
+        v.Button.AddThemeStyleboxOverride("normal", UiTheme.Box((UiTheme.Well with { A = 0.95f }), 7, UiTheme.Line(0.14f), 1, 0, 0));
+        v.Button.AddThemeStyleboxOverride("hover", UiTheme.Box((UiTheme.ButtonFill with { A = 0.95f }), 7, UiTheme.AccentHover, 1, 0, 0));
+        v.Button.AddThemeStyleboxOverride("pressed", UiTheme.Box((UiTheme.ButtonFill with { A = 0.95f }), 7, UiTheme.AccentHover, 2, 0, 0));
         v.Button.Pressed += use;
         parent.AddChild(v.Button);
         var icon = new TextureRect

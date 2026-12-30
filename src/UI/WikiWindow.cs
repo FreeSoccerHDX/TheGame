@@ -102,7 +102,7 @@ public partial class WikiWindow : Control, INeedsMouse
         _contextButton.Pressed += () => { if (_contextId != null) Open(_contextId); };
 
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(UiTheme.Panel, 1f), 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(UiTheme.Panel, 1f), 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         AddChild(_panel);
         var margin = CraftingStyle.Quiet(UiTheme.Margin(16, 12, 14, 14));
         _panel.AddChild(margin);
@@ -122,7 +122,7 @@ public partial class WikiWindow : Control, INeedsMouse
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.TooltipText = KeyText.Resolve("Schließen (Esc oder {key:toggle_help})");
         close.Pressed += Close;
@@ -147,7 +147,7 @@ public partial class WikiWindow : Control, INeedsMouse
         _tree.SizeFlagsVertical = SizeFlags.ExpandFill;
         _tree.AddThemeFontSizeOverride("font_size", 14);
         _tree.AddThemeConstantOverride("v_separation", 3);
-        _tree.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.045f, 0.085f, 0.11f, 0.9f), 8, new Color(1, 1, 1, 0.05f), 1, 6, 6));
+        _tree.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Section with { A = 0.9f }), 8, UiTheme.Line(0.05f), 1, 6, 6));
         _tree.ItemSelected += OnTreeSelected;
         left.AddChild(_tree);
         _empty = CraftingStyle.Text("Nichts gefunden.", 13, UiTheme.TextDim);
@@ -198,7 +198,7 @@ public partial class WikiWindow : Control, INeedsMouse
         var b = new Button { Text = text, CustomMinimumSize = new Vector2(size, size), Size = new Vector2(size, size), FocusMode = FocusModeEnum.None, MouseFilter = MouseFilterEnum.Stop };
         b.AddThemeFontSizeOverride("font_size", font);
         b.AddThemeFontOverride("font", UiTheme.Bold);
-        b.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.065f, 0.12f, 0.16f, 0.88f), size / 2, new Color(1, 1, 1, 0.14f), 1, 0, 0));
+        b.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.065f, 0.12f, 0.16f, 0.88f), size / 2, UiTheme.Line(0.14f), 1, 0, 0));
         b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), size / 2, UiTheme.AccentHover, 1, 0, 0));
         b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent, size / 2, UiTheme.AccentHover, 1, 0, 0));
         foreach (string state in new[] { "disabled", "hover_pressed", "focus" }) b.AddThemeStyleboxOverride(state, new StyleBoxEmpty()); // the theme's margins made it oval

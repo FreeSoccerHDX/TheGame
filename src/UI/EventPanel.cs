@@ -104,7 +104,7 @@ public partial class EventPanel : Control, INeedsMouse
         MouseFilter = MouseFilterEnum.Ignore;
 
         _card = new PanelContainer { Visible = false };
-        _card.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(0.06f, 0.10f, 0.13f, 0.94f), 10, UiTheme.Warning with { A = 0.7f }, 2, 16, 12), 10, 0.35f));
+        _card.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box((UiTheme.Well with { A = 0.94f }), 10, UiTheme.Warning with { A = 0.7f }, 2, 16, 12), 10, 0.35f));
         _card.CustomMinimumSize = new Vector2(Width, 0);
         AddChild(_card);
         // 0.33: the card's content scrolls when it would be higher than the room left (HudColumn.EventsMaxHeight).

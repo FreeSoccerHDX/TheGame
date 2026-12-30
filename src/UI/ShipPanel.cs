@@ -63,7 +63,7 @@ public partial class ShipPanel : Control
         MouseFilter = MouseFilterEnum.Ignore;
         Theme = UiTheme.Create();
         _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, Visible = false };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.88f), 8, new Color(0.45f, 0.75f, 1f, 0.5f), 1, 14, 8));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.88f }), 8, new Color(0.45f, 0.75f, 1f, 0.5f), 1, 14, 8));
         _panel.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _panel.GrowHorizontal = GrowDirection.Both;
         _panel.GrowVertical = GrowDirection.Begin;

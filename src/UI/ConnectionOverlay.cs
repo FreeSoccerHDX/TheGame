@@ -47,7 +47,7 @@ public partial class ConnectionOverlay : Control
         center.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(center);
 
-        _panelNormal = UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 18, 0.45f);
+        _panelNormal = UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 18, 0.45f);
         _panelError = UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(UiTheme.Danger, 0.75f), 2, 0, 0), 18, 0.45f);
         _panel = new PanelContainer { CustomMinimumSize = new Vector2(NormalWidth, 0), MouseFilter = MouseFilterEnum.Stop };
         _panel.AddThemeStyleboxOverride("panel", _panelNormal);

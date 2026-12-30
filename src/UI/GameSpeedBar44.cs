@@ -37,7 +37,7 @@ public partial class GameSpeedBar : PanelContainer
     public GameSpeedBar()
     {
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.72f), 8, null, 0, 4, 2));
+        AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.72f }), 8, null, 0, 4, 2));
         var row = UiTheme.HBox(2);
         AddChild(row);
         for (int i = 0; i < _buttons.Length; i++)

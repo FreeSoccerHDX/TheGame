@@ -266,7 +266,7 @@ public partial class CollectiveUpgradeTab : HBoxContainer
     Row NewRow((string, string, int) key)
     {
         var row = new Row { Box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass } };
-        row.Box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.10f, 0.175f, 0.225f), 6, new Color(1, 1, 1, 0.06f), 1, 10, 5));
+        row.Box.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.Row, 6, UiTheme.Line(0.06f), 1, 10, 5));
         _rows.AddChild(row.Box);
         var line = CraftingStyle.Quiet(UiTheme.HBox(8));
         row.Box.AddChild(line);

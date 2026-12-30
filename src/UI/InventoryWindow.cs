@@ -100,7 +100,7 @@ public partial class InventoryWindow : Control, INeedsMouse
         // Stops clicks and also the mouse wheel (no camera zoom while scrolling over the window).
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop, MouseForcePassScrollEvents = false };
         _panel.AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         _panel.SetAnchorsPreset(LayoutPreset.TopLeft); // 0.38: placed at InventoryAnchor (PlaceHome), whatever opened it
         AddChild(_panel);
 
@@ -129,8 +129,8 @@ public partial class InventoryWindow : Control, INeedsMouse
         _sort = UiTheme.Button("Sortieren", 0, 34, 15);
         _sort.FocusMode = FocusModeEnum.None;
         _sort.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _sort.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.12f, 0.21f, 0.27f), 6, new Color(1, 1, 1, 0.06f), 1, 14, 4));
-        _sort.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.17f, 0.32f, 0.41f), 6, UiTheme.AccentHover, 1, 14, 4));
+        _sort.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.ButtonFill, 6, UiTheme.Line(0.06f), 1, 14, 4));
+        _sort.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.ButtonHover, 6, UiTheme.AccentHover, 1, 14, 4));
         _sort.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.15f), 6, UiTheme.AccentHover, 1, 14, 4));
         _sort.Pressed += SortPressed;
         header.AddChild(_sort);
@@ -148,8 +148,8 @@ public partial class InventoryWindow : Control, INeedsMouse
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(1, 1, 1, 0.14f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Line(0.14f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);

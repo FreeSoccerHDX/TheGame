@@ -74,7 +74,7 @@ public partial class FactionHud : Control
         MouseFilter = MouseFilterEnum.Ignore;
 
         _promptPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        _promptPanel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.86f), 8, new Color(1f, 0.8f, 0.45f, 0.5f), 1, 14, 8));
+        _promptPanel.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.86f }), 8, new Color(1f, 0.8f, 0.45f, 0.5f), 1, 14, 8));
         _promptPanel.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _promptPanel.GrowHorizontal = GrowDirection.Both;
         _promptPanel.GrowVertical = GrowDirection.Begin;
@@ -110,7 +110,7 @@ public partial class FactionHud : Control
         close.Name = "Close";
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
@@ -149,7 +149,7 @@ public partial class FactionHud : Control
         col.AddChild(_hint);
         // 0.51: the declaration of war stands alone at the foot of the window, far from the "Tauschen" buttons.
         col.AddChild(CraftingStyle.Quiet(UiTheme.Spacer(6)));
-        col.AddChild(new ColorRect { Color = new Color(1, 1, 1, 0.12f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
+        col.AddChild(new ColorRect { Color = UiTheme.Line(0.12f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
         _war = CraftingStyle.SmallButton(ConquestRules.TextWarButton, 160, 32, 15);
         _war.Name = "DeclareWar";
         _war.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;

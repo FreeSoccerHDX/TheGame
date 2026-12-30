@@ -47,7 +47,7 @@ public partial class CreditsDialog49 : Control
             return b;
         }).ToArray();
         _text = new RichTextLabel { BbcodeEnabled = false, ScrollActive = true, SelectionEnabled = true, CustomMinimumSize = new Vector2(0, 400), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _text.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.9f), 6, new Color(1, 1, 1, 0.07f), 1, 18, 14));
+        _text.AddThemeStyleboxOverride("normal", UiTheme.Box((UiTheme.Field with { A = 0.9f }), 6, UiTheme.Line(0.07f), 1, 18, 14));
         _text.AddThemeFontSizeOverride("normal_font_size", 15);
         _text.AddThemeColorOverride("default_color", new Color(0.85f, 0.9f, 0.93f));
         box.AddChild(_text);

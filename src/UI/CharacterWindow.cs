@@ -68,7 +68,7 @@ public partial class CharacterWindow : Control, INeedsMouse
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         AddChild(_panel);
         var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
         _panel.AddChild(margin);
@@ -85,7 +85,7 @@ public partial class CharacterWindow : Control, INeedsMouse
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
@@ -336,8 +336,8 @@ public partial class CharacterWindow : Control, INeedsMouse
     {
         var card = new InventoryDropCard { Name = $"Slot{index}", MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(138, 150) };
         var rarity = item != null ? RuneDatabase.Rarity(RuneDatabase.Get(item)?.Rarity) : null;
-        var border = rarity != null ? new Color(rarity.Color) : new Color(1, 1, 1, 0.08f);
-        card.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 8, border, item != null ? 2 : 1, 8, 8));
+        var border = rarity != null ? new Color(rarity.Color) : UiTheme.Line(0.08f);
+        card.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Well with { A = 0.95f }), 8, border, item != null ? 2 : 1, 8, 8));
         int runeSlot = index;
         RegisterDrop(card, "rune" + index, s => RuneRules.IsRune(s), slot => _session?.Actions?.Send(new SocketRuneCommand(slot, runeSlot))); // 0.36: drag a rune here
         var v = CraftingStyle.Quiet(UiTheme.VBox(4));

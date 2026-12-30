@@ -76,7 +76,7 @@ public partial class DigitKeyHint : Control
         _tiles.Alignment = BoxContainer.AlignmentMode.Center;
         _column.AddChild(_tiles);
         _box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
-        _box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.7f), 6, null, 0, 8, 2));
+        _box.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.7f }), 6, null, 0, 8, 2));
         _column.AddChild(_box);
         _label = UiTheme.Label("", 14, UiTheme.TextDim);
         _label.MouseFilter = MouseFilterEnum.Ignore;

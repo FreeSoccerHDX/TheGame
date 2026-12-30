@@ -313,7 +313,7 @@ public partial class VillageWindow
         // 0.36: store history (research "Lagerbuch", StockHistoryPopup.cs); 0.39: here instead of the tab "Dorf".
         history = CraftingStyle.SmallButton("Lager-Verlauf", 140, 28, 14);
         history.Name = "HistoryButton";
-        history.AddThemeStyleboxOverride("disabled", UiTheme.Box(new Color(0.10f, 0.16f, 0.20f), 5, new Color(1, 1, 1, 0.16f), 1, 6, 2)); // still reads as a button
+        history.AddThemeStyleboxOverride("disabled", UiTheme.Box(UiTheme.DisabledFill, 5, UiTheme.Line(0.16f), 1, 6, 2)); // still reads as a button
         history.Pressed += () =>
         {
             _historyPopup.Bind(_session);

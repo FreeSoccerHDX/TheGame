@@ -84,7 +84,7 @@ public partial class LoadWorldDialog : Control
         top.AddThemeConstantOverride("v_separation", 8);
         dc.AddChild(top);
         var thumbFrame = new PanelContainer { CustomMinimumSize = new Vector2(136, 136), SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        thumbFrame.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.03f, 0.06f, 0.08f), 6, new Color(1, 1, 1, 0.1f), 1, 2, 2));
+        thumbFrame.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.03f, 0.06f, 0.08f), 6, UiTheme.Line(0.1f), 1, 2, 2));
         top.AddChild(thumbFrame);
         _thumb = new TextureRect
         {

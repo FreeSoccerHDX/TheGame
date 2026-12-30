@@ -431,8 +431,8 @@ public partial class CharacterWindow
         bool has = skills.Contains(n.Id);
         string why = has ? null : SkillRules.CannotLearn(g.Xp, skills, n.Id);
         var card = new PanelContainer { Name = "Node_" + n.Id, MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
-        var border = has ? new Color(t.Color) : why == null ? UiTheme.Warning : new Color(1, 1, 1, 0.07f);
-        var bg = has ? new Color(t.Color).Darkened(0.72f) : new Color(0.055f, 0.10f, 0.135f, 0.95f);
+        var border = has ? new Color(t.Color) : why == null ? UiTheme.Warning : UiTheme.Line(0.07f);
+        var bg = has ? new Color(t.Color).Darkened(0.72f) : (UiTheme.Well with { A = 0.95f });
         var normal = UiTheme.Box(bg, 7, border, has || why == null ? 2 : 1, 10, 6);
         var hover = UiTheme.Box(bg.Lightened(0.06f), 7, UiTheme.AccentHover, has || why == null ? 2 : 1, 10, 6);
         var selected = UiTheme.Box(bg.Lightened(0.1f), 7, UiTheme.AccentHover, 3, 10, 6);

@@ -30,7 +30,7 @@ public partial class FreeCameraBadge : PanelContainer
     public FreeCameraBadge()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.08f, 0.145f, 0.19f, 0.88f), 8, UiTheme.Warning with { A = 0.7f }, 1, 14, 6));
+        AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.DisabledFill with { A = 0.88f }), 8, UiTheme.Warning with { A = 0.7f }, 1, 14, 6));
         _label = UiTheme.Label("", 15, UiTheme.Text);
         _label.MouseFilter = MouseFilterEnum.Ignore;
         _label.HorizontalAlignment = HorizontalAlignment.Center; // 0.34: two lines

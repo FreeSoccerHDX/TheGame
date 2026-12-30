@@ -57,7 +57,7 @@ public partial class WarningColumn : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop, Position = new Vector2(Left, Top) };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.72f), 8, new Color(1, 1, 1, 0.06f), 1, 6, 6));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.72f }), 8, UiTheme.Line(0.06f), 1, 6, 6));
         AddChild(_panel);
         var col = UiTheme.VBox(4);
         _panel.AddChild(col);

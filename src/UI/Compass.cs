@@ -67,7 +67,7 @@ public partial class Compass : Control
         var c = Size / 2f;
         float r = Mathf.Min(c.X, c.Y) - 2f;
         DrawCircle(c, r, new Color(0.04f, 0.08f, 0.11f, _hover ? 0.9f : 0.78f));
-        DrawArc(c, r, 0f, Mathf.Tau, 48, _hover ? UiTheme.AccentHover : new Color(1, 1, 1, 0.18f), _hover ? 2.5f : 1.5f, true);
+        DrawArc(c, r, 0f, Mathf.Tau, 48, _hover ? UiTheme.AccentHover : UiTheme.Line(0.18f), _hover ? 2.5f : 1.5f, true);
 
         // At yaw 0 the camera looks north, so north is up on screen; turning the camera turns the needle.
         // North on screen = (sin yaw, −cos yaw) for the rig's camera orientation.

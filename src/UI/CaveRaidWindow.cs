@@ -78,7 +78,7 @@ public partial class CaveRaidWindow : Control, INeedsMouse
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
@@ -98,7 +98,7 @@ public partial class CaveRaidWindow : Control, INeedsMouse
         _chance = CraftingStyle.Text("", 20, UiTheme.Text, bold: true);
         col.AddChild(_chance);
         _bar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(Wide, 14), MouseFilter = MouseFilterEnum.Ignore };
-        _bar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.06f, 0.08f, 0.1f, 0.95f), 4, new Color(1, 1, 1, 0.12f), 1, 0, 0));
+        _bar.AddThemeStyleboxOverride("background", UiTheme.Box((UiTheme.Section with { A = 0.95f }), 4, UiTheme.Line(0.12f), 1, 0, 0));
         _bar.AddThemeStyleboxOverride("fill", _fill = UiTheme.Box(Colors.White, 4, null, 0, 0, 0));
         col.AddChild(_bar);
         _back = Wrapped(14, UiTheme.Text);

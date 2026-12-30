@@ -91,7 +91,7 @@ public partial class ModManagerWindow : Control
 
         // ---- right: details of the selected mod
         var detailPanel = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        detailPanel.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.RowBg, 8, new Color(1, 1, 1, 0.06f), 1, 18, 14));
+        detailPanel.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.RowBg, 8, UiTheme.Line(0.06f), 1, 18, 14));
         body.AddChild(detailPanel);
         var detailScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         detailPanel.AddChild(detailScroll);
@@ -385,7 +385,7 @@ public partial class ModManagerWindow : Control
     };
 
     static void Highlight(PanelContainer row, bool on) =>
-        row.AddThemeStyleboxOverride("panel", UiTheme.Box(on ? UiTheme.RowBgHover : UiTheme.RowBg, 6, on ? UiTheme.Accent : new Color(1, 1, 1, 0.05f), on ? 2 : 1, 12, 8));
+        row.AddThemeStyleboxOverride("panel", UiTheme.Box(on ? UiTheme.RowBgHover : UiTheme.RowBg, 6, on ? UiTheme.Accent : UiTheme.Line(0.05f), on ? 2 : 1, 12, 8));
 
     void ShowDetails()
     {

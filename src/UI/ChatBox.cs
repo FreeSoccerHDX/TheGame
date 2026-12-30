@@ -112,7 +112,7 @@ public partial class ChatBox : Control
 
         // 0.31 completion popup (above the input line).
         _popup = new PanelContainer { Visible = false, MouseFilter = MouseFilterEnum.Stop, CustomMinimumSize = new Vector2(Width, 0) };
-        _popup.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.05f, 0.10f, 0.13f, 0.96f), 6, new Color(UiTheme.AccentHover, 0.45f), 1, 8, 6));
+        _popup.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Well with { A = 0.96f }), 6, new Color(UiTheme.AccentHover, 0.45f), 1, 8, 6));
         _popupRows = UiTheme.VBox(1);
         _popup.AddChild(_popupRows);
         box.AddChild(_popup);
@@ -125,8 +125,8 @@ public partial class ChatBox : Control
             Visible = false,
             ContextMenuEnabled = false,
         };
-        _input.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.03f, 0.07f, 0.09f, 0.92f), 6, new Color(UiTheme.AccentHover, 0.6f), 1, 10, 4));
-        _input.AddThemeStyleboxOverride("focus", UiTheme.Box(new Color(0.03f, 0.07f, 0.09f, 0.92f), 6, UiTheme.AccentHover, 1, 10, 4));
+        _input.AddThemeStyleboxOverride("normal", UiTheme.Box((UiTheme.Field with { A = 0.92f }), 6, new Color(UiTheme.AccentHover, 0.6f), 1, 10, 4));
+        _input.AddThemeStyleboxOverride("focus", UiTheme.Box((UiTheme.Field with { A = 0.92f }), 6, UiTheme.AccentHover, 1, 10, 4));
         _input.TextSubmitted += Submit;
         _input.TextChanged += OnTextChanged;
         box.AddChild(MakeInputRow());

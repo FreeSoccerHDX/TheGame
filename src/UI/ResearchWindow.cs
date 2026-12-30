@@ -99,7 +99,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
         _panel.AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         _panel.AnchorLeft = _panel.AnchorRight = _panel.AnchorTop = _panel.AnchorBottom = 0.5f;
         _panel.GrowHorizontal = _panel.GrowVertical = GrowDirection.Both;
         AddChild(_panel);
@@ -120,7 +120,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
@@ -613,7 +613,7 @@ public partial class ResearchWindow : Control, INeedsMouse
                 Name = $"Edge_{e.From}_{e.To}",
                 Width = 2,
                 Antialiased = true,
-                DefaultColor = done ? UiTheme.Positive with { A = 0.75f } : new Color(1, 1, 1, 0.22f),
+                DefaultColor = done ? UiTheme.Positive with { A = 0.75f } : UiTheme.Line(0.22f),
                 Points = new[] { new Vector2(x0, y0), new Vector2(mid, y0), new Vector2(mid, y1), new Vector2(x1, y1) },
             };
             area.AddChild(line);
@@ -740,7 +740,7 @@ public partial class ResearchWindow : Control, INeedsMouse
 
     static void StyleNode(Button b, Color accent, bool selected, Color? ageColor)
     {
-        var bg = ageColor is { } ac ? ac.Darkened(0.7f) with { A = 0.95f } : new Color(0.07f, 0.11f, 0.14f, 0.96f);
+        var bg = ageColor is { } ac ? ac.Darkened(0.7f) with { A = 0.95f } : (UiTheme.Well with { A = 0.96f });
         var border = selected ? UiTheme.AccentHover : accent with { A = 0.55f };
         var normal = UiTheme.Box(bg, 8, border, selected ? 3 : 1, 0, 0);
         normal.BorderWidthLeft = 5;
@@ -859,7 +859,7 @@ public partial class ResearchWindow : Control, INeedsMouse
     static Control TreeLabel(string text, string tooltip, Color color)
     {
         var box = new PanelContainer { CustomMinimumSize = new Vector2(BranchWidth, 0), MouseFilter = MouseFilterEnum.Pass, TooltipText = tooltip };
-        box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.06f, 0.10f, 0.13f, 0.85f), 8, new Color(1, 1, 1, 0.05f), 1, 10, 6));
+        box.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Well with { A = 0.85f }), 8, UiTheme.Line(0.05f), 1, 10, 6));
         var l = CraftingStyle.Text(text, 15, color, bold: true);
         l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         l.CustomMinimumSize = new Vector2(BranchWidth - 20, 0);
@@ -892,8 +892,8 @@ public partial class ResearchWindow : Control, INeedsMouse
             b.Name = "Tab_" + a.Id;
             b.FocusMode = FocusModeEnum.None;
             bool selected = a.Index == _ageTab;
-            var c = selected ? AgeColor(a.Index).Darkened(0.45f) : new Color(0.10f, 0.16f, 0.20f, 0.95f);
-            b.AddThemeStyleboxOverride("normal", UiTheme.Box(c, 6, selected ? AgeColor(a.Index) : new Color(1, 1, 1, 0.08f), selected ? 2 : 1, 12, 3));
+            var c = selected ? AgeColor(a.Index).Darkened(0.45f) : (UiTheme.DisabledFill with { A = 0.95f });
+            b.AddThemeStyleboxOverride("normal", UiTheme.Box(c, 6, selected ? AgeColor(a.Index) : UiTheme.Line(0.08f), selected ? 2 : 1, 12, 3));
             b.AddThemeStyleboxOverride("hover", UiTheme.Box(c.Lightened(0.1f), 6, AgeColor(a.Index), selected ? 2 : 1, 12, 3));
             b.AddThemeStyleboxOverride("pressed", UiTheme.Box(c, 6, AgeColor(a.Index), 2, 12, 3));
             if (a.Index > current) b.Modulate = new Color(0.6f, 0.6f, 0.6f, 0.85f); // 0.44: the next age is grey (later ages have no tab)
@@ -945,7 +945,7 @@ public partial class ResearchWindow : Control, INeedsMouse
     Control AgeLabel(AgeDef a, int current)
     {
         var box = new PanelContainer { Name = "AgeLabel_" + a.Id, CustomMinimumSize = new Vector2(AgeLabelWidth, 0), MouseFilter = MouseFilterEnum.Pass };
-        box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.06f, 0.10f, 0.13f, 0.85f), 8, new Color(1, 1, 1, 0.05f), 1, 10, 8));
+        box.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Well with { A = 0.85f }), 8, UiTheme.Line(0.05f), 1, 10, 8));
         var col = CraftingStyle.Quiet(UiTheme.VBox(3));
         box.AddChild(col);
         col.AddChild(CraftingStyle.Text($"Zeitalter {Roman(a.Index + 1)}", 12, AgeColor(a.Index), bold: true));
@@ -961,8 +961,8 @@ public partial class ResearchWindow : Control, INeedsMouse
         bool next = a.Index == current + 1;
         var job = t.Queue.FirstOrDefault(j => j.Id == a.Id);
         var box = new PanelContainer { Name = "AgeCard_" + a.Id, CustomMinimumSize = new Vector2(AgeWidth, CardHeight), MouseFilter = MouseFilterEnum.Pass };
-        var border = a.Index == current ? UiTheme.AccentHover : next ? UiTheme.Warning with { A = 0.5f } : new Color(1, 1, 1, 0.06f);
-        box.AddThemeStyleboxOverride("panel", UiTheme.Box(reached ? new Color(0.10f, 0.20f, 0.17f, 0.95f) : new Color(0.06f, 0.10f, 0.13f, 0.95f), 8, border, a.Index == current ? 2 : 1, 12, 8));
+        var border = a.Index == current ? UiTheme.AccentHover : next ? UiTheme.Warning with { A = 0.5f } : UiTheme.Line(0.06f);
+        box.AddThemeStyleboxOverride("panel", UiTheme.Box(reached ? new Color(0.10f, 0.20f, 0.17f, 0.95f) : (UiTheme.Well with { A = 0.95f }), 8, border, a.Index == current ? 2 : 1, 12, 8));
         box.TooltipText = a.Description + MilestoneText(a);
         _cards[a.Id] = box;
         var col = CraftingStyle.Quiet(UiTheme.VBox(3));
@@ -1044,8 +1044,8 @@ public partial class ResearchWindow : Control, INeedsMouse
         {
             TechStatus.Done => (new Color(0.10f, 0.20f, 0.14f, 0.95f), UiTheme.Positive with { A = 0.5f }),
             TechStatus.Researching or TechStatus.Queued => (UiTheme.Accent.Darkened(0.55f), UiTheme.AccentHover),
-            TechStatus.Available => (new Color(0.10f, 0.175f, 0.225f, 0.95f), new Color(1, 1, 1, 0.12f)),
-            _ => (new Color(0.06f, 0.09f, 0.11f, 0.95f), new Color(1, 1, 1, 0.05f)),
+            TechStatus.Available => ((UiTheme.Row with { A = 0.95f }), UiTheme.Line(0.12f)),
+            _ => ((UiTheme.Section with { A = 0.95f }), UiTheme.Line(0.05f)),
         };
         box.AddThemeStyleboxOverride("panel", UiTheme.Box(bg, 8, border, 1, 10, 8));
         box.TooltipText = TechTooltip(tech, t, status == TechStatus.Done);

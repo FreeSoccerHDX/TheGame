@@ -93,7 +93,7 @@ public partial class BuildMenu : Control, INeedsMouse
 
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
         _panel.AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         _panel.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _panel.GrowHorizontal = GrowDirection.Both;
         _panel.GrowVertical = GrowDirection.Begin;
@@ -155,7 +155,7 @@ public partial class BuildMenu : Control, INeedsMouse
     readonly PanelContainer _hintPanel;
     readonly Label _hintLabel;
     static readonly StyleBox HintBlocked = UiTheme.Box(new Color(0.32f, 0.05f, 0.05f, 0.9f), 6, new Color(1f, 0.42f, 0.38f, 0.75f), 1, 8, 3);
-    static readonly StyleBox HintInfo = UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.88f), 6, new Color(1, 1, 1, 0.14f), 1, 8, 3);
+    static readonly StyleBox HintInfo = UiTheme.Box((UiTheme.Field with { A = 0.88f }), 6, UiTheme.Line(0.14f), 1, 8, 3);
     /// <summary>A spot that is fine after some work or with a drawback (orange: trees to clear, poor ground).</summary>
     static readonly StyleBox HintWarn = UiTheme.Box(new Color(0.30f, 0.17f, 0.03f, 0.92f), 6, new Color(1f, 0.68f, 0.25f, 0.8f), 1, 8, 3);
     /// <summary>Text of the hint beside the mouse ("" while hidden; tests).</summary>
