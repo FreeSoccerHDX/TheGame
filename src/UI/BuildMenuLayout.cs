@@ -8,7 +8,7 @@ namespace Gnomeworks.UI;
 // Place and width of the build menu, and the line that says what pays for the chosen building.
 // - The open inventory keeps its place at the right edge: the menu takes the room left of it, with fewer cards in a row
 //   when the screen is narrow, so the two never overlap.
-// - "3 Äste je Meter · aus Lager: 75 · Inventar: 0": always there (the panel does not jump when a building is chosen).
+// - "3 Äste je Meter · aus Lager: 75 · Inventar: 0" for the chosen building (0.54: no line while none is chosen).
 public partial class BuildMenu
 {
     const int MaxColumns = 8, BesideColumns = 7, CardGap = 6, PanelMargins = 24, ScrollBar = 12;
@@ -31,11 +31,14 @@ public partial class BuildMenu
     {
         _payLine = CraftingStyle.Text("", 13, UiTheme.AccentHover);
         _payLine.Name = "PayLine";
+        _payLine.Visible = false;
         _payLine.AutowrapMode = TextServer.AutowrapMode.WordSmart; // 0.49: never cut
         _payLine.CustomMinimumSize = new Vector2(200, 0);
         col.AddChild(_payLine);
         UpdatePayLine();
     }
+
+    bool PayShown(string text) => text.Length > 0 && Current != Mode.Remove && !_slim.Visible;
 
     PaySource Purse => BuildRules.Purse(_session?.Inventory, Stock);
 
@@ -44,7 +47,8 @@ public partial class BuildMenu
         if (_payLine == null) return;
         bool chosen = Current == Mode.Place && _selected != null && _session != null;
         string text = chosen ? PayRules.SourceText(_selected.Cost, Purse, WayRules.IsStrip(_selected) ? "Feld" : WayRules.IsLine(_selected) ? "Meter" : null)
-            : "Zahlt: erst Dorflager, dann Inventar"; // 0.42 shorter
+            : "";
+        _payLine.Visible = PayShown(text);
         if (_payLine.Text == text) return;
         _payLine.Text = _slimPay.Text = text;
         var color = !chosen ? UiTheme.TextDim : BuildRules.CanAfford(_selected, _session.Inventory, Stock) ? UiTheme.AccentHover : CraftingStyle.Missing;
