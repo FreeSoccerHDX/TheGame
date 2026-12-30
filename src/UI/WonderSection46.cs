@@ -39,7 +39,7 @@ public partial class WonderSection : PanelContainer, IBuildingWindowSection
     {
         Name = "Wonder";
         Visible = false;
-        MouseFilter = MouseFilterEnum.Ignore;
+        MouseFilter = MouseFilterEnum.Pass;
         AddThemeStyleboxOverride("panel", CraftingStyle.Section);
         var col = UiTheme.VBox(6);
         col.MouseFilter = MouseFilterEnum.Ignore;
@@ -103,6 +103,8 @@ public partial class WonderSection : PanelContainer, IBuildingWindowSection
         _start.Visible = own && !running && !complete;
         _bar.Visible = running;
         UiTables.Fill(_costs, null);
+        _detail.Visible = true;
+        TooltipText = "";
         string broken = DefenseRules.Wrecked(b) ? DefenseRules.TextWrecked + ". " : "";
         if (complete)
         {
@@ -114,14 +116,17 @@ public partial class WonderSection : PanelContainer, IBuildingWindowSection
             _bar.Value = UpgradeRules.Progress(b, def);
             if (UpgradeSupplyRules.AnyMissing(b))
             {
-                _detail.Text = broken + "Das Material liegt im Lager bereit. Träger bringen es zur Baustelle, du kannst helfen.";
+                _detail.Text = broken.Trim();
+                _detail.Visible = _detail.Text != "";
+                TooltipText = "Das Material liegt im Lager bereit. Träger bringen es zur Baustelle, du kannst helfen.";
                 UiTables.Fill(_costs, new[] { new TableRow("Fehlt an der Baustelle", "") }.Concat(b.UpgradeMissing.Where(kv => kv.Value > 0)
                     .Select(kv => new TableRow(VillageRules.NameOf(kv.Key), kv.Value.ToString("N0", GermanFormat.Culture)))));
                 return;
             }
+            TooltipText = "Arbeiter kommen über „Bauen“, oder du baust selbst.";
             int builders = Builders(b);
             double? left = WonderRules.SecondsLeft(b, def, builders, session?.Tech?.Modifier(team, TechRules.KeyBuild) ?? 0);
-            _detail.Text = broken + (left is { } s ? $"{(builders == 1 ? "1 Arbeiter baut" : $"{builders} Arbeiter bauen")}: {WonderRules.TimeText(s)}" : "Niemand baut gerade. Arbeiter kommen über „Bauen“, oder du baust selbst.")
+            _detail.Text = broken + (left is { } s ? $"{(builders == 1 ? "1 Arbeiter baut" : $"{builders} Arbeiter bauen")}: {WonderRules.TimeText(s)}" : "Niemand baut gerade")
                 + ((b.Wonder?.RaidCalled ?? 0) <= done ? "\n" + WonderRules.TextRaidHint : ""); // 0.49
             return;
         }
@@ -129,7 +134,8 @@ public partial class WonderSection : PanelContainer, IBuildingWindowSection
         var village = session?.Village;
         var purse = PaySource.Of(village, team, session?.Inventory, b);
         string missing = village == null ? "" : PayRules.Missing(cost, purse) ?? "";
-        _detail.Text = broken + (missing.Length > 0 ? "Für den nächsten Abschnitt fehlt noch Material." : "Alles Material ist da.");
+        _detail.Text = broken.Trim(); // 0.54: what is missing stands red in the table
+        _detail.Visible = _detail.Text != "";
         UiTables.Fill(_costs, new[] { new TableRow("Material", "") }.Concat(TableRules.CostRows(cost, village == null ? null : purse.Have)));
         _start.Text = $"„{WonderRules.NameOf(def, done + 1)}“ beginnen";
         _start.Disabled = missing.Length > 0 || broken.Length > 0;

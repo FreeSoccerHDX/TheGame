@@ -26,6 +26,7 @@ public partial class MachineWindow : Control, INeedsMouse
     readonly Label _fuelLabel;
     readonly ProgressBar _progress, _fuelBar;
     readonly VBoxContainer _recipes;
+    readonly TwoColumns _columns;
     readonly List<Button> _slotButtons = new();
 
     WorldSession _session;
@@ -79,26 +80,40 @@ public partial class MachineWindow : Control, INeedsMouse
         header.AddChild(WikiWindow.Spot()); // 0.49: "?" beside ×
         header.AddChild(close);
 
+        // 0.54: input → bar → output in one row with the fuel below, the recipes beside it (below it on a narrow screen).
+        _columns = new TwoColumns(300, 250, 300);
+        col.AddChild(_columns);
+        var flow = CraftingStyle.Quiet(UiTheme.VBox(8));
+        _columns.Add(flow, false);
         _status = CraftingStyle.Text("", 16, UiTheme.TextDim);
-        col.AddChild(_status);
-        col.AddChild(CraftingStyle.Text("Eingabe", 14, UiTheme.TextDim));
+        flow.AddChild(_status);
+        var row = CraftingStyle.Quiet(UiTheme.HBox(8));
+        flow.AddChild(row);
         _input = CraftingStyle.Quiet(UiTheme.HBox(6));
-        col.AddChild(_input);
-        _progress = new ProgressBar { MinValue = 0, MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(220, 12), MouseFilter = MouseFilterEnum.Ignore };
-        col.AddChild(_progress);
+        row.AddChild(_input);
+        var mid = CraftingStyle.Quiet(UiTheme.VBox(4));
+        mid.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        mid.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(mid);
+        var arrow = CraftingStyle.Text("→", 20, UiTheme.TextDim, bold: true);
+        arrow.HorizontalAlignment = HorizontalAlignment.Center;
+        mid.AddChild(arrow);
+        _progress = new ProgressBar { MinValue = 0, MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(70, 12), MouseFilter = MouseFilterEnum.Ignore };
+        mid.AddChild(_progress);
+        _output = CraftingStyle.Quiet(UiTheme.HBox(6));
+        row.AddChild(_output);
         _fuelLabel = CraftingStyle.Text("Brennstoff", 14, UiTheme.TextDim);
-        col.AddChild(_fuelLabel);
+        flow.AddChild(_fuelLabel);
         _fuel = CraftingStyle.Quiet(UiTheme.HBox(6));
-        col.AddChild(_fuel);
+        flow.AddChild(_fuel);
         _fuelBar = new ProgressBar { MinValue = 0, MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(220, 8), MouseFilter = MouseFilterEnum.Ignore };
         _fuelBar.AddThemeStyleboxOverride("fill", UiTheme.Box(new Color(0.95f, 0.55f, 0.2f), 3, null, 0, 0, 0));
-        col.AddChild(_fuelBar);
-        col.AddChild(CraftingStyle.Text("Ausgabe", 14, UiTheme.TextDim));
-        _output = CraftingStyle.Quiet(UiTheme.HBox(6));
-        col.AddChild(_output);
-        col.AddChild(CraftingStyle.Text("Rezepte", 14, UiTheme.TextDim));
+        flow.AddChild(_fuelBar);
+        var recipes = CraftingStyle.Quiet(UiTheme.VBox(8));
+        _columns.Add(recipes, true);
+        recipes.AddChild(CraftingStyle.Text("Rezepte", 14, UiTheme.TextDim));
         _recipes = CraftingStyle.Quiet(UiTheme.VBox(4));
-        col.AddChild(_recipes);
+        recipes.AddChild(_recipes);
     }
 
     public void Open(long buildingId)
@@ -292,7 +307,9 @@ public partial class MachineWindow : Control, INeedsMouse
     void Place()
     {
         var inv = _inventoryWindow != null && _inventoryWindow.IsOpen ? _inventoryWindow.PanelRect : new Rect2();
-        WindowPlacement.CenterAvoiding(_panel, GetViewportRect().Size, inv);
+        var screen = GetViewportRect().Size;
+        _columns.Wide = _columns.WidthOf(true) + 60 <= (inv.Size.X > 0 ? inv.Position.X : screen.X); // 0.54
+        WindowPlacement.CenterAvoiding(_panel, screen, inv);
     }
 
     // ---------------------------------------------------------------- test hooks (tour)

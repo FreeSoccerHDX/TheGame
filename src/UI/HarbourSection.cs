@@ -56,7 +56,7 @@ public partial class HarbourSection : PanelContainer, IBuildingWindowSection
             var text = CraftingStyle.Quiet(UiTheme.VBox(1));
             text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(text);
-            text.AddChild(CraftingStyle.Text($"{spec.Name} – für {spec.Capacity} Leute", 15, UiTheme.Text, bold: true));
+            text.AddChild(CraftingStyle.Text($"{spec.Name} · {spec.Capacity} Plätze", 15, UiTheme.Text, bold: true));
             text.AddChild(CraftingStyle.Text($"{spec.Speed:0.#} m/s · {spec.Health:0} Leben · {spec.BuildSeconds:0} s Arbeit", 12, UiTheme.TextDim));
             var cost = UiTables.CostRows(spec.Cost, null, 12);
             text.AddChild(cost);

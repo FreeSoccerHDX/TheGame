@@ -89,8 +89,8 @@ public partial class HousingSection : PanelContainer, IBuildingWindowSection
             _rows[i].Text = (needs[i].Met ? "✓ " : "✗ ") + needs[i].Text;
             _rows[i].AddThemeColorOverride("font_color", needs[i].Met ? Met : UiTheme.Warning);
         }
-        string missing = string.Join(", ", needs.Where(n => !n.Met).Select(n => n.Missing));
-        _bonus.Text = missing.Length > 0 ? $"Kein Hausbonus – es fehlt: {missing}" : $"Hausbonus: {HousingRules.BonusPercent} Arbeit nach einer Nacht hier";
-        _bonus.AddThemeColorOverride("font_color", missing.Length > 0 ? UiTheme.Warning : UiTheme.Text);
+        bool all = needs.TrueForAll(n => n.Met); // 0.54: the needs above say what is missing
+        _bonus.Text = all ? $"Hausbonus: {HousingRules.BonusPercent} Arbeit nach einer Nacht hier" : "Kein Hausbonus";
+        _bonus.AddThemeColorOverride("font_color", all ? UiTheme.Text : UiTheme.Warning);
     }
 }

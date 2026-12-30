@@ -51,7 +51,7 @@ public partial class FuelSection : PanelContainer, IBuildingWindowSection
         AddChild(col);
         _fuelBox = CraftingStyle.Quiet(UiTheme.VBox(3));
         col.AddChild(_fuelBox);
-        var title = _title = CraftingStyle.Text("Brennstoff (von oben nach unten)", 13, UiTheme.AccentHover, bold: true);
+        var title = _title = CraftingStyle.Text("Brennstoff", 13, UiTheme.AccentHover, bold: true);
         title.MouseFilter = MouseFilterEnum.Pass;
         _fuelBox.AddChild(title);
         for (int i = 0; i < SmeltRules.Fuels.Count; i++)

@@ -8,8 +8,9 @@ using Gnomeworks.World;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// "Transport" in the window of a workplace: whether its output is full or its material used up, who carries for it, and the
-/// button "Träger schicken" (TransportCommand, GameAuthority.Transport.cs). Rules and texts: TransportRules.
+/// "Transport" in the window of a workplace, shown only while its output is full or its material used up and nobody carries
+/// for it: what to do about it and the button "Träger schicken" (TransportCommand, GameAuthority.Transport.cs). Rules and
+/// texts: TransportRules. Carriers on the way stand in the workers' line (WorkplaceSection).
 /// </summary>
 public partial class TransportSection : PanelContainer, IBuildingWindowSection
 {
@@ -26,8 +27,8 @@ public partial class TransportSection : PanelContainer, IBuildingWindowSection
     public string StateText => _state.Text;
     public string AdviceText => _advice.Visible ? _advice.Text : "";
     public Button SendButton => _send;
-    /// <summary>0.49: the workplace part above says the same already: only the advice and the button here.</summary>
-    public bool StateAbove { get; set; }
+    /// <summary>0.49: the workplace part above names this problem already: only the advice and the button here.</summary>
+    public System.Func<TransportNeed, bool> SaidAbove { get; set; }
 
     public TransportSection()
     {
@@ -37,7 +38,7 @@ public partial class TransportSection : PanelContainer, IBuildingWindowSection
         AddThemeStyleboxOverride("panel", CraftingStyle.Section);
         var col = CraftingStyle.Quiet(UiTheme.VBox(5));
         AddChild(col);
-        _state = CraftingStyle.Text("", 14, UiTheme.Text, bold: true);
+        _state = CraftingStyle.Text("", 14, UiTheme.Warning, bold: true);
         _state.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _state.CustomMinimumSize = new Vector2(230, 0);
         col.AddChild(_state);
@@ -91,13 +92,14 @@ public partial class TransportSection : PanelContainer, IBuildingWindowSection
         }
         var need = TransportRules.StateOf(building, def, i => session.Village.Count(team, i), out _);
         bool bad = need != TransportNeed.None && carrying == 0;
-        _state.Text = (need == TransportNeed.None ? "Transport in Ordnung" : TransportRules.TextOf(need)) + (carrying > 0 ? $" · {(carrying == 1 ? "1 Träger" : $"{carrying} Träger")} unterwegs" : "");
-        _state.AddThemeColorOverride("font_color", bad ? UiTheme.Warning : UiTheme.Text);
+        Visible = bad; // 0.54: carriers on the way are in the line of the workers
+        if (!bad) return;
+        _state.Text = need == TransportNeed.OutputFull ? "Ausgang voll" : "Material fehlt";
+        _state.Visible = SaidAbove?.Invoke(need) != true;
         int quota = TransportRules.Quota(workers, JobRules.Priority(session.Village.JobsOf(team), JobCategory.Transport), rules?.Porters);
-        _advice.Text = bad ? TransportRules.Advice(level, porters, quota, TransportRules.StoreDistance(session.Buildings.All, building)) : "";
+        _advice.Text = level < IntelligenceRules.BoardLevel ? "" // the button is all there is to do
+            : TransportRules.Advice(level, porters, quota, TransportRules.StoreDistance(session.Buildings.All, building));
         _advice.Visible = _advice.Text.Length > 0;
         _send.Disabled = session.Actions == null;
-        _state.Visible = !StateAbove;
-        Visible = need != TransportNeed.None || carrying > 0; // 0.49: nothing to say or do while everything runs
     }
 }

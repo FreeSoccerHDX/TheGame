@@ -36,9 +36,9 @@ public static class BuildingWindowSections
 
 /// <summary>
 /// 0.15 (agent A): the village part of the building window (StorageWindow) of a work building (mill, mine,
-/// field, fisher, hunter, gatherer, forester, well, pasture, coop): "Dorfgebäude · Arbeiter betreiben es",
-/// the status, the workers (employed / slots, inside), for a recipe building (the mill) the input and output
-/// slots with the progress of the current batch, the description and "Mitarbeiten" – the hero's work there
+/// field, fisher, hunter, gatherer, forester, well, pasture, coop): the status in one line (0.54: orange while
+/// something is missing), the workers (employed / slots, inside, carriers on the way), for a recipe building (the
+/// mill) the input and output slots with the progress of the current batch, and "Mitarbeiten" – the hero's work there
 /// (0.13 HeroWorkCommand; a click on the building opens this window instead of starting it). Hidden for
 /// other buildings. Main hooks <see cref="WorkToggled"/>.
 /// 0.31 (agent U): the storage shows once, as input → product entries with "count / most" (BuildingStock); the
@@ -50,7 +50,7 @@ public partial class WorkplaceSection : PanelContainer
     const float RecipeSlot = 58;
 
     readonly StorageWindow _window;
-    readonly Label _role, _status, _workers, _detail, _recipeText, _flowHint;
+    readonly Label _status, _workers, _recipeText, _flowHint;
     readonly HBoxContainer _recipe, _inputs, _outputs;
     readonly Control _mid;
     readonly ProgressBar _bar;
@@ -80,8 +80,6 @@ public partial class WorkplaceSection : PanelContainer
         var col = UiTheme.VBox(6);
         col.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(col);
-        _role = CraftingStyle.Text("", 13, UiTheme.AccentHover, bold: true);
-        col.AddChild(_role);
         _status = CraftingStyle.Text("", 15, UiTheme.Text, bold: true);
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _status.CustomMinimumSize = new Vector2(230, 0);
@@ -121,10 +119,6 @@ public partial class WorkplaceSection : PanelContainer
         _flowHint.Name = "FlowHint";
         col.AddChild(_flowHint);
 
-        _detail = CraftingStyle.Text("", 13, UiTheme.TextDim);
-        _detail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _detail.CustomMinimumSize = new Vector2(230, 0);
-        col.AddChild(_detail);
         _work = CraftingStyle.SmallButton("Mitarbeiten", 0, 34, 15);
         _work.Name = "Work";
         _work.Pressed += WorkPressed;
@@ -133,12 +127,14 @@ public partial class WorkplaceSection : PanelContainer
 
     // ---------------------------------------------------------------- tests
 
-    public string RoleText => _role.Text;
     /// <summary>0.34: the "Klick: Stapel nehmen" line is shown (only the player's own storage shows it now).</summary>
     public bool FlowHintShown => Visible && _flowHint.Visible;
     public string StatusText => _status.Text;
-    /// <summary>0.49: the status line says that the output is full (the transport part below shows only the advice and the button).</summary>
-    public bool SaysOutputFull => Visible && _status.Text.StartsWith("Ausgang voll");
+    /// <summary>0.49: the status line names this transport problem already (the transport part below shows only the advice and the button).</summary>
+    public bool Says(TransportNeed need) => Visible && (need == TransportNeed.OutputFull ? _status.Text.StartsWith(OutputFull) : need == TransportNeed.InputEmpty && _short);
+
+    const string OutputFull = "Ausgang voll";
+    bool _short; // 0.54: the status names missing material
     public string WorkersText => _workers.Text;
     /// <summary>0.34: the "Mitarbeiten" button is shown (only at the field).</summary>
     public bool WorkButtonShown => _work.Visible;
@@ -188,20 +184,22 @@ public partial class WorkplaceSection : PanelContainer
         _def = def;
         bool heroCan = BuildingRoleRules.IsWorkBuilding(def);
         double now = session?.Changes?.Now ?? 0;
-        _role.Text = HeroWorkRules.HeroMayWork(def) ? $"{BuildingRoleRules.VillageHint} · du kannst mitarbeiten" : BuildingRoleRules.VillageHint; // 0.34: the hero works only on the field
         var (employed, inside) = Workers(b.Id);
-        var carriers = Carriers(b.Id);
-        _status.Text = DefenseRules.Wrecked(b) ? DefenseRules.TextWrecked : StatusOf(b, def, now, carriers); // 0.36: below 20 % it does not work
+        int carriers = Carriers(b.Id);
+        _short = false;
+        bool wrecked = DefenseRules.Wrecked(b);
+        _status.Text = wrecked ? DefenseRules.TextWrecked : StatusOf(b, def, now); // 0.36: below 20 % it does not work
+        _status.Visible = _status.Text != "";
+        _status.AddThemeColorOverride("font_color", wrecked ? UiTheme.Danger : carriers == 0 && (_short || Says(TransportNeed.OutputFull)) ? UiTheme.Warning : UiTheme.Text);
         int slots = UpgradeRules.WorkerSlots(b, def);
-        string workers = slots > 0 ? $"Arbeiter: {employed} / {slots}" : "Keine Arbeiterplätze";
-        if (inside > 0) workers += def.Id == FoodRules.Fisher ? $" · {inside} auf dem Wasser" : $" · {inside} drinnen"; // 0.40: the fisher in his boat
+        var workers = new List<string>();
+        if (slots > 0) workers.Add($"Arbeiter: {employed} / {slots}");
+        if (inside > 0) workers.Add(def.Id == FoodRules.Fisher ? $"{inside} auf dem Wasser" : $"{inside} drinnen"); // 0.40: the fisher in his boat
+        if (carriers > 0) workers.Add($"{carriers} Träger unterwegs"); // 0.54: named only here
         bool heroHere = heroCan && HeroWorkId?.Invoke() == b.Id;
-        if (heroHere) workers += " · du arbeitest mit";
-        int bringing = 0;
-        foreach (var n in carriers.Values) bringing += n;
-        if (bringing > 0) workers += $" · {bringing} Träger unterwegs";
-        if (ShopToolText(b) is { Length: > 0 } tools) workers += "\n" + tools; // 0.45
-        _workers.Text = workers;
+        string tools = ShopToolText(b); // 0.45
+        _workers.Text = string.Join(" · ", workers) + (tools.Length > 0 ? "\n" + tools : "");
+        _workers.Visible = _workers.Text != "";
 
         // 0.31: the storage as input → product entries (no slot grid any more).
         bool flow = BuildingStock.ShowsAsFlow(def);
@@ -222,12 +220,10 @@ public partial class WorkplaceSection : PanelContainer
         _recipeText.Visible = flow && recipe != null;
         if (recipe != null && flow)
         {
-            _recipeText.Text = Plural.Text(recipe.Batches(i => FoodStoredCount(b, i)), "Rezept: {1} · Material für {0} Durchgang", "Rezept: {1} · Material für {0} Durchgänge", recipe.Text);
+            _recipeText.Text = Plural.Text(recipe.Batches(i => FoodStoredCount(b, i)), "{1} · Material für {0} Durchgang", "{1} · Material für {0} Durchgänge", recipe.Text);
             UpdateBar(b, recipe, def.Id == FoodRules.Mill ? inside + (heroHere ? 1 : 0) : employed);
         }
-        _detail.Text = DetailOf(def);
-        _detail.Visible = _detail.Text != "";
-        _role.TooltipText = _status.TooltipText = def.Description ?? ""; // the long text stays a tooltip (the window must fit 720 p)
+        TooltipText = string.Join("\n", new[] { def.Description, DetailOf(def) }.Where(t => !string.IsNullOrEmpty(t))); // 0.54: background only here
         _work.Visible = heroCan && !VillageRules.IsWell(def) && HeroWorkRules.HeroMayWork(def); // 0.31: at the well the hero drinks (right click), only workers draw water; 0.34: only the field
         _work.Text = heroHere ? "Mitarbeit beenden" : $"Mitarbeiten ({HeroWorkRules.ActivityText(def.Id)})";
         _work.TooltipText = heroHere ? "Du hörst auf, hier mitzuarbeiten." : "Dein Held arbeitet hier wie ein Arbeiter mit,\nsolange er in der Nähe bleibt.";
@@ -312,16 +308,9 @@ public partial class WorkplaceSection : PanelContainer
         return (employed, inside);
     }
 
-    /// <summary>0.31: carriers on the way with an input for the building (item → workers).</summary>
-    Dictionary<string, int> Carriers(long buildingId)
-    {
-        var result = new Dictionary<string, int>();
-        if (_session?.Units == null) return result;
-        foreach (var u in _session.Units.All)
-            if (u.Order == UnitOrder.Carry && u.Target == buildingId && u.Source == 0 && !string.IsNullOrEmpty(u.Want))
-                result[u.Want] = result.GetValueOrDefault(u.Want) + 1;
-        return result;
-    }
+    /// <summary>0.31: carriers on the way for the building, with material or to fetch its goods.</summary>
+    int Carriers(long buildingId) =>
+        _session?.Units?.All.Count(u => u.Order == UnitOrder.Carry && (u.PorterAt == buildingId || u.Source == buildingId || u.Target == buildingId)) ?? 0;
 
     /// <summary>0.45: who of a workshop works with a hammer ("" = no such workshop, or the tools are not researched).</summary>
     string ShopToolText(Building b)
@@ -340,41 +329,47 @@ public partial class WorkplaceSection : PanelContainer
         return ShopToolRules.WindowText(with, employed, best);
     }
 
-    string StatusOf(Building b, BuildingDef def, double now, Dictionary<string, int> carriers)
+    /// <summary>0.54: a status that names missing material (the transport part then does not repeat it).</summary>
+    string Short(string text)
+    {
+        _short = true;
+        return text;
+    }
+
+    string StatusOf(Building b, BuildingDef def, double now)
     {
         if (DrillRules.IsDrill(def)) return DrillStatus(b, def); // 0.46 (WorkplaceDrill46.cs)
         if (PowerNeedRules.Stopped(b, def)) return PowerNeedRules.Title(PowerNeedRules.Problem(b, def, int.MaxValue)); // 0.46: the cause stands in the power section
         if (MineRules.IsMine(def))
             return !def.Mine.Veins || _session?.Changes == null
-                ? "Mine – Arbeiter hauen drinnen Stein, Träger holen ihn ab"
-                : "Mine – Arbeiter hauen drinnen Stein, Träger holen ihn ab\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b, def)) // 0.34: iron or coal
+                ? "Fördert Stein"
+                : VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b, def)) // 0.34: iron or coal
                     + (DepositRules.LeftText(b.OreLeft) is { } left ? "\n" + left : ""); // 0.46
-        if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager).\nDurst? Rechtsklick auf den Brunnen: dein Held trinkt hier."; // 0.31
+        if (def.Id == VillageRules.Well) return "Schöpft Wasser ins Dorflager"; // 0.31
         if (World.FisherView.Current?.StatusText(b) is { } fishing) return fishing; // 0.40: boats and fishing ground
         if (def.Id == ToolMakingRules.Toolmaker) return ToolmakerStatus(b); // 0.39
         if (def.Id == WeaponRules.Smith) return SmithStatus(b); // 0.34
-        if (SmeltRules.Is(def.Id)) return SmeltStatus(b, carriers); // 0.39
-        if (Net.PowerRules.IsBoiler(def.Id)) return SteamStatus(b, carriers); // 0.40
-        if (b.Food?.Working != true && TransportRules.FullOutput(b, def) is { } full)
-            return carriers.TryGetValue(full, out int away) && away > 0 ? $"Ausgang voll – {away} Träger unterwegs" : TransportRules.TextOutputFull;
-        if (def.Id == ForestryRules.WoodcutterHut) return WaitingAt(b) ?? "Fällt Bäume im Arbeitsbereich, das Holz kommt ins Dorflager";
+        if (SmeltRules.Is(def.Id)) return SmeltStatus(b); // 0.39
+        if (Net.PowerRules.IsBoiler(def.Id)) return SteamStatus(b); // 0.40
+        if (b.Food?.Working != true && TransportRules.FullOutput(b, def) != null) return OutputFull;
+        if (def.Id == ForestryRules.WoodcutterHut) return WaitingAt(b) ?? "Fällt Bäume";
         if (def.Id == FoodRules.Forester && WaitingAt(b) is { } why) return $"{why}\n{FoodRules.StatusText(b, now)}";
         var recipe = WorkRecipe.Of(def.Id);
         if (recipe != null && b.Food?.Working == true)
             return def.Id == FoodRules.Mill ? "Mahlt Getreide und backt Brot" : SawmillRules.StatusText(b);
-        // 0.31: what the building waits for, and that carriers fetch it from the stockpile ("holt Holz aus dem Lager").
+        // 0.31: what the building waits for, and whether the stockpile has none.
         bool needsInput = recipe != null; // others (pasture, forester) work without
         foreach (var input in needsInput ? BuildingStock.Inputs(def) : new List<string>())
         {
             int need = recipe != null && recipe.Input == input ? recipe.InputCount : 1;
             if (FoodStoredCount(b, input) >= need) continue;
             string name = ItemDatabase.NameOf(input);
-            if (carriers.TryGetValue(input, out int n) && n > 0) return $"Träger holen {name} aus dem Dorflager ({n} unterwegs)";
             int stock = _session?.Village?.Count(VillageRules.TeamOf(b), input) ?? 0;
-            return stock > 0 ? $"Wartet auf {name} – Träger holen es aus dem Dorflager" : $"Wartet auf {name} – im Dorflager ist keins";
+            return Short(stock > 0 ? $"Wartet auf {name}" : $"Wartet auf {name} – im Dorflager ist keins");
         }
         if (def.Id == FoodRules.Mill) return "Wartet auf den Müller";
         if (def.Id == SawmillRules.Sawmill) return "Wartet auf einen Säger";
+        if (HerdRules.KindOf(def.Id) != null) return WaitingAt(b) ?? ""; // 0.54: the herd part shows the rest
         string text = def.Id == FoodRules.Hunter ? HuntingRules.StatusText(b, _session?.Buildings?.All, now) : FoodRules.StatusText(b, now); // 0.49: game shared between huts
         return string.IsNullOrEmpty(text) ? HeroWorkRules.ActivityText(def.Id) : text;
     }
@@ -402,11 +397,11 @@ public partial class WorkplaceSection : PanelContainer
         if (made.All(p => stock(p.Item) + FoodStoredCount(b, p.Item) >= WeaponRules.StockCap)) return WeaponRules.TextFull;
         if (WeaponRules.Choose(item => FoodStoredCount(b, item), stock, item => made.Any(p => p.Item == item)) >= 0) return WeaponRules.TextIdle;
         var missing = BuildingStock.Inputs(BuildingDatabase.Get(b.Def)).Where(i => FoodStoredCount(b, i) == 0).Select(ItemDatabase.NameOf).ToList();
-        return missing.Count == 0 ? WeaponRules.TextIdle : $"Wartet auf Material ({string.Join(", ", missing)}) – Träger holen es aus dem Dorflager";
+        return missing.Count == 0 ? WeaponRules.TextIdle : Short($"Wartet auf {string.Join(", ", missing)}");
     }
 
     /// <summary>0.39: what the Schmelze or Köhlerei does or why it stands still.</summary>
-    string SmeltStatus(Building b, Dictionary<string, int> carriers)
+    string SmeltStatus(Building b)
     {
         if (b.Food?.Working == true) return SmeltRules.StatusText(b) + (b.BurnItem != null ? $" · Feuer: {ItemDatabase.NameOf(b.BurnItem)}" : "");
         int team = VillageRules.TeamOf(b);
@@ -416,16 +411,16 @@ public partial class WorkplaceSection : PanelContainer
         string problem = SmeltRules.Problem(b, i => FoodStoredCount(b, i), Stock, full);
         if (problem == null) return "Wartet auf einen Arbeiter";
         if (problem == WaitReasons.StoreFull) return $"{problem}: genug {ItemDatabase.NameOf(product)}";
-        return problem == WaitReasons.Material && carriers.Count > 0 ? "Träger holen Material aus dem Dorflager" : problem;
+        return Short(problem);
     }
 
     /// <summary>0.40: what the Dampfmaschine burns or waits for (the fuels are chosen in FuelSection).</summary>
-    string SteamStatus(Building b, Dictionary<string, int> carriers)
+    string SteamStatus(Building b)
     {
         if (b.Off) return "Ausgeschaltet";
         string problem = SmeltRules.Problem(b, i => FoodStoredCount(b, i), i => _session?.Village?.Count(VillageRules.TeamOf(b), i) ?? 0, false);
-        if (problem == null) return b.BurnItem != null && b.BurnLeft > 0 ? $"Feuer: {ItemDatabase.NameOf(b.BurnItem)}" : "Wartet auf den Heizer";
-        return problem != WaitReasons.Material ? problem : carriers.Count > 0 ? "Träger holen Brennstoff aus dem Dorflager" : "Wartet auf Brennstoff aus dem Dorflager";
+        if (problem == null) return b.BurnItem != null && b.BurnLeft > 0 ? "In Betrieb" : "Wartet auf den Heizer"; // 0.54: what burns stands in the power part
+        return Short(problem != WaitReasons.Material ? problem : "Wartet auf Brennstoff");
     }
 
     /// <summary>0.39: what the Werkzeugmacher does or waits for (the same order as the smith's).</summary>
@@ -443,13 +438,14 @@ public partial class WorkplaceSection : PanelContainer
         var lack = open[0].Inputs.Where(c => FoodStoredCount(b, c.Item) < c.Amount).ToList();
         if (lack.Count == 0) return here == null ? ToolMakingRules.TextIdle : ToolMakingRules.TextFull;
         string names = string.Join(", ", lack.Select(c => ItemDatabase.NameOf(c.Item)));
-        return lack.Any(c => Stock(c.Item) < c.Amount) ? $"Wartet auf Material ({names}) – im Dorflager fehlt es"
-            : here != null ? $"Wartet auf Material ({names}) – ein Träger muss es aus dem Dorflager bringen" : ToolMakingRules.TextIdle;
+        return lack.Any(c => Stock(c.Item) < c.Amount) ? Short($"Wartet auf {names} – im Dorflager fehlt es")
+            : here != null ? Short($"Wartet auf {names}") : ToolMakingRules.TextIdle;
     }
 
-    /// <summary>A short hint of what is special about the building ("" = none; the description is the tooltip).</summary>
+    /// <summary>What is special about the building ("" = none), in the tooltip below the description.</summary>
     static string DetailOf(BuildingDef def) => def.Id switch
     {
+        VillageRules.Well => "Durst? Rechtsklick auf den Brunnen: dein Held trinkt hier.", // 0.31
         FoodRules.Forester => "Auf Arbeiter-Stufe 0–1 holt der Förster Setzlinge aus Beuteln gefällter Bäume in der Nähe selbst.",
         FoodRules.Mill => "Der Müller mahlt drinnen. Getreide und Brot bringen Träger.",
         FoodRules.Fisher => "Tiefes Wasser gibt mehr Fisch, weite Wege kosten Zeit. Viel befischte Stellen erholen sich nach einigen Minuten.", // 0.40

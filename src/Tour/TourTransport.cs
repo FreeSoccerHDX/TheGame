@@ -76,11 +76,12 @@ public partial class Main
             await Wait(0.5);
             var sec = TransportSection.Last;
             string state = sec?.StateText ?? "-", advice = sec?.AdviceText ?? "";
+            bool button = sec?.SendButton.IsVisibleInTree() == true; // 0.54: in a new village the button alone says what to do
             for (Node n = sec?.SendButton; n != null; n = n.GetParent())
                 if (n is ScrollContainer sc) sc.EnsureControlVisible(sec.SendButton);
             await Frames(3);
             await Shot(dir, "transport_window");
-            bool ok1 = warned && click.Opened && sec?.BuildingId == id && state.Contains("Ausgang voll") && advice.Length > 0;
+            bool ok1 = warned && click.Opened && sec?.BuildingId == id && state.Contains("Ausgang voll") && button;
             GD.Print($"[auto] transport: notice '{notice}', mill picked {click.Picked}, window open {click.Opened} (#{sec?.BuildingId ?? 0} of #{id}) '{state}' / '{advice}' ok={ok1}");
 
             // 2) "Träger schicken": one worker empties the mill and is free again.
@@ -88,12 +89,12 @@ public partial class Main
             if (sec != null && UiDialogs.InView(sec.SendButton)) Click(sec.SendButton.GetGlobalRect().GetCenter());
             bool going = await WaitFor(() => _session.Units.All.Any(u => u.Order == UnitOrder.Carry && u.PorterAt == id), 3);
             await Wait(0.4);
-            string during = sec?.StateText ?? "-";
+            string during = _hud.Storage.Workplace.WorkersText; // 0.54: the carriers stand in the line of the workers
             var carrier = _session.Units.All.FirstOrDefault(u => u.PorterAt == id);
             bool emptied = await WaitFor(() => Bread(M()) == 0 && carrier is { CarryCount: 0, PorterAt: 0 }, 90);
             await Wait(0.3);
-            bool ok2 = going && during.Contains("1 Träger unterwegs") && emptied && store.Count(team, FoodRules.Bread) > stock0 && sec.StateText.StartsWith("Transport in Ordnung");
-            GD.Print($"[auto] transport: Träger schicken by click {going} ('{during}'), emptied {emptied}, bread {stock0}->{store.Count(team, FoodRules.Bread)}, then '{sec?.StateText}' ok={ok2}");
+            bool ok2 = going && during.Contains("1 Träger unterwegs") && emptied && store.Count(team, FoodRules.Bread) > stock0 && !sec.Visible; // 0.54: nothing to say while everything runs
+            GD.Print($"[auto] transport: Träger schicken by click {going} ('{during}'), emptied {emptied}, bread {stock0}->{store.Count(team, FoodRules.Bread)}, then problem shown {sec?.Visible} ok={ok2}");
             _hud.Storage.Close();
             CloseWindows49();
 

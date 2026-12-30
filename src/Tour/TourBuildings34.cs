@@ -99,7 +99,6 @@ public partial class Main
             await Wait(0.5);
             var wp = _hud.Storage.Workplace;
             bool noButton = !wp.WorkButtonShown;
-            string role = wp.RoleText;
             _session.Actions.Send(new HeroWorkCommand(mill.Id));
             await Wait(0.3);
             bool refused = _authority.HeroWorkOf(NetConst.HostNetId) != mill.Id && !p.IsHeroWorking;
@@ -112,7 +111,7 @@ public partial class Main
             await Shot(dir, "buildings34_mill");
             _hud.Storage.Close();
             CloseWindows49();
-            GD.Print($"[auto] buildings34: mill window: no Mitarbeiten button {noButton}, role '{role.Replace('\n', '|')}', hero work refused {refused}, grain in by hand {grainIn} ({GameAuthority.StoredCount(mill, FoodRules.Grain)}), {FoodRules.GrainPerBread} grain/bread in {FoodRules.MillSeconds:0} s ok={noButton && refused && grainIn && FoodRules.GrainPerBread == 6 && FoodRules.MillSeconds == 30}");
+            GD.Print($"[auto] buildings34: mill window: no Mitarbeiten button {noButton}, hero work refused {refused}, grain in by hand {grainIn} ({GameAuthority.StoredCount(mill, FoodRules.Grain)}), {FoodRules.GrainPerBread} grain/bread in {FoodRules.MillSeconds:0} s ok={noButton && refused && grainIn && FoodRules.GrainPerBread == 6 && FoodRules.MillSeconds == 30}");
 
             // 2) The sawmill: the sawyer works inside, hidden; he comes out with the planks.
             var saw = await Place(sawDef, ox + 2, oz - 8);
