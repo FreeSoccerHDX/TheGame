@@ -24,16 +24,41 @@ public static class MineModels
     static Lazy<MineExterior.Shape> PlainOf(BuildingDef def)
     {
         float w = def?.SizeX > 0 ? def.SizeX : 5, d = def?.SizeZ > 0 ? def.SizeZ : 4;
-        return Plain.GetOrAdd((w, d), static s => new Lazy<MineExterior.Shape>(() => PlainShape(s.W, s.D)));
+        return PlainOf(w, d, 0, 0);
+    }
+
+    static Lazy<MineExterior.Shape> PlainOf(float w, float d, int tier, int focus) =>
+        Plain.GetOrAdd((w, d, tier, focus), static s => new Lazy<MineExterior.Shape>(() => PlainShape(s.W, s.D, s.Tier, s.Focus)));
+
+    /// <summary>0.52.1: the plain exterior with free places for the works of a look (Look48, Rise/Mine.cs).</summary>
+    public static Node3D Plain0521(Look look) => MineExterior.Commit(PlainOf(5, 4, look.Step, look.Focus).Value, "Mine");
+
+    /// <summary>0.52.1: the works by look and ore, baked once; a fitted mine gets a copy (main thread only).</summary>
+    static readonly Dictionary<(int Look, VeinKind Ore), PackedScene> Works = new();
+
+    static Node3D WorksOf(Look look, VeinKind ore)
+    {
+        if (!Works.TryGetValue((look.Key, ore), out var works))
+        {
+            var made = Look48.MineWorksOf(look, ore);
+            made.Name = "Works";
+            StaticBatch.Bake(made);
+            foreach (var part in made.FindChildren("*", "", true, false)) part.Owner = made;
+            works = new PackedScene(); // no node is left over when the game ends
+            works.Pack(made);
+            made.Free();
+            Works[(look.Key, ore)] = works;
+        }
+        return works.Instantiate<Node3D>();
     }
 
     /// <summary>
     /// 0.51: the plain exterior of each size, computed once. Every placed mine computed its own, only to hide it behind the one
     /// fitted to its cliff.
     /// </summary>
-    static readonly System.Collections.Concurrent.ConcurrentDictionary<(float W, float D), Lazy<MineExterior.Shape>> Plain = new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<(float W, float D, int Tier, int Focus), Lazy<MineExterior.Shape>> Plain = new();
 
-    static MineExterior.Shape PlainShape(float w, float d)
+    static MineExterior.Shape PlainShape(float w, float d, int tier, int focus)
     {
         var spec = new MineExterior.Spec
         {
@@ -43,6 +68,9 @@ public static class MineModels
             Behind = 1.5f,
             Beside = 0.5f,
             Seed = 7,
+            Tier = tier,
+            Focus = focus,
+            Ore = focus > 0 ? VeinKind.Iron : VeinKind.None,
         };
         spec.Body.Add((-w / 2, -d / 2, w / 2, d / 2));
         return MineExterior.Compute(spec);
@@ -87,6 +115,8 @@ public static class MineModels
         var shape = Ahead.Remove(key, out var task) && !task.IsFaulted ? task.GetAwaiter().GetResult() : make();
         var set = MineExterior.Commit(shape, SetName);
         MineExterior.Dress(set, gen.Biomes.At(b.X + 0.5, b.Z + 0.5));
+        var look = LookOf(b, def);
+        if (stage == 3 && Look48.Rises(string.IsNullOrEmpty(def.Model) ? def.Id : def.Model) && look.Key > 0) set.AddChild(WorksOf(look, OreOf(b))); // 0.52.1
         set.SetMeta("key", key);
         set.SetMeta("rise", shape.Rise);
         // The node is turned (and scaled in y for stairs only): the set lives in its local frame.
@@ -94,6 +124,12 @@ public static class MineModels
         HideModel(node);
         if (stage < 3) Prepare(b, def, gen, baseY, stage + 1); // the next stage of the building work
     }
+
+    /// <summary>0.52.1: what the upgrades of a mine have built (nothing while it is a construction site).</summary>
+    static Look LookOf(Building b, BuildingDef def) => b.Construction != null ? default
+        : new Look(UpgradeRules.CanUpgrade(def) ? UpgradeRules.Tier(b) : 0, 0, 0, FocusRules.Level(b));
+
+    static VeinKind OreOf(Building b) => b.OreShare > 0 ? b.Ore ?? VeinKind.None : VeinKind.None;
 
     static int StageOf(Building b, BuildingDef def) => b.Construction == null ? 3 : Math.Clamp((int)(VillageRules.Progress(b, def) * 3f), 0, 2);
 
@@ -139,9 +175,8 @@ public static class MineModels
     {
         var f = b.GetFootprint(def);
         Func<double, double, float> G = new SurfaceMemo(gen).Height; // 0.40: the same few metres are asked thousands of times (a mine took 170 ms)
-        int tier = b.Construction == null && UpgradeRules.CanUpgrade(def) ? UpgradeRules.Tier(b) : 0;
-        var ore = b.Ore ?? VeinKind.None;
-        if (ore != VeinKind.None && b.OreShare <= 0) ore = VeinKind.None;
+        var look = LookOf(b, def);
+        var ore = OreOf(b);
         float yaw = -Mathf.DegToRad(BuildAngle.Degrees(b.Rotation));
         var basis = new Basis(Vector3.Up, yaw);
         // Terrain signature: a few heights around (levelling nearby rebuilds it).
@@ -152,7 +187,7 @@ public static class MineModels
             sig += G(f.CenterX + o.X, f.CenterZ + o.Z) * (k + 1);
         }
         var fill = MineBodyRules.Boxes(f, b.Rotation, FillGround(gen)); // 0.44: as the server and the hitbox
-        string key = FormattableString.Invariant($"{gen.Seed}:{f.X0},{f.Z0},{b.Rotation},{baseY:0.00},{tier},{ore},{stage},{sig:0.0}");
+        string key = FormattableString.Invariant($"{gen.Seed}:{f.X0},{f.Z0},{b.Rotation},{baseY:0.00},{look.Key},{ore},{stage},{sig:0.0}");
         foreach (var box in fill) key += FormattableString.Invariant($"|{box.X0},{box.Z0},{box.W},{box.D}"); // 0.38: a terrain edit changing the fill rebuilds
         return (key, Make);
 
@@ -171,7 +206,8 @@ public static class MineModels
                     return G(f.CenterX + o.X, f.CenterZ + o.Z) - baseY;
                 },
                 Rise = MineRules.FaceRise(b, def, G) - (baseY - G(f.CenterX, f.CenterZ)),
-                Tier = tier,
+                Tier = look.Step,
+                Focus = look.Focus,
                 Ore = ore,
                 Stage = stage,
                 Seed = (int)((uint)(b.X * 73856093) ^ (uint)(b.Z * 19349663)) & 0xFFFF,

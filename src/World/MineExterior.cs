@@ -18,7 +18,8 @@ namespace Gnomeworks.World;
 // outermost ring is buried, the front of the mass is a rough rock face with the tunnel mouth cut out. The portal (posts,
 // lintel, knee braces, raking shores, crown log, sign), the dark tunnel with timber sets and rails going in, the cart, the
 // ore heap under a lean-to, the spoil heap, tools, lanterns and rubble stand in the 1 m yard of the footprint in front of
-// the face. Level 2 adds iron straps, a second lantern, a barrow and pit props; level 3 a stone portal and a winch on top.
+// the face. Level 2 adds iron straps, a second lantern, a barrow and pit props. 0.52.1: the
+// winding house, the headframe, the gatehouse and the ore washing of the upgrades are drawn by Look48 (Rise/Mine.cs).
 // Iron veins colour the ore heap, the cart load and streaks around the mouth rust red, coal veins black.
 // Local frame as every building model: origin at the footprint centre on the base, front (portal) towards −Z, W along X.
 public static class MineExterior
@@ -40,6 +41,10 @@ public static class MineExterior
         public float Rise = 4f;
         /// <summary>0 = level 1, 1 = level 2, 2 = level 3.</summary>
         public int Tier;
+        /// <summary>0.52.1: level of "Fokus" (0..3). The works of both lines are drawn by Look48 (Rise/Mine.cs); the exterior leaves their places free.</summary>
+        public int Focus;
+        /// <summary>The left (−1) or right (1) side of the yard belongs to a building of the works.</summary>
+        public bool Built(float side) => Stage >= 3 && (side < 0 ? Tier >= 1 : Focus >= 1);
         public VeinKind Ore;
         /// <summary>0..2 = under construction (stages), 3 = finished.</summary>
         public int Stage = 3;
@@ -398,11 +403,10 @@ void fragment() {
         var lit = new Kit();
         var dark = new Kit();
         var glow = new Kit();
-        var field = RockMass(s, mass, dark);
+        RockMass(s, mass, dark);
         Tunnel(s, lit, dark);
         Portal(s, lit, glow);
         Yard(s, lit, glow);
-        if (s.Tier >= 2 && s.Stage >= 3) Winch(s, lit, field);
         return new Shape(mass, lit, dark, glow, s.Rise);
     }
 
@@ -602,6 +606,7 @@ void fragment() {
         // Rock cheeks either side of the yard, leaning on the face.
         foreach (float side in new[] { -1f, 1f })
         {
+            if (s.Built(side)) continue;
             float x = side * (s.W / 2f - 0.35f);
             float tz = s.T(x, FaceZ - 0.5f);
             lit.Lump(new Vector3(x, tz + 0.55f, FaceZ - 0.35f), 0.75f, new Vector3(0.75f, 1.25f, 0.8f), side < 0 ? TintB : TintA, s.Seed + (side < 0 ? 31 : 37), side * 0.4f);
@@ -643,6 +648,7 @@ void fragment() {
             if (Mathf.Abs(at.X) < OpenHalf + 0.25f && at.Z > -s.D / 2f && k < 10) at.X += Mathf.Sign(at.X == 0 ? 1 : at.X) * (OpenHalf + 0.3f); // not on the rails
             if (Mathf.Abs(at.X) < 0.55f && k >= 16) at.X = Mathf.Sign(at.X == 0 ? 1 : at.X) * (0.75f + Mathf.Abs(u)); // not on the rails
             float r = k < 10 ? 0.16f + 0.12f * Mathf.Abs(v) : 0.1f + 0.08f * Mathf.Abs(u);
+            if (Mathf.Abs(at.X) < s.W / 2f + r && at.Z > -s.D / 2f - r && s.Built(at.X)) continue; // in the walls of the works
             at.Y = s.T(at.X, at.Z) + r * 0.25f;
             lit.Lump(at, r, new Vector3(1.1f, 0.7f, 1f), (k % 3 == 0 ? TintC : k % 3 == 1 ? TintA : TintRubble), s.Seed + 100 + k, u * 3f);
         }
@@ -735,43 +741,32 @@ void fragment() {
         foreach (float side in new[] { -1f, 1f })
         {
             lit.Beam(new Vector3(side * (OpenHalf + 0.02f), OpenH - 0.42f, zp - 0.02f), new Vector3(side * (OpenHalf - 0.38f), OpenH + 0.02f, zp - 0.02f), 0.13f, Wood * 0.9f);
-            lit.Beam(new Vector3(side * (OpenHalf + 0.62f), s.T(side * 1.4f, zp - 0.65f) - 0.05f, zp - 0.62f), new Vector3(side * (OpenHalf + 0.2f), 1.45f, zp - 0.05f), 0.16f, WoodOld);
+            if (s.Stage < 3 || s.Tier < 1 && !s.Built(side))
+                lit.Beam(new Vector3(side * (OpenHalf + 0.62f), s.T(side * 1.4f, zp - 0.65f) - 0.05f, zp - 0.62f), new Vector3(side * (OpenHalf + 0.2f), 1.45f, zp - 0.05f), 0.16f, WoodOld);
             // Lagging boards between post and rock above the cap.
             lit.Box(new Vector3(side * 0.5f, OpenH + 0.46f, FaceZ - 0.06f), new Vector3(0.62f, 0.24f, 0.07f), WoodOld * 0.9f, new Vector3(0, 0, side * 3f));
         }
         // Crown log across the face above the cap, its ends in the rock; the sign on it.
-        lit.Rod(new Vector3(-1.75f, OpenH + 0.62f, FaceZ - 0.08f), new Vector3(1.75f, OpenH + 0.58f, FaceZ - 0.08f), 0.15f, WoodDark, 7);
+        float logL = s.Built(-1) ? 1.2f : 1.75f, logR = s.Built(1) ? 1.2f : 1.75f;
+        lit.Rod(new Vector3(-logL, OpenH + 0.62f, FaceZ - 0.08f), new Vector3(logR, OpenH + 0.58f, FaceZ - 0.08f), 0.15f, WoodDark, 7);
         if (s.Stage < 3) return;
-        lit.Box(new Vector3(0, OpenH + 0.98f, FaceZ - 0.18f), new Vector3(1.25f, 0.42f, 0.07f), Wood * 1.12f, new Vector3(-6, 0, 1.5f));
-        lit.Box(new Vector3(0, OpenH + 0.98f, FaceZ - 0.225f), new Vector3(1.33f, 0.5f, 0.03f), WoodDark);
-        lit.Beam(new Vector3(-0.22f, OpenH + 0.82f, FaceZ - 0.24f), new Vector3(0.22f, OpenH + 1.14f, FaceZ - 0.24f), 0.045f, Iron); // crossed hammer and pick
-        lit.Beam(new Vector3(0.22f, OpenH + 0.82f, FaceZ - 0.24f), new Vector3(-0.22f, OpenH + 1.14f, FaceZ - 0.24f), 0.045f, Iron);
-        lit.Box(new Vector3(-0.2f, OpenH + 1.14f, FaceZ - 0.25f), new Vector3(0.16f, 0.06f, 0.05f), Iron * 1.3f, new Vector3(0, 0, -35));
-        lit.Box(new Vector3(0.2f, OpenH + 1.14f, FaceZ - 0.25f), new Vector3(0.18f, 0.05f, 0.05f), Iron * 1.3f, new Vector3(0, 0, 35));
+        if (s.Tier < 1) // later the works carry the sign
+        {
+            lit.Box(new Vector3(0, OpenH + 0.98f, FaceZ - 0.18f), new Vector3(1.25f, 0.42f, 0.07f), Wood * 1.12f, new Vector3(-6, 0, 1.5f));
+            lit.Box(new Vector3(0, OpenH + 0.98f, FaceZ - 0.225f), new Vector3(1.33f, 0.5f, 0.03f), WoodDark);
+            lit.Beam(new Vector3(-0.22f, OpenH + 0.82f, FaceZ - 0.24f), new Vector3(0.22f, OpenH + 1.14f, FaceZ - 0.24f), 0.045f, Iron); // crossed hammer and pick
+            lit.Beam(new Vector3(0.22f, OpenH + 0.82f, FaceZ - 0.24f), new Vector3(-0.22f, OpenH + 1.14f, FaceZ - 0.24f), 0.045f, Iron);
+            lit.Box(new Vector3(-0.2f, OpenH + 1.14f, FaceZ - 0.25f), new Vector3(0.16f, 0.06f, 0.05f), Iron * 1.3f, new Vector3(0, 0, -35));
+            lit.Box(new Vector3(0.2f, OpenH + 1.14f, FaceZ - 0.25f), new Vector3(0.18f, 0.05f, 0.05f), Iron * 1.3f, new Vector3(0, 0, 35));
+        }
         // Lanterns: on an arm of the right post (level 2: the left one too), one hanging inside.
-        foreach (float side in s.Tier >= 1 ? new[] { 1f, -1f } : new[] { 1f })
+        foreach (float side in s.Tier >= 2 ? Array.Empty<float>() : s.Tier >= 1 ? new[] { 1f, -1f } : new[] { 1f })
         {
             float x = side * (OpenHalf + 0.13f);
             lit.Beam(new Vector3(x, 1.78f, zp - 0.1f), new Vector3(x + side * 0.05f, 1.78f, zp - 0.42f), 0.04f, Iron);
             Lantern(lit, glow, new Vector3(x + side * 0.05f, 1.52f, zp - 0.42f));
         }
         Lantern(lit, glow, new Vector3(0, OpenH - 0.4f, FaceZ + 0.6f));
-        // Level 3: a portal of hewn stone around the timber (jambs and an arch row with a keystone).
-        if (s.Tier >= 2)
-        {
-            foreach (float side in new[] { -1f, 1f })
-                for (int k = 0; k < 5; k++)
-                {
-                    float y = 0.22f + k * 0.44f;
-                    lit.Box(new Vector3(side * (OpenHalf + 0.52f + (k % 2) * 0.04f), y, FaceZ - 0.1f), new Vector3(0.42f + (k % 2) * 0.08f, 0.4f, 0.42f), Hewn * (0.92f + 0.08f * (k % 2)));
-                }
-            for (int k = -3; k <= 3; k++)
-            {
-                float a = k * 0.21f;
-                var c = new Vector3(Mathf.Sin(a) * 1.45f, OpenH + 0.2f + Mathf.Cos(a) * 0.55f, FaceZ - 0.12f);
-                lit.Box(c, new Vector3(0.36f, k == 0 ? 0.5f : 0.42f, k == 0 ? 0.5f : 0.44f), k == 0 ? Stone * 1.05f : Hewn, new Vector3(0, 0, -Mathf.RadToDeg(a)));
-            }
-        }
     }
 
     static void Lantern(Kit lit, Kit glow, Vector3 at)
@@ -833,7 +828,8 @@ void fragment() {
             for (int k = 0; k < 6; k++)
                 lit.Lump(new Vector3(-0.2f + (k % 3) * 0.2f, y + 0.76f + (k / 3) * 0.05f, z - 0.2f + (k / 3) * 0.35f), 0.12f, Vector3.One, k % 2 == 0 ? ore : (s.Ore == VeinKind.None ? RockC : ore * 0.85f), s.Seed + 200 + k);
         }
-        // Left: the ore heap under a lean-to roof, a barrel and a pick.
+        // Left: the ore heap under a lean-to roof, a barrel and a pick (0.52.1: until the winding house stands there).
+        if (!s.Built(-1))
         {
             float hx = -s.W / 2f + 0.75f, hz = front + 0.55f, ty = s.T(hx, hz);
             lit.Lump(new Vector3(hx, ty + 0.05f, hz), 0.55f, new Vector3(1.15f, 0.62f, 0.95f), s.Ore == VeinKind.None ? Stone * 0.95f : ore, s.Seed + 300, 0.4f);
@@ -856,7 +852,8 @@ void fragment() {
             lit.Rod(new Vector3(px1 + 0.25f, s.T(px1 + 0.25f, FaceZ - 0.3f) + 0.42f, FaceZ - 0.3f), new Vector3(px1 + 0.25f, s.T(px1 + 0.25f, FaceZ - 0.3f) + 0.46f, FaceZ - 0.3f), 0.215f, Iron, 8);
             Pick(lit, new Vector3(px1 - 0.05f, s.T(px1, pz + 0.1f), pz + 0.12f), -0.2f);
         }
-        // Right: the spoil heap (waste rock) spilling out, a shovel stuck in it.
+        // Right: the spoil heap (waste rock) spilling out, a shovel stuck in it (until the ore washing stands there).
+        if (!s.Built(1))
         {
             float hx = s.W / 2f - 0.8f, hz = front + 0.6f, ty = s.T(hx, hz);
             lit.Lump(new Vector3(hx, ty - 0.05f, hz), 0.75f, new Vector3(1.05f, 0.72f, 1.0f), Spoil, s.Seed + 400, 1.1f, 0.22f, 0.16f);
@@ -881,24 +878,5 @@ void fragment() {
         var top = foot + new Basis(Vector3.Up, yaw) * new Vector3(0.12f, 0.85f, 0.3f);
         lit.Beam(foot, top, 0.045f, WoodOld);
         lit.Box(top, new Vector3(0.48f, 0.06f, 0.06f), Iron * 1.3f, new Vector3(0, Mathf.RadToDeg(yaw), 12));
-    }
-
-    // ---------------------------------------------------------------- level 3: a winch on top
-
-    static void Winch(Spec s, Kit lit, Field field)
-    {
-        float z = 0.6f;
-        float y = Mathf.Min(Mathf.Min(field.At(-0.7f, z), field.At(0.7f, z)), Mathf.Min(field.At(0, z - 0.45f), field.At(0, z + 0.45f)));
-        if (!float.IsFinite(y)) y = HillAtFace;
-        foreach (float side in new[] { -1f, 1f })
-        {
-            lit.Beam(new Vector3(side * 0.85f, y - 0.3f, z - 0.45f), new Vector3(side * 0.6f, y + 1.35f, z), 0.13f, WoodDark);
-            lit.Beam(new Vector3(side * 0.85f, y - 0.3f, z + 0.45f), new Vector3(side * 0.6f, y + 1.35f, z), 0.13f, WoodDark);
-        }
-        lit.Rod(new Vector3(-0.75f, y + 1.3f, z), new Vector3(0.75f, y + 1.3f, z), 0.05f, Iron, 6);
-        lit.Rod(new Vector3(-0.3f, y + 1.3f, z), new Vector3(0.3f, y + 1.3f, z), 0.22f, Wood, 10); // drum with rope
-        lit.Rod(new Vector3(-0.28f, y + 1.3f, z), new Vector3(0.28f, y + 1.3f, z), 0.235f, Rope, 10);
-        lit.Beam(new Vector3(0, y + 1.1f, z - 0.2f), new Vector3(0, OpenH + 1.3f, FaceZ - 0.1f), 0.03f, Rope);
-        lit.Beam(new Vector3(0.62f, y + 1.3f, z), new Vector3(0.95f, y + 1.0f, z), 0.06f, Iron); // crank
     }
 }
