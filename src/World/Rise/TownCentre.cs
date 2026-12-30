@@ -28,7 +28,7 @@ static partial class Look48
             case 0: TownLogHall(hall, rng, yard); break;
             case 1: TownVillageHall(hall, rng, yard); break;
             case 2: TownRedHall(hall, rng, yard); break;
-            case 3: TownIronHall(hall, rng, yard); break;
+            case 3: TownIronHall(hall, rng, yard, k.Store == 0); break;
             case 4: TownCastle(hall, rng, yard); break;
             case 5: TownGuild(hall, rng, yard); break;
             case 6: TownClockwork(hall, rng, yard); break;
@@ -243,7 +243,7 @@ static partial class Look48
     }
 
     /// <summary>Eisenzeit: a long hall of squared stone, its steep slate gable to the front, beside a square tower bound in iron.</summary>
-    static void TownIronHall(Node3D hall, Random rng, float y)
+    static void TownIronHall(Node3D hall, Random rng, float y, bool alone)
     {
         const float w = 1.95f, d = 2.6f, h = 1.85f, cx = -0.4f, z = 0.16f;
         var body = Group(hall, new Vector3(cx, 0, z));
@@ -279,6 +279,7 @@ static partial class Look48
         TownPorch(gate, rng, z - d / 2, y, 0.72f, 0.95f, Slate, Iron, Ashlars[2], WoodDark);
         foreach (float x in new[] { -0.82f, 1.95f }) // fire baskets
         {
+            if (x < 0 && !alone) continue; // the storage stands there
             var at = new Vector3(cx + x - (x > 0 ? 0.62f : 0f), y, -1.5f);
             Cyl(hall, 0.03f, 0.05f, 0.55f, Iron, at + new Vector3(0, 0.27f, 0), null, 6);
             Cyl(hall, 0.15f, 0.08f, 0.16f, Iron, at + new Vector3(0, 0.6f, 0), null, 8);
@@ -564,101 +565,156 @@ static partial class Look48
 
     // ---------------------------------------------------------------- storage
 
+    /// <summary>The storage line's own bright roofs: no hall has this colour, so its size is seen from afar at every age.</summary>
+    static readonly StandardMaterial3D[] TownStoreRoof = { C(0.10f, 0.62f, 0.64f), C(0.08f, 0.55f, 0.58f), C(0.16f, 0.69f, 0.70f) };
+
     /// <summary>
-    /// The storage line on the strip along −X: a few goods; 1 an open shed; 2 a long shed full of goods; 3 a closed warehouse with a gate;
-    /// 4 the warehouse with a granary tower and its hoist, from the steam age on with two silos.
+    /// The storage line on the strip along −X, up to the front edge and against the hall's side: 0 a few goods; 1 an open shed behind big stacks;
+    /// 2 a closed barn as high as the hall's ground floor; 3 a two-storey warehouse with front gable, great gate and hoist; 4 the warehouse
+    /// under a tall granary tower, from the steam age on with a pair of silos.
     /// </summary>
     static void TownStore(Node3D root, Random rng, int age, int level, float y)
     {
-        const float x = -1.6f, w = 0.66f, back = 1.55f;
+        if (level == 0)
+        {
+            Crate(root, new Vector3(-1.37f, y, -1.36f), 0.32f, 6);
+            Barrel(root, new Vector3(-1.8f, y, -1.4f), 0.12f, 0.34f);
+            return;
+        }
         Material wall = age switch { 0 => Boards[1], 1 or 2 or 5 => Plaster, 3 or 4 => Ashlars[1], 7 or 8 => Bricks[2], _ => Cream };
         Material post = age switch { <= 2 or 5 => WoodDark, 3 or 4 or 7 => Iron, 6 => Copper, _ => BrassBright };
-        var roof = age switch { <= 1 => Boards, 2 or 5 => Slate, 3 or 4 => RedTiles, 6 or 9 => Teal, _ => CopperGreen }; // another colour than the hall's: seen from afar
-        var goods = new[] { Red, Gold, LeafLight };
-        // Goods in the open, left and right of the way to the storage door.
-        Crate(root, new Vector3(x + 0.23f, y, -1.36f), 0.32f, 6);
-        if (level != 1) Barrel(root, new Vector3(x - 0.23f, y, -1.42f), 0.12f, 0.34f);
-        if (level >= 2)
+        Material foot = age == 0 ? WoodDark : Stone;
+        float floor = new[] { 1.05f, 1.3f, 1.3f, 1.45f, 1.5f, 1.45f, 1.5f, 1.45f, 1.55f, 1.5f }[age]; // the hall's ground floor
+        float right = age == 9 ? -1.12f : -1.02f, w = right + 1.94f, x = (right - 1.94f) / 2;
+        const float back = 1.55f;
+        if (level == 1)
         {
-            Crate(root, new Vector3(x + 0.23f, y + 0.32f, -1.36f), 0.26f, -10);
-            Sack(root, new Vector3(x - 0.23f, y, -1.15f), 0.12f, Rope);
-        }
-        if (level == 0) return;
-        if (level <= 2)
-        {
-            float front = level == 1 ? 0.45f : -0.65f, len = back - front, mid = (front + back) / 2;
-            const float low = 0.95f, high = 1.3f;
-            Box(root, w + 0.05f, 0.06f, len + 0.06f, WoodLight, new Vector3(x, y + 0.03f, mid));
-            int posts = level == 1 ? 2 : 3;
-            for (int i = 0; i < posts; i++)
+            const float front = -0.35f, len = back - front, mid = (front + back) / 2;
+            float low = floor * 0.8f, high = floor * 1.12f;
+            Box(root, w + 0.04f, 0.06f, len + 0.06f, WoodLight, new Vector3(x, y + 0.03f, mid));
+            for (int i = 0; i < 3; i++)
             {
-                float pz = Mathf.Lerp(front + 0.05f, back - 0.05f, i / (posts - 1f));
+                float pz = Mathf.Lerp(front + 0.05f, back - 0.05f, i / 2f);
                 Box(root, 0.1f, low, 0.1f, post, new Vector3(x - w / 2 + 0.05f, y + low / 2, pz));
                 Box(root, 0.1f, high, 0.1f, post, new Vector3(x + w / 2 - 0.05f, y + high / 2, pz));
                 Beam(root, new Vector3(x - w / 2 + 0.05f, y + low - 0.04f, pz), new Vector3(x + w / 2 - 0.05f, y + high - 0.04f, pz), 0.08f, post);
             }
-            Shakes(Group(root, new Vector3(x, 0, mid), 90), new Vector3(0, y + low - 0.03f, -w / 2 - 0.04f), new Vector3(0, y + high + 0.06f, w / 2 + 0.03f), len + 0.16f, 3, 0.34f, 0.05f, roof, rng);
-            for (int i = 0; i < level * 2; i++)
+            Shakes(Group(root, new Vector3(x, 0, mid), 90), new Vector3(0, y + low - 0.03f, -w / 2 - 0.04f), new Vector3(0, y + high + 0.05f, w / 2 + 0.03f), len + 0.18f, 3, 0.36f, 0.05f, TownStoreRoof, rng);
+            for (int i = 0; i < 3; i++)
             {
-                float gz = front + 0.3f + i * 0.5f;
-                if (i % 2 == 0) { Crate(root, new Vector3(x, y + 0.06f, gz), 0.4f, 4); Basket(root, new Vector3(x, y + 0.46f, gz), 0.15f, goods[i % 3], rng); }
-                else for (int k = 0; k < 2; k++) Barrel(root, new Vector3(x - 0.15f + k * 0.3f, y + 0.06f, gz), 0.14f, 0.42f);
+                Barrel(root, new Vector3(x - 0.24f, y + 0.06f, 0f + i * 0.5f), 0.17f, 0.5f);
+                Crate(root, new Vector3(x + 0.2f, y + 0.06f, 0f + i * 0.5f), 0.42f, 0);
             }
+            // The stacks at the front corner: crates in steps, sacks before them.
+            foreach (var (cx, cy, cz, turn) in new[] { (-0.23f, 0, -0.68f, 0f), (0.22f, 0, -0.68f, 0f), (-0.23f, 0, -1.13f, 0f), (0.22f, 0, -1.13f, 0f), (-0.21f, 1, -0.7f, 4f), (0.2f, 1, -0.72f, -4f), (0f, 2, -0.7f, 8f) })
+                Crate(root, new Vector3(x + cx, y + cy * 0.43f, cz), 0.43f, turn);
+            Sack(root, new Vector3(x - 0.2f, y + 0.43f, -1.13f), 0.16f, Rope);
+            foreach (float sx in new[] { -0.27f, 0.02f, 0.3f }) Sack(root, new Vector3(x + sx, y, -1.46f), 0.13f, Rope);
             return;
         }
-        // The warehouse; its granary tower or its silos stand in front of it, where the way to the hall sees them.
-        bool silos = level == 4 && age >= 7, tower = level == 4 && !silos;
-        float h = age < 2 ? 1.3f : 1.6f, gate = silos ? 0.42f : tower ? -0.1f : -0.72f, l = back - gate, c = (gate + back) / 2;
-        Box(root, w, h, l, wall, new Vector3(x, y + h / 2, c));
-        Box(root, w + 0.08f, 0.14f, l + 0.08f, age == 0 ? WoodDark : Stone, new Vector3(x, y + 0.07f, c));
-        foreach (float sx in new[] { -1f, 1f })
-        foreach (float sz in new[] { -1f, 1f }) Box(root, 0.11f, h, 0.11f, post, new Vector3(x + sx * (w / 2 - 0.03f), y + h / 2, c + sz * (l / 2 - 0.03f)));
-        int bays = Mathf.RoundToInt(l / 0.55f);
-        for (int i = 0; i < bays; i++)
+        if (level == 2)
         {
-            float bz = gate + (i + 0.5f) * l / bays;
-            Box(root, 0.06f, 0.34f, 0.28f, WoodDark, new Vector3(x - w / 2 - 0.005f, y + h * 0.66f, bz));
-            for (int b = 0; b < 2; b++) Box(root, 0.05f, 0.3f, 0.04f, WoodLight, new Vector3(x - w / 2 - 0.02f, y + h * 0.66f, bz - 0.06f + b * 0.12f));
-            if (i > 0) Box(root, 0.07f, h, 0.09f, post, new Vector3(x - w / 2, y + h / 2, gate + i * l / bays));
-        }
-        Gable(Group(root, new Vector3(x, 0, c), 90), l, w - 0.1f, y + h, 0.55f, 0.09f, 0.08f, 3, 0.36f, 0.05f, roof, wall, WoodDark, rng);
-        if (level == 3)
-        {
-            Door(Group(root, new Vector3(x, y, gate)), 0, 0, 0.42f, 0.9f, WoodLight, WoodDark);
-            Box(root, 0.34f, 0.3f, 0.06f, WoodDark, new Vector3(x, y + 1.3f + (h - 1.6f) * 0.5f, gate - 0.01f));
+            const float gate = -1.0f;
+            TownStoreHouse(root, rng, x, w, gate, back, y, floor, 0.62f, wall, post, foot, 4);
+            TownStoreGate(Group(root, new Vector3(x, y, gate)), Mathf.Min(floor - 0.22f, 1.05f));
+            Crate(root, new Vector3(x + 0.27f, y, -1.38f), 0.34f, 6);
+            Barrel(root, new Vector3(x - 0.3f, y, -1.4f), 0.14f, 0.4f);
             return;
         }
-        if (tower)
+        // Two storeys up to the front edge of the terrace.
+        const float edge = -1.52f;
+        bool silos = level == 4 && age >= 7, fore = level == 4 && age <= 2; // beside the low halls the tower itself stands at the front
+        float h = age == 0 ? 1.5f : Mathf.Min(floor * 1.75f, 2.6f), start = fore ? -0.72f : edge, end = silos ? -0.66f : back;
+        TownStoreHouse(root, rng, x, w, start, end, y, h, 0.66f, wall, post, foot, silos ? 1 : fore ? 4 : 5);
+        Box(root, w + 0.07f, 0.11f, end - start + 0.07f, post, new Vector3(x, y + h * 0.55f, (start + end) / 2)); // the upper floor
+        if (!fore)
         {
-            const float tw = 0.64f, tz = -0.45f;
-            float th = 2.2f + Mathf.Min(age, 4) * 0.17f;
-            Box(root, tw, th, tw, wall, new Vector3(x, y + th / 2, tz));
-            Box(root, tw + 0.08f, 0.2f, tw + 0.08f, age == 0 ? WoodDark : Stone, new Vector3(x, y + 0.1f, tz));
+            TownStoreGate(Group(root, new Vector3(x, y, edge)), Mathf.Min(h * 0.55f - 0.18f, 1.05f));
+            TownStoreHoist(root, new Vector3(x, y, edge), h * 0.79f, h * 0.27f, h + 0.26f, h * 0.62f);
+        }
+        if (level == 3) return;
+        float tall = new[] { 2.75f, 3.6f, 3.95f, 4.6f, 5.1f, 5.3f, 5.5f, 5.7f, 6.2f, 6.1f }[age];
+        if (!silos)
+        {
+            // The granary tower rises out of the warehouse; it keeps clear of the corners where the clan's banner may hang.
+            float tz = fore ? -1.08f : 0f, tw = fore ? 0.88f : 0.8f, tx = fore ? x : -1.56f, rise = age == 0 ? 0.6f : 0.95f, th = tall - rise, head = age == 0 ? 0.5f : 0.75f;
+            Box(root, tw, th, tw, wall, new Vector3(tx, y + th / 2, tz));
+            Box(root, tw + 0.14f, head, tw + 0.14f, age is 3 or 4 ? StoneLight : age == 0 ? Boards[0] : Plaster, new Vector3(tx, y + th - head / 2, tz));
+            foreach (float b in new[] { th - head, th - 0.05f }) Box(root, tw + 0.22f, 0.11f, tw + 0.22f, post, new Vector3(tx, y + b, tz));
             foreach (float sx in new[] { -1f, 1f })
-            foreach (float sz in new[] { -1f, 1f }) Box(root, 0.12f, th, 0.12f, post, new Vector3(x + sx * (tw / 2 - 0.03f), y + th / 2, tz + sz * (tw / 2 - 0.03f)));
-            Box(root, tw + 0.07f, 0.1f, tw + 0.07f, post, new Vector3(x, y + th * 0.55f, tz));
-            Door(Group(root, new Vector3(x, y, tz - tw / 2)), 0, 0, 0.42f, 0.85f, WoodLight, WoodDark);
-            // The loading hatch under the hoist: beam, rope and a sack on its way up.
-            Box(root, 0.34f, 0.44f, 0.06f, WoodDark, new Vector3(x, y + th - 0.46f, tz - tw / 2 - 0.01f));
-            float beam = y + th - 0.1f, hook = tz - tw / 2 - 0.34f;
-            Beam(root, new Vector3(x, beam, tz), new Vector3(x, beam, hook - 0.06f), 0.09f, WoodDark);
-            Cyl(root, 0.012f, 0.012f, 0.62f, Rope, new Vector3(x, beam - 0.33f, hook), null, 5);
-            Sack(root, new Vector3(x, beam - 0.95f, hook), 0.14f, Rope);
-            Spire(root, new Vector3(x, y + th, tz), 0.6f, 0.03f, 0.65f, 4, 4, roof);
-            Ball(root, 0.06f, Brass, new Vector3(x, y + th + 0.67f, tz), null, 7);
+            foreach (float sz in new[] { -1f, 1f }) Box(root, 0.12f, th - head, 0.12f, post, new Vector3(tx + sx * (tw / 2 - 0.03f), y + (th - head) / 2, tz + sz * (tw / 2 - 0.03f)));
+            for (int s = 0; s < 4; s++)
+            {
+                if (s == 1) continue; // the hall's side
+                if (s > 0 || !fore) TownPane(Face(root, s, tw + 0.14f, tw + 0.14f, y, tx, tz), 0, th - head / 2, 0.3f, head * 0.45f, WoodDark);
+                for (float b = s == 0 && fore ? 9f : h + (fore ? 0.2f : 0.95f); b < th - head - 0.25f; b += 0.7f) Slit(Group(Face(root, s, tw, tw, y, tx, tz), new Vector3(0, 0, -0.02f)), 0, b, 0.34f);
+            }
+            if (fore)
+            {
+                Box(root, tw + 0.09f, 0.15f, tw + 0.09f, foot, new Vector3(tx, y + 0.075f, tz));
+                TownStoreGate(Group(root, new Vector3(tx, y, tz - tw / 2)), 0.95f);
+                TownStoreHoist(root, new Vector3(tx, y, tz - tw / 2 - 0.07f), th - head / 2, head * 0.62f, th - 0.02f, th - head - 0.3f);
+            }
+            Spire(root, new Vector3(tx, y + th, tz), 0.82f, 0.03f, rise, 5, 4, TownStoreRoof);
+            Ball(root, 0.08f, BrassBright, new Vector3(tx, y + tall + 0.02f, tz), null, 7);
             return;
         }
+        Material skin = age == 7 ? BoilerGreen : age == 8 ? Steel : Cream, band = age == 7 ? Brass : age == 8 ? Iron : BrassBright;
+        const float r = 0.35f, bx = -1.61f;
         for (int i = 0; i < 2; i++)
         {
-            float sz = -0.52f + i * 0.7f, sh = 2.5f + i * 0.5f;
-            var foot = new Vector3(x, y, sz);
-            Material skin = age == 7 ? BoilerGreen : age == 8 ? Steel : Cream, band = age == 7 ? Brass : age == 8 ? Iron : BrassBright;
-            Cyl(root, 0.33f, 0.33f, sh, skin, foot + new Vector3(0, sh / 2, 0), null, 14);
-            foreach (float b in new[] { 0.06f, sh * 0.35f, sh * 0.68f, sh }) Cyl(root, 0.35f, 0.35f, 0.08f, band, foot + new Vector3(0, b, 0), null, 14);
-            Ball(root, 0.33f, age == 9 ? CrystalBlue : age == 8 ? Steel : BoilerGreen, foot + new Vector3(0, sh, 0), new Vector3(1, 0.7f, 1), 14);
-            Box(root, 0.16f, sh * 0.6f, 0.05f, age == 9 ? LampGlass : band, foot + new Vector3(0, sh * 0.5f, -0.325f)); // level gauge
+            float sh = tall - 0.6f - (1 - i) * 0.55f;
+            var at = new Vector3(bx, y, -0.26f + i * 0.74f);
+            Cyl(root, r, r, sh, skin, at + new Vector3(0, sh / 2, 0), null, 16);
+            for (int b = 0; b < 6; b++) Cyl(root, r + 0.025f, r + 0.025f, 0.09f, band, at + new Vector3(0, 0.06f + b * (sh - 0.06f) / 5, 0), null, 16);
+            Cyl(root, 0.05f, r + 0.08f, 0.5f, TownStoreRoof[i], at + new Vector3(0, sh + 0.28f, 0), null, 16);
+            Ball(root, 0.09f, age == 9 ? CrystalBlue : BrassBright, at + new Vector3(0, sh + 0.55f, 0), null, 8);
+            Box(root, 0.05f, sh * 0.7f, 0.15f, age == 7 ? Brass : LampGlass, at + new Vector3(-r - 0.01f, sh * 0.5f, 0)); // level gauge
         }
-        PipeRun(root, 0.05f, age == 7 ? Copper : Brass, new[] { new Vector3(x, y + 2.68f, -0.52f), new Vector3(x, y + 3.4f, -0.52f), new Vector3(x, y + 3.4f, 0.18f), new Vector3(x, y + 3.18f, 0.18f) });
-        PipeRun(root, 0.05f, age == 7 ? Copper : Brass, new[] { new Vector3(x, y + 0.9f, 0.3f), new Vector3(x, y + 0.9f, 0.5f) });
+        float link = y + tall - 1.5f;
+        PipeRun(root, 0.07f, age == 7 ? Copper : Brass, new[] { new Vector3(bx, link, 0f), new Vector3(bx, link, 0.24f) });
+        PipeRun(root, 0.07f, age == 7 ? Copper : Brass, new[] { new Vector3(bx, y + 1.0f, -0.8f), new Vector3(bx, y + 1.0f, -0.5f) });
+        // The pump house behind them.
+        Box(root, w - 0.1f, 0.95f, 0.6f, wall, new Vector3(x, y + 0.475f, 1.22f));
+        Box(root, w, 0.1f, 0.7f, TownStoreRoof[0], new Vector3(x, y + 1.0f, 1.22f));
+    }
+
+    /// <summary>A closed storehouse between two z with its gables to front and back: walls, corner posts, hatches on the outer side, the bright roof.</summary>
+    static void TownStoreHouse(Node3D root, Random rng, float x, float w, float z0, float z1, float y, float h, float rise, Material wall, Material post, Material foot, int bays)
+    {
+        float l = z1 - z0, c = (z0 + z1) / 2;
+        Box(root, w, h, l, wall, new Vector3(x, y + h / 2, c));
+        Box(root, w + 0.09f, 0.15f, l + 0.09f, foot, new Vector3(x, y + 0.075f, c));
+        foreach (float sx in new[] { -1f, 1f })
+        foreach (float sz in new[] { -1f, 1f }) Box(root, 0.13f, h, 0.13f, post, new Vector3(x + sx * (w / 2 - 0.035f), y + h / 2, c + sz * (l / 2 - 0.035f)));
+        for (int i = 0; i < bays; i++)
+        {
+            float bz = z0 + (i + 0.5f) * l / bays;
+            Box(root, 0.06f, 0.32f, 0.3f, WoodDark, new Vector3(x - w / 2 - 0.005f, y + h * 0.77f, bz));
+            for (int b = 0; b < 2; b++) Box(root, 0.05f, 0.28f, 0.04f, WoodLight, new Vector3(x - w / 2 - 0.02f, y + h * 0.77f, bz - 0.06f + b * 0.12f));
+            if (i > 0) Box(root, 0.07f, h, 0.1f, post, new Vector3(x - w / 2, y + h / 2, z0 + i * l / bays));
+        }
+        Gable(Group(root, new Vector3(x, 0, c), 90), l, w - 0.12f, y + h, rise, 0.08f, 0.05f, 4, 0.36f, 0.05f, TownStoreRoof, wall, WoodDark, rng);
+    }
+
+    /// <summary>A loading hatch in a wall under a hoist: beam, rope and a crate on its way up. Heights over <paramref name="wall"/>'s foot.</summary>
+    static void TownStoreHoist(Node3D root, Vector3 wall, float hatch, float size, float beam, float crate)
+    {
+        Box(root, 0.4f, size, 0.07f, WoodDark, wall + new Vector3(0, hatch, -0.02f));
+        Box(root, 0.32f, size * 0.78f, 0.03f, Dark, wall + new Vector3(0, hatch, -0.055f));
+        Beam(root, wall + new Vector3(0, beam, 0.3f), wall + new Vector3(0, beam, -0.4f), 0.1f, WoodDark);
+        Cyl(root, 0.015f, 0.015f, beam - crate - 0.2f, Rope, wall + new Vector3(0, (beam + crate + 0.2f) / 2, -0.33f), null, 5);
+        Crate(root, wall + new Vector3(0, crate - 0.06f, -0.33f), 0.27f);
+    }
+
+    /// <summary>A double gate with crossed boards.</summary>
+    static void TownStoreGate(Node3D face, float h)
+    {
+        Box(face, 0.72f, h + 0.06f, 0.07f, WoodDark, new Vector3(0, h / 2 + 0.03f, -0.035f));
+        foreach (float s in new[] { -1f, 1f })
+        {
+            Box(face, 0.29f, h - 0.04f, 0.05f, WoodLight, new Vector3(s * 0.16f, h / 2, -0.07f));
+            Beam(face, new Vector3(s * 0.04f, 0.08f, -0.1f), new Vector3(s * 0.28f, h - 0.1f, -0.1f), 0.06f, WoodDark, 0.03f);
+        }
     }
 }
