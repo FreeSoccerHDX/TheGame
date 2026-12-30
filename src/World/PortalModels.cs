@@ -90,9 +90,9 @@ void fragment() {
     /// <summary>The rune stones in the portal's frame: middle, turn around Z, order 0..1 in which they light up (feet to keystone), front or back face.</summary>
     public static readonly IReadOnlyList<(Vector3 At, float Turn, float Order, bool Front)> RuneSpots = MakeRunes();
 
-    const int Wedges = 11;
+    internal const int Wedges = 11;
 
-    static float WedgeDepth(int i) => i == Wedges / 2 ? 1.34f : i % 2 == 0 ? 1.06f : 1.16f;
+    internal static float WedgeDepth(int i) => i == Wedges / 2 ? 1.34f : i % 2 == 0 ? 1.06f : 1.16f;
 
     static List<(Vector3, float, float, bool)> MakeRunes()
     {
@@ -159,6 +159,13 @@ void fragment() {
             Box(root, key ? 0.74f : 0.72f, key ? 1.02f : 0.78f, WedgeDepth(i), key ? StoneDark : i % 2 == 0 ? Stone : StoneLight,
                 Mathf.Cos(a) * radius, Spring + Mathf.Sin(a) * radius, 0f, Mathf.RadToDeg(a) - 90f);
         }
+        AddGate(root);
+        return root;
+    }
+
+    /// <summary>What every level of the portal shares (Rise/Portal.cs): the runes, the glowing gate and its light.</summary>
+    internal static void AddGate(Node3D root)
+    {
         // Rune stones on both faces (one draw call; PortalFx lights them one after the other).
         _runes ??= RuneMesh();
         root.AddChild(new MultiMeshInstance3D { Name = "PortalRunes", Multimesh = _runes, MaterialOverride = Rune, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
@@ -167,7 +174,6 @@ void fragment() {
         glow.Name = GlowName;
         glow.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         root.AddChild(new OmniLight3D { LightColor = new Color(0.45f, 0.55f, 1.0f), LightEnergy = 0.7f, OmniRange = 6f, Position = new Vector3(0, 2.1f, 0), ShadowEnabled = false });
-        return root;
     }
 
     static MultiMesh RuneMesh()
