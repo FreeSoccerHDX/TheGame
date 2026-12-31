@@ -26,6 +26,7 @@ public partial class ShipPanel : Control
     readonly ProgressBar _health;
     readonly StyleBoxFlat _fill;
     readonly GridContainer _people;
+    readonly HFlowContainer _buttons;
     readonly Button _off, _stop, _scrap;
     readonly Button _trade, _unload, _end; // 0.52
     List<Boat> _ships = new();
@@ -83,7 +84,9 @@ public partial class ShipPanel : Control
         _health.AddThemeStyleboxOverride("fill", _fill);
         head.AddChild(_health);
         head.AddChild(_help);
-        var buttons = UiTheme.HBox(6);
+        var buttons = _buttons = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+        buttons.AddThemeConstantOverride("h_separation", 6);
+        buttons.AddThemeConstantOverride("v_separation", 4);
         v.AddChild(buttons);
         _seats = UiTheme.Label("", 14, UiTheme.AccentHover);
         _seats.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -198,6 +201,18 @@ public partial class ShipPanel : Control
         float room = GetViewportRect().Size.X;
         _people.Columns = room < 1200 ? 3 : 4; // 0.51: a column is as wide as its longest name
         ShowPeople(one, me, mine);
+        // 0.54: on a small screen (big UI scale) the row of buttons wraps and long names are cut: the panel fits between bars and minimap.
+        bool small = room < 900;
+        foreach (var b in PeopleButtons)
+        {
+            b.ClipText = small;
+            b.TextOverrunBehavior = small ? TextServer.OverrunBehavior.TrimEllipsis : TextServer.OverrunBehavior.NoTrimming;
+            b.CustomMinimumSize = new Vector2(small ? SmallName : NameWidth, b.CustomMinimumSize.Y);
+        }
+        float width = 0;
+        foreach (var c in _buttons.GetChildren().OfType<Control>())
+            if (c.Visible) width += c.GetCombinedMinimumSize().X + 6;
+        _buttons.CustomMinimumSize = new Vector2(small ? 3 * SmallName + 8 : width, 0);
     }
 
     /// <summary>0.52: state of a trade trip in one line: what it does, why it waits, what is aboard, how long until it is back.</summary>
@@ -212,6 +227,8 @@ public partial class ShipPanel : Control
         if (t.Repeat && t.Runs > 0) text += Plural.Text(t.Runs, " · {0} Fahrt bisher", " · {0} Fahrten bisher");
         return text;
     }
+
+    const float SmallName = 142;
 
     void ShowPeople(Boat b, int me, bool mine)
     {
