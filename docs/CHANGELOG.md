@@ -7,12 +7,8 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 ## 0.54.0
 
-Enthält auch die Höhlen-Trupps, die als 0.53 geplant waren.
-
 **Neu**
 
-- **Soldaten räumen Höhlen:** Wähle Soldaten aus und klicke mit rechts auf eine Höhle. Ein Fenster zeigt die Siegchance und wie viele etwa zurückkommen, bevor du den Trupp losschickst. Es zählen Anzahl, Art, Rüstung und Gesundheit der Soldaten sowie die Gegner, die noch in der Höhle leben. Auch bei guter Chance fallen einige, die anderen kommen verwundet zurück und erholen sich.
-- **Schatztruhe zum Mitnehmen:** Nach einem Sieg trägt ein Soldat die Truhe auf den Schultern zum Dorfzentrum. Dort öffnet sie dein Held. Bekommt der Träger einen anderen Befehl oder fällt er, übernimmt ein Kamerad. Ist keiner mehr da, bleibt sie am Boden stehen.
 - **Fertige Arbeiterregeln:** Vier Schalter im Fenster „Arbeiterregeln“: Vorräte ausgleichen, Rohstoffe schonen, Wintervorrat und Alarm bei Feinden. Eigene Wenn-dann-Regeln gibt es weiter, sie sind eingeklappt und gehen vor. Wie bisher ab Arbeiter-Stufe 4 „Programmierbar“.
 
 **Geändert**
@@ -24,11 +20,21 @@ Enthält auch die Höhlen-Trupps, die als 0.53 geplant waren.
 - **Gebäudefenster:** breiter, zweispaltig und mit viel weniger Text. Erklärungen stehen beim Fragezeichen.
 - **Kaserne:** eine schmale Zeile je Truppe, gesperrte Truppen sind kleiner.
 - **Forschung:** Die Karten zeigen den Preis.
-- **Der Held bleibt draußen:** Er kann Höhlen vorerst nicht mehr selbst betreten.
 
 **Behoben**
 
 - Auf kleinen Bildschirmen mit großer Anzeige lag das Fenster eines vollen Schiffs unter der Minikarte.
+
+## 0.53.0
+
+**Neu**
+
+- **Soldaten räumen Höhlen:** Wähle Soldaten aus und klicke mit rechts auf eine Höhle. Ein Fenster zeigt die Siegchance und wie viele etwa zurückkommen, bevor du den Trupp losschickst. Es zählen Anzahl, Art, Rüstung und Gesundheit der Soldaten sowie die Gegner, die noch in der Höhle leben. Auch bei guter Chance fallen einige, die anderen kommen verwundet zurück und erholen sich.
+- **Schatztruhe zum Mitnehmen:** Nach einem Sieg trägt ein Soldat die Truhe auf den Schultern zum Dorfzentrum. Dort öffnet sie dein Held. Bekommt der Träger einen anderen Befehl oder fällt er, übernimmt ein Kamerad. Ist keiner mehr da, bleibt sie am Boden stehen.
+
+**Geändert**
+
+- **Der Held bleibt draußen:** Er kann Höhlen vorerst nicht mehr selbst betreten.
 
 ## 0.52.1
 

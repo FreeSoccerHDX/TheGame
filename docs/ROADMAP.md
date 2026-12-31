@@ -338,7 +338,7 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Bleibt drin:** Aufträge und Transport, Forschung, Diplomatie, Einheiten und Kampf, dazu Schiffsbefehle, Einsteigen und Häfen; dort wäre die Schnittstelle zu groß.
 - **Vergleichstests** (`drones50`, `portals50`, `ai50`, `scripts50`, `chatcmd50`, `boats50`, `fishing50`): Prüfsumme über Nachrichten und Zustand eines festen Ablaufs, aufgenommen mit dem Code von 0.49.
 
-**0.54 – Aufgeräumte Oberfläche.** Warmes Aussehen, weniger Text, Ereignisse oben in der Mitte, Inventar fest rechts, fertige Arbeiterregeln. Zusammen mit 0.53 veröffentlicht. Protokoll 39, Weltformat 3.
+**0.54 – Aufgeräumte Oberfläche.** Warmes Aussehen, weniger Text, Ereignisse oben in der Mitte, Inventar fest rechts, fertige Arbeiterregeln. Protokoll 39, Weltformat 3.
 
 **0.53 – Soldaten räumen Höhlen.** Siegchance vorab, Verluste und Verwundete, die Schatztruhe wird zum Dorfzentrum getragen. Der Held bleibt vorerst draußen. Protokoll 39, Weltformat 3.
 
