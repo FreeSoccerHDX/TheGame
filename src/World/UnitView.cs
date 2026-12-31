@@ -58,6 +58,8 @@ public partial class UnitView : Node3D
         public double Interval = 0.2;
         public float Speed;
         public float Phase, Move, Work;
+        /// <summary>Time since the limbs of the full model were last moved (it skips frames outside the picture).</summary>
+        public float PoseTime;
         public bool Visible, Fresh = true;
         /// <summary>Render position of the feet (valid while <see cref="Visible"/>).</summary>
         public Vector3 Pos;
@@ -120,6 +122,8 @@ public partial class UnitView : Node3D
         public MultiMeshInstance3D Body, Cap;
         /// <summary>0.47: shadow-only copies with the simplified mesh (null for the far figures, which cast none).</summary>
         public MultiMeshInstance3D ShadowBody, ShadowCap;
+        /// <summary>The first ones are in the picture, the rest only throws a shadow into it.</summary>
+        public int InPicture;
         public float[] BodyBuf = Array.Empty<float>(), CapBuf = Array.Empty<float>();
         public int Capacity, Count;
         /// <summary>0.47: instances handed to the renderer last time (an empty crowd is uploaded once).</summary>
@@ -408,9 +412,8 @@ public partial class UnitView : Node3D
                 inst++;
                 if (InSight(s.Pos, SightMargin))
                 {
-                    var crowd = CrowdOf(s.Unit);
-                    EnsureCapacity(crowd, crowd.Count + 1);
-                    DrawInstance(s, crowd, crowd.Count++, dt);
+                    if (Sees(s.Pos, SightMarginFar)) AddToCrowd(s, dt);
+                    else _shadowOnly.Add(s);
                 }
             }
             else if (s.Dist2 <= far2)
@@ -443,15 +446,18 @@ public partial class UnitView : Node3D
             else
             {
                 if (s.Full != null) Release(s);
-                var crowd = CrowdOf(s.Unit);
-                EnsureCapacity(crowd, crowd.Count + 1);
-                DrawInstance(s, crowd, crowd.Count++, dt);
+                AddToCrowd(s, dt);
                 inst++;
             }
             if (s.Unit.Cart) DrawCart(s, dt);
             else s.CartYaw = float.NaN;
         }
         fullScope.Dispose();
+        // Figures just outside the picture come last in each crowd: only their shadow is drawn.
+        foreach (var c in _crowds.Values) c.InPicture = c.Count;
+        foreach (var s in _shadowOnly) AddToCrowd(s, dt);
+        _shadowOnly.Clear();
+        foreach (var c in _farCrowds.Values) c.InPicture = c.Count;
         _full = full;
         _instanced = inst;
         _far = far;
@@ -470,8 +476,9 @@ public partial class UnitView : Node3D
     static void Upload(Crowd c)
     {
         if (c.Count == 0 && c.Shown == 0) return;
-        c.Body.Multimesh.VisibleInstanceCount = c.Count;
-        c.Cap.Multimesh.VisibleInstanceCount = c.Count;
+        int shown = c.ShadowBody != null ? Math.Min(c.InPicture, c.Count) : c.Count;
+        c.Body.Multimesh.VisibleInstanceCount = shown;
+        c.Cap.Multimesh.VisibleInstanceCount = shown;
         if (c.ShadowBody != null)
         {
             c.ShadowBody.Multimesh.VisibleInstanceCount = c.Count;
@@ -484,6 +491,15 @@ public partial class UnitView : Node3D
         if (c.ShadowBody == null) return;
         RenderingServer.MultimeshSetBuffer(c.ShadowBody.Multimesh.GetRid(), c.BodyBuf);
         RenderingServer.MultimeshSetBuffer(c.ShadowCap.Multimesh.GetRid(), c.CapBuf);
+    }
+
+    readonly List<Shown> _shadowOnly = new();
+
+    void AddToCrowd(Shown s, float dt)
+    {
+        var crowd = CrowdOf(s.Unit);
+        EnsureCapacity(crowd, crowd.Count + 1);
+        DrawInstance(s, crowd, crowd.Count++, dt);
     }
 
     /// <summary>Same as TileBuilder.SurfaceHeight, with the corner heights kept per unit while it stays in its cell.</summary>
@@ -580,6 +596,11 @@ public partial class UnitView : Node3D
         }
         f.Root.Position = s.Pos;
         f.Model.Rotation = new Vector3(0f, s.Facing, 0f);
+        // Behind the camera nobody sees the limbs move: every fourth frame is enough there, with the time that has passed.
+        s.PoseTime += dt;
+        if (!Sees(s.Pos, SightMargin) && ((ulong)u.Id + Engine.GetProcessFrames()) % 4 != 0) return;
+        dt = s.PoseTime;
+        s.PoseTime = 0f;
         f.Model.SetTool(u.Cart ? null : u.Tool);
         f.Model.SetLoad(u.CarryCount > 0 && !u.Cart ? u.Carry : null); // 0.45: on the handcart
         f.Model.Pulls = u.Cart;

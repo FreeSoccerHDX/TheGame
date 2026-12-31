@@ -32,11 +32,18 @@ public partial class UnitView
 
     bool InSight(in Vector3 pos, float margin)
     {
+        if (Sees(pos, margin)) return true;
+        OutOfSight++;
+        return false;
+    }
+
+    /// <summary>Is a figure at pos within the picture, or less than margin (m) outside of it?</summary>
+    bool Sees(in Vector3 pos, float margin)
+    {
         if (!_cull) return true;
         var p = _toCamera * pos;
         float ahead = -p.Z;
         if (ahead > -margin && Mathf.Abs(p.X) <= ahead * _tanX + margin * _slackX && Mathf.Abs(p.Y) <= ahead * _tanY + margin * _slackY) return true;
-        OutOfSight++;
         return false;
     }
 }
