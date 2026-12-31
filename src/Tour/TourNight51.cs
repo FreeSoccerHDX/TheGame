@@ -132,7 +132,7 @@ public partial class Main
             }
             // The tour's world option is off (NightRestEnabled alone was switched on above): the window shows what it was told.
             _session.NightRest = true;
-            await Wait(0.6);
+            await WaitFor(() => window?.NightRest?.ButtonPressed == true, 5); // the window looks once a second
             bool off = await Press() && !_authority.NightRestOf(team) && window.NightRest.ButtonPressed == false;
             bool awake = await WaitFor(() => !_authority.NightResting(miller), 5);
             await Shot(dir, "night44_schalter");

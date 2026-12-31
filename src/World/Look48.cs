@@ -69,9 +69,10 @@ static partial class Look48
     /// </summary>
     static Random Start(int model)
     {
-        Model = model + 1000 * _level; // 0.52.1: a level has its own shifts (Look48Levels52.cs)
+        int own = model + 1000 * _level; // not Model: worker threads build models at the same time
+        Model = own; // 0.52.1: a level has its own shifts (Look48Levels52.cs)
         _part = _settled = 0;
-        _settle = Trace == null ? Settle.GetValueOrDefault(Model) : null;
+        _settle = Trace == null ? Settle.GetValueOrDefault(own) : null;
         return new Random(model);
     }
 

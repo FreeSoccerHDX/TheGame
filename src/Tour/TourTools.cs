@@ -214,7 +214,7 @@ public partial class Main
         bool wearing = await WaitFor(() => !InGame || u.Wear0 > 0, 90);
         // From the stockpile: the stock went down by the granted axe and it is in the worker's slot. Taken on a trip
         // (Fetching) or while unloading at the drop-off (GameAuthority.ToolsAtDropOff) – both are the game's way.
-        GD.Print(Inv($"[mp] tools: worker #{u.Id} tree={tree.Id} worn={worn} broke={sawBare} fetched={fetched} via={(sawFetching ? "trip" : "drop-off")} tool0={u.Tool0 ?? "-"} wear0={u.Wear0} stock={flint0 + 1}->{_session.Village.Count(team, TourFlintAxe)} ok={worn && fetched && sawBare && wearing && _session.Village.Count(team, TourFlintAxe) == flint0}"));
+        GD.Print(Inv($"[mp] tools: worker #{u.Id} tree={tree.Id} worn={worn} broke={sawBare} fetched={fetched} via={(sawFetching ? "trip" : "drop-off")} tool0={u.Tool0 ?? "-"} wear0={u.Wear0} stock={flint0 + 1}->{_session.Village.Count(team, TourFlintAxe)} at=({u.X:0.0},{u.Z:0.0}) goal=({u.GoalX:0.0},{u.GoalZ:0.0}) order={u.Order} doing={u.Activity} node={u.Node} full={u.NoDropOff} carry={u.CarryCount} ok={worn && fetched && sawBare && wearing && _session.Village.Count(team, TourFlintAxe) == flint0}"));
         _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Idle, u.X, u.Z));
         foreach (var (axeId, n) in parked) _session.Actions.Send(new DebugGrantCommand(axeId, n));
 
