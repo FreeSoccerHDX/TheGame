@@ -82,6 +82,7 @@ public partial class Main
         long bytes = GC.GetTotalAllocatedBytes(true), mainBytes = GC.GetAllocatedBytesForCurrentThread(), benchBytes = 0;
         var pause = GC.GetTotalPauseDuration();
         long last = Stopwatch.GetTimestamp();
+        var secs = new Dictionary<string, double>(); // ms of every part of the frame script
         for (int i = 0; i < frames; i++)
         {
             step?.Invoke(20 + i);
@@ -92,6 +93,7 @@ public partial class Main
             foreach (var r in ch.Roots) script += ch.NewestMs(r);
             if (i > 1)
             {
+                foreach (var x in ch.Sections) secs[x.Path] = secs.GetValueOrDefault(x.Path) + ch.NewestMs(x);
                 c.Frames.Add(Profiler.Ms(now - last));
                 c.Script.Add(script);
                 c.Units.Add(ch.NewestMs(ch.FindPath("unitview")));
@@ -116,6 +118,7 @@ public partial class Main
                  + Invariant($" | GC gen0 {GC.CollectionCount(0) - gc0} gen2 {GC.CollectionCount(2) - gc2}, pauses {(GC.GetTotalPauseDuration() - pause).TotalMilliseconds:0.0} ms, {bytes / 1024.0 / frames:0.0} KB allocated a frame ({mainBytes / 1024.0 / frames:0.0} on the main thread)"));
         if (types != null)
             foreach (var line in types.Lines(frames)) GD.Print("[city47]   types: " + line);
+        GD.Print("[city47]   script: " + string.Join(", ", secs.OrderByDescending(x => x.Value).Take(24).Select(x => Invariant($"{x.Key} {x.Value / frames:0.00}"))) + " ms a frame");
         GD.Print("[city47]   allocating: " + string.Join(", ", Profiler.Allocated.OrderByDescending(kv => kv.Value).Take(10).Select(kv => Invariant($"{kv.Key.Path} {kv.Value / 1024.0 / frames:0.0}"))) + " KB a frame");
         // 0.49: the simulation tick (part of "main"): where its time and its garbage come from.
         var tick = Profiler.Tick;
@@ -265,6 +268,8 @@ public partial class Main
                         node.ProcessMode = ProcessModeEnum.Inherit;
                     }
                 }
+                if (_args.Has("bench-cull")) await CityCull(v.Key, Busy);
+                if (_args.Has("bench-parts") || _args.Has("bench-hud")) await CityParts(v.Key, Busy);
                 if (shots is { Length: > 0 })
                 {
                     System.IO.Directory.CreateDirectory(shots);

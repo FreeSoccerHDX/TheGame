@@ -325,6 +325,7 @@ public partial class Minimap : Control
         }
 
         DrawBuildings(v, centre, size.X);
+        FlushShapes(v);
         DrawEnemies(v, centre, size.X);
         DrawShips(v, centre, size.X); // 0.40
         DrawWaypoints(v, centre, size.X);
@@ -389,6 +390,58 @@ public partial class Minimap : Control
 
     static readonly Color OwnOutline = new(1f, 1f, 1f, 0.95f), OtherOutline = new(0f, 0f, 0f, 0.75f);
 
+    // All footprints of a picture go to the renderer as one list of triangles: one draw call each for the filling and the outline
+    // were 3 ms a frame in a town of 600 buildings. The order in the list keeps who covers whom.
+    readonly List<Vector2> _shapePoints = new();
+    readonly List<Color> _shapeColors = new();
+    readonly List<int> _shapeIndices = new();
+
+    /// <summary>A rectangle around p with the half axes ax and az: filled (width 0) or only its edge, half of the width on each side.</summary>
+    void AddRing(Vector2 p, Vector2 ax, Vector2 az, float width, Color color)
+    {
+        int first = _shapePoints.Count;
+        void Corners(float grow)
+        {
+            var x = ax + ax.Normalized() * grow;
+            var z = az + az.Normalized() * grow;
+            _shapePoints.Add(p - x - z);
+            _shapePoints.Add(p + x - z);
+            _shapePoints.Add(p + x + z);
+            _shapePoints.Add(p - x + z);
+            for (int i = 0; i < 4; i++) _shapeColors.Add(color);
+        }
+        void Triangle(int a, int b, int c)
+        {
+            _shapeIndices.Add(first + a);
+            _shapeIndices.Add(first + b);
+            _shapeIndices.Add(first + c);
+        }
+        if (width <= 0f)
+        {
+            Corners(0f);
+            Triangle(0, 1, 2);
+            Triangle(0, 2, 3);
+            return;
+        }
+        Corners(width * 0.5f);
+        Corners(-width * 0.5f);
+        for (int i = 0; i < 4; i++)
+        {
+            int next = (i + 1) % 4;
+            Triangle(i, next, next + 4);
+            Triangle(i, next + 4, i + 4);
+        }
+    }
+
+    void FlushShapes(View v)
+    {
+        if (_shapeIndices.Count > 0)
+            RenderingServer.CanvasItemAddTriangleArray(v.GetCanvasItem(), _shapeIndices.ToArray(), _shapePoints.ToArray(), _shapeColors.ToArray());
+        _shapePoints.Clear();
+        _shapeColors.Clear();
+        _shapeIndices.Clear();
+    }
+
     /// <summary>A footprint (axis-aligned in the world, turned with the map) as a filled rectangle with an outline; false when outside.</summary>
     bool Footprint(View v, Vector2 centre, float side, double x0, double z0, double x1, double z1, Color fill, Color outline)
     {
@@ -399,17 +452,9 @@ public partial class Minimap : Control
         float c = MathF.Cos(_turn), s = MathF.Sin(_turn);
         var ax = new Vector2(c, s) * hw;
         var az = new Vector2(-s, c) * hd;
-        _quad[0] = p - ax - az;
-        _quad[1] = p + ax - az;
-        _quad[2] = p + ax + az;
-        _quad[3] = p - ax + az;
-        v.DrawColoredPolygon(_quad, fill);
-        _outline[0] = _quad[0];
-        _outline[1] = _quad[1];
-        _outline[2] = _quad[2];
-        _outline[3] = _quad[3];
-        _outline[4] = _quad[0];
-        v.DrawPolyline(_outline, outline, outline.R > 0.5f || outline.G > 0.5f ? 1.5f : 1f);
+        AddRing(p, ax, az, 0f, fill);
+        float w = outline.R > 0.5f || outline.G > 0.5f ? 1.5f : 1f;
+        AddRing(p, ax, az, w, outline);
         return true;
     }
 
