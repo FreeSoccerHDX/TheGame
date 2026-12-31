@@ -85,7 +85,77 @@ public static class StaticBatch
         if (model == null || !Enabled) return 0;
         var parts = new List<(MeshInstance3D Mi, Transform3D Xf)>();
         Collect(model, Transform3D.Identity, parts);
-        if (parts.Count < 2) return 0;
+        return Merge(model, parts, key, false);
+    }
+
+    /// <summary>Node metadata: a mesh made of small parts only; it ends and throws shadows like each of them did (BuildingViewLod47.cs).</summary>
+    public const string SmallPartsMeta = "smallParts";
+
+    /// <summary>
+    /// <see cref="Bake"/>, and the parts of doors, sails, looms or animals too: what moves together becomes one mesh below the named
+    /// node that moves it. Only for models that are copied before they are used: their animations find the nodes by name, so
+    /// nobody holds on to one of the merged parts. Small parts stay apart from large ones, glass and lamps stay as they are.
+    /// </summary>
+    public static int BakeCopied(Node3D model)
+    {
+        int n = Bake(model);
+        if (model == null || !Enabled) return n;
+        foreach (var child in model.GetChildren()) Moving(child, Transform3D.Identity);
+        return n;
+
+        void Moving(Node node, Transform3D parent)
+        {
+            if (node is not Node3D n3) return;
+            var xf = parent * n3.Transform;
+            // Coils change the material of their parts while they work (BuildingViewLate46.cs).
+            if (n3.GetType() == typeof(Node3D) && !Unnamed(n3) && n3.GetScript().VariantType == Variant.Type.Nil && !n3.Name.ToString().Contains("Coil"))
+            {
+                var parts = new List<(MeshInstance3D Mi, Transform3D Xf)>();
+                Collect(n3, Transform3D.Identity, parts);
+                parts.RemoveAll(p => !PlainMesh(p.Mi) || HasGlass(p.Mi, xf * p.Xf));
+                n += MergeBySize(n3, parts, xf, null);
+            }
+            foreach (var c in n3.GetChildren()) Moving(c, xf);
+        }
+    }
+
+    /// <summary>
+    /// Merges the plain parts below a node that moves as a whole (the sails of a mill, the head of a hen); nodes with a name or a
+    /// script below it stay. Parts of the same <paramref name="key"/> look the same and share their meshes.
+    /// </summary>
+    public static int BakePart(Node3D part, string key)
+    {
+        if (part == null || !Enabled) return 0;
+        var parts = new List<(MeshInstance3D Mi, Transform3D Xf)>();
+        Collect(part, Transform3D.Identity, parts);
+        parts.RemoveAll(p => !PlainMesh(p.Mi) || HasGlass(p.Mi, p.Xf));
+        return MergeBySize(part, parts, Transform3D.Identity, key);
+    }
+
+    /// <summary>Small parts and large parts as a mesh of their own: the small ones end earlier (BuildingViewLod47.cs).</summary>
+    static int MergeBySize(Node3D node, List<(MeshInstance3D Mi, Transform3D Xf)> parts, Transform3D place, string key)
+    {
+        bool IsSmall((MeshInstance3D Mi, Transform3D Xf) p)
+        {
+            var size = p.Mi.Mesh.GetAabb().Size * (place * p.Xf).Basis.Scale.Abs();
+            return Mathf.Max(size.X, Mathf.Max(size.Y, size.Z)) < BuildingView.SmallPart;
+        }
+        var small = parts.FindAll(IsSmall);
+        var large = parts.FindAll(p => !IsSmall(p)); // both before the first merge: it frees the parts
+        return Merge(node, small, key == null ? null : key + ":small", true) + Merge(node, large, key, false);
+    }
+
+    static bool HasGlass(MeshInstance3D mi, Transform3D xf)
+    {
+        for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+            if (NightGlass.Mark((StandardMaterial3D)mi.GetActiveMaterial(s), xf.Origin) < 1f) return true;
+        return false;
+    }
+
+    static int Merge(Node3D model, List<(MeshInstance3D Mi, Transform3D Xf)> parts, string key, bool small)
+    {
+        int least = small && key != null ? 1 : 2; // a single part still gains from a shared mesh
+        if (parts.Count < least) return 0;
         if (key != null && Shared.TryGetValue(key, out var shared) && shared.Parts == parts.Count)
         {
             int n0 = 0;
@@ -97,7 +167,9 @@ public static class StaticBatch
             }
             foreach (var (name, mesh, cast, mask) in shared.Meshes)
             {
-                model.AddChild(new MeshInstance3D { Name = name, Mesh = mesh, CastShadow = cast, Layers = mask });
+                var copy = new MeshInstance3D { Name = small ? "Small" + name : name, Mesh = mesh, CastShadow = cast, Layers = mask };
+                if (small) copy.SetMeta(SmallPartsMeta, true);
+                model.AddChild(copy);
                 MeshesShared++;
             }
             PartsMerged += n0;
@@ -137,7 +209,7 @@ public static class StaticBatch
             merged.Add(mi);
         }
         foreach (var (mi, _) in parts) MeshShapes.Forget(mi.Mesh);
-        if (merged.Count < 2) return 0;
+        if (merged.Count < least) return 0;
 
         var looks = new List<Look>(groups.Keys);
         // One node per shadow setting / layer mask; one surface per look within it.
@@ -162,7 +234,9 @@ public static class StaticBatch
         foreach (var ((cast, mask, detail), mesh) in byNode)
         {
             string name = detail ? DetailName : n == 0 ? "Batched" : $"Batched{n}";
-            model.AddChild(new MeshInstance3D { Name = name, Mesh = mesh, CastShadow = cast, Layers = mask });
+            var node = new MeshInstance3D { Name = small ? "Small" + name : name, Mesh = mesh, CastShadow = cast, Layers = mask };
+            if (small) node.SetMeta(SmallPartsMeta, true);
+            model.AddChild(node);
             made.Add((name, mesh, cast, mask));
             if (!detail) n++;
             MeshesBaked++;

@@ -153,6 +153,17 @@ public partial class Main
                      .GroupBy(x => $"{(x.Name.ToString().StartsWith("@") ? "unnamed" : x.Name.ToString().TrimEnd("0123456789".ToCharArray()))} {x.Mesh.GetType().Name} {x.CastShadow} {(x.MaterialOverride ?? x.Mesh.SurfaceGetMaterial(0))?.GetType().Name} surfaces {x.Mesh.GetSurfaceCount()}")
                      .OrderByDescending(x => x.Count()).Take(30))
             GD.Print($"[cast] {view} | {g.Key} | {g.Count()} nodes, {g.Select(x => x.Mesh.GetRid()).Distinct().Count()} meshes, {g.Select(x => (x.MaterialOverride ?? x.Mesh.SurfaceGetMaterial(0))?.GetRid()).Distinct().Count()} materials");
+        static string PathOf(Node n, Node stop)
+        {
+            string r = "";
+            for (; n != null && n != stop; n = n.GetParent()) r = (n.Name.ToString().Contains('@') || n.Name.ToString().StartsWith('_') ? "*" : n.Name.ToString().TrimEnd("0123456789".ToCharArray())) + "/" + r;
+            return r;
+        }
+        foreach (var g in _world.Buildings.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()
+                     .Where(x => x.Mesh is PrimitiveMesh && x.IsVisibleInTree() && x.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off)
+                     .GroupBy(x => { var m = (x.MaterialOverride ?? x.Mesh.SurfaceGetMaterial(0)) as BaseMaterial3D; return $"{PathOf(x, _world.Buildings)} {x.Mesh.GetType().Name} {m?.AlbedoColor.ToHtml()} emission {m?.EmissionEnabled} transp {m?.Transparency} meta {string.Join(",", x.GetMetaList())}"; })
+                     .OrderByDescending(x => x.Count()).Take(26))
+            GD.Print($"[cast2] {view} | {g.Count()} | {g.Key} | size {g.First().Mesh.GetAabb().Size}");
         var draws = new Dictionary<string, int>();
         var hooks = new List<(CanvasItem, Action)>();
         foreach (var c in _hud.GetParent().FindChildren("*", "CanvasItem", true, false).OfType<CanvasItem>().Where(x => x.IsVisibleInTree()))

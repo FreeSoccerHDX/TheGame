@@ -120,13 +120,14 @@ public static class ModelStore
     {
         var model = BuildingModels.Create(def);
         if (model == null) return null;
-        StaticBatch.Bake(model);
+        if (Copyable(model)) StaticBatch.BakeCopied(model);
+        else StaticBatch.Bake(model);
         if (Copyable(model)) return model;
         model.Free();
         return null;
     }
 
-    static bool Copyable(Node node)
+    internal static bool Copyable(Node node)
     {
         if (node is MultiMeshInstance3D || node.GetScript().VariantType != Variant.Type.Nil) return false;
         foreach (var child in node.GetChildren())

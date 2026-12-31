@@ -241,5 +241,6 @@ static partial class Look48
                 Box(arm, wide, cloth / fields - 0.01f, 0.03f, tip != null && f == fields - 1 ? tip : MillCloth, new Vector3(x, low + (f + 0.5f) * cloth / fields, 0.025f));
             for (int f = 0; f <= fields; f++) Box(arm, wide + 0.05f, 0.035f, 0.09f, WoodLight, new Vector3(x, low + f * cloth / fields, 0.012f));
         }
+        StaticBatch.BakePart(sails, FormattableString.Invariant($"sails:{len}:{wide}:{fields}:{tip != null}")); // turn as one
     }
 }

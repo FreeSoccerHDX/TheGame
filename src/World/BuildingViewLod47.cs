@@ -10,7 +10,7 @@ namespace Gnomeworks.World;
 public partial class BuildingView
 {
     /// <summary>A part whose largest side is under this (m) counts as small.</summary>
-    const float SmallPart = 1.6f;
+    internal const float SmallPart = 1.6f;
     /// <summary>Hysteresis of the ranges (m): a part shown again comes back a little closer than it went.</summary>
     const float RangeMargin = 4f;
     const string ShadowMeta = "lod47Shadow";
@@ -51,7 +51,7 @@ public partial class BuildingView
             {
                 bool detail = mi.Name == StaticBatch.DetailName; // 0.48: shingles, stones and boards of a whole building
                 var size = mi.Mesh.GetAabb().Size * xf.Basis.Scale.Abs();
-                bool small = detail || !keepAll && Mathf.Max(size.X, Mathf.Max(size.Y, size.Z)) < SmallPart && mi.Name != "GroundShadow";
+                bool small = detail || !keepAll && (mi.HasMeta(StaticBatch.SmallPartsMeta) || Mathf.Max(size.X, Mathf.Max(size.Y, size.Z)) < SmallPart) && mi.Name != "GroundShadow";
                 float end = small ? q.PartRange : q.BuildingRange;
                 if (mi.VisibilityRangeEnd != end)
                 {

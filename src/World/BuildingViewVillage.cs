@@ -44,7 +44,8 @@ public partial class BuildingView
             var house = CopyOf($"house:{def.Id}:{tier}", () =>
             {
                 var m = CreateModel(def, tier);
-                StaticBatch.Bake(m);
+                if (ModelStore.Copyable(m)) StaticBatch.BakeCopied(m);
+                else StaticBatch.Bake(m);
                 return m;
             });
             house.SetMeta(HouseTierMeta, tier);
@@ -57,7 +58,8 @@ public partial class BuildingView
             var copyOfLevel = CopyOf($"level:{def.Id}:{look}", () =>
             {
                 var m = CreateModel(def, look);
-                StaticBatch.Bake(m);
+                if (ModelStore.Copyable(m)) StaticBatch.BakeCopied(m);
+                else StaticBatch.Bake(m);
                 return m;
             });
             copyOfLevel.SetMeta(HouseTierMeta, look);

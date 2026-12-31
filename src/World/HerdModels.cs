@@ -247,6 +247,7 @@ public partial class HerdView : Node3D
         HerdModels.Ball(head, 0.1f, HerdModels.Wool, new Vector3(0, 0.08f, -0.02f));
         foreach (float x in new[] { -0.12f, 0.12f })
             HerdModels.Box(head, new Vector3(0.12f, 0.04f, 0.06f), HerdModels.Face, new Vector3(x, 0.04f, -0.04f), new Vector3(0, 0, x < 0 ? 20 : -20));
+        Merge(root, head, legs, "sheep");
         return new Animal { Root = root, Head = head, Legs = legs, Phase = index * 1.7f };
     }
 
@@ -271,6 +272,17 @@ public partial class HerdView : Node3D
         HerdModels.Ball(head, 0.06f, feathers, new Vector3(0, 0.04f, -0.03f));
         HerdModels.Box(head, new Vector3(0.015f, 0.05f, 0.06f), HerdModels.Comb, new Vector3(0, 0.1f, -0.03f));
         HerdModels.Box(head, new Vector3(0.025f, 0.025f, 0.05f), HerdModels.Beak, new Vector3(0, 0.03f, -0.1f));
+        Merge(root, head, legs, index % 3 == 1 ? "hen:brown" : "hen");
         return new Animal { Root = root, Head = head, Legs = legs, Phase = index * 2.3f };
+    }
+
+    /// <summary>Body, head and each leg as one mesh, the same ones for all animals of a kind. Head and legs get names: they move, so they stay out of the body.</summary>
+    static void Merge(Node3D root, Node3D head, Node3D[] legs, string kind)
+    {
+        head.Name = "Head";
+        for (int i = 0; i < legs.Length; i++) legs[i].Name = $"Leg{i}";
+        StaticBatch.BakePart(root, kind);
+        StaticBatch.BakePart(head, kind + ":head");
+        foreach (var leg in legs) StaticBatch.BakePart(leg, kind + ":leg");
     }
 }
