@@ -59,7 +59,7 @@ public static class BuildingModels
             // Models drawn for a smaller footprint are scaled uniformly to the real one (ModelSizes.cs).
             model.SetMeta(SizeMeta, id);
             FitToFootprint(model, def);
-            if (rises || LevelLooks.Has(def)) model.SetMeta(TopMeta, TopOf(model));
+            if (rises || LevelLooks.Has(def) || WonderRules.Is(def)) model.SetMeta(TopMeta, TopOf(model));
         }
         Gnomeworks.Core.ModAssets.ApplyBuildingTexture(def, model); // stage 45: a mod's texture over the model
         return model;

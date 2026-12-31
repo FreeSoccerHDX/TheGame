@@ -184,7 +184,7 @@ public static partial class DefenseModels
                 var n = new Node3D { Position = at, Rotation = new Vector3(0f, Mathf.Atan2(sx, sz), 0f) };
                 root.AddChild(n);
                 Box(n, new Vector3(0.64f, 1.62f, 0.38f), StoneDark, new Vector3(0, 0.75f, -0.13f));
-                Box(n, new Vector3(0.48f, 1.5f, 0.42f), DoorDark, new Vector3(0, 0.74f, -0.13f));
+                Box(n, new Vector3(0.48f, 1.5f, 0.16f), DoorDark, new Vector3(0, 0.74f, 0));
             }
         return Baked($"towerdoors:{deck:0.00}:{mask}", root);
     }

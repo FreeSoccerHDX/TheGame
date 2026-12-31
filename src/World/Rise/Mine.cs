@@ -53,24 +53,33 @@ static partial class Look48
     }
 
     /// <summary>A front gable: ridge along Z.</summary>
-    static float MineGable(Node3D root, float cx, float cz, float width, float depth, float top, float rise, float overSide, float overFront, int rows, StandardMaterial3D[] tones, Material gable, Random rng) =>
-        Gable(Group(root, new Vector3(cx, 0, cz), 90), depth, width, top, rise, overFront, overSide, rows, 0.5f, 0.05f, tones, gable, WoodDark, rng);
+    static float MineGable(Node3D root, float cx, float cz, float width, float depth, float top, float rise, float overSide, float overFront, int rows, StandardMaterial3D[] tones, Material gable, Random rng)
+    {
+        var roof = Group(root, new Vector3(cx, 0, cz), 90);
+        float ridge = Gable(roof, depth, width, top, rise, overFront, overSide, rows, 0.5f, 0.05f, tones, gable, WoodDark, rng);
+        // The tiles of neighbouring rows do not end in one plane, where they would flicker.
+        int tile = 0;
+        foreach (var c in roof.GetChildren())
+            if (c is MeshInstance3D { Mesh: BoxMesh { Size: { Y: < 0.051f, X: < 0.9f } } } t) t.Basis = t.Basis.ScaledLocal(new Vector3(1f - tile++ % 5 * 0.016f, 1f, 1f));
+        return ridge;
+    }
 
     /// <summary>Stone ground floor of a side strip, from below the yard up: courses and corner stones only where one sees them (front, outside).</summary>
     static void MineMasonry(Node3D root, float w, float h, float d, float x, float z, float course, Random rng)
     {
-        const float y = -0.6f;
+        const float y = -0.6f, stones = -0.05f; // the stones start at the yard: none ends level with the ground, whatever its height at the cliff
+        float sh = h + y - stones;
         float o = Mathf.Sign(x);
         Box(root, w, h, d, Joint, new Vector3(x, y + h / 2, z));
-        StoneWall(Face(root, 0, w, d, y, x, z), w - 0.52f, h, Masonry, rng, course);
-        StoneWall(Face(root, o > 0 ? 1 : 3, w, d, y, x, z), d - 0.52f, h, Masonry, rng, course);
-        int n = Mathf.RoundToInt(h / 0.32f);
+        StoneWall(Face(root, 0, w, d, stones, x, z), w - 0.52f, sh, Masonry, rng, course);
+        StoneWall(Face(root, o > 0 ? 1 : 3, w, d, stones, x, z), d - 0.52f, sh, Masonry, rng, course);
+        int n = Mathf.RoundToInt(sh / 0.32f);
         foreach (var (sx, sz) in new[] { (o, -1f), (-o, -1f), (o, 1f) })
             for (int i = 0; i < n; i++)
             {
                 bool wide = i % 2 == 0;
-                Box(root, wide ? 0.28f : 0.18f, h / n - 0.02f, wide ? 0.18f : 0.28f, StoneLight,
-                    new Vector3(x + sx * (w / 2 - (wide ? 0.1f : 0.05f)), y + (i + 0.5f) * h / n, z + sz * (d / 2 - (wide ? 0.05f : 0.1f))));
+                Box(root, wide ? 0.28f : 0.18f, sh / n - 0.02f, wide ? 0.18f : 0.28f, StoneLight,
+                    new Vector3(x + sx * (w / 2 - (wide ? 0.1f : 0.05f)), stones + (i + 0.5f) * sh / n, z + sz * (d / 2 - (wide ? 0.05f : 0.1f))));
             }
     }
 
