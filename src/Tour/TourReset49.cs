@@ -290,7 +290,7 @@ public partial class Main
             return false;
         }
         LoadWorld(SaveSystem.ListWorlds().First(s => s.FolderPath == _tourWorldFolder)); // no frame since the copy: nothing saves in between
-        await WaitUntil(() => _state == State.Playing, 60);
+        await WaitUntil(() => _state == State.Playing, 180); // 8-15 s; 0.52.1: over 60 s with other programs on the PC
         if (_state != State.Playing) throw new InvalidOperationException($"tour start: the world for {key} did not load, state {_state}");
         double loaded = (Time.GetTicksMsec() - t0) / 1000.0;
         await Wait(0.5);

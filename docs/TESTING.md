@@ -10,6 +10,8 @@
 | Gezielt, parallel | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Only <tour keys> -MpOnly <mp keys>` | wie der längste Teil |
 
 `<godot>` = `%LOCALAPPDATA%\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`.
+`test_parallel.ps1` passt sich dem PC an: Es startet den nächsten Test erst, wenn CPU, RAM und GPU genug Luft haben, und lässt immer etwa 15 % frei (`-MinFree`). Laufende Tests bricht es nicht ab.
+
 Testfenster öffnen außerhalb der Bildschirme und nehmen keinen Fokus: `test_parallel.ps1` legt dafür `tools/test_window.cfg` als `override.cfg` in
 seine Kopien. Wer von Hand testet, kopiert die Datei genauso in die Testkopie, nie in den Arbeitsordner (sonst ist auch das eigene Spielfenster weg).
 

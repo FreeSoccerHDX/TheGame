@@ -240,7 +240,7 @@ public partial class ModelSheet : Node
         var best = start.ToArray();
         int least = int.MaxValue, first = -1, round = 0;
         var left = new System.Collections.Generic.List<string>();
-        for (; round < 120 && least > 0; round++)
+        for (; round < 120 && least > (id == "mine" ? 8 : 0); round++)
         {
             var col = new CoplanarCollect(Vector3.Zero);
             var owner = new System.Collections.Generic.List<MeshInstance3D>();
