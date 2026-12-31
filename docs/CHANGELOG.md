@@ -5,6 +5,14 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 <!-- tools/build_release.ps1 copies the section "## <version>" into the release notes. -->
 
+## 0.54.1
+
+**Geändert**
+
+- **Deutlich mehr Bilder pro Sekunde in großen Dörfern**, bei gleichem Aussehen: In unserer Teststadt mit 600 Gebäuden und 1500 Wichteln laufen rund 80 statt 48. Minikarte, Gebäude, Schatten und Wichtel brauchen viel weniger Rechenzeit.
+
+**Mehrspieler:** Protokoll 39 wie 0.54.0. Welten aus 0.54 laden weiter.
+
 ## 0.54.0
 
 Enthält auch die Höhlen-Trupps, die als 0.53 geplant waren.
