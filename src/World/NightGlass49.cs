@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Godot;
 
 namespace Gnomeworks.World;
@@ -6,7 +5,7 @@ namespace Gnomeworks.World;
 /// <summary>
 /// 0.49: glass that glows at night. Window and lamp glass of the building models is marked by the resource name of its
 /// material; <see cref="StaticBatch"/> writes the mark into the vertex alpha of the baked mesh and gives that surface a
-/// material of <see cref="For"/> (shaders/window_light.gdshader). So windows cost no draw call of their own, and one
+/// material of <see cref="Baked"/> (shaders/window_light.gdshader). So windows cost no draw call of their own, and one
 /// parameter set by the day/night cycle lights them all. Unbaked glass (placement preview) stays plain.
 /// </summary>
 public static class NightGlass
@@ -14,7 +13,8 @@ public static class NightGlass
     public const string WindowMark = "window49", LampMark = "lamp49";
     static readonly StringName NightParam = "night", LitParam = "lit";
 
-    static readonly Dictionary<(float, float, float), ShaderMaterial> Materials = new();
+    static readonly object Gate = new();
+    static ShaderMaterial _glass, _looks;
     static Shader _shader;
 
     /// <summary>0..1: how far the lights are on (set by <see cref="SetNight"/>).</summary>
@@ -30,16 +30,18 @@ public static class NightGlass
         return 0.1f + 0.35f * (n - Mathf.Floor(n));
     }
 
-    public static ShaderMaterial For(float roughness, float metallic, float specular)
+    /// <summary>The material of baked meshes with glass, or of those without whose parts shine differently (the shine is in the corners: StaticBatch).</summary>
+    public static ShaderMaterial Baked(bool glass)
     {
-        if (Materials.TryGetValue((roughness, metallic, specular), out var m)) return m;
-        _shader ??= GD.Load<Shader>("res://shaders/window_light.gdshader");
-        m = new ShaderMaterial { Shader = _shader };
-        m.SetShaderParameter("roughness", roughness);
-        m.SetShaderParameter("metallic", metallic);
-        m.SetShaderParameter("specular", specular);
-        m.SetShaderParameter(NightParam, Night);
-        return Materials[(roughness, metallic, specular)] = m;
+        lock (Gate) // models are prepared on a worker thread too
+        {
+            if (!glass) return _looks ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/baked_looks.gdshader") };
+            if (_glass != null) return _glass;
+            _shader ??= GD.Load<Shader>("res://shaders/window_light.gdshader");
+            _glass = new ShaderMaterial { Shader = _shader };
+            _glass.SetShaderParameter(NightParam, Night);
+            return _glass;
+        }
     }
 
     /// <summary>Lights on or off (0..1), from the day/night cycle.</summary>
@@ -47,7 +49,7 @@ public static class NightGlass
     {
         if (Mathf.Abs(night - Night) < 0.002f && !(night is 0f or 1f && Night != night)) return;
         Night = night;
-        foreach (var m in Materials.Values) m.SetShaderParameter(NightParam, night);
+        _glass?.SetShaderParameter(NightParam, night);
     }
 
     /// <summary>Windows of one building: 1 = lit at night, 0 = dark (nobody at home).</summary>
@@ -57,8 +59,8 @@ public static class NightGlass
         foreach (var c in node.GetChildren()) SetLit(c, lit);
     }
 
-    /// <summary>The material is the glass one.</summary>
-    public static bool Is(ShaderMaterial m) => _shader != null && m.Shader == _shader;
+    /// <summary>The material is one of <see cref="Baked"/>.</summary>
+    public static bool Is(Material m) => m != null && (ReferenceEquals(m, _glass) || ReferenceEquals(m, _looks));
 
     /// <summary>A baked mesh with glowing glass.</summary>
     public static bool HasGlass(Mesh mesh)

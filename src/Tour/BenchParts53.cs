@@ -39,6 +39,20 @@ public partial class Main
             var l = root.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().Where(x => x.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off).Select(x => (N: x, S: x.CastShadow)).ToList();
             if (l.Count > 0) parts.Add(($"shadows of {name} x{l.Count}", () => l.ForEach(x => x.N.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off), () => l.ForEach(x => x.N.CastShadow = x.S)));
         }
+        if (_args.Has("bench-shadows"))
+        {
+            // The buildings' shadows by kind of part, and the same parts hidden altogether.
+            var casts = _world.Buildings.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()
+                .Where(x => x.Mesh != null && x.IsVisibleInTree() && x.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off).ToList();
+            parts.Clear();
+            parts.Add(("(nothing, control)", () => { }, () => { }));
+            foreach (var g in casts.GroupBy(x => $"{(x.GetParent().Name.ToString().Contains("ound") || x.GetParent().GetParent().Name.ToString().Contains("ound") ? "foundation " : "")}{(x.Name.ToString().StartsWith("@") || x.Name.ToString().StartsWith("_") ? "unnamed" : x.Name.ToString().TrimEnd("0123456789".ToCharArray()))} surfaces {x.Mesh.GetSurfaceCount()}").OrderByDescending(x => x.Count()).Take(8))
+            {
+                var l = g.Select(x => (N: x, S: x.CastShadow)).ToList();
+                long tris = l.Sum(x => (long)Enumerable.Range(0, x.N.Mesh.GetSurfaceCount()).Sum(i => x.N.Mesh is ArrayMesh a ? a.SurfaceGetArrayIndexLen(i) / 3 : 12));
+                parts.Add(($"shadows of {g.Key} x{l.Count} meshes {l.Select(x => x.N.Mesh.GetRid()).Distinct().Count()} k triangles {tris / 1000}", () => l.ForEach(x => x.N.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off), () => l.ForEach(x => x.N.CastShadow = x.S)));
+            }
+        }
         NoShadow("buildings", _world.Buildings); NoShadow("units", _world.Units); NoShadow("terrain", _world.Terrain);
         HideAll("lamps", all.Where(x => x is OmniLight3D or SpotLight3D));
         foreach (var e in all.Select(x => x.GetWorld3D()?.Environment).Concat(GetTree().Root.FindChildren("*", "WorldEnvironment", true, false).OfType<WorldEnvironment>().Select(x => x.Environment)).Where(x => x != null).Distinct().ToList())

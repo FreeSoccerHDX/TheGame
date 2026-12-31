@@ -4,12 +4,10 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-uniform float roughness = 0.9;
-uniform float metallic = 0.0;
-uniform float specular = 0.5;
 uniform float night = 0.0;          // 0 day .. 1 lights on
 instance uniform float lit = 1.0;   // 0 = nobody lives here: the windows stay dark (lamps do not care)
 
+// UV = roughness and metallic, UV2.x = specular of the part this corner belongs to (StaticBatch.cs): one surface for all looks.
 varying float v_window;
 varying float v_lamp;
 varying float v_tone;
@@ -29,9 +27,9 @@ void fragment() {
 	// Dark panes: cool and a little shiny, so an empty house looks asleep, not lit.
 	vec3 pane = mix(COLOR.rgb, vec3(0.035, 0.05, 0.085), v_window * night * (1.0 - lit));
 	ALBEDO = mix(pane, pane * 0.45, glass * on);
-	ROUGHNESS = mix(roughness, 0.35, glass);
-	METALLIC = metallic;
-	SPECULAR = specular;
+	ROUGHNESS = mix(UV.x, 0.35, glass);
+	METALLIC = UV.y;
+	SPECULAR = UV2.x;
 	if (glass > 0.5) {
 		float phase = v_tone * 97.0 + v_world.x * 0.7 + v_world.z * 1.3;
 		float flicker = 0.95 + 0.035 * sin(TIME * 2.3 + phase) + 0.025 * sin(TIME * 5.9 + phase * 1.7);

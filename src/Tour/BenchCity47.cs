@@ -269,10 +269,13 @@ public partial class Main
                     }
                 }
                 if (_args.Has("bench-cull")) await CityCull(v.Key, Busy);
-                if (_args.Has("bench-parts") || _args.Has("bench-hud")) await CityParts(v.Key, Busy);
+                if (_args.Has("bench-parts") || _args.Has("bench-shadows") || _args.Has("bench-hud")) await CityParts(v.Key, Busy);
                 if (shots is { Length: > 0 })
                 {
                     System.IO.Directory.CreateDirectory(shots);
+                    rig.RotateTo(yaw0); // the same picture every time, for comparing two versions
+                    rig.SnapToTarget();
+                    await Frames(20);
                     await Shot(shots, "city47_" + v.Key);
                 }
             }

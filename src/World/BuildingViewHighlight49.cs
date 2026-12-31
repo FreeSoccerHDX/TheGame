@@ -184,7 +184,7 @@ public partial class BuildingView
         return mi.GetActiveMaterial(0) switch
         {
             BaseMaterial3D m => m.Transparency is BaseMaterial3D.TransparencyEnum.Disabled or BaseMaterial3D.TransparencyEnum.AlphaScissor && m.BillboardMode == BaseMaterial3D.BillboardModeEnum.Disabled,
-            ShaderMaterial => NightGlass.HasGlass(mi.Mesh),
+            ShaderMaterial m => NightGlass.Is(m),
             null => true,
             _ => false,
         };

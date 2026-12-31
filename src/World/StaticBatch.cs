@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Gnomeworks.World;
@@ -57,6 +58,10 @@ public static class StaticBatch
             Shadow = detail ? GeometryInstance3D.ShadowCastingSetting.Off : g.CastShadow;
             Layers = g.Layers;
         }
+
+        /// <summary>Only the shine differs from other ordinary looks: they fit into one surface.</summary>
+        public bool Ordinary => Cull == BaseMaterial3D.CullModeEnum.Back && Diffuse == BaseMaterial3D.DiffuseModeEnum.Burley
+            && SpecularMode == BaseMaterial3D.SpecularModeEnum.SchlickGgx;
 
         public bool Equals(Look o) => Roughness == o.Roughness && Metallic == o.Metallic && Specular == o.Specular && Cull == o.Cull
             && Diffuse == o.Diffuse && SpecularMode == o.SpecularMode && Shadow == o.Shadow && Layers == o.Layers && Detail == o.Detail;
@@ -212,20 +217,50 @@ public static class StaticBatch
         if (merged.Count < least) return 0;
 
         var looks = new List<Look>(groups.Keys);
-        // One node per shadow setting / layer mask; one surface per look within it.
+        // One node per shadow setting / layer mask. Within it one surface for all ordinary looks (roughness, metallic and specular are
+        // written into the corners) and one for each unusual one (both sides drawn, another kind of light).
         var byNode = new Dictionary<(GeometryInstance3D.ShadowCastingSetting, uint, bool), ArrayMesh>();
-        foreach (var look in looks)
+        foreach (var node in looks.GroupBy(x => (x.Shadow, x.Layers, x.Detail)))
         {
-            var g = groups[look];
-            if (!byNode.TryGetValue((look.Shadow, look.Layers, look.Detail), out var target)) byNode[(look.Shadow, look.Layers, look.Detail)] = target = new ArrayMesh();
+            var target = byNode[node.Key] = new ArrayMesh();
+            var ordinary = node.Where(x => x.Ordinary).ToList();
+            bool glass = ordinary.Exists(x => groups[x].Glass);
+            if (glass || ordinary.Count > 1) AddSurface(target, ordinary, NightGlass.Baked(glass));
+            else ordinary.Clear();
+            foreach (var look in node)
+                if (!ordinary.Contains(look)) AddSurface(target, new List<Look> { look }, groups[look].Glass ? NightGlass.Baked(true) : MaterialFor(look));
+        }
+
+        void AddSurface(ArrayMesh target, List<Look> of, Material material)
+        {
+            var all = new Group();
+            var shine = new List<Vector2>();
+            var specular = new List<Vector2>();
+            foreach (var look in of)
+            {
+                var g = groups[look];
+                int first = all.Vertices.Count;
+                all.Vertices.AddRange(g.Vertices);
+                all.Normals.AddRange(g.Normals);
+                all.Colors.AddRange(g.Colors);
+                foreach (int i in g.Indices) all.Indices.Add(first + i);
+                if (material is not ShaderMaterial) continue;
+                shine.AddRange(Enumerable.Repeat(new Vector2(look.Roughness, look.Metallic), g.Vertices.Count));
+                specular.AddRange(Enumerable.Repeat(new Vector2(look.Specular, 0f), g.Vertices.Count));
+            }
             var arrays = new Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = g.Vertices.ToArray();
-            arrays[(int)Mesh.ArrayType.Normal] = g.Normals.ToArray();
-            arrays[(int)Mesh.ArrayType.Color] = g.Colors.ToArray();
-            arrays[(int)Mesh.ArrayType.Index] = g.Indices.ToArray();
+            arrays[(int)Mesh.ArrayType.Vertex] = all.Vertices.ToArray();
+            arrays[(int)Mesh.ArrayType.Normal] = all.Normals.ToArray();
+            arrays[(int)Mesh.ArrayType.Color] = all.Colors.ToArray();
+            arrays[(int)Mesh.ArrayType.Index] = all.Indices.ToArray();
+            if (shine.Count > 0)
+            {
+                arrays[(int)Mesh.ArrayType.TexUV] = shine.ToArray();
+                arrays[(int)Mesh.ArrayType.TexUV2] = specular.ToArray();
+            }
             target.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            target.SurfaceSetMaterial(target.GetSurfaceCount() - 1, g.Glass ? NightGlass.For(look.Roughness, look.Metallic, look.Specular) : MaterialFor(look));
+            target.SurfaceSetMaterial(target.GetSurfaceCount() - 1, material);
         }
 
         foreach (var mi in merged) Drop(mi);
