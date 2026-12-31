@@ -6,8 +6,8 @@ namespace Gnomeworks.Game;
 public readonly record struct InventoryPair(float Slot, float Scale, float WindowX, float WindowY, float BagX, float BagY, float BagW, float BagH);
 
 /// <summary>
-/// 0.54: a window that needs the player's inventory and the inventory stand side by side, centred as a pair, both completely
-/// on the screen. Too little room: first the slots get smaller, then the window is drawn smaller. Godot-free (CoreTests).
+/// 0.54: the player's inventory always stands at the right edge (the user's wish: it stays there while walking), a window that needs
+/// it left of it, both completely on the screen. Too little room: first the slots get smaller, then the window is drawn smaller. Godot-free (CoreTests).
 /// </summary>
 public static class InventoryPairRules
 {
@@ -21,15 +21,16 @@ public static class InventoryPairRules
     public static float Smallest => Slots[^1];
 
     /// <summary>
-    /// <paramref name="bag"/>: size of the inventory panel at a slot size. <paramref name="left"/>: left limit (an open crafting
-    /// window), <paramref name="top"/>: lower edge of the resource bar. <paramref name="asideTop"/> (the build menu is open): the
-    /// pair stands at this height at the right edge, <paramref name="asideRight"/> away from it, the menu beside or below it.
+    /// <paramref name="bag"/>: size of the inventory panel at a slot size, <paramref name="bagTop"/> and <paramref name="right"/>: its
+    /// fixed place (upper edge, distance from the right screen edge). <paramref name="left"/>: left limit (an open crafting window),
+    /// <paramref name="top"/>: lower edge of the resource bar. The window touches the inventory and is centred in height;
+    /// <paramref name="aside"/> (the build menu is open): it starts at the inventory's height, the menu goes below or beside it.
     /// </summary>
     public static InventoryPair Place(float screenW, float screenH, float left, float top, float winW, float winH, Func<float, (float W, float H)> bag,
-        float? asideTop = null, float asideRight = Edge)
+        float bagTop, float right, bool aside = false)
     {
         left = Math.Max(left, Edge);
-        float room = screenW - Edge - left, high = screenH - 2 * Edge;
+        float room = screenW - right - left, high = screenH - 2 * Edge;
         float slot = Smallest;
         foreach (float s in Slots)
         {
@@ -43,11 +44,10 @@ public static class InventoryPairRules
         if (winW > 0) scale = Math.Min(scale, (room - Gap - bagW) / winW);
         if (winH > 0) scale = Math.Min(scale, high / winH);
         scale = Math.Max(scale, 0.3f);
-        float w = MathF.Ceiling(winW * scale), total = w + Gap + bagW;
-        float x = asideTop != null ? screenW - asideRight - total : left + (screenW - left - (left > Edge ? Edge : left) - total) / 2;
-        x = MathF.Round(Math.Clamp(x, left, Math.Max(left, screenW - Edge - total)));
-        float h = Math.Max(winH * scale, bagH), last = Math.Max(Edge, screenH - Edge - h);
-        float y = MathF.Round(Math.Clamp(asideTop ?? (screenH - h) / 2, Math.Min(last, Math.Max(Edge, top)), last));
-        return new InventoryPair(slot, scale, x, y, x + w + Gap, y, bagW, bagH);
+        float bagX = screenW - right - bagW, x = MathF.Floor(Math.Max(left, bagX - Gap - winW * scale));
+        float last = Math.Max(Edge, screenH - Edge - winH * scale);
+        float y = MathF.Round(Math.Clamp(aside ? bagTop : (screenH - winH * scale) / 2, Math.Min(last, Math.Max(Edge, top)), last));
+        float bagY = Math.Max(Edge, Math.Min(bagTop, screenH - Edge - bagH));
+        return new InventoryPair(slot, scale, x, y, bagX, bagY, bagW, bagH);
     }
 }

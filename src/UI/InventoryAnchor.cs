@@ -3,10 +3,10 @@ using Godot;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// The place of the player's inventory panel while no window uses it: alone, with the hero half (E, HeroInventoryDock) or
+/// The place of the player's inventory panel, always the same: alone, with the hero half (E, HeroInventoryDock) or
 /// beside crafting it stands at the right edge with the same top and width and is as high as its content. 0.54: a window that
-/// takes items stands beside it, both centred as a pair (InventoryPairRules, InventoryWindow.PlaceBeside); with the build menu
-/// open the pair stands at the right edge. The build menu goes left of it (<see cref="MenuRoom"/>). All in UI units, so it is the same at every UI scale
+/// takes items stands left of it (InventoryPairRules, InventoryWindow.PlaceBeside); only on a small
+/// screen the slots get smaller then. The build menu goes left of it (<see cref="MenuRoom"/>). All in UI units, so it is the same at every UI scale
 /// and resolution relative to the visible rect.
 /// </summary>
 public static class InventoryAnchor

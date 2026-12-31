@@ -636,7 +636,7 @@ internal static class WindowPlacement
 
     /// <summary>
     /// Centres a panel anchored at the screen centre (anchors 0.5, grow both) by its minimum size; with
-    /// <paramref name="avoid"/> (the open inventory) both are centred as a pair (0.54, InventoryPairRules);
+    /// <paramref name="avoid"/> (the open inventory) it stands left of it (0.54, InventoryPairRules);
     /// it never leaves the screen.
     /// </summary>
     public static void CenterAvoiding(Control panel, Vector2 screen, Rect2 avoid)

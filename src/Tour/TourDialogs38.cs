@@ -283,13 +283,12 @@ public partial class Main
                     bool isOpen = _hud.Inventory.IsOpen && (name == "allein" || o.Size.X > 0);
                     opened &= isOpen;
                     first ??= r;
-                    // 0.54: a window that takes items stands beside the inventory, both centred as a pair.
+                    // 0.54: a window that takes items stands left of the inventory, which stays at the right edge.
                     bool pair = o.Size.X > 0 && name is not ("E mit Held" or "Handwerk");
-                    var both = o.Merge(r);
-                    bool eq = pair ? Mathf.Abs(both.GetCenter().X - view.GetCenter().X) <= 2 && o.End.X <= r.Position.X && PairOk54(o)
+                    bool eq = pair ? Mathf.Abs(r.Position.Y - first.Value.Position.Y) < 0.6f && o.End.X <= r.Position.X && PairOk54(o)
                         : (r.Position - first.Value.Position).Length() < 0.6f && (r.Size - first.Value.Size).Length() < 0.6f;
                     same &= eq;
-                    bool onScreen = UiScale.Fits(r, view) && (pair ? UiScale.Fits(o, view) : Mathf.Abs(r.End.X - (view.Size.X - InventoryAnchor.RightMargin)) < 1);
+                    bool onScreen = UiScale.Fits(r, view) && (!pair || UiScale.Fits(o, view)) && Mathf.Abs(r.End.X - (view.Size.X - InventoryAnchor.RightMargin)) < 1;
                     fits &= onScreen;
                     bool free = o.Size.X <= 0 || !o.Intersects(r);
                     apart &= free;

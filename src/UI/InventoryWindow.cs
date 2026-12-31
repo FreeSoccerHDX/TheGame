@@ -253,9 +253,6 @@ public partial class InventoryWindow : Control, INeedsMouse
 
     bool BuildOpen => GetParent() is Hud { Build.IsOpen: true };
 
-    /// <summary>0.54: centred together with a window: the middle of the screen is taken, the right edge is free.</summary>
-    public bool PairCentred => Paired && !BuildOpen;
-
     /// <summary>Size of the slots now (tests).</summary>
     public float SlotNow => _slot;
 
@@ -270,8 +267,8 @@ public partial class InventoryWindow : Control, INeedsMouse
     }
 
     /// <summary>
-    /// 0.54: the window <paramref name="panel"/> (its unscaled size) uses the inventory: both stand side by side, centred as a
-    /// pair (InventoryPairRules). The window calls this every frame and takes its own place and scale from the result.
+    /// 0.54: the window <paramref name="panel"/> (its unscaled size) uses the inventory and stands left of it; the
+    /// inventory keeps its place at the right edge (InventoryPairRules). The window calls this every frame and takes its own place and scale from the result.
     /// </summary>
     public InventoryPair PlaceBeside(Control panel, Vector2 size, float left = InventoryPairRules.Edge)
     {
@@ -289,7 +286,7 @@ public partial class InventoryWindow : Control, INeedsMouse
         {
             var bag = SizeAt(s);
             return (bag.X, bag.Y);
-        }, BuildOpen ? InventoryAnchor.HeroSpan(screen).Top : null, InventoryAnchor.RightMargin);
+        }, InventoryAnchor.HeroSpan(screen).Top, InventoryAnchor.RightMargin, BuildOpen);
     }
 
     void SetSlotSize(float slot)
@@ -303,7 +300,7 @@ public partial class InventoryWindow : Control, INeedsMouse
         _header.AddThemeConstantOverride("separation", compact ? 6 : 10);
     }
 
-    /// <summary>The panel at its place: beside the window that uses it, else at the right edge (same top and width, as high as its content).</summary>
+    /// <summary>The panel at the right edge (same top and width, as high as its content).</summary>
     void PlaceHome()
     {
         if (!IsInsideTree()) return;

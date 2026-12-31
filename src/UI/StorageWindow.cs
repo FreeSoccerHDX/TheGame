@@ -21,7 +21,7 @@ namespace Gnomeworks.UI;
 /// </summary>
 /// <remarks>
 /// Layout: like the other windows a full-screen, input-transparent root holds the panel and the
-/// tooltip. Panel and inventory stand side by side, centred as a pair. 0.54: the parts of a workplace
+/// tooltip. The panel stands left of the inventory, which keeps its place at the right edge. 0.54: the parts of a workplace
 /// stand in two columns where there is room (TwoColumns54.cs), else in one that scrolls; a chest has six slot columns,
 /// fewer beside the build menu or when they do not fit between the crafting window and the inventory.
 /// </remarks>
