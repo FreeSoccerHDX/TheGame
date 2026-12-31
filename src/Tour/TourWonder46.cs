@@ -114,7 +114,7 @@ public partial class Main
             int Tier() => view.NodeOf(b.Id)?.GetNodeOrNull<Node3D>("Model") is { } m && m.HasMeta("wonderTier") ? (int)m.GetMeta("wonderTier") : -1;
             bool open = await OpenIt(b);
             var win = WonderSection.Last;
-            bool poor = open && win is { Visible: true } && win.StartButton.Visible && win.StartButton.Disabled && win.DetailText.Length > 0;
+            bool poor = open && win is { Visible: true } && win.StartButton.Visible && win.StartButton.Disabled && win.CostsText.Length > 0;
             await Shot(dir, "wonder46_window_missing");
             bool all = true;
             for (int n = 2; n <= WonderRules.Count(def); n++)

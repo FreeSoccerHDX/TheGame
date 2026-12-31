@@ -25,7 +25,7 @@ public partial class ClockDisplay : PanelContainer
     public ClockDisplay()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.72f), 8, null, 0, 10, 4));
+        AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.72f }), 8, null, 0, 10, 4));
         SetAnchorsPreset(LayoutPreset.TopRight);
         GrowHorizontal = GrowDirection.Begin;
         OffsetRight = OffsetLeft = -Gnomeworks.Game.HudLayoutRules.RightEdge;
@@ -226,7 +226,7 @@ public partial class ClockDisplay : PanelContainer
             if (_night)
             {
                 DrawCircle(bodyC, r, moon);
-                DrawCircle(bodyC + new Vector2(r * 0.55f, -r * 0.35f), r * 0.85f, new Color(0.04f, 0.08f, 0.11f));
+                DrawCircle(bodyC + new Vector2(r * 0.55f, -r * 0.35f), r * 0.85f, UiTheme.Field);
             }
             else
             {

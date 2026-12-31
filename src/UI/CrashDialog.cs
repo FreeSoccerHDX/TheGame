@@ -44,14 +44,14 @@ public partial class CrashDialog : Control
         Visible = false;
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
-        var dim = new ColorRect { Color = new Color(0f, 0.02f, 0.04f, 0.68f), MouseFilter = MouseFilterEnum.Stop };
+        var dim = new ColorRect { Color = UiTheme.Dim with { A = 0.68f }, MouseFilter = MouseFilterEnum.Stop };
         dim.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(dim);
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         center.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(center);
         Panel = new PanelContainer { CustomMinimumSize = new Vector2(820, 0), MouseFilter = MouseFilterEnum.Stop };
-        Panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 18, 0.45f));
+        Panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 18, 0.45f));
         center.AddChild(Panel);
         var margin = UiTheme.Margin(32, 26, 32, 26);
         Panel.AddChild(margin);

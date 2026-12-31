@@ -31,8 +31,8 @@ public partial class BuildMenu
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(1, 1, 1, 0.14f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Line(0.14f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         return close;
@@ -93,7 +93,7 @@ public partial class BuildMenu
         _header.Visible = !slim;
         _slim.Visible = slim;
         _status.Visible = !slim && (place || remove);
-        _payLine.Visible = !slim && !remove;
+        _payLine.Visible = PayShown(_payLine.Text); // BuildMenuLayout.cs
         _placeBox.Visible = !slim && !remove;
         string title = remove ? "Abreißen und Markieren" : "Bauen";
         if (_title.Text != title) _title.Text = title;

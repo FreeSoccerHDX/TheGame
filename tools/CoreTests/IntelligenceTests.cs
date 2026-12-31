@@ -22,7 +22,30 @@ public static class IntelligenceTests
         add("intelligence: level 4 – least and most workers of a category, a paused building type, percent and worker conditions", LimitsAndPauses);
         add("intelligence: level 4 – a squad rule recruits exactly its workers, who work its category; removing it releases them", Squads);
         add("intelligence: level 4 – an alarm rule shelters the workers while wolves are in the village, all-clear after the calm", RuleAlarm);
+        add("intelligence: 0.54 – ready-made rules switch on and off, own rules stay and win", Presets);
         add("intelligence: rules are saved with the village, snapshot and event reach the mirror", SaveAndSync);
+    }
+
+    static void Presets()
+    {
+        static void True(bool ok, string text) { if (!ok) throw new Exception(text); }
+        var own = new WorkerRule { Subject = Wood, Below = true, Amount = 7, Action = IntelligenceRules.ActionPriority, Category = "wood", Value = 1 };
+        var list = new List<WorkerRule> { own };
+        foreach (var p in RulePresets.All)
+        {
+            True(p.Rules.All(r => IntelligenceRules.Clean(r) != null), p.Key + ": a rule makes no sense");
+            True(!RulePresets.IsOn(p, list), p.Key + " is on by itself");
+            list = IntelligenceRules.Clean(RulePresets.Switch(p, list, true));
+            True(RulePresets.IsOn(p, list), p.Key + " does not switch on");
+        }
+        True(RulePresets.OwnCount(list) == 1 && list[^1].SameAs(own), "the own rule stays and comes last");
+        True(list.Count - 1 + IntelligenceRules.MaxOwnRules <= IntelligenceRules.MaxRules, "room for all presets and the own rules");
+        var d = new WorkerRulesData { Level = 4, Rules = list, Active = Enumerable.Range(0, list.Count).ToList() };
+        True(IntelligenceRules.Overrides(d, 4)[(int)JobCategory.Wood] == 1, "the own rule wins");
+        True(IntelligenceRules.Paused(d, 4)?.Count == 3, "three workplaces pause");
+        True(RulePresets.All.All(p => RulePresets.IsActive(p, d)), "all presets work");
+        foreach (var p in RulePresets.All) list = RulePresets.Switch(p, list, false);
+        True(list.Count == 1 && list[0].SameAs(own), "only the own rule is left");
     }
 
     sealed class Sink : IEventSink

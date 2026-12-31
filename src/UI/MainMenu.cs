@@ -150,7 +150,7 @@ public partial class MainMenu : Control
     /// <summary>The button "Nach Updates suchen" / "Version … verfügbar" (tests).</summary>
     internal Button UpdateButton => _update;
 
-    static StyleBoxFlat QuietBox() => UiTheme.Box(new Color(0.12f, 0.21f, 0.27f, 0.6f), 6, new Color(1, 1, 1, 0.08f), 1, 14, 6);
+    static StyleBoxFlat QuietBox() => UiTheme.Box((UiTheme.ButtonFill with { A = 0.6f }), 6, UiTheme.Line(0.08f), 1, 14, 6);
 
     /// <summary>0.49: a newer version is known (coloured, opens the update page), or null: the quiet "Nach Updates suchen".</summary>
     public void ShowFoundUpdate(string version)

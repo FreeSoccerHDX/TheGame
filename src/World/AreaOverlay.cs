@@ -316,11 +316,11 @@ public partial class AreaOverlay : Node3D
     }
 
     /// <summary>0.36: "Radius 16 m · 3 Setzlinge wachsen · 2 auf Lager" of a building's work area (building window).</summary>
-    public static string AreaInfo(Building b, WorldSession session)
+    public static string AreaInfo(Building b, WorldSession session, double? radius = null) // 0.54: radius = the slider's while it is dragged
     {
         var def = BuildingDatabase.Get(b?.Def);
         if (def == null) return "";
-        string text = $"Radius {ForestryRules.AreaRadius(b):0} m (höchstens {ForestryRules.MaxAreaRadius(b, def):0} m)" + (b.Food?.AreaSet == true ? " · verschoben" : " · um das Gebäude"); // 0.38: radius set in the window
+        string text = $"Radius {radius ?? ForestryRules.AreaRadius(b):0} m (höchstens {ForestryRules.MaxAreaRadius(b, def):0} m)" + (b.Food?.AreaSet == true ? " · verschoben" : " · um das Gebäude"); // 0.38: radius set in the window
         if (b.Def == FoodRules.Forester && session?.Changes != null)
         {
             var (cx, cz) = ForestryRules.AreaCentre(b);

@@ -25,6 +25,9 @@ public partial class JobsSection : PanelContainer
     /// <summary>0.49: "Zur Forschung" below worker level 2 (the priorities do nothing yet).</summary>
     public event Action ResearchRequested;
 
+    /// <summary>0.54: how the priorities work, behind the "?" beside the heading.</summary>
+    public const string Help = "Untätige Arbeiter suchen sich selbst Arbeit, bei höherer Priorität öfter.\n„Aus“: Niemand übernimmt diese Arbeit von selbst.\nIst das Lager voll, warten sie und zählen als untätig.";
+
     readonly VBoxContainer _table;
     readonly HBoxContainer _lock;
     /// <summary>0.49: the table is grey because the workers do not choose work themselves yet (tests).</summary>
@@ -50,7 +53,7 @@ public partial class JobsSection : PanelContainer
         AddChild(rows);
         _lock = CraftingStyle.Quiet(UiTheme.HBox(12));
         _lock.Visible = false;
-        var why = CraftingStyle.Text($"Die Priorität wirkt erst ab Arbeiter-{IntelligenceRules.LevelText(IntelligenceRules.BoardLevel)}. Bis dahin tun Arbeiter nur, was du ihnen befiehlst.", 14, UiTheme.Warning);
+        var why = CraftingStyle.Text($"Die Priorität wirkt erst ab Arbeiter-{IntelligenceRules.LevelText(IntelligenceRules.BoardLevel)}.", 14, UiTheme.Warning);
         why.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         why.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _lock.AddChild(why);
@@ -94,11 +97,6 @@ public partial class JobsSection : PanelContainer
             _table.AddChild(row);
             _shown[i] = _ruled[i] = -1;
         }
-        var hint = CraftingStyle.Text("Ab Arbeiter-Stufe 2 suchen sich untätige Arbeiter selbst Arbeit – bei höherer Priorität öfter. "
-            + "„Aus“: niemand übernimmt diese Arbeit von selbst. Ist das Lager voll, warten sie (zählen als untätig).", 12, UiTheme.TextDim);
-        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        hint.CustomMinimumSize = new Vector2(640, 0);
-        rows.AddChild(hint);
     }
 
     /// <summary>What holds in every row ("Holz Sehr hoch (Regel) · Stein Aus · …"; tests).</summary>
@@ -150,10 +148,10 @@ public partial class JobsSection : PanelContainer
         }
         else
         {
-            b.AddThemeStyleboxOverride("disabled", UiTheme.Box(new Color(0.12f, 0.21f, 0.27f, 0.35f), 5, new Color(1, 1, 1, 0.03f), 1, 6, 2));
+            b.AddThemeStyleboxOverride("disabled", UiTheme.Box((UiTheme.ButtonFill with { A = 0.35f }), 5, UiTheme.Line(0.03f), 1, 6, 2));
             b.AddThemeColorOverride("font_disabled_color", UiTheme.TextDim with { A = 0.5f });
-            b.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.12f, 0.21f, 0.27f), 5, new Color(1, 1, 1, 0.06f), 1, 6, 2));
-            b.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.17f, 0.32f, 0.41f), 5, UiTheme.AccentHover, 1, 6, 2));
+            b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.ButtonFill, 5, UiTheme.Line(0.06f), 1, 6, 2));
+            b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.ButtonHover, 5, UiTheme.AccentHover, 1, 6, 2));
             b.AddThemeColorOverride("font_color", UiTheme.TextDim);
             b.AddThemeColorOverride("font_hover_color", UiTheme.Text);
         }

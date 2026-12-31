@@ -36,6 +36,15 @@ public partial class Main
     /// <summary>All parts of a window lie on the screen and below the resource bar.</summary>
     bool OnScreen49(Rect2 r) => r.Size.X > 0 && r.Position.X >= 0 && r.Position.Y >= Math.Min(_hud.Resources.PanelRect.End.Y, 60) && r.End.X <= GetViewport().GetVisibleRect().Size.X && r.End.Y <= GetViewport().GetVisibleRect().Size.Y;
 
+    /// <summary>0.54: a window and the inventory beside it: both completely on the screen, apart, no HUD part drawn over them.</summary>
+    bool PairOk54(Rect2 window)
+    {
+        var view = GetViewport().GetVisibleRect();
+        var bag = _hud.Inventory.PanelRect;
+        return window.Size.X > 0 && bag.Size.X > 0 && UiScale.Fits(window, view) && UiScale.Fits(bag, view) && !window.Intersects(bag)
+            && HudOrder.PartsOverWindows(_hud).Count == 0 && _hud.Feed.GetIndex() < _hud.Inventory.GetIndex();
+    }
+
     async Task TourWindows49(string dir)
     {
         var p = _world?.Player;
@@ -100,7 +109,7 @@ public partial class Main
             await Frames(3);
             OpenBuildingWindow(chest, BuildingDatabase.Get(chest.Def));
             await Wait(0.3);
-            bool withChest = _hud.Storage.IsOpen && _hud.Inventory.IsOpen && !_hud.Storage.PanelRect.Intersects(_hud.Inventory.PanelRect);
+            bool withChest = _hud.Storage.IsOpen && _hud.Inventory.IsOpen && PairOk54(_hud.Storage.PanelRect);
             _hud.Storage.Close();
             await Frames(3);
             bool gone = !_hud.Inventory.IsOpen;
@@ -116,7 +125,7 @@ public partial class Main
             await Shot(dir, "windows49_sawmill");
             Click(_hud.Storage.InventoryButton.GetGlobalRect().GetCenter());
             await Wait(0.3);
-            bool byButton = _hud.Inventory.IsOpen && _hud.Storage.IsOpen;
+            bool byButton = _hud.Inventory.IsOpen && _hud.Storage.IsOpen && PairOk54(_hud.Storage.PanelRect);
             _hud.Inventory.Close();
             await Frames(3);
             bool stays = _hud.Storage.IsOpen;
@@ -159,7 +168,7 @@ public partial class Main
             Press(StorageBulk.PutAll);
             bool put = await WaitFor(() => In(Wood) == 30 && In(Stone) == 12, 3) && inv.Count(Bread) == 5;
             await Frames(3);
-            bool small2 = OnScreen49(_hud.Storage.PanelRect) && !_hud.Storage.PanelRect.Intersects(_hud.Inventory.PanelRect);
+            bool small2 = OnScreen49(_hud.Storage.PanelRect) && PairOk54(_hud.Storage.PanelRect);
             await Shot(dir, "windows49_chest_720p");
             window.Size = oldSize;
             await Wait(0.4);
@@ -192,7 +201,7 @@ public partial class Main
             await Shot(dir, "windows49_village");
             Click(w.TabRect(VillageWindow.TabStock).GetCenter());
             await Wait(0.4);
-            bool onStock = _hud.Inventory.IsOpen && w.KeepBox.IsVisibleInTree() && w.KeepBox.ButtonPressed;
+            bool onStock = _hud.Inventory.IsOpen && PairOk54(w.PanelRect) && w.KeepBox.IsVisibleInTree() && w.KeepBox.ButtonPressed;
             await Shot(dir, "windows49_stock");
             store.Take(VillageRules.DefaultTeam, Wood, store.Count(VillageRules.DefaultTeam, Wood));
             Click(w.DepositRect.GetCenter());

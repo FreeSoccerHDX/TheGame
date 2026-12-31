@@ -68,7 +68,7 @@ public partial class CharacterWindow : Control, INeedsMouse
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         AddChild(_panel);
         var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
         _panel.AddChild(margin);
@@ -78,14 +78,10 @@ public partial class CharacterWindow : Control, INeedsMouse
         var header = CraftingStyle.Quiet(UiTheme.HBox(12));
         col.AddChild(header);
         header.AddChild(CraftingStyle.Text("Held", 24, UiTheme.Text, bold: true));
-        var sub = CraftingStyle.Text(KeyText(), 15, UiTheme.AccentHover);
-        sub.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        header.AddChild(sub);
-        _keyLabel = sub;
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
@@ -96,32 +92,24 @@ public partial class CharacterWindow : Control, INeedsMouse
         // Left: rune slots and runes in the inventory.
         var left = CraftingStyle.Quiet(UiTheme.VBox(8));
         left.CustomMinimumSize = new Vector2(430, 0);
+        left.SizeFlagsHorizontal = SizeFlags.ExpandFill; // 0.54: the columns share the full width
         body.AddChild(left);
         left.AddChild(CraftingStyle.Text("Runenplätze", 17, UiTheme.Text, bold: true));
         _slots = CraftingStyle.Quiet(UiTheme.HBox(8));
         _slots.Name = "Slots";
         left.AddChild(_slots);
         left.AddChild(UiTheme.Spacer(4));
-        left.AddChild(CraftingStyle.Text("Runen im Inventar", 17, UiTheme.Text, bold: true));
-        var hint = CraftingStyle.Text("Einsetzen hier oder per Rechtsklick im Inventar. Runen findest du selten bei Wölfen und Banditen.", 13, UiTheme.TextDim);
-        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        hint.CustomMinimumSize = new Vector2(430, 0);
-        left.AddChild(hint);
+        left.AddChild(Hint(CraftingStyle.Text("Runen im Inventar", 17, UiTheme.Text, bold: true), RuneHint));
         _bag = CraftingStyle.Quiet(UiTheme.VBox(6));
         _bag.Name = "Bag";
         left.AddChild(_bag);
 
         // Right: attributes and the explanation.
         var right = CraftingStyle.Quiet(UiTheme.VBox(6));
-        right.CustomMinimumSize = new Vector2(440, 0);
+        right.CustomMinimumSize = new Vector2(430, 0);
+        right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         body.AddChild(right);
-        var head = CraftingStyle.Quiet(UiTheme.HBox(8));
-        right.AddChild(head);
-        var h1 = CraftingStyle.Text("Werte des Helden", 17, UiTheme.Text, bold: true);
-        h1.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        head.AddChild(h1);
-        head.AddChild(Column("Grundwert", UiTheme.TextDim, 13));
-        head.AddChild(Column("Wert", UiTheme.TextDim, 13));
+        right.AddChild(StatHeader("Werte des Helden", 17));
         _stats = CraftingStyle.Quiet(UiTheme.VBox(4));
         _stats.Name = "Stats";
         right.AddChild(_stats);
@@ -131,23 +119,58 @@ public partial class CharacterWindow : Control, INeedsMouse
         right.AddChild(box);
         var ev = CraftingStyle.Quiet(UiTheme.VBox(3));
         box.AddChild(ev);
-        _explainTitle = CraftingStyle.Text("Erklärung", 15, UiTheme.AccentHover, bold: true);
+        _explainTitle = CraftingStyle.Text("", 15, UiTheme.AccentHover, bold: true);
         CraftingStyle.Ellipsis(_explainTitle);
         ev.AddChild(_explainTitle);
         // 0.31: a fixed area (scrolls inside) so another explanation never changes the window's layout.
-        var explainScroll = new ScrollContainer { Name = "ExplainScroll", CustomMinimumSize = new Vector2(410, 150), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var explainScroll = new ScrollContainer { Name = "ExplainScroll", CustomMinimumSize = new Vector2(380, 150), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         ev.AddChild(explainScroll);
         _explain = CraftingStyle.Text("", 14, UiTheme.Text);
         _explain.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _explain.CustomMinimumSize = new Vector2(396, 0);
+        _explain.CustomMinimumSize = new Vector2(366, 0);
         _explain.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         explainScroll.AddChild(_explain);
 
-        right.AddChild(CraftingStyle.Text("Dorf (aus der Forschung)", 15, UiTheme.Text, bold: true));
+        right.AddChild(StatHeader("Dorf (aus der Forschung)", 15));
         _village = CraftingStyle.Quiet(UiTheme.VBox(4));
         _village.Name = "Village";
         right.AddChild(_village);
         BuildHeroTabs(col, header, body); // 0.16 stages 38-39: level, equipment and skill tree tabs (CharacterWindow.Hero.cs)
+    }
+
+    const string RuneHint = "Einsetzen hier oder per Rechtsklick im Inventar. Runen findest du selten bei Wölfen und Banditen.";
+
+    /// <summary>0.54: rows keep their text off the border (the shared row styles have no margins).</summary>
+    static StyleBoxFlat Padded(StyleBoxFlat box, int vertical = 6)
+    {
+        box.ContentMarginLeft = box.ContentMarginRight = 10;
+        box.ContentMarginTop = box.ContentMarginBottom = vertical;
+        return box;
+    }
+
+    static StyleBoxFlat StatStyle(bool selected) => Padded(selected ? CraftingStyle.RowSelected : CraftingStyle.Row, 3);
+
+    /// <summary>0.54: an explanation on hover instead of a paragraph in the window.</summary>
+    static Label Hint(Label l, string text)
+    {
+        l.TooltipText = text;
+        l.MouseFilter = MouseFilterEnum.Pass;
+        l.MouseDefaultCursorShape = CursorShape.Help;
+        return l;
+    }
+
+    /// <summary>0.54: heading of a value list, its column names right above the two numbers of the rows.</summary>
+    static Control StatHeader(string title, int size)
+    {
+        var m = CraftingStyle.Quiet(UiTheme.Margin(0, 0, 10, 0));
+        var h = CraftingStyle.Quiet(UiTheme.HBox(8));
+        m.AddChild(h);
+        var t = CraftingStyle.Text(title, size, UiTheme.Text, bold: true);
+        t.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        h.AddChild(t);
+        h.AddChild(Column("Grundwert", UiTheme.TextDim, 13));
+        h.AddChild(Column("Gesamt", UiTheme.TextDim, 13));
+        return m;
     }
 
     static Label Column(string text, Color color, int size, bool bold = false)
@@ -223,7 +246,6 @@ public partial class CharacterWindow : Control, INeedsMouse
         _dirty = true;
         Refresh();
         if (!was) Core.AudioManager.Play(Core.Sfx.InventoryOpen);
-        _keyLabel.Text = KeyText(); // 0.36: K may be unbound
         if (!was) ArmFlash(); // 0.36: changes from now on light up
     }
 
@@ -314,7 +336,7 @@ public partial class CharacterWindow : Control, INeedsMouse
                 any = true;
                 _bag.AddChild(BagRow(i, s, free));
             }
-        if (!any) _bag.AddChild(CraftingStyle.Text("Keine Runen im Inventar.", 14, UiTheme.TextDim));
+        if (!any) _bag.AddChild(Hint(CraftingStyle.Text("leer", 14, UiTheme.TextDim), RuneHint));
 
         foreach (var def in AttributeDatabase.For("hero")) _stats.AddChild(StatRow(def, Value(def.Id), selectable: true));
         foreach (var def in AttributeDatabase.For("worker"))
@@ -334,10 +356,10 @@ public partial class CharacterWindow : Control, INeedsMouse
 
     Control SlotCard(int index, string item)
     {
-        var card = new InventoryDropCard { Name = $"Slot{index}", MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(138, 150) };
+        var card = new InventoryDropCard { Name = $"Slot{index}", MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(138, 150), SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var rarity = item != null ? RuneDatabase.Rarity(RuneDatabase.Get(item)?.Rarity) : null;
-        var border = rarity != null ? new Color(rarity.Color) : new Color(1, 1, 1, 0.08f);
-        card.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 8, border, item != null ? 2 : 1, 8, 8));
+        var border = rarity != null ? new Color(rarity.Color) : UiTheme.Line(0.08f);
+        card.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Well with { A = 0.95f }), 8, border, item != null ? 2 : 1, 8, 8));
         int runeSlot = index;
         RegisterDrop(card, "rune" + index, s => RuneRules.IsRune(s), slot => _session?.Actions?.Send(new SocketRuneCommand(slot, runeSlot))); // 0.36: drag a rune here
         var v = CraftingStyle.Quiet(UiTheme.VBox(4));
@@ -350,7 +372,7 @@ public partial class CharacterWindow : Control, INeedsMouse
             empty.HorizontalAlignment = HorizontalAlignment.Center;
             empty.SizeFlagsVertical = SizeFlags.ExpandFill;
             v.AddChild(empty);
-            card.TooltipText = "Freier Runenplatz: setze eine Rune aus dem Inventar ein.";
+            card.TooltipText = "Rune aus dem Inventar hierher ziehen";
             return card;
         }
         var icon = CraftingStyle.Icon(item, 44);
@@ -376,7 +398,7 @@ public partial class CharacterWindow : Control, INeedsMouse
     Control BagRow(int invSlot, ItemStack stack, bool free)
     {
         var row = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
-        row.AddThemeStyleboxOverride("panel", CraftingStyle.Row);
+        row.AddThemeStyleboxOverride("panel", Padded(CraftingStyle.Row));
         var h = CraftingStyle.Quiet(UiTheme.HBox(8));
         row.AddChild(h);
         h.AddChild(CraftingStyle.Icon(stack.Item, 38));
@@ -387,10 +409,6 @@ public partial class CharacterWindow : Control, INeedsMouse
         h.AddChild(text);
         text.AddChild(CraftingStyle.Text($"{ItemDatabase.NameOf(stack.Item)}{(stack.Count > 1 ? $" ×{stack.Count}" : "")}", 14, new Color(rarity.Color), bold: true));
         text.AddChild(CraftingStyle.Text($"{rarity.Name} · {string.Join(", ", RuneRules.EffectLines(stack.Item))}", 12, UiTheme.Text));
-        var stackText = CraftingStyle.Text("Stapelung: " + def?.Stacking.Text(), 12, UiTheme.TextDim);
-        stackText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        stackText.CustomMinimumSize = new Vector2(280, 0);
-        text.AddChild(stackText);
         var b = CraftingStyle.SmallButton("Einsetzen", 92, 30, 14);
         b.Name = "Socket";
         _buttons.TryAdd("Socket_" + stack.Item, b);
@@ -406,7 +424,7 @@ public partial class CharacterWindow : Control, INeedsMouse
     Control StatRow(AttributeDef def, AttributeValue v, bool selectable)
     {
         var row = new PanelContainer { Name = "Stat_" + def.Id, MouseFilter = MouseFilterEnum.Stop };
-        row.AddThemeStyleboxOverride("panel", def.Id == _selected ? CraftingStyle.RowSelected : CraftingStyle.Row);
+        row.AddThemeStyleboxOverride("panel", StatStyle(selectable && def.Id == _selected));
         var h = CraftingStyle.Quiet(UiTheme.HBox(8));
         row.AddChild(h);
         var name = CraftingStyle.Text(def.Name, 14, UiTheme.Text);
@@ -424,9 +442,9 @@ public partial class CharacterWindow : Control, INeedsMouse
             row.MouseDefaultCursorShape = CursorShape.PointingHand;
             row.MouseEntered += () =>
             {
-                if (id != _selected) row.AddThemeStyleboxOverride("panel", CraftingStyle.RowHover);
+                if (id != _selected) row.AddThemeStyleboxOverride("panel", Padded(CraftingStyle.RowHover, 3));
             };
-            row.MouseExited += () => row.AddThemeStyleboxOverride("panel", id == _selected ? CraftingStyle.RowSelected : CraftingStyle.Row);
+            row.MouseExited += () => row.AddThemeStyleboxOverride("panel", StatStyle(id == _selected));
             row.GuiInput += e =>
             {
                 if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
@@ -447,7 +465,7 @@ public partial class CharacterWindow : Control, INeedsMouse
         _selected = attribute;
         // 0.31: by id (node names lose the dots of "hero.damage", so the old name compare never highlighted the selection)
         foreach (var (id, row) in _statRows)
-            if (IsInstanceValid(row)) row.AddThemeStyleboxOverride("panel", id == _selected ? CraftingStyle.RowSelected : CraftingStyle.Row);
+            if (IsInstanceValid(row)) row.AddThemeStyleboxOverride("panel", StatStyle(id == _selected));
         ShowExplain();
     }
 
@@ -460,7 +478,7 @@ public partial class CharacterWindow : Control, INeedsMouse
             return;
         }
         var v = def.Target == "hero" ? Value(def.Id) : ModifierPipeline.Evaluate(def, null, ModifierPipeline.TechSources(def, Team));
-        _explainTitle.Text = $"Erklärung: {def.Name}";
+        _explainTitle.Text = def.Name;
         _explain.Text = (def.Description.Length > 0 ? def.Description + "\n" : "") + string.Join("\n", v.Explain());
     }
 

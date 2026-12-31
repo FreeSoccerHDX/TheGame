@@ -57,15 +57,14 @@ public partial class CollectiveUpgradeTab : HBoxContainer
         _locked.Name = "Locked";
         _locked.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _locked.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _locked.Text = CollectiveRules.TextLocked + ".\n\nDann wählst du hier, wie viele Gebäude jeder Art ausgebaut werden. Das Material kommt aus dem Dorflager, "
-            + "die Arbeiter bauen eins nach dem anderen aus – die nächsten am Dorfzentrum zuerst.";
+        _locked.Text = CollectiveRules.TextLocked;
         AddChild(_locked);
 
         _main = CraftingStyle.Quiet(UiTheme.VBox(6));
         _main.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         AddChild(_main);
-        _main.AddChild(CraftingStyle.Text("Was kann ausgebaut werden?", 15, UiTheme.AccentHover, bold: true));
-        _empty = CraftingStyle.Text("Im Moment gibt es nichts auszubauen.", 14, UiTheme.TextDim);
+        _main.AddChild(CraftingStyle.Text("Ausbaubar", 15, UiTheme.AccentHover, bold: true));
+        _empty = CraftingStyle.Text("Nichts auszubauen", 14, UiTheme.TextDim);
         _main.AddChild(_empty);
         _scroll = new ScrollContainer { Name = "Rows", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve, MouseFilter = MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ExpandFill };
         _main.AddChild(_scroll);
@@ -93,7 +92,7 @@ public partial class CollectiveUpgradeTab : HBoxContainer
         sumCol.AddChild(buttons);
         _start = CraftingStyle.SmallButton("Ausbauen", 130, 34, 15);
         _start.Name = "Start";
-        _start.TooltipText = "Das Material wird im Dorflager reserviert, dein Inventar bleibt unberührt.\nDie Arbeiter holen es und bauen eins nach dem anderen aus:\ndie nächsten am Dorfzentrum zuerst.";
+        _start.TooltipText = "Reserviert das Material im Dorflager.\nAusgebaut wird nacheinander, vom Dorfzentrum nach außen.";
         _start.Pressed += Start;
         buttons.AddChild(_start);
         _clear = CraftingStyle.SmallButton("Leeren", 0, 34, 13);
@@ -111,7 +110,7 @@ public partial class CollectiveUpgradeTab : HBoxContainer
         runCol.AddChild(_runTitle);
         _cancelAll = CraftingStyle.SmallButton("Wartende abbrechen", 0, 28, 13);
         _cancelAll.Name = "CancelQueued";
-        _cancelAll.TooltipText = "Alle wartenden Ausbauten abbrechen. Das Material kommt zurück ins Dorflager.";
+        _cancelAll.TooltipText = "Das Material kommt zurück ins Dorflager.";
         _cancelAll.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         _cancelAll.Pressed += () =>
         {
@@ -197,12 +196,12 @@ public partial class CollectiveUpgradeTab : HBoxContainer
             row.Less.Disabled = n <= 0;
             row.More.Disabled = row.More5.Disabled = n >= row.MaxCount;
             row.Max.Disabled = n == row.MaxCount;
-            row.Max.TooltipText = row.MaxCount > 0 ? $"So viele wie möglich: {row.MaxCount}" : "Dafür reicht das Material im Dorflager nicht.";
+            row.Max.TooltipText = row.MaxCount > 0 ? $"So viele wie möglich: {row.MaxCount}" : "Zu wenig Material im Dorflager";
         }
         var orders = Orders();
         _total = CollectiveRules.Total(_groups, orders);
         int count = orders.Sum(o => o.Count);
-        _sumTitle.Text = count == 0 ? "Wähle links, was ausgebaut wird" : count == 1 ? "1 Ausbau kostet" : $"{count} Ausbauten kosten";
+        _sumTitle.Text = count == 0 ? "Nichts ausgewählt" : count == 1 ? "1 Ausbau kostet" : $"{count} Ausbauten kosten";
         UiTables.Fill(_sum, _total.Select(c => new TableRow(VillageRules.NameOf(c.Item), $"{c.Amount} von {Stock(c.Item)}", Stock(c.Item) >= c.Amount ? RowTone.Good : RowTone.Bad)));
         string missing = CollectiveRules.Missing(_total, Stock);
         _start.Disabled = count == 0 || missing != null;
@@ -219,7 +218,8 @@ public partial class CollectiveUpgradeTab : HBoxContainer
         var list = _session.Buildings.All.Where(b => b.Upgrade != null && b.Construction == null && VillageRules.TeamOf(b) == _team)
             .OrderBy(b => b.UpgradeQueue).ThenBy(b => b.Id).ToList();
         int waiting = list.Count(CollectiveRules.Queued);
-        _runTitle.Text = list.Count == 0 ? "Keine Ausbauten unterwegs" : $"{list.Count - waiting} im Bau" + (waiting > 0 ? $", {waiting} warten" : "");
+        _runTitle.Text = list.Count == 0 ? "" : $"{list.Count - waiting} im Bau" + (waiting > 0 ? $", {waiting} warten" : "");
+        _runTitle.GetParent().GetParent<Control>().Visible = list.Count > 0; // 0.54: nothing under way = no box
         _cancelAll.Visible = waiting > 0;
         var shown = list.Take(MaxListed).ToList();
         foreach (var id in _runRows.Keys.Where(id => shown.All(b => b.Id != id)).ToList())
@@ -252,7 +252,7 @@ public partial class CollectiveUpgradeTab : HBoxContainer
         text.MouseFilter = MouseFilterEnum.Pass;
         box.AddChild(text);
         var cancel = CraftingStyle.SmallButton("×", 28, 24, 14);
-        cancel.TooltipText = "Diesen Ausbau abbrechen. Das Material kommt zurück ins Dorflager.";
+        cancel.TooltipText = "Abbrechen. Das Material kommt zurück ins Dorflager.";
         cancel.Pressed += () =>
         {
             _send(new UpgradeBuildingCommand(id, Cancel: true));
@@ -266,7 +266,7 @@ public partial class CollectiveUpgradeTab : HBoxContainer
     Row NewRow((string, string, int) key)
     {
         var row = new Row { Box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass } };
-        row.Box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.10f, 0.175f, 0.225f), 6, new Color(1, 1, 1, 0.06f), 1, 10, 5));
+        row.Box.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.Row, 6, UiTheme.Line(0.06f), 1, 10, 5));
         _rows.AddChild(row.Box);
         var line = CraftingStyle.Quiet(UiTheme.HBox(8));
         row.Box.AddChild(line);

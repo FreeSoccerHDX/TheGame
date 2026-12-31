@@ -16,13 +16,13 @@ public partial class DiplomacyWindow
         bool leader = TeamRules.IsLeader(home, LocalPlayerId), member = HomeClanRules.IsMember(home, LocalPlayerId), manage = HomeClanRules.Manages(home, LocalPlayerId);
         if (!member)
         {
-            Line("Du bist hier Gast: Du hilfst mit, aber abreißen, forschen und Vorräte ausgeben dürfen nur Mitglieder.", UiTheme.Warning, 14);
+            Line("Du bist Gast: Abreißen, forschen und Vorräte ausgeben dürfen nur Mitglieder.", UiTheme.Warning, 14);
             bool asked = home.Requests.Contains(LocalPlayerId);
             Btn(Row(), asked ? "Anfrage gesendet" : "Um Aufnahme bitten", () => Send(new DiplomacyCommand("request", home.Id)), !asked);
             return;
         }
-        Line(home.MembersMayAll ? "Mitglieder dürfen im Dorf alles, Gäste helfen nur mit."
-            : "Nur der Host verwaltet das Dorf; Mitglieder und Gäste bauen und spielen mit.", UiTheme.TextDim, 14);
+        Line(home.MembersMayAll ? "Mitglieder dürfen im Dorf alles, Gäste helfen mit."
+            : "Nur der Host verwaltet das Dorf.", UiTheme.TextDim, 14);
         foreach (string m in home.Members.Where(m => m != LocalPlayerId && !TeamRules.IsLeader(home, m)))
         {
             var r = Row();

@@ -41,6 +41,10 @@ public partial class CaveHud : Control
         }
     }
 
+    /// <summary>0.54: lower edge of the cave's name and the boss bar at the top centre (0 = neither); the notices start below.</summary>
+    public float TopBottom => !IsVisibleInTree() ? 0f : _bossPanel.Visible ? _bossPanel.GetGlobalRect().End.Y
+        : _caveName.Visible && _caveName.Text.Length > 0 ? _caveName.GetGlobalRect().End.Y : 0f;
+
     /// <summary>Lower edge of the prompt from the bottom of the screen: over the hotbar, or over the panel of the selection and the build menu.</summary>
     float PromptBottom(bool firstPerson)
     {
@@ -157,7 +161,7 @@ public partial class CaveHud : Control
         _bossName.HorizontalAlignment = HorizontalAlignment.Center;
         bv.AddChild(_bossName);
         _bossBar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(420, 16), MouseFilter = MouseFilterEnum.Ignore };
-        _bossBar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.1f, 0.03f, 0.03f, 0.95f), 4, new Color(1, 1, 1, 0.12f), 1, 0, 0));
+        _bossBar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.1f, 0.03f, 0.03f, 0.95f), 4, UiTheme.Line(0.12f), 1, 0, 0));
         _bossBar.AddThemeStyleboxOverride("fill", UiTheme.Box(new Color(0.78f, 0.16f, 0.12f), 4, null, 0, 0, 0));
         bv.AddChild(_bossBar);
         // 0.40: which special attack is coming and what to do, with a bar that is full at the impact.
@@ -166,7 +170,7 @@ public partial class CaveHud : Control
         _attackText.MouseFilter = MouseFilterEnum.Ignore;
         bv.AddChild(_attackText);
         _attackBar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(420, 7), MouseFilter = MouseFilterEnum.Ignore };
-        _attackBar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.1f, 0.06f, 0.03f, 0.95f), 3, new Color(1, 1, 1, 0.12f), 1, 0, 0));
+        _attackBar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.1f, 0.06f, 0.03f, 0.95f), 3, UiTheme.Line(0.12f), 1, 0, 0));
         _attackFill = UiTheme.Box(Colors.White, 3, null, 0, 0, 0);
         _attackBar.AddThemeStyleboxOverride("fill", _attackFill);
         bv.AddChild(_attackBar);
@@ -181,7 +185,7 @@ public partial class CaveHud : Control
         AddChild(_caveName);
 
         _promptPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        _promptPanel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.86f), 8, new Color(1f, 0.8f, 0.45f, 0.5f), 1, 14, 8));
+        _promptPanel.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.86f }), 8, new Color(1f, 0.8f, 0.45f, 0.5f), 1, 14, 8));
         _promptPanel.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _promptPanel.GrowHorizontal = GrowDirection.Both;
         _promptPanel.GrowVertical = GrowDirection.Begin;
@@ -197,7 +201,7 @@ public partial class CaveHud : Control
         row.AddChild(_promptButton);
 
         _gatePanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        _gatePanel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.86f), 8, new Color(1f, 0.8f, 0.45f, 0.5f), 1, 14, 8));
+        _gatePanel.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.86f }), 8, new Color(1f, 0.8f, 0.45f, 0.5f), 1, 14, 8));
         _gatePanel.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _gatePanel.GrowHorizontal = GrowDirection.Both;
         _gatePanel.GrowVertical = GrowDirection.Begin;
@@ -208,7 +212,7 @@ public partial class CaveHud : Control
         _gateText.HorizontalAlignment = HorizontalAlignment.Center;
         gv.AddChild(_gateText);
         _gateBar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(300, 10), MouseFilter = MouseFilterEnum.Ignore };
-        _gateBar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.1f, 0.08f, 0.05f, 0.95f), 4, new Color(1, 1, 1, 0.12f), 1, 0, 0));
+        _gateBar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.1f, 0.08f, 0.05f, 0.95f), 4, UiTheme.Line(0.12f), 1, 0, 0));
         _gateBar.AddThemeStyleboxOverride("fill", UiTheme.Box(UiTheme.Warning, 4, null, 0, 0, 0));
         gv.AddChild(_gateBar);
 
@@ -264,6 +268,9 @@ public partial class CaveHud : Control
         _gatePanel.OffsetBottom = PromptBottom(firstPerson) - 64;
         _gatePanel.Visible = true;
     }
+
+    /// <summary>0.53: what the clan's squad does at this cave, or null.</summary>
+    string RaidLine(int cave) => _session?.CaveRaids.Raids.Find(r => r.Cave == cave) is { } r ? CaveRaidRules.PhaseText(r) : null;
 
     /// <summary>The prompt's button (tests click it through <see cref="Press"/>).</summary>
     public void Press()
@@ -330,6 +337,8 @@ public partial class CaveHud : Control
             var st = _session?.Caves?.Get(us.Cave);
             (string text, string button) = us.Action switch
             {
+                CaveAction.OpenHaul => (CaveRaidRules.TextChest, CaveRaidRules.TextOpen), // 0.53
+                CaveAction.Enter when !CaveRaidRules.HeroEnters => (RaidLine(us.Cave) ?? CaveFindRules.Label(gen.Caves.Get(us.Cave), st, _session?.CavesKnown), CaveRaidRules.TextSend),
                 CaveAction.Enter => ($"{CaveFindRules.Label(gen.Caves.Get(us.Cave), st, _session?.CavesKnown)} · {TextWalkIn}", CaveRules.TextEnter), // 0.42: or walk in and stand
                 CaveAction.Leave => ($"Ausgang · {TextWalkIn}", CaveRules.TextLeave),
                 _ => (st?.Cleared == true ? (st.Chest.Count > 0 ? "Schatztruhe" : "Leere Truhe") : "Truhe des Wächters", CaveRules.TextChest),

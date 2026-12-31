@@ -34,7 +34,7 @@ public partial class ItemTooltip : PanelContainer
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
         AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Tooltip, 8, new Color(1, 1, 1, 0.12f), 1, 14, 11), 14, 0.45f));
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Tooltip, 8, UiTheme.Line(0.12f), 1, 14, 11), 14, 0.45f));
 
         var v = UiTheme.VBox(3);
         v.MouseFilter = MouseFilterEnum.Ignore;
@@ -45,7 +45,7 @@ public partial class ItemTooltip : PanelContainer
         _description = UiTheme.Label("", 14, UiTheme.TextDim);
         _description.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _description.CustomMinimumSize = new Vector2(Width, 0);
-        _rule = new ColorRect { Color = new Color(1, 1, 1, 0.09f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore };
+        _rule = new ColorRect { Color = UiTheme.Line(0.09f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore };
         _stack = UiTheme.Label("", 14, UiTheme.TextDim);
         _tool = UiTheme.Label("", 14, UiTheme.Text);
         _food = UiTheme.Label("", 14, UiTheme.Text);

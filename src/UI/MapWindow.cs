@@ -84,7 +84,7 @@ public partial class MapView : Control
         var c = Context;
         c.Canvas = this;
         c.Size = Size;
-        DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.05f, 0.09f, 0.12f));
+        DrawRect(new Rect2(Vector2.Zero, Size), UiTheme.Section);
         if (c.World == null) return;
         c.Labels.Clear();
         foreach (var layer in MapLayers.All)
@@ -121,7 +121,7 @@ public partial class MapView : Control
                     var a = land[i];
                     var at = c.ToScreen(a.CenterX, a.CenterZ);
                     DrawArc(at, (float)((Gnomeworks.Game.WideCameraRules.TerritoryRadius + a.HalfSize) / c.MetresPerPixel), 0f, Mathf.Tau, 32,
-                        new Color(1f, 1f, 1f, 0.22f), 1f, true);
+                        UiTheme.Line(0.22f), 1f, true);
                 }
         }
         var f = c.ToScreen(w.FocusWorldX, w.FocusWorldZ);
@@ -327,7 +327,7 @@ public partial class MapWindow : Control, INeedsMouse
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
         _panel.AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         _panel.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_panel);
         var margin = CraftingStyle.Quiet(UiTheme.Margin(16, 10, 16, 12));
@@ -351,7 +351,7 @@ public partial class MapWindow : Control, INeedsMouse
         list.Name = "WaypointList";
         list.FocusMode = FocusModeEnum.None;
         list.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        list.TooltipText = Game.KeyText.Resolve("Wegpunkte-Liste ({key:toggle_waypoint_list})\nAlle Wegpunkte, die du sehen darfst, nach Entfernung sortiert:\nals Ziel für den Kompass setzen, bearbeiten, eigene löschen.");
+        list.TooltipText = Game.KeyText.Resolve("Wegpunkte-Liste ({key:toggle_waypoint_list})");
         list.Pressed += () => ListRequested?.Invoke();
         header.AddChild(list);
         var hero = UiTheme.Button("Zum Helden", 0, 34, 15);
@@ -364,7 +364,7 @@ public partial class MapWindow : Control, INeedsMouse
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
@@ -384,7 +384,7 @@ public partial class MapWindow : Control, INeedsMouse
         _hover = CraftingStyle.Text("", 14, UiTheme.Text);
         CraftingStyle.Ellipsis(_hover);
         footer.AddChild(_hover);
-        footer.AddChild(CraftingStyle.Ellipsis(CraftingStyle.Text("Mausrad zoomen · Ziehen verschieben · Klick zentriert · Rechtsklick: hinlaufen (Auswahl, sonst Held) · Strg+Rechtsklick: Kamera · Umschalt+Klick: Wegpunkt", 13, UiTheme.TextDim)));
+        footer.AddChild(CraftingStyle.Ellipsis(CraftingStyle.Text("Klick: zentrieren · Rechtsklick: Auswahl oder Held läuft hin · Strg+Rechtsklick: Kamera · Umschalt+Klick: Wegpunkt", 13, UiTheme.TextDim)));
         View.HoverChanged += () => _hover.Text = View.HoverText;
 
         BuildLayerButtons();
@@ -399,7 +399,7 @@ public partial class MapWindow : Control, INeedsMouse
             var layers = MapLayers.All.Where(l => MapLayers.GroupOf(l.Id) == group).ToList();
             if (layers.Count == 0) continue;
             var box = new PanelContainer { Name = "Group_" + group, MouseFilter = MouseFilterEnum.Ignore };
-            box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(1f, 1f, 1f, 0.035f), 6, new Color(1f, 1f, 1f, 0.06f), 1, 8, 3));
+            box.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.Line(0.035f), 6, UiTheme.Line(0.06f), 1, 8, 3));
             _layerRow.AddChild(box);
             var row = CraftingStyle.Quiet(UiTheme.HBox(4));
             box.AddChild(row);

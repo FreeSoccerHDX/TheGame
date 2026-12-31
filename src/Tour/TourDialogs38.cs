@@ -227,6 +227,10 @@ public partial class Main
             var chest = await Put("building.chest", 2, 0);
             var bench = await Put("building.workbench", -3, 0);
             var furnace = await Put("building.furnace", 0, 3);
+            var fire = await Put("building.campfire", -3, 3);
+            var made54 = new List<Building>();
+            var mill = SpawnNow45("building.sawmill", p.WorldX + 9, p.WorldZ + 9, made54);
+            cleanup.AddRange(made54.Select(b => b.Id));
             double hx = p.WorldX, hz = p.WorldZ;
 
             var menus = new List<(string Name, Func<Task> Open, Func<Rect2> Other)>
@@ -237,11 +241,20 @@ public partial class Main
             };
             void Use(Building b)
             {
-                _world.TeleportPlayer(hx, hz);
+                var at = b.GetFootprint();
+                if (b == mill) _world.TeleportPlayer(at.CenterX, at.Z1 + 1.5); // stands a little apart
+                else _world.TeleportPlayer(hx, hz);
                 UseBuildingNow(_session.Buildings.Get(b.Id));
             }
             if (chest != null) menus.Add(("Truhe", () => { Use(chest); return Task.CompletedTask; }, () => _hud.Storage.PanelRect));
             if (bench != null) menus.Add(("Werkbank", () => { Use(bench); return Task.CompletedTask; }, () => StationWindow.Find(_hud)?.PanelRect ?? new Rect2()));
+            if (mill != null) menus.Add(("Sägewerk mit Knopf", async () =>
+            {
+                Use(mill);
+                await Frames(3);
+                if (!_hud.Inventory.IsOpen) _hud.Storage.InventoryButton.EmitSignal(BaseButton.SignalName.Pressed);
+            }, () => _hud.Storage.PanelRect));
+            if (fire != null) menus.Add(("Lagerfeuer", () => { Use(fire); return Task.CompletedTask; }, () => StationWindow.Find(_hud)?.PanelRect ?? new Rect2()));
             if (furnace != null) menus.Add(("Ofen", () => { Use(furnace); return Task.CompletedTask; }, () => _hud.GetNodeOrNull<MachineWindow>("Machine")?.PanelRect ?? new Rect2()));
             if (tc != null) menus.Add(("Dorfzentrum", () =>
             {
@@ -252,7 +265,7 @@ public partial class Main
                 return Task.CompletedTask;
             }, () => VillageWindow.Find(_hud)?.PanelRect ?? new Rect2()));
 
-            foreach (var l in Layouts38.Where(x => x.Name != "1280x720_ui125"))
+            foreach (var l in Layouts38.Where(x => x.Name != "1280x720_ui125").Append((Size: new Vector2I(1024, 600), Scale: 0, Name: "1024x600")))
             {
                 await SetLayout38(l);
                 var view = GetViewport().GetVisibleRect();
@@ -270,19 +283,22 @@ public partial class Main
                     bool isOpen = _hud.Inventory.IsOpen && (name == "allein" || o.Size.X > 0);
                     opened &= isOpen;
                     first ??= r;
-                    bool eq = (r.Position - first.Value.Position).Length() < 0.6f && (r.Size - first.Value.Size).Length() < 0.6f;
+                    // 0.54: a window that takes items stands left of the inventory, which stays at the right edge.
+                    bool pair = o.Size.X > 0 && name is not ("E mit Held" or "Handwerk");
+                    bool eq = pair ? Mathf.Abs(r.Position.Y - first.Value.Position.Y) < 0.6f && o.End.X <= r.Position.X && PairOk54(o)
+                        : (r.Position - first.Value.Position).Length() < 0.6f && (r.Size - first.Value.Size).Length() < 0.6f;
                     same &= eq;
-                    bool onScreen = UiScale.Fits(r, view) && Mathf.Abs(r.End.X - (view.Size.X - InventoryAnchor.RightMargin)) < 1;
+                    bool onScreen = UiScale.Fits(r, view) && (!pair || UiScale.Fits(o, view)) && Mathf.Abs(r.End.X - (view.Size.X - InventoryAnchor.RightMargin)) < 1;
                     fits &= onScreen;
                     bool free = o.Size.X <= 0 || !o.Intersects(r);
                     apart &= free;
-                    notes.Add(Inv38($"{name} {r.Position.X:0},{r.Position.Y:0} {r.Size.X:0}x{r.Size.Y:0}{(o.Size.X > 0 ? $" other to x {o.End.X:0}" : "")}{(eq ? "" : " MOVED")}{(free ? "" : " OVERLAP")}{(isOpen ? "" : " NOT OPEN")}"));
+                    notes.Add(Inv38($"{name} {r.Position.X:0},{r.Position.Y:0} {r.Size.X:0}x{r.Size.Y:0}{(o.Size.X > 0 ? $" other {o.Position.X:0}-{o.End.X:0} slots {_hud.Inventory.SlotNow:0}" : "")}{(eq ? "" : " MOVED")}{(free ? "" : " OVERLAP")}{(isOpen ? "" : " NOT OPEN")}"));
                     if (l.Name != "1600x900_ui125" || name is "Dorfzentrum" or "Werkbank" or "E mit Held") await Shot(dir, $"invplace38_{l.Name}_{name.Replace(' ', '_')}");
                 }
                 CloseAll();
                 bool ok = same && fits && apart && opened && menus.Count >= 6;
                 allOk &= ok;
-                GD.Print(Inv38($"[auto] invplace38: {l.Name} (visible {view.Size.X:0}x{view.Size.Y:0}), {menus.Count} menus: same rect {same}, on screen at the right edge {fits}, no overlap {apart}, all open {opened}: {string.Join("; ", notes)} ok={ok}"));
+                GD.Print(Inv38($"[auto] invplace38: {l.Name} (visible {view.Size.X:0}x{view.Size.Y:0}), {menus.Count} menus: at its place or a centred pair {same}, on screen {fits}, no overlap {apart}, all open {opened}: {string.Join("; ", notes)} ok={ok}"));
             }
         }
         catch (Exception e)

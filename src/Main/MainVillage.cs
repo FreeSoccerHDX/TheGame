@@ -155,12 +155,14 @@ public partial class Main
         }
         if (MilitaryRules.TrainsTroops(def)) // 0.30 military: Kaserne and Schießstand open the troop window (the Kaserne's research via its button)
         {
+            CloseItemWindows(); // 0.54: it would lie over them
             ResearchWindow.Find(_hud)?.Close();
             TroopWindow.OpenFor(_hud, _session, building.Id);
             return true;
         }
         if (BuildingUseRules.UseOf(def) == BuildingUse.Research) // 0.13: the school opens the research window; 0.15: the page of this building
         {
+            CloseItemWindows(); // 0.54
             var w = ResearchWindow.Ensure(_hud, _session);
             if (!w.IsOpen || w.Building != def.Id || w.BuildingId != building.Id) w.OpenFor(def.Id, building.Id); // 0.31: this building's research only
             return true;

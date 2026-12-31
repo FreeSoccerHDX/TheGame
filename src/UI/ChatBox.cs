@@ -20,13 +20,15 @@ namespace Gnomeworks.UI;
 /// sound and a short floating confirmation ("Kopiert"). Clicks work while the chat line is open.
 /// 0.49 (HudLayout49.cs): stands above the hero's bars, the panel of the selection and the build menu, ends below the
 /// warnings (older lines make room), is only as wide as its text, and lies below every window unless the player types.
+/// 0.54: closed it shows the last five lines, narrow enough to leave the middle free; typing opens it in full width.
 /// </summary>
 public partial class ChatBox : Control
 {
     const int MaxLines = 60;
-    const int ShownLines = 9;
+    const int ShownLines = 5;
     const double ShowSeconds = 12;
-    const float Width = 560, Narrow = 346, LeftEdge = 18, Separation = 2;
+    /// <summary>Width while typing, closed, and closed beside a panel in the middle; height of the closed lines (long ones wrap).</summary>
+    const float Width = 560, Closed = 380, Narrow = 340, ClosedHeight = 150, LeftEdge = 18, Separation = 2;
     const int PopupRows = 8;
 
     sealed record Line(string Name, string Text, ChatKind Kind, int FromNetId, double Time, List<ChatPart> Parts);
@@ -102,7 +104,7 @@ public partial class ChatBox : Control
         AddChild(box);
 
         _back = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-        _back.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.03f, 0.06f, 0.08f, 0.0f), 6, null, 0, 10, 6));
+        _back.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.Field with { A = 0f }, 6, null, 0, 10, 6));
         box.AddChild(_back);
         _lines = UiTheme.VBox((int)Separation);
         _lines.MouseFilter = MouseFilterEnum.Ignore;
@@ -112,7 +114,7 @@ public partial class ChatBox : Control
 
         // 0.31 completion popup (above the input line).
         _popup = new PanelContainer { Visible = false, MouseFilter = MouseFilterEnum.Stop, CustomMinimumSize = new Vector2(Width, 0) };
-        _popup.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.05f, 0.10f, 0.13f, 0.96f), 6, new Color(UiTheme.AccentHover, 0.45f), 1, 8, 6));
+        _popup.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Well with { A = 0.96f }), 6, new Color(UiTheme.AccentHover, 0.45f), 1, 8, 6));
         _popupRows = UiTheme.VBox(1);
         _popup.AddChild(_popupRows);
         box.AddChild(_popup);
@@ -125,8 +127,8 @@ public partial class ChatBox : Control
             Visible = false,
             ContextMenuEnabled = false,
         };
-        _input.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.03f, 0.07f, 0.09f, 0.92f), 6, new Color(UiTheme.AccentHover, 0.6f), 1, 10, 4));
-        _input.AddThemeStyleboxOverride("focus", UiTheme.Box(new Color(0.03f, 0.07f, 0.09f, 0.92f), 6, UiTheme.AccentHover, 1, 10, 4));
+        _input.AddThemeStyleboxOverride("normal", UiTheme.Box((UiTheme.Field with { A = 0.92f }), 6, new Color(UiTheme.AccentHover, 0.6f), 1, 10, 4));
+        _input.AddThemeStyleboxOverride("focus", UiTheme.Box((UiTheme.Field with { A = 0.92f }), 6, UiTheme.AccentHover, 1, 10, 4));
         _input.TextSubmitted += Submit;
         _input.TextChanged += OnTextChanged;
         box.AddChild(MakeInputRow());
@@ -268,15 +270,17 @@ public partial class ChatBox : Control
 
     /// <summary>0.49: height the warnings above leave to the chat: its lines, at most three, and the input line.</summary>
     public float Reserve => !IsVisibleInTree() ? 0f : (_wanted > 0 ? Mathf.Min(_wanted, 84f) : 0f) + (_input.Visible ? 38f : 0f);
-    float _wanted, _wrap = Width;
+    float _wanted, _wrap = Closed;
 
     /// <summary>0.49: the place (HudLayout) and as many of the newest lines as fit under the warnings.</summary>
     void LayOut()
     {
         float height = GetViewportRect().Size.Y;
-        // Beside a panel in the middle the lines wrap as narrow as the hero's bars below them.
-        float floor = HudLayout.Floor(LeftEdge, LeftEdge + Width, HudLayoutRules.FeedBottom), narrow = HudLayout.Floor(LeftEdge, LeftEdge + Narrow, HudLayoutRules.FeedBottom);
-        float wrap = narrow > floor + 1f && !_input.Visible ? Narrow : Width;
+        // Beside a panel in the middle the lines wrap narrower.
+        float wide = _input.Visible ? Width : Closed;
+        float floor = HudLayout.Floor(LeftEdge, LeftEdge + wide, HudLayoutRules.FeedBottom), narrow = HudLayout.Floor(LeftEdge, LeftEdge + Narrow, HudLayoutRules.FeedBottom);
+        bool ask = GetParent()?.GetNodeOrNull<CaveHud>("CaveHud") is { } cave && cave.PromptRect.Size.X > 0 && cave.PromptRect.Position.X < LeftEdge + wide; // 0.54: beside the way out of a cave too
+        float wrap = (ask || narrow > floor + 1f) && !_input.Visible ? Narrow : wide;
         if (wrap == Narrow) floor = narrow;
         if (wrap != _wrap)
         {
@@ -303,7 +307,7 @@ public partial class ChatBox : Control
                 used += h;
                 continue;
             }
-            full |= used + h > room;
+            full |= used + h > room || (used > 0 && used + h > ClosedHeight); // the newest line always
             if (c.Visible == full) c.Visible = !full;
             if (!full) used += h;
         }

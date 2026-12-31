@@ -15,8 +15,8 @@ namespace Gnomeworks.UI;
 /// authority's InventorySync); without, the bound inventory is changed directly.
 /// </summary>
 /// <remarks>
-/// Layout: a full-screen, input-transparent root holds the panel (right side, vertically
-/// centred), the item tooltip and a full-screen drop zone that is only visible while a slot
+/// Layout: a full-screen, input-transparent root holds the panel (right side, or centred together with the
+/// window that needs it, <see cref="PlaceBeside"/>), the item tooltip and a full-screen drop zone that is only visible while a slot
 /// of this window is being dragged.
 /// </remarks>
 public partial class InventoryWindow : Control, INeedsMouse
@@ -37,7 +37,7 @@ public partial class InventoryWindow : Control, INeedsMouse
     public Func<Vector2, bool> QuickMoveArea { get; set; }
     /// <summary>0.32: Ctrl+left click on a slot (the village window: one item into the stockpile); null = nothing special.</summary>
     public Func<int, bool> QuickMoveOne { get; set; }
-    /// <summary>0.32: text of the hint line while <see cref="QuickMove"/> is set (null = "Shift+Klick: hineinlegen").</summary>
+    /// <summary>0.32: text of the hint line while <see cref="QuickMove"/> is set (null = "Umschalt+Klick oder Ziehen: hineinlegen").</summary>
     public string QuickMoveHint { get; set; }
     /// <summary>Accepts drags of another window (chest slots) onto inventory slots; set by the StorageWindow.</summary>
     public Func<Variant, bool> ForeignCanDrop { get; set; }
@@ -68,7 +68,9 @@ public partial class InventoryWindow : Control, INeedsMouse
     readonly PanelContainer _panel;
     readonly GridContainer _grid;
     readonly Label _usage;
-    readonly Label _storageHint;
+    readonly Label _storageHint; // 0.54: the one line below the slots; the rest stands in the "?"
+    readonly HelpDot _help = new() { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+    readonly HBoxContainer _header;
     readonly Button _sort;
     readonly Button _heroButton; // 0.36 combined window: show / hide the hero half
     readonly Label _title;
@@ -100,7 +102,7 @@ public partial class InventoryWindow : Control, INeedsMouse
         // Stops clicks and also the mouse wheel (no camera zoom while scrolling over the window).
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop, MouseForcePassScrollEvents = false };
         _panel.AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         _panel.SetAnchorsPreset(LayoutPreset.TopLeft); // 0.38: placed at InventoryAnchor (PlaceHome), whatever opened it
         AddChild(_panel);
 
@@ -116,6 +118,7 @@ public partial class InventoryWindow : Control, INeedsMouse
         header.MouseFilter = MouseFilterEnum.Ignore;
         header.CustomMinimumSize = new Vector2(0, 42); // with and without the "Held" button: the slots stay where they are
         col.AddChild(header);
+        _header = header;
         var title = UiTheme.Label("Inventar", 24, UiTheme.Text, bold: true);
         title.VerticalAlignment = VerticalAlignment.Center;
         header.AddChild(title);
@@ -129,8 +132,8 @@ public partial class InventoryWindow : Control, INeedsMouse
         _sort = UiTheme.Button("Sortieren", 0, 34, 15);
         _sort.FocusMode = FocusModeEnum.None;
         _sort.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _sort.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.12f, 0.21f, 0.27f), 6, new Color(1, 1, 1, 0.06f), 1, 14, 4));
-        _sort.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.17f, 0.32f, 0.41f), 6, UiTheme.AccentHover, 1, 14, 4));
+        _sort.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.ButtonFill, 6, UiTheme.Line(0.06f), 1, 14, 4));
+        _sort.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.ButtonHover, 6, UiTheme.AccentHover, 1, 14, 4));
         _sort.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.15f), 6, UiTheme.AccentHover, 1, 14, 4));
         _sort.Pressed += SortPressed;
         header.AddChild(_sort);
@@ -144,12 +147,14 @@ public partial class InventoryWindow : Control, INeedsMouse
         _heroButton.Pressed += () => HeroToggleRequested?.Invoke();
         header.AddChild(_heroButton);
 
+        header.AddChild(_help);
+
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(1, 1, 1, 0.14f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Line(0.14f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
@@ -159,10 +164,9 @@ public partial class InventoryWindow : Control, INeedsMouse
         _grid.AddThemeConstantOverride("v_separation", SlotGap);
         col.AddChild(_grid);
 
-        var hint = UiTheme.Label("Ziehen: verschieben · Rechtsklick: essen oder teilen\nUmschalt+Rechtsklick: teilen · Aus dem Fenster ziehen: ablegen", 13, UiTheme.TextDim);
-        hint.MouseFilter = MouseFilterEnum.Ignore;
-        col.AddChild(hint);
-        _storageHint = UiTheme.Label("Umschalt+Klick: hineinlegen", 13, UiTheme.AccentHover);
+        _storageHint = UiTheme.Label(HintAlone, 13, UiTheme.TextDim);
+        _storageHint.ClipText = true; // never widens the panel
+        _storageHint.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _storageHint.MouseFilter = MouseFilterEnum.Ignore;
         _storageHint.CustomMinimumSize = new Vector2(0, 22); // the line is always reserved, the window keeps its height
         col.AddChild(_storageHint);
@@ -173,12 +177,22 @@ public partial class InventoryWindow : Control, INeedsMouse
         EnsureSlots(24);
     }
 
+    const string HintAlone = "Rechtsklick: benutzen oder teilen";
+    const string HintPut = "Umschalt+Klick oder Ziehen: hineinlegen";
+    const string HelpAlone = "Ziehen: verschieben\nAus dem Fenster ziehen: ablegen\nRechtsklick: essen, anlegen, pflanzen oder teilen\nUmschalt+Rechtsklick: immer teilen";
+    const string HelpPut = HelpAlone + "\nUmschalt+Klick oder auf das Fenster ziehen: Stapel hineinlegen";
+    const string HelpPutOne = HelpPut + "\nStrg+Klick: ein Stück hineinlegen";
+
+    /// <summary>0.54: the line below the slots (tests).</summary>
+    public string HintText => _storageHint.Text;
+
     // ---------------------------------------------------------------- public API
 
     public void Open(Inventory inventory)
     {
         if (inventory != null) Bind(inventory);
         if (_pointer.X < 0 && IsInsideTree()) _pointer = GetGlobalMousePosition();
+        if (!Visible) HudOrder.InventoryOnTop(GetParent() as Control, this); // 0.54
         Visible = true;
         Refresh();
         PlaceHome(); // 0.38: before other windows read PanelRect to stand left of it
@@ -227,17 +241,81 @@ public partial class InventoryWindow : Control, INeedsMouse
         PlaceHome();
     }
 
-    /// <summary>0.38: the panel at its fixed place (right edge, same top and width for every menu that opens it, as high as its content).</summary>
+    // ---------------------------------------------------------------- 0.54: beside a window that needs it
+
+    Control _partner; // panel of the window beside it
+    Vector2 _partnerSize;
+    float _partnerLeft;
+    InventoryPair _pair;
+    float _slot = SlotSize;
+
+    bool Paired => IsOpen && !Docked && _partner != null && IsInstanceValid(_partner) && _partner.IsVisibleInTree();
+
+    bool BuildOpen => GetParent() is Hud { Build.IsOpen: true };
+
+    /// <summary>Size of the slots now (tests).</summary>
+    public float SlotNow => _slot;
+
+    /// <summary>Size of the panel with slots of this size.</summary>
+    public Vector2 SizeAt(float slot)
+    {
+        int rows = (_slots.Count + Columns - 1) / Columns;
+        float w = Columns * slot + (Columns - 1) * SlotGap + 36;
+        if (slot == SlotSize) w = Mathf.Max(w, InventoryAnchor.Width);
+        if (slot < InventoryPairRules.CompactBelow == _slot < InventoryPairRules.CompactBelow) w = Mathf.Max(w, _header.GetCombinedMinimumSize().X + 36);
+        return new Vector2(w, _panel.GetCombinedMinimumSize().Y + rows * (slot - _slot));
+    }
+
+    /// <summary>
+    /// 0.54: the window <paramref name="panel"/> (its unscaled size) uses the inventory and stands left of it; the
+    /// inventory keeps its place at the right edge (InventoryPairRules). The window calls this every frame and takes its own place and scale from the result.
+    /// </summary>
+    public InventoryPair PlaceBeside(Control panel, Vector2 size, float left = InventoryPairRules.Edge)
+    {
+        HudOrder.After(GetParent() as Control, panel.GetParent() as Control, this); // the drop zone must not cover the window
+        (_partner, _partnerSize, _partnerLeft) = (panel, size, left);
+        PlaceHome();
+        return _pair;
+    }
+
+    /// <summary>0.54: where the pair would stand: a window with the button "Inventar" does not jump when it is pressed.</summary>
+    public InventoryPair PairFor(Vector2 size, float left = InventoryPairRules.Edge)
+    {
+        var screen = GetViewportRect().Size;
+        return InventoryPairRules.Place(screen.X, screen.Y, left, WindowPlacement.BarBottom(this), size.X, size.Y, s =>
+        {
+            var bag = SizeAt(s);
+            return (bag.X, bag.Y);
+        }, InventoryAnchor.HeroSpan(screen).Top, InventoryAnchor.RightMargin, BuildOpen);
+    }
+
+    void SetSlotSize(float slot)
+    {
+        if (_slot == slot) return;
+        _slot = slot;
+        foreach (var s in _slots) s.Resize(slot);
+        bool compact = slot < InventoryPairRules.CompactBelow;
+        _title.AddThemeFontSizeOverride("font_size", compact ? 20 : 24);
+        _sort.AddThemeFontSizeOverride("font_size", compact ? 13 : 15);
+        _header.AddThemeConstantOverride("separation", compact ? 6 : 10);
+    }
+
+    /// <summary>The panel at the right edge (same top and width, as high as its content).</summary>
     void PlaceHome()
     {
         if (!IsInsideTree()) return;
-        var r = InventoryAnchor.For(GetViewportRect().Size, _panel.GetCombinedMinimumSize());
+        if (Paired) _pair = PairFor(_partnerSize, _partnerLeft);
+        SetSlotSize(Paired ? _pair.Slot : SlotSize);
+        var r = Place();
         if (_panel.Position != r.Position) _panel.Position = r.Position;
         if (_panel.Size != r.Size) _panel.Size = r.Size;
     }
 
+    Rect2 Place() => Paired ? new Rect2(_pair.BagX, _pair.BagY, _pair.BagW, _pair.BagH)
+        : InventoryAnchor.For(GetViewportRect().Size, _panel.GetCombinedMinimumSize());
+
     /// <summary>0.38: where the panel stands while open (also before the first frame; empty while closed).</summary>
-    public Rect2 HomeRect => IsOpen && IsInsideTree() ? InventoryAnchor.For(GetViewportRect().Size, _panel.GetCombinedMinimumSize()) : new Rect2();
+    public Rect2 HomeRect => IsOpen && IsInsideTree() ? Place() : new Rect2();
 
     /// <summary>0.36: the panel sits in the combined window (<see cref="SetDock"/>).</summary>
     public bool Docked { get; private set; }
@@ -323,8 +401,13 @@ public partial class InventoryWindow : Control, INeedsMouse
         if (!Visible) return;
         string giveHint = QuickMove == null ? QuickGiveHint?.Invoke() : null; // 0.36: a selected worker
         bool hintShown = QuickMove != null || !string.IsNullOrEmpty(giveHint);
-        string quickHint = !hintShown ? "" : giveHint ?? QuickMoveHint ?? "Umschalt+Klick oder Ziehen: hineinlegen"; // 0.32: the village window explains Shift/Ctrl+click; 0.42: drag and drop
-        if (_storageHint.Text != quickHint) _storageHint.Text = quickHint;
+        string quickHint = !hintShown ? HintAlone : giveHint ?? QuickMoveHint ?? HintPut; // 0.32: the village window explains Shift/Ctrl+click; 0.42: drag and drop
+        if (_storageHint.Text != quickHint)
+        {
+            _storageHint.Text = quickHint;
+            _storageHint.AddThemeColorOverride("font_color", hintShown ? UiTheme.AccentHover : UiTheme.TextDim);
+        }
+        _help.Text = QuickMove == null ? HelpAlone : QuickMoveOne == null ? HelpPut : HelpPutOne;
         if (_dirty) Refresh();
         PlaceHome();
         if (_dragFrom >= 0) UpdateDragFeedback();
@@ -363,6 +446,7 @@ public partial class InventoryWindow : Control, INeedsMouse
         {
             var slot = new InventorySlot { Name = $"Slot{_slots.Count}" };
             slot.Init(this, _slots.Count);
+            if (_slot != SlotSize) slot.Resize(_slot);
             _slots.Add(slot);
             _grid.AddChild(slot);
         }
@@ -388,7 +472,7 @@ public partial class InventoryWindow : Control, INeedsMouse
             _slots[i].SetStack(stack, stack.IsEmpty ? null : GameData.Icon(stack.Item));
             _slots[i].SetDragState(i == _dragFrom, i == _dropTarget);
         }
-        _usage.Text = $"{used} / {_slots.Count} Plätze";
+        _usage.Text = $"{used} / {_slots.Count}";
         _sort.Disabled = used == 0;
         if (_hovered >= 0 && _dragFrom < 0) UpdateTooltip();
     }

@@ -26,6 +26,7 @@ public partial class ShipPanel : Control
     readonly ProgressBar _health;
     readonly StyleBoxFlat _fill;
     readonly GridContainer _people;
+    readonly HFlowContainer _buttons;
     readonly Button _off, _stop, _scrap;
     readonly Button _trade, _unload, _end; // 0.52
     List<Boat> _ships = new();
@@ -63,7 +64,7 @@ public partial class ShipPanel : Control
         MouseFilter = MouseFilterEnum.Ignore;
         Theme = UiTheme.Create();
         _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, Visible = false };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.88f), 8, new Color(0.45f, 0.75f, 1f, 0.5f), 1, 14, 8));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.88f }), 8, new Color(0.45f, 0.75f, 1f, 0.5f), 1, 14, 8));
         _panel.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _panel.GrowHorizontal = GrowDirection.Both;
         _panel.GrowVertical = GrowDirection.Begin;
@@ -83,7 +84,9 @@ public partial class ShipPanel : Control
         _health.AddThemeStyleboxOverride("fill", _fill);
         head.AddChild(_health);
         head.AddChild(_help);
-        var buttons = UiTheme.HBox(6);
+        var buttons = _buttons = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+        buttons.AddThemeConstantOverride("h_separation", 6);
+        buttons.AddThemeConstantOverride("v_separation", 4);
         v.AddChild(buttons);
         _seats = UiTheme.Label("", 14, UiTheme.AccentHover);
         _seats.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -92,7 +95,7 @@ public partial class ShipPanel : Control
         _hold = UiTheme.Label("", 14, UiTheme.AccentHover);
         _hold.MouseFilter = MouseFilterEnum.Pass;
         buttons.AddChild(_hold);
-        _trade = Make("Handel …", 90, "Mit einer Siedlung handeln: Das Schiff holt die Ware im Hafen, tauscht sie dort und bringt das Ergebnis ins Dorflager.");
+        _trade = Make("Handel …", 90, "Ware aus dem Hafen in einer Siedlung tauschen");
         _trade.Pressed += () =>
         {
             if (_ships.Count == 1) OpenTrade?.Invoke(_ships[0].Id);
@@ -104,9 +107,9 @@ public partial class ShipPanel : Control
         _trip = UiTheme.Label("", 14, UiTheme.Text);
         _trip.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         trip.AddChild(_trip);
-        _unload = Make("Ausladen", 100, "Das Schiff bringt die Ware zum Hafen ins Dorflager");
+        _unload = Make("Ausladen", 100, "Bringt die Ware über den Hafen ins Dorflager");
         _unload.Pressed += () => Each(b => new ShipTradeCommand("unload", b.Id));
-        _end = Make("Fahrt beenden", 120, "Das Schiff hält an. Seine Ware bleibt an Bord und kann im Hafen ausgeladen werden.");
+        _end = Make("Fahrt beenden", 120, "Das Schiff hält an, die Ware bleibt an Bord.");
         _end.Pressed += () => Each(b => new ShipTradeCommand("end", b.Id));
         trip.AddChild(_unload);
         trip.AddChild(_end);
@@ -114,11 +117,11 @@ public partial class ShipPanel : Control
         _people.AddThemeConstantOverride("h_separation", 4);
         _people.AddThemeConstantOverride("v_separation", 4);
         v.AddChild(_people);
-        _off = Make("Alle aussteigen", 130, "Alle gehen an Land. Das Schiff muss nahe am Ufer oder an einem Steg liegen.");
+        _off = Make("Alle aussteigen", 130, "Nur nahe am Ufer oder an einem Steg");
         _off.Pressed += () => Each(b => new BoatCommand("off", b.Id));
-        _stop = Make("Anhalten", 96, "Das Schiff bleibt, wo es ist");
+        _stop = Make("Anhalten", 96, "");
         _stop.Pressed += () => Order(new BoatCommand("stop", Boats: _ships.Select(b => b.Id).ToList()));
-        _scrap = Make("Abwracken", 110, "Zerlegt das leere Schiff. Die Hälfte des Materials kommt ins Dorflager.");
+        _scrap = Make("Abwracken", 110, "Die Hälfte des Materials kommt ins Dorflager.");
         _scrap.Pressed += () =>
         {
             if (!_sure)
@@ -169,7 +172,7 @@ public partial class ShipPanel : Control
         _title.Text = one != null ? one.Spec.Name : $"{ships.Count} Schiffe ausgewählt";
         _line.Text = one != null ? ShipTexts.Order(one) : $"{ships.Count(b => b.Moving)} unterwegs";
         _health.Value = max > 0 ? left / max : 0;
-        _health.TooltipText = $"Zustand {Math.Ceiling(left):0} / {max:0}\nArbeiter im Hafen reparieren Schiffe, die in der Nähe liegen.";
+        _health.TooltipText = $"Zustand {Math.Ceiling(left):0} / {max:0}\nArbeiter im Hafen reparieren Schiffe in der Nähe.";
         _fill.BgColor = left < max * 0.35 ? UiTheme.Danger : left < max * 0.7 ? UiTheme.Warning : new Color(0.45f, 0.8f, 0.4f);
         _seats.Text = $"An Bord: {aboard} von {seats}";
         _off.Disabled = aboard == 0;
@@ -198,6 +201,18 @@ public partial class ShipPanel : Control
         float room = GetViewportRect().Size.X;
         _people.Columns = room < 1200 ? 3 : 4; // 0.51: a column is as wide as its longest name
         ShowPeople(one, me, mine);
+        // 0.54: on a small screen (big UI scale) the row of buttons wraps and long names are cut: the panel fits between bars and minimap.
+        bool small = room < 900;
+        foreach (var b in PeopleButtons)
+        {
+            b.ClipText = small;
+            b.TextOverrunBehavior = small ? TextServer.OverrunBehavior.TrimEllipsis : TextServer.OverrunBehavior.NoTrimming;
+            b.CustomMinimumSize = new Vector2(small ? SmallName : NameWidth, b.CustomMinimumSize.Y);
+        }
+        float width = 0;
+        foreach (var c in _buttons.GetChildren().OfType<Control>())
+            if (c.Visible) width += c.GetCombinedMinimumSize().X + 6;
+        _buttons.CustomMinimumSize = new Vector2(small ? 3 * SmallName + 8 : width, 0);
     }
 
     /// <summary>0.52: state of a trade trip in one line: what it does, why it waits, what is aboard, how long until it is back.</summary>
@@ -212,6 +227,8 @@ public partial class ShipPanel : Control
         if (t.Repeat && t.Runs > 0) text += Plural.Text(t.Runs, " · {0} Fahrt bisher", " · {0} Fahrten bisher");
         return text;
     }
+
+    const float SmallName = 142;
 
     void ShowPeople(Boat b, int me, bool mine)
     {
@@ -231,7 +248,7 @@ public partial class ShipPanel : Control
         foreach (var h in b.Heroes ?? new())
         {
             bool self = h.Net == me && me != 0;
-            var btn = Make(self ? "Dein Held" : h.Name is { Length: > 0 } ? h.Name : "Held", NameWidth, self ? "Aussteigen: dein Held geht hier an Land" : h.Net == 0 ? "Gerade nicht verbunden" : "Mitspieler");
+            var btn = Make(self ? "Dein Held" : h.Name is { Length: > 0 } ? h.Name : "Held", NameWidth, self ? "Aussteigen" : h.Net == 0 ? "Gerade nicht verbunden" : "Mitspieler");
             btn.ClipText = true;
             btn.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             btn.Disabled = !self;
@@ -240,7 +257,7 @@ public partial class ShipPanel : Control
         }
         foreach (var u in b.Crew ?? new())
         {
-            var btn = Make(GnomeNames.Has(u) ? GnomeNames.Of(u.Id) : GnomeNames.Full(u), NameWidth, $"{GnomeNames.Full(u)} aussteigen lassen: geht hier an Land"); // 0.49: his name
+            var btn = Make(GnomeNames.Has(u) ? GnomeNames.Of(u.Id) : GnomeNames.Full(u), NameWidth, $"{GnomeNames.Full(u)} aussteigen lassen"); // 0.49: his name
             btn.Disabled = !mine;
             long unit = u.Id;
             btn.Pressed += () => Order(new BoatCommand("off", id, Units: new List<long> { unit }));

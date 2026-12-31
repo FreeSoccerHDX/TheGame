@@ -48,6 +48,7 @@ public sealed partial class GameAuthority
             return 0;
         }
         LeaderFree(units); // 0.45
+        RaidFree(units); // 0.53
         ClearQueues(units); // 0.49
         foreach (var u in units)
         {

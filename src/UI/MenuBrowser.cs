@@ -12,11 +12,11 @@ namespace Gnomeworks.UI;
 /// </summary>
 public static class MenuBrowser
 {
-    public static readonly StyleBoxFlat RowNormal = UiTheme.Box(new Color(0.10f, 0.17f, 0.22f, 0.92f), 6, new Color(1, 1, 1, 0.05f), 1, 14, 9);
-    public static readonly StyleBoxFlat RowSelected = UiTheme.Box(new Color(0.14f, 0.29f, 0.38f), 6, UiTheme.AccentHover, 2, 14, 9);
-    static readonly StyleBoxFlat FrameBox = UiTheme.Box(new Color(0.045f, 0.09f, 0.12f, 0.93f), 10, new Color(1, 1, 1, 0.07f), 1, 22, 18);
-    static readonly StyleBoxFlat ListBox = UiTheme.Box(new Color(0.03f, 0.065f, 0.09f, 0.6f), 8, new Color(1, 1, 1, 0.05f), 1, 8, 8);
-    static readonly StyleBoxFlat DetailsBox = UiTheme.Box(new Color(0.075f, 0.135f, 0.175f, 0.95f), 8, new Color(1, 1, 1, 0.07f), 1, 18, 16);
+    public static readonly StyleBoxFlat RowNormal = UiTheme.Box((UiTheme.Row with { A = 0.92f }), 6, UiTheme.Line(0.05f), 1, 14, 9);
+    public static readonly StyleBoxFlat RowSelected = UiTheme.Box(UiTheme.RowHover, 6, UiTheme.AccentHover, 2, 14, 9);
+    static readonly StyleBoxFlat FrameBox = UiTheme.Box((UiTheme.Section with { A = 0.93f }), 10, UiTheme.Line(0.07f), 1, 22, 18);
+    static readonly StyleBoxFlat ListBox = UiTheme.Box((UiTheme.Field with { A = 0.6f }), 8, UiTheme.Line(0.05f), 1, 8, 8);
+    static readonly StyleBoxFlat DetailsBox = UiTheme.Box((UiTheme.DisabledFill with { A = 0.95f }), 8, UiTheme.Line(0.07f), 1, 18, 16);
 
     /// <summary>The outer frame (placed with <see cref="Place"/>) and its content column.</summary>
     public static PanelContainer Frame(Control owner, out VBoxContainer content)

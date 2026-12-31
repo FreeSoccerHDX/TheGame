@@ -34,7 +34,7 @@ public partial class BugReportDialog49 : Control
         how.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(how);
         _text = new RichTextLabel { BbcodeEnabled = false, ScrollActive = true, SelectionEnabled = true, CustomMinimumSize = new Vector2(0, 260), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _text.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.9f), 6, new Color(1, 1, 1, 0.07f), 1, 16, 12));
+        _text.AddThemeStyleboxOverride("normal", UiTheme.Box((UiTheme.Field with { A = 0.9f }), 6, UiTheme.Line(0.07f), 1, 16, 12));
         _text.AddThemeFontSizeOverride("normal_font_size", 14);
         _text.AddThemeColorOverride("default_color", UiTheme.TextDim);
         box.AddChild(_text);

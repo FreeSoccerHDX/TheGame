@@ -26,7 +26,7 @@ public partial class SaveIndicator : Control
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
         _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(UiTheme.Panel, 0.82f), 6, new Color(1, 1, 1, 0.08f), 1, 12, 6));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(UiTheme.Panel, 0.82f), 6, UiTheme.Line(0.08f), 1, 12, 6));
         _panel.SetAnchorsPreset(LayoutPreset.BottomRight);
         _panel.GrowHorizontal = GrowDirection.Begin;
         _panel.GrowVertical = GrowDirection.Begin;

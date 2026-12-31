@@ -22,7 +22,7 @@ public partial class GearHotbar : Control
     const float NameHeight = 28f, BelowSlots = 46f;
     /// <summary>0.49: how high the hotbar reaches from the screen's lower edge (the cave prompt stands above it).</summary>
     public const float Reach = BelowSlots + Slot + NameHeight;
-    static readonly StyleBoxFlat Chosen = UiTheme.Box(new Color(0.15f, 0.28f, 0.36f), 6, UiTheme.Warning, 2, 0, 0);
+    static readonly StyleBoxFlat Chosen = UiTheme.Box(UiTheme.RowHover, 6, UiTheme.Warning, 2, 0, 0);
 
     WorldView _world;
     WorldSession _session;

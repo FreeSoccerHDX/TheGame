@@ -221,6 +221,7 @@ public static class Program
         BuildMenu44Tests.Register(Add); // 0.44 (agent E): build menu groups and the age rule of its cards
         WaterTests.Register(Add); // 0.40: water depth, shore rule, routes, boats
         ShipTests.Register(Add); // 0.40: piers, harbour, ships
+        CaveRaids53Tests.Register(Add); // 0.53: soldiers clear caves
         ShipTrade52Tests.Register(Add); // 0.52: trading ships
         Fishing40Tests.Register(Add); // 0.40: the fisher with boats
         Boats50Tests.Register(Add); // 0.50: fixed courses of boats and fishers
@@ -229,6 +230,7 @@ public static class Program
         Housing45Tests.Register(Add); // 0.45: house levels, needs, house bonus
         Site49Tests.Register(Add); // 0.49: sites at once, clearing, refunds, undo, lines
         Housing46Tests.Register(Add); // 0.46: Mietshaus, Wohnblock, electricity as a need, reach of the way to bed
+        InventoryPair54Tests.Register(Add); // 0.54
         Windows49Tests.Register(Add); // 0.49: windows and map
         Delivery49Tests.Register(Add); // 0.49: updates and world format, leftovers, bug report, licences, release scripts, first mod
         Lang49Tests.Register(Add); // 0.49: English version (Lang49.cs, tools/LangTool, data/lang/en)
@@ -254,6 +256,7 @@ public static class Program
             if (index++ % parts != part) continue;
             if (!string.IsNullOrEmpty(only) && !name.Contains(only, StringComparison.OrdinalIgnoreCase)) continue;
             var watch = System.Diagnostics.Stopwatch.StartNew();
+            Gnomeworks.Game.CaveRaidRules.HeroEntersForTest = true; // 0.53: the tests of the inside of caves
             try
             {
                 LoadRealData();

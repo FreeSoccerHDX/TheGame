@@ -10,11 +10,11 @@ internal static class CraftingStyle
 {
     // Style boxes are created per use: static Godot resources would outlive the engine at exit (leak warnings).
     public static readonly Color Missing = new(0.95f, 0.45f, 0.40f);
-    public static StyleBoxFlat Row => UiTheme.Box(new Color(0.10f, 0.175f, 0.225f), 6, new Color(1, 1, 1, 0.06f), 1, 0, 0);
-    public static StyleBoxFlat RowHover => UiTheme.Box(new Color(0.15f, 0.28f, 0.36f), 6, UiTheme.AccentHover, 1, 0, 0);
+    public static StyleBoxFlat Row => UiTheme.Box(UiTheme.Row, 6, UiTheme.Line(0.06f), 1, 0, 0);
+    public static StyleBoxFlat RowHover => UiTheme.Box(UiTheme.RowHover, 6, UiTheme.AccentHover, 1, 0, 0);
     public static StyleBoxFlat RowSelected => UiTheme.Box(UiTheme.Accent.Darkened(0.35f), 6, UiTheme.AccentHover, 2, 0, 0);
-    public static StyleBoxFlat Section => UiTheme.Box(new Color(0.045f, 0.085f, 0.11f, 0.9f), 8, new Color(1, 1, 1, 0.05f), 1, 12, 10);
-    public static StyleBoxFlat IconBack => UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 6, new Color(1, 1, 1, 0.06f), 1, 0, 0);
+    public static StyleBoxFlat Section => UiTheme.Box((UiTheme.Section with { A = 0.9f }), 8, UiTheme.Line(0.05f), 1, 12, 10);
+    public static StyleBoxFlat IconBack => UiTheme.Box((UiTheme.Well with { A = 0.95f }), 6, UiTheme.Line(0.06f), 1, 0, 0);
 
     static readonly CultureInfo German = global::Gnomeworks.Game.GermanFormat.Culture;
 
@@ -53,11 +53,11 @@ internal static class CraftingStyle
         var b = UiTheme.Button(text, width, height, font);
         b.FocusMode = Control.FocusModeEnum.None;
         b.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        b.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.12f, 0.21f, 0.27f), 5, new Color(1, 1, 1, 0.06f), 1, 6, 2));
-        b.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.17f, 0.32f, 0.41f), 5, UiTheme.AccentHover, 1, 6, 2));
+        b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.ButtonFill, 5, UiTheme.Line(0.06f), 1, 6, 2));
+        b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.ButtonHover, 5, UiTheme.AccentHover, 1, 6, 2));
         b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.15f), 5, UiTheme.AccentHover, 1, 6, 2));
         b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.05f), 5, UiTheme.AccentHover, 1, 6, 2)); // 0.49: the theme's own has wider margins and cut the text ("Bef")
-        b.AddThemeStyleboxOverride("disabled", UiTheme.Box(new Color(0.08f, 0.13f, 0.16f, 0.7f), 5, null, 0, 6, 2));
+        b.AddThemeStyleboxOverride("disabled", UiTheme.Box(UiTheme.DisabledFill with { A = 0.7f }, 5, null, 0, 6, 2));
         return b;
     }
 

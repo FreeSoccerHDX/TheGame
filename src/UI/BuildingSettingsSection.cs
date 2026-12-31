@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Gnomeworks.Core;
 using Gnomeworks.Game;
@@ -115,7 +116,8 @@ public partial class BuildingSettingsSection : PanelContainer, IBuildingWindowSe
                 string item = id;
                 var btn = CraftingStyle.SmallButton("", 0, 30, 14);
                 btn.Alignment = HorizontalAlignment.Left;
-                btn.TooltipText = BuildingToggleRules.Tooltip(def, item);
+                btn.TooltipText = BuildingToggleRules.Tooltip(def, item)
+                    + (WeaponRules.ProductsOf(def.Id).FirstOrDefault(p => p.Item == item) is { } made ? $"\n{VillageRules.CostText(made.Inputs)} · {made.Seconds:0} s" : ""); // 0.54
                 btn.Pressed += () => Send(new BuildingSettingsCommand(_buildingId, Toggle: item, Off: BuildingToggleRules.Enabled(_session?.Buildings?.Get(_buildingId), item)));
                 _toggles.AddChild(btn);
                 _toggleButtons.Add((item, btn));
@@ -128,10 +130,10 @@ public partial class BuildingSettingsSection : PanelContainer, IBuildingWindowSe
         {
             bool enabled = BuildingToggleRules.Enabled(b, id);
             if (enabled) on++;
-            btn.Text = enabled ? $"An  ·  {ItemDatabase.NameOf(id)}" : $"Aus  ·  {ItemDatabase.NameOf(id)} – gesperrt";
+            btn.Text = enabled ? $"An  ·  {ItemDatabase.NameOf(id)}" : $"Aus  ·  {ItemDatabase.NameOf(id)}";
             btn.Modulate = enabled ? Colors.White : new Color(1, 1, 1, 0.6f);
         }
-        if (toggles.Count > 0 && on == 0) _toggleTitle.Text += $" – alle gesperrt ({BuildingToggleRules.TextAllOff})";
+        if (toggles.Count > 0 && on == 0) _toggleTitle.Text += " – alle aus";
     }
 
     void Send(GameCommand command)

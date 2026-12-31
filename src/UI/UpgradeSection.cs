@@ -104,6 +104,8 @@ public partial class UpgradeSection : PanelContainer
         UiTables.Fill(_costs, null);
         UiTables.Fill(_effects, TableRules.UpgradeRows(b, def));
         _cancel.Visible = b.Upgrade != null;
+        TooltipText = "";
+        _detail.Visible = true;
         if (b.Upgrade != null && b.UpgradeKind != null) // 0.40: another line (Fokus) is being built: its own part shows it
         {
             _bar.Visible = _cancel.Visible = _upgrade.Visible = false;
@@ -116,10 +118,10 @@ public partial class UpgradeSection : PanelContainer
             _bar.Value = p; // 0.31: the work bar runs 0..1
             string onWay = UpgradeSupplyRules.MissingText(b); // 0.36: reserved materials on the way
             _detail.Text = onWay.Length > 0
-                ? $"Wird auf Stufe {level + 1} ausgebaut – {UpgradeSupplyRules.TextMissing}: {onWay}\nReserviert im Lager; Träger („Transport“) bringen es, oder du bringst es selbst mit."
-                : $"Wird auf Stufe {level + 1} ausgebaut: {(int)(p * 100)} %\nArbeiter („Bauen“) oder du selbst bauen daran.";
+                ? $"Wird auf Stufe {level + 1} ausgebaut – {UpgradeSupplyRules.TextMissing}: {onWay}"
+                : $"Wird auf Stufe {level + 1} ausgebaut: {(int)(p * 100)} %";
             _detailPlain = _detail.Text;
-            _detail.TooltipText = UpgradeSupplyRules.Tooltip;
+            TooltipText = onWay.Length > 0 ? UpgradeSupplyRules.Tooltip : "Arbeiter („Bauen“) oder du selbst bauen daran."; // 0.54
             _upgrade.Visible = false;
             return;
         }
@@ -140,10 +142,8 @@ public partial class UpgradeSection : PanelContainer
         var village = session?.Village;
         var purse = PaySource.Of(village, team, session?.Inventory, b); // 0.39: the building itself, stockpile, backpack
         string missing = village == null ? "" : PayRules.Missing(cost, purse) ?? "";
-        _detail.TooltipText = "";
-        _detailPlain = $"Stufe {level + 1} bringt:\nKosten: {UpgradeRules.CostText(cost)}"
+        _detailPlain = $"Kosten: {UpgradeRules.CostText(cost)}"
             + (missing.Length > 0 ? $"\n{missing}" : "");
-        _detail.Text = $"Stufe {level + 1} bringt:"; // 0.49: what is missing stands red in the cost table and, with its places, in the button's tooltip
         var costRows = TableRules.CostRows(cost, village == null ? null : purse.Have);
         UiTables.Fill(_costs, new[] { new TableRow("Kosten", "") }.Concat(costRows));
         _upgrade.Visible = true;
@@ -151,9 +151,10 @@ public partial class UpgradeSection : PanelContainer
         string age = HousingRules.AgeProblem(def, level + 1, TechRules.AgeIndex(session?.Tech?.Of(team))); // 0.45
         if (age != null)
         {
-            _detail.Text = $"{age}\n{_detail.Text}";
+            _detail.Text = age;
             _detailPlain = $"{age}\n{_detailPlain}";
         }
+        _detail.Visible = age != null; // 0.54: the tables and the button say the rest; what is missing stands red in the cost table
         _upgrade.Disabled = missing.Length > 0 || age != null;
         _upgrade.TooltipText = (age != null ? UiTables.Colored(age, RowTone.Bad) + "\n" : "") + $"Kosten:\n{UiTables.Rich(costRows)}" // 0.52.1: icons, missing ones red
             + $"\nArbeiter („Bauen“): {UpgradeRules.Seconds(def, level + 1):0} s, das Gebäude arbeitet weiter"
@@ -216,7 +217,7 @@ public partial class UpgradeWindow : Control, INeedsMouse
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         _panel.AnchorLeft = _panel.AnchorRight = 0.5f;
         _panel.AnchorTop = _panel.AnchorBottom = 0.5f;
         _panel.GrowHorizontal = _panel.GrowVertical = GrowDirection.Both;

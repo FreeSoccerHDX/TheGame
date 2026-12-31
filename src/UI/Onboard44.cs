@@ -85,7 +85,7 @@ public partial class Onboard44 : Control
         AddChild(_column);
 
         _taskPanel = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(Width, 0), MouseFilter = MouseFilterEnum.Stop };
-        _taskPanel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(0.05f, 0.09f, 0.12f, 0.86f), 8, null, 0, 12, 8), 8, 0.3f));
+        _taskPanel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box((UiTheme.Section with { A = 0.86f }), 8, null, 0, 12, 8), 8, 0.3f));
         _column.AddChild(_taskPanel);
         var list = UiTheme.VBox(4);
         _taskPanel.AddChild(list);
@@ -107,7 +107,7 @@ public partial class Onboard44 : Control
         list.AddChild(_rows);
 
         _tipPanel = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(Width, 0), MouseFilter = MouseFilterEnum.Stop };
-        _tipPanel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(0.07f, 0.12f, 0.16f, 0.95f), 8, UiTheme.Accent with { A = 0.8f }, 2, 12, 8), 10, 0.35f));
+        _tipPanel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Section with { A = 0.95f }, 8, UiTheme.Accent with { A = 0.8f }, 2, 12, 8), 10, 0.35f));
         _column.AddChild(_tipPanel);
         var tip = UiTheme.VBox(4);
         _tipPanel.AddChild(tip);
@@ -126,7 +126,7 @@ public partial class Onboard44 : Control
         tip.AddChild(_tipText);
 
         _keyBar = new PanelContainer { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-        _keyBar.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.72f), 8, null, 0, 12, 5));
+        _keyBar.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.72f }), 8, null, 0, 12, 5));
         _keyBar.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _keyBar.GrowHorizontal = GrowDirection.Both;
         _keyBar.GrowVertical = GrowDirection.Begin;

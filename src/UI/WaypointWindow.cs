@@ -64,7 +64,7 @@ public partial class WaypointWindow : Control, INeedsMouse
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         AddChild(_panel);
         var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
         _panel.AddChild(margin);
@@ -80,7 +80,7 @@ public partial class WaypointWindow : Control, INeedsMouse
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.TooltipText = "Schließen (Esc)";
         close.Pressed += Close;
@@ -91,7 +91,7 @@ public partial class WaypointWindow : Control, INeedsMouse
 
         col.AddChild(Caption("Name"));
         _name = new LineEdit { Name = "NameEdit", PlaceholderText = WaypointRules.DefaultName, MaxLength = WaypointRules.MaxNameLength, CustomMinimumSize = new Vector2(0, 36) };
-        _name.TooltipText = $"Name des Wegpunkts\nHöchstens {WaypointRules.MaxNameLength} Zeichen; erscheint auf Karte, Kompass und über dem Pfosten.\nEingabe speichert.";
+        _name.TooltipText = $"Höchstens {WaypointRules.MaxNameLength} Zeichen, Eingabe speichert";
         _name.TextSubmitted += _ => Save();
         col.AddChild(_name);
 
@@ -104,7 +104,7 @@ public partial class WaypointWindow : Control, INeedsMouse
         {
             var b = new WaypointIconButton { Symbol = id, ToggleMode = true, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(50, 44) };
             b.Name = "Icon_" + id;
-            b.TooltipText = $"Symbol: {name}\nSo erscheint der Wegpunkt auf Karte und Kompass.";
+            b.TooltipText = name;
             string icon = id;
             b.Pressed += () => { _icon = icon; ShowChoices(); };
             icons.AddChild(b);
@@ -118,7 +118,7 @@ public partial class WaypointWindow : Control, INeedsMouse
         {
             int index = i;
             var b = new Button { ToggleMode = true, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(34, 30), Name = "Color_" + i };
-            b.TooltipText = $"Farbe: {WaypointRules.Colors[i].Name}";
+            b.TooltipText = WaypointRules.Colors[i].Name;
             b.Pressed += () => { _color = index; ShowChoices(); };
             colors.AddChild(b);
             _colors.Add(b);
@@ -151,13 +151,12 @@ public partial class WaypointWindow : Control, INeedsMouse
         _save = UiTheme.Button("Speichern", 0, 38, 16);
         _save.Name = "Save";
         _save.FocusMode = FocusModeEnum.None;
-        _save.TooltipText = "Speichern\nName, Symbol, Farbe und „Teilen mit“ übernehmen.\nDer Server sendet den Wegpunkt dann an alle, die ihn sehen dürfen.";
         _save.Pressed += Save;
         buttons.AddChild(_save);
         _delete = UiTheme.Button("Löschen", 0, 38, 16);
         _delete.Name = "Delete";
         _delete.FocusMode = FocusModeEnum.None;
-        _delete.TooltipText = "Löschen\nEntfernt diesen Wegpunkt für alle.\nGebaute Wegpunkte verschwinden mit ihrem Pfosten.";
+        _delete.TooltipText = "Entfernt den Wegpunkt für alle";
         ConfirmPanel.Danger(_delete);
         _delete.Pressed += AskDelete; // 0.49
         buttons.AddChild(_delete);
@@ -235,9 +234,10 @@ public partial class WaypointWindow : Control, INeedsMouse
         _save.Visible = Editable;
         var w = WaypointId == 0 ? null : _store?.Get(WaypointId);
         _delete.Visible = Editable && WaypointId != 0 && w?.Building == 0;
-        _hint.Text = !Editable ? "Nur der Besitzer kann diesen Wegpunkt ändern – geteilte Wegpunkte auch sein Clan."
-            : w?.Building != 0 && w != null ? "Dieser Wegpunkt gehört zum Pfosten: Reißt du ihn ab, verschwindet der Wegpunkt."
-            : KeyText.Resolve("Tipp: Umschalt+Klick auf der Karte ({key:toggle_map}) setzt weitere Wegpunkte, ein Klick auf einen Wegpunkt öffnet ihn.");
+        _hint.Text = !Editable ? "Nur der Besitzer kann ihn ändern, geteilte Wegpunkte auch sein Clan."
+            : w?.Building != 0 && w != null ? "Verschwindet mit seinem Pfosten."
+            : "";
+        _hint.Visible = _hint.Text.Length > 0; // 0.54
         ShowChoices();
         Core.AudioManager.Play(Core.Sfx.InventoryOpen);
     }
@@ -300,8 +300,8 @@ public partial class WaypointWindow : Control, INeedsMouse
     /// <summary>0.49: the question before deleting (also from the list of waypoints).</summary>
     public static string DeleteTitle(Waypoint w) => $"Wegpunkt „{w.Name}“ löschen?";
     public static string DeleteText(Waypoint w) => w.Share == WaypointShare.Me
-        ? "Er verschwindet von Karte, Kompass und Minikarte. Das lässt sich nicht rückgängig machen."
-        : "Er verschwindet auch für alle Mitspieler, mit denen er geteilt ist. Das lässt sich nicht rückgängig machen.";
+        ? "Das lässt sich nicht rückgängig machen."
+        : "Er verschwindet auch für alle, mit denen er geteilt ist. Das lässt sich nicht rückgängig machen.";
 
     void AskDelete()
     {

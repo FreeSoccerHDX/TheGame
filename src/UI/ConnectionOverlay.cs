@@ -40,14 +40,14 @@ public partial class ConnectionOverlay : Control
         Visible = false;
         ZIndex = 50; // drawn above sibling overlays even if the parent adds controls later
 
-        var dim = new ColorRect { Color = new Color(0f, 0.02f, 0.04f, 0.68f), MouseFilter = MouseFilterEnum.Stop };
+        var dim = new ColorRect { Color = UiTheme.Dim with { A = 0.68f }, MouseFilter = MouseFilterEnum.Stop };
         dim.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(dim);
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         center.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(center);
 
-        _panelNormal = UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 18, 0.45f);
+        _panelNormal = UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 18, 0.45f);
         _panelError = UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(UiTheme.Danger, 0.75f), 2, 0, 0), 18, 0.45f);
         _panel = new PanelContainer { CustomMinimumSize = new Vector2(NormalWidth, 0), MouseFilter = MouseFilterEnum.Stop };
         _panel.AddThemeStyleboxOverride("panel", _panelNormal);

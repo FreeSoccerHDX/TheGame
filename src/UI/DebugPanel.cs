@@ -38,7 +38,7 @@ public partial class DebugPanel : PanelContainer, INeedsMouse
         Visible = false;
         ZIndex = 100; // 0.52.1: no window covers it
         MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.84f), 8, new Color(1, 1, 1, 0.08f), 1, 16, 12));
+        AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.84f }), 8, UiTheme.Line(0.08f), 1, 16, 12));
         _root = UiTheme.VBox(6);
         _root.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(_root);

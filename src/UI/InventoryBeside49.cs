@@ -7,7 +7,8 @@ namespace Gnomeworks.UI;
 /// <summary>
 /// 0.49: the inventory beside a building window. It opens by itself only where the player moves items (his own storage,
 /// fuel, the tab "Lager" of the village store); everywhere else the window has the button "Inventar". What a window opened
-/// by itself it closes again; an inventory the player opened stays.
+/// by itself it closes again; an inventory the player opened stays. 0.54: also used by stations and machines (no button:
+/// window and inventory belong together).
 /// </summary>
 public sealed class InventoryBeside
 {
@@ -16,10 +17,11 @@ public sealed class InventoryBeside
     WorldSession _session;
     bool _mine;
 
-    /// <summary><paramref name="header"/>: the window's title row; the button goes in front of ×.</summary>
-    public InventoryBeside(Control window, Container header)
+    /// <summary><paramref name="header"/>: the window's title row; the button goes in front of × (null = no button).</summary>
+    public InventoryBeside(Control window, Container header = null)
     {
         _window = window;
+        if (header == null) return;
         _button = CraftingStyle.SmallButton("Inventar", 0, 30, 13);
         _button.Name = "InventoryButton";
         _button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
@@ -35,10 +37,11 @@ public sealed class InventoryBeside
 
     InventoryWindow Inventory => _window.GetParent()?.GetNodeOrNull<InventoryWindow>("Inventory");
 
-    /// <summary>The window opened or changed its page: items can be moved here (<paramref name="wanted"/>) or not.</summary>
-    public void Want(WorldSession session, bool wanted)
+    /// <summary>The window opened or changed its page: items can be moved here (<paramref name="wanted"/>) or not; <paramref name="always"/>: window and inventory belong together, no button.</summary>
+    public void Want(WorldSession session, bool wanted, bool always = false)
     {
         _session = session;
+        if (_button != null) _button.Visible = !always;
         var inv = Inventory;
         if (inv == null) return;
         if (wanted && !inv.IsOpen && session?.Inventory != null)
@@ -63,7 +66,7 @@ public sealed class InventoryBeside
     {
         bool open = Inventory?.IsOpen == true;
         if (!open) _mine = false;
-        _button.AddThemeColorOverride("font_color", open ? UiTheme.AccentHover : UiTheme.Text);
+        _button?.AddThemeColorOverride("font_color", open ? UiTheme.AccentHover : UiTheme.Text);
     }
 
     void Toggle()

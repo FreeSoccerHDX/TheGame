@@ -137,7 +137,7 @@ public partial class Main
             await Wait(1);
             string needs1 = HousingSection.Last?.NeedsText ?? "", bonus1 = HousingSection.Last?.BonusText ?? "";
             await Shot(dir, "housing45_needs_met");
-            bool needsOk = needs0.Contains("✓ 3 Sorten") && needs0.Contains("✗ Brunnen") && bonus0.Contains("es fehlt: Brunnen") && !needs1.Contains('✗') && bonus1.StartsWith("Hausbonus");
+            bool needsOk = needs0.Contains("✓ 3 Sorten") && needs0.Contains("✗ Brunnen") && bonus0 == "Kein Hausbonus" && !needs1.Contains('✗') && bonus1.StartsWith("Hausbonus");
             GD.Print($"[auto] housing45: needs '{needs0.Replace('\n', '|')}' / '{bonus0}' -> '{needs1.Replace('\n', '|')}' / '{bonus1}' ok={needsOk}");
             _hud.Storage.Close();
             CloseWindows49();

@@ -20,7 +20,6 @@ public partial class CharacterWindow
     /// <summary>0.36: screen rectangle of the panel while open (tests, the combined window).</summary>
     public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
 
-    Label _keyLabel;
     readonly Dictionary<string, (InventoryDropCard Card, Func<string, bool> Accepts)> _dropCards = new();
     readonly Dictionary<string, double> _flashUntil = new();
     Dictionary<string, string> _seen;
@@ -34,13 +33,6 @@ public partial class CharacterWindow
         f.AddThemeConstantOverride("h_separation", separation);
         f.AddThemeConstantOverride("v_separation", separation);
         return f;
-    }
-
-    static string KeyText()
-    {
-        string k = Core.InputSetup.DescribeAction("toggle_character", 0, shortForm: true);
-        string e = Core.InputSetup.DescribeAction("toggle_inventory", 0, shortForm: true);
-        return !string.IsNullOrEmpty(k) ? "Taste " + k : !string.IsNullOrEmpty(e) ? $"Taste {e} (mit dem Inventar)" : "";
     }
 
     /// <summary>0.36: shows the tab where an item goes (runes: Werte und Runen; equipment, weapons, tools: Ausrüstung).</summary>

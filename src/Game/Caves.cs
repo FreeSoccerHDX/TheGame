@@ -123,6 +123,10 @@ public sealed class CaveData
     public CaveFindDef Find { get; set; } = new();
     /// <summary>0.49: the looks and dwellers of caves by name (CaveThemes49.cs); a cave in none is plain rock.</summary>
     public List<CaveThemeDef> Themes { get; set; } = new();
+    /// <summary>0.53: heroes may walk in themselves (false = only soldiers are sent in, CaveRaids53.cs).</summary>
+    public bool HeroEnters { get; set; } = true;
+    /// <summary>0.53: numbers of a squad of soldiers in a cave.</summary>
+    public CaveRaidDef Raid { get; set; } = new();
 }
 
 /// <summary>data/caves.json; built-in defaults until a file is loaded.</summary>
@@ -146,6 +150,8 @@ public static class CaveDatabase
         read.Boss ??= def.Boss;
         read.Boss.Guards ??= new List<string>();
         read.Find ??= new CaveFindDef();
+        read.Raid ??= new CaveRaidDef();
+        read.Raid.Clean();
         read.Themes = (read.Themes ?? new()).Where(t => t != null && !string.IsNullOrEmpty(t.Id)).ToList();
         foreach (var t in read.Themes) t.Clean();
         read.Count = Math.Clamp(read.Count, 0, MaxCount);
@@ -243,6 +249,8 @@ public sealed class CaveStore
     public CaveMapStore Maps { get; } = new();
     /// <summary>0.49: the caves each clan has found (authority side, saved here as "finds").</summary>
     public CaveFinds Finds { get; } = new();
+    /// <summary>0.53: squads in and on the way to caves, and their chests (authority side, saved here as "raids" and "chests").</summary>
+    public CaveRaidStore Raids { get; } = new();
 
     public IEnumerable<CaveState> All => _caves.Values.OrderBy(c => c.Id);
 
@@ -286,6 +294,9 @@ public sealed class CaveStore
         public List<CaveMapData> Maps { get; set; }
         /// <summary>0.49: found caves per clan (null = a world from before).</summary>
         public List<CaveFindData> Finds { get; set; }
+        /// <summary>0.53: squads and chests (null = none).</summary>
+        public List<CaveRaid> Raids { get; set; }
+        public List<CaveChest> Chests { get; set; }
     }
 
     /// <summary>Loads entities/caves.json (missing file = untouched caves).</summary>
@@ -296,6 +307,7 @@ public sealed class CaveStore
         _caves.Clear();
         Maps.Clear();
         Finds.Clear();
+        Raids.Load(null, null);
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
         if (!File.Exists(path)) return;
@@ -308,12 +320,14 @@ public sealed class CaveStore
             ReplaceAll(file.Caves);
             Maps.LoadData(file.Maps); // 0.34
             Finds.LoadData(file.Finds); // 0.49
+            Raids.Load(file.Raids, file.Chests); // 0.53
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
             _caves.Clear();
             Maps.Clear();
             Finds.Clear();
+            Raids.Load(null, null);
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
         }
     }
@@ -323,7 +337,8 @@ public sealed class CaveStore
     {
         if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
         var maps = Maps.ToData();
-        var file = new FileDto { Version = FileVersion, Caves = ToData(), Maps = maps.Count > 0 ? maps : null, Finds = Finds.Ready ? Finds.ToData() : null };
+        var file = new FileDto { Version = FileVersion, Caves = ToData(), Maps = maps.Count > 0 ? maps : null, Finds = Finds.Ready ? Finds.ToData() : null,
+            Raids = Raids.Raids.Count > 0 ? Raids.Raids : null, Chests = Raids.Chests.Count > 0 ? Raids.Chests : null };
         int count = file.Caves.Count;
         string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
         return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),
@@ -361,6 +376,8 @@ public enum CaveAction : byte
     Leave = 1,
     /// <summary>At the chest in the boss room: take its content.</summary>
     OpenChest = 2,
+    /// <summary>0.53, only in the views: at a chest soldiers brought out (the number is the chest's, CaveRaidCommand "open").</summary>
+    OpenHaul = 3,
 }
 
 /// <summary>Rules and texts of caves shared by the authority, the views and the tests.</summary>

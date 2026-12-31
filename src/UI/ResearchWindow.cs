@@ -26,9 +26,9 @@ namespace Gnomeworks.UI;
 /// </summary>
 public partial class ResearchWindow : Control, INeedsMouse
 {
-    const float AgeWidth = 230, AgeLabelWidth = 132, CardWidth = 226, CardHeight = 190, AcademyNodeWidth = 190;
+    const float AgeWidth = 268, CardWidth = 264, CardHeight = 190, AcademyNodeWidth = 190;
     /// <summary>0.31: the one size of every research window and tab (smaller screens: the viewport minus a margin).</summary>
-    public const float PanelWidth = 1120, PanelHeight = 760;
+    public const float PanelWidth = 1160, PanelHeight = 760;
     static int Team => VillageRules.LocalTeam; // 0.19: the local player faction
 
     readonly PanelContainer _panel;
@@ -44,7 +44,7 @@ public partial class ResearchWindow : Control, INeedsMouse
     readonly VBoxContainer _detail;
     readonly Dictionary<string, Button> _nodes = new();
     string _selected;
-    const float DetailWidth = 262;
+    const float DetailWidth = 300;
     readonly Dictionary<string, Button> _buttons = new();
     readonly Dictionary<string, Button> _tabButtons = new();
     readonly Dictionary<string, ProgressBar> _bars = new();
@@ -99,7 +99,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
         _panel.AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         _panel.AnchorLeft = _panel.AnchorRight = _panel.AnchorTop = _panel.AnchorBottom = 0.5f;
         _panel.GrowHorizontal = _panel.GrowVertical = GrowDirection.Both;
         AddChild(_panel);
@@ -111,6 +111,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         var header = CraftingStyle.Quiet(UiTheme.HBox(12));
         col.AddChild(header);
         _title = CraftingStyle.Text("Forschung", 24, UiTheme.Text, bold: true);
+        _title.MouseFilter = MouseFilterEnum.Pass; // 0.54: what the building researches is its tooltip
         header.AddChild(_title);
         _subtitle = CraftingStyle.Text("", 15, UiTheme.AccentHover);
         _subtitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -120,7 +121,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
@@ -130,10 +131,9 @@ public partial class ResearchWindow : Control, INeedsMouse
         _tabs.AddThemeConstantOverride("v_separation", 6);
         _tabs.Name = "Tabs";
         col.AddChild(_tabs);
-        _info = CraftingStyle.Text("", 13, UiTheme.TextDim);
+        _info = CraftingStyle.Text("", 14, UiTheme.Warning); // 0.54: only why nothing can be researched here
         _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _info.CustomMinimumSize = new Vector2(700, 46); // 0.31: two lines reserved, so the page never moves
-        CraftingStyle.Ellipsis(_info);
+        _info.CustomMinimumSize = new Vector2(300, 0);
         col.AddChild(_info);
 
         _body = CraftingStyle.Quiet(UiTheme.HBox(10));
@@ -167,7 +167,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         _queue = CraftingStyle.Quiet(UiTheme.HBox(10));
         _queue.Name = "Queue";
         qrow.AddChild(_queue);
-        _queueEmpty = CraftingStyle.Text("Nichts in Forschung.", 14, UiTheme.TextDim);
+        _queueEmpty = CraftingStyle.Text("Nichts in Forschung", 14, UiTheme.TextDim);
         _queueEmpty.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         qrow.AddChild(_queueEmpty);
     }
@@ -505,10 +505,10 @@ public partial class ResearchWindow : Control, INeedsMouse
 
     /// <summary>Short line about what a research building is for (town centre fixed, others: its description).</summary>
     static string BuildingInfo(string def) => def == VillageRules.TownCenter
-        ? "Aufstieg ins nächste Zeitalter und allgemeine Forschung (Verwaltung, Lager, Grundlagen). Arbeiter-, Kriegs- und Werkstattforschung gibt es in Schule, Kriegsakademie und Labor."
+        ? "Aufstieg, Verwaltung, Lager und Grundlagen.\nWeitere Forschung: Schule, Kriegsakademie und Labor."
         : def == WarAcademyRules.WarAcademy // 0.37
-            ? "Alle Kriegsforschung: neue Truppenarten, Waffen und Rüstung der Truppen, Wachtürme, Mauern und der Held. Kaserne, Schießstand und Stall bilden nur noch aus."
-            : (BuildingDatabase.Get(def)?.Description ?? "") + " Nur hier: die Forschung dieses Gebäudes.";
+            ? "Truppenarten, Waffen, Rüstung, Wachtürme, Mauern und der Held"
+            : BuildingDatabase.Get(def)?.Description ?? "";
 
     void Refresh()
     {
@@ -547,24 +547,24 @@ public partial class ResearchWindow : Control, INeedsMouse
         RefreshTabs(t, ages, current);
         string name = TechRules.NameOf(_building);
         _title.Text = $"Forschung – {name}";
-        var info = BuildingInfo(_building);
+        _title.TooltipText = BuildingInfo(_building);
         string lockText = TechRules.BuildingLock(BuildingDatabase.Get(_building), t);
-        if (!HasBuilding(_building))
-            info += lockText != null ? $"  {lockText} – danach kannst du hier forschen." : $"  Baue zuerst ein Gebäude „{name}“, um hier zu forschen.";
-        _info.Text = info;
-        bool town = _building == VillageRules.TownCenter;
+        _info.Visible = !HasBuilding(_building);
+        _info.Text = lockText ?? $"Baue zuerst: {name}";
         var a = TechDatabase.Ages.FirstOrDefault(x => x.Index == _ageTab);
         _tabs.Visible = !IsTree; // 0.37: the Kriegsakademie shows all its ages at once as a tree
         if (IsTree) _rows.AddChild(Tree(t, current));
         else if (a != null)
         {
             // 0.44: each age tab is a tree (nodes = techs, lines to what they need), coloured band of the age around it
+            // 0.54: the band fills the page and the tree stands in its middle, so an age with one card is no half-empty window
             var band = AgeBand(a, current);
+            band.SizeFlagsVertical = SizeFlags.ExpandFill;
             _rows.AddChild(band);
             var row = CraftingStyle.Quiet(UiTheme.HBox(10));
             row.Name = "Age_" + a.Id;
+            row.SizeFlagsHorizontal = row.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             band.AddChild(row);
-            if (!town) row.AddChild(AgeLabel(a, current));
             row.AddChild(AgeTree(a, t, current));
         }
         if (_selected == null || !_nodes.ContainsKey(_selected)) _selected = DefaultNode(t);
@@ -613,7 +613,7 @@ public partial class ResearchWindow : Control, INeedsMouse
                 Name = $"Edge_{e.From}_{e.To}",
                 Width = 2,
                 Antialiased = true,
-                DefaultColor = done ? UiTheme.Positive with { A = 0.75f } : new Color(1, 1, 1, 0.22f),
+                DefaultColor = done ? UiTheme.Positive with { A = 0.75f } : UiTheme.Line(0.22f),
                 Points = new[] { new Vector2(x0, y0), new Vector2(mid, y0), new Vector2(mid, y1), new Vector2(x1, y1) },
             };
             area.AddChild(line);
@@ -641,6 +641,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         string name, state, icon = null;
         Color accent;
         bool running = false, dim = false, next = false;
+        IReadOnlyList<BuildCost> price = null; // 0.54: what can be started now shows its price
         Func<string> tooltip;
         if (tech != null)
         {
@@ -652,12 +653,13 @@ public partial class ResearchWindow : Control, INeedsMouse
             {
                 TechStatus.Done => ("✓ Erforscht", UiTheme.Positive),
                 TechStatus.Researching => ("Läuft", UiTheme.AccentHover),
-                TechStatus.Queued => ("Wartet in der Schlange", UiTheme.AccentHover),
+                TechStatus.Queued => ("Wartet", UiTheme.AccentHover),
                 TechStatus.Available => ("Verfügbar", UiTheme.Warning),
                 _ => ("Gesperrt", UiTheme.TextDim),
             };
             running = status is TechStatus.Researching or TechStatus.Queued;
             dim = status == TechStatus.Locked;
+            if (status == TechStatus.Available) price = tech.Cost;
         }
         else
         {
@@ -672,14 +674,15 @@ public partial class ResearchWindow : Control, INeedsMouse
                 : ("Gesperrt", UiTheme.TextDim);
             running = job;
             dim = age.Index > current + 1;
+            if (next) price = age.Cost;
         }
         bool selected = id == _selected;
         var b = new Button { Name = "Node_" + id, FocusMode = FocusModeEnum.None, TooltipText = tooltip(), ClipContents = true };
         StyleNode(b, accent, selected, tech == null ? AgeColor(age.Index) : (Color?)null);
-        var col = CraftingStyle.Quiet(UiTheme.VBox(2));
+        var col = CraftingStyle.Quiet(UiTheme.VBox(price == null ? 2 : 0));
         col.Name = "Col";
         col.SetAnchorsPreset(LayoutPreset.FullRect);
-        col.OffsetLeft = 10; col.OffsetTop = 6; col.OffsetRight = -8; col.OffsetBottom = -6;
+        col.OffsetLeft = 10; col.OffsetTop = price == null ? 6 : 4; col.OffsetRight = -8; col.OffsetBottom = price == null ? -6 : -4;
         b.AddChild(col);
         var head = CraftingStyle.Quiet(UiTheme.HBox(6));
         col.AddChild(head);
@@ -697,6 +700,7 @@ public partial class ResearchWindow : Control, INeedsMouse
             SetTip(b, tooltip());
             if (next && IsInstanceValid(line)) SetText(line, NextAgeText(age));
         });
+        if (price is { Count: > 0 }) col.AddChild(PriceLine(price, width < ResearchTree.NodeWidth ? 3 : 4));
         if (running)
         {
             var bar = UiTheme.WorkBar(width - 20, 6);
@@ -713,6 +717,35 @@ public partial class ResearchWindow : Control, INeedsMouse
         };
         _nodes[id] = b;
         return b;
+    }
+
+    /// <summary>0.54: the price on a node as symbols with numbers, red where it is missing; more than <paramref name="most"/> goods end in "+2".</summary>
+    HBoxContainer PriceLine(IReadOnlyList<BuildCost> cost, int most)
+    {
+        var line = CraftingStyle.Quiet(UiTheme.HBox(2));
+        line.Name = "Price";
+        var parts = new List<(Label Text, List<BuildCost> Of)>();
+        void Add(string text, List<BuildCost> of)
+        {
+            var l = CraftingStyle.Text(text, 12, UiTheme.Text);
+            line.AddChild(l);
+            parts.Add((l, of));
+        }
+        for (int i = 0; i < Math.Min(most, cost.Count); i++)
+        {
+            if (i > 0) line.AddChild(CraftingStyle.Quiet(new Control { CustomMinimumSize = new Vector2(2, 0) }));
+            line.AddChild(CraftingStyle.Icon(VillageRules.IconItemOf(cost[i].Item), 16));
+            Add(cost[i].Amount.ToString(), new List<BuildCost> { cost[i] });
+        }
+        if (cost.Count > most) Add($" +{cost.Count - most}", cost.Skip(most).ToList());
+        void Colour()
+        {
+            foreach (var (l, of) in parts)
+                if (IsInstanceValid(l)) l.AddThemeColorOverride("font_color", of.All(c => StockOf(c.Item) + HeroOf(c.Item) >= c.Amount) ? UiTheme.Text : CraftingStyle.Missing);
+        }
+        Colour();
+        _live.Add(Colour);
+        return line;
     }
 
     /// <summary>State line of the next age: can the village advance right now?</summary>
@@ -740,7 +773,7 @@ public partial class ResearchWindow : Control, INeedsMouse
 
     static void StyleNode(Button b, Color accent, bool selected, Color? ageColor)
     {
-        var bg = ageColor is { } ac ? ac.Darkened(0.7f) with { A = 0.95f } : new Color(0.07f, 0.11f, 0.14f, 0.96f);
+        var bg = ageColor is { } ac ? ac.Darkened(0.7f) with { A = 0.95f } : (UiTheme.Well with { A = 0.96f });
         var border = selected ? UiTheme.AccentHover : accent with { A = 0.55f };
         var normal = UiTheme.Box(bg, 8, border, selected ? 3 : 1, 0, 0);
         normal.BorderWidthLeft = 5;
@@ -808,7 +841,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         grid.AddThemeConstantOverride("h_separation", 6);
         grid.AddThemeConstantOverride("v_separation", 8);
         // header: the ages
-        grid.AddChild(TreeLabel("Zweig", "Zweige der Kriegsforschung; jede Spalte ist ein Zeitalter.\nEin Pfeil heißt: die Forschung rechts braucht die links.", UiTheme.TextDim));
+        grid.AddChild(TreeLabel("Zweig", "Pfeil: Die Forschung rechts braucht die links.", UiTheme.TextDim));
         for (int i = 0; i < ages.Count; i++)
         {
             if (i > 0) grid.AddChild(CraftingStyle.Quiet(new Control { CustomMinimumSize = new Vector2(ArrowWidth, 0) }));
@@ -859,7 +892,7 @@ public partial class ResearchWindow : Control, INeedsMouse
     static Control TreeLabel(string text, string tooltip, Color color)
     {
         var box = new PanelContainer { CustomMinimumSize = new Vector2(BranchWidth, 0), MouseFilter = MouseFilterEnum.Pass, TooltipText = tooltip };
-        box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.06f, 0.10f, 0.13f, 0.85f), 8, new Color(1, 1, 1, 0.05f), 1, 10, 6));
+        box.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Well with { A = 0.85f }), 8, UiTheme.Line(0.05f), 1, 10, 6));
         var l = CraftingStyle.Text(text, 15, color, bold: true);
         l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         l.CustomMinimumSize = new Vector2(BranchWidth - 20, 0);
@@ -892,8 +925,8 @@ public partial class ResearchWindow : Control, INeedsMouse
             b.Name = "Tab_" + a.Id;
             b.FocusMode = FocusModeEnum.None;
             bool selected = a.Index == _ageTab;
-            var c = selected ? AgeColor(a.Index).Darkened(0.45f) : new Color(0.10f, 0.16f, 0.20f, 0.95f);
-            b.AddThemeStyleboxOverride("normal", UiTheme.Box(c, 6, selected ? AgeColor(a.Index) : new Color(1, 1, 1, 0.08f), selected ? 2 : 1, 12, 3));
+            var c = selected ? AgeColor(a.Index).Darkened(0.45f) : (UiTheme.DisabledFill with { A = 0.95f });
+            b.AddThemeStyleboxOverride("normal", UiTheme.Box(c, 6, selected ? AgeColor(a.Index) : UiTheme.Line(0.08f), selected ? 2 : 1, 12, 3));
             b.AddThemeStyleboxOverride("hover", UiTheme.Box(c.Lightened(0.1f), 6, AgeColor(a.Index), selected ? 2 : 1, 12, 3));
             b.AddThemeStyleboxOverride("pressed", UiTheme.Box(c, 6, AgeColor(a.Index), 2, 12, 3));
             if (a.Index > current) b.Modulate = new Color(0.6f, 0.6f, 0.6f, 0.85f); // 0.44: the next age is grey (later ages have no tab)
@@ -941,28 +974,14 @@ public partial class ResearchWindow : Control, INeedsMouse
         return band;
     }
 
-    /// <summary>Compact age label on the pages of the other research buildings (0.15).</summary>
-    Control AgeLabel(AgeDef a, int current)
-    {
-        var box = new PanelContainer { Name = "AgeLabel_" + a.Id, CustomMinimumSize = new Vector2(AgeLabelWidth, 0), MouseFilter = MouseFilterEnum.Pass };
-        box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.06f, 0.10f, 0.13f, 0.85f), 8, new Color(1, 1, 1, 0.05f), 1, 10, 8));
-        var col = CraftingStyle.Quiet(UiTheme.VBox(3));
-        box.AddChild(col);
-        col.AddChild(CraftingStyle.Text($"Zeitalter {Roman(a.Index + 1)}", 12, AgeColor(a.Index), bold: true));
-        col.AddChild(CraftingStyle.Text(a.Name, 19, AgeColor(a.Index).Lightened(0.25f), bold: true));
-        string state = a.Index == current ? "Aktuell" : a.Index < current ? "Erreicht" : "Noch nicht erreicht";
-        col.AddChild(CraftingStyle.Text(state, 12, a.Index <= current ? UiTheme.Positive : UiTheme.TextDim));
-        return box;
-    }
-
     Control AgeCard(AgeDef a, TechTeamData t, int current)
     {
         bool reached = a.Index <= current;
         bool next = a.Index == current + 1;
         var job = t.Queue.FirstOrDefault(j => j.Id == a.Id);
         var box = new PanelContainer { Name = "AgeCard_" + a.Id, CustomMinimumSize = new Vector2(AgeWidth, CardHeight), MouseFilter = MouseFilterEnum.Pass };
-        var border = a.Index == current ? UiTheme.AccentHover : next ? UiTheme.Warning with { A = 0.5f } : new Color(1, 1, 1, 0.06f);
-        box.AddThemeStyleboxOverride("panel", UiTheme.Box(reached ? new Color(0.10f, 0.20f, 0.17f, 0.95f) : new Color(0.06f, 0.10f, 0.13f, 0.95f), 8, border, a.Index == current ? 2 : 1, 12, 8));
+        var border = a.Index == current ? UiTheme.AccentHover : next ? UiTheme.Warning with { A = 0.5f } : UiTheme.Line(0.06f);
+        box.AddThemeStyleboxOverride("panel", UiTheme.Box(reached ? new Color(0.10f, 0.20f, 0.17f, 0.95f) : (UiTheme.Well with { A = 0.95f }), 8, border, a.Index == current ? 2 : 1, 12, 8));
         box.TooltipText = a.Description + MilestoneText(a);
         _cards[a.Id] = box;
         var col = CraftingStyle.Quiet(UiTheme.VBox(3));
@@ -1044,8 +1063,8 @@ public partial class ResearchWindow : Control, INeedsMouse
         {
             TechStatus.Done => (new Color(0.10f, 0.20f, 0.14f, 0.95f), UiTheme.Positive with { A = 0.5f }),
             TechStatus.Researching or TechStatus.Queued => (UiTheme.Accent.Darkened(0.55f), UiTheme.AccentHover),
-            TechStatus.Available => (new Color(0.10f, 0.175f, 0.225f, 0.95f), new Color(1, 1, 1, 0.12f)),
-            _ => (new Color(0.06f, 0.09f, 0.11f, 0.95f), new Color(1, 1, 1, 0.05f)),
+            TechStatus.Available => ((UiTheme.Row with { A = 0.95f }), UiTheme.Line(0.12f)),
+            _ => ((UiTheme.Section with { A = 0.95f }), UiTheme.Line(0.05f)),
         };
         box.AddThemeStyleboxOverride("panel", UiTheme.Box(bg, 8, border, 1, 10, 8));
         box.TooltipText = TechTooltip(tech, t, status == TechStatus.Done);
@@ -1110,7 +1129,7 @@ public partial class ResearchWindow : Control, INeedsMouse
             case TechStatus.Researching:
             case TechStatus.Queued:
                 AddProgress(col, tech.Id, CardWidth - 20);
-                if (status == TechStatus.Queued) col.AddChild(CraftingStyle.Text("Wartet in der Schlange", 12, UiTheme.TextDim));
+                if (status == TechStatus.Queued) col.AddChild(CraftingStyle.Text("Wartet", 12, UiTheme.TextDim));
                 AddButton(col, tech.Id, "Abbrechen", true, null, () => Send(new CancelResearchCommand(tech.Id)));
                 break;
             default:
@@ -1134,18 +1153,16 @@ public partial class ResearchWindow : Control, INeedsMouse
             c.QueueFree();
         }
         var jobs = t.Queue.Where(j => TechRules.BuildingOf(j.Id) == _building).ToList();
-        _queueTitle.Text = $"Warteschlange {TechRules.NameOf(_building)}";
         _queueEmpty.Visible = jobs.Count == 0;
         int elsewhere = t.Queue.Count - jobs.Count;
-        _queueEmpty.Text = elsewhere > 0 ? $"Nichts in Forschung. ({elsewhere} in anderen Gebäuden)" : "Nichts in Forschung.";
+        _queueEmpty.Text = elsewhere > 0 ? $"Nichts in Forschung ({elsewhere} in anderen Gebäuden)" : "Nichts in Forschung";
         foreach (var job in jobs)
         {
             var entry = CraftingStyle.Quiet(UiTheme.VBox(2));
             entry.CustomMinimumSize = new Vector2(170, 0);
-            string where = BuildingDatabase.Get(_store?.Get(job.BuildingId)?.Def)?.Name ?? "";
             bool running = TechRules.IsRunning(job, t);
             entry.AddChild(CraftingStyle.Text(TechRules.IsAge(job.Id) ? $"Aufstieg: {TechRules.NameOf(job.Id)}" : TechRules.NameOf(job.Id), 14, UiTheme.Text, bold: true));
-            entry.AddChild(CraftingStyle.Text(running ? where : $"{where} · wartet", 12, UiTheme.TextDim));
+            if (!running) entry.AddChild(CraftingStyle.Text("Wartet", 12, UiTheme.TextDim)); // 0.54: the building stands in the title
             var bar = UiTheme.WorkBar(170, 8);
             bar.Name = "QueueBar_" + job.Id;
             entry.AddChild(bar);
@@ -1215,7 +1232,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         b.Name = "Action";
         b.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         b.Disabled = problem != null || _session?.Actions == null;
-        b.TooltipText = problem ?? (cancel ? "Abbrechen – die Kosten kommen ins Dorflager zurück" : "");
+        b.TooltipText = problem ?? (cancel ? "Die Kosten kommen ins Dorflager zurück." : "");
         if (!cancel) // the disabled look has its own style
         {
             b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover with { A = 0.6f }, 1, 12, 3));

@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.52.1; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 53 / 53 Stufen erledigt** (Version 0.54.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -338,9 +338,14 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Bleibt drin:** Aufträge und Transport, Forschung, Diplomatie, Einheiten und Kampf, dazu Schiffsbefehle, Einsteigen und Häfen; dort wäre die Schnittstelle zu groß.
 - **Vergleichstests** (`drones50`, `portals50`, `ai50`, `scripts50`, `chatcmd50`, `boats50`, `fishing50`): Prüfsumme über Nachrichten und Zustand eines festen Ablaufs, aufgenommen mit dem Code von 0.49.
 
+**0.54 – Aufgeräumte Oberfläche.** Warmes Aussehen, weniger Text, Ereignisse oben in der Mitte, Inventar fest rechts, fertige Arbeiterregeln. Zusammen mit 0.53 veröffentlicht. Protokoll 39, Weltformat 3.
+
+**0.53 – Soldaten räumen Höhlen.** Siegchance vorab, Verluste und Verwundete, die Schatztruhe wird zum Dorfzentrum getragen. Der Held bleibt vorerst draußen. Protokoll 39, Weltformat 3.
+
 **0.52.1 – Fehler und Ausbaustufen.** Langhaus und Steinhaus mit drei Stufen, ein Dorfzentrum je Zeitalter, Durst der Arbeiter, viele Fehler aus dem Spieltest, Protokoll 38, Weltformat 3.
 
 **0.52 – Armbrust und Handelsschiffe.** Der Held schießt mit der Armbrust, Schiffe fahren Handelsfahrten zu Siedlungen, Protokoll 37, Weltformat 3.
+
 
 **0.51 – Reste der Prüfung.** Einzelabgleich der 178 Funde aus 0.48 mit dem Code, Protokoll 36, Weltformat 3.
 - **Feierabend:** Nacht vorspulen, Feierabend je Dorf im laufenden Spiel; dazu Gold als Rohstoff für Leuchtspulen, Handel und Weltenuhr, eigene Klänge für Maschinen und Tiere, Rückfragen beim Clanwechsel.

@@ -378,8 +378,8 @@ public partial class UnitView
             t.Text = u.IsIdle || t.Text == "untätig" ? UnitRules.TextWaitingFull : $"{t.Text} ({UnitRules.TextWaitingFull})";
             t.Color = ColIdle;
         }
-        else if (!string.IsNullOrEmpty(u.WaitReason) && u.Order is UnitOrder.Idle or UnitOrder.Move or UnitOrder.Gather or UnitOrder.Build or UnitOrder.Haul && !t.Text.Contains(u.WaitReason))
-            t.Text += $" – {u.WaitReason}"; // why he does nothing (OrderReasons, WaitReasons)
+        else if (!string.IsNullOrEmpty(u.WaitReason) && u.Order is UnitOrder.Move or UnitOrder.Gather or UnitOrder.Build or UnitOrder.Haul && !t.Text.Contains(u.WaitReason))
+            t.Text += $" – {u.WaitReason}"; // why he does nothing (OrderReasons, WaitReasons); 0.54: an idle one says it in the panel only
         if (WorkerFoodRules.Applies(u)) // 0.15 worker food (src/Game/WorkerFood.cs)
         {
             if (u.FoodTrip) SetDropOff(t, u, WorkerFoodRules.TextFetching);

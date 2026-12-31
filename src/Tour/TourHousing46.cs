@@ -142,7 +142,7 @@ public partial class Main
             await Wait(1);
             string needs1 = HousingSection.Last?.NeedsText ?? "", bonus1 = HousingSection.Last?.BonusText ?? "";
             await Shot(dir, "housing46_power");
-            bool needsOk = net && needs0.Contains("✗ Strom (0 %") && needs0.Split('✓').Length == 3 && bonus0.EndsWith("es fehlt: Strom")
+            bool needsOk = net && needs0.Contains("✗ Strom (0 %") && needs0.Split('✓').Length == 3 && bonus0 == "Kein Hausbonus"
                 && !needs1.Contains('✗') && needs1.Contains("✓ Strom (") && bonus1.StartsWith("Hausbonus");
             GD.Print($"[auto] housing46: needs '{needs0.Replace('\n', '|')}' / '{bonus0}' -> '{needs1.Replace('\n', '|')}' / '{bonus1}' ok={needsOk}");
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using Gnomeworks.Game;
 
@@ -121,6 +122,11 @@ public sealed partial class GameAuthority
                 if (u.Kind != UnitRules.Worker && !soldier) continue; // 0.30: soldiers take a population slot too
                 _teamWorkers[u.Team] = _teamWorkers.GetValueOrDefault(u.Team) + 1;
                 if (soldier) _teamSoldiers[u.Team] = _teamSoldiers.GetValueOrDefault(u.Team) + 1; // 0.31
+            }
+            foreach (var u in (CaveStates?.Raids.Raids ?? new()).SelectMany(r => r.Crew)) // 0.53: soldiers in a cave too
+            {
+                _teamWorkers[u.Team] = _teamWorkers.GetValueOrDefault(u.Team) + 1;
+                _teamSoldiers[u.Team] = _teamSoldiers.GetValueOrDefault(u.Team) + 1;
             }
             foreach (var boat in Boats.All) // 0.40: people aboard a ship keep their place in the village
                 foreach (var u in boat.Crew ?? (IEnumerable<Unit>)Array.Empty<Unit>())

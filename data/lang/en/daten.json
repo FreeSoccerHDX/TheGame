@@ -91,7 +91,6 @@
     "Waffenschmiede": "Weaponsmith",
     "Werkstatt": "Workshop",
     "Truhe": "Chest",
-    "Wachturm": "Watchtower",
     "Kaserne": "Barracks",
     "Deine eigene Holzkiste mit 12 Fächern – nur für dich, Arbeiter nutzen sie nicht. Hier lagerst du, was nicht mehr ins Inventar passt.": "Your own wooden chest with 12 slots – just for you, workers do not use it. Store what no longer fits into your inventory here.",
     "Ein stabiler Arbeitstisch. Hier stellst du Werkzeuge und Bauteile her, die von Hand nicht gehen.": "A sturdy worktable. Here you make tools and parts that cannot be made by hand.",
@@ -178,6 +177,7 @@
     "Flechtzaun": "Wattle Fence",
     "Ein niedriger Zaun aus geflochtenen Ästen – billig, aber schwach. Hält Wölfe und Banditen eine Weile auf.\nLinksklick halten und eine Linie ziehen: jeder Meter ist ein Abschnitt (3 Äste).\nEine Palisade oder Steinmauer darüber gezogen ersetzt ihn.": "A low fence of woven branches – cheap but weak. Holds off wolves and bandits for a while.\nHold left click and drag a line: each meter is one section (3 branches).\nDragging a palisade or stone wall over it replaces it.",
     "Ein Palisadentor: deine Arbeiter und Helden gehen hindurch, Gegner nicht. Kann auf eine Palisade gesetzt werden und ersetzt sie dort.": "A palisade gate: your workers and heroes pass through, enemies do not. Can be placed on a palisade and replaces it there.",
+    "Wachturm": "Watchtower",
     "Ein Arbeiter klettert hinauf und schießt Pfeile auf Gegner in 20 m Umkreis. Bei Alarm wird er sofort besetzt.": "A worker climbs up and shoots arrows at enemies within 20 m. Staffed at once during an alarm.",
     "Turm": "Tower",
     "Eine dicke Wehrmauer aus Stein, oben begehbar: Held, Soldaten und Bogenschützen gehen und stehen darauf, auch über Steintore und durch Steintürme.\nLinksklick halten und eine Linie ziehen (je Meter 6 Stein, 2 Bretter); hinauf über eine Holz- oder Steintreppe an der Mauer.\nÜber eine Palisade gezogen ersetzt sie diese (das Holz kommt zurück ins Lager). Gegner müssen sie einreißen.": "A thick defensive wall of stone, walkable on top: hero, soldiers and archers walk and stand on it, also across stone gates and through stone towers.\nHold left click and drag a line (6 stone, 2 planks per meter); get up by wooden or stone stairs at the wall.\nDragged over a palisade, it replaces it (the wood goes back to storage). Enemies have to tear it down.",
@@ -991,7 +991,6 @@
     "{0}{1} · Umschalt: mehrere · {2}: drehen · Rechtsklick: fertig": "{0}{1} · Shift: several · {2}: rotate · Right click: done",
     "Rechtsklick oder {0}: fertig": "Right click or {0}: done",
     "Rechtsklick: fertig": "Right click: done",
-    "Wähle ein Gebäude": "Choose a building",
     "Ebene 0": "Level 0",
     "Ebene +{0}": "Level +{0}",
     "Ebene −{0}": "Level −{0}"
@@ -1011,7 +1010,6 @@
   },
   "src/UI/BuildMenuLayout.cs": {
     "Meter": "meter",
-    "Zahlt: erst Dorflager, dann Inventar": "Paid from: village storage first, then inventory",
     "{0} Feld": "{0} {0|tile|tiles}"
   },
   "src/UI/BuildMenuMarks.cs": {

@@ -64,7 +64,7 @@ public partial class StockHistoryPopup : PanelContainer
         close.Name = "Close";
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
@@ -240,10 +240,10 @@ public partial class StockHistoryPopup : PanelContainer
         {
             var font = ThemeDB.FallbackFont;
             var r = new Rect2(Vector2.Zero, Size);
-            DrawRect(r, new Color(0.05f, 0.08f, 0.10f, 0.9f));
+            DrawRect(r, (UiTheme.Section with { A = 0.9f }));
             const float left = 52, right = 12, top = 12, bottom = 26;
             var plot = new Rect2(left, top, Size.X - left - right, Size.Y - top - bottom);
-            DrawRect(plot, new Color(1, 1, 1, 0.12f), false, 1f);
+            DrawRect(plot, UiTheme.Line(0.12f), false, 1f);
             int min = _values.Count > 0 ? _values.Min() : 0, max = _values.Count > 0 ? _values.Max() : 1;
             if (max == min)
             {
@@ -253,7 +253,7 @@ public partial class StockHistoryPopup : PanelContainer
             for (int i = 0; i <= 4; i++)
             {
                 float y = plot.Position.Y + plot.Size.Y * i / 4f;
-                DrawLine(new Vector2(plot.Position.X, y), new Vector2(plot.End.X, y), new Color(1, 1, 1, 0.06f));
+                DrawLine(new Vector2(plot.Position.X, y), new Vector2(plot.End.X, y), UiTheme.Line(0.06f));
                 int v = (int)Math.Round(max - (max - min) * i / 4.0);
                 if (font != null) DrawString(font, new Vector2(4, y + 5), v.ToString(), HorizontalAlignment.Right, left - 10, 12, UiTheme.TextDim);
             }

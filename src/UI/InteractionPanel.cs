@@ -45,7 +45,7 @@ public partial class InteractionPanel : Control
 
         // Work bar: centred above the bottom hint bar.
         _work = new PanelContainer { Name = "Work", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        _work.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.Overlay, 8, new Color(1, 1, 1, 0.07f), 1, 16, 9));
+        _work.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.Overlay, 8, UiTheme.Line(0.07f), 1, 16, 9));
         _work.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _work.GrowHorizontal = GrowDirection.Both;
         _work.GrowVertical = GrowDirection.Begin;
@@ -64,7 +64,7 @@ public partial class InteractionPanel : Control
         // Hover tooltip: follows the cursor.
         _hover = new PanelContainer { Name = "Hover", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         _hover.AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Overlay with { A = 0.9f }, 7, new Color(1, 1, 1, 0.09f), 1, 12, 7), 8, 0.3f));
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Overlay with { A = 0.9f }, 7, UiTheme.Line(0.09f), 1, 12, 7), 8, 0.3f));
         AddChild(_hover);
         var hv = UiTheme.VBox(1);
         hv.MouseFilter = MouseFilterEnum.Ignore;

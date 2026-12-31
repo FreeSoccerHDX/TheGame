@@ -84,6 +84,7 @@ public partial class FocusSection : PanelContainer, IBuildingWindowSection
         bool running = b.Upgrade != null && b.UpgradeKind == FocusRules.Kind;
         _bar.Visible = _cancel.Visible = running;
         UiTables.Fill(_costs, null);
+        _detail.Visible = true;
         string problem = b.Upgrade != null ? null : FocusRules.Problem(b, vein);
         _start.Visible = b.Upgrade == null && problem == null;
         if (running)
@@ -91,7 +92,7 @@ public partial class FocusSection : PanelContainer, IBuildingWindowSection
             _bar.Value = UpgradeRules.Progress(b, def);
             string missing = UpgradeSupplyRules.MissingText(b);
             _detail.Text = b.UpgradeQueue != 0 ? "Wartet auf freie Arbeiter"
-                : missing.Length > 0 ? $"{UpgradeSupplyRules.TextMissing}: {missing} (reserviert, Träger bringen es)"
+                : missing.Length > 0 ? $"{UpgradeSupplyRules.TextMissing}: {missing}"
                 : $"Wird gebaut: {(int)(_bar.Value * 100)} %";
             return;
         }
@@ -103,7 +104,7 @@ public partial class FocusSection : PanelContainer, IBuildingWindowSection
         var cost = FocusRules.Cost(level + 1);
         var purse = PaySource.Of(session?.Village, VillageRules.TeamOf(b), session?.Inventory, b);
         string lack = session?.Village == null ? "" : PayRules.Missing(cost, purse) ?? "";
-        _detail.Text = "Doppelt so viel Erz, dafür weniger Stein."; // 0.49: what is missing stands red in the table
+        _detail.Visible = false; // 0.49: what is missing stands red in the table; 0.54: the line above shows the effect
         UiTables.Fill(_costs, new[] { new TableRow("Kosten", "") }.Concat(TableRules.CostRows(cost, session?.Village == null ? null : purse.Have)));
         _start.Text = $"Fokus auf Stufe {level + 1}";
         _start.Disabled = lack.Length > 0;

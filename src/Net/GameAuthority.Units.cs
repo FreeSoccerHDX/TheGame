@@ -195,6 +195,7 @@ public sealed partial class GameAuthority
         }
         if (!ReferenceEquals(_jobsPrimedFor, Units)) PrimeJobs();
         LeaderFree(units); // 0.45: a new command ends "Sammeln!" and "Halten!" of the hero
+        RaidFree(units); // 0.53: or takes them out of a squad for a cave; an appended one too, else both would steer them
         if (c.Queue && c.Order != UnitOrder.Idle) // 0.49: behind the current order (GameAuthority.OrderQueue49.cs)
         {
             int ordered = units.Count;

@@ -65,22 +65,27 @@ public partial class Main
         GD.Print($"[save] units: {session.Units.Count}");
     }
 
-    /// <summary>Opens the inventory and the machine window of a machine building (Main.OpenBuildingWindow).</summary>
+    /// <summary>0.54: only one window at a time stands beside the inventory; what it opened closes with it. <paramref name="keep"/> stays.</summary>
+    void CloseItemWindows(Control keep = null)
+    {
+        if (keep != _hud.Storage) _hud.Storage.Close();
+        if (StationWindow.Find(_hud) is { } station && station != keep) station.Close();
+        if (_hud.GetNodeOrNull<MachineWindow>("Machine") is { } machine && machine != keep) machine.Close();
+        VillageWindow.Find(_hud)?.Close();
+    }
+
+    /// <summary>Opens the machine window of a machine building with the inventory (Main.OpenBuildingWindow).</summary>
     void OpenMachine(long buildingId)
     {
-        if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
-        _hud.Storage.Close();
-        StationWindow.Find(_hud)?.Close();
+        CloseItemWindows(_hud.GetNodeOrNull<MachineWindow>("Machine"));
         MachineWindow.OpenFor(_hud, _session, buildingId);
     }
 
     /// <summary>Opens a crafting station's own window (centred) with the inventory; the C window and other building windows close.</summary>
     void OpenStation(long buildingId)
     {
-        if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
-        _hud.Storage.Close();
+        CloseItemWindows(StationWindow.Find(_hud));
         _hud.Crafting.Close();
-        _hud.GetNodeOrNull<MachineWindow>("Machine")?.Close();
         StationWindow.OpenFor(_hud, _session, buildingId);
     }
 

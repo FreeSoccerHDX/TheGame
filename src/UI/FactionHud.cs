@@ -21,7 +21,7 @@ public partial class FactionHud : Control
     WorldView _world;
     WorldSession _session;
     PanelContainer _promptPanel, _window;
-    Label _promptText, _title, _subtitle, _desc, _relation, _goal, _hint;
+    Label _promptText, _title, _subtitle, _relation, _goal;
     Button _promptButton, _war;
     Button _annex;
     Label _siege;
@@ -74,7 +74,7 @@ public partial class FactionHud : Control
         MouseFilter = MouseFilterEnum.Ignore;
 
         _promptPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        _promptPanel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.86f), 8, new Color(1f, 0.8f, 0.45f, 0.5f), 1, 14, 8));
+        _promptPanel.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.86f }), 8, new Color(1f, 0.8f, 0.45f, 0.5f), 1, 14, 8));
         _promptPanel.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _promptPanel.GrowHorizontal = GrowDirection.Both;
         _promptPanel.GrowVertical = GrowDirection.Begin;
@@ -110,21 +110,22 @@ public partial class FactionHud : Control
         close.Name = "Close";
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
         _subtitle = CraftingStyle.Text("", 15, UiTheme.TextDim);
         col.AddChild(_subtitle);
-        _desc = CraftingStyle.Text("", 14, UiTheme.TextDim);
-        _desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        col.AddChild(_desc);
+        _subtitle.MouseFilter = MouseFilterEnum.Pass; // 0.54: its tooltip describes the clan
         var info = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
         info.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
         col.AddChild(info);
         var infoCol = CraftingStyle.Quiet(UiTheme.VBox(4));
         info.AddChild(infoCol);
         _relation = CraftingStyle.Text("", 17, UiTheme.Text, bold: true);
+        // 0.54: how the relation changes is its tooltip, no line of its own.
+        _relation.MouseFilter = MouseFilterEnum.Pass;
+        _relation.TooltipText = "Handel verbessert die Beziehung. Freundliche Siedlungen geben mehr; feindliche nehmen nur Tribut.";
         infoCol.AddChild(_relation);
         _goal = CraftingStyle.Text("", 14, UiTheme.TextDim);
         infoCol.AddChild(_goal);
@@ -141,15 +142,12 @@ public partial class FactionHud : Control
         _annex.TooltipText = TownRules.TextAnnexTooltip;
         _annex.Pressed += Annex;
         warRow.AddChild(_annex);
-        col.AddChild(CraftingStyle.Text("Angebote – bezahlt wird aus dem Dorflager", 16, UiTheme.Text, bold: true));
+        col.AddChild(CraftingStyle.Text("Angebote", 16, UiTheme.Text, bold: true));
         _rows = CraftingStyle.Quiet(UiTheme.VBox(6));
         col.AddChild(_rows);
-        _hint = CraftingStyle.Text("Handel verbessert die Beziehung. Freundliche Siedlungen geben mehr; feindliche nehmen nur Tribut.", 12, UiTheme.TextDim);
-        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        col.AddChild(_hint);
         // 0.51: the declaration of war stands alone at the foot of the window, far from the "Tauschen" buttons.
         col.AddChild(CraftingStyle.Quiet(UiTheme.Spacer(6)));
-        col.AddChild(new ColorRect { Color = new Color(1, 1, 1, 0.12f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
+        col.AddChild(new ColorRect { Color = UiTheme.Line(0.12f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
         _war = CraftingStyle.SmallButton(ConquestRules.TextWarButton, 160, 32, 15);
         _war.Name = "DeclareWar";
         _war.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
@@ -313,7 +311,7 @@ public partial class FactionHud : Control
         var stance = FactionRules.Stance(s, team); // 0.34: "unterworfen" too
         _title.Text = site.Name;
         _subtitle.Text = Plural.Text(s.Trades, "{1} · {2} · bisher {0} Tausch", "{1} · {2} · bisher {0} Tausche", a?.Name, FactionRules.LevelName(s.Level));
-        _desc.Text = a?.Description ?? "";
+        _subtitle.TooltipText = a?.Description ?? "";
         _relation.Text = $"Beziehung: {FactionRules.StanceText(stance)} ({rel:0})";
         _relation.AddThemeColorOverride("font_color", FactionView.StanceColor(stance));
         _goal.Text = $"Ziel: {FactionRules.GoalText(s.Goal)} · Stärke {s.Strength:0}" + (s.Raids > 0 ? Plural.Text(s.Raids, " · {0} Überfall", " · {0} Überfälle") : "") + "\n" + TownText(site, s);

@@ -53,7 +53,7 @@ public static class Texts49Tests
             foreach (Match m in Regex.Matches(File.ReadAllText(f), @"UiTheme\.Label\([^\n]*?, (\d+), |SmallButton\([^\n]*, (\d+)\);|Table\(null, (\d+)\)"))
                 Assert.True(int.Parse(m.Groups.Values.Skip(1).First(g => g.Success).Value) >= 14, $"{Path.GetFileName(f)}: {m.Value}");
         string hud = File.ReadAllText(Path.Combine(ui, "FactionHud.cs"));
-        Assert.True(hud.IndexOf("col.AddChild(_war)") > hud.IndexOf("col.AddChild(_hint)"), "the declaration of war stands below the offers and their hint");
+        Assert.True(hud.IndexOf("col.AddChild(_rows)") is > 0 and var offers && hud.IndexOf("col.AddChild(_war)") > offers, "the declaration of war stands below the offers");
         Assert.False(File.ReadAllText(Path.Combine(ui, "UnitMindGroup.cs")).Contains("UiTheme.Label(\"Selbstständigkeit\""), "the group is called Arbeiter-Stufe");
     }
 

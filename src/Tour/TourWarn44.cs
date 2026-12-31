@@ -13,14 +13,15 @@ public partial class Main
 {
     /// <summary>
     /// Single-player tour step "warn44" (works alone after workers,village): an own building hit and destroyed, a raid
-    /// announced and a worker waiting at a full store each put a line at the top of the warning column (repeated blows
+    /// announced and a worker waiting at a full store each show a notice at the top centre (0.54) and a line in the history (repeated blows
     /// merge) – 0.49: the raid only its banner, and the full store's line leaves once it is solved; the history opens (all
-    /// read) and stays at 30 lines; a click on a line pans the camera to its place.
+    /// read) and stays at 30 lines; a click on a notice or a line pans the camera to its place.
     /// Prints "[auto] warn44: … ok=…".
     /// </summary>
     async Task TourWarn44(string dir)
     {
         var column = Warnings;
+        var notices = _hud == null ? null : HudNotices.Ensure(_hud);
         var p = _world?.Player;
         var home = _session?.Buildings.All.Where(b => b.Team == VillageRules.LocalTeam).OrderBy(b => Dist(b.X, b.Z, p?.WorldX ?? 0, p?.WorldZ ?? 0)).FirstOrDefault();
         // 0.49: an own worker on a long walk: an idle one gets his own reason ("Keine Arbeit") anew every step, over the one set here.
@@ -33,8 +34,7 @@ public partial class Main
         }
         var stock = await CalmWorkers44();
         _authority.Handle(NetConst.HostNetId, new UnitOrderCommand(new System.Collections.Generic.List<long> { walker }, UnitOrder.Move, p.WorldX + 60, p.WorldZ));
-        column.Log.Clear();
-        if (column.Expanded) column.Toggle();
+        column.Reset();
         try
         {
             string name = BuildingDatabase.Get(home.Def)?.Name ?? "Gebäude";
@@ -42,9 +42,9 @@ public partial class Main
             OnWarningEvent(new BuildingHitEvent(home.Id, 0, 1f, false, home.X, home.Z));
             OnWarningEvent(new BuildingHitEvent(home.Id, 0, 1f, false, home.X, home.Z));
             await Frames(3);
-            bool hit = column.Visible && column.Log.Entries.Count == 1 && column.RowTexts.FirstOrDefault()?.Contains(WarningRules.TextAttacked(name)) == true
+            bool hit = column.Visible && column.Log.Entries.Count == 1 && notices.Texts.FirstOrDefault()?.Contains(WarningRules.TextAttacked(name)) == true
                        && column.HeaderText.Contains("1 neu");
-            GD.Print($"[auto] warn44: building hit shows '{column.RowTexts.FirstOrDefault()}' header '{column.HeaderText}', repeated blow merged {column.Log.Entries.Count == 1} ok={hit}");
+            GD.Print($"[auto] warn44: building hit shows '{notices.Texts.FirstOrDefault()}' chip '{column.HeaderText}', repeated blow merged {column.Log.Entries.Count == 1} ok={hit}");
 
             // 2) Destroyed building and a worker at a full store come on top, newest first; the raid has its banner, no line.
             _authority.Sink.Broadcast(new RaidWarningEvent(60, home.X + 80, home.Z, "Osten", "kleine Bande"));
@@ -59,9 +59,10 @@ public partial class Main
             await Frames(3);
             var kinds = column.Log.Entries.Select(e => e.Kind).ToList();
             bool order = waited && kinds.SequenceEqual(new[] { WarningRules.KindStoreFull, WarningRules.KindDestroyed, WarningRules.KindAttack });
-            bool collapsed = column.RowTexts.Count == WarningColumn.CollapsedRows && column.RowTexts[0].Contains(WarningRules.TextStoreFull);
+            bool collapsed = column.RowTexts.Count == 0 && column.ChipRect.Size.X > 0 && column.HeaderText.Contains("3 neu")
+                             && notices.Texts.Count <= HudNotices.MaxRows && notices.Texts.Any(t => t.Contains(WarningRules.TextStoreFull));
             await Shot(dir, "warn44_column");
-            GD.Print($"[auto] warn44: order [{string.Join(", ", kinds)}], collapsed shows {column.RowTexts.Count} newest, worker state seen {waited}, raid only as banner {banner} ok={order && collapsed && banner}");
+            GD.Print($"[auto] warn44: order [{string.Join(", ", kinds)}], only the chip '{column.HeaderText}' and {notices.Texts.Count} notices {collapsed}, worker state seen {waited}, raid only as banner {banner} ok={order && collapsed && banner}");
 
             // The store is emptied: its line goes by itself. The raid is over: read in the history.
             worker.WaitReason = null;
@@ -69,7 +70,7 @@ public partial class Main
             long s0 = TestTick;
             bool solved = await WaitFor(() => { StoreRoom44(stock); return column.Log.Entries.All(e => e.Kind != WarningRules.KindStoreFull); }, WarningRules.SolvedAfter + 4);
             var raid = column.Log.Entries.FirstOrDefault(e => e.Kind == WarningRules.KindRaid);
-            bool noted = raid is { Read: true } && RaidHud.Find(_hud)?.Showing == false && column.RowTexts.Count == 2;
+            bool noted = raid is { Read: true } && RaidHud.Find(_hud)?.Showing == false && column.Log.Unread == 2;
             GD.Print($"[auto] warn44: full store solved, line gone {solved} after {TestTick - s0} ticks; raid over, in the history as read {noted} ok={solved && noted}");
 
             // 3) History: opening shows all and marks them read; at most 30 lines.
@@ -102,12 +103,12 @@ public partial class Main
             GD.Print($"[auto] warn44: list keeps its size with 4 to 16 long lines, restless {restless} ok={restless == 0}");
             column.Toggle();
 
-            // 4) A click on a line pans the camera there.
-            column.Log.Clear();
+            // 4) A click on the notice pans the camera there; 0.54: the notices leave by themselves.
+            column.Reset();
             double tx = p.WorldX + 45, tz = p.WorldZ - 30;
             OnWarningEvent(new NoticeEvent("Test", true, WarningRules.KindAttack, tx, tz));
             await Frames(3);
-            var rect = column.RowRect(0);
+            var rect = notices.RowRect(0);
             _world.Rig.ReturnToHero();
             if (rect.Size.X > 0) Click(rect.GetCenter());
             await Frames(3);
@@ -116,7 +117,18 @@ public partial class Main
             bool there = Dist(_world.FocusWorldX, _world.FocusWorldZ, tx, tz) < 6;
             bool read = column.Log.Entries.FirstOrDefault()?.Read == true;
             await Shot(dir, "warn44_jump");
-            GD.Print(Inv($"[auto] warn44: click on the line jumps {jumped}, camera at {_world.FocusWorldX:0},{_world.FocusWorldZ:0} (target {tx:0},{tz:0}) {there}, read {read} ok={jumped && there && read}"));
+            GD.Print(Inv($"[auto] warn44: click on the notice jumps {jumped}, camera at {_world.FocusWorldX:0},{_world.FocusWorldZ:0} (target {tx:0},{tz:0}) {there}, read {read} ok={jumped && there && read}"));
+            MoveMouse(new Vector2(500, 400)); // under the pointer they stay
+            for (int i = 0; i < 5; i++) column.Log.Add("test", $"Testwarnung {i}", TestClock);
+            column.Log.Add(WarningRules.KindAttack, "Testangriff", TestClock);
+            await Frames(3);
+            column.Log.Add(WarningRules.KindAttack, "Testangriff", TestClock);
+            await Frames(3);
+            var told = notices.Texts;
+            bool most = told.Count == HudNotices.MaxRows && told.Count(t => t.Contains("Testangriff")) == 1 && told.Any(t => t.Contains("×2"));
+            await Shot(dir, "warn44_notices");
+            bool gone = await WaitFor(() => notices.Texts.Count == 0, (float)HudNotices.ShownSeconds + 3);
+            GD.Print($"[auto] warn44: notices [{string.Join(" | ", told)}], gone by themselves {gone} ok={most && gone}");
         }
         finally
         {
@@ -124,8 +136,7 @@ public partial class Main
             if (_authority.Units.Get(walker) != null) _authority.RemoveUnit(walker);
             foreach (var (item, count) in stock) _authority.Village.Add(VillageRules.LocalTeam, item, count);
             _world.Rig.ReturnToHero();
-            column.Log.Clear();
-            if (column.Expanded) column.Toggle();
+            column.Reset();
         }
     }
 

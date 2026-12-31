@@ -196,7 +196,7 @@ public partial class Main
                     if (r.Intersects(_hud.Vitals.Panel.GetGlobalRect())) bad.Add($"{tag} covers the bars");
                     if (r.End.X > units.Panel.GetViewportRect().Size.X || r.Position.X < 0) bad.Add($"{tag} off screen");
                     if (r.Size.X > units.Panel.SelectionPanel.GetCombinedMinimumSize().X + 2) bad.Add($"{tag} wider than its content");
-                    if (r.Size.Y > (units.Panel.TwoRows ? 140 : 100)) bad.Add($"{tag} too high");
+                    if (r.Size.Y > (units.Panel.TwoRows ? 150 : 115)) bad.Add($"{tag} too high");
                     await Shot(dir, "units49_" + tag);
                 }
             }

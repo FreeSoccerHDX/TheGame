@@ -80,7 +80,7 @@ public partial class ResourceBar : Control
         Visible = false;
 
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.78f), 8, new Color(1, 1, 1, 0.07f), 1, 12, 5));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.78f }), 8, UiTheme.Line(0.07f), 1, 12, 5));
         _panel.SetAnchorsPreset(LayoutPreset.CenterTop);
         _panel.GrowHorizontal = GrowDirection.Both;
         _panel.OffsetTop = Top;
@@ -126,7 +126,7 @@ public partial class ResourceBar : Control
         _row.AddChild(_age);
 
         _listPanel = new PanelContainer { Name = "List", MouseFilter = MouseFilterEnum.Stop, Visible = false };
-        _listPanel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 8, new Color(1, 1, 1, 0.08f), 1, 14, 10), 10, 0.35f));
+        _listPanel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 8, UiTheme.Line(0.08f), 1, 14, 10), 10, 0.35f));
         AddChild(_listPanel); // placed below the bar's left edge in _Process
         var col = CraftingStyle.Quiet(UiTheme.VBox(6));
         _listPanel.AddChild(col);
@@ -151,7 +151,7 @@ public partial class ResourceBar : Control
 
     static Control Separator()
     {
-        var s = new ColorRect { Color = new Color(1, 1, 1, 0.12f), CustomMinimumSize = new Vector2(1, 22), MouseFilter = MouseFilterEnum.Ignore };
+        var s = new ColorRect { Color = UiTheme.Line(0.12f), CustomMinimumSize = new Vector2(1, 22), MouseFilter = MouseFilterEnum.Ignore };
         s.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         return s;
     }

@@ -36,7 +36,7 @@ public partial class LoadingScreen : Control
         "Tipp: {key:troop_stance} wechselt die Haltung deiner ausgewählten Soldaten: Angreifen, Verteidigen, Fliehen oder Standhaft.",
         "Tipp: {key:attack_nearest} lässt deinen Helden den nächsten Gegner angreifen.",
         "Tipp: Doppelklick auf einen Arbeiter oder Soldaten wählt alle dieser Art auf dem Bildschirm, Umschalt fügt weitere hinzu.",
-        "Tipp: In Höhlen läufst du nur mit den Bewegungstasten. Beutel, Truhe und Ausgang benutzt du mit {key:select}, wenn du nah genug bist.",
+        "Tipp: {key:command} mit ausgewählten Soldaten auf eine Höhle zeigt dir ihre Siegchance, bevor du sie hineinschickst.",
         "Tipp: Bäume fällst du mit einer Axt, Felsen baust du mit einer Spitzhacke ab. Neue Bäume wachsen nur aus Setzlingen – ein Förster pflanzt sie.",
         "Tipp: Tastenbelegung, Lautstärke und Grafik stellst du unter „Optionen“ im Pausen- oder Hauptmenü ein.",
         "Tipp: Umschalt+Rechtsklick hängt ein Ziel an: deine Auswahl geht erst dorthin, wenn sie mit dem laufenden Befehl fertig ist.", // 0.49
@@ -66,7 +66,7 @@ public partial class LoadingScreen : Control
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
-        var bg = new ColorRect { Color = new Color(0.035f, 0.07f, 0.095f, 1f), MouseFilter = MouseFilterEnum.Ignore };
+        var bg = new ColorRect { Color = UiTheme.Field, MouseFilter = MouseFilterEnum.Ignore };
         bg.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(bg);
 

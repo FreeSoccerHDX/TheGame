@@ -118,8 +118,8 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>A soldier free to obey: not in a tower, on patrol, fleeing, on a trip or told to hold.</summary>
-    static bool LeaderMayMove(Unit u) =>
-        u.Order is not (UnitOrder.Work or UnitOrder.Patrol or UnitOrder.Flee) && u.Activity != UnitActivity.Inside && !MilitaryRules.Holds(u) && u.PortalTrip == 0 && u.BoatTrip <= 0;
+    bool LeaderMayMove(Unit u) =>
+        u.Order is not (UnitOrder.Work or UnitOrder.Patrol or UnitOrder.Flee) && u.Activity != UnitActivity.Inside && !MilitaryRules.Holds(u) && u.PortalTrip == 0 && u.BoatTrip <= 0 && !InRaid(u); // 0.53
 
     void ChargeNearest(Unit u, LeaderOrder o)
     {

@@ -104,7 +104,7 @@ public partial class Main
             var wp = _hud.Storage.Workplace;
             bool noWork = !p.IsHeroWorking && _authority.HeroWorkOf(NetConst.HostNetId) == 0;
             bool recipeShown = wp.RecipeShown;
-            GD.Print($"[auto] buildingui: click on the mill opens window {window}, hero not working {noWork}, recipe shown {recipeShown}, role '{wp.RoleText}', status '{wp.StatusText}', workers '{wp.WorkersText}' ok={window && noWork && recipeShown}");
+            GD.Print($"[auto] buildingui: click on the mill opens window {window}, hero not working {noWork}, recipe shown {recipeShown}, status '{wp.StatusText}', workers '{wp.WorkersText}' ok={window && noWork && recipeShown}");
 
             // 4) 0.34: no "Mitarbeiten" at the mill (only the field); a HeroWorkCommand is refused.
             _authority.InsertInto(mill, FoodRules.Grain, 17);

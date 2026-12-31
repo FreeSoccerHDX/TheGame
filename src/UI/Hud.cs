@@ -84,7 +84,7 @@ public partial class Hud : Control
         AddChild(_fps);
 
         var hint = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        hint.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.7f), 8, null, 0, 14, 7));
+        hint.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.7f }), 8, null, 0, 14, 7));
         hint.SetAnchorsPreset(LayoutPreset.BottomWide); // 0.49: wraps; one line ran out of the window on both sides
         hint.GrowVertical = GrowDirection.Begin;
         hint.OffsetLeft = 16;
@@ -132,7 +132,7 @@ public partial class Hud : Control
         AddChild(Feed);
         AddChild(Build);
         AddChild(Inventory);
-        Build.InventoryRect = () => InventoryAnchor.WithWindow(Inventory.HomeRect, Storage.PanelRect);
+        Build.InventoryRect = () => InventoryAnchor.WithWindow(Inventory.HomeRect, Storage.PanelRect); // 0.54: the panel of the selection keeps its place under a centred pair
         Build.WindowRect = () => Storage.PanelRect; // 0.49
         AddChild(Crafting);
         AddChild(Storage);
@@ -223,11 +223,11 @@ public partial class Hud : Control
         bool overMachine = GetNodeOrNull<MachineWindow>("Machine") is { IsOpen: true } mw && mw.PanelRect.HasPoint(mouse);
         bool overStation = GetNodeOrNull<StationWindow>("Station") is { IsOpen: true } sw && sw.PanelRect.HasPoint(mouse);
         Interaction.HoverSuppressed = ConfirmPanel.Find(this)?.IsOpen == true || Inventory.IsPointerOver || Crafting.IsPointerOver || Storage.IsPointerOver || Build.IsPointerOver || overMachine || overStation
-            || Resources.PanelRect.HasPoint(mouse) || Resources.ListRect.HasPoint(mouse) || (GetNodeOrNull<VillageWindow>("Village") is { IsOpen: true } vw && vw.PanelRect.HasPoint(mouse))
+            || HudNotices.Find(this)?.HasPoint(mouse) == true || Resources.PanelRect.HasPoint(mouse) || Resources.ListRect.HasPoint(mouse) || (GetNodeOrNull<VillageWindow>("Village") is { IsOpen: true } vw && vw.PanelRect.HasPoint(mouse))
             || (GetNodeOrNull<ResearchWindow>("Research") is { IsOpen: true } rw && rw.PanelRect.HasPoint(mouse)) // 0.12
             || (GetNodeOrNull<WikiWindow>("Wiki") is { IsOpen: true } ww && ww.PanelRect.HasPoint(mouse)); // 0.42 help
         Players.Visible = WantPlayerList();
-        _toast.OffsetTop = Mathf.Max(64, Mathf.Max(AgeProgressBanner.BottomOf(this), RaidHud.BottomOf(this)) + 8); // 0.15: below a running age advance
+        _toast.OffsetTop = Mathf.Max(64, Mathf.Max(HudNotices.BottomOf(this), Mathf.Max(AgeProgressBanner.BottomOf(this), RaidHud.BottomOf(this))) + 8); // 0.15: below a running age advance; 0.54: and the notices
         // The crafting window sits on the left: the debug window moves beside it while both are open.
         float debugX = Crafting.IsOpen && Crafting.PanelRect.Size.X > 0 ? Crafting.PanelRect.End.X + 12 : 18;
         if (Debug.Position.X != debugX) Debug.Position = new Vector2(debugX, 18);

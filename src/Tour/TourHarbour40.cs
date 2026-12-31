@@ -282,7 +282,8 @@ public partial class Main
                 await Frames(3);
                 var r = units.ShipPanel.PanelRect;
                 var view = units.ShipPanel.GetViewportRect();
-                bool inside = view.Encloses(r) && r.End.Y < view.Size.Y - 55 && units.ShipPanel.PeopleButtons.Count == 12;
+                bool inside = view.Encloses(r) && r.End.Y < view.Size.Y - 55 && units.ShipPanel.PeopleButtons.Count == 12
+                    && Minimap.Find(_hud) is { } map && !r.Intersects(map.GetGlobalRect()); // 0.54: not under the minimap
                 ok &= inside;
                 notes.Add(Invariant($"{w}x{h} at {scale}: {r.Size.X:0}x{r.Size.Y:0} {(inside ? "inside" : "OUTSIDE")}"));
                 await Shot(dir, Invariant($"harbour40_panel_{w}_{scale * 100:0}"));

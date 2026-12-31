@@ -112,6 +112,7 @@ public partial class Main : Node
         }
 #endif
         SetupSignals(); // 0.42: Ctrl+C, SIGTERM, SIGHUP save and quit (MainSignals.cs)
+        if (_args.Has("mp-test") || _args.Has("shots") || _args.Has("debug-commands")) CaveRaidRules.HeroEntersForTest = true; // 0.53: the steps for the inside of caves; "caveraid53" plays as everybody
         if (_args.Has("server"))
         {
             RunDedicatedServer();
@@ -665,8 +666,7 @@ public partial class Main : Node
         if (PortalUsed(building, def)) return; // 0.37 portal window (MainPortals.cs)
         if (def.StorageSlots > 0 || DefenseRules.IsTower(def) || def.Population > 0 || BuildingUseRules.InfoWindow(def)) // 0.38: Holzfällerhütte (work area); 0.31: the watchtower window (TowerSection); 0.36: houses (who sleeps inside, OccupantsSection)
         {
-            StationWindow.Find(_hud)?.Close();
-            VillageWindow.Find(_hud)?.Close();
+            CloseItemWindows(_hud.Storage);
             _hud.Storage.Open(building.Id);
         }
         else if (MachineRules.IsMachine(def)) OpenMachine(building.Id);
@@ -1272,7 +1272,7 @@ public partial class Main : Node
         if (_state == State.Playing && e.IsActionPressed("toggle_crafting") && _session != null && !_overlay.IsOpen)
         {
             _hud.Crafting.Toggle();
-            if (_hud.Crafting.IsOpen) StationWindow.Find(_hud)?.Close(); // both would share the screen centre-left
+            if (_hud.Crafting.IsOpen) CloseItemWindows(_hud.Storage); // they would share the screen centre-left; 0.54: only a chest fits beside both
             AudioManager.Play(_hud.Crafting.IsOpen ? Sfx.InventoryOpen : Sfx.InventoryClose);
             GetViewport().SetInputAsHandled();
             return;
@@ -1873,6 +1873,7 @@ public partial class Main : Node
         ("animals", TourAnimals), // 0.14 animal husbandry (TourAnimals.cs)
         ("ramp", TourRamp), // 0.14: digging a ramp up a cliff band (TourRamp.cs)
         ("combat49", TourCombat49), // 0.49 fighting back, dodge roll, raid banner, fair defeat (TourCombat49.cs)
+        ("caveraid53", TourCaveRaid53), // 0.53 soldiers clear a cave: window with the chance, fight, chest to the town centre (TourCaveRaid53.cs)
         ("caves49", TourCaves49), // 0.49 finding caves, themes, the hand in first person, ability keys (TourCaves49.cs)
         ("combat", TourCombat), // 0.14 enemies and combat (TourCombat.cs)
         ("strike", TourStrike), // 0.32 combat timing: enemy blows land when the swing hits (TourStrike.cs)

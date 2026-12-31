@@ -11,11 +11,12 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.17 events (roadmap stage 43): the only place that tells of a world event (rule: HudLayout49.cs), in the right column
-/// below the minimap. 0.49: a new event is one line with its title (a question also with the time left); a click opens the
+/// below the minimap. 0.54: a new event is a notice at the top centre (HudNotices); a question also keeps a line with its
+/// title and the time left here until it is answered. A click opens the
 /// card: title, text, what happened (enemies, stock, weather, buffs) and, for a question of the team, 2–3 answer buttons with their
 /// cost (greyed out when the stockpile cannot pay) and the time left before the default answer. Once answered (by any
-/// player; the first answer counts) the card shows the decision and the result. The line of an
-/// ordinary event becomes the small button "Ereignisse" after a few seconds, a question stays. "Chronik" lists the last
+/// player; the first answer counts) the card shows the decision and the result. Without a question
+/// the line is the small button "Ereignisse". "Chronik" lists the last
 /// events and the active worker buffs. The card folds to its line when soldiers are selected or a raid comes (the fight
 /// needs the room); in first person, where no line can be clicked, a question opens the card by itself. Fed only from the session's event store (the
 /// authority's in single player, the mirror's on a client). Created by Main.BindWorldEvents as child "Events" of the HUD.
@@ -23,7 +24,7 @@ namespace Gnomeworks.UI;
 public partial class EventPanel : Control, INeedsMouse
 {
     const float Width = 400;
-    /// <summary>Seconds the line of an ordinary event stays, and an opened card without a question the mouse is not over.</summary>
+    /// <summary>Seconds an ordinary event counts as new, and an opened card without a question the mouse is not over.</summary>
     const double LineSeconds = 9, CardSeconds = 25;
     const int LogLines = 8;
     /// <summary>0.34: room kept free right of the scrolling content for the scroll bar (the bar never covers text or buttons).</summary>
@@ -78,8 +79,8 @@ public partial class EventPanel : Control, INeedsMouse
     public string ShownTitle => _card.Visible ? _title.Text : _badge.Visible && Live(Current) ? Current.Title ?? "" : "";
     /// <summary>0.49: text of the line (or of the small button "Ereignisse"; "" while the card is open; tests).</summary>
     public string LineText => _badge.Visible ? _badge.Text : "";
-    /// <summary>0.49: the event is told as a line, the card is folded (tests).</summary>
-    public bool LineShown => _badge.Visible && Live(Current);
+    /// <summary>0.49: the question is told as a line, the card is folded (tests).</summary>
+    public bool LineShown => _badge.Visible && Current is { Open: true };
     /// <summary>Answer buttons on the card and whether they can be pressed (tests).</summary>
     public IReadOnlyList<(string Text, bool Enabled)> ShownChoices => _card.Visible ? _buttons.Select(b => (b.Text, !b.Disabled)).ToList() : new();
     /// <summary>The decision line ("" while open; tests).</summary>
@@ -104,7 +105,7 @@ public partial class EventPanel : Control, INeedsMouse
         MouseFilter = MouseFilterEnum.Ignore;
 
         _card = new PanelContainer { Visible = false };
-        _card.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(0.06f, 0.10f, 0.13f, 0.94f), 10, UiTheme.Warning with { A = 0.7f }, 2, 16, 12), 10, 0.35f));
+        _card.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box((UiTheme.Well with { A = 0.94f }), 10, UiTheme.Warning with { A = 0.7f }, 2, 16, 12), 10, 0.35f));
         _card.CustomMinimumSize = new Vector2(Width, 0);
         AddChild(_card);
         // 0.33: the card's content scrolls when it would be higher than the room left (HudColumn.EventsMaxHeight).
@@ -142,6 +143,8 @@ public partial class EventPanel : Control, INeedsMouse
         col.AddChild(_choices);
         _deadline = UiTheme.Label("", 14, UiTheme.TextDim);
         _deadline.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _deadline.MouseFilter = MouseFilterEnum.Pass;
+        _deadline.TooltipText = "Die erste Antwort im Clan zählt.";
         col.AddChild(_deadline);
         _decision = UiTheme.Label("", 15, UiTheme.Positive);
         _decision.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -174,6 +177,7 @@ public partial class EventPanel : Control, INeedsMouse
         _shown = 0;
         _expanded = false;
         _openedInFirstPerson = 0;
+        _told.Clear();
         _card.Visible = false;
         _builtKey = "";
         if (_session?.WorldEvents != null) _session.WorldEvents.Changed += OnChanged;
@@ -202,12 +206,28 @@ public partial class EventPanel : Control, INeedsMouse
     void OnChanged(EventEntry e)
     {
         if (e == null || !EventRules.Of(e, Team)) return; // 0.33: another clan's event
+        Tell(e);
         var store = _session?.WorldEvents;
         var open = store?.OpenQuestionOf(Team);
         if (open != null && open.Id != e.Id && _shown == open.Id) return; // keep the question in front
         _shown = e.Id;
         _shownFor = 0;
         _builtKey = "";
+    }
+
+    readonly HashSet<(long, double, bool)> _told = new();
+    /// <summary>Events older than this (event clock) are no news: a joining player gets the whole log.</summary>
+    const double NewsSeconds = 60;
+
+    /// <summary>0.54: a new event, or a decision somebody else made, as a notice at the top centre; a click opens the card.</summary>
+    void Tell(EventEntry e)
+    {
+        if (!_told.Add((e.Id, e.Time, e.Open)) || !Visible || (_expanded && _shown == e.Id)) return;
+        bool decided = !e.Open && e.Choices is { Count: > 0 };
+        if (decided ? e.ChosenBy == (_actions?.LocalNetId ?? -1) : Now - e.Time > NewsSeconds) return;
+        string text = decided && e.Chosen >= 0 && e.Chosen < e.Choices.Count ? $"{e.Title}: {e.Choices[e.Chosen]}" : e.Title;
+        long id = e.Id;
+        HudNotices.Ensure(GetParent() as Control).Show($"event|{text}", text, NoticeSymbol.Event, e.Open ? "Klicken: Antworten zeigen" : "Klicken: lesen, was geschah", () => Open(id));
     }
 
     /// <summary>0.49: opens the card with the event of the line, else the open question or the last event.</summary>
@@ -309,22 +329,22 @@ public partial class EventPanel : Control, INeedsMouse
             _card.Visible ? _card.Position.X : _badge.Visible ? _badge.Position.X : 0); // 0.33: the profiler may go beside it
     }
 
-    static readonly StyleBox QuestionStyle = UiTheme.Box(new Color(0.16f, 0.11f, 0.03f, 0.94f), 6, UiTheme.Warning with { A = 0.8f }, 1, 14, 6);
-    static readonly StyleBox QuestionHover = UiTheme.Box(new Color(0.24f, 0.17f, 0.05f, 0.97f), 6, UiTheme.Warning, 1, 14, 6);
+    static readonly StyleBox QuestionStyle = UiTheme.Box(UiTheme.Well with { A = 0.94f }, 6, UiTheme.Warning with { A = 0.8f }, 1, 14, 6);
+    static readonly StyleBox QuestionHover = UiTheme.Box(UiTheme.RowHover with { A = 0.97f }, 6, UiTheme.Warning, 1, 14, 6);
     bool _questionStyle;
     float _lineMost;
 
-    /// <summary>0.49: the line: "Händler am Tor · 2:41 ▾" (question), "Gute Ernte ▾" (news), later the small button "Ereignisse (4)".</summary>
+    /// <summary>0.49: the line: "Händler am Tor · 2:41 ▾" (question), else the small button "Ereignisse (4)".</summary>
     void FillLine(EventEntry e, int count)
     {
-        bool live = Live(e), open = live && e.Open;
-        string text = open ? $"{e.Title} · {Left(e, Now)} ▾" : live ? $"{e.Title} ▾" : $"Ereignisse ({count})";
+        bool open = e is { Open: true };
+        string text = open ? $"{e.Title} · {Left(e, Now)} ▾" : $"Ereignisse ({count})";
         float most = Mathf.Clamp(HudLayout.FreeRight(HudColumn.EventsTop, HudColumn.EventsTop + 34f), 120f, Width);
         if (_badge.Text != text || most != _lineMost)
         {
             _badge.Text = text;
             _lineMost = most;
-            _badge.TooltipText = open ? "Das Dorf muss sich entscheiden. Klicken: Antworten zeigen" : live ? "Klicken: lesen, was geschah" : "Letzte Ereignisse und Chronik";
+            _badge.TooltipText = open ? "Klicken: Antworten zeigen" : "Letzte Ereignisse und Chronik";
             float natural = _badge.GetThemeFont("font").GetStringSize(L.T(text), HorizontalAlignment.Left, -1, _badge.GetThemeFontSize("font_size")).X + 32;
             _badge.CustomMinimumSize = new Vector2(Mathf.Min(Mathf.Ceil(natural), most), 34); // a trimming button has no width of its own
         }
@@ -420,7 +440,7 @@ public partial class EventPanel : Control, INeedsMouse
         {
             int pick = def == null ? -1 : EventRules.DefaultChoice(def);
             string fallback = pick >= 0 && e.Choices != null && pick < e.Choices.Count ? e.Choices[pick] : "";
-            _deadline.Text = $"Dein Clan entscheidet – die erste Antwort zählt. Noch {Left(e, now)}, sonst „{fallback}“.";
+            _deadline.Text = $"Noch {Left(e, now)}, sonst „{fallback}“";
             _deadline.Visible = true;
         }
         else _deadline.Visible = false;

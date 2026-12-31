@@ -34,9 +34,9 @@ public partial class OptionsMenu : Control
     const float PanelWidth = 860;
     const float SlotWidth = 172, ResetWidth = 96;
 
-    static readonly StyleBoxFlat RowStyle = UiTheme.Box(UiTheme.RowBg, 6, new Color(1, 1, 1, 0.04f), 1, 16, 8);
+    static readonly StyleBoxFlat RowStyle = UiTheme.Box(UiTheme.RowBg, 6, UiTheme.Line(0.04f), 1, 16, 8);
     static readonly StyleBoxFlat RowHoverStyle = UiTheme.Box(UiTheme.RowBgHover, 6, new Color(UiTheme.AccentHover, 0.35f), 1, 16, 8);
-    static readonly StyleBoxFlat BindRowStyle = UiTheme.Box(UiTheme.RowBg, 6, new Color(1, 1, 1, 0.04f), 1, 14, 5);
+    static readonly StyleBoxFlat BindRowStyle = UiTheme.Box(UiTheme.RowBg, 6, UiTheme.Line(0.04f), 1, 14, 5);
     static readonly StyleBoxFlat CaptureStyle = UiTheme.Box(UiTheme.Accent.Darkened(0.1f), 6, UiTheme.AccentHover, 2);
 
     sealed class BindingRow
@@ -111,7 +111,7 @@ public partial class OptionsMenu : Control
             MouseFilter = MouseFilterEnum.Stop,
             MouseForcePassScrollEvents = false,
         };
-        panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.07f), 1, 0, 0), 18, 0.4f));
+        panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.07f), 1, 0, 0), 18, 0.4f));
         center.AddChild(panel);
         var margin = UiTheme.Margin(32, 28, 32, 28);
         panel.AddChild(margin);
@@ -136,7 +136,7 @@ public partial class OptionsMenu : Control
         }
 
         _content = new PanelContainer { CustomMinimumSize = new Vector2(0, 540) };
-        _content.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.03f, 0.065f, 0.09f, 0.55f), 8, new Color(1, 1, 1, 0.05f), 1, 18, 16));
+        _content.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.55f }), 8, UiTheme.Line(0.05f), 1, 18, 16));
         box.AddChild(_content);
 
         _pages[SectionAudio] = BuildAudio();

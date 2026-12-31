@@ -47,6 +47,7 @@ public partial class StationWindow : Control, INeedsMouse
     readonly List<Button> _slots = new();
 
     WorldSession _session;
+    readonly InventoryBeside _beside; // 0.54: the inventory comes and goes with the window
     InventoryWindow _inventoryWindow;
     BuildingStore _store;
     Inventory _inventory;
@@ -87,11 +88,12 @@ public partial class StationWindow : Control, INeedsMouse
 
     public StationWindow()
     {
+        _beside = new InventoryBeside(this);
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop, MouseForcePassScrollEvents = false };
         _panel.AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         // Centred by anchors; WindowPlacement only moves it aside when it would cover the inventory.
         _panel.AnchorLeft = _panel.AnchorRight = _panel.AnchorTop = _panel.AnchorBottom = 0.5f;
         _panel.GrowHorizontal = _panel.GrowVertical = GrowDirection.Both;
@@ -114,7 +116,7 @@ public partial class StationWindow : Control, INeedsMouse
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(WikiWindow.Spot()); // 0.49: "?" beside ×
@@ -169,7 +171,7 @@ public partial class StationWindow : Control, INeedsMouse
         _craft.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover with { A = 0.6f }, 1, 12, 4));
         _craft.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1, 12, 4));
         _craft.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.35f), 6, UiTheme.AccentHover, 1, 12, 4));
-        _craft.AddThemeStyleboxOverride("disabled", UiTheme.Box(new Color(0.10f, 0.15f, 0.18f, 0.7f), 6, null, 0, 12, 4));
+        _craft.AddThemeStyleboxOverride("disabled", UiTheme.Box((UiTheme.DisabledFill with { A = 0.7f }), 6, null, 0, 12, 4));
         _craft.Pressed += CraftPressed;
         craftRow.AddChild(_craft);
         _reason = CraftingStyle.Text("", 13, UiTheme.Warning);
@@ -194,9 +196,9 @@ public partial class StationWindow : Control, INeedsMouse
         _queueList = CraftingStyle.Quiet(UiTheme.VBox(RowGap));
         _queueList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _queueScroll.AddChild(_queueList);
-        _ordersEmpty = CraftingStyle.Text("Keine Aufträge. Die Zutaten wandern beim Auftrag hierher, die Station arbeitet auch, wenn du weggehst.", 13, UiTheme.TextDim);
-        _ordersEmpty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _ordersEmpty.CustomMinimumSize = new Vector2(RightWidth, 0);
+        _ordersEmpty = CraftingStyle.Text("Keine Aufträge", 13, UiTheme.TextDim);
+        _ordersEmpty.MouseFilter = MouseFilterEnum.Pass;
+        _ordersEmpty.TooltipText = "Die Zutaten wandern beim Auftrag hierher, die Station arbeitet auch, wenn du weggehst."; // 0.54
         right.AddChild(_ordersEmpty);
         right.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }));
         right.AddChild(CraftingStyle.Text("Ausgabe", 15, UiTheme.AccentHover, bold: true));
@@ -294,6 +296,7 @@ public partial class StationWindow : Control, INeedsMouse
             _queueKey = "";
             _lastProduced = b.Crafting?.Produced ?? 0;
         }
+        _beside.Want(_session, true); // 0.54
         HookInventoryWindow();
         Visible = true;
         _dirty = true;
@@ -311,6 +314,7 @@ public partial class StationWindow : Control, INeedsMouse
         Visible = false;
         BuildingId = 0;
         UnhookInventoryWindow();
+        _beside.Release();
         AudioManager.Play(Sfx.InventoryClose);
     }
 
@@ -628,35 +632,25 @@ public partial class StationWindow : Control, INeedsMouse
 /// <summary>Placement of the centred building windows (stations, machines).</summary>
 internal static class WindowPlacement
 {
-    const float Edge = 8, Gap = 12;
+    const float Edge = 8;
 
     /// <summary>
-    /// Centres a panel anchored at the screen centre (anchors 0.5, grow both) by its minimum size; if it
-    /// would cover <paramref name="avoid"/> (the open inventory on the right) it moves left just enough,
-    /// and it never leaves the screen.
+    /// Centres a panel anchored at the screen centre (anchors 0.5, grow both) by its minimum size; with
+    /// <paramref name="avoid"/> (the open inventory) it stands left of it (0.54, InventoryPairRules);
+    /// it never leaves the screen.
     /// </summary>
     public static void CenterAvoiding(Control panel, Vector2 screen, Rect2 avoid)
     {
         var size = panel.GetCombinedMinimumSize();
-        // 0.38: the inventory keeps its place at the right edge (InventoryAnchor) and is never covered: a window too wide
-        // for the room left of it (the town centre at 1280×720 UI units) is drawn a little smaller instead.
-        float scale = 1f;
-        if (avoid.Size.X > 0)
-        {
-            float room = avoid.Position.X - Gap - Edge;
-            if (size.X > room && room > 0) scale = Mathf.Max(MinScale, room / size.X);
-        }
+        InventoryPair? pair = avoid.Size.X > 0 ? panel.GetParent()?.GetParent()?.GetNodeOrNull<InventoryWindow>("Inventory")?.PlaceBeside(panel, size) : null;
+        float scale = pair?.Scale ?? 1f;
         if (!Mathf.IsEqualApprox(panel.Scale.X, scale))
         {
             panel.PivotOffset = Vector2.Zero;
             panel.Scale = new Vector2(scale, scale);
         }
-        var eff = size * scale;
-        float x = (screen.X - eff.X) / 2;
-        if (avoid.Size.X > 0 && x + eff.X > avoid.Position.X - Gap && x < avoid.End.X)
-            x = avoid.Position.X - Gap - eff.X;
-        x = Mathf.Clamp(x, Edge, Mathf.Max(Edge, screen.X - eff.X - Edge));
-        float y = Below(panel, screen, eff.Y, (screen.Y - eff.Y) / 2);
+        float x = pair?.WindowX ?? Mathf.Clamp((screen.X - size.X) / 2, Edge, Mathf.Max(Edge, screen.X - size.X - Edge));
+        float y = pair?.WindowY ?? Below(panel, screen, size.Y, (screen.Y - size.Y) / 2);
         // Anchored at the screen centre: offsets from it (the panel draws scaled from its top-left corner).
         float left = Mathf.Round(x - screen.X / 2), top = Mathf.Round(y - screen.Y / 2);
         if (panel.OffsetLeft != left || panel.OffsetTop != top || panel.OffsetRight != left + size.X || panel.OffsetBottom != top + size.Y)
@@ -682,7 +676,4 @@ internal static class WindowPlacement
         float last = Mathf.Max(Edge, screen.Y - height - Edge);
         return Mathf.Clamp(wish, Mathf.Min(last, Mathf.Max(Edge, BarBottom(inWindow))), last);
     }
-
-    /// <summary>0.38: smallest drawing scale of a window squeezed beside the inventory.</summary>
-    const float MinScale = 0.75f;
 }

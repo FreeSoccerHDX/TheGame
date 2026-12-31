@@ -18,7 +18,6 @@ public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
 {
     readonly Label _info;
     readonly Button _move, _reset;
-    readonly Label _radiusLabel; // 0.38
     readonly HSlider _radius;
     bool _dragging;
     WorldSession _session;
@@ -51,9 +50,6 @@ public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
         // 0.38: the radius of the area (6 m to the level's maximum), the circle follows the slider at once.
         var radiusRow = CraftingStyle.Quiet(UiTheme.HBox(6));
         col.AddChild(radiusRow);
-        _radiusLabel = CraftingStyle.Text("Radius", 14, UiTheme.Text);
-        _radiusLabel.CustomMinimumSize = new Vector2(92, 0);
-        radiusRow.AddChild(_radiusLabel);
         _radius = new HSlider
         {
             Name = "Radius", Step = 1, MinValue = ForestryRules.MinAreaRadius, MaxValue = 20, CustomMinimumSize = new Vector2(150, 24),
@@ -70,7 +66,7 @@ public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
         {
             AreaOverlay.PreviewBuilding = _buildingId;
             AreaOverlay.PreviewRadius = v;
-            _radiusLabel.Text = $"Radius {v:0} m";
+            _info.Text = AreaOverlay.AreaInfo(_session?.Buildings?.Get(_buildingId), _session, v); // 0.54: the radius stands only there
             if (!_dragging) SendRadius();
         };
         radiusRow.AddChild(_radius);
@@ -107,7 +103,6 @@ public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
         }
         _buildingId = b.Id;
         Last = this;
-        _info.Text = AreaOverlay.AreaInfo(b, session);
         _reset.Visible = b.Food?.AreaSet == true;
         // 0.38: the slider shows the authority's radius (unless the player is dragging it).
         double max = ForestryRules.MaxAreaRadius(b, def), set = ForestryRules.AreaRadius(b);
@@ -116,8 +111,8 @@ public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
         {
             _radius.MaxValue = max;
             _radius.SetValueNoSignal(set);
-            _radiusLabel.Text = $"Radius {set:0} m";
         }
+        _info.Text = AreaOverlay.AreaInfo(b, session, AreaOverlay.PreviewBuilding == b.Id ? AreaOverlay.PreviewRadius : null);
     }
 
     /// <summary>0.38: sends the slider's radius to the authority (SetWorkRadiusCommand).</summary>
@@ -131,11 +126,11 @@ public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
 /// <summary>
 /// 0.36 (agent E, playtest feedback "Innenansicht"): the workers inside the building (asleep in a house, working in a
 /// mine, the mill or a closed workplace) with "Rausholen" each (KickOutCommand): he comes out, is selected and waits
-/// for the player's order. Shown for houses and buildings whose workers work inside, and whenever someone is inside.
+/// for the player's order. Shown whenever someone is inside.
 /// </summary>
 public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
 {
-    readonly Label _title, _empty;
+    readonly Label _title;
     readonly VBoxContainer _rows;
     readonly List<(long Id, Label Text, Button Kick)> _shown = new();
     WorldSession _session;
@@ -170,12 +165,8 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
         col.AddChild(_title);
         _rows = CraftingStyle.Quiet(UiTheme.VBox(4));
         col.AddChild(_rows);
-        _empty = CraftingStyle.Text(OccupantRules.TextNone, 13, UiTheme.TextDim);
-        col.AddChild(_empty);
-        _fold = new SectionFold(col, "occupants"); // 0.49
+        _ = new SectionFold(col, "occupants"); // 0.49
     }
-
-    readonly SectionFold _fold;
 
     /// <summary>0.40: five times a second while the window shows a building: somebody went in or came out.</summary>
     public override void _Process(double delta)
@@ -200,8 +191,9 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
         _watched = b?.Id ?? 0;
         if (_kickedUntil.Count > 0) inside.RemoveAll(u => _kickedUntil.TryGetValue(u.Id, out double until) && _clock < until); // 0.40: gone at the click; back in the list only if the server kept him
         // 0.40: the tower section lists the archers with "Hinauswerfen" already.
-        Visible = b != null && b.Construction == null && !DefenseRules.IsTower(def) && (inside.Count > 0 || MayHaveOccupants(def));
-        if (!Visible)
+        bool follows = b != null && b.Construction == null && !DefenseRules.IsTower(def) && (inside.Count > 0 || MayHaveOccupants(def));
+        Visible = follows && inside.Count > 0; // 0.54: nobody inside needs no line
+        if (!follows)
         {
             _buildingId = 0;
             return;
@@ -210,10 +202,6 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
         bool same = _buildingId == b.Id && _shown.Count == inside.Count && _shown.Select(r => r.Id).SequenceEqual(inside.Select(u => u.Id));
         _buildingId = b.Id;
         _title.Text = $"{(SleepRules.IsHouse(def) ? "Gerade im Haus" : OccupantRules.TextTitle)} ({inside.Count})"; // 0.45: a house's residents are in HousingSection
-        _empty.Visible = inside.Count == 0;
-        _fold.Slim = inside.Count == 0; // 0.49: nobody inside is one line
-        if (inside.Count == 0) _title.Text = SleepRules.IsHouse(def) ? "Gerade ist niemand im Haus" : "Gerade ist niemand im Gebäude";
-        _title.AddThemeColorOverride("font_color", inside.Count == 0 ? UiTheme.TextDim : UiTheme.AccentHover);
         if (!same)
         {
             foreach (var c in _rows.GetChildren())

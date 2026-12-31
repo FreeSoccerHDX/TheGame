@@ -47,7 +47,7 @@ public partial class CaveView
         foreach (var (id, m) in _mouths)
         {
             var s = _caves.Get(id);
-            if (s == null || Dist(p.WorldX, p.WorldZ, s.EntranceX, s.EntranceZ) > MouthRange) continue;
+            if (s == null || CaveRaidRules.HeroEnters && Dist(p.WorldX, p.WorldZ, s.EntranceX, s.EntranceZ) > MouthRange) continue; // 0.53: soldiers are sent from anywhere
             var turn = new Basis(Vector3.Up, -s.EntranceFacing);
             Vector3 o = turn * (from - m.Node.Position), d = turn * dir;
             if (!RayHits(o, d, MouthBox, out float t) || t >= bestD || HillInFront(from, dir, t)) continue;
@@ -94,26 +94,40 @@ public partial class CaveView
 
     (string Id, string Title, string Detail)? HoverMouth(Vector2 screen)
     {
+        if (_view.Player is { } hero && PickHaul(screen) is { } chest && !MouthCovered(screen)) // 0.53
+            return ($"haul:{chest.Id}", CaveRaidRules.TextChest, hero.CommandLine(CaveRaidRules.TextOpen));
         if (_view.Player is not { } p || PickMouth(screen) is not { } s || MouthCovered(screen)) return null;
-        return ($"cave:{s.Id}", CaveFindRules.Label(s, _session?.Caves?.Get(s.Id), _session?.CavesKnown), p.CommandLine("Höhle betreten"));
+        return ($"cave:{s.Id}", CaveFindRules.Label(s, _session?.Caves?.Get(s.Id), _session?.CavesKnown), p.CommandLine(CaveRaidRules.HeroEnters ? CaveRules.TextEnter : CaveRaidRules.TextSend));
     }
 
     /// <summary>The right click on a mouth: the hero drops what he does, walks there and goes in.</summary>
     bool ClickMouth(Vector2 screen)
     {
-        var p = _view.Player;
+        if (ClickHaul(screen)) return true; // 0.53
         if (PickMouth(screen) is not { } s || MouthCovered(screen)) return false;
+        if (!CaveRaidRules.HeroEnters) // 0.53: he stays outside, soldiers go in
+        {
+            RaidRequested?.Invoke(s.Id, null);
+            return true;
+        }
+        WalkAndUse(s.Id, CaveAction.Enter, s.EntranceX, s.EntranceZ);
+        return true;
+    }
+
+    /// <summary>The hero drops what he does, walks to a mouth or a chest and uses it.</summary>
+    void WalkAndUse(int id, CaveAction action, double x, double z)
+    {
+        var p = _view.Player;
         p.StopGathering();
         p.StopPickup();
         p.StopDrinking();
         p.StopUsing();
         p.StopPullSapling();
         p.StopAttack();
-        _pending = (s.Id, CaveAction.Enter, s.EntranceX, s.EntranceZ);
+        _pending = (id, action, x, z);
         _pendingTime = 0;
-        if (Dist(p.WorldX, p.WorldZ, s.EntranceX, s.EntranceZ) > CaveDatabase.Data.UseReach - 0.3) p.WalkTo(s.EntranceX, s.EntranceZ);
+        if (Dist(p.WorldX, p.WorldZ, x, z) > CaveDatabase.Data.UseReach - 0.3) p.WalkTo(x, z);
         _walkGoal = (p.TargetX, p.TargetZ);
-        return true;
     }
 
     /// <summary>The hero got another order (or stopped) before he was there.</summary>

@@ -3264,6 +3264,8 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'caves49') {
             @('j9b', '^\[mp\] caves49: guest: own clan ', 'the new clan gets its own list with a hint'),
             @('j9b', '^\[mp\] caves49: guest: cave ', 'the guest finds a cave and is told'),
             @('j9a', '^\[mp\] caves49: host: the guest''s clan ', 'the clan of the host does not learn of it'),
+            @('j9b', '^\[mp\] caves49: guest: chance ', 'soldiers of the guest clear a cave, he opens the chest'),
+            @('j9a', '^\[mp\] caves49: host: the guest''s squad ', 'the squad stays secret, the chest is seen'),
             @('j9a', '^\[mp\] caves49: host: saved finds ', 'the save keeps who found what'))) {
             $l = Get-Line $c[0] $c[1]
             Add-Result 'caves49' $c[2] ([bool]("$l" -match 'ok=True')) "$l"

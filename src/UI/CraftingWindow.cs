@@ -52,7 +52,6 @@ public partial class CraftingWindow : Control, INeedsMouse
     readonly ScrollContainer _queueScroll;
     readonly VBoxContainer _queueList;
     readonly Label _queueEmpty;
-    readonly Label _keyHint;
 
     readonly ItemTooltip _tooltip;
 
@@ -87,7 +86,7 @@ public partial class CraftingWindow : Control, INeedsMouse
 
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop, MouseForcePassScrollEvents = false };
         _panel.AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         _panel.CustomMinimumSize = new Vector2(PanelWidth, 0);
         AddChild(_panel);
 
@@ -110,8 +109,8 @@ public partial class CraftingWindow : Control, INeedsMouse
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(1, 1, 1, 0.14f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Line(0.14f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += () =>
         {
@@ -178,7 +177,7 @@ public partial class CraftingWindow : Control, INeedsMouse
         _craft.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover with { A = 0.6f }, 1, 12, 4));
         _craft.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1, 12, 4));
         _craft.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.35f), 6, UiTheme.AccentHover, 1, 12, 4));
-        _craft.AddThemeStyleboxOverride("disabled", UiTheme.Box(new Color(0.10f, 0.15f, 0.18f, 0.7f), 6, null, 0, 12, 4));
+        _craft.AddThemeStyleboxOverride("disabled", UiTheme.Box((UiTheme.DisabledFill with { A = 0.7f }), 6, null, 0, 12, 4));
         _craft.Pressed += CraftPressed;
         amount.AddChild(_craft);
 
@@ -207,13 +206,10 @@ public partial class CraftingWindow : Control, INeedsMouse
         _queueList = CraftingStyle.Quiet(UiTheme.VBox(RowGap));
         _queueList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _queueScroll.AddChild(_queueList);
-        _queueEmpty = CraftingStyle.Text("Nichts in Arbeit. Zutaten werden erst genommen, wenn ein Stück fertig ist.", 13, UiTheme.TextDim);
+        _queueEmpty = CraftingStyle.Text("Keine Aufträge", 13, UiTheme.TextDim);
         _queueEmpty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _queueEmpty.CustomMinimumSize = new Vector2(PanelWidth - 40, 0);
         col.AddChild(_queueEmpty);
-
-        _keyHint = CraftingStyle.Text("", 12, UiTheme.TextDim);
-        col.AddChild(_keyHint);
 
         _tooltip = new ItemTooltip { Name = "Tooltip" };
         AddChild(_tooltip);
@@ -246,8 +242,6 @@ public partial class CraftingWindow : Control, INeedsMouse
         if (_session != null && (!ReferenceEquals(_session.Crafting, _queue) || !ReferenceEquals(_session.Actions, _actions)
             || !ReferenceEquals(_session.Inventory, _inventory))) Bind(_session);
         if (_rows.Count != HandRecipes().Count) BuildRecipeRows();
-        string key = InputSetup.DescribeAction("toggle_crafting", 0, shortForm: true);
-        _keyHint.Text = string.IsNullOrEmpty(key) ? "Esc schließen" : $"{key} oder Esc schließen";
         _dirty = _queueDirty = _layoutDirty = true;
         Refresh();
         ScrollToSelected();

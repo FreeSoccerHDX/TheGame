@@ -62,7 +62,7 @@ public partial class DiplomacyWindow : Control, INeedsMouse
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.Line(0.08f), 1, 0, 0), 16, 0.4f));
         AddChild(_panel);
         var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
         _panel.AddChild(margin);
@@ -77,7 +77,7 @@ public partial class DiplomacyWindow : Control, INeedsMouse
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
@@ -207,7 +207,7 @@ public partial class DiplomacyWindow : Control, INeedsMouse
     }
 
     void AskWar(int t) => ConfirmPanel.Ask(this, $"{_teams.NameOf(t)} den Krieg erklären?",
-        "Ab sofort greifen sich die Truppen beider Clans gegenseitig an, und der Handel untereinander endet.\nFrieden gibt es erst wieder, wenn die andere Seite zustimmt.",
+        "Die Truppen beider Clans greifen sich an, der Handel endet.\nFrieden gibt es nur, wenn die andere Seite zustimmt.",
         "Krieg erklären", () => Send(new DiplomacyCommand("war", t)));
 
     // ---------------------------------------------------------------- content
@@ -265,7 +265,7 @@ public partial class DiplomacyWindow : Control, INeedsMouse
         string members = home != null ? HomeMembers49(home) : own == null ? "alle ohne eigenen Clan" : string.Join(", ", own.Members.Select(m => $"{NameOfPlayer(m)} ({TeamRules.RankOf(own, m)})"));
         Line($"{_teams.NameOf(mine)} – Mitglieder: {members}", UiTheme.Text, 16);
         if (home != null && multi) HomeRows49(home); // 0.49 (DiplomacyWindow.Home49.cs)
-        Line($"PvP auf diesem Server: {(_teams.Pvp ? "an (nur im Krieg)" : "aus – kein Schaden zwischen Clans")}", UiTheme.TextDim, 14);
+        Line($"PvP auf diesem Server: {(_teams.Pvp ? "an (nur im Krieg)" : "aus")}", UiTheme.TextDim, 14);
         if (!multi) Line("Eigene Clans gibt es im Mehrspieler.", UiTheme.TextDim, 14);
         foreach (var t in _teams.AllClans().Where(t => t.Id != mine && t.Invites.Contains(LocalPlayerId)))
         {
@@ -290,17 +290,17 @@ public partial class DiplomacyWindow : Control, INeedsMouse
             bool leader = TeamRules.IsLeader(own, LocalPlayerId);
             bool manage = TeamRules.CanControl(_teams, LocalPlayerId, mine, mine, ClanRight.Manage);
             Line(own.MembersMayAll
-                    ? "Alle Mitglieder steuern alles im Clan wie der Anführer (Gebäude, Dorf, Berufe, Forschung, Lager, Handel)."
-                    : "Nur der Anführer verwaltet den Clan (Abriss, Forschung, Berufe, Lager, Handel); Mitglieder bauen und spielen mit.",
+                    ? "Alle Mitglieder verwalten den Clan mit."
+                    : "Nur der Anführer verwaltet den Clan (Abriss, Forschung, Berufe, Lager, Handel).",
                 UiTheme.TextDim, 14);
             foreach (string m in own.Members.Where(m => m != LocalPlayerId))
             {
                 var r = Row();
                 r.AddChild(Text($"{NameOfPlayer(m)} – {TeamRules.RankOf(own, m)}", 15, UiTheme.Text));
                 if (leader) Btn(r, "Zum Anführer machen", () => ConfirmPanel.Ask(this, $"{NameOfPlayer(m)} zum Anführer machen?",
-                    "Du gibst die Leitung des Clans ab. Zurück bekommst du sie nur, wenn der neue Anführer sie dir gibt.", "Leitung abgeben", () => Send(new DiplomacyCommand("leader", Target: m)))); // 0.49
+                    "Zurück bekommst du die Leitung nur vom neuen Anführer.", "Leitung abgeben", () => Send(new DiplomacyCommand("leader", Target: m)))); // 0.49
                 if (manage && !TeamRules.IsLeader(own, m)) Btn(r, "Aus dem Clan entfernen", () => ConfirmPanel.Ask(this, $"{NameOfPlayer(m)} aus dem Clan entfernen?",
-                    "Wer entfernt wird, verliert den Zugriff auf Dorf, Lager und Forschung des Clans und kommt nur mit einer neuen Einladung zurück.", "Entfernen", () => Send(new DiplomacyCommand("kick", Target: m)))); // 0.49
+                    "Verliert den Zugriff auf Dorf, Lager und Forschung. Zurück nur mit neuer Einladung.", "Entfernen", () => Send(new DiplomacyCommand("kick", Target: m)))); // 0.49
             }
             foreach (string q in own.Requests)
             {

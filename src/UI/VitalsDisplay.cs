@@ -6,8 +6,8 @@ using Gnomeworks.World;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// Health, food and water display (roadmap stage 19): three slim bars with an icon, a label and the value in the
-/// bottom left corner, above the height of the hint bar. The bars turn orange below
+/// Health, food and water display (roadmap stage 19): three slim bars with an icon and the value (0.54: the names
+/// in the tooltips) in the bottom left corner, one block with the level and abilities on top of it (HeroBar). The bars turn orange below
 /// Balancing.VitalsLowThreshold and red at 0 (the value then pulses); a short brightening shows
 /// eating or drinking. Reads <c>session.Vitals</c> every frame (the authority's object on a host,
 /// the client mirror's on a client). Also adds the "Spieler" lines of the debug window.
@@ -19,7 +19,9 @@ public partial class VitalsDisplay : Control
 
     const float Left = 20;
     const float Bottom = 64;
-    const float BarWidth = 132;
+    const float BarWidth = 70; // at least; the bars fill the block
+    /// <summary>0.54: width of the hero's block (level and abilities, vitals): five ability buttons fit.</summary>
+    public const float BlockWidth = 214;
 
     static readonly CultureInfo German = global::Gnomeworks.Game.GermanFormat.Culture;
     static readonly Color FoodColor = new(0.80f, 0.50f, 0.30f);
@@ -69,7 +71,8 @@ public partial class VitalsDisplay : Control
         Visible = false;
 
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Ignore };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.7f), 8, new Color(1, 1, 1, 0.06f), 1, 12, 8));
+        _panel.AddThemeStyleboxOverride("panel", BlockStyle(top: false));
+        _panel.CustomMinimumSize = new Vector2(BlockWidth, 0);
         _panel.SetAnchorsPreset(LayoutPreset.BottomLeft);
         _panel.GrowHorizontal = GrowDirection.End;
         _panel.GrowVertical = GrowDirection.Begin;
@@ -77,7 +80,7 @@ public partial class VitalsDisplay : Control
         _panel.OffsetTop = _panel.OffsetBottom = -Bottom;
         AddChild(_panel);
 
-        var col = UiTheme.VBox(6);
+        var col = UiTheme.VBox(1);
         col.MouseFilter = MouseFilterEnum.Ignore;
         _panel.AddChild(col);
         _health = AddRow(col, VitalsIcon.Kind.Health, HealthColor, "Leben");
@@ -87,23 +90,36 @@ public partial class VitalsDisplay : Control
         _healthRate = UiTheme.Label("", 14, UiTheme.Positive);
         _healthRate.Name = "HealthRate";
         _healthRate.MouseFilter = MouseFilterEnum.Ignore;
-        _healthRate.CustomMinimumSize = new Vector2(44, 0);
+        _healthRate.CustomMinimumSize = new Vector2(RateWidth, 0);
         _healthRate.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _health.Value.GetParent().AddChild(_healthRate);
+        foreach (var row in new[] { _food, _water }) // the bars end at the same place
+            row.Value.GetParent().AddChild(new Control { CustomMinimumSize = new Vector2(RateWidth, 0), MouseFilter = MouseFilterEnum.Ignore });
         // 0.40: the buff of the last meal with its remaining time (hidden without one).
         _meal = UiTheme.Label("", 14, UiTheme.Positive);
         _meal.Name = "Meal";
-        _meal.MouseFilter = MouseFilterEnum.Ignore;
+        _meal.MouseFilter = MouseFilterEnum.Pass; // tooltip
         _meal.Visible = false;
         col.AddChild(_meal);
         col.MoveChild(_meal, 0);
+    }
+
+    const float RateWidth = 44;
+
+    /// <summary>0.54: half of the hero's block: both panels touch and look like one.</summary>
+    internal static StyleBoxFlat BlockStyle(bool top)
+    {
+        var s = UiTheme.Box(UiTheme.Field with { A = 0.7f }, 8, UiTheme.Line(0.06f), 1, 8, 5);
+        if (top) (s.CornerRadiusBottomLeft, s.CornerRadiusBottomRight, s.BorderWidthBottom, s.ContentMarginBottom) = (0, 0, 0, 1);
+        else (s.CornerRadiusTopLeft, s.CornerRadiusTopRight, s.BorderWidthTop, s.ContentMarginTop) = (0, 0, 0, 2);
+        return s;
     }
 
     readonly Label _meal;
     float _mealRaw, _mealLeft;
 
     /// <summary>0.40: "Gute Mahlzeit: +0,3/s Leben · 23 s", "" = no meal works (tests).</summary>
-    public string MealText => _meal.Visible ? _meal.Text : "";
+    public string MealText => _meal.Visible ? _meal.TooltipText : "";
 
     /// <summary>The authority counts the meal down every tick; a client hears about it every few seconds and counts on by itself.</summary>
     void ShowMeal(PlayerVitals v, float delta)
@@ -111,7 +127,13 @@ public partial class VitalsDisplay : Control
         if (v.MealSeconds != _mealRaw) _mealRaw = _mealLeft = v.MealSeconds;
         else _mealLeft = Mathf.Max(0f, _mealLeft - delta);
         bool on = _mealLeft > 0f && v.MealRegen > 0f && v.Health > 0f;
-        if (on) _meal.Text = $"Gute Mahlzeit: {MealRules.RegenText(v.MealRegen * HealthMax / PlayerVitals.Max)} Leben · {Mathf.CeilToInt(_mealLeft)} s";
+        if (on)
+        {
+            string regen = MealRules.RegenText(v.MealRegen * HealthMax / PlayerVitals.Max);
+            int seconds = Mathf.CeilToInt(_mealLeft);
+            _meal.Text = $"Mahlzeit {regen} · {seconds} s";
+            _meal.TooltipText = $"Gute Mahlzeit: {regen} Leben · {seconds} s";
+        }
         if (_meal.Visible == on) return;
         _meal.Visible = on;
         _panel.OffsetTop = _panel.OffsetBottom = -Bottom; // grows and shrinks from the bottom
@@ -155,29 +177,25 @@ public partial class VitalsDisplay : Control
     Row AddRow(VBoxContainer col, VitalsIcon.Kind kind, Color color, string name)
     {
         var row = new Row { Base = color };
-        var h = UiTheme.HBox(8);
-        // No mouse input (and no tooltip): the corner must not block clicks into the world.
-        h.MouseFilter = MouseFilterEnum.Ignore;
+        var h = UiTheme.HBox(5);
+        h.MouseFilter = MouseFilterEnum.Pass; // 0.54: the name is the tooltip
+        h.TooltipText = name;
         col.AddChild(h);
 
-        row.Icon = new VitalsIcon { IconKind = kind, Tint = color, CustomMinimumSize = new Vector2(18, 18), MouseFilter = MouseFilterEnum.Ignore };
+        row.Icon = new VitalsIcon { IconKind = kind, Tint = color, CustomMinimumSize = new Vector2(16, 16), MouseFilter = MouseFilterEnum.Ignore };
         row.Icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         h.AddChild(row.Icon);
-
-        var label = UiTheme.Label(name, 14, UiTheme.TextDim);
-        label.CustomMinimumSize = new Vector2(66, 0);
-        label.MouseFilter = MouseFilterEnum.Ignore;
-        h.AddChild(label);
 
         row.Bar = new ProgressBar
         {
             Name = name,
             MinValue = 0, MaxValue = PlayerVitals.Max, Step = 0.01, ShowPercentage = false,
-            CustomMinimumSize = new Vector2(BarWidth, 8),
+            CustomMinimumSize = new Vector2(BarWidth, 7),
             MouseFilter = MouseFilterEnum.Ignore,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
-        row.Bar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.02f, 0.05f, 0.07f, 0.9f), 4, new Color(1, 1, 1, 0.10f), 1, 0, 0));
+        row.Bar.AddThemeStyleboxOverride("background", UiTheme.Box(UiTheme.Field with { A = 0.9f }, 4, UiTheme.Line(0.10f), 1, 0, 0));
         row.Fill = UiTheme.Box(color, 4, null, 0, 0, 0);
         row.Bar.AddThemeStyleboxOverride("fill", row.Fill);
         h.AddChild(row.Bar);

@@ -54,8 +54,8 @@ public partial class BuildMenu
         var arrow = new Button { Name = "GroupArrow", Text = "▾", FocusMode = FocusModeEnum.None, TooltipText = $"{BuildMenuGroups.GroupOf(card.Def)}: weitere Varianten (oder Rechtsklick)" };
         arrow.AddThemeFontSizeOverride("font_size", 14);
         arrow.AddThemeColorOverride("font_color", UiTheme.Text);
-        arrow.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.1f, 0.13f, 0.16f, 0.95f), 4, new Color(1, 1, 1, 0.22f), 1, 4, 0));
-        arrow.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.2f, 0.26f, 0.3f, 0.95f), 4, new Color(1, 1, 1, 0.4f), 1, 4, 0));
+        arrow.AddThemeStyleboxOverride("normal", UiTheme.Box((UiTheme.DisabledFill with { A = 0.95f }), 4, UiTheme.Line(0.22f), 1, 4, 0));
+        arrow.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.ButtonHover with { A = 0.95f }, 4, new Color(1, 1, 1, 0.4f), 1, 4, 0));
         arrow.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(0.25f, 0.32f, 0.36f, 0.95f), 4, new Color(1, 1, 1, 0.5f), 1, 4, 0));
         arrow.SetAnchorsPreset(LayoutPreset.TopRight);
         arrow.GrowHorizontal = GrowDirection.Begin;
@@ -83,7 +83,7 @@ public partial class BuildMenu
     {
         if (_drop != null) return;
         _drop = new PanelContainer { Name = "GroupDrop", MouseFilter = MouseFilterEnum.Stop, Visible = false, TopLevel = false };
-        _drop.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 8, new Color(1, 1, 1, 0.16f), 1, 6, 6), 12, 0.4f));
+        _drop.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 8, UiTheme.Line(0.16f), 1, 6, 6), 12, 0.4f));
         var col = CraftingStyle.Quiet(UiTheme.VBox(4));
         _drop.AddChild(col);
         _dropTitle = CraftingStyle.Text("", 14, UiTheme.TextDim, bold: true);

@@ -93,7 +93,7 @@ public partial class AgeAnnouncement : Control
             Dismiss();
             _back.AcceptEvent();
         };
-        _back.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(0.04f, 0.07f, 0.09f, 0.88f), 12, new Color(1f, 0.86f, 0.52f, 0.5f), 2, (int)SideMargin, 16), 18, 0.45f));
+        _back.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box((UiTheme.Field with { A = 0.88f }), 12, new Color(1f, 0.86f, 0.52f, 0.5f), 2, (int)SideMargin, 16), 18, 0.45f));
         _back.SetAnchorsPreset(LayoutPreset.CenterTop);
         _back.GrowHorizontal = GrowDirection.Both;
         _back.OffsetTop = Highest;

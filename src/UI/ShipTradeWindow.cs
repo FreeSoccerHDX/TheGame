@@ -17,7 +17,7 @@ namespace Gnomeworks.UI;
 /// </summary>
 public partial class ShipTradeWindow : Control, INeedsMouse
 {
-    const float Wide = 690;
+    const float Wide = 710;
     WorldView _world;
     WorldSession _session;
     IGameActions _actions;
@@ -33,6 +33,9 @@ public partial class ShipTradeWindow : Control, INeedsMouse
     long _ship;
     int _site = -1;
     double _ask, _refresh;
+
+    /// <summary>0.54: the button says it when the ship cannot sail yet and waits for goods or stock.</summary>
+    public const string TextGo = "Losfahren", TextWait = "Im Hafen warten";
 
     sealed class Row
     {
@@ -80,7 +83,7 @@ public partial class ShipTradeWindow : Control, INeedsMouse
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
@@ -102,9 +105,6 @@ public partial class ShipTradeWindow : Control, INeedsMouse
         _repeat.AddThemeFontSizeOverride("font_size", 15);
         _repeat.AddThemeColorOverride("font_color", UiTheme.Text);
         col.AddChild(_repeat);
-        var hint = Wrapped(12, UiTheme.TextDim);
-        hint.Text = "Bezahlt wird aus dem Dorflager, zum gleichen Preis und aus dem gleichen Vorrat wie beim Handel mit deinem Helden.";
-        col.AddChild(hint);
     }
 
     static Label Wrapped(int size, Color color)
@@ -228,11 +228,12 @@ public partial class ShipTradeWindow : Control, INeedsMouse
         swap.AddChild(CraftingStyle.Text("→", 18, UiTheme.TextDim));
         var get = Part(o.Get);
         var info = CraftingStyle.Text("", 12, UiTheme.TextDim);
+        info.AutowrapMode = TextServer.AutowrapMode.WordSmart; // 0.54: what is missing may need a second line
         texts.AddChild(info);
         var count = new AmountSelector(compact: true) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         count.Changed += _ => Refresh();
         r.AddChild(count);
-        var go = CraftingStyle.SmallButton("Losfahren", 110, 30, 14);
+        var go = CraftingStyle.SmallButton(TextGo, 130, 30, 14);
         go.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         go.FocusMode = FocusModeEnum.None;
         go.Pressed += () => Go(index);
@@ -276,7 +277,7 @@ public partial class ShipTradeWindow : Control, INeedsMouse
         _title.Text = $"Handelsfahrt: {b.Spec.Name}";
         _state.Text = ShipPanel.TradeText(b, id => factions?.Get(id)?.Name ?? "");
         bool harbour = _reach == null || _reach.Searching || _reach.Harbour != 0;
-        _none.Text = !harbour ? "Dieses Schiff erreicht keinen Hafen deines Clans. Von dort holt es die Ware und dorthin bringt es sie."
+        _none.Text = !harbour ? "Dieses Schiff erreicht keinen Hafen deines Clans"
             : _reach is { Searching: false } && !_reach.Sites.Any(s => s.Reached) ? ShipTradeRules.TextNone : "";
         _none.Visible = _none.Text.Length > 0;
         foreach (var (id, tab) in _tabs)
@@ -332,11 +333,16 @@ public partial class ShipTradeWindow : Control, INeedsMouse
         int n = row.Count.Value, get = FactionRules.GetCount(o, FactionRules.Stance(f, team));
         row.Give.Text = FactionRules.Amount(o.Give, o.GiveCount * n);
         row.Get.Text = FactionRules.Amount(o.Get, get * n) + (get > o.GetCount ? " ★" : "");
-        bool waits = have < o.GiveCount * n || stock < n;
-        row.Info.Text = why ?? $"{have} im Lager · Vorrat dort {stock} · höchstens {most} je Fahrt";
+        int lack = o.GiveCount * n - have;
+        bool waits = lack > 0 || stock < n;
+        string miss = FactionRules.Amount(o.Give, Math.Max(0, lack));
+        string goods = lack <= 0 ? $"{have} im Lager" : lack == 1 ? $"{have} im Lager, es fehlt {miss}" : $"{have} im Lager, es fehlen {miss}";
+        row.Info.Text = why ?? (!waits ? $"{have} im Lager · Vorrat dort {stock} · höchstens {most} je Fahrt"
+            : stock < n ? $"{goods} · Vorrat dort {stock} von {n}" : $"{goods} · Vorrat dort {stock}");
+        row.Go.Text = why == null && waits ? TextWait : TextGo;
         row.Info.AddThemeColorOverride("font_color", why != null ? CraftingStyle.Missing : waits ? UiTheme.Warning : UiTheme.TextDim);
         row.Go.Disabled = why != null || _actions == null;
-        row.Go.TooltipText = why ?? (waits ? "Das Schiff wartet im Hafen, bis Ware und Vorrat reichen" : $"{row.Give.Text} gegen {FactionRules.Amount(o.Get, get * n)}");
+        row.Go.TooltipText = why ?? (waits ? $"Das Schiff fährt los, sobald Ware und Vorrat reichen\nHöchstens {most} je Fahrt" : $"{row.Give.Text} gegen {FactionRules.Amount(o.Get, get * n)}");
     }
 
     public override void _Process(double delta)

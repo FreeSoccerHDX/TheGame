@@ -60,7 +60,7 @@ public partial class AgeProgressBanner : PanelContainer
     public AgeProgressBanner()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(0.06f, 0.10f, 0.13f, 0.92f), 10, UiTheme.Warning with { A = 0.75f }, 2, 18, 10), 10, 0.35f));
+        AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box((UiTheme.Well with { A = 0.92f }), 10, UiTheme.Warning with { A = 0.75f }, 2, 18, 10), 10, 0.35f));
         var col = UiTheme.VBox(5);
         col.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(col);

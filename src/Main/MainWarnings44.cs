@@ -13,6 +13,7 @@ namespace Gnomeworks;
 // for no way, a full store or food (Unit.WaitReason, scanned once a second of the test clock; WarningRules.ForWaitReason).
 // 0.49 (rule: HudLayout49.cs): a raid is told by its banner and only goes to the history when the countdown is over; notices
 // of the server with a topic come here instead of the feed; states leave when they are solved, events after a minute.
+// 0.54: a new line is told by a notice at the top centre (HudNotices54.cs), the left edge keeps only a chip.
 // A click on a line pans the camera there like the idle worker jump (CameraRig.LookAway; not underground).
 public partial class Main
 {
@@ -38,9 +39,10 @@ public partial class Main
         _warnRaid = null;
         LastWarningJump = (double.NaN, double.NaN);
         var column = WarningColumn.Ensure(_hud);
-        column.Log.Clear();
+        column.Reset();
         column.Allowed = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
         column.Jump = JumpToWarning;
+        HudNotices.Ensure(_hud).Allowed = column.Allowed; // 0.54
         BindPower46(); // 0.46
         var digits = DigitKeyHint.Ensure(_hud);
         DigitKeyHint.Probe = () => DigitKeyRules.Decide(HeroUnderground, _caveFirstPerson != null && IsInstanceValid(_caveFirstPerson) && _caveFirstPerson.Active,

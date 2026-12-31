@@ -150,7 +150,7 @@ public partial class UnitPanel : Control
         AddChild(_rect);
 
         _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.82f), 8, new Color(0.45f, 1f, 0.5f, 0.5f), 1, PanelMargin, 8));
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box((UiTheme.Field with { A = 0.82f }), 8, new Color(0.45f, 1f, 0.5f, 0.5f), 1, PanelMargin, 8));
         _panel.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _panel.GrowHorizontal = GrowDirection.Both;
         _panel.GrowVertical = GrowDirection.Begin;
@@ -194,7 +194,7 @@ public partial class UnitPanel : Control
         _stop = CraftingStyle.SmallButton("Stopp", 0, UnitMindGroup.RowHeight, 14);
         _stop.Name = "Stop";
         _stop.FocusMode = FocusModeEnum.None;
-        _stop.MouseEntered += () => _stop.TooltipText = KeyText.Resolve("Die Auswahl hört sofort auf und bleibt stehen (Taste {key:unit_stop}).\nAuch die danach geplanten Ziele fallen weg.\nKoordiniert das Dorf die Arbeiter, gibt es ihnen nach einer Weile wieder Arbeit.");
+        _stop.MouseEntered += () => _stop.TooltipText = KeyText.Resolve("Taste {key:unit_stop}: anhalten, geplante Ziele fallen weg.\nKoordiniert das Dorf die Arbeiter, gibt es ihnen später wieder Arbeit.");
         _stop.Pressed += () => StopPressed?.Invoke();
         Mind.HeadRow.AddChild(_stop);
         AddChild(_panel);
@@ -318,7 +318,7 @@ public partial class UnitPanel : Control
         string rested = HousingRules.RestedText(unit, Today);
         _rested.Visible = rested.Length > 0;
         _rested.Text = rested;
-        _rested.TooltipText = rested.Length > 0 ? "Er hat letzte Nacht in einem Haus geschlafen." : "";
+        _rested.TooltipText = rested.Length > 0 ? "Schlief letzte Nacht in einem Haus" : "";
         _rested.MouseFilter = rested.Length > 0 ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
         if (unit == null)
         {
@@ -344,7 +344,7 @@ public partial class UnitPanel : Control
         {
             int n = load == null ? 0 : UnitRules.CarryInSlot(i, unit.CarryCount, carryCapacity);
             _carrySlots[i].Set(n > 0 ? load : null, 1, 0, n > 0 ? ItemDatabase.Amount(load, n) : "", // the sum stands once, in the title
-                tip: load == null ? $"Trägt nichts, bis zu {carryCapacity} passen hinein" : $"Trägt {unit.CarryCount}/{ItemDatabase.Amount(load, carryCapacity)}");
+                tip: load == null ? $"Leer, Platz für {carryCapacity}" : $"Trägt {unit.CarryCount}/{ItemDatabase.Amount(load, carryCapacity)}");
         }
         string carried = load == null ? $"nichts (0/{carryCapacity})" : $"{unit.CarryCount}/{ItemDatabase.Amount(load, carryCapacity)}";
         _carryLabel.Text = $"Trägt {unit.CarryCount}/{carryCapacity}";
@@ -364,7 +364,7 @@ public partial class UnitPanel : Control
         IdleCount = count;
         _waiting.Visible = waiting > 0;
         _waiting.Text = waiting.ToString();
-        _waiting.TooltipText = DisplayTexts.WaitingText(waiting) + "\nEin weiteres Lager oder verbrauchte Vorräte bringen sie wieder an die Arbeit.\nKlick: den nächsten auswählen";
+        _waiting.TooltipText = DisplayTexts.WaitingText(waiting) + "\nBaue ein Lager oder verbrauche Vorräte.\nKlick: den nächsten auswählen";
         WaitingCount = waiting;
     }
 
