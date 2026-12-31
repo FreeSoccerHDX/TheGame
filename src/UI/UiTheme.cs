@@ -176,7 +176,7 @@ public static class UiTheme
     /// <summary>Soft green for gains ("+3 Holz") and seeds.</summary>
     public static readonly Color Positive = new(0.60f, 0.88f, 0.55f);
     /// <summary>Translucent background of small HUD overlays (feed rows, hover tooltip, work bar).</summary>
-    public static readonly Color Overlay = new(0.04f, 0.08f, 0.11f, 0.84f);
+    public static readonly Color Overlay = new(0.065f, 0.055f, 0.046f, 0.84f);
     /// <summary>Background of floating tooltips (slightly lighter than Panel, nearly opaque).</summary>
     public static readonly Color Tooltip = new(0.14f, 0.12f, 0.10f, 0.97f);
 
@@ -206,7 +206,7 @@ public static class UiTheme
             CustomMinimumSize = new Vector2(width, height),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        bar.AddThemeStyleboxOverride("background", Box(new Color(0.02f, 0.05f, 0.07f, 0.9f), 5, Line(0.10f), 1, 0, 0));
+        bar.AddThemeStyleboxOverride("background", Box(Field with { A = 0.9f }, 5, Line(0.10f), 1, 0, 0));
         var fill = Box(AccentHover, 5, Line(0.22f), 1, 0, 0);
         fill.SetBorderWidthAll(0);
         fill.BorderWidthTop = 1;
@@ -217,8 +217,8 @@ public static class UiTheme
     // ---------------------------------------------------------------- settings controls (sliders, switches, scroll bars)
 
     /// <summary>Background of a settings row (options menu).</summary>
-    public static readonly Color RowBg = new(0.10f, 0.17f, 0.22f, 0.72f);
-    public static readonly Color RowBgHover = new(0.13f, 0.22f, 0.29f, 0.9f);
+    public static readonly Color RowBg = new(0.16f, 0.135f, 0.11f, 0.72f);
+    public static readonly Color RowBgHover = new(0.235f, 0.205f, 0.17f, 0.9f);
 
     /// <summary>Theme entries for HSlider, CheckButton (drawn as a switch) and vertical scroll bars.</summary>
     static void AddSettingsControls(Theme t)

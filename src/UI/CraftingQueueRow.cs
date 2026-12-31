@@ -24,7 +24,7 @@ public partial class CraftingQueueRow : PanelContainer
         Job = job;
         MouseFilter = MouseFilterEnum.Pass;
         CustomMinimumSize = new Vector2(0, Height);
-        AddThemeStyleboxOverride("panel", UiTheme.Box(index == 0 ? UiTheme.Row : new Color(0.075f, 0.13f, 0.17f), 6, UiTheme.Line(0.05f), 1, 7, 5));
+        AddThemeStyleboxOverride("panel", UiTheme.Box(index == 0 ? UiTheme.Row : UiTheme.Row, 6, UiTheme.Line(0.05f), 1, 7, 5));
 
         var h = CraftingStyle.Quiet(UiTheme.HBox(10));
         AddChild(h);

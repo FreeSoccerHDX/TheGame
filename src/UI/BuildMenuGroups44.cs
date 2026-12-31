@@ -55,7 +55,7 @@ public partial class BuildMenu
         arrow.AddThemeFontSizeOverride("font_size", 14);
         arrow.AddThemeColorOverride("font_color", UiTheme.Text);
         arrow.AddThemeStyleboxOverride("normal", UiTheme.Box((UiTheme.DisabledFill with { A = 0.95f }), 4, UiTheme.Line(0.22f), 1, 4, 0));
-        arrow.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.2f, 0.26f, 0.3f, 0.95f), 4, new Color(1, 1, 1, 0.4f), 1, 4, 0));
+        arrow.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.ButtonHover with { A = 0.95f }, 4, new Color(1, 1, 1, 0.4f), 1, 4, 0));
         arrow.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(0.25f, 0.32f, 0.36f, 0.95f), 4, new Color(1, 1, 1, 0.5f), 1, 4, 0));
         arrow.SetAnchorsPreset(LayoutPreset.TopRight);
         arrow.GrowHorizontal = GrowDirection.Begin;

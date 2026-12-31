@@ -112,7 +112,7 @@ public partial class ProfilerOverlay : VBoxContainer
     static (PanelContainer, RichTextLabel) MakePanel()
     {
         var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        panel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.03f, 0.06f, 0.08f, 0.82f), 6, UiTheme.Line(0.08f), 1, 10, 8));
+        panel.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.Field with { A = 0.82f }, 6, UiTheme.Line(0.08f), 1, 10, 8));
         var mono = new SystemFont { FontNames = new[] { "Consolas", "Cascadia Mono", "DejaVu Sans Mono", "Courier New", "monospace" } };
         var text = new RichTextLabel
         {

@@ -195,7 +195,7 @@ public partial class VitalsDisplay : Control
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
-        row.Bar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.02f, 0.05f, 0.07f, 0.9f), 4, UiTheme.Line(0.10f), 1, 0, 0));
+        row.Bar.AddThemeStyleboxOverride("background", UiTheme.Box(UiTheme.Field with { A = 0.9f }, 4, UiTheme.Line(0.10f), 1, 0, 0));
         row.Fill = UiTheme.Box(color, 4, null, 0, 0, 0);
         row.Bar.AddThemeStyleboxOverride("fill", row.Fill);
         h.AddChild(row.Bar);

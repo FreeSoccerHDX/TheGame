@@ -50,6 +50,7 @@ public partial class Main
     (string Id, Rect2 Rect)? WikiContext()
     {
         if (_session == null) return null;
+        if (ResearchWindow.Find(_hud) is { IsOpen: true }) return null; // 0.54: it covers the others, their "?" must not shine through
         string DefOf(long id) => id > 0 ? _session.Buildings.Get(id)?.Def : null;
         if (VillageWindow.Find(_hud) is { IsOpen: true } v && DefOf(v.BuildingId) is { } a) return (a, WikiWindow.SpotOf(v, v.PanelRect));
         if (_hud.Storage.IsOpen && DefOf(_hud.Storage.BuildingId) is { } b) return (b, WikiWindow.SpotOf(_hud.Storage, _hud.Storage.PanelRect));

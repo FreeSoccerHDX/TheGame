@@ -104,7 +104,7 @@ public partial class ChatBox : Control
         AddChild(box);
 
         _back = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-        _back.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.03f, 0.06f, 0.08f, 0.0f), 6, null, 0, 10, 6));
+        _back.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.Field with { A = 0f }, 6, null, 0, 10, 6));
         box.AddChild(_back);
         _lines = UiTheme.VBox((int)Separation);
         _lines.MouseFilter = MouseFilterEnum.Ignore;
@@ -279,7 +279,8 @@ public partial class ChatBox : Control
         // Beside a panel in the middle the lines wrap narrower.
         float wide = _input.Visible ? Width : Closed;
         float floor = HudLayout.Floor(LeftEdge, LeftEdge + wide, HudLayoutRules.FeedBottom), narrow = HudLayout.Floor(LeftEdge, LeftEdge + Narrow, HudLayoutRules.FeedBottom);
-        float wrap = narrow > floor + 1f && !_input.Visible ? Narrow : wide;
+        bool ask = GetParent()?.GetNodeOrNull<CaveHud>("CaveHud") is { } cave && cave.PromptRect.Size.X > 0 && cave.PromptRect.Position.X < LeftEdge + wide; // 0.54: beside the way out of a cave too
+        float wrap = (ask || narrow > floor + 1f) && !_input.Visible ? Narrow : wide;
         if (wrap == Narrow) floor = narrow;
         if (wrap != _wrap)
         {

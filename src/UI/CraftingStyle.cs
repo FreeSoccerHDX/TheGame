@@ -57,7 +57,7 @@ internal static class CraftingStyle
         b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.ButtonHover, 5, UiTheme.AccentHover, 1, 6, 2));
         b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.15f), 5, UiTheme.AccentHover, 1, 6, 2));
         b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.05f), 5, UiTheme.AccentHover, 1, 6, 2)); // 0.49: the theme's own has wider margins and cut the text ("Bef")
-        b.AddThemeStyleboxOverride("disabled", UiTheme.Box(new Color(0.08f, 0.13f, 0.16f, 0.7f), 5, null, 0, 6, 2));
+        b.AddThemeStyleboxOverride("disabled", UiTheme.Box(UiTheme.DisabledFill with { A = 0.7f }, 5, null, 0, 6, 2));
         return b;
     }
 

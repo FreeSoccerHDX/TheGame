@@ -198,7 +198,7 @@ public partial class WikiWindow : Control, INeedsMouse
         var b = new Button { Text = text, CustomMinimumSize = new Vector2(size, size), Size = new Vector2(size, size), FocusMode = FocusModeEnum.None, MouseFilter = MouseFilterEnum.Stop };
         b.AddThemeFontSizeOverride("font_size", font);
         b.AddThemeFontOverride("font", UiTheme.Bold);
-        b.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.065f, 0.12f, 0.16f, 0.88f), size / 2, UiTheme.Line(0.14f), 1, 0, 0));
+        b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Panel with { A = 0.88f }, size / 2, UiTheme.Line(0.14f), 1, 0, 0));
         b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), size / 2, UiTheme.AccentHover, 1, 0, 0));
         b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent, size / 2, UiTheme.AccentHover, 1, 0, 0));
         foreach (string state in new[] { "disabled", "hover_pressed", "focus" }) b.AddThemeStyleboxOverride(state, new StyleBoxEmpty()); // the theme's margins made it oval

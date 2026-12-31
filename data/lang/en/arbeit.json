@@ -825,9 +825,6 @@
     "Zutaten (frei / benötigt)": "Ingredients (free / needed)",
     "Warteschlange": "Queue",
     "Alle abbrechen": "Cancel all",
-    "Nichts in Arbeit. Zutaten werden erst genommen, wenn ein Stück fertig ist.": "Nothing in progress. Ingredients are only used once a piece is finished.",
-    "Esc schließen": "Esc to close",
-    "{0} oder Esc schließen": "{0} or Esc to close",
     "Wähle oben ein Rezept.": "Choose a recipe above.",
     "Ergibt {0} · {1} je Stück": "Yields {0} · {1} each",
     "{0} Stück · {1}": "{0} {0|piece|pieces} · {1}",
@@ -942,9 +939,9 @@
     "Die Kosten kommen ins Dorflager zurück.": "The cost returns to the village storage."
   },
   "src/UI/StationWindow.cs": {
+    "Keine Aufträge": "No orders",
     "Zutaten (im Inventar / benötigt)": "Ingredients (in inventory / needed)",
     "Aufträge": "Orders",
-    "Keine Aufträge": "No orders",
     "Die Zutaten wandern beim Auftrag hierher, die Station arbeitet auch, wenn du weggehst.": "Ordering moves the ingredients here; the station keeps working when you walk away.",
     "Ausgabe": "Output",
     "Hier gibt es keine Rezepte.": "There are no recipes here.",

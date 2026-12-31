@@ -40,7 +40,7 @@ public partial class ConnectionOverlay : Control
         Visible = false;
         ZIndex = 50; // drawn above sibling overlays even if the parent adds controls later
 
-        var dim = new ColorRect { Color = new Color(0f, 0.02f, 0.04f, 0.68f), MouseFilter = MouseFilterEnum.Stop };
+        var dim = new ColorRect { Color = UiTheme.Dim with { A = 0.68f }, MouseFilter = MouseFilterEnum.Stop };
         dim.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(dim);
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };

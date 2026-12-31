@@ -52,7 +52,6 @@ public partial class CraftingWindow : Control, INeedsMouse
     readonly ScrollContainer _queueScroll;
     readonly VBoxContainer _queueList;
     readonly Label _queueEmpty;
-    readonly Label _keyHint;
 
     readonly ItemTooltip _tooltip;
 
@@ -207,13 +206,10 @@ public partial class CraftingWindow : Control, INeedsMouse
         _queueList = CraftingStyle.Quiet(UiTheme.VBox(RowGap));
         _queueList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _queueScroll.AddChild(_queueList);
-        _queueEmpty = CraftingStyle.Text("Nichts in Arbeit. Zutaten werden erst genommen, wenn ein Stück fertig ist.", 13, UiTheme.TextDim);
+        _queueEmpty = CraftingStyle.Text("Keine Aufträge", 13, UiTheme.TextDim);
         _queueEmpty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _queueEmpty.CustomMinimumSize = new Vector2(PanelWidth - 40, 0);
         col.AddChild(_queueEmpty);
-
-        _keyHint = CraftingStyle.Text("", 12, UiTheme.TextDim);
-        col.AddChild(_keyHint);
 
         _tooltip = new ItemTooltip { Name = "Tooltip" };
         AddChild(_tooltip);
@@ -246,8 +242,6 @@ public partial class CraftingWindow : Control, INeedsMouse
         if (_session != null && (!ReferenceEquals(_session.Crafting, _queue) || !ReferenceEquals(_session.Actions, _actions)
             || !ReferenceEquals(_session.Inventory, _inventory))) Bind(_session);
         if (_rows.Count != HandRecipes().Count) BuildRecipeRows();
-        string key = InputSetup.DescribeAction("toggle_crafting", 0, shortForm: true);
-        _keyHint.Text = string.IsNullOrEmpty(key) ? "Esc schließen" : $"{key} oder Esc schließen";
         _dirty = _queueDirty = _layoutDirty = true;
         Refresh();
         ScrollToSelected();
