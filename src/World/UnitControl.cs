@@ -285,10 +285,13 @@ public partial class UnitView
         if (PickBody(screen) is { } body) return body; // 0.40: exactly under the pointer (UnitViewPick40.cs)
         Unit best = null;
         float bestD = float.MaxValue;
+        SetSight(cam);
+        var size = GetViewport().GetVisibleRect().Size;
         foreach (var s in _shown.Values)
         {
             if (!s.Visible) continue;
             var c = s.Pos + new Vector3(0f, 0.55f, 0f);
+            if (!MayBeAt(c, screen, size)) continue;
             // 0.13: only units in view; one just in front of the camera plane but outside the view (below and
             // beside the camera on terraced ground) projects huge and would take every click.
             if (cam.IsPositionBehind(c) || !cam.IsPositionInFrustum(c)) continue;

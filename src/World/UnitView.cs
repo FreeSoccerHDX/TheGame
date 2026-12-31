@@ -494,6 +494,8 @@ public partial class UnitView : Node3D
     }
 
     readonly List<Shown> _shadowOnly = new();
+    SurfaceMemo _ground;
+    WorldGenerator _groundOf;
 
     void AddToCrowd(Shown s, float dt)
     {
@@ -508,13 +510,15 @@ public partial class UnitView : Node3D
         double x0 = Math.Floor(s.X), z0 = Math.Floor(s.Z);
         if (x0 != s.CellX || z0 != s.CellZ)
         {
-            var gen = _view.Generator;
+            // 1 500 walking gnomes enter some 80 new cells a frame, mostly the ones others have just left: the corners are remembered.
+            if (_ground == null || !ReferenceEquals(_groundOf, _view.Generator)) _ground = new SurfaceMemo(_groundOf = _view.Generator);
+            var gen = _ground;
             s.CellX = x0;
             s.CellZ = z0;
-            s.Ha = gen.Height(x0, z0);
-            s.Hb = gen.Height(x0 + 1, z0);
-            s.Hc = gen.Height(x0, z0 + 1);
-            s.Hd = gen.Height(x0 + 1, z0 + 1);
+            s.Ha = gen.Corner(x0, z0);
+            s.Hb = gen.Corner(x0 + 1, z0);
+            s.Hc = gen.Corner(x0, z0 + 1);
+            s.Hd = gen.Corner(x0 + 1, z0 + 1);
         }
         float fx = (float)(s.X - x0), fz = (float)(s.Z - z0);
         float h = fx + fz <= 1f ? s.Ha + (s.Hb - s.Ha) * fx + (s.Hc - s.Ha) * fz : s.Hd + (s.Hc - s.Hd) * (1f - fx) + (s.Hb - s.Hd) * (1f - fz);

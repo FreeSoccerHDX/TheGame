@@ -26,13 +26,25 @@ public sealed class SurfaceMemo
         return _points[(x, z)] = _gen.Height(x, z);
     }
 
-    public float Height(double x, double z)
+    /// <summary>The ground at a whole metre.</summary>
+    public float Corner(double x, double z)
+    {
+        Refresh();
+        return Point(x, z);
+    }
+
+    void Refresh()
     {
         if (_revision != Game.TerrainEditStore.AnyRevision)
         {
             _points.Clear();
             _revision = Game.TerrainEditStore.AnyRevision;
         }
+    }
+
+    public float Height(double x, double z)
+    {
+        Refresh();
         double x0 = Math.Floor(x), z0 = Math.Floor(z);
         return TileBuilder.SurfaceOf((float)(x - x0), (float)(z - z0), Point(x0, z0), Point(x0 + 1, z0), Point(x0, z0 + 1), Point(x0 + 1, z0 + 1));
     }

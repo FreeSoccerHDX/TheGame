@@ -19,6 +19,11 @@ public partial class UnitView
     void BeginSight(Camera3D cam)
     {
         OutOfSight = 0;
+        SetSight(cam);
+    }
+
+    void SetSight(Camera3D cam)
+    {
         _cull = cam != null && GetViewport()?.GetCamera3D() == cam && cam.Projection == Camera3D.ProjectionType.Perspective
             && cam.KeepAspect == Camera3D.KeepAspectEnum.Height && cam.HOffset == 0f && cam.VOffset == 0f;
         if (!_cull) return;
@@ -35,6 +40,22 @@ public partial class UnitView
         if (Sees(pos, margin)) return true;
         OutOfSight++;
         return false;
+    }
+
+    /// <summary>
+    /// False: a figure of 0.7 m around pos is surely farther than its click circle from this point of the picture
+    /// (UnitView.PickUnit asks the camera itself only about the others; four questions each for 1 500 gnomes took over a millisecond).
+    /// </summary>
+    bool MayBeAt(in Vector3 pos, Vector2 screen, Vector2 size)
+    {
+        if (!_cull) return true;
+        var p = _toCamera * pos;
+        float ahead = -p.Z;
+        if (ahead < 1f) return ahead > -1f; // at the camera itself: ask it
+        float scale = size.Y * 0.5f / (ahead * _tanY); // pixels a metre
+        float x = size.X * 0.5f + p.X * scale - screen.X, y = size.Y * 0.5f - p.Y * scale - screen.Y;
+        float reach = Mathf.Max(14f, scale * 2f) + 4f;
+        return x * x + y * y <= reach * reach;
     }
 
     /// <summary>Is a figure at pos within the picture, or less than margin (m) outside of it?</summary>
