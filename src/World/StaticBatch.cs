@@ -172,7 +172,7 @@ public static class StaticBatch
             }
             foreach (var (name, mesh, cast, mask) in shared.Meshes)
             {
-                var copy = new MeshInstance3D { Name = small ? "Small" + name : name, Mesh = mesh, CastShadow = cast, Layers = mask };
+                var copy = new MeshInstance3D { Name = small ? name.Replace("Batched", "BatchedSmall") : name, Mesh = mesh, CastShadow = cast, Layers = mask };
                 if (small) copy.SetMeta(SmallPartsMeta, true);
                 model.AddChild(copy);
                 MeshesShared++;
@@ -269,7 +269,7 @@ public static class StaticBatch
         foreach (var ((cast, mask, detail), mesh) in byNode)
         {
             string name = detail ? DetailName : n == 0 ? "Batched" : $"Batched{n}";
-            var node = new MeshInstance3D { Name = small ? "Small" + name : name, Mesh = mesh, CastShadow = cast, Layers = mask };
+            var node = new MeshInstance3D { Name = small ? name.Replace("Batched", "BatchedSmall") : name, Mesh = mesh, CastShadow = cast, Layers = mask };
             if (small) node.SetMeta(SmallPartsMeta, true);
             model.AddChild(node);
             made.Add((name, mesh, cast, mask));
