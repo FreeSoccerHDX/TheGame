@@ -50,7 +50,7 @@
 .PARAMETER NetTimeoutMs  ENet timeout of the multiplayer games (default 60000 instead of the game's 12 s): under the load of
                        ~25 games a client can stall longer than 12 s while it loads the world and was dropped.
 .PARAMETER TimeoutMinutes  A shard still running this long after its own start is stopped and counted as failed (default 45).
-.PARAMETER CpuShare    Share of the logical CPU cores the run may use (default 0.75). The script pins itself to that many
+.PARAMETER CpuShare    Share of the logical CPU cores the run may use (default 1, see -MinFree). The script pins itself to that many
                        cores and runs at BelowNormal priority; every Godot, dotnet and mp_test process it starts inherits
                        both, so the PC stays usable (about 70-80 % load). 1 = all cores.
 .PARAMETER OtherCpu    Before the build and before the reruns: wait until programs outside the tests (everything that does not run
@@ -60,7 +60,11 @@
 .PARAMETER OtherWaitMinutes  Longest such wait (default 60); then the run starts anyway, with a warning.
 .PARAMETER DryRun      Only print the shards.
 .PARAMETER NoRetry     No reruns: every red check is a failure (exit 1).
-.PARAMETER RetryParallel  Reruns at the same time (default 3, at most one per worker copy).
+.PARAMETER MinFree     Percent of CPU, RAM, GPU and GPU memory that stay free for the user (default 15, 0 = no check). While one of
+                       them is shorter, no further test starts; running ones go on. With clearly more free (10 points) the
+                       next one starts, one every 20 s, so a run is as fast as the PC allows. -Load and -RetryParallel
+                       are only the upper limits.
+.PARAMETER RetryParallel  Reruns at the same time (default 6, at most one per worker copy).
 .PARAMETER RetryMaxKeys   With more reruns than this for red keys nothing is rerun (default 25).
 .PARAMETER RetryOf     Tag or folder of a finished run: read its logs again and do its reruns now (after -NoRetry or an
                        interrupted run); no build, no shards. With -DryRun only print what would be rerun and, where the
@@ -78,9 +82,9 @@ param(
     [string]$Project = '',
     [string]$Tag = '',
     [string]$WorkRoot = '',
-    [int]$TourShards = 5,
+    [int]$TourShards = 8,
     [int]$MpShards = 10,
-    [int]$Load = 9,
+    [int]$Load = 24,
     [string]$Only = '',
     [string]$MpOnly = '',
     [switch]$SkipBuild,
@@ -88,14 +92,15 @@ param(
     [int]$PortBase = 47200,
     [int]$TimeoutMinutes = 45,
     [int]$NetTimeoutMs = 60000,
-    [double]$CpuShare = 0.75,
-    [int]$OtherCpu = 40,
+    [double]$CpuShare = 1,
+    [int]$MinFree = 15,
+    [int]$OtherCpu = 0,
     [int]$OtherWaitMinutes = 60,
     [switch]$DryRun,
     [switch]$SkipCore,
     [switch]$ShowAll,
     [switch]$NoRetry,
-    [int]$RetryParallel = 3,
+    [int]$RetryParallel = 6,
     [int]$RetryMaxKeys = 25,
     [string]$RetryOf = '',
     [string]$Godot = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
@@ -104,7 +109,7 @@ param(
 $ErrorActionPreference = 'Stop'
 function Write-Info([string]$text) { if ($ShowAll -or $DryRun) { Write-Host $text } }
 # 0.43: limit the run to a share of the cores (children inherit affinity and priority)
-if ($CpuShare -gt 0 -and $CpuShare -lt 1 -and -not $DryRun) {
+if ($CpuShare -gt 0 -and -not $DryRun) {
     $cores = [Environment]::ProcessorCount
     $use = [Math]::Max(1, [Math]::Min($cores, [int][Math]::Floor($cores * $CpuShare)))
     $self = [System.Diagnostics.Process]::GetCurrentProcess()
@@ -370,6 +375,53 @@ function Wait-OtherCpu([string]$before) {
     }
     if ($told) { Write-Host ("CPU wieder frei nach {0:0} min" -f ((Get-Date) - $since).TotalMinutes) }
 }
+# 0.52.1: room for one more test? Free share of CPU, RAM, GPU and GPU memory, averaged over the last 20 s.
+$script:roomSamples = New-Object System.Collections.Generic.List[object]
+$script:roomStart = [DateTime]::MinValue   # last test started
+$script:roomSince = $null                  # waiting since, with nothing running
+$script:roomTold = ''
+$script:smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+function Add-RoomSample {
+    $idle = [long]0; $kernel = [long]0; $user = [long]0
+    $null = [GwCpu]::GetSystemTimes([ref]$idle, [ref]$kernel, [ref]$user)
+    $os = Get-CimInstance Win32_OperatingSystem
+    $gpu = 100.0; $vram = 100.0
+    if ($script:smi) {
+        try {
+            $v = "$(& $script:smi --query-gpu=utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits | Select-Object -First 1)" -split ','
+            $gpu = 100.0 - [double]$v[0]; $vram = 100.0 - 100.0 * [double]$v[1] / [double]$v[2]
+        } catch { }
+    }
+    $script:roomSamples.Add([pscustomobject]@{ At = Get-Date; Idle = $idle; All = ($kernel + $user); Ram = 100.0 * $os.FreePhysicalMemory / $os.TotalVisibleMemorySize; Gpu = $gpu; Vram = $vram })
+    while ($script:roomSamples.Count -gt 2 -and ((Get-Date) - $script:roomSamples[1].At).TotalSeconds -gt 20) { $script:roomSamples.RemoveAt(0) }
+}
+function Test-Room([int]$busy) {
+    if ($MinFree -le 0) { return $true }
+    $last = if ($script:roomSamples.Count) { $script:roomSamples[$script:roomSamples.Count - 1].At } else { [DateTime]::MinValue }
+    if (((Get-Date) - $last).TotalSeconds -ge 4) { Add-RoomSample }
+    # The game started last has to show its load first.
+    if ($script:roomSamples.Count -lt 3 -or ((Get-Date) - $script:roomStart).TotalSeconds -lt 20) { return $false }
+    $a = $script:roomSamples[0]; $b = $script:roomSamples[$script:roomSamples.Count - 1]
+    $free = [ordered]@{
+        'CPU' = 100.0 * ($b.Idle - $a.Idle) / [Math]::Max([double]1, [double]($b.All - $a.All))
+        'RAM' = $b.Ram
+        'GPU' = ($script:roomSamples | Measure-Object Gpu -Average).Average
+        'GPU-Speicher' = $b.Vram
+    }
+    $short = $free.GetEnumerator() | Sort-Object Value | Select-Object -First 1
+    $need = $MinFree + $(if ($busy -gt 0) { 10 } else { 0 })
+    if ($busy -gt 0) { $script:roomSince = $null } elseif (-not $script:roomSince) { $script:roomSince = Get-Date }
+    $ok = $short.Value -ge $need
+    if (-not $ok -and $busy -eq 0) {
+        if ($script:roomTold -ne $short.Key) { $script:roomTold = $short.Key; Write-Host ("Nur {0:0} % {1} frei: warte mit dem naechsten Test auf {2} % (hoechstens {3} min)" -f $short.Value, $short.Key, $need, $OtherWaitMinutes) }
+        if (((Get-Date) - $script:roomSince).TotalMinutes -ge $OtherWaitMinutes) { Write-Host 'WARNUNG: der PC bleibt belegt, Start trotzdem'; $ok = $true }
+    }
+    if ($ok) {
+        $script:roomStart = Get-Date; $script:roomSince = $null; $script:roomTold = ''
+        Write-Info ("room: {0}; running {1}" -f (($free.GetEnumerator() | ForEach-Object { '{0} {1:0} %' -f $_.Key, $_.Value }) -join ', '), $busy)
+    }
+    return $ok
+}
 $otherLoad = New-Object System.Collections.Generic.List[double] # one value per 5 s while the shards run
 if (-not $RetryOf) { Wait-OtherCpu 'dem Testlauf' }
 
@@ -485,6 +537,7 @@ if ($RetryOf) {
             $r = $queue[0]; $used = 0
             foreach ($x in $pending) { $used += Get-LoadOf $x }
             if ($pending.Count -gt 0 -and $used + (Get-LoadOf $r) -gt $Load) { break }
+            if (-not (Test-Room $pending.Count)) { break }
             $queue.RemoveAt(0)
             $r.Proc = Start-TestProc $r.Shard.Kind $r.Shard.Keys $copies[$r.Shard.Name] $r.Run $r.Port $r.Out $r.Shard.Connection
             $r.Started = Get-Date
@@ -803,6 +856,7 @@ function Invoke-Units($todo) {
             }
             $busy = @($places | Where-Object { $_.Unit }).Count
             $next = $null
+            if (($queue.Count -or ($busy -eq 0 -and $coreUnits.Count)) -and -not (Test-Room $busy)) { continue }
             if ($queue.Count) { $next = $queue.Dequeue() } elseif ($busy -eq 0 -and $coreUnits.Count) { $next = $coreUnits[0]; $coreUnits = @() }
             if (-not $next) { continue }
             Write-Info ("{0:mm\:ss} {1} alone: {2}" -f ((Get-Date) - $t0), $next.Name, (Get-UnitTitle $next))
@@ -810,7 +864,7 @@ function Invoke-Units($todo) {
             else { $p.Proc = Start-TestProc $next.Kind $next.Keys $copyList[$p.Nr - 1] (Join-Path $WorkDir "retry\$($next.Name)") ($PortBase + 20 * ($mpIndex + $p.Nr)) (Join-Path $LogDir "$($next.Name).log") $next.Connection }
             $p.Started = Get-Date; $p.Unit = $next
         }
-        if (@($places | Where-Object { $_.Unit }).Count -eq 0) { break }
+        if (@($places | Where-Object { $_.Unit }).Count -eq 0 -and $queue.Count -eq 0 -and $coreUnits.Count -eq 0) { break }
         Start-Sleep -Seconds 2
     }
 }
