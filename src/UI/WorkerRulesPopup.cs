@@ -24,7 +24,10 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
 
     readonly Label _level, _levelInfo, _empty;
     readonly VBoxContainer _rows;
-    readonly Button _addStock, _addSquad, _addAlarm, _addWorkers, _addPause;
+    readonly Button _addStock, _addSquad, _addWorkers, _addPause, _own;
+    readonly Control _ownBox, _ownAdd;
+    readonly Dictionary<string, (CheckButton Switch, Label State)> _presets = new();
+    bool _ownOpen;
     static List<BuildingDef> _workplaces;
     static List<BuildingDef> Workplaces => _workplaces ??= BuildingDatabase.All.Where(IntelligenceRules.CanPause).OrderBy(d => d.Name).ToList();
     List<WorkerRule> _rules = new();
@@ -38,7 +41,7 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
     public bool IsOpen => Visible;
     /// <summary>Text of the level line and the rows (tests).</summary>
     public string Text => string.Join(" | ", new[] { _level.Text }.Concat(_rows.GetChildren().OfType<Control>().Select(RowText)));
-    /// <summary>Screen rectangle of a named button ("AddStock", "AddWorkers", "AddSquad", "AddPause", "AddAlarm", "Remove_0", "Close"), tests.</summary>
+    /// <summary>Screen rectangle of a named button ("AddStock", "AddWorkers", "AddSquad", "AddPause", "Own", "Preset_alarm", "Remove_0", "Close"), tests.</summary>
     public Rect2 ButtonRect(string name) => FindChild(name, true, false) is Control c && c.IsVisibleInTree() ? c.GetGlobalRect() : new Rect2();
     /// <summary>Number of rule rows shown (tests).</summary>
     public int RowCount => _rows.GetChildCount();
@@ -78,6 +81,19 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
         _levelInfo.CustomMinimumSize = new Vector2(760, 0);
         col.AddChild(_levelInfo);
 
+        var ready = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(760, 0) };
+        ready.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+        col.AddChild(ready);
+        var presets = CraftingStyle.Quiet(UiTheme.VBox(6));
+        ready.AddChild(presets);
+        foreach (var p in RulePresets.All) presets.AddChild(PresetRow(p));
+
+        _own = CraftingStyle.SmallButton("", 0, 30, 14);
+        _own.Name = "Own";
+        _own.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        _own.Pressed += () => ShowOwn(!_ownOpen);
+        col.AddChild(_own);
+
         var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(760, 0) };
         box.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
         col.AddChild(box);
@@ -95,13 +111,45 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
             () => new WorkerRule { Subject = "item.wood", Below = true, Amount = 50, Action = IntelligenceRules.ActionPriority, Category = "wood", Value = JobRules.VeryHigh });
         _addSquad = AddButton("AddSquad", "+ Trupp", "Wenn Nahrung < 50, dann ein Trupp von 2 Arbeitern für Nahrung",
             () => new WorkerRule { Subject = VillageRules.Food, Below = true, Amount = 50, Action = IntelligenceRules.ActionSquad, Category = "food", Value = 2 });
-        _addAlarm = AddButton("AddAlarm", "+ Alarm bei Feinden", "Wenn Feinde im Dorf > 0, dann Alarm. Entwarnung nach 10 s Ruhe.",
-            () => new WorkerRule { Subject = IntelligenceRules.Enemies, Below = false, Amount = 0, Action = IntelligenceRules.ActionAlarm });
         _addWorkers = AddButton("AddWorkers", "+ Arbeiterzahl", "Im Winter mindestens 2 Arbeiter beim Holz",
             () => new WorkerRule { Subject = IntelligenceRules.Season, Param = SeasonRules.Winter.ToString(), Below = false, Amount = 0, Action = IntelligenceRules.ActionLeast, Category = "wood", Value = 2 });
         _addPause = AddButton("AddPause", "+ Betriebspause", "Wenn Holz < 20 %, dann pausiert die Köhlerei",
             () => new WorkerRule { Subject = "item.wood", Below = true, Percent = true, Amount = 20, Action = IntelligenceRules.ActionPause, Building = SmeltRules.Kiln });
-        foreach (var b in new[] { _addStock, _addWorkers, _addSquad, _addPause, _addAlarm }) add.AddChild(b);
+        foreach (var b in new[] { _addStock, _addWorkers, _addSquad, _addPause }) add.AddChild(b);
+        (_ownBox, _ownAdd) = (box, add);
+        ShowOwn(false);
+    }
+
+    /// <summary>0.54: a ready-made rule: switch, name, what it does, whether it works right now.</summary>
+    Control PresetRow(RulePreset p)
+    {
+        var row = CraftingStyle.Quiet(UiTheme.HBox(10));
+        var check = new CheckButton { Name = $"Preset_{p.Key}", Text = p.Name, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(230, 30) };
+        check.AddThemeFontSizeOverride("font_size", 15);
+        check.Toggled += on => Raise(RulePresets.Switch(p, _rules, on));
+        row.AddChild(check);
+        var info = CraftingStyle.Text(p.Info, 13, UiTheme.TextDim);
+        info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(info);
+        var state = CraftingStyle.Text("", 13, UiTheme.Positive, bold: true);
+        state.CustomMinimumSize = new Vector2(50, 0);
+        row.AddChild(state);
+        _presets[p.Key] = (check, state);
+        return row;
+    }
+
+    /// <summary>0.54: folds the player's own if-then rules out or in.</summary>
+    public void ShowOwn(bool open)
+    {
+        _ownOpen = open;
+        _ownBox.Visible = _ownAdd.Visible = open;
+        OwnText();
+    }
+
+    void OwnText()
+    {
+        int own = RulePresets.OwnCount(_rules);
+        _own.Text = (own == 0 ? "Eigene Regeln" : $"Eigene Regeln ({own})") + (_ownOpen ? " ▴" : " ▾");
     }
 
     const string Help = "Eine Vorratsregel gibt nach, wenn der Vorrat 10 % über der Schwelle liegt.\nSpätere Regeln gehen vor.\n% = Anteil am Lagerplatz dieser Ware";
@@ -113,7 +161,7 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
         b.TooltipText = tip;
         b.Pressed += () =>
         {
-            if (_rules.Count >= IntelligenceRules.MaxRules) return;
+            if (RulePresets.OwnCount(_rules) >= IntelligenceRules.MaxOwnRules) return;
             var list = _rules.Select(r => r.Clone()).ToList();
             list.Add(make());
             Raise(list);
@@ -171,21 +219,29 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
             _rows.RemoveChild(c); // out at once: the new rows reuse the names
             c.QueueFree();
         }
+        var hidden = RulePresets.Hidden(_rules);
+        int own = 0;
         for (int i = 0; i < _rules.Count; i++)
+            if (!hidden[i]) _rows.AddChild(Row(i, ++own, _rules[i], data, level));
+        _empty.Visible = own == 0;
+        foreach (var p in RulePresets.All)
         {
-            var row = Row(i, _rules[i], data, level);
-            _rows.AddChild(row);
+            var (check, state) = _presets[p.Key];
+            bool on = RulePresets.IsOn(p, _rules);
+            check.SetPressedNoSignal(on);
+            check.Disabled = !enabled || level < IntelligenceRules.ProgramLevel;
+            state.Text = on && level >= IntelligenceRules.ProgramLevel && RulePresets.IsActive(p, data) ? "aktiv" : "";
         }
-        _empty.Visible = _rules.Count == 0;
-        bool room = _rules.Count < IntelligenceRules.MaxRules;
-        foreach (var b in new[] { _addStock, _addWorkers, _addSquad, _addPause, _addAlarm }) b.Disabled = !enabled || !room || level < IntelligenceRules.ProgramLevel;
+        OwnText();
+        bool room = own < IntelligenceRules.MaxOwnRules;
+        foreach (var b in new[] { _addStock, _addWorkers, _addSquad, _addPause }) b.Disabled = !enabled || !room || level < IntelligenceRules.ProgramLevel;
     }
 
-    Control Row(int index, WorkerRule r, WorkerRulesData data, int level)
+    Control Row(int index, int number, WorkerRule r, WorkerRulesData data, int level)
     {
         var row = CraftingStyle.Quiet(UiTheme.HBox(6));
         row.Name = $"Rule_{index}";
-        row.AddChild(CraftingStyle.Text($"{index + 1}. Wenn", 14, UiTheme.Text, bold: true));
+        row.AddChild(CraftingStyle.Text($"{number}. Wenn", 14, UiTheme.Text, bold: true));
 
         var subject = Options($"Subject_{index}", IntelligenceRules.Subjects.Select(IntelligenceRules.SubjectName), Array.IndexOf(IntelligenceRules.Subjects, r.Subject), 150);
         if (subject.Selected < 0)

@@ -221,7 +221,7 @@
       "title": "Arbeiter-Stufen",
       "category": "arbeiter",
       "aliases": ["Arbeiter-Stufe"],
-      "text": "Neue Welten beginnen auf Arbeiter-Stufe 1 (beim Anlegen einstellbar). Höhere erforschst du im Dorfzentrum unter „Forschung und Zeitalter“, der Reiter „Arbeit“ zeigt die jetzige.\n\n- 0 Befehle: nur was du sagst\n- 1 Wiederholen: bleiben an ihrer Arbeit\n- 2 Dorf koordiniert: suchen sich Aufträge selbst\n- 3 Selbstständig\n- 4 Programmierbar: Wenn-dann-Regeln\n- 5 Vernetzt: Der freie Arbeiter mit dem kürzesten Weg übernimmt den Auftrag",
+      "text": "Neue Welten beginnen auf Arbeiter-Stufe 1 (beim Anlegen einstellbar). Höhere erforschst du im Dorfzentrum unter „Forschung und Zeitalter“, der Reiter „Arbeit“ zeigt die jetzige.\n\n- 0 Befehle: nur was du sagst\n- 1 Wiederholen: bleiben an ihrer Arbeit\n- 2 Dorf koordiniert: suchen sich Aufträge selbst\n- 3 Selbstständig\n- 4 Programmierbar: fertige Regeln zum Einschalten und eigene Wenn-dann-Regeln\n- 5 Vernetzt: Der freie Arbeiter mit dem kürzesten Weg übernimmt den Auftrag",
       "see": ["wiki.jobs"],
     },
     {

@@ -86,6 +86,7 @@ public partial class Main
                 UseBuildingNow(tc);
                 await Frames(3);
                 VillageWindow.Find(_hud)?.ShowTab(VillageWindow.TabWork); // 0.39: Arbeiterregeln sit on the tab "Arbeit"
+                VillageWindow.Find(_hud)?.Rules.ShowOwn(true); // 0.54: the own rules are folded in at first
                 await Frames(2);
                 return VillageWindow.Find(_hud);
             }
@@ -223,11 +224,11 @@ public partial class Main
             bool ok3 = level4 && squadAdded && woodPicked && recruited && rulesText.Contains("Trupp") && panel.Contains(IntelligenceRules.LevelText(4)) && panel.Contains("Trupp Holz (Regel 1)");
             GD.Print($"[auto] intelligence: level 4 {level4}, squad rule by click {squadAdded}, wood chosen {woodPicked}, members {Members()} chopping {recruited}, rules '{rulesText}', panel '{panel}' ok={ok3}");
 
-            // 4) "+ Alarm bei Feinden": a wolf in the village shelters the workers; all-clear by itself after 10 calm seconds.
+            // 4) the switch "Alarm bei Feinden": a wolf in the village shelters the workers; all-clear by itself after 10 calm seconds.
             window = await OpenTownCentre();
             if (window != null && !window.Rules.IsOpen) await ClickRulesButton(window);
             await Frames(10); // the popup settles above the window
-            var alarmRect = window?.Rules.ButtonRect("AddAlarm") ?? new Rect2();
+            var alarmRect = window?.Rules.ButtonRect("Preset_alarm") ?? new Rect2();
             if (alarmRect.Size.X > 0) Click(alarmRect.GetCenter());
             bool alarmAdded = await WaitFor(() => store.RulesOf(team)?.Rules.Count == 2, 3);
             window?.Close();

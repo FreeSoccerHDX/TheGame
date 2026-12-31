@@ -96,7 +96,8 @@ public static class IntelligenceRules
     public const string Enemies = "enemies";
     /// <summary>Subjects about the village itself: idle workers, workers in a category, buildings with a full output, season, night.</summary>
     public const string Idle = "idle", Workers = "workers", Output = "output", Season = "season", Night = "night";
-    public const int MaxRules = 16;
+    /// <summary>Rules of a team, and how many of them the player may add himself (0.54: the rest is room for RulePresets).</summary>
+    public const int MaxRules = 28, MaxOwnRules = 16;
     public const int MaxSquad = 20, MaxWorkers = 999;
     public const int MaxAmount = 100000;
     /// <summary>The rules are looked at this often (seconds of play time).</summary>

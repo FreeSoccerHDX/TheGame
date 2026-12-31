@@ -176,7 +176,8 @@ public sealed partial class GameAuthority
             if (u.Team != team || u.Squad == 0) continue;
             int k = u.Squad - 1;
             if (k < clean.Count && k < old.Rules.Count && old.Rules[k].SameAs(clean[k])) continue;
-            u.Squad = 0;
+            int moved = k < old.Rules.Count ? clean.FindIndex(old.Rules[k].SameAs) : -1; // 0.54: a preset switched in front: the squad stays together
+            u.Squad = (byte)(moved + 1);
             _unitsDirty.Add(u.Id);
             released = true;
         }

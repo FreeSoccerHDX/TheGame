@@ -528,6 +528,16 @@
     "{0} Skillpunkt": "{0} {0|skill point|skill points}",
     "{0} Skillpunkte": "{0} {0|skill point|skill points}"
   },
+  "src/Game/RulePresets54.cs": {
+    "Vorräte ausgleichen": "Balance supplies",
+    "Holz oder Stein unter 25 %, Nahrung unter 100: sehr hohe Priorität": "Wood or stone below 25%, food below 100: very high priority",
+    "Rohstoffe schonen": "Save raw materials",
+    "Unter 10 % Holz pausieren Sägewerk und Köhlerei, unter 10 % Stein die Ziegelei": "Below 10% wood the sawmill and charcoal kiln pause, below 10% stone the brickworks",
+    "Wintervorrat": "Winter supplies",
+    "Im Herbst sehr hohe Priorität für Nahrung und Holz": "Very high priority for food and wood in autumn",
+    "Alarm bei Feinden": "Alarm when enemies come",
+    "Feinde im Dorf: Arbeiter gehen in Deckung, nach 10 s Ruhe wieder an die Arbeit": "Enemies in the village: workers take cover, back to work after 10 s of quiet"
+  },
   "src/Game/ShipTrade.cs": {
     "Dein Held muss diese Siedlung erst besuchen": "Your hero has to visit this settlement first",
     "Diese Siedlung gibt es nicht mehr": "This settlement no longer exists",
