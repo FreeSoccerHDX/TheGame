@@ -5,6 +5,18 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 <!-- tools/build_release.ps1 copies the section "## <version>" into the release notes. -->
 
+## 0.54.2
+
+**Behoben**
+
+- **Abriss-Werkzeug:** Die roten Kästen blieben manchmal stehen, wenn man das Werkzeug mit gedrückter Strg-Taste verlassen hat.
+- **Esc** schließt jetzt das Ausbau-Fenster (etwa an Mine und Brunnen), statt das Pausenmenü zu öffnen.
+- **Spielstände:** Kann eine Datei der Welt nicht gelesen werden (Dorf, Einheiten, Forschung, Helden und weitere), bleibt sie jetzt als Kopie mit der Endung `.unreadable` erhalten, bevor neu gespeichert wird.
+- **Namen** von Clans, Portalen und Wegpunkten können keine unsichtbaren Zeichen mehr enthalten. Damit ließ sich ein anderer Clan nachahmen.
+- **Mods:** `"resourceMode": "unbegrenzt"` wirkt jetzt wie `"unlimited"`.
+
+**Mehrspieler:** Protokoll 39 wie 0.54.0 und 0.54.1. Welten aus 0.54 laden weiter.
+
 ## 0.54.1
 
 **Geändert**
