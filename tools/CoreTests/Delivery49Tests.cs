@@ -20,6 +20,7 @@ public static class Delivery49Tests
         add("delivery49: the warning before an update names worlds and versions", Warning);
         add("delivery49: the quiet check runs once per day", CheckDue);
         add("delivery49: leftovers of an update go after the first start, one backup stays", CleanUp);
+        add("delivery49: the update window swaps the program files all or none", SwapFiles);
         add("delivery49: the version in the Windows settings follows the update", ShownVersion);
         add("delivery49: the bug report hides user folder, addresses and ids", Report);
         add("delivery49: player builds ignore the test switches only", Switches);
@@ -89,8 +90,34 @@ public static class Delivery49Tests
         Assert.False(UpdateRules.CleanUp(dir, "0.50.0"), "second start: nothing to do");
         Assert.Equal("0.50.0", UpdateRules.VersionOfHelper("#!/bin/sh\nNEW_VERSION='0.50.0'\n"), "Linux helper");
         // The helpers of the updater really name the version that way.
-        string updater = Read("src", "Core", "Updater.cs");
-        Assert.True(Regex.IsMatch(updater, @"\$NewVersion\s*= \{Ps\(") && updater.Contains("NEW_VERSION={Sh("), "helper scripts");
+        string updater = Read("src", "Core", "Updater.cs"), window = Read("src", "Core", "Updater.Window.cs");
+        Assert.True(Regex.IsMatch(updater, @"\$NewVersion\s*= \{Ps\(") && window.Contains("NEW_VERSION='{"), "helper scripts");
+    }
+
+    /// <summary>The update window swaps the program files: all of them, or none when one is in use.</summary>
+    static void SwapFiles()
+    {
+        string dir = Program.NewTempFolder("updateswap");
+        string P(string name) => Path.Combine(dir, name);
+        void Put(string name, string text) => File.WriteAllText(P(name), text);
+        Put("a", "old a");
+        Put("b", "old b");
+        foreach (string n in new[] { "a", "b", "c" }) Put(n + ".gw-new", "new " + n);
+        var all = new[] { P("a"), P("c"), P("b") };
+        using (new FileStream(P("b"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            bool refused = FileSwap.Run(all) != null;
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.True(refused, "a file in use stops it");
+                Assert.True(File.ReadAllText(P("a")) == "old a" && !File.Exists(P("c")), "everything is back");
+                Assert.Equal(2, Directory.GetFiles(dir).Length, "no half copies left");
+            }
+        }
+        foreach (string n in new[] { "a", "b", "c" }) Put(n + ".gw-new", "new " + n);
+        Assert.True(FileSwap.Run(all) == null, "nothing in the way");
+        Assert.True(File.ReadAllText(P("a")) == "new a" && File.ReadAllText(P("b")) == "new b" && File.ReadAllText(P("c")) == "new c", "all new");
+        Assert.Equal(3, Directory.GetFiles(dir).Length, "no old files left");
     }
 
     static void ShownVersion()

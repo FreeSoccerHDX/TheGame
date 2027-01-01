@@ -276,6 +276,10 @@
     "Vorspulen angehalten: Arbeiter hungern.": "Fast-forward stopped: workers are starving.",
     "Vorspulen angehalten: Dein Held verliert Leben.": "Fast-forward stopped: your hero is losing health."
   },
+  "src/Game/FileSwap.cs": {
+    "Eine Spieldatei ist noch in Benutzung, deine bisherige Version ist wiederhergestellt. Läuft das Spiel oder ein Server noch? {0}": "A game file is still in use, your previous version has been restored. Is the game or a server still running? {0}",
+    "Die Installation ist fehlgeschlagen, und einige Dateien ließen sich nicht zurücksetzen. Bitte installiere das Spiel neu. {0}": "The installation failed, and some files could not be restored. Please reinstall the game. {0}"
+  },
   "src/Game/GameSpeed44.cs": {
     "Spieltempo 1×: ein anderer Spieler ist verbunden": "Game speed 1×: another player is connected",
     "Das Spieltempo ist in dieser Welt aus (Welt-Einstellung).": "Game speed is off in this world (world setting).",
@@ -642,6 +646,23 @@
     "Signale des Clans (Taste {0}: {1})": "Signals of the clan (key {0}: {1})",
     "{0} · in einer Höhle": "{0} · in a cave",
     "{0} · an der Oberfläche": "{0} · on the surface"
+  },
+  "src/Main/MainUpdateWindow.cs": {
+    "Bereite das Update vor …": "Preparing the update …",
+    "Gnomeworks – Update": "Gnomeworks – Update",
+    "Nichts wurde installiert": "Nothing was installed",
+    "Du spielst weiter mit deiner Version.": "You keep playing your version.",
+    "Update abgebrochen": "Update cancelled",
+    "Es wurde nichts verändert, du kannst mit deiner Version weiterspielen.": "Nothing was changed, you can keep playing your version.",
+    "Das Update ist fehlgeschlagen": "The update failed",
+    "Version {0} ist installiert": "Version {0} is installed",
+    "Deine Welten, Einstellungen und eigenen Mods sind unverändert.": "Your worlds, settings and own mods are unchanged.",
+    "Spiel starten": "Start game",
+    "Das Spiel ließ sich nicht starten": "The game could not be started",
+    "Lade Version {0} herunter …": "Downloading version {0} …",
+    "{0} · noch {1} s": "{0} · {1} s left",
+    "Update": "Update",
+    "Dorf im Zeitraffer · Tag {0} · {1} Gebäude · {2} Gnome": "Village in fast motion · Day {0} · {1} buildings · {2} gnomes"
   },
   "src/Main/MainWaypoints.cs": {
     "Wegpunkte (eigene und geteilte) mit Symbol und Namen\nUmschalt+Klick auf die Karte setzt einen neuen,\nKlick auf einen Wegpunkt öffnet ihn.\nAus: auch auf dem Kompass und in der Welt ausgeblendet.": "Waypoints (yours and shared ones) with icon and name\nShift+click on the map places a new one,\na click on a waypoint opens it.\nOff: also hidden on the compass and in the world.",

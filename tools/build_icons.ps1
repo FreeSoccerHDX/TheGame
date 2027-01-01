@@ -34,7 +34,7 @@ function Invoke-Godot([string[]]$Arguments, [string]$What) {
 dotnet build (Join-Path $project 'Gnomeworks.csproj') -v q -nologo
 if ($LASTEXITCODE -ne 0) { throw 'the build failed' }
 
-$arguments = @('--path', $project, '--disable-vsync', '--position', '3000,2000', 'res://src/Tour/IconSheet.tscn', '--', "--icons-out=$target")
+$arguments = @('--audio-driver', 'Dummy', '--path', $project, '--disable-vsync', '--position', '3000,2000', 'res://src/Tour/IconSheet.tscn', '--', "--icons-out=$target")
 if ($Only.Count -gt 0) { $arguments += '--icons-only=' + ($Only -join ',') }
 Invoke-Godot $arguments 'drawing the icons'
 if (-not $OutDir) { Invoke-Godot @('--headless', '--path', $project, '--import') 'the import' }

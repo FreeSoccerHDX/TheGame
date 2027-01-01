@@ -209,7 +209,7 @@ Signale: Strg+C, SIGTERM und SIGHUP speichern und beenden wie das Schließen des
 4. Updater: Zip kopieren, in `build_info.txt` eine höhere Version eintragen, dann
    `Gnomeworks.console.exe -- --update-auto --update-test-zip=<zip> --update-no-restart --update-dir=<o> --update-shots=<o>`
    (optional `--update-test-mbps=25` oder `--update-test-url=http://127.0.0.1:<port>/<zip>`); `update.log` zeigt den
-   Download in 10-%-Schritten und den Helfer, der Spielordner danach die neue `build_info.txt`. 0.43: Liegt eine
+   Download in 10-%-Schritten und das Update-Fenster (eine Kopie des Spiels in `<o>\window`), der Spielordner danach die neue `build_info.txt`. 0.43: Liegt eine
    `SHA256SUMS` neben dem Test-Zip, wird gegen sie geprüft (falsche Summe = Abbruch); ohne sie steht „Testpaket ohne
    SHA256SUMS“ im Log. 0.49: Steht in der `build_info.txt` des Test-Zips ein anderes `worldformat=` und gibt es Welten, fragt der
    Dialog nach und `--update-auto` bleibt dort stehen. Echte Releases ohne passende Prüfsumme werden nie installiert.

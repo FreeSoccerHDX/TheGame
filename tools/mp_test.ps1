@@ -100,7 +100,7 @@ function Start-Game([string]$name, [string[]]$gameArgs, [switch]$Server) {
     }
     $all = @()
     if ($Server -or -not $Windowed) { $all += '--headless' }
-    $all += @('--path', $Project, '--') + $gameArgs
+    $all += @('--audio-driver', 'Dummy', '--path', $Project, '--') + $gameArgs
     foreach ($a in $gameArgs) { if ($a -like '--stop-file=*') { Remove-Item -LiteralPath $a.Substring(12) -Force -ErrorAction SilentlyContinue } } # left by an earlier run it would end the server at once
     # --quit-after only ends a server whose script died: with slow games it must not end the test's server.
     $all = @($all | ForEach-Object { if ($_ -match '^--quit-after=(\d+)$') { "--quit-after=$([Math]::Max([int]$Matches[1], 7200))" } else { $_ } })

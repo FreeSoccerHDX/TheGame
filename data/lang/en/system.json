@@ -114,7 +114,22 @@
     "save elsewhere": "save elsewhere",
     "Gnomeworks {0}": "Gnomeworks {0!}"
   },
+  "src/Core/Updater.Window.cs": {
+    "Öffne das Update-Fenster …": "Opening the update window …",
+    "Ein Update-Fenster ist schon offen.": "An update window is already open.",
+    "Das Update-Fenster ließ sich nicht öffnen.": "The update window could not be opened.",
+    "Das Update-Fenster ließ sich nicht öffnen: {0}": "The update window could not be opened: {0}",
+    "Kopie des Update-Fensters entfernt.": "Copy of the update window removed.",
+    "Warte, bis das Spiel beendet ist …": "Waiting for the game to close …",
+    "Installiere die neue Version …": "Installing the new version …",
+    "Die neue Version ließ sich nicht kopieren, deine bisherige ist unverändert: {0}": "The new version could not be copied, your current one is unchanged: {0}",
+    "NEW_VERSION='{0}'": "NEW_VERSION='{0}'",
+    "Das Spiel läuft noch. Bitte beende es und versuche es erneut. Es wurde nichts verändert.": "The game is still running. Please close it and try again. Nothing was changed.",
+    "Das Spiel ließ sich nicht starten: {0}": "The game could not be started: {0}"
+  },
   "src/Core/Updater.cs": {
+    "Für dieses Betriebssystem gibt es keine fertige Version.": "There is no ready-made version for this operating system.",
+    "Aufräumen: {0}": "Cleanup: {0!}",
     "Spiel starten.cmd": "Spiel starten.cmd",
     "Für dieses Betriebssystem gibt es keine fertige Version. Bitte manuell aktualisieren: {0}": "There is no ready-made version for this operating system. Please update manually: {0!}",
     "Der Update-Ordner liegt im Spielordner (oder umgekehrt) – Installation nicht möglich.": "The update folder is inside the game folder (or the other way around) – cannot install.",
@@ -167,7 +182,6 @@
     "Versionskonflikt: Das Paket enthält Version {0}, das Release heißt {1}.": "Version conflict: The package contains version {0}, the release is called {1!}.",
     "Das Paket enthält kein „{0}“.": "The package contains no “{0!}”.",
     "Sichere die installierte Version …": "Backing up the installed version …",
-    "Für dieses Betriebssystem gibt es keine fertige Version.": "There is no ready-made version for this operating system.",
     "Das Paket ist für „{0}“, dieses Spiel läuft unter „{1}“.": "The package is for “{0!}”, but this game runs on “{1!}”.",
     "Das Paket enthält keinen Ordner „{0}“.": "The package contains no folder “{0!}”.",
     "Keine Schreibrechte im Spielordner {0}: {1}": "No write permission in the game folder {0!}: {1!}",
@@ -192,15 +206,11 @@
     "$DryRun          = {0}": "$DryRun          = {0}",
     "$NoRestart       = {0}": "$NoRestart       = {0}",
     "$Unattended      = {0}": "$Unattended      = {0}",
-    "$IsBuild         = {0}": "$IsBuild         = {0}",
-    "$BuildBinary     = {0}": "$BuildBinary     = {0}",
     "$true": "$true",
     "$false": "$false",
     "NoProfile -ExecutionPolicy Bypass -File \"{0}\"": "NoProfile -ExecutionPolicy Bypass -File \"{0}\"",
     "Der Update-Helfer ließ sich nicht starten.": "The update helper could not be started.",
     "Der Update-Helfer ließ sich nicht starten: {0}": "The update helper could not be started: {0!}",
-    "Der Update-Helfer läuft hier nur für fertige Versionen.": "The update helper only runs for ready-made versions here.",
-    "Aufräumen: {0}": "Cleanup: {0!}",
     "Windows zeigt jetzt Version {0} an.": "Windows now shows version {0}.",
     "GitHub CLI": "GitHub CLI",
     "{0} antwortet nicht.": "{0!} does not respond.",
@@ -1239,12 +1249,12 @@
     "{0} wird entfernt und kommt mit dieser Kennung nicht wieder herein. Aufheben kannst du das mit /unban.\n\nEine Sperre hält niemanden auf, der das Spiel neu einrichtet: Er bekommt dann eine neue Kennung. „/ban {1} --ip“ sperrt zusätzlich seine Internetadresse für 24 Stunden. Sicher ist nur ein Passwort oder die Einstellung „Beitreten darf: Nur nach meiner Bestätigung“.": "{0!} will be removed and cannot come back in with this ID. You can lift this with /unban.\n\nA ban does not stop anyone who sets up the game again: They then get a new ID. “/ban {1!} --ip” also blocks their internet address for 24 hours. Only a password or the setting “Who can join: Only after I confirm” is really safe."
   },
   "src/UI/SaveFailedDialog49.cs": {
+    "Erneut versuchen": "Try again",
     "Deine Welt konnte nicht gespeichert werden": "Your world could not be saved",
     "Zurück ins Spiel": "Back to the game",
     "Ohne Speichern beenden": "Quit without saving",
     "Anderer Ort …": "Another place …",
     "Wähle einen Ordner, zum Beispiel auf einem anderen Laufwerk. Die Welt wird dort vollständig gespeichert und steht danach auch in der Weltenliste.": "Choose a folder, for example on another drive. The whole world is saved there and also appears in the list of worlds afterwards.",
-    "Erneut versuchen": "Try again",
     "Ohne Speichern ins Hauptmenü": "Main menu without saving",
     "Ordner für die Welt wählen": "Choose a folder for the world",
     "Hier speichern": "Save here"
@@ -1253,7 +1263,10 @@
     "Speichern …": "Saving …"
   },
   "src/UI/UpdateDialog.cs": {
+    "Trotzdem aktualisieren": "Update anyway",
+    "Bei dieser Version bleiben": "Keep this version",
     "{0} von {1}": "{0} of {1}",
+    "{0} MB/s": "{0} MB/s",
     "Versionshinweise": "Release notes",
     "Erneut prüfen": "Check again",
     "Download-Seite öffnen": "Open download page",
@@ -1272,19 +1285,16 @@
     "Installiere …": "Installing …",
     "Update wird installiert – das Spiel startet neu": "Installing update – the game will restart",
     "Probelauf: Das Spiel wird beendet, der Update-Helfer schreibt nur ins Protokoll, was er tun würde.": "Dry run: The game closes, and the update helper only writes to the log what it would do.",
-    "Das Spiel wird gleich beendet. Die neue Version wird in den Programmordner kopiert (die alte ist gesichert), danach startet das Spiel von selbst wieder. {0}": "The game is about to close. The new version is copied into the program folder (the old one is backed up), then the game restarts by itself. {0}",
     "Das Spiel wird gleich beendet. Ein Konsolenfenster kopiert die neue Version in den Spielordner (die alte ist gesichert), importiert die Assets neu und startet das Spiel wieder. {0}": "The game is about to close. A console window copies the new version into the game folder (the old one is backed up), imports the assets again, and restarts the game. {0}",
     "Unbekannter Fehler": "Unknown error",
     "Fehler: {0}": "Error: {0}",
     "Fehler: Das Update ist fehlgeschlagen.": "Error: The update failed.",
     "Versionshinweise – {0}": "Release notes – {0!}",
-    "Bei dieser Version bleiben": "Keep this version",
-    "Trotzdem aktualisieren": "Update anyway",
     "Lade herunter … {0} %": "Downloading … {0} %",
+    "Das Spiel schließt sich gleich, im Update-Fenster geht es weiter.": "The game is about to close, the update window takes over.",
     "Installiere Version {0} …": "Installing version {0} …",
     "Bitte warten.": "Please wait.",
     "{0} ({1} von {2})": "{0} ({1} of {2})",
-    "{0} MB/s": "{0} MB/s",
     "noch {0} s": "{0} s left",
     "Suche nach Updates{0}": "Checking for updates{0}",
     "Veröffentlicht am {0}": "Released on {0}",
@@ -1292,5 +1302,11 @@
     "Paket {0}": "Package {0!}",
     "lokales Testpaket": "local test package",
     "über github.com": "via github.com"
+  },
+  "src/UI/UpdatePanel.cs": {
+    "Herunterladen": "Download",
+    "Entpacken": "Unpack",
+    "Sichern": "Back up",
+    "Installieren": "Install"
   }
 }

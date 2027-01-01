@@ -5,6 +5,19 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 <!-- tools/build_release.ps1 copies the section "## <version>" into the release notes. -->
 
+## 0.55.0
+
+**Neu**
+
+- **Eigenes Update-Fenster** statt der Windows-Konsole: Es zeigt Schritte, Fortschritt, Tempo und Restzeit. Dahinter baut ein KI-Dorf im Zeitraffer (30-fach) seine ersten Häuser. Am Ende startet „Spiel starten“ die neue Version, und das Fenster schließt sich.
+- **Sicherer:** Die Spieldateien werden erst getauscht, wenn alle neuen da sind. Klappt etwas nicht, bleibt deine bisherige Version, und du kannst es im Fenster erneut versuchen.
+
+**Behoben**
+
+- Nach einem Update blieb die Konsole offen, solange das Spiel lief. Das Update auf diese Version macht noch der alte Updater; die Konsole schließt sich danach aber von selbst.
+
+**Mehrspieler:** Protokoll 39 wie 0.54. Welten aus 0.54 laden weiter.
+
 ## 0.54.2
 
 **Behoben**

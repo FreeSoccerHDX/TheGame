@@ -118,6 +118,12 @@ public partial class Main : Node
             RunDedicatedServer();
             return;
         }
+        if (LeaveUpdaterConsole()) return;
+        if (_args.Get(Updater.WindowSwitch) is { Length: > 0 } updateJob)
+        {
+            RunUpdateWindow(updateJob); // the update window (MainUpdateWindow.cs)
+            return;
+        }
         SaveSystem.Init(_args.Get("saves"));
         GetTree().AutoAcceptQuit = false; // 0.20: closing the window waits for a background save (MainSave.cs)
         GameSettings.Load(_args.Get("settings"));
@@ -1145,6 +1151,11 @@ public partial class Main : Node
 #endif
         if (LoadTrace.Running) LoadTrace.Frame(_loading.StatusText);
         HangBeat(); // 0.44 (MainHangWatch44.cs)
+        if (_updateWindow != null)
+        {
+            TickUpdateWindow(delta);
+            return;
+        }
         TickCrashLog(delta); // 0.39 (MainCrash.cs)
         TickPortalVeil(delta); // 0.40 arrival after a portal trip (MainPortalGate.cs)
         TickSaves(); // 0.20: completions of background saves, a quit waiting for them (MainSave.cs)
@@ -1240,7 +1251,7 @@ public partial class Main : Node
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_state == State.Server) return;
+        if (_state == State.Server || _updateWindow != null) return;
         if ((_state is State.Playing or State.Paused) && e.IsActionPressed("toggle_debug") && _world != null)
         {
             _hud.ToggleDebug();
@@ -1318,6 +1329,11 @@ public partial class Main : Node
     public override void _Notification(int what)
     {
         if (what != NotificationWMCloseRequest) return;
+        if (_updateWindow != null)
+        {
+            CloseUpdateWindow();
+            return;
+        }
         if (_state == State.Server)
         {
             StopServer("window closed");

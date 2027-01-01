@@ -51,7 +51,10 @@ public static class UpdateRules
 
     static readonly Regex HelperVersion = new(@"^\s*(?:\$NewVersion\s*=|NEW_VERSION=)\s*'([^']*)'", RegexOptions.Multiline | RegexOptions.CultureInvariant);
 
-    /// <summary>The version an update helper (apply_update.ps1, apply_update.sh) installs, null if the text names none.</summary>
+    /// <summary>Written by the update window after a finished installation: NEW_VERSION='x.y.z'.</summary>
+    public const string InstalledFile = "installed.txt";
+
+    /// <summary>The version an update helper (apply_update.ps1, apply_update.sh up to 0.54) or the update window (InstalledFile) installed, null if the text names none.</summary>
     public static string VersionOfHelper(string script) => HelperVersion.Match(script ?? "") is { Success: true } m ? m.Groups[1].Value : null;
 
     /// <summary>
@@ -62,7 +65,7 @@ public static class UpdateRules
     public static bool CleanUp(string updateDir, string runningVersion, Action<string> log = null)
     {
         if (string.IsNullOrEmpty(updateDir) || !Directory.Exists(updateDir)) return false;
-        var helpers = new[] { "apply_update.ps1", "apply_update.sh" }.Select(f => Path.Combine(updateDir, f)).Where(File.Exists).ToList();
+        var helpers = new[] { "apply_update.ps1", "apply_update.sh", InstalledFile }.Select(f => Path.Combine(updateDir, f)).Where(File.Exists).ToList();
         if (!helpers.Any(h => string.Equals(VersionOfHelper(Try(() => File.ReadAllText(h))), runningVersion, StringComparison.Ordinal))) return false;
         foreach (string dir in new[] { "download", "staging" })
         {

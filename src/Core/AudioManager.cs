@@ -480,7 +480,8 @@ public partial class AudioManager : Node
             return;
         }
         float linear = AudioRules.SliderGain(slider);
-        bool mute = linear < 1e-6f;
+        // Tests and scripts are never heard; with the Dummy driver (tools/test_window.cfg) they still mix, for the audio steps.
+        bool mute = linear < 1e-6f || bus == BusMaster && WindowKeeper.Scripted && AudioServer.GetDriverName() != "Dummy";
         AudioServer.SetBusMute(i, mute);
         AudioServer.SetBusVolumeDb(i, mute ? -80f : Mathf.LinearToDb(linear));
     }

@@ -21,7 +21,7 @@ namespace Gnomeworks.UI;
 /// </summary>
 public partial class UpdateDialog : Control
 {
-    internal enum Phase { Idle, Checking, UpToDate, NoReleases, Available, Confirm, Downloading, Installing, Restarting, Error }
+    internal enum Phase { Idle, Checking, UpToDate, NoReleases, Available, Confirm, Opening, Downloading, Installing, Restarting, Error }
 
     public event Action Closed;
 
@@ -202,7 +202,7 @@ public partial class UpdateDialog : Control
         return true;
     }
 
-    bool IsBusy => _phase is Phase.Downloading or Phase.Installing or Phase.Restarting;
+    bool IsBusy => _phase is Phase.Opening or Phase.Downloading or Phase.Installing or Phase.Restarting;
 
     public override void _ExitTree() => CancelRunning();
 
@@ -238,7 +238,7 @@ public partial class UpdateDialog : Control
         FitNotes();
         _time += delta;
         if (_phase == Phase.Checking) _state.Text = CheckingText();
-        else if (_phase is Phase.Downloading or Phase.Installing) ShowProgress();
+        else if (_phase is Phase.Opening or Phase.Downloading or Phase.Installing) ShowProgress();
         if (_auto && !_shotMid && _phase == Phase.Downloading && _updater != null && _updater.ProgressTotal > 0
             && _updater.ProgressDone * 2 > _updater.ProgressTotal)
         {
@@ -389,6 +389,11 @@ public partial class UpdateDialog : Control
         var (generation, token) = BeginOperation();
         _message = null;
         _info = null;
+        if (updater.IsExportedBuild)
+        {
+            OpenWindow(updater, release, generation, token);
+            return;
+        }
         _previewProgress = null;
         _rateTime = 0;
         _rateDone = 0;
@@ -416,7 +421,31 @@ public partial class UpdateDialog : Control
         }
     }
 
-    /// <summary>Starts the helper and ends the game.</summary>
+    /// <summary>A player build: the update window (a copy of the game, MainUpdateWindow.cs) takes over, the game ends once it is on the screen.</summary>
+    async void OpenWindow(Updater updater, ReleaseInfo release, int generation, CancellationToken token)
+    {
+        SetPhase(Phase.Opening);
+        try
+        {
+            var job = new UpdateJob { Release = release, Worlds = PlayableWorlds(), Confirmed = _confirmed, GameArgs = OS.GetCmdlineUserArgs() };
+            using var window = await updater.OpenWindowAsync(job, hidden: _auto, token);
+            for (double waited = 0; !updater.WindowReady; waited += 0.1)
+            {
+                if (window.HasExited || waited > 60) throw new UpdaterException("Das Update-Fenster ließ sich nicht öffnen.");
+                await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+                if (!IsCurrent(generation)) return;
+            }
+            updater.Log("Das Update-Fenster ist offen, das Spiel wird beendet.");
+            CrashLog.End(); // the updater ends the game, no crash
+            GetTree().Quit();
+        }
+        catch (Exception e)
+        {
+            if (IsCurrent(generation)) Fail(e);
+        }
+    }
+
+    /// <summary>Starts the helper of a source copy and ends the game.</summary>
     async void Launch(PreparedUpdate prepared)
     {
         _prepared = prepared;
@@ -497,6 +526,9 @@ public partial class UpdateDialog : Control
                 detail = UpdateRules.WarningText(_worlds, installed, _release?.Version);
                 color = UiTheme.Warning;
                 break;
+            case Phase.Opening:
+                state = "Öffne das Update-Fenster …";
+                break;
             case Phase.Downloading:
                 state = "Lade herunter …";
                 break;
@@ -507,10 +539,7 @@ public partial class UpdateDialog : Control
                 state = "Update wird installiert – das Spiel startet neu";
                 detail = _updater is { DryRun: true }
                     ? "Probelauf: Das Spiel wird beendet, der Update-Helfer schreibt nur ins Protokoll, was er tun würde."
-                    : _updater is { IsExportedBuild: true }
-                        ? "Das Spiel wird gleich beendet. Die neue Version wird in den Programmordner kopiert (die alte ist " +
-                          "gesichert), danach startet das Spiel von selbst wieder. " + UpdateRules.WorldsText(_prepared?.WorldFormat ?? _release?.WorldFormat)
-                        : "Das Spiel wird gleich beendet. Ein Konsolenfenster kopiert die neue Version in den Spielordner " +
+                    : "Das Spiel wird gleich beendet. Ein Konsolenfenster kopiert die neue Version in den Spielordner " +
                           "(die alte ist gesichert), importiert die Assets neu und startet das Spiel wieder. " + UpdateRules.WorldsText(_prepared?.WorldFormat ?? _release?.WorldFormat);
                 color = UiTheme.Positive;
                 break;
@@ -534,10 +563,10 @@ public partial class UpdateDialog : Control
         _state.Text = state;
         _state.AddThemeColorOverride("font_color", color);
         _detail.Text = detail ?? "";
-        _detail.Visible = !string.IsNullOrEmpty(detail) || _phase is Phase.Downloading or Phase.Installing;
+        _detail.Visible = !string.IsNullOrEmpty(detail) || _phase is Phase.Opening or Phase.Downloading or Phase.Installing;
         _warning.Text = warning ?? "";
         _warning.Visible = !string.IsNullOrEmpty(warning);
-        _bar.Visible = _phase is Phase.Downloading or Phase.Installing;
+        _bar.Visible = _phase is Phase.Opening or Phase.Downloading or Phase.Installing;
         if (_bar.Visible) ShowProgress();
 
         bool notes = _release != null && !string.IsNullOrWhiteSpace(_release.Notes) && _phase is not (Phase.Checking or Phase.NoReleases or Phase.Error or Phase.Confirm);
@@ -578,6 +607,7 @@ public partial class UpdateDialog : Control
             string size = total > 0 ? $"{Updater.UiSize(done)} von {Updater.UiSize(total)}" : Updater.UiSize(done);
             _detail.Text = $"{size}{RateText(done, total)} · {_release?.AssetName}";
         }
+        else if (_phase == Phase.Opening) _detail.Text = "Das Spiel schließt sich gleich, im Update-Fenster geht es weiter.";
         else if (_phase == Phase.Installing)
         {
             _state.Text = $"Installiere Version {_release?.Version} …";

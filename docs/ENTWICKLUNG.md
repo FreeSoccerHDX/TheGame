@@ -33,7 +33,8 @@ Optionen nach `--`:
   Inventar → volles Inventar (Beutel) → Beutel anklicken und aufheben → Stapel ablegen und wieder aufheben →
   Pause und Optionen → Updates → Speichern → Laden mit Vergleich. Messwerte im Log (Zeilen mit `[auto]`).
 - Updater-Tests: `--update-test-zip=<zip>`, `--update-dry-run`, `--update-no-restart`, `--update-dir=<Ordner>`, `--update-no-gh`;
-  0.35: `--update-auto` (prüft beim Start und installiert ohne Klick), `--update-test-mbps=<MB/s>`, `--update-shots=<Ordner>`
+  0.35: `--update-auto` (prüft beim Start und installiert ohne Klick), `--update-test-mbps=<MB/s>`, `--update-shots=<Ordner>`;
+  Update-Fenster ansehen (ohne echtes Update): `--update-window=demo` [`--update-demo-seconds=40`] [`--update-shots=<Ordner>`]
 - 0.39: `--load-probe=<Welt,…>` misst das Laden (Zeilen `[loadprobe]`), Absturz-Tests siehe docs/TESTING.md
 - Dedicated Server: `& $godot --headless --path . -- --server --world=<Name> [--seed=<Seed>] [--map=<Kartentyp>] [--land-bridges=on|off] [--port=7777] [--bind=<IP>] [--max-players=8]`
   (legt die Welt an, wenn es sie noch nicht gibt; speichert automatisch und beim Beenden)

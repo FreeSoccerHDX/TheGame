@@ -102,12 +102,12 @@ public sealed class UpdaterException : Exception
 /// release manifests, re-imports the assets and starts "Spiel starten.cmd" again.
 /// Everything is logged to update.log in the update folder.
 /// 0.35: an exported player build (Gnomeworks.exe / Gnomeworks.x86_64) installs
-/// "Gnomeworks-&lt;version&gt;-&lt;platform&gt;.zip" instead: the helper (PowerShell on Windows, sh on Linux)
-/// waits for the game to quit, copies the new build over the program folder and starts the new binary.
+/// "Gnomeworks-&lt;version&gt;-&lt;platform&gt;.zip" instead, without any script: a copy of the program runs as the update
+/// window and does all of it (Updater.Window.cs, src/Main/MainUpdateWindow.cs).
 /// Saves, settings and user mods live in user:// and are never touched.
 /// Only <see cref="FromEngine"/> touches Godot; all work runs off the main thread.
 /// </summary>
-public sealed class Updater
+public sealed partial class Updater
 {
     public const string Repo = "FreeSoccerHDX/TheGame";
     public const string UserAgent = "Gnomeworks-Updater";
@@ -633,6 +633,7 @@ public sealed class Updater
     {
         // Reset synchronously so the UI never shows the previous step's progress.
         _step = "Lade herunter …";
+        Stage = UpdateStage.Download;
         SetProgress(0, release?.AssetSize ?? 0);
         return Task.Run(() => DownloadCore(release, ct), ct);
     }
@@ -999,11 +1000,12 @@ public sealed class Updater
 
     /// <summary>
     /// 0.35: player build. Extracts the platform zip, checks build_info.txt (version and platform) and the binary,
-    /// backs up the installed program files (not user data: that lives in user://) and writes the helper.
+    /// and backs up the installed program files (not user data: that lives in user://).
     /// </summary>
     PreparedUpdate PrepareBuild(ReleaseInfo release, string zipPath, CancellationToken ct)
     {
         string platform = BuildPlatform ?? throw new UpdaterException("Für dieses Betriebssystem gibt es keine fertige Version.");
+        Stage = UpdateStage.Unpack;
         SetStep("Entpacke das Paket …");
         ResetOwnDir(StagingDir);
         int files = ExtractPackage(zipPath, StagingDir, ct, SetProgress, ReleaseAssets.BuildInfoFile);
@@ -1030,12 +1032,10 @@ public sealed class Updater
             }
         }
 
+        Stage = UpdateStage.Backup;
         SetStep("Sichere die installierte Version …");
         string backup = CreateBuildBackup(Directory.GetDirectories(StagingDir).Select(Path.GetFileName), ct);
 
-        SetStep("Bereite die Installation vor …");
-        string helper = OperatingSystem.IsWindows() ? WriteHelperScript(packaged, backup, "", platform) : WriteLinuxHelper(packaged, backup, platform);
-        Log($"Hilfsskript geschrieben: {helper}");
         return new PreparedUpdate
         {
             OldVersion = InstalledVersion,
@@ -1044,7 +1044,6 @@ public sealed class Updater
             BackupZip = backup,
             StaleFiles = Array.Empty<string>(),
             WorldFormat = ReleaseAssets.ParseWorldFormat(File.ReadAllText(Path.Combine(StagingDir, ReleaseAssets.BuildInfoFile), Encoding.UTF8)),
-            HelperScript = helper,
         };
     }
 
@@ -1276,8 +1275,8 @@ public sealed class Updater
 
     // ---------------------------------------------------------------- helper script
 
-    /// <summary>Writes apply_update.ps1; <paramref name="buildPlatform"/> set (0.35) = player build: no import, restarts the binary.</summary>
-    string WriteHelperScript(string newVersion, string backupZip, string staleList, string buildPlatform = null)
+    /// <summary>Writes apply_update.ps1 for a source copy (a player build installs itself: Updater.Window.cs).</summary>
+    string WriteHelperScript(string newVersion, string backupZip, string staleList)
     {
         var sb = new StringBuilder();
         sb.AppendLine("# Gnomeworks – Update-Helfer. Vom Spiel erzeugt und bei jedem Update neu geschrieben.");
@@ -1298,91 +1297,12 @@ public sealed class Updater
         sb.AppendLine($"$DryRun          = {PsBool(DryRun)}");
         sb.AppendLine($"$NoRestart       = {PsBool(NoRestart)}");
         sb.AppendLine($"$Unattended      = {PsBool(Unattended)}");
-        sb.AppendLine($"$IsBuild         = {PsBool(buildPlatform != null)}");
-        sb.AppendLine($"$BuildBinary     = {Ps(buildPlatform != null ? ReleaseAssets.Binary(buildPlatform) : "")}");
         sb.Append(HelperBody);
         string path = Path.Combine(UpdateDir, "apply_update.ps1");
         // BOM: Windows PowerShell 5.1 reads BOM-less scripts as ANSI (umlauts in paths and texts).
         File.WriteAllText(path, sb.ToString().Replace("\r\n", "\n").Replace("\n", "\r\n"), new UTF8Encoding(true));
         return path;
     }
-
-    /// <summary>0.35: apply_update.sh for a Linux player build (waits for the game, copies, sets +x, restarts).</summary>
-    string WriteLinuxHelper(string newVersion, string backupZip, string platform)
-    {
-        var sb = new StringBuilder();
-        sb.Append("#!/bin/sh\n");
-        sb.Append("# Gnomeworks – Update-Helfer (Linux). Vom Spiel erzeugt und bei jedem Update neu geschrieben.\n");
-        sb.Append($"GAME_PID={GameProcessId}\n");
-        sb.Append($"INSTALL_DIR={Sh(InstallDir)}\n");
-        sb.Append($"STAGING_DIR={Sh(StagingDir)}\n");
-        sb.Append($"UPDATE_DIR={Sh(UpdateDir)}\n");
-        sb.Append($"LOG_FILE={Sh(LogPath)}\n");
-        sb.Append($"BACKUP_ZIP={Sh(backupZip)}\n");
-        sb.Append($"BINARY={Sh(ReleaseAssets.Binary(platform))}\n");
-        sb.Append($"OLD_VERSION={Sh(InstalledVersion)}\n");
-        sb.Append($"NEW_VERSION={Sh(newVersion)}\n");
-        sb.Append($"DRY_RUN={(DryRun ? 1 : 0)}\n");
-        sb.Append($"NO_RESTART={(NoRestart ? 1 : 0)}\n");
-        sb.Append(LinuxHelperBody.Replace("\r\n", "\n"));
-        string path = Path.Combine(UpdateDir, "apply_update.sh");
-        File.WriteAllText(path, sb.ToString(), Utf8NoBom);
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        return path;
-    }
-
-    /// <summary>Single-quoted POSIX shell literal.</summary>
-    static string Sh(string value) => "'" + (value ?? "").Replace("'", "'\\''") + "'";
-
-    const string LinuxHelperBody = """
-
-        log() { printf '[%s] [helper] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$LOG_FILE"; echo "$1"; }
-        fail() { log "FEHLER: $1"; log "Sicherung der alten Version: $BACKUP_ZIP"; exit 1; }
-
-        log "Gnomeworks: Update $OLD_VERSION -> $NEW_VERSION (Linux)"
-        log "Spielordner: $INSTALL_DIR"
-
-        # 1) Wait until the game has quit (only while the PID still belongs to the game).
-        i=0
-        while kill -0 "$GAME_PID" 2>/dev/null; do
-            comm=$(cat "/proc/$GAME_PID/comm" 2>/dev/null)
-            case "$comm" in Gnomeworks*) ;; *) log "PID $GAME_PID gehört zu '$comm', nicht zum Spiel – wird nicht abgewartet."; break ;; esac
-            i=$((i + 1))
-            [ "$i" -gt 120 ] && fail "Das Spiel (PID $GAME_PID) wurde nach 2 Minuten nicht beendet. Es wurde nichts verändert."
-            sleep 1
-        done
-        log 'Spiel ist beendet.'
-        sleep 1
-
-        # 2) Sanity checks before anything is touched.
-        for f in "$BINARY" Gnomeworks.pck; do
-            [ -f "$STAGING_DIR/$f" ] || fail "Neue Version unvollständig: $f fehlt in $STAGING_DIR. Es wurde nichts verändert."
-        done
-        [ -f "$INSTALL_DIR/$BINARY" ] || fail "$INSTALL_DIR ist kein Spielordner ($BINARY fehlt). Es wurde nichts verändert."
-        [ -f "$BACKUP_ZIP" ] || fail "Sicherung fehlt: $BACKUP_ZIP. Es wurde nichts verändert."
-
-        # 3) Copy the new build over the program folder (adds and replaces, deletes nothing).
-        if [ "$DRY_RUN" = 1 ]; then
-            log 'Probelauf: diese Dateien würden kopiert …'
-            (cd "$STAGING_DIR" && find . -type f) | while read -r f; do log "  $f"; done
-        else
-            log 'Kopiere die neue Version …'
-            cp -R "$STAGING_DIR/." "$INSTALL_DIR/" || fail "Kopieren fehlgeschlagen. Der Spielordner kann teilweise aktualisiert sein; die alte Version liegt in $BACKUP_ZIP."
-            for f in "$BINARY" start.sh start-server.sh; do [ -f "$INSTALL_DIR/$f" ] && chmod +x "$INSTALL_DIR/$f"; done
-            # 4) Clean up the unpacked files (only our own staging folder).
-            [ "$STAGING_DIR" = "$UPDATE_DIR/staging" ] && rm -rf "$STAGING_DIR" && log 'Entpackte Dateien aufgeräumt.'
-        fi
-
-        # 5) Start the game again.
-        if [ "$DRY_RUN" = 1 ] || [ "$NO_RESTART" = 1 ]; then
-            log "Testmodus: Das Spiel wird nicht gestartet (würde starten: $INSTALL_DIR/$BINARY)."
-        else
-            log 'Starte das Spiel …'
-            cd "$INSTALL_DIR" && nohup "./$BINARY" >/dev/null 2>&1 &
-        fi
-        if [ "$DRY_RUN" = 1 ]; then log 'Probelauf abgeschlossen.'; else log "Update auf $NEW_VERSION abgeschlossen."; fi
-        exit 0
-        """;
 
     /// <summary>Single-quoted PowerShell literal (PowerShell also treats typographic single quotes as quotes).</summary>
     static string Ps(string value)
@@ -1440,31 +1360,12 @@ public sealed class Updater
             Write-Log 'Spiel ist beendet.'
             Start-Sleep -Milliseconds 500
 
-            # 2) Sanity checks before anything is touched (0.35: a player build needs its binary and pck instead).
-            $requiredFiles = if ($IsBuild) { @($BuildBinary, 'Gnomeworks.pck') } else { @('project.godot', $Launcher) }
-            foreach ($required in $requiredFiles) {
+            # 2) Sanity checks before anything is touched.
+            foreach ($required in @('project.godot', $Launcher)) {
                 if (-not (Test-Path -LiteralPath (Join-Path $StagingDir $required) -PathType Leaf)) { Stop-Update "Neue Version unvollständig: $required fehlt in $StagingDir. Es wurde nichts verändert." }
                 if (-not (Test-Path -LiteralPath (Join-Path $InstallDir $required) -PathType Leaf)) { Stop-Update "$InstallDir ist kein Spielordner ($required fehlt). Es wurde nichts verändert." }
             }
             if (-not (Test-Path -LiteralPath $BackupZip -PathType Leaf)) { Stop-Update "Sicherung fehlt: $BackupZip. Es wurde nichts verändert." }
-
-            # 2b) Player build (0.35): a program file that is still locked (e.g. Gnomeworks.console.exe, whose console
-            #     wrapper lives as long as this helper holds its output) is renamed to *.old - Windows allows renaming
-            #     a running exe - so that the copy below can put the new one in place.
-            $renamed = @()
-            if ($IsBuild -and -not $DryRun) {
-                foreach ($f in @(Get-ChildItem -LiteralPath $StagingDir -File | Where-Object { $_.Extension -in @('.exe', '.dll', '.pck') })) {
-                    $dest = Join-Path $InstallDir $f.Name
-                    $old = $dest + '.old'
-                    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue }
-                    if (-not (Test-Path -LiteralPath $dest -PathType Leaf)) { continue }
-                    $locked = $false
-                    try { $h = [System.IO.File]::Open($dest, 'Open', 'ReadWrite', 'None'); $h.Dispose() } catch { $locked = $true }
-                    if (-not $locked) { continue }
-                    try { [System.IO.File]::Move($dest, $old); $renamed += $f.Name; Write-Log "$($f.Name) ist noch in Benutzung: umbenannt in $($f.Name).old" }
-                    catch { Write-Log ("konnte $($f.Name) nicht umbenennen: " + $_.Exception.Message) }
-                }
-            }
 
             # 3) Copy the new version over the install. Adds and replaces files, deletes nothing.
             $rcArgs = @($StagingDir, $InstallDir, '/E', '/XD', '.godot', 'bin', 'obj', '/XJ', '/R:3', '/W:2', '/NP', '/NDL', '/FP', '/NJH')
@@ -1474,13 +1375,8 @@ public sealed class Updater
             foreach ($l in $rcOut) { $t = "$l".Trim(); if ($t) { Write-Log ('  ' + $t) } }
             Write-Log "robocopy beendet mit Code $rcCode (0-7 = in Ordnung)"
             if ($rcCode -ge 8) {
-                foreach ($n in $renamed) {
-                    $dest = Join-Path $InstallDir $n
-                    if (-not (Test-Path -LiteralPath $dest)) { try { [System.IO.File]::Move($dest + '.old', $dest) } catch { } }
-                }
                 Stop-Update "Kopieren fehlgeschlagen (robocopy-Code $rcCode). Der Spielordner kann teilweise aktualisiert sein; die alte Version liegt in $BackupZip."
             }
-            foreach ($n in $renamed) { Remove-Item -LiteralPath (Join-Path $InstallDir ($n + '.old')) -Force -ErrorAction SilentlyContinue }
 
             # 4) Remove source files the old release shipped but the new one does not (only under src\).
             $srcRoot = [System.IO.Path]::GetFullPath((Join-Path $InstallDir 'src')) + '\'
@@ -1507,9 +1403,7 @@ public sealed class Updater
             $consoleExe = Join-Path (Split-Path -Parent $GodotExe) ([System.IO.Path]::GetFileNameWithoutExtension($GodotExe) + '_console.exe')
             $importExe = if (Test-Path -LiteralPath $consoleExe -PathType Leaf) { $consoleExe } else { $GodotExe }
             $importArgs = '--headless --path "' + $InstallDir + '" --import'
-            if ($IsBuild) {
-                Write-Log 'Fertige Version: kein Import nötig.'
-            } elseif ($DryRun) {
+            if ($DryRun) {
                 Write-Log "Probelauf: würde Assets importieren: `"$importExe`" $importArgs"
             } elseif (-not (Test-Path -LiteralPath $importExe -PathType Leaf)) {
                 Write-Log "Godot nicht gefunden ($importExe) – Import übersprungen."
@@ -1543,8 +1437,8 @@ public sealed class Updater
                 }
             }
 
-            # 7) Start the game again (source install: the launcher builds the C# code first; player build: the binary).
-            $startFile = if ($IsBuild) { Join-Path $InstallDir $BuildBinary } else { Join-Path $InstallDir $Launcher }
+            # 7) Start the game again (the launcher builds the C# code first).
+            $startFile = Join-Path $InstallDir $Launcher
             if ($DryRun -or $NoRestart) {
                 Say "Testmodus: Das Spiel wird nicht gestartet (würde starten: $startFile)."
             } else {
@@ -1562,11 +1456,6 @@ public sealed class Updater
     /// <summary>Starts the helper script; the game must quit right afterwards.</summary>
     public void LaunchHelper(PreparedUpdate prepared)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            LaunchLinuxHelper(prepared);
-            return;
-        }
         string powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
         if (!File.Exists(powershell)) powershell = "powershell.exe";
         var psi = new ProcessStartInfo(powershell)
@@ -1588,26 +1477,6 @@ public sealed class Updater
         }
     }
 
-    /// <summary>0.35: runs apply_update.sh detached from the game (setsid when available), so it survives the quit.</summary>
-    void LaunchLinuxHelper(PreparedUpdate prepared)
-    {
-        if (!prepared.HelperScript.EndsWith(".sh", StringComparison.Ordinal)) throw new UpdaterException("Der Update-Helfer läuft hier nur für fertige Versionen.");
-        string setsid = new[] { "/usr/bin/setsid", "/bin/setsid" }.FirstOrDefault(File.Exists);
-        var psi = new ProcessStartInfo(setsid ?? "/bin/sh") { UseShellExecute = false, WorkingDirectory = UpdateDir };
-        if (setsid != null) psi.ArgumentList.Add("/bin/sh");
-        psi.ArgumentList.Add(prepared.HelperScript);
-        Log($"Starte Update-Helfer: {psi.FileName} {string.Join(' ', psi.ArgumentList)}");
-        try
-        {
-            using var process = Process.Start(psi) ?? throw new UpdaterException("Der Update-Helfer ließ sich nicht starten.");
-            Log($"Update-Helfer läuft (PID {process.Id}); das Spiel (PID {GameProcessId}) wird beendet.");
-        }
-        catch (System.ComponentModel.Win32Exception e)
-        {
-            throw new UpdaterException("Der Update-Helfer ließ sich nicht starten: " + e.Message, e);
-        }
-    }
-
     /// <summary>
     /// 0.35: removes "*.old" program files the update helper renamed because they were still in use (player builds);
     /// files that are still locked stay for the next start.
@@ -1617,7 +1486,7 @@ public sealed class Updater
         try
         {
             if (string.IsNullOrEmpty(installDir) || !Directory.Exists(installDir)) return;
-            foreach (var file in Directory.GetFiles(installDir, "Gnomeworks*.old"))
+            foreach (var file in Directory.GetFiles(installDir, "Gnomeworks*.old").Concat(Directory.GetFiles(installDir, "*" + OldSuffix)))
             {
                 try { File.Delete(file); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* still in use */ }
@@ -1632,6 +1501,7 @@ public sealed class Updater
     /// </summary>
     public static void AfterUpdate(string updateDir, string oldDir, string installDir, string version, bool exported, Action<string> log)
     {
+        RemoveWindowCopy(updateDir, log);
         bool same = string.Equals(NormalizeDir(updateDir), NormalizeDir(oldDir), StringComparison.OrdinalIgnoreCase);
         bool fresh = UpdateRules.CleanUp(updateDir, version, log);
         if (!same && UpdateRules.CleanUp(oldDir, version, log))

@@ -41,9 +41,12 @@ public partial class BuildingView
     /// <summary>Text above a site's bar ("Lager 45 %"), or null (tests).</summary>
     public string SiteBarText(long id) => _bars.TryGetValue(id, out var bar) && bar.Root.Visible ? bar.Label.Text : null;
 
+    /// <summary>No bars and names above the sites (the village behind the update window).</summary>
+    public bool SiteBarsHidden;
+
     void UpdateSiteBars(double delta)
     {
-        if (_view == null) return;
+        if (_view == null || SiteBarsHidden) return;
         _barTimer -= delta;
         if (_barTimer > 0) return;
         _barTimer = 0.1;
