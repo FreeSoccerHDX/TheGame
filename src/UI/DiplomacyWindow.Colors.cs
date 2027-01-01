@@ -37,7 +37,7 @@ public partial class DiplomacyWindow
             var border = c == selected ? UiTheme.Text : new Color(0, 0, 0, 0.5f);
             int width = c == selected ? 3 : 1;
             var fill = holder != 0 ? color.Darkened(0.55f) : color;
-            swatch.AddThemeStyleboxOverride("normal", UiTheme.Box(fill, 6, border, width, 0, 0));
+            swatch.RestBox(UiTheme.Box(fill, 6, border, width, 0, 0));
             swatch.AddThemeStyleboxOverride("hover", UiTheme.Box(fill.Lightened(0.15f), 6, UiTheme.Text, width, 0, 0));
             swatch.AddThemeStyleboxOverride("pressed", UiTheme.Box(fill.Darkened(0.1f), 6, UiTheme.Text, 3, 0, 0));
             swatch.AddThemeStyleboxOverride("disabled", UiTheme.Box(fill, 6, border, width, 0, 0));

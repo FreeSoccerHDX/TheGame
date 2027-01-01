@@ -27,7 +27,7 @@ public static class SlotLook
         btn.ExpandIcon = false;
         btn.ClipContents = false;
         btn.FocusMode = Control.FocusModeEnum.None;
-        btn.AddThemeStyleboxOverride("normal", Empty);
+        btn.RestBox(Empty);
         btn.AddThemeStyleboxOverride("hover", Hover);
         btn.AddThemeStyleboxOverride("pressed", Pressed);
         btn.AddThemeStyleboxOverride("hover_pressed", Pressed);
@@ -69,7 +69,7 @@ public static class SlotLook
             label.Text = !empty && count > 1 ? count.ToString() : "";
             label.Visible = label.Text != "";
         }
-        btn.AddThemeStyleboxOverride("normal", empty ? Empty : Filled);
+        btn.RestBox(empty ? Empty : Filled);
         btn.TooltipText = empty ? "" : DisplayTexts.WithFoodPerPiece(tooltip ?? $"{ItemDatabase.NameOf(item)} ×{count}", item); // 0.36: Nahrung pro Stück
     }
 

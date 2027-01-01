@@ -153,7 +153,7 @@ public static class MenuBrowser
     public static Button Primary(string text, float width = 170)
     {
         var b = UiTheme.Button(text, width, 46, 19);
-        b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover, 1));
+        b.RestBox(UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover, 1));
         b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1));
         return b;
     }

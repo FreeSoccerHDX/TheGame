@@ -172,7 +172,7 @@ public partial class VillageWindow : Control, INeedsMouse
         _pageUpgrades.Visible = _tab == TabUpgrades;
         foreach (var (b, on) in new[] { (_tabVillage, _tab == TabVillage), (_tabWork, _tab == TabWork), (_tabUpgrades, _tab == TabUpgrades), (_tabPower, _tab == TabPower), (_tabStock, _tab == TabStock) })
         {
-            b.AddThemeStyleboxOverride("normal", on ? CraftingStyle.RowSelected : CraftingStyle.Row);
+            b.RestBox(on ? CraftingStyle.RowSelected : CraftingStyle.Row);
             b.AddThemeColorOverride("font_color", on ? UiTheme.Text : UiTheme.TextDim);
         }
     }
@@ -346,7 +346,7 @@ public partial class VillageWindow : Control, INeedsMouse
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.RestBox(UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
         close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
@@ -553,7 +553,7 @@ public partial class VillageWindow : Control, INeedsMouse
         var b = UiTheme.Button(text, width, 36, 17);
         b.FocusMode = FocusModeEnum.None;
         b.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-        b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover with { A = 0.6f }, 1, 12, 4));
+        b.RestBox(UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover with { A = 0.6f }, 1, 12, 4));
         b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1, 12, 4));
         b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.35f), 6, UiTheme.AccentHover, 1, 12, 4));
         b.AddThemeStyleboxOverride("disabled", UiTheme.Box((UiTheme.DisabledFill with { A = 0.7f }), 6, null, 0, 12, 4));
@@ -788,7 +788,7 @@ public partial class VillageWindow : Control, INeedsMouse
     {
         _alarmStyled = on;
         var bg = on ? UiTheme.Warning.Darkened(0.6f) : UiTheme.ButtonFill;
-        _alarm.AddThemeStyleboxOverride("normal", UiTheme.Box(bg, 6, UiTheme.Warning with { A = 0.7f }, 1, 12, 4));
+        _alarm.RestBox(UiTheme.Box(bg, 6, UiTheme.Warning with { A = 0.7f }, 1, 12, 4));
         _alarm.AddThemeStyleboxOverride("hover", UiTheme.Box(bg.Lightened(0.08f), 6, UiTheme.Warning, 1, 12, 4));
         _alarm.AddThemeStyleboxOverride("pressed", UiTheme.Box(bg.Darkened(0.15f), 6, UiTheme.Warning, 1, 12, 4));
         _alarm.AddThemeColorOverride("font_color", UiTheme.Warning);
@@ -908,7 +908,7 @@ public partial class VillageWindow : Control, INeedsMouse
                 count.AddThemeColorOverride("font_color", fill >= 1 ? new Color(1f, 0.45f, 0.4f) : fill >= 0.9 ? UiTheme.Warning : UiTheme.Text);
                 row.CustomMinimumSize = new Vector2(RowWidth, 30); // 0.32: fixed (long names are cut, the tooltip has them), so the window keeps its width
                 bool selected = key == _takeKey;
-                row.AddThemeStyleboxOverride("normal", selected ? RowSelected : RowNormal);
+                row.RestBox(selected ? RowSelected : RowNormal);
                 row.AddThemeStyleboxOverride("hover", selected ? RowSelected : RowHover);
             }
             g.Grid.Visible = !food || _foodOpen;
@@ -943,7 +943,7 @@ public partial class VillageWindow : Control, INeedsMouse
     {
         bool takeable = VillageRules.CanWithdraw(key);
         var row = new Button { Name = "Row_" + key, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(RowWidth, 30) };
-        row.AddThemeStyleboxOverride("normal", RowNormal);
+        row.RestBox(RowNormal);
         row.AddThemeStyleboxOverride("hover", RowHover);
         row.AddThemeStyleboxOverride("pressed", RowSelected);
         row.AddThemeStyleboxOverride("disabled", RowNormal);

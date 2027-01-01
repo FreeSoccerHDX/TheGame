@@ -476,7 +476,7 @@ public partial class SkinEditor : Control
                 b.TooltipText = locked ? $"{name}: Vollende in einer Welt mit deinem Clan die Weltenuhr, dann gehört dir dieses Kostüm." : name;
                 label.Text = locked ? "Gesperrt" : name; // the tooltip says how to get it
                 stack.Modulate = locked ? new Color(1, 1, 1, 0.4f) : Colors.White;
-                b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.RowBg, 8, on ? UiTheme.AccentHover : new Color(1, 1, 1, 0.08f), on ? 3 : 1, 6, 6));
+                b.RestBox(UiTheme.Box(UiTheme.RowBg, 8, on ? UiTheme.AccentHover : new Color(1, 1, 1, 0.08f), on ? 3 : 1, 6, 6));
                 b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.RowBgHover, 8, UiTheme.AccentHover, on ? 3 : 1, 6, 6));
             });
         }

@@ -80,7 +80,7 @@ public partial class CharacterWindow : Control, INeedsMouse
         header.AddChild(CraftingStyle.Text("Held", 24, UiTheme.Text, bold: true));
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
-        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.RestBox(UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
         close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;

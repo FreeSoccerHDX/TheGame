@@ -76,7 +76,7 @@ public partial class CaveRaidWindow : Control, INeedsMouse
         header.AddChild(new HelpDot { SizeFlagsVertical = SizeFlags.ShrinkCenter, Text = "Mehr, stärkere und gesunde Soldaten: bessere Chance, weniger Verluste.\nWer zurückkommt, ist verwundet und erholt sich mit der Zeit.\nNach einem Sieg trägt der Trupp die Schatztruhe zum Dorfzentrum." }); // 0.54: instead of a paragraph at the end
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
-        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.RestBox(UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
         close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;

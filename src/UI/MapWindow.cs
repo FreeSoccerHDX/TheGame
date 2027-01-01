@@ -363,7 +363,7 @@ public partial class MapWindow : Control, INeedsMouse
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.RestBox(UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
         close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
@@ -413,8 +413,8 @@ public partial class MapWindow : Control, INeedsMouse
                 b.ToggleMode = true;
                 b.FocusMode = FocusModeEnum.None;
                 b.TooltipText = layer.Tooltip;
-                b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.15f), 5, UiTheme.AccentHover, 1, 8, 2));
-                b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(UiTheme.Accent, 5, UiTheme.AccentHover, 1, 8, 2));
+                b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.15f), 5, UiTheme.AccentHover, 1, 6, 2));
+                b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(UiTheme.Accent, 5, UiTheme.AccentHover, 1, 6, 2));
                 b.AddThemeColorOverride("font_pressed_color", Colors.White);
                 b.SetPressedNoSignal(IsLayerOn(layer.Id));
                 string id = layer.Id;

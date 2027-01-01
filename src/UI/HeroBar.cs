@@ -303,7 +303,7 @@ public partial class HeroBar : Control
     {
         var v = new AbilityView { Def = a, Action = action };
         v.Button = new Button { Name = "Ability_" + a.Id, CustomMinimumSize = new Vector2(36, 36), FocusMode = FocusModeEnum.None, ClipContents = true };
-        v.Button.AddThemeStyleboxOverride("normal", UiTheme.Box((UiTheme.Well with { A = 0.95f }), 7, UiTheme.Line(0.14f), 1, 0, 0));
+        v.Button.RestBox(UiTheme.Box((UiTheme.Well with { A = 0.95f }), 7, UiTheme.Line(0.14f), 1, 0, 0));
         v.Button.AddThemeStyleboxOverride("hover", UiTheme.Box((UiTheme.ButtonFill with { A = 0.95f }), 7, UiTheme.AccentHover, 1, 0, 0));
         v.Button.AddThemeStyleboxOverride("pressed", UiTheme.Box((UiTheme.ButtonFill with { A = 0.95f }), 7, UiTheme.AccentHover, 2, 0, 0));
         v.Button.Pressed += use;

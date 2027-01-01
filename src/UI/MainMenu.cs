@@ -133,7 +133,7 @@ public partial class MainMenu : Control
         footer.AddChild(_update);
         ShowFoundUpdate(null);
         var about = UiTheme.Button("Über das Spiel", 0, 36, 15);
-        about.AddThemeStyleboxOverride("normal", QuietBox());
+        about.RestBox(QuietBox());
         about.AddThemeColorOverride("font_color", UiTheme.TextDim);
         about.Pressed += () => CreditsRequested?.Invoke();
         footer.AddChild(about);
@@ -157,7 +157,7 @@ public partial class MainMenu : Control
     {
         bool found = !string.IsNullOrEmpty(version);
         _update.Text = found ? $"Version {version} verfügbar" : "Nach Updates suchen";
-        _update.AddThemeStyleboxOverride("normal", found ? UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover, 1, 14, 6) : QuietBox());
+        _update.RestBox(found ? UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover, 1, 14, 6) : QuietBox());
         _update.AddThemeColorOverride("font_color", found ? UiTheme.Text : UiTheme.TextDim);
     }
 

@@ -161,7 +161,7 @@ public partial class LoadWorldDialog : Control
         _confirmCancel.Pressed += CloseConfirm;
         crow.AddChild(_confirmCancel);
         var yes = UiTheme.Button("Endgültig löschen", 210);
-        yes.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Danger.Darkened(0.25f), 6));
+        yes.RestBox(UiTheme.Box(UiTheme.Danger.Darkened(0.25f), 6));
         yes.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Danger, 6));
         yes.Pressed += ConfirmDelete;
         crow.AddChild(yes);

@@ -106,7 +106,7 @@ public partial class WarningColumn : Control
             s.ContentMarginLeft = padLeft;
             return s;
         }
-        b.AddThemeStyleboxOverride("normal", Style(fill));
+        b.RestBox(Style(fill));
         b.AddThemeStyleboxOverride("hover", Style(UiTheme.RowHover with { A = 0.9f }));
         b.AddThemeStyleboxOverride("pressed", Style(UiTheme.RowHover with { A = 0.9f }));
         return b;
@@ -238,7 +238,7 @@ public partial class WarningColumn : Control
             s.ContentMarginLeft = 33;
             return s;
         }
-        _chip.AddThemeStyleboxOverride("normal", Style(UiTheme.Field with { A = 0.8f }));
+        _chip.RestBox(Style(UiTheme.Field with { A = 0.8f }));
         _chip.AddThemeStyleboxOverride("hover", Style(UiTheme.RowHover with { A = 0.95f }));
         _chip.AddThemeStyleboxOverride("pressed", Style(UiTheme.RowHover with { A = 0.95f }));
         _chip.CustomMinimumSize = new Vector2(36, ChipHeight);

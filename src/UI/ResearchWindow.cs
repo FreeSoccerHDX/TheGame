@@ -120,7 +120,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.RestBox(UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
         close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
@@ -771,7 +771,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         var border = selected ? UiTheme.AccentHover : accent with { A = 0.55f };
         var normal = UiTheme.Box(bg, 8, border, selected ? 3 : 1, 0, 0);
         normal.BorderWidthLeft = 5;
-        b.AddThemeStyleboxOverride("normal", normal);
+        b.RestBox(normal);
         var hover = UiTheme.Box(bg.Lightened(0.08f), 8, selected ? UiTheme.AccentHover : accent, selected ? 3 : 1, 0, 0);
         hover.BorderWidthLeft = 5;
         b.AddThemeStyleboxOverride("hover", hover);
@@ -920,7 +920,7 @@ public partial class ResearchWindow : Control, INeedsMouse
             b.FocusMode = FocusModeEnum.None;
             bool selected = a.Index == _ageTab;
             var c = selected ? AgeColor(a.Index).Darkened(0.45f) : (UiTheme.DisabledFill with { A = 0.95f });
-            b.AddThemeStyleboxOverride("normal", UiTheme.Box(c, 6, selected ? AgeColor(a.Index) : UiTheme.Line(0.08f), selected ? 2 : 1, 12, 3));
+            b.RestBox(UiTheme.Box(c, 6, selected ? AgeColor(a.Index) : UiTheme.Line(0.08f), selected ? 2 : 1, 12, 3));
             b.AddThemeStyleboxOverride("hover", UiTheme.Box(c.Lightened(0.1f), 6, AgeColor(a.Index), selected ? 2 : 1, 12, 3));
             b.AddThemeStyleboxOverride("pressed", UiTheme.Box(c, 6, AgeColor(a.Index), 2, 12, 3));
             if (a.Index > current) b.Modulate = new Color(0.6f, 0.6f, 0.6f, 0.85f); // 0.44: the next age is grey (later ages have no tab)
@@ -1227,7 +1227,7 @@ public partial class ResearchWindow : Control, INeedsMouse
         b.TooltipText = problem ?? (cancel ? "Die Kosten kommen ins Dorflager zurück." : "");
         if (!cancel) // the disabled look has its own style
         {
-            b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover with { A = 0.6f }, 1, 12, 3));
+            b.RestBox(UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover with { A = 0.6f }, 1, 12, 3));
             b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1, 12, 3));
         }
         b.Pressed += () =>

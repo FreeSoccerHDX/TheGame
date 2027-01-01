@@ -128,7 +128,7 @@ public partial class JobsSection : PanelContainer
             for (int p = 0; p <= JobRules.MaxPriority; p++)
             {
                 Style(_options[i, p], p, p == cur);
-                if (p == ruled[i]) _options[i, p].AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.30f, 0.24f, 0.10f), 5, UiTheme.Warning, 2, 6, 2));
+                if (p == ruled[i]) _options[i, p].RestBox(UiTheme.Box(new Color(0.30f, 0.24f, 0.10f), 5, UiTheme.Warning, 2, 6, 2));
             }
         }
     }
@@ -138,7 +138,7 @@ public partial class JobsSection : PanelContainer
         if (on)
         {
             var bg = p == 0 ? new Color(0.30f, 0.20f, 0.18f) : UiTheme.Accent.Lerp(UiTheme.Positive, (p - 1) / (float)(JobRules.MaxPriority - 1) * 0.6f).Darkened(0.15f);
-            b.AddThemeStyleboxOverride("normal", UiTheme.Box(bg, 5, UiTheme.Text with { A = 0.7f }, 1, 6, 2));
+            b.RestBox(UiTheme.Box(bg, 5, UiTheme.Text with { A = 0.7f }, 1, 6, 2));
             b.AddThemeStyleboxOverride("hover", UiTheme.Box(bg.Lightened(0.1f), 5, UiTheme.Text, 1, 6, 2));
             b.AddThemeColorOverride("font_color", UiTheme.Text);
             b.AddThemeColorOverride("font_hover_color", UiTheme.Text);
@@ -150,7 +150,7 @@ public partial class JobsSection : PanelContainer
         {
             b.AddThemeStyleboxOverride("disabled", UiTheme.Box((UiTheme.ButtonFill with { A = 0.35f }), 5, UiTheme.Line(0.03f), 1, 6, 2));
             b.AddThemeColorOverride("font_disabled_color", UiTheme.TextDim with { A = 0.5f });
-            b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.ButtonFill, 5, UiTheme.Line(0.06f), 1, 6, 2));
+            b.RestBox(UiTheme.Box(UiTheme.ButtonFill, 5, UiTheme.Line(0.06f), 1, 6, 2));
             b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.ButtonHover, 5, UiTheme.AccentHover, 1, 6, 2));
             b.AddThemeColorOverride("font_color", UiTheme.TextDim);
             b.AddThemeColorOverride("font_hover_color", UiTheme.Text);

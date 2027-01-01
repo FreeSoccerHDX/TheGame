@@ -204,7 +204,7 @@ public partial class HudNotices : Control
             s.ContentMarginLeft = PadLeft;
             return s;
         }
-        b.AddThemeStyleboxOverride("normal", Style(UiTheme.Well with { A = 0.9f }, 0.55f));
+        b.RestBox(Style(UiTheme.Well with { A = 0.9f }, 0.55f));
         b.AddThemeStyleboxOverride("hover", Style(UiTheme.RowHover with { A = 0.95f }, 0.9f));
         b.AddThemeStyleboxOverride("pressed", Style(UiTheme.RowHover with { A = 0.95f }, 0.9f));
         b.AddThemeColorOverride("font_color", UiTheme.Text);

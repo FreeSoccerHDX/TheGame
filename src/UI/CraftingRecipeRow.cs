@@ -98,7 +98,7 @@ public partial class CraftingRecipeRow : Button
     void ApplyStyle()
     {
         var normal = _selected ? CraftingStyle.RowSelected : CraftingStyle.Row;
-        AddThemeStyleboxOverride("normal", normal);
+        this.RestBox(normal);
         AddThemeStyleboxOverride("hover", _selected ? CraftingStyle.RowSelected : CraftingStyle.RowHover);
         AddThemeStyleboxOverride("pressed", CraftingStyle.RowSelected);
         AddThemeStyleboxOverride("hover_pressed", CraftingStyle.RowSelected);

@@ -223,7 +223,7 @@ public partial class MultiplayerDialog : Control
         _confirmText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         cbox.AddChild(UiDialogs.ScrollText(_confirmText)); // 0.38
         cbox.AddChild(DialogButtons("Abbrechen", CloseOverlays, "Entfernen", ConfirmRemove, out var yes, out _confirmCancel));
-        yes.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Danger.Darkened(0.25f), 6));
+        yes.RestBox(UiTheme.Box(UiTheme.Danger.Darkened(0.25f), 6));
         yes.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Danger, 6));
 
         // ---- direct connect

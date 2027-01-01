@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -176,6 +177,24 @@ public partial class Main
             _credits.Visible = false;
             Note("Über das Spiel", licence && others && parts && texts && creditsFit, $"terms {licence}, other software {others}, engine parts {parts}, licence texts {texts}, in view {creditsFit}");
 
+            // 0.55.2: no button moves or cuts its text under the mouse or while it is pressed, in any window.
+            static string Owner(Node n)
+            {
+                while (n != null && n.GetType().Namespace == "Godot") n = n.GetParent();
+                return n?.GetType().Name;
+            }
+            int buttons = 0;
+            var uneven = new List<string>();
+            foreach (var b in GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>())
+            {
+                buttons++;
+                if (b.Text == "" && b.Icon == null) continue; // nothing that could move
+                foreach (string state in new[] { "hover", "pressed", "hover_pressed", "disabled" })
+                    if (b.HasThemeStylebox(state) && !UiTheme.SameSpace(b.GetThemeStylebox(state), b.GetThemeStylebox("normal")))
+                        uneven.Add($"{Owner(b)} '{b.Text}' {state} {b.GetThemeStylebox("normal").GetMargin(Side.Left)}/{b.GetThemeStylebox(state).GetMargin(Side.Left)}");
+            }
+            Note("button texts stay in place", buttons > 100 && uneven.Count == 0, $"{buttons} buttons, uneven {uneven.Count}: {string.Join("; ", uneven.Take(60))}");
+
             // 5) The quiet check: finds a newer version, says so in the menu, installs nothing; offline changes nothing.
             s.FoundUpdate = null;
             s.LastUpdateCheckUtc = null;
@@ -192,6 +211,15 @@ public partial class Main
                 await Frames(4);
                 bool menuFits = UiDialogs.InView(_menu.UpdateButton);
                 await Shot(dir, "delivery49_menu_720");
+                foreach (var (button, picture) in new[] { (_menu.UpdateButton, "delivery49_hover_update"),
+                    (_menu.FindChildren("*", "Button", true, false).OfType<Button>().First(x => x.Text == "Über das Spiel"), "delivery49_hover_about") })
+                {
+                    var at = button.GetGlobalRect().GetCenter();
+                    MoveMouse(at);
+                    await Frames(3);
+                    Note($"hover '{button.Text}'", button.IsHovered(), $"width {button.Size.X}, needs {button.GetCombinedMinimumSize().X}");
+                    await Shot(dir, picture);
+                }
                 Note("quiet check", quiet && offline && found && notAgain && menuFits && !Directory.Exists(Path.Combine(folder, "download")), $"nothing known {quiet}, offline silent {offline}, found {found}, once a day {notAgain}, button in view {menuFits}");
 
                 // 6) The dialog: a version that does not load the worlds asks first.

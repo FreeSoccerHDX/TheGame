@@ -288,7 +288,7 @@ public partial class PlayerList : Control
         row.Ban.Visible = false;
         row.Ban.FocusMode = FocusModeEnum.None;
         row.Ban.TooltipText = "Sperrt den Spieler dauerhaft. Aufheben mit /unban.";
-        row.Ban.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Danger.Darkened(0.35f), 6, null, 0, 10, 2));
+        row.Ban.RestBox(UiTheme.Box(UiTheme.Danger.Darkened(0.35f), 6, null, 0, 10, 2));
         row.Ban.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Danger, 6, null, 0, 10, 2));
         row.Ban.Pressed += () => AskBan(row.Info);
         h.AddChild(row.Ban);

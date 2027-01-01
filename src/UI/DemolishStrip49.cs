@@ -35,7 +35,7 @@ public partial class DemolishStrip : HBoxContainer
         MouseFilter = MouseFilterEnum.Ignore;
         AddThemeConstantOverride("separation", 10);
         _button = CraftingStyle.SmallButton("", 150, 28, 14);
-        _button.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Danger.Darkened(0.35f), 6, UiTheme.Danger, 1, 0, 0));
+        _button.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Danger.Darkened(0.35f), 6, UiTheme.Danger, 1, 6, 2));
         _button.Pressed += Press;
         AddChild(_button);
         _info = CraftingStyle.Text("", 13, UiTheme.TextDim);

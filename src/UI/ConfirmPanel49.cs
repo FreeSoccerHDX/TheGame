@@ -97,7 +97,7 @@ public partial class ConfirmPanel : Control, INeedsMouse
     /// <summary>The look of a button that starts something grave.</summary>
     public static Button Danger(Button b)
     {
-        b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Danger.Darkened(0.35f), 5, UiTheme.Danger, 1, 10, 3));
+        b.RestBox(UiTheme.Box(UiTheme.Danger.Darkened(0.35f), 5, UiTheme.Danger, 1, 10, 3));
         b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Danger.Darkened(0.1f), 5, UiTheme.Danger.Lightened(0.3f), 1, 10, 3));
         b.AddThemeColorOverride("font_color", UiTheme.Text);
         b.AddThemeColorOverride("font_hover_color", Colors.White);

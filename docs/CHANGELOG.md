@@ -5,6 +5,14 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 <!-- tools/build_release.ps1 copies the section "## <version>" into the release notes. -->
 
+## 0.55.2
+
+**Behoben**
+
+- Button-Texte bleiben beim Überfahren und Anklicken unverändert: Bei einigen Buttons („Über das Spiel“, „Version … verfügbar“) fehlte sonst der letzte Buchstabe, bei anderen (Kartenfilter, Abreißen) rutschte der Text.
+
+**Mehrspieler:** Protokoll 39 wie 0.55.1. Welten laden weiter.
+
 ## 0.55.1
 
 **Behoben**

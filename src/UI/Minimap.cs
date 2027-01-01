@@ -133,7 +133,7 @@ public partial class Minimap : Control
     {
         var b = new Button { Text = text, FocusMode = FocusModeEnum.None, TooltipText = tip, CustomMinimumSize = new Vector2(22, 22) };
         b.AddThemeFontSizeOverride("font_size", 14);
-        b.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.82f), 5, new Color(1, 1, 1, 0.18f), 1, 0, 0));
+        b.RestBox(UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.82f), 5, new Color(1, 1, 1, 0.18f), 1, 0, 0));
         b.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.1f, 0.18f, 0.23f, 0.95f), 5, UiTheme.AccentHover, 1, 0, 0));
         b.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(0.16f, 0.33f, 0.42f, 0.95f), 5, UiTheme.AccentHover, 1, 0, 0));
         b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(new Color(0.2f, 0.38f, 0.48f, 0.95f), 5, UiTheme.AccentHover, 1, 0, 0));

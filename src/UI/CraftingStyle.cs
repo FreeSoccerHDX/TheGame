@@ -53,7 +53,7 @@ internal static class CraftingStyle
         var b = UiTheme.Button(text, width, height, font);
         b.FocusMode = Control.FocusModeEnum.None;
         b.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.ButtonFill, 5, UiTheme.Line(0.06f), 1, 6, 2));
+        b.RestBox(UiTheme.Box(UiTheme.ButtonFill, 5, UiTheme.Line(0.06f), 1, 6, 2));
         b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.ButtonHover, 5, UiTheme.AccentHover, 1, 6, 2));
         b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.15f), 5, UiTheme.AccentHover, 1, 6, 2));
         b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.05f), 5, UiTheme.AccentHover, 1, 6, 2)); // 0.49: the theme's own has wider margins and cut the text ("Bef")

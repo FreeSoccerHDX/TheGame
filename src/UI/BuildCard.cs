@@ -272,11 +272,11 @@ public partial class BuildCard : Button
             ? UiTheme.Box(UiTheme.Danger.Darkened(0.35f), 6, UiTheme.Danger, 2, 0, 0)
             : CraftingStyle.RowSelected;
         activeBox = Pad(activeBox);
-        b.AddThemeStyleboxOverride("normal", active ? activeBox : Pad(CraftingStyle.Row));
+        b.RestBox(active ? activeBox : Pad(CraftingStyle.Row));
         b.AddThemeStyleboxOverride("hover", active ? activeBox : Pad(CraftingStyle.RowHover));
         b.AddThemeStyleboxOverride("pressed", activeBox);
         b.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
-        b.AddThemeStyleboxOverride("disabled", CraftingStyle.Row); // locked cards (0.12)
+        b.AddThemeStyleboxOverride("disabled", Pad(CraftingStyle.Row)); // locked cards (0.12)
     }
 
     /// <summary>The building's icon from res://assets/icons/ (raw PNG first, like item icons), else the item placeholder.</summary>

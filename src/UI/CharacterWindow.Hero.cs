@@ -158,7 +158,7 @@ public partial class CharacterWindow
         for (int i = 0; i < _tabButtons.Count; i++)
         {
             var b = _tabButtons[i];
-            b.AddThemeStyleboxOverride("normal", i == _tab ? CraftingStyle.RowSelected : CraftingStyle.Row);
+            b.RestBox(i == _tab ? CraftingStyle.RowSelected : CraftingStyle.Row);
             b.AddThemeColorOverride("font_color", i == _tab ? UiTheme.Text : UiTheme.TextDim);
             _buttons["Tab" + i] = b;
         }

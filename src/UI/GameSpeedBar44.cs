@@ -64,7 +64,10 @@ public partial class GameSpeedBar : PanelContainer
         HudText.Fit(b, 14);
         b.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent, 5, null, 0, 3, 2)); // the current step
         b.AddThemeColorOverride("font_pressed_color", UiTheme.Text);
-        foreach (var s in new[] { "normal", "disabled", "focus" }) b.AddThemeStyleboxOverride(s, new StyleBoxEmpty());
+        b.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        var nothing = new StyleBoxEmpty { ContentMarginLeft = 3, ContentMarginRight = 3, ContentMarginTop = 2, ContentMarginBottom = 2 };
+        b.AddThemeStyleboxOverride("disabled", nothing);
+        b.RestBox(nothing);
         b.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.PanelLight, 5, null, 0, 3, 2));
         b.AddThemeStyleboxOverride("hover_pressed", UiTheme.Box(UiTheme.AccentHover, 5, null, 0, 3, 2));
         return b;

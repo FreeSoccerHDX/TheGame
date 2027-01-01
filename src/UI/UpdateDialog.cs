@@ -122,7 +122,7 @@ public partial class UpdateDialog : Control
         };
         row.AddChild(_close);
         _install = UiTheme.Button("Jetzt aktualisieren", 240);
-        _install.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover, 1));
+        _install.RestBox(UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover, 1));
         _install.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1));
         _install.Pressed += () =>
         {

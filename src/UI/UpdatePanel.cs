@@ -81,7 +81,7 @@ public partial class UpdatePanel : Control
         _second.Pressed += () => _onSecond?.Invoke();
         foot.AddChild(_second);
         _main = UiTheme.Button("", 220);
-        _main.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover, 1));
+        _main.RestBox(UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover, 1));
         _main.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1));
         _main.Pressed += () => _onMain?.Invoke();
         foot.AddChild(_main);

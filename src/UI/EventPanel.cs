@@ -352,7 +352,7 @@ public partial class EventPanel : Control, INeedsMouse
         _questionStyle = open;
         if (open)
         {
-            _badge.AddThemeStyleboxOverride("normal", QuestionStyle);
+            _badge.RestBox(QuestionStyle);
             _badge.AddThemeStyleboxOverride("hover", QuestionHover);
             _badge.AddThemeStyleboxOverride("pressed", QuestionHover);
         }

@@ -102,6 +102,31 @@ public static class UiTheme
         return sb;
     }
 
+    static readonly string[] OtherStates = { "hover", "pressed", "hover_pressed", "disabled" };
+    static Theme _plain;
+
+    /// <summary>
+    /// The look of a button at rest. Its other states get the same space around the text: with more of it (the theme's 16) the
+    /// text would move and lose its last letter under the mouse, as the button keeps the size it has at rest.
+    /// </summary>
+    public static void RestBox(this Button button, StyleBox box)
+    {
+        button.AddThemeStyleboxOverride("normal", box);
+        foreach (string state in OtherStates)
+        {
+            var style = button.HasThemeStyleboxOverride(state) ? button.GetThemeStylebox(state) : (_plain ??= Create()).GetStylebox(state, "Button");
+            if (SameSpace(style, box) && button.HasThemeStyleboxOverride(state)) continue;
+            var same = (StyleBox)style.Duplicate();
+            foreach (var side in new[] { Side.Left, Side.Top, Side.Right, Side.Bottom }) same.SetContentMargin(side, box.GetMargin(side));
+            button.AddThemeStyleboxOverride(state, same);
+        }
+    }
+
+    /// <summary>A text has the same place in both boxes.</summary>
+    internal static bool SameSpace(StyleBox a, StyleBox b) =>
+        a.GetMargin(Side.Left) == b.GetMargin(Side.Left) && a.GetMargin(Side.Right) == b.GetMargin(Side.Right)
+        && a.GetMargin(Side.Top) == b.GetMargin(Side.Top) && a.GetMargin(Side.Bottom) == b.GetMargin(Side.Bottom);
+
     public static Label Label(string text, int size = 18, Color? color = null, bool bold = false)
     {
         var l = new Label { Text = text };

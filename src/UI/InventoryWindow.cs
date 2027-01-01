@@ -132,7 +132,7 @@ public partial class InventoryWindow : Control, INeedsMouse
         _sort = UiTheme.Button("Sortieren", 0, 34, 15);
         _sort.FocusMode = FocusModeEnum.None;
         _sort.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _sort.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.ButtonFill, 6, UiTheme.Line(0.06f), 1, 14, 4));
+        _sort.RestBox(UiTheme.Box(UiTheme.ButtonFill, 6, UiTheme.Line(0.06f), 1, 14, 4));
         _sort.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.ButtonHover, 6, UiTheme.AccentHover, 1, 14, 4));
         _sort.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.15f), 6, UiTheme.AccentHover, 1, 14, 4));
         _sort.Pressed += SortPressed;
@@ -152,7 +152,7 @@ public partial class InventoryWindow : Control, INeedsMouse
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.RestBox(UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
         close.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Line(0.08f), 6, null, 0, 0, 0));
         close.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Line(0.14f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
