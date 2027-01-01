@@ -392,29 +392,42 @@ public partial class Minimap : Control
 
     // All footprints of a picture go to the renderer as one list of triangles: one draw call each for the filling and the outline
     // were 3 ms a frame in a town of 600 buildings. The order in the list keeps who covers whom.
-    readonly List<Vector2> _shapePoints = new();
-    readonly List<Color> _shapeColors = new();
-    readonly List<int> _shapeIndices = new();
+    // Kept between redraws: new arrays for 600 buildings would be some 250 KB of garbage each time. The engine draws whole
+    // arrays, so the unused rest of the indices is zero: triangles without an area.
+    Vector2[] _shapePoints = new Vector2[768];
+    Color[] _shapeColors = new Color[768];
+    int[] _shapeIndices = new int[1920];
+    int _shapePointCount, _shapeIndexCount;
 
     /// <summary>A rectangle around p with the half axes ax and az: filled (width 0) or only its edge, half of the width on each side.</summary>
     void AddRing(Vector2 p, Vector2 ax, Vector2 az, float width, Color color)
     {
-        int first = _shapePoints.Count;
+        int first = _shapePointCount;
+        if (_shapePointCount + 8 > _shapePoints.Length)
+        {
+            System.Array.Resize(ref _shapePoints, _shapePoints.Length * 2);
+            System.Array.Resize(ref _shapeColors, _shapeColors.Length * 2);
+        }
+        if (_shapeIndexCount + 24 > _shapeIndices.Length) System.Array.Resize(ref _shapeIndices, _shapeIndices.Length * 2);
         void Corners(float grow)
         {
             var x = ax + ax.Normalized() * grow;
             var z = az + az.Normalized() * grow;
-            _shapePoints.Add(p - x - z);
-            _shapePoints.Add(p + x - z);
-            _shapePoints.Add(p + x + z);
-            _shapePoints.Add(p - x + z);
-            for (int i = 0; i < 4; i++) _shapeColors.Add(color);
+            Corner(p - x - z);
+            Corner(p + x - z);
+            Corner(p + x + z);
+            Corner(p - x + z);
+        }
+        void Corner(Vector2 at)
+        {
+            _shapePoints[_shapePointCount] = at;
+            _shapeColors[_shapePointCount++] = color;
         }
         void Triangle(int a, int b, int c)
         {
-            _shapeIndices.Add(first + a);
-            _shapeIndices.Add(first + b);
-            _shapeIndices.Add(first + c);
+            _shapeIndices[_shapeIndexCount++] = first + a;
+            _shapeIndices[_shapeIndexCount++] = first + b;
+            _shapeIndices[_shapeIndexCount++] = first + c;
         }
         if (width <= 0f)
         {
@@ -435,11 +448,12 @@ public partial class Minimap : Control
 
     void FlushShapes(View v)
     {
-        if (_shapeIndices.Count > 0)
-            RenderingServer.CanvasItemAddTriangleArray(v.GetCanvasItem(), _shapeIndices.ToArray(), _shapePoints.ToArray(), _shapeColors.ToArray());
-        _shapePoints.Clear();
-        _shapeColors.Clear();
-        _shapeIndices.Clear();
+        if (_shapeIndexCount > 0)
+        {
+            System.Array.Clear(_shapeIndices, _shapeIndexCount, _shapeIndices.Length - _shapeIndexCount);
+            RenderingServer.CanvasItemAddTriangleArray(v.GetCanvasItem(), _shapeIndices, _shapePoints, _shapeColors);
+        }
+        _shapePointCount = _shapeIndexCount = 0;
     }
 
     /// <summary>A footprint (axis-aligned in the world, turned with the map) as a filled rectangle with an outline; false when outside.</summary>

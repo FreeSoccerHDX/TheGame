@@ -9,7 +9,7 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 **Geändert**
 
-- **Deutlich mehr Bilder pro Sekunde in großen Dörfern**, bei gleichem Aussehen: In unserer Teststadt mit 600 Gebäuden und 1500 Wichteln laufen rund 80 statt 48. Minikarte, Gebäude, Schatten und Wichtel brauchen viel weniger Rechenzeit.
+- **Deutlich mehr Bilder pro Sekunde in großen Dörfern**, bei gleichem Aussehen: In unserer Teststadt mit 600 Gebäuden und 1500 Wichteln laufen rund 90 statt 55. Minikarte, Gebäude, Schatten und Wichtel brauchen viel weniger Rechenzeit.
 
 **Mehrspieler:** Protokoll 39 wie 0.54.0. Welten aus 0.54 laden weiter.
 
