@@ -53,15 +53,6 @@ public static class ChatCommandTests
         public string Status() => "ok";
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     const string IdAlma = "a0000000000000000000000000000031", IdUdo = "b0000000000000000000000000000031", IdMia = "c0000000000000000000000000000031";
 
     /// <summary>Alma admin (legacy list), Mia moderator (permissions), Udo nobody.</summary>

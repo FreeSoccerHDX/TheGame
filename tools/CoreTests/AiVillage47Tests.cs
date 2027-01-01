@@ -22,33 +22,16 @@ public static class AiVillage47Tests
         add("ai47: the AI state and the world option are saved; 0.46 files without them load with the defaults", SaveLoad);
     }
 
-    sealed class Sink : IEventSink
-    {
-        public readonly List<(int To, GameEvent Event)> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add((netId, e));
-        public void Broadcast(GameEvent e) => Events.Add((0, e));
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     static string Data(string file) => File.ReadAllText(Path.Combine(Program.DataFolder, file));
 
-    static (GameAuthority A, Sink S, WorldChanges W, int Team) Setup(int difficulty, int leaderAge)
+    static (GameAuthority A, RoutedSink S, WorldChanges W, int Team) Setup(int difficulty, int leaderAge)
     {
         ItemDatabase.LoadFromJson(Data("items.json"));
         BuildingDatabase.LoadFromJson(Data("buildings.json"));
         TechDatabase.LoadAgesFromJson(Data("ages.json"));
         TechDatabase.LoadTechsFromJson(Data("techs.json"));
         TroopDatabase.LoadFromJson(Data("troops.json"));
-        var s = new Sink();
+        var s = new RoutedSink();
         var w = new WorldChanges(47) { Now = 100 };
         var a = new GameAuthority(w, new PileStore(), new NoNodes())
         {

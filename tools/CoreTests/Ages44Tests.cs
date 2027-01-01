@@ -28,15 +28,6 @@ public static class Ages44Tests
         public List<string> Threats(int netId) => Events.Where(x => x.To == netId).Select(x => x.Event).OfType<ThreatEvent>().Select(t => t.Text).ToList();
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static string Data(string file) => File.ReadAllText(Path.Combine(Program.DataFolder, file));
 
     static void Load()

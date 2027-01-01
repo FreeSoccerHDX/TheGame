@@ -28,15 +28,6 @@ public static class Playtest36HTests
         public void Broadcast(GameEvent e) => Sent.Add((0, e));
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static void Load()
     {
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "items.json")));

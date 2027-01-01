@@ -32,15 +32,6 @@ public static class HeroLeader45Tests
         public int Orders(int netId) => Events.Count(x => x.To == netId && x.Event is HeroOrderEvent);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static string Read(string file) => File.ReadAllText(Path.Combine(Program.DataFolder, file));
 
     static (GameAuthority A, Sink S) World()

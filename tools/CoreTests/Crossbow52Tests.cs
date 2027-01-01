@@ -23,22 +23,6 @@ public static class Crossbow52Tests
         add("crossbow 0.52: Waffenwerkbank only after the research; a stack of an old save loads and equips one; training still pays the store's", Craft);
     }
 
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static void LoadData()
     {
         Program.LoadRealData();

@@ -257,15 +257,6 @@ public static class AdminTests
         public string Status() => "ok";
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     const string IdAlma = "a0000000000000000000000000000001", IdUdo = "b0000000000000000000000000000002";
 
     static (GameAuthority A, Sink S, FakeControl C, ServerAdmin Admin) Server(string dir = null)

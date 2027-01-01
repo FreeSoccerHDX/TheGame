@@ -27,15 +27,6 @@ public static class WarAcademyTests
         public string LastNotice => Events.OfType<NoticeEvent>().LastOrDefault()?.Text;
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static void LoadAll()
     {
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "items.json")));

@@ -42,12 +42,6 @@ public static class Drones46Tests
         public void Broadcast(GameEvent e) => On?.Invoke(e);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     static GameAuthority Make(BuildingStore buildings = null)
     {
         var a = new GameAuthority(new WorldChanges(9) { Now = 100 }, new PileStore(), new NoNodes())

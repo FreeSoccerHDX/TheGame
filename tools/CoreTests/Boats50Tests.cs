@@ -36,12 +36,6 @@ public static class Boats50Tests
         return (float)Math.Max(h, Math.Min(3, (40 - Math.Sqrt((x - 600) * (x - 600) + z * z)) * 0.2));
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     sealed class Course : IEventSink
     {
         public readonly StringBuilder Text = new();

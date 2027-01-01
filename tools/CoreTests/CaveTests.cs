@@ -33,15 +33,6 @@ public static class CaveTests
         Cave38Tests.Register(add); // 0.38: real caves (walls, ceiling, decoration; Cave38Tests.cs)
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class Sink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Sent = new();

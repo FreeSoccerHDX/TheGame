@@ -15,7 +15,7 @@ namespace Gnomeworks.CoreTests;
 public static class Entrances39Tests
 {
     const int Team = VillageRules.DefaultTeam;
-    const string Wood = "item.wood", Stone = "item.stone", Axe = "item.stone_axe", WoodAxe = "item.wood_axe";
+    const string Wood = "item.wood", Stone = "item.stone", Axe = "item.stone_axe";
 
     public static void Register(Action<string, Action> add)
     {
@@ -29,21 +29,6 @@ public static class Entrances39Tests
         add("0.39: the toolmaker fetches material, makes an ordered axe inside, carries it to the store and then takes other work", Toolmaker);
         add("0.39: without a toolmaker at work the worker still makes his tool himself; with everyone equipped the workshop asks for nobody", ToolmakerIdle);
         add("0.39: a switched-off tool is not made; a world from before 0.39 (no storage in the workshop) works", ToolmakerToggles);
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public void Send(int netId, GameEvent e) { }
-        public void Broadcast(GameEvent e) { }
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
     }
 
     static GameAuthority New()

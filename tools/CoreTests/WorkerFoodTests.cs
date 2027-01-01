@@ -38,15 +38,6 @@ public static class WorkerFoodTests
         public string LastNotice => Of<NoticeEvent>().LastOrDefault()?.Text;
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class World
     {
         public GameAuthority A;

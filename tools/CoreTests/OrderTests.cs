@@ -22,23 +22,6 @@ public static class OrderTests
         add("orders: 0.34: the hero does not plant at a forester (only workers)", HeroWorksAtForester);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
     static (GameAuthority A, WorldChanges C, Sink S, Inventory Inv) Setup(int build = 0, int food = 0, bool sites = true)
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));

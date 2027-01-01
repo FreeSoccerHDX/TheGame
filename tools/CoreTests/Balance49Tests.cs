@@ -28,12 +28,6 @@ public static class Balance49Tests
         add("balance49: worlds and buildings of 0.47/0.48 load with defaults", OldSaves);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     sealed class Sink : IEventSink
     {
         public readonly List<string> Notices = new();

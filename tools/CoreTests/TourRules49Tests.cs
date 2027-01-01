@@ -45,12 +45,6 @@ public static class TourRules49Tests
         public int Count<T>() where T : GameEvent => Events.OfType<T>().Count();
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     static string Read(string f) => File.ReadAllText(Path.Combine(Program.DataFolder, f));
 
     static void LoadData()

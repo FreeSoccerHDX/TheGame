@@ -173,23 +173,6 @@ public static class WaysTests
         Assert.False(Foundations.Has(BuildingDatabase.Get(WayRules.Path), 0, false), "a path has no foundation");
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
     static float Bumpy(double x, double z) => 2f + (float)(Math.Sin(x * 0.7) * 0.4 + Math.Cos(z * 0.5) * 0.3);
 
     static void Levelling()

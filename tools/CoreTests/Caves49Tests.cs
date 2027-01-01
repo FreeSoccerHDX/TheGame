@@ -25,15 +25,6 @@ public static class Caves49Tests
         add("caves49: the hero's gear grows from tier to tier", Gear);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class Sink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Events = new();

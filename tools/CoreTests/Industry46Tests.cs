@@ -33,15 +33,6 @@ public static class Industry46Tests
         public void Broadcast(GameEvent e) { }
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static void LoadData()
     {
         Program.LoadRealData();

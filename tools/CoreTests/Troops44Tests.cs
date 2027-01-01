@@ -151,15 +151,6 @@ public static class Troops44Tests
         public IEnumerable<string> NoticesTo(int netId) => Events.Where(x => x.To == netId || x.To == 0).Select(x => x.Event).OfType<NoticeEvent>().Select(n => n.Text);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static void Run(GameAuthority a, double seconds, Func<bool> until = null)
     {
         for (double t = 0; t < seconds; t += 0.05)

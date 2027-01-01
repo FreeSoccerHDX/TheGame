@@ -28,23 +28,6 @@ public static class Buildings34Tests
         add("buildings34: Building.Demolish is synced and saved (sync = capture); without TimedDemolish the old instant tear-down stays", DemolishSave);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
     static (GameAuthority A, WorldChanges C, Sink S, Inventory Inv) Setup(double hour = 10, bool far = false, bool clock = true)
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));

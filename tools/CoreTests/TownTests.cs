@@ -28,23 +28,6 @@ public static class TownTests
         add("towns: bandit camps grow slowly: health, bandits, loot", Camps);
     }
 
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-        public IEnumerable<string> Notices => Events.OfType<NoticeEvent>().Select(n => n.Text);
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static WorldGenerator _gen;
 
     static void LoadData()

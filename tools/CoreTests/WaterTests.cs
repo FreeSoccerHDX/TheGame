@@ -209,12 +209,6 @@ public static class WaterTests
         Assert.Equal(0f, h.Speed, "without the helm it comes to rest");
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     public sealed class Sink : IEventSink
     {
         public readonly List<(int To, GameEvent Event)> Events = new();

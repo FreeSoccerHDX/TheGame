@@ -23,15 +23,6 @@ public static class CaveRaids53Tests
         add("caveraid53: squads, soldiers inside and chests survive saving; clans merge", Saving);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class Sink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Events = new();

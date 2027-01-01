@@ -139,15 +139,6 @@ public static class Net49Tests
         public string Got(string text, ChatKind kind) => string.Join(",", Events.Where(x => x.Event is ChatEvent c && c.Text == text && c.Kind == kind).Select(x => x.To).OrderBy(i => i));
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class Control : IServerControl
     {
         public readonly List<PlayerInfo> List = new();

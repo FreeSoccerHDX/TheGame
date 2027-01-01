@@ -20,22 +20,6 @@ public static class Housing45Tests
         add("housing45: a night in a house gives +10 % work until midnight; without needs met, outside or by day no bonus", Bonus);
     }
 
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static string Data(string file) => File.ReadAllText(Path.Combine(Program.DataFolder, file));
 
     static void Load()

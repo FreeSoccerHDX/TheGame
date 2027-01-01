@@ -23,12 +23,6 @@ public static class Wonder46Tests
         add("wonder46: the task appears in the last age and counts the sections", Task);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     sealed class Sink : IEventSink
     {
         public readonly List<(int To, string Text)> Notices = new();

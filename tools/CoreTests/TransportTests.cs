@@ -25,23 +25,6 @@ public static class TransportTests
         add("transport: role, order and number of carriers are saved and synced; foreign and low-level workers are refused", SaveAndSync);
     }
 
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-        public IEnumerable<string> Notices => Events.OfType<NoticeEvent>().Select(n => n.Text);
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static BuildingDef MillDef => BuildingDatabase.Get(FoodRules.Mill);
     static int Cap => TransportRules.OutputCap(new Building { Def = FoodRules.Mill }, MillDef);
 

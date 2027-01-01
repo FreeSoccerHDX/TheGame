@@ -21,16 +21,6 @@ public static class WideCamera47Tests
         add("widecam 0.47: a far own building takes the camera point; a foreign clan's camera there is pulled back and gets nothing", ForeignClan);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     sealed class CaptureSink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Events = new();

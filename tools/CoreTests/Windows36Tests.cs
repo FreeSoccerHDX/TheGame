@@ -28,15 +28,6 @@ public static class Windows36Tests
         public string LastNotice => Events.OfType<NoticeEvent>().LastOrDefault()?.Text;
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static (GameAuthority A, Sink S, Inventory Inv, WorldChanges C) Setup()
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));

@@ -23,15 +23,6 @@ public static class Cave45Tests
         add("caves45: the mouth grid and the strip test answer like a search over every cave", Lookups);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static CaveData Load()
     {
         EnemyDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "enemies.json")));

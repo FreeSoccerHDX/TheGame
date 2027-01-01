@@ -35,16 +35,6 @@ public static class DefenseTests
 
     // ---------------------------------------------------------------- fixtures
 
-    sealed class FakeNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     sealed class NetSink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Sent = new();
@@ -80,7 +70,7 @@ public static class DefenseTests
     {
         LoadData();
         var w = new World { Changes = new WorldChanges(Seed) { Now = 5000 }, Sink = new NetSink(), Inv = new Inventory(8) };
-        w.A = new GameAuthority(w.Changes, new PileStore(), new FakeNodes()) { Sink = w.Sink, Events = new EventBus(), EnemyMode = EnemyMode.Normal, EnemySpawning = false };
+        w.A = new GameAuthority(w.Changes, new PileStore(), new NoNodes()) { Sink = w.Sink, Events = new EventBus(), EnemyMode = EnemyMode.Normal, EnemySpawning = false };
         w.A.Village = new VillageStore();
         w.A.AddPlayer(Me, w.Inv, px, pz);
         // Town centre 4×4 at (0, 0): centre (2, 2).

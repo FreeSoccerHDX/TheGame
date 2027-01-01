@@ -22,18 +22,6 @@ public static class GeneratorTests
         add("generator: BurnItem, BurnLeft and Off survive clone, net, save and the async capture", SaveRoundTrip);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
     static (GameAuthority A, Sink S, Inventory Inv) Setup()
     {
         RecipeDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "recipes.json")));

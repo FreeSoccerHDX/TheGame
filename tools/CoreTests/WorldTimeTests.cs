@@ -182,15 +182,6 @@ public static class WorldTimeTests
         public void Broadcast(GameEvent e) => All.Add(e);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static void AuthoritySync()
     {
         var sink = new CaptureSink();

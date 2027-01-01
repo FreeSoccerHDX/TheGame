@@ -15,23 +15,6 @@ public static class WorkerResearchTests
 {
     const int Team = VillageRules.DefaultTeam;
 
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
-    sealed class FakeNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     public static void Register(Action<string, Action> add)
     {
         add("worker research: five worker techs in the town centre, fixed order, start level counts as done", Ladder);
@@ -87,7 +70,7 @@ public static class WorkerResearchTests
         Assert.True(ResearchPerks.Lines(techs[2].Id).Any(l => l.Contains("Stufe 3 – Selbstständig")), "effect line in the research window");
         Assert.True(TechDatabase.Get(techs[2].Id).Age == "age.village" && TechDatabase.Get(techs[3].Id).Age == "age.iron", "ages: planning Dorf, coordination Eisenzeit");
         // The authority: research gives the level; the research window learns the team's level.
-        var a = new GameAuthority(new WorldChanges(3) { Now = 10 }, new PileStore(), new FakeNodes()) { Sink = new Sink(), Events = new EventBus() };
+        var a = new GameAuthority(new WorldChanges(3) { Now = 10 }, new PileStore(), new NoNodes()) { Sink = new Sink(), Events = new EventBus() };
         a.Buildings.Add(new Building { Def = VillageRules.TownCenter, X = 0, Z = 0, Team = Team });
         a.Village.Add(Team, VillageRules.Food, 1);
         for (int i = 0; i < 4; i++) a.Tick(0.1);

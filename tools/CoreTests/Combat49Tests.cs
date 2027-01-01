@@ -37,15 +37,6 @@ public static class Combat49Tests
         public List<string> Notices => Of<NoticeEvent>().Select(n => n.Text).ToList();
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class World
     {
         public GameAuthority A;

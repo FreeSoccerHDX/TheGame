@@ -29,15 +29,6 @@ public static class Clan43Tests
         public bool Noticed(int netId, string text) => Events.Any(x => x.To == netId && x.Event is NoticeEvent n && n.Text == text);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static (GameAuthority A, Sink S, WorldChanges W) Setup()
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));

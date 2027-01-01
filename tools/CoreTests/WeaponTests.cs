@@ -44,15 +44,6 @@ public static class WeaponTests
         public string LastNotice(int netId) => Of<NoticeEvent>(netId).LastOrDefault()?.Text;
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class World
     {
         public GameAuthority A;

@@ -167,15 +167,6 @@ public static class Ui40Tests
         public List<string> Notices => Events.OfType<NoticeEvent>().Select(n => n.Text).ToList();
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static (GameAuthority A, Sink S, Inventory Inv) Setup(double x = 10, double z = 10)
     {
         LoadData();

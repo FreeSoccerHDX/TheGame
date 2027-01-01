@@ -12,7 +12,7 @@ namespace Gnomeworks.CoreTests;
 public static class Crafts45Tests
 {
     const int Team = VillageRules.DefaultTeam;
-    const string Wood = SmeltRules.Wood, Coal = SmeltRules.Coal, Bar = IronRules.Bar, Stone = CraftRules45.Stone, Brick = CraftRules45.Brick;
+    const string Wood = SmeltRules.Wood, Bar = IronRules.Bar, Stone = CraftRules45.Stone, Brick = CraftRules45.Brick;
 
     public static void Register(Action<string, Action> add)
     {
@@ -26,21 +26,6 @@ public static class Crafts45Tests
         add("0.45: a whole village: sawyers get iron hammers from the Werkzeugmacher, carriers do the rest, nothing is made for nothing", Village45);
         add("gear49: the Werkzeugmacher makes axes of iron and steel when they are researched and the metal is there", BetterTools49);
         add("0.45: the hammer slot in the compact tool text (save, network), default workers send nothing", Encoding);
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public void Send(int netId, GameEvent e) { }
-        public void Broadcast(GameEvent e) { }
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
     }
 
     static void LoadData()

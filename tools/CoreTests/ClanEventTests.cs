@@ -23,15 +23,6 @@ public static class ClanEventTests
         add("events 0.33: leader-only clans: a member's paid answer is refused, a free one counts; save keeps the teams; old entries are team 1", RightsAndSave);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class NetSink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Sent = new();

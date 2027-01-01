@@ -474,25 +474,12 @@ public static class BiomeTests
         foreach (var b in BiomeRules.All) Assert.True(BiomeRules.Name(b).Length > 3 && BiomeRules.Hint(b).Length is > 10 and < 70, $"{b}: name and hint");
     }
 
-    sealed class FakeNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
     static (GameAuthority A, Sink Sink, Inventory Inv) Authority(Func<double, double, Biome> biome)
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
         var sink = new Sink();
         var inv = new Inventory(24);
-        var a = new GameAuthority(new WorldChanges(7) { Now = 1000 }, new PileStore(), new FakeNodes()) { Sink = sink, GroundAt = (x, z) => 2f, BiomeAt = biome };
+        var a = new GameAuthority(new WorldChanges(7) { Now = 1000 }, new PileStore(), new NoNodes()) { Sink = sink, GroundAt = (x, z) => 2f, BiomeAt = biome };
         a.AddPlayer(Host, inv, 0, 0);
         return (a, sink, inv);
     }

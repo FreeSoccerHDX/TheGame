@@ -20,23 +20,6 @@ public static class ConstructionTests
         add("construction: workers where a site is placed step out of its footprint and are not walled in when it is finished (fix 0.37)", SiteOnWorkers);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
     static (GameAuthority A, WorldChanges C, Sink S, Inventory Inv) Setup(int build)
     {
         var changes = new WorldChanges(9) { Now = 100 };

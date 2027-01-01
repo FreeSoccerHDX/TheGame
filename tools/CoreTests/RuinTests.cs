@@ -31,15 +31,6 @@ public static class RuinTests
         public string Last => Events.OfType<NoticeEvent>().LastOrDefault()?.Text;
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static (GameAuthority A, Sink S, Building Tc) Village()
     {
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "items.json")));

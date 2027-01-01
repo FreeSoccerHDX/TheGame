@@ -15,7 +15,7 @@ namespace Gnomeworks.CoreTests;
 /// </summary>
 public static class MpRules49Sync
 {
-    const string Wood = "item.wood", Stone = "item.stone", Planks = "item.planks", Bread = "item.bread", Grain = "item.grain";
+    const string Wood = "item.wood", Stone = "item.stone", Planks = "item.planks", Bread = "item.bread";
 
     public static void Register(Action<string, Action> add)
     {

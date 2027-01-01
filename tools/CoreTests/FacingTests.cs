@@ -32,11 +32,6 @@ public static class FacingTests
         public void Broadcast(GameEvent e) { }
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-    }
-
     static (GameAuthority, Sink) New()
     {
         Program.LoadRealData();

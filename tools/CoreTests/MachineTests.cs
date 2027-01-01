@@ -23,22 +23,6 @@ public static class MachineTests
         add("machine: state survives save/load, snapshot and net round trip", SaveAndSnapshot);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
     sealed class World
     {
         public WorldChanges Changes;

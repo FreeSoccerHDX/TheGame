@@ -13,7 +13,7 @@ namespace Gnomeworks.CoreTests;
 /// </summary>
 public static class PortalTests40
 {
-    const int Me = NetConst.HostNetId, Two = 2, Foe = 3;
+    const int Me = NetConst.HostNetId, Two = 2;
     const int Team = VillageRules.DefaultTeam;
 
     public static void Register(Action<string, Action> add)
@@ -38,15 +38,6 @@ public static class PortalTests40
         public string LastNotice => Sent.Select(s => s.E).OfType<NoticeEvent>().LastOrDefault()?.Text ?? "";
     }
 
-    sealed class Trees : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static (GameAuthority A, Sink S) Setup(Func<double, double, float> ground = null)
     {
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "items.json")));
@@ -55,7 +46,7 @@ public static class PortalTests40
         TechDatabase.LoadAgesFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "ages.json")));
         TechDatabase.LoadTechsFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "techs.json")));
         var sink = new Sink();
-        var a = new GameAuthority(new WorldChanges(7) { Now = 100 }, new PileStore(), new Trees())
+        var a = new GameAuthority(new WorldChanges(7) { Now = 100 }, new PileStore(), new NoNodes())
         {
             Sink = sink, GroundAt = ground ?? ((x, z) => 2f), EnemyMode = EnemyMode.Normal, EnemySpawning = false, AllowDebugCommands = true,
         };

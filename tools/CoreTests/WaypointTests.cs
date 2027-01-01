@@ -44,15 +44,6 @@ public static class WaypointTests
         public bool EverGot(int netId, string name) => Events.Where(x => x.To == netId).Select(x => x.Event).OfType<WaypointsEvent>().Any(w => w.Upserts.Any(u => u.Name == name));
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static (GameAuthority A, Sink S) Setup()
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));

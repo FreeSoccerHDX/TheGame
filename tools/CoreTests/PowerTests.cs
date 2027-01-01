@@ -23,11 +23,6 @@ public static class PowerTests
         add("power: Building.Power survives clone, net round trip and save/load", SaveRoundTrip);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-    }
-
     sealed class NullSink : IEventSink
     {
         public readonly List<GameEvent> Events = new();

@@ -25,23 +25,6 @@ public static class WallTests
         add("ramp 0.31: the construction site stands on the ramp's own footprint (also diagonal)", RampSite);
     }
 
-    sealed class FakeNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
     static void LoadData() => BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
 
     static (GameAuthority A, Inventory Inv, Sink Sink) Setup(double px = 4, double pz = 18)
@@ -49,7 +32,7 @@ public static class WallTests
         LoadData();
         var sink = new Sink();
         var inv = new Inventory(8);
-        var a = new GameAuthority(new WorldChanges(77) { Now = 5000 }, new PileStore(), new FakeNodes()) { Sink = sink, Events = new EventBus(), EnemySpawning = false };
+        var a = new GameAuthority(new WorldChanges(77) { Now = 5000 }, new PileStore(), new NoNodes()) { Sink = sink, Events = new EventBus(), EnemySpawning = false };
         a.Village = new VillageStore();
         a.AddPlayer(Me, inv, px, pz);
         a.Buildings.Add(new Building { Def = VillageRules.TownCenter, X = 0, Z = 0, Team = Team });

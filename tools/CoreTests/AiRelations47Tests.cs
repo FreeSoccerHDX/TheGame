@@ -12,7 +12,7 @@ namespace Gnomeworks.CoreTests;
 /// difficulty (announced, capped, never too early), the village defends itself against a clan at war without PvP.</summary>
 public static class AiRelations47Tests
 {
-    const int P1 = NetConst.HostNetId, P2 = 2, P3 = 3;
+    const int P1 = NetConst.HostNetId, P2 = 2;
     const double AiX = 400, AiZ = 0;
 
     public static void Register(Action<string, Action> add)
@@ -25,27 +25,10 @@ public static class AiRelations47Tests
         add("ai50: the same course to the last message as before the AI villages got a class of their own", Course);
     }
 
-    sealed class Sink : IEventSink
-    {
-        public readonly List<(int To, GameEvent Event)> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add((netId, e));
-        public void Broadcast(GameEvent e) => Events.Add((0, e));
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     static string Data(string file) => File.ReadAllText(Path.Combine(Program.DataFolder, file));
 
     /// <summary>Player P1 (team 1, town centre at 0,0); an AI village (abandoned clan of P2) at (400, 0) with some soldiers.</summary>
-    static (GameAuthority A, Sink S, WorldChanges W, int Ai) Setup(int difficulty, double now = 100, int soldiers = 0)
+    static (GameAuthority A, RoutedSink S, WorldChanges W, int Ai) Setup(int difficulty, double now = 100, int soldiers = 0)
     {
         ItemDatabase.LoadFromJson(Data("items.json"));
         BuildingDatabase.LoadFromJson(Data("buildings.json"));
@@ -53,7 +36,7 @@ public static class AiRelations47Tests
         TechDatabase.LoadTechsFromJson(Data("techs.json"));
         TroopDatabase.LoadFromJson(Data("troops.json"));
         EnemyDatabase.LoadFromJson(Data("enemies.json"));
-        var s = new Sink();
+        var s = new RoutedSink();
         var w = new WorldChanges(47) { Now = now };
         var a = new GameAuthority(w, new PileStore(), new NoNodes())
         {

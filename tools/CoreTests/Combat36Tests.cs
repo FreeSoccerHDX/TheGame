@@ -28,16 +28,6 @@ public static class Combat36Tests
         add("combat 0.36: spears reach farther than swords and clubs (hero and Speerträger); texts show Angriffsreichweite", SpearReach);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     sealed class Sink : IEventSink
     {
         public readonly List<(int To, GameEvent E, double At)> Sent = new();

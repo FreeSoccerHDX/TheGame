@@ -19,15 +19,6 @@ public static class FollowUpTests
         add("follow-up: the circle stays at the first target; a new order starts anew", CircleStays);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static GameAuthority Setup()
     {
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "items.json")));

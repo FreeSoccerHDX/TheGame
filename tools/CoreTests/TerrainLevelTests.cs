@@ -248,21 +248,6 @@ public static class TerrainLevelTests
         Assert.Near(8f, back.Apply(11, 21, 3f), 1e-4, "loaded pad applies");
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public void Send(int netId, GameEvent e) { }
-        public void Broadcast(GameEvent e) { }
-    }
-
     /// <summary>Flat 5 m below x = 20, a cliff to 12 m over x 20..22, sea below x = −20.</summary>
     static float CliffGround(double x, double z) => x < -20 ? -2f : x < 20 ? 5f : x > 22 ? 12f : 5f + (float)(x - 20) * 3.5f;
 
@@ -360,5 +345,4 @@ public static class TerrainLevelTests
         Console.WriteLine($"  mine snap on generated cliffs: {snapped} of {tried}");
         Assert.True(tried >= 20 && snapped >= tried * 0.8, $"snapped at {snapped} of {tried} generated cliffs");
     }
-
 }

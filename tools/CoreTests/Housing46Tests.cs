@@ -23,21 +23,6 @@ public static class Housing46Tests
         add("housing46: 2000 workers get their beds at dusk (time in the log)", Many);
     }
 
-    sealed class Sink : IEventSink
-    {
-        public void Send(int netId, GameEvent e) { }
-        public void Broadcast(GameEvent e) { }
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static string Data(string file) => File.ReadAllText(Path.Combine(Program.DataFolder, file));
 
     static void Load()

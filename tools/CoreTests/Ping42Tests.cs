@@ -29,15 +29,6 @@ public static class Ping42Tests
         public IEnumerable<T> To<T>(int netId) => Sent.Where(s => s.To == netId).Select(s => s.E).OfType<T>();
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static void Rules()
     {
         Assert.Equal(0, PingRules.SectorAt(0, -50, 20), "up = Hier hin");

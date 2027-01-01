@@ -25,22 +25,6 @@ public static class Area38Tests
         add("0.38: saplings only on even ground – hand planting says why, the forester skips the slope, a bag on a slope does not sprout", EvenGround);
     }
 
-    sealed class FakeNodes : INodeLookup
-    {
-        public readonly Dictionary<ResourceId, NodeFacts> Map = new();
-        public bool TryGet(ResourceId id, out NodeFacts facts) => Map.TryGetValue(id, out facts);
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) =>
-            Map.Where(kv => Math.Sqrt((kv.Value.X - x) * (kv.Value.X - x) + (kv.Value.Z - z) * (kv.Value.Z - z)) <= radius + kv.Value.ReachRadius)
-               .Select(kv => (kv.Key, kv.Value)).ToList();
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
     static (GameAuthority A, Sink S, Inventory Inv, FakeNodes Nodes) Setup(Func<double, double, float> ground = null, double px = 0)
     {
         Program.LoadRealData();

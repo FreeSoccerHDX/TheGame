@@ -31,16 +31,6 @@ public static class Economy40Tests
         add("collective40: cancel one and all waiting ones (all back), saved with its place, 120 buildings stay cheap", CollectiveCancel);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     internal sealed class Sink : IEventSink
     {
         public readonly List<GameEvent> Events = new();

@@ -24,16 +24,6 @@ public static class Drill46Tests
         add("drill46: a fully upgraded wall mine with all research needs hundreds of hours for one area", MineLasts);
     }
 
-    sealed class Nodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     sealed class Sink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Events = new();
@@ -59,7 +49,7 @@ public static class Drill46Tests
     {
         Load();
         var sink = new Sink();
-        var a = new GameAuthority(new WorldChanges(7) { Now = 1000 }, new PileStore(), new Nodes()) { Sink = sink, GroundAt = ground ?? ((_, _) => 2f), Tech = new TechStore() };
+        var a = new GameAuthority(new WorldChanges(7) { Now = 1000 }, new PileStore(), new NoNodes()) { Sink = sink, GroundAt = ground ?? ((_, _) => 2f), Tech = new TechStore() };
         a.AddPlayer(NetConst.HostNetId, new Inventory(24), px, pz);
         a.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = JobRules.MaxPriority, ["food"] = 0, ["build"] = 0, ["transport"] = 0 });
         return (a, sink);

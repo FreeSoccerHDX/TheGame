@@ -29,15 +29,6 @@ public static class MealBuffTests
         public string Notice => Events.OfType<NoticeEvent>().LastOrDefault()?.Text ?? "";
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static (GameAuthority A, Sink S, Inventory Inv) Setup()
     {
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "items.json")));

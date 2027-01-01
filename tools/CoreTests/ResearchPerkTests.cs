@@ -20,16 +20,6 @@ public static class ResearchPerkTests
         add("research perks: per team (clan); DebugTechCommand only in debug runs, codec; old tech saves start without", PerTeamAndDebug);
     }
 
-    sealed class FakeNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     sealed class NetSink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Sent = new();
@@ -49,7 +39,7 @@ public static class ResearchPerkTests
     {
         LoadAll();
         var sink = new NetSink();
-        var a = new GameAuthority(new WorldChanges(5) { Now = 100 }, new PileStore(), new FakeNodes()) { Sink = sink, GroundAt = (x, z) => 2f };
+        var a = new GameAuthority(new WorldChanges(5) { Now = 100 }, new PileStore(), new NoNodes()) { Sink = sink, GroundAt = (x, z) => 2f };
         a.Village = new VillageStore();
         a.Tech = new TechStore();
         var inv = new Inventory(24);

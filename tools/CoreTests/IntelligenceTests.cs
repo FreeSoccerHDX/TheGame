@@ -48,22 +48,6 @@ public static class IntelligenceTests
         True(list.Count == 1 && list[0].SameAs(own), "only the own rule is left");
     }
 
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
-    sealed class FakeNodes : INodeLookup
-    {
-        public readonly Dictionary<ResourceId, NodeFacts> Map = new();
-        public bool TryGet(ResourceId id, out NodeFacts facts) => Map.TryGetValue(id, out facts);
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) =>
-            Map.Where(kv => Math.Sqrt((kv.Value.X - x) * (kv.Value.X - x) + (kv.Value.Z - z) * (kv.Value.Z - z)) <= radius + kv.Value.ReachRadius)
-               .Select(kv => (kv.Key, kv.Value)).ToList();
-    }
-
     sealed class World
     {
         public WorldChanges Changes;

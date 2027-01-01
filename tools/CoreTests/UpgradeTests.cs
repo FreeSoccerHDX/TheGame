@@ -25,24 +25,6 @@ public static class UpgradeTests
         add("saw station: 6 planks per log in 10 s (0.15: ten times slower)", SawSpeed);
     }
 
-    sealed class FakeNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
     sealed class World
     {
         public WorldChanges Changes;
@@ -55,7 +37,7 @@ public static class UpgradeTests
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
         RecipeDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "recipes.json")));
         var w = new World { Changes = new WorldChanges(7) { Now = 1000 }, Sink = new Sink() };
-        w.A = new GameAuthority(w.Changes, new PileStore(), new FakeNodes()) { Sink = w.Sink, GroundAt = (x, z) => 2f };
+        w.A = new GameAuthority(w.Changes, new PileStore(), new NoNodes()) { Sink = w.Sink, GroundAt = (x, z) => 2f };
         w.A.Village = new VillageStore();
         w.A.AddPlayer(NetConst.HostNetId, new Inventory(24), 0, 0);
         Priorities(w);

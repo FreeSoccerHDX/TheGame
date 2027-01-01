@@ -27,23 +27,6 @@ public static class Workers43Tests
         add("workers43: village window carrier text \"Träger 6/8, ausgelastet 75 %\"", PorterText);
     }
 
-    sealed class Sink : IEventSink
-    {
-        public void Send(int netId, GameEvent e) { }
-        public void Broadcast(GameEvent e) { }
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     static GameAuthority Setup(Func<double, double, float> ground = null)
     {
         LoadBench.LoadData(Program.DataFolder);

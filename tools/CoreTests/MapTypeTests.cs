@@ -561,22 +561,6 @@ public static class MapTypeTests
         Assert.True(new LandReach((x, z) => x * x + z * z < 100 ? 3f : -8f).Spot(0, 0, 0, 80) == null, "a rock in the sea: none");
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
     static (GameAuthority A, Sink S, Building Tc) Village(Func<double, double, float> ground)
     {
         LoadData();

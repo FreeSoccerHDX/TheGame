@@ -22,15 +22,6 @@ public static class FixedTickTests
         add("fixed tick 0.37: the hero's arrow hurts exactly one flight of ticks after the arrow event", ArrowInTicks);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class Sink : IEventSink
     {
         public readonly List<GameEvent> Sent = new();

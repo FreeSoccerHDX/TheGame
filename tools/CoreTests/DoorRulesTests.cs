@@ -27,11 +27,6 @@ public static class DoorRulesTests
         public void Broadcast(GameEvent e) { }
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-    }
-
     static (GameAuthority A, Sink S) New(double px = 14, double pz = 14)
     {
         Program.LoadRealData();

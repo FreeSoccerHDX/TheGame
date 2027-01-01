@@ -41,15 +41,6 @@ public static class LateMilitary46Tests
         public IEnumerable<T> Of<T>() => Events.Select(x => x.Event).OfType<T>();
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class World
     {
         public GameAuthority A;

@@ -28,16 +28,6 @@ public static class Payments39Tests
         add("builders39: the same far from every player (coarse steps)", Coarse);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     sealed class Sink : IEventSink
     {
         public readonly List<GameEvent> Events = new();

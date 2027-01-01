@@ -32,22 +32,6 @@ public static class Smelt39Tests
         add("0.39: order, reserve, switched-off fuels and the burning fuel are saved; older saves get the defaults", SaveLoad);
     }
 
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static void LoadData()
     {
         Program.LoadRealData();

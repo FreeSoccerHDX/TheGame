@@ -27,18 +27,6 @@ public static class Power46Tests
         add("power46: the warning column has one line for all buildings without power", Warning);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public void Send(int netId, GameEvent e) { }
-        public void Broadcast(GameEvent e) { }
-    }
-
     static readonly Dictionary<GameAuthority, WorldChanges> Clocks = new();
 
     /// <summary>A fresh world with the shipped data; the named types need <paramref name="kw"/> kW (the next Setup reloads the data).</summary>

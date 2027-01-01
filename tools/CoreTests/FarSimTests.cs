@@ -29,15 +29,6 @@ public static class FarSimTests
         add("farsim: FarSimEnabled = false runs everything fully (A/B switch of the bench)", SwitchOff);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class Sink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Events = new();

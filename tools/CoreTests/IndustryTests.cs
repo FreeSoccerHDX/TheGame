@@ -25,23 +25,6 @@ public static class IndustryTests
         add("industry: a sawmill on a pole to a steam engine saws twice as fast; unpowered at base speed; no supply = 0 %", PoweredSawmill);
     }
 
-    sealed class FakeNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public void Send(int netId, GameEvent e) { }
-        public void Broadcast(GameEvent e) { }
-    }
-
     sealed class World
     {
         public WorldChanges Changes;
@@ -59,7 +42,7 @@ public static class IndustryTests
     {
         Load();
         var w = new World { Changes = new WorldChanges(7) { Now = 1000 } };
-        w.A = new GameAuthority(w.Changes, new PileStore(), new FakeNodes()) { Sink = new Sink(), GroundAt = (x, z) => 2f };
+        w.A = new GameAuthority(w.Changes, new PileStore(), new NoNodes()) { Sink = new Sink(), GroundAt = (x, z) => 2f };
         w.A.Village = new VillageStore();
         w.A.AddPlayer(NetConst.HostNetId, new Inventory(24), 0, 0);
         Priorities(w, 0);

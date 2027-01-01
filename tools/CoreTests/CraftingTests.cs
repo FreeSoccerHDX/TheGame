@@ -13,7 +13,6 @@ public static class CraftingTests
 {
     const int Me = NetConst.HostNetId, Other = 2;
     const string Wood = "item.wood", Sticks = "item.sticks", Stone = "item.stone", Planks = "item.planks";
-    const string Flint = "item.flint", Resin = "item.resin";
 
     public static void Register(Action<string, Action> add)
     {
@@ -34,15 +33,6 @@ public static class CraftingTests
 
     static void LoadRecipes() =>
         RecipeDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "recipes.json")));
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
 
     /// <summary>Records every event; To = 0 for broadcasts.</summary>
     sealed class CaptureSink : IEventSink

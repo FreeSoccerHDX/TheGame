@@ -140,15 +140,6 @@ public static class MinimapTests
         public WaypointStore View(int netId) => Views.TryGetValue(netId, out var v) ? v : new WaypointStore();
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static (GameAuthority A, Sink S) Setup()
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));

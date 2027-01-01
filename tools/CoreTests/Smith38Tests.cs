@@ -24,21 +24,6 @@ public static class Smith38Tests
         add("0.38: the smith carries nothing: without carriers he forges until nothing is left and waits with a reason", NoCarrying);
     }
 
-    sealed class Sink : IEventSink
-    {
-        public void Send(int netId, GameEvent e) { }
-        public void Broadcast(GameEvent e) { }
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static void LoadData()
     {
         Program.LoadRealData();

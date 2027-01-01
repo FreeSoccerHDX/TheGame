@@ -30,23 +30,6 @@ public static class Handcarts45Tests
         add("handcarts45: saved and copied with the unit, the load is not cut", SaveLoad);
     }
 
-    sealed class Sink : IEventSink
-    {
-        public void Send(int netId, GameEvent e) { }
-        public void Broadcast(GameEvent e) { }
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     /// <summary>Town centre at (0, 0); the test mill wants 30 wood.</summary>
     static GameAuthority Setup(bool tech = true, int porters = -1)
     {

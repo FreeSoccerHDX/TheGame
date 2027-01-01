@@ -37,15 +37,6 @@ public static class SiegeTests
         public IEnumerable<string> Notices => Events.Select(x => x.Event).OfType<NoticeEvent>().Select(n => n.Text);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static void LoadData()
     {
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "items.json")));

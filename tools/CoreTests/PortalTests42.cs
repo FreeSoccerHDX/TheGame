@@ -23,23 +23,6 @@ public static class PortalTests42
         add("portals 0.42: placing a portal – distance to the nearest own portals, in range / only from there / too far; text at the cursor", Placement);
     }
 
-    sealed class Sink : IEventSink
-    {
-        public readonly List<GameEvent> Events = new();
-        public void Send(int netId, GameEvent e) => Events.Add(e);
-        public void Broadcast(GameEvent e) => Events.Add(e);
-        public IEnumerable<string> Notices => Events.OfType<NoticeEvent>().Select(n => n.Text);
-    }
-
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static (GameAuthority A, Sink S) Setup()
     {
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "items.json")));

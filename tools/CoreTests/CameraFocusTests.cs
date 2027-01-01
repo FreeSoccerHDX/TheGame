@@ -21,16 +21,6 @@ public static class CameraFocusTests
         add("camera 0.37: regions around the camera point join the interest area and leave again", RegionInterest);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
-    }
-
     sealed class CaptureSink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Events = new();

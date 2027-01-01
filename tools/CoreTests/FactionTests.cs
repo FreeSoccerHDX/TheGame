@@ -95,15 +95,6 @@ public static class FactionTests
         Assert.Equal("rare", EventIntensities.Key("Selten"), "German text parses");
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class Sink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Sent = new();

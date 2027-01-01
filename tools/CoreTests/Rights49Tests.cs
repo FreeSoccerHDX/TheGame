@@ -32,15 +32,6 @@ public static class Rights49Tests
         public int Chats(int netId, string text) => Events.Count(x => x.To == netId && x.Event is ChatEvent c && c.Text.Contains(text));
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static (GameAuthority A, Sink S) Setup()
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));

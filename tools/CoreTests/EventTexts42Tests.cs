@@ -21,15 +21,6 @@ public static class EventTexts42Tests
         add("event texts 0.42: a lone scout is not rolled without town centre, with enemies off or while raids are not allowed", NotRolled);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class NullSink : IEventSink
     {
         public void Send(int netId, GameEvent e) { }

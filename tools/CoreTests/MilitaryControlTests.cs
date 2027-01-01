@@ -33,15 +33,6 @@ public static class MilitaryControlTests
         public bool Noticed(int netId, string text) => Events.Any(x => (x.To == netId || x.To == 0) && x.Event is NoticeEvent n && n.Text == text);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static (GameAuthority A, Sink S) Setup()
     {
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "items.json")));

@@ -60,15 +60,6 @@ public static class ScriptChat50Tests
         }
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class Control : IServerControl
     {
         public StringBuilder Text;

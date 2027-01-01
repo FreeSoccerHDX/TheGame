@@ -31,11 +31,6 @@ public static class Portals50Tests
         public void Broadcast(GameEvent e) => On?.Invoke(0, e);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
-    }
-
     /// <summary>One world and what happened in it.</summary>
     sealed class World
     {

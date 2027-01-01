@@ -22,21 +22,6 @@ public static class BuildingSizes39Tests
         add("sizes39: refunds – new buildings give the doubled wood back, buildings and sites with the old price (the free town centre) the old amount (inventory, store, replaced walls); saved, cloned, sent", Refunds);
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public void Send(int netId, GameEvent e) { }
-        public void Broadcast(GameEvent e) { }
-    }
-
     static void Load()
     {
         ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "items.json")));

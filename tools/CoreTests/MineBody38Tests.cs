@@ -164,15 +164,6 @@ public static class MineBody38Tests
         Assert.True(TerrainEditStore.AnyRevision != rev, "the edit bumps the revision");
         Assert.Equal(3, MineBodyRules.BoxesOf(b, def, ground)[0].D, "fill 3 deep after the edit");
     }
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static void NobodyInFill()
     {
         var def = LoadMine();

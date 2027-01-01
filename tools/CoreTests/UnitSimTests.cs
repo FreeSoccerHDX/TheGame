@@ -25,15 +25,6 @@ public static class UnitSimTests
 
     // ---------------------------------------------------------------- fixtures (as in UnitTests)
 
-    sealed class FakeNodes : INodeLookup
-    {
-        public readonly Dictionary<ResourceId, NodeFacts> Map = new();
-        public bool TryGet(ResourceId id, out NodeFacts facts) => Map.TryGetValue(id, out facts);
-        public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) =>
-            Map.Where(kv => Math.Sqrt((kv.Value.X - x) * (kv.Value.X - x) + (kv.Value.Z - z) * (kv.Value.Z - z)) <= radius + kv.Value.ReachRadius)
-               .Select(kv => (kv.Key, kv.Value)).ToList();
-    }
-
     sealed class CaptureSink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Events = new();

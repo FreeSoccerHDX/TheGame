@@ -158,21 +158,6 @@ public static class LandRouteTests
         Assert.True(withPier.Ask(40, 60, 110, 60, true, 0, out way) == RouteAnswer.Route && way.Points.Any(p => p.Z > 280), "torn down");
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
-    sealed class Sink : IEventSink
-    {
-        public void Send(int netId, GameEvent e) { }
-        public void Broadcast(GameEvent e) { }
-    }
-
     static GameAuthority World(double playerX, double playerZ, Func<double, double, float> ground = null)
     {
         LoadBench.LoadData(Program.DataFolder);

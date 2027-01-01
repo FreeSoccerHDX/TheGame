@@ -30,15 +30,6 @@ public static class OreMap45Tests
         public List<OreMapEvent> Ore(int netId) => Events.Where(x => x.To == netId || x.To == 0).Select(x => x.Event).OfType<OreMapEvent>().ToList();
     }
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     static void Rules()
     {
         Assert.True(OreMapRules.AlwaysVisible(IronRules.Ore) && OreMapRules.AlwaysVisible(VeinRules.Coal), "iron and coal always visible");

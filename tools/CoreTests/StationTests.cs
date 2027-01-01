@@ -28,15 +28,6 @@ public static class StationTests
 
     // ---------------------------------------------------------------- fixtures
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class CaptureSink : IEventSink
     {
         public readonly List<(int To, GameEvent Event)> Events = new();

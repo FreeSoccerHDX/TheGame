@@ -31,15 +31,6 @@ public static class ScriptTests
 
     // ---------------------------------------------------------------- fixtures
 
-    sealed class NoNodes : INodeLookup
-    {
-        public bool TryGet(ResourceId id, out NodeFacts facts)
-        {
-            facts = default;
-            return false;
-        }
-    }
-
     sealed class NetSink : IEventSink
     {
         public readonly List<(int To, GameEvent E)> Sent = new();
