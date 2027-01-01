@@ -79,8 +79,6 @@ public static class RampRules
     public const double MinLength = 4;
     /// <summary>Longest ramp (horizontal metres).</summary>
     public const double MaxLength = 60;
-    /// <summary>The hero must stand within this distance of the corridor to order it.</summary>
-    public const double Reach = 60;
     /// <summary>Stone per m³ of dug-out earth and rock.</summary>
     public const double StonePerCubicMetre = 0.25;
     public const int MaxStone = 200;
@@ -92,7 +90,6 @@ public static class RampRules
     public const string TextTooSteep = "Zu steil (höchstens 50 % Steigung) – länger ziehen";
     public const string TextWater = "Nicht im Wasser";
     public const string TextPlanned = "Hier ist schon eine Rampe geplant";
-    public const string TextTooFar = "Zu weit weg";
     public const string TextUseTool = "Rampen werden mit zwei Klicks gezogen";
     /// <summary>0.37 stone ramp: steeper (still below the walking limit with the path search's margin) and narrower.</summary>
     public const double StoneMaxGrade = 0.7;

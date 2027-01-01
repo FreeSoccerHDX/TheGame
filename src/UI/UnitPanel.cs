@@ -52,8 +52,6 @@ public partial class UnitPanel : Control
     public Button IdleButton => _idle;
     /// <summary>0.49: the button of the workers waiting at a full store (hidden without one).</summary>
     public Button WaitingButton => _waiting;
-    /// <summary>0.49: "Stopp" (tests).</summary>
-    public Button StopButton => _stop;
     /// <summary>The selection panel (tests, screenshots).</summary>
     public PanelContainer SelectionPanel => _panel;
     /// <summary>Text of the selection panel (tests).</summary>
@@ -261,9 +259,6 @@ public partial class UnitPanel : Control
         _jobsLink = named?.Id ?? 0;
         UnitLinks.Mark(_jobs, named, text);
     }
-
-    /// <summary>0.49: the unit a click on the job line shows (0 = none; tests).</summary>
-    public long JobsLink => _panel.Visible ? _jobsLink : 0;
 
     /// <summary>0.36: the job line as shown (tests).</summary>
     public string JobsText => _jobs.Text;

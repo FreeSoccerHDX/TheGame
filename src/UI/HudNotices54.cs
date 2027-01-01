@@ -177,15 +177,6 @@ public partial class HudNotices : Control
         _rows.Clear();
     }
 
-    /// <summary>A click on notice <paramref name="index"/> (tests too). False = no such notice.</summary>
-    public bool Press(int index)
-    {
-        var shown = Shown;
-        if (index < 0 || index >= shown.Count) return false;
-        Press(shown[index]);
-        return true;
-    }
-
     void Press(Row row)
     {
         Remove(row);

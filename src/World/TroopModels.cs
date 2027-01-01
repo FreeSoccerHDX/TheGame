@@ -131,10 +131,6 @@ public abstract partial class TroopModelBase : EnemyModel
         _swingWait = Mathf.Max(0.4f, cycle);
         StartStrike(Mathf.Max(0.3f, cycle * 0.42f));
     }
-
-    /// <summary>Shared limb helper: a capsule hanging from a pivot.</summary>
-    protected void Limb(Node3D pivot, float radius, float length, Color c) =>
-        Part(pivot, new CapsuleMesh { Radius = radius, Height = length, RadialSegments = 8, Rings = 2 }, c, 0f, -length * 0.5f + radius * 0.5f, 0f);
 }
 
 /// <summary>The Reiter: a brown horse with a team-coloured saddle cloth, a gnome rider with helmet and sword.</summary>

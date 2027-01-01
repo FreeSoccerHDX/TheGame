@@ -126,7 +126,6 @@ public partial class PlayerCharacter
     public bool BuildRemoveMode { get; set; }
     /// <summary>0.39: the clan marked this node for clearing; the building waits for the hero to tear it down (set by Main).</summary>
     public Func<ResourceId, bool> NodeMarked { get; set; }
-    public Func<long, bool> DemolishWaits { get; set; }
     /// <summary>Number of BuildingUsed raised so far (for tests).</summary>
     public int BuildingUseCount { get; private set; }
     /// <summary>Walking to water to drink.</summary>
@@ -1132,8 +1131,6 @@ public partial class PlayerCharacter
         if (_session.Inventory.GearTool(node.Def.ToolClass) == null && _session.Inventory.BestTool(node.Def.ToolClass) == null) return GameAuthority.NeedsToolText(node.Def.ToolClass);
         return null;
     }
-
-    public static string ToolName(string toolClass) => GameAuthority.ToolName(toolClass);
 
     /// <summary>Short German name of the first binding of an action, e.g. "Linksklick" or "F".</summary>
     static string BindingLabel(string action)

@@ -23,7 +23,6 @@ public partial class UpdateDialog : Control
 {
     internal enum Phase { Idle, Checking, UpToDate, NoReleases, Available, Confirm, Downloading, Installing, Restarting, Error }
 
-    public bool IsOpen => Visible;
     public event Action Closed;
 
     const int MaxNotesChars = 6000;
@@ -696,21 +695,4 @@ public partial class UpdateDialog : Control
     }
 
     // ---------------------------------------------------------------- test harness hooks
-
-    /// <summary>Shows a state without running anything (screenshot harness).</summary>
-    internal void Preview(Phase phase, ReleaseInfo release = null, string message = null, string info = null, string blocker = null,
-                          (long Done, long Total, string Step)? progress = null, bool unreachable = false)
-    {
-        _unreachable = unreachable;
-        EnsureUpdater();
-        CancelRunning();
-        Visible = true;
-        _phase = phase;
-        _release = release;
-        _message = message;
-        _info = info;
-        _blocker = blocker;
-        _previewProgress = progress;
-        Render();
-    }
 }

@@ -148,9 +148,6 @@ public abstract partial class EnemyModel : Node3D
     bool _flashClose;
     static StandardMaterial3D _closeMat;
 
-    /// <summary>0.49: opacity of the tint shown now (0 = none; tests).</summary>
-    public float FlashAlpha => !_flashOn ? 0f : (_flashClose ? CloseMaterial() : FlashMaterial()).AlbedoColor.A;
-
     static StandardMaterial3D CloseMaterial() => _closeMat ??= new StandardMaterial3D
     {
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
@@ -227,7 +224,6 @@ public partial class WolfModel : EnemyModel
     float _tailPhase;
     /// <summary>0.42: the tail pivot and the body (tour step world42).</summary>
     internal Node3D TailNode => _tail;
-    internal Node3D BodyNode => Body;
     readonly Node3D[] _legs = new Node3D[4];
 
     public override float Height => 1.0f;

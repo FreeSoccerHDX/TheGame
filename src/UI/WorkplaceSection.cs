@@ -146,9 +146,6 @@ public partial class WorkplaceSection : PanelContainer
     public IEnumerable<string> FlowLines() { foreach (var c in _cells) if (c.Visible) yield return $"{c.Item}={c.Amount.Text}"; }
     /// <summary>0.31: the screen rectangle of an entry's slot (tests click it).</summary>
     public Rect2 FlowSlotRect(string item) => _cells.Find(c => c.Visible && c.Item == item)?.Slot.GetGlobalRect() ?? new Rect2();
-    public Rect2 WorkRect => _work.GetGlobalRect();
-
-    FlowCell FirstCell(bool input) => _cells.Find(c => c.Visible && c.Input == input);
 
     /// <summary>Presses "Mitarbeiten" / "Mitarbeit beenden" as a click does (tests).</summary>
     public bool PressWork()
@@ -486,14 +483,6 @@ public partial class WorkplaceSection : PanelContainer
                 if (s != null && s.Slot == slot) count = Math.Max(1, (s.Count + 1) / 2);
         _window?.TakeSlot(slot, count);
         _update = 0;
-    }
-
-    /// <summary>Takes a whole stack of the item as a click does (tests).</summary>
-    public bool PressTake(string item, bool half = false)
-    {
-        if (!Visible || _cells.Find(c => c.Visible && c.Item == item) == null) return false;
-        Take(item, half);
-        return true;
     }
 
     public override void _Process(double delta)

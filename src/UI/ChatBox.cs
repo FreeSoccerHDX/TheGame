@@ -73,8 +73,6 @@ public partial class ChatBox : Control
     /// <summary>0.31: names of the connected players (completion of player arguments); set by Main.</summary>
     public Func<IEnumerable<string>> PlayerNames { get; set; }
 
-    /// <summary>Net ids with admin rights as the authority reported them.</summary>
-    public IReadOnlyCollection<int> Admins => _admins;
     readonly HashSet<int> _admins = new();
 
     public bool IsOpen => _input.Visible;

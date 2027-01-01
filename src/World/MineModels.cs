@@ -133,9 +133,6 @@ public static class MineModels
     static readonly Queue<string> AheadOrder = new();
     const int AheadKept = 12;
 
-    /// <summary>0.49: exteriors waiting to be shown (tests).</summary>
-    public static int Prepared => Ahead.Count;
-
     /// <summary>
     /// 0.49: computes the exterior of a mine that will probably be shown soon (the preview rests at this spot, the next stage of
     /// the building work) off the main thread. Asking again for the same one costs only its key.

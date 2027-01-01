@@ -283,7 +283,6 @@
   },
   "src/Game/Drones46.cs": {
     "Drohnen brauchen die Forschung „Transportdrohnen“ (Labor)": "Drones need the research “Transport Drones” (laboratory)",
-    "Kein Lager in Reichweite": "No storage in range",
     "Tragen Waren, bauen und reparieren im Umkreis": "Carry goods, build and repair in the surrounding area",
     "Tragen Waren im Umkreis": "Carry goods in the surrounding area",
     "geben Waren an andere Häfen weiter": "pass goods on to other ports",
@@ -328,7 +327,6 @@
     "Zu weit weg vom Setzling": "Too far from the sapling",
     "Kein Platz im Inventar für den Setzling": "No room in the inventory for the sapling",
     "Hier ist kein Platz für einen Setzling": "There is no room for a sapling here",
-    "Setzling gepflanzt": "Sapling planted",
     "Arbeitsbereich verschieben": "Move work area",
     "1 Baum je Setzling": "1 tree per sapling",
     "{0} Bäume je Setzling": "{0} {0|tree|trees} per sapling"
@@ -360,8 +358,7 @@
     "Arbeitet": "Working",
     "Trägt Waren": "Carrying goods",
     "Transport": "Transport",
-    "Sehr niedrig": "Very low",
-    "Lager voll – sucht andere Arbeit": "Storage full – looking for other work"
+    "Sehr niedrig": "Very low"
   },
   "src/Game/Machines.cs": {
     "Kein Brennstoff": "No fuel",
@@ -709,7 +706,6 @@
     "Umschalt+Klick oder Ziehen: dem Arbeiter geben": "Shift+click or drag: give to the worker",
     "Umschalt+Klick: dem Arbeiter geben": "Shift+click: give to the worker",
     "Essplatz": "Food slot",
-    "Gerade ist niemand im Gebäude.": "There is nobody in the building right now.",
     "Rausholen": "Take out",
     "Holt den Arbeiter aus dem Gebäude und wählt ihn aus.\nEr wartet dann auf deinen Befehl (Rechtsklick) und nimmt erst nach einer Minute wieder selbst Arbeit an.": "Takes the worker out of the building and selects them.\nThey then wait for your order (right-click) and only look for work themselves again after a minute.",
     "Der Arbeiter ist nicht (mehr) in diesem Gebäude": "The worker is not in this building (anymore)",

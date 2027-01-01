@@ -35,10 +35,6 @@ public sealed partial class GameAuthority
     /// <summary>Does a dry way of a sensible length lead from one place to the other? True without terrain.</summary>
     public bool OnFoot(double x0, double z0, double x1, double z1) => Reach?.Connected(x0, z0, x1, z1) ?? true;
 
-    /// <summary>True if no dry way at all leads from (x, z) to the team's nearest town centre (the notice speaks of boats).</summary>
-    bool OverSea(int team, double x, double z) =>
-        NearestTownCentre(team, x, z)?.GetFootprint() is { } f && Reach is { } reach && !reach.Connected(x, z, f.CenterX, f.CenterZ);
-
     bool DryGround(double x, double z) => (GroundAt?.Invoke(x, z) ?? 1f) > WaterLevel + 0.3f && !InCaveSpace(x, z);
 
     /// <summary>

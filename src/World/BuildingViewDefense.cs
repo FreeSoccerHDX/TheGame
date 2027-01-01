@@ -37,16 +37,6 @@ public partial class BuildingView
     /// <summary>Arrow and building-hit events seen (tests).</summary>
     public int ArrowsSeen { get; private set; }
     public int BuildingHitsSeen { get; private set; }
-    /// <summary>Health bars shown right now (tests).</summary>
-    public int HealthBarsShown
-    {
-        get
-        {
-            int n = 0;
-            foreach (var b in _hpBars.Values) if (b.Root.Visible) n++;
-            return n;
-        }
-    }
     /// <summary>Text of a building's health bar ("Tor 240 / 400"), or null (tests).</summary>
     public string HealthBarText(long id) => _hpBars.TryGetValue(id, out var bar) && bar.Root.Visible ? bar.Label.Text : null;
     /// <summary>The archer of a tower is drawn (tests).</summary>

@@ -100,7 +100,4 @@ public partial class Main
         _autoQueue.RemoveAll(e => e.Site == b.Id);
         _autoQueue.Add(new AutoEntry { Site = b.Id, Await = Time.GetTicksMsec() + 4000 });
     }
-
-    static bool MovePressed() =>
-        UI.TextFocus.Pressed("move_forward") || UI.TextFocus.Pressed("move_back") || UI.TextFocus.Pressed("move_left") || UI.TextFocus.Pressed("move_right");
 }

@@ -19,7 +19,6 @@ public partial class DroneSection : PanelContainer, IBuildingWindowSection
 
     /// <summary>The section shown last (tests).</summary>
     public static DroneSection Last { get; private set; }
-    public long BuildingId => _watched;
     public string Text => $"{_count.Text}\n{_skill.Text}\n{_waiting.Text}";
 
     public DroneSection()

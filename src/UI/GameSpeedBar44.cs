@@ -85,8 +85,6 @@ public partial class GameSpeedBar : PanelContainer
 
     /// <summary>The step shown (tests).</summary>
     public int Shown => _shown;
-    /// <summary>The buttons can be used (tests).</summary>
-    public bool MayChange => _may;
 
     /// <summary>Main, every frame in a world: the current step, whether it may change (else the buttons are off), whether the bar shows at all.</summary>
     public void Show(int speed, bool mayChange, bool visible)

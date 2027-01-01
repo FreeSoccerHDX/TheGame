@@ -39,7 +39,6 @@ public partial class Main
         var sites0 = _authority.ConstructionSites;
         var window = GetWindow();
         var size0 = window.Size;
-        string wallet0 = null;
         List<SlotData> bag0 = null;
         try
         {

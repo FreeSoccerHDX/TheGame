@@ -9,9 +9,6 @@ public partial class OptionsMenu
 {
     Button[] _keyBar44;
 
-    /// <summary>The choice buttons of "Tastenleiste" (tests).</summary>
-    internal Button[] KeyBarButtons => _keyBar44;
-
     void AddOnboard44(VBoxContainer box)
     {
         AddToggle(box, "tasks44", "Aufgabenliste", "Liste oben links mit den nächsten Zielen, in jedem Zeitalter neue. Die Haken setzen sich von selbst. Klick auf den Titel klappt sie ein.",

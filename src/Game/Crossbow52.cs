@@ -49,9 +49,6 @@ public static class CrossbowRules
         return u < 0.45f ? 0.5f * v : 0.5f + 0.5f * v;
     }
 
-    /// <summary>He pulls the string.</summary>
-    public static bool Pulling(float phase) => Since(phase) is >= PullFrom and < PullTo;
-
     /// <summary>A bolt lies on the track.</summary>
     public static bool HasBolt(float phase) => Since(phase) >= BoltOn;
 

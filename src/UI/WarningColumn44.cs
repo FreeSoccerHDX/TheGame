@@ -121,8 +121,6 @@ public partial class WarningColumn : Control
     /// <summary>The open history (empty while closed).</summary>
     public Rect2 PanelRect => Visible && _panel.Visible ? _panel.GetGlobalRect() : new Rect2();
     public Rect2 ChipRect => Visible ? _chip.GetGlobalRect() : new Rect2();
-    /// <summary>Screen rect of the shown line <paramref name="index"/> (empty if none).</summary>
-    public Rect2 RowRect(int index) => Visible && index >= 0 && index < _shown.Count ? _shown[index].Button.GetGlobalRect() : new Rect2();
 
     /// <summary>Opens or closes the history (opening marks everything read).</summary>
     public void Toggle()
@@ -141,14 +139,6 @@ public partial class WarningColumn : Control
         HudNotices.Find(GetParent() as Control)?.Clear();
         Expanded = false;
         Rebuild();
-    }
-
-    /// <summary>A click on the shown line <paramref name="index"/>: jump there and mark it read. False = no such line.</summary>
-    public bool PressRow(int index)
-    {
-        if (index < 0 || index >= _shown.Count) return false;
-        Press(_shown[index].Entry);
-        return true;
     }
 
     void Press(WarningEntry e)
@@ -209,9 +199,6 @@ public partial class WarningColumn : Control
         if (_panel.Visible != room) _panel.Visible = room;
         SizeScroll(); // the room follows the task list, the chat and the panels below; a wrapped line grows a frame later
     }
-
-    /// <summary>The top of the history: <see cref="Top"/>, or below the task list and tip (Onboard44, top left) while they reach further down.</summary>
-    public float PanelTop => _panel.Position.Y;
 
     void PlaceBelowTasks()
     {

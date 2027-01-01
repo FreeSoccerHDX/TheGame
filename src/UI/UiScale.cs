@@ -26,9 +26,6 @@ public static class UiScale
     /// <summary>Smallest window size (at it the factor is 0.625 and 1280×720 units stay visible).</summary>
     public static readonly Vector2I MinWindowSize = new(800, 450);
 
-    /// <summary>Names of the choices in the options; index = <see cref="GameSettings.UiScale"/>.</summary>
-    public static string[] ChoiceNames => Game.UiFactorRules.ChoiceNames;
-
     static Window _window;
     static int _choice = -1;
 

@@ -37,9 +37,6 @@ public partial class FactionHud : Control
         public Button Button;
     }
 
-    /// <summary>0.49: the amount selector of an offer (tests).</summary>
-    public AmountSelector CountOf(int offer) => _offerRows[offer].Count;
-
     /// <summary>Settlement whose window is open (-1 = none) (tests).</summary>
     public int OpenFaction => _window.Visible ? _open : -1;
     public bool IsOpen => _window.Visible;

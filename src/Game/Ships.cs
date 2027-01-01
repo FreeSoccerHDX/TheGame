@@ -75,7 +75,6 @@ public static class ShipTexts
     public const string Comes = "{0} kommt zum nächsten Ufer und holt die Leute ab";
 
     public static string BoardedHero(BoatSpec s) => $"An Bord: {s.Name} – Rechtsklick aufs Wasser oder Bewegungstasten steuern";
-    public static string Seats(Boat b) => $"An Bord: {b.Aboard} von {b.Spec.Capacity}";
     public static string Order(Boat b) => b.Order switch
     {
         BoatOrder.Route => "Sucht einen Weg",

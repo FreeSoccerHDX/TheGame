@@ -46,8 +46,6 @@ public partial class CaveRaidWindow : Control, INeedsMouse
     /// <summary>The answer of the server for the soldiers chosen now (null = not here yet).</summary>
     public CaveRaidOddsEvent Odds => _stale ? null : _odds;
     public string ChanceText => _chance.Text;
-    public string BackText => _back.Text;
-    public string StateText => _state.Text;
     public Button SendButton => _send;
     public Rect2 PanelRect => _window.Visible ? _window.GetGlobalRect() : new Rect2();
 

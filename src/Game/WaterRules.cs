@@ -160,10 +160,6 @@ public static class WaterRules
     public const string TextShallow = "Das Wasser davor ist zu flach für Boote – such eine steilere Küste";
     public const string TextTooSmall = "Dieses Gewässer ist zu klein";
 
-    /// <summary>Water depth at a point (0 = land).</summary>
-    public static float Depth(Func<double, double, float> ground, double x, double z, float waterLevel = 0f) =>
-        ground == null ? 0f : Math.Max(0f, waterLevel - ground(x, z));
-
     /// <summary>
     /// Why a building with its front (rotation; LevelRules.Front) towards the water cannot stand there, or null with the
     /// shore in front of it. <paramref name="rotationHint"/>: a rotation that would work (-1 = none; the turned footprint

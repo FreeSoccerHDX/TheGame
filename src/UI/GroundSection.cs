@@ -18,7 +18,6 @@ public partial class GroundSection : PanelContainer, IBuildingWindowSection
     public static Func<double, double, Biome> BiomeAt { get; set; }
     /// <summary>The section shown last (tests).</summary>
     public static GroundSection Last { get; private set; }
-    public string LineText => Visible ? _line.Text : "";
 
     public static void Register() => BuildingWindowSections.Register(() => new GroundSection());
 

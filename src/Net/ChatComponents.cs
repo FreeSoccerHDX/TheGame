@@ -129,8 +129,6 @@ public sealed class ChatBuilder
 {
     readonly List<ChatPart> _parts = new();
 
-    public IReadOnlyList<ChatPart> Parts => _parts;
-
     public ChatBuilder Add(ChatPart part)
     {
         if (part != null) _parts.Add(part);

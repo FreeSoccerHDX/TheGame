@@ -230,7 +230,6 @@ public partial class LoadWorldDialog : Control
 
     // Test hooks (tour step "menus").
     internal int RowCount => _rows.Count;
-    internal int SelectedIndex => _selected;
     internal SaveInfo SelectedSave => _selected >= 0 ? _rows[_selected].Save : null;
     internal bool DetailsShown => _detailContent.Visible;
     internal string DetailName => _dName.Text;

@@ -43,9 +43,6 @@ public partial class ResourceBar : Control
 
     /// <summary>0.49: who eats from the stockpile: workers, the soldiers' upkeep and the season's hunger; null = not known.</summary>
     public Func<(int Workers, int Upkeep, double Hunger)> Eaters { get; set; }
-    /// <summary>0.49: what the number of a bar resource warns about (tests).</summary>
-    public StockAlarm AlarmOf(string key) => _alarms.GetValueOrDefault(key);
-    readonly Dictionary<string, StockAlarm> _alarms = new();
 
     /// <summary>The bar's panel (tests, screenshots).</summary>
     public Rect2 PanelRect => Visible ? _panel.GetGlobalRect() : new Rect2();
@@ -258,10 +255,6 @@ public partial class ResourceBar : Control
         }
     }
 
-    /// <summary>0.31: "32 / 40", with soldiers "32 · Soldaten 8 / 40" (behind the label "Arbeiter"; the limit counts both).</summary>
-    public static string PopulationText(int workers, int soldiers, int cap) =>
-        soldiers > 0 ? $"{Math.Max(0, workers - soldiers)} · Soldaten {soldiers} / {cap}" : $"{workers} / {cap}";
-
     static readonly Color Missing = new(1f, 0.45f, 0.4f);
     readonly Dictionary<string, string> _digits = new();
 
@@ -289,7 +282,6 @@ public partial class ResourceBar : Control
             label.Text = keyCap == int.MaxValue ? UiTheme.Number(n) : $"{UiTheme.Number(n)}/{UiTheme.Number(keyCap)}";
             if (key == VillageRules.Water) alarm = StockAlarmRules.Water(n);
             if (alarm == StockAlarm.None) alarm = StockAlarmRules.Fill(n, keyCap);
-            _alarms[key] = alarm;
             label.AddThemeColorOverride("font_color", alarm switch { StockAlarm.Out => Missing, StockAlarm.None => UiTheme.Text, _ => UiTheme.Warning });
             if (key != VillageRules.Food && label.GetParent() is Control entry)
             {

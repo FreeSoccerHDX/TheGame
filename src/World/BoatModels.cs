@@ -14,7 +14,7 @@ public static class BoatModels
 {
     static readonly Color Plank = new(0.50f, 0.33f, 0.18f), PlankDark = new(0.36f, 0.23f, 0.13f), Rim = new(0.66f, 0.47f, 0.27f),
         Floor = new(0.60f, 0.44f, 0.27f), Inside = new(0.42f, 0.28f, 0.16f), Mast = new(0.55f, 0.40f, 0.24f), Canvas = new(0.93f, 0.89f, 0.78f),
-        Rope = new(0.35f, 0.27f, 0.17f), Crate = new(0.62f, 0.45f, 0.26f), Iron = new(0.30f, 0.31f, 0.33f);
+        Crate = new(0.62f, 0.45f, 0.26f), Iron = new(0.30f, 0.31f, 0.33f);
 
     /// <summary>Shape of one kind: height of the floor above the water line, of the side, depth below.</summary>
     readonly record struct Shape(float L, float W, float Floor, float Side, float Deep, float Sheer, float Stern);

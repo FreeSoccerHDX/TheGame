@@ -619,7 +619,6 @@ public partial class StationWindow : Control, INeedsMouse
     internal void PressCancel(int index) => Cancel(index);
     /// <summary>Right click on an output slot: takes half of the stack.</summary>
     internal void TakeHalf(int slot) => Take(slot, -1);
-    internal string ReasonText => _reason.Text;
     internal int OrderRowCount => _queueRows.Count;
     internal double RunningProgress => _queueRows.Count > 0 ? _queueRows[0].Progress : -1;
     internal Control OutputSlot(int index) => index >= 0 && index < _slots.Count ? _slots[index] : null;

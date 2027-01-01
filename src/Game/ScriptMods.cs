@@ -63,7 +63,6 @@ public sealed class ScriptUnit
 public sealed class ScriptRuntime
 {
     readonly List<ScriptUnit> _units = new();
-    readonly List<string> _messages = new();
 
     public ScriptLimits Limits { get; set; } = ScriptLimits.Default;
     /// <summary>Puts the host API into a new sandbox (before the main chunk runs).</summary>
@@ -84,8 +83,6 @@ public sealed class ScriptRuntime
 
     public IReadOnlyList<ScriptUnit> Units => _units;
     public int Running => _units.Count(u => !u.Disabled);
-    /// <summary>The last German messages (errors, switched-off scripts), newest last.</summary>
-    public IReadOnlyList<string> Messages => _messages;
 
     /// <summary>Loads a script (replaces one with the same mod and file); a broken one stays in the list, switched off.</summary>
     public ScriptUnit Load(ScriptSource src)
@@ -220,8 +217,6 @@ public sealed class ScriptRuntime
         u.Disabled = true;
         u.Error = $"{reason} ({where})";
         string text = $"Skript „{u.ModName}“ ({u.Source.File}) abgeschaltet: {Clip(u.Error, 240)}";
-        _messages.Add(text);
-        if (_messages.Count > 20) _messages.RemoveAt(0);
         Log?.Invoke($"disabled {u.Label} {where}: {u.Error}");
         Disabled?.Invoke(u, text);
     }

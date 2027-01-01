@@ -40,8 +40,6 @@ public sealed class CaveLayout
 
     public bool IsFloor(int cx, int cz) => cx >= 0 && cz >= 0 && cx < Width && cz < Depth && Floor[cz * Width + cx];
 
-    public int FloorCount => Floor.Count(f => f);
-
     /// <summary>Steps (4-neighbour) from the cell of (x, z) to every floor cell; -1 = unreachable.</summary>
     public int[] Distances(double x, double z)
     {

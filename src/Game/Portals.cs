@@ -150,23 +150,6 @@ public static class PortalRules
         return null;
     }
 
-    /// <summary>
-    /// The choosable targets of a portal, nearest first: every other working portal the traveller may use within
-    /// <paramref name="range"/>, and the bound Heimportal at any distance.
-    /// </summary>
-    public static List<(Building Portal, double Distance, bool Home)> Targets(Building from, IEnumerable<Building> all, double range, Func<int, bool> mayUse)
-    {
-        var list = new List<(Building, double, bool)>();
-        if (from == null) return list;
-        foreach (var b in all)
-        {
-            if (!IsPortal(b) || b.Id == from.Id) continue;
-            if (TargetProblem(from, b, range, mayUse) != null) continue;
-            list.Add((b, Distance(from, b), from.PortalHome == b.Id));
-        }
-        return list.OrderBy(t => t.Item2).ThenBy(t => t.Item1.Id).ToList();
-    }
-
     /// <summary>The bound Heimportal if it still exists and works for the traveller, else null.</summary>
     public static Building Home(Building from, Func<long, Building> get, Func<int, bool> mayUse)
     {

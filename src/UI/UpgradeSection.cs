@@ -196,7 +196,6 @@ public partial class UpgradeWindow : Control, INeedsMouse
     public UpgradeSection Section => _section;
     /// <summary>0.34 "Gedankenlenkung" (set by Main): the window stays open however far the hero is.</summary>
     public System.Func<bool> NoReachLimit { get; set; }
-    public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
 
     public static UpgradeWindow OpenFor(Control hud, WorldSession session, long buildingId)
     {

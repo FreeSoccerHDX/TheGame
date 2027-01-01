@@ -81,8 +81,6 @@ public partial class FactionView : Node3D
 
     readonly Dictionary<int, Shown> _shown = new();
 
-    /// <summary>Settlements built right now (tests).</summary>
-    public int ShownCount => _shown.Count;
     /// <summary>NPC figures walking or standing right now (tests).</summary>
     public int FiguresShown => _shown.Values.Sum(s => s.Figures.Count);
     /// <summary>Building models of a shown settlement (tests; -1 = not shown).</summary>

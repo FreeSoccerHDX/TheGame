@@ -23,8 +23,6 @@ public sealed class BottomSlide
     /// <summary>The open build menu (empty = closed) and the left and right limit of the room for the panel.</summary>
     public void Set(Rect2 menu, float left, float right) => (_menu, _room) = (menu, new Vector2(left, right));
 
-    /// <summary>The panel stands at its place (no slide running; tests).</summary>
-    public bool Settled => _t >= 1f;
     /// <summary>Width the panel may use (0 = not known yet): right of the hero's bars where <see cref="Beside"/> fits there.</summary>
     public float Room => _menu.Size.Y > 0 && _low ? Mathf.Min(_room.Y - _room.X, OverMenu) : _room.Y - RoomLeft;
     /// <summary>0.49: on a low screen the panel above the build menu reaches up between the tasks and the event line: no wider than this.</summary>

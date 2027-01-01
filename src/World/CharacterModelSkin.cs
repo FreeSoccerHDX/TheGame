@@ -489,8 +489,6 @@ public partial class CharacterModel
         _spinner.Scale = Vector3.One * size;
     }
 
-    static float HatWave(float a) => 1f + 0.02f * Mathf.Sin(5f * a);
-
     static void Hat(SkinMesh m, int style)
     {
         const float cz = 0.012f;

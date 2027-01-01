@@ -52,7 +52,6 @@ public sealed class StockHistoryBuffer
     int _count; // samples taken so far (at most MaxSamples)
 
     public int Count => _count;
-    public IEnumerable<string> Keys => _series.Keys;
 
     /// <summary>Takes one sample: the counts of every key (keys missing now count as 0; new keys start at 0 in the past).</summary>
     public void Record(IEnumerable<KeyValuePair<string, int>> counts)

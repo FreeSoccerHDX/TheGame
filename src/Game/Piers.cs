@@ -104,7 +104,6 @@ public sealed class PierDecks
     BuildingStore _store;
     long _version = -1;
 
-    public bool Any => _cells != null;
     public int Count => _cells?.Count ?? 0;
     /// <summary>The cells now (null = no pier); not to be changed.</summary>
     public IReadOnlyCollection<(int X, int Z)> Cells => _cells;

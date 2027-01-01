@@ -43,7 +43,6 @@ public partial class ShipPanel : Control
     public string TripText => _trip.Visible ? _trip.Text : "";
     public Button TradeButton => _trade;
     public Button UnloadButton => _unload;
-    public Button EndButton => _end;
 
     /// <summary>Its place over the hint bar or above the open build menu.</summary>
     public BottomSlide Slide { get; } = new();

@@ -102,7 +102,6 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
     /// <summary>0.42: seconds a joining player gets to type the password (tests: --password-seconds).</summary>
     public double PasswordSeconds { get; set; } = JoinPassword.AskSeconds;
 
-    public bool IsRunning => _peer != null;
     public int Port { get; private set; }
     public string BindAddress { get; private set; }
     public int LocalNetId => NetConst.HostNetId;

@@ -87,8 +87,6 @@ public static class DefenseRules
     public static bool IsWall(BuildingDef def) => def?.Defense?.Kind == KindWall;
     public static bool IsGate(BuildingDef def) => def?.Defense?.Kind == KindGate;
     public static bool IsTower(BuildingDef def) => def?.Defense?.Kind == KindTower;
-    public static bool IsWall(string defId) => IsWall(BuildingDatabase.Get(defId));
-    public static bool IsGate(string defId) => IsGate(BuildingDatabase.Get(defId));
     public static bool IsTower(string defId) => IsTower(BuildingDatabase.Get(defId));
 
     /// <summary>Walls, gates and towers: they fall when their health is gone (everything else only gets damaged).</summary>

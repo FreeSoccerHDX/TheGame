@@ -241,9 +241,6 @@ public partial class BuildMenu
     /// <summary>0.45: screen rectangle of the open drop-down (empty = closed; tests).</summary>
     public Rect2 DropRect => _drop?.Visible == true ? _drop.GetGlobalRect() : new Rect2();
 
-    /// <summary>The lock text of a card in the open drop-down (null = free or not shown; tests).</summary>
-    public string DropCardLock(string defId) => _drop?.Visible == true && _dropCards.TryGetValue(defId, out var c) && c.Visible ? c.LockText : null;
-
     /// <summary>Screen rectangle of the arrow on the group card of this building (empty if none is shown; tests).</summary>
     public Rect2 GroupArrowRect(string defId)
     {

@@ -244,8 +244,6 @@ public static class JobRules
     /// <summary>Resting idle workers look for construction and repair jobs this often while the team has some open.</summary>
     public const double BuildWakeSeconds = 5;
 
-    public const string TextBlocked = "Lager voll – sucht andere Arbeit";
-
     /// <summary>True for items of a building's "inputs".</summary>
     public static bool IsInput(BuildingDef def, string item)
     {
@@ -283,14 +281,6 @@ public static class StorageRules
         }
         if (ItemDatabase.Get(key) is { StoreFactor: > 0f and not 1f } item) cap = (long)Math.Round(cap * (double)item.StoreFactor); // 0.52.1
         return any ? (int)Math.Min(cap, int.MaxValue - 1) : int.MaxValue;
-    }
-
-    /// <summary>Free room for a stockpile key (0 = full).</summary>
-    public static int Free(IEnumerable<Building> buildings, VillageStore store, int team, string key)
-    {
-        int cap = Capacity(buildings, team, key);
-        if (cap == int.MaxValue) return int.MaxValue;
-        return Math.Max(0, cap - (store?.Count(team, key) ?? 0));
     }
 
     /// <summary>0.15: capacity with the team's "storage.capacity" research bonus in percent (what the authority enforces; the HUD shows the same).</summary>

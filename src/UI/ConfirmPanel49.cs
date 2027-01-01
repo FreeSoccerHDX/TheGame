@@ -21,7 +21,6 @@ public partial class ConfirmPanel : Control, INeedsMouse
     public string Text => _text.Text;
     public Button Yes => _yes;
     public Button No => _no;
-    public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
 
     public static ConfirmPanel Find(Node hud) => hud?.GetNodeOrNull<ConfirmPanel>("Confirm");
 

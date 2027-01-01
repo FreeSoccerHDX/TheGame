@@ -47,7 +47,6 @@ public partial class WikiWindow : Control, INeedsMouse
     public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
     public Rect2 HudButtonRect => _hudButton.IsVisibleInTree() ? _hudButton.GetGlobalRect() : new Rect2();
     public Rect2 ContextButtonRect => _contextButton.IsVisibleInTree() ? _contextButton.GetGlobalRect() : new Rect2();
-    public Rect2 BackRect => IsOpen && _back.Visible ? _back.GetGlobalRect() : new Rect2();
     /// <summary>The entry the small "?" over a window would open (null = none shown).</summary>
     public string ContextId => _contextButton.Visible ? _contextId : null;
 

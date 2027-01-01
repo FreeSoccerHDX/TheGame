@@ -23,7 +23,6 @@ public partial class BuildingView
     /// <summary>Stones of catapults seen flying and landed (tests), and where the last one landed.</summary>
     public int StonesSeen { get; private set; }
     public int StonesLanded { get; private set; }
-    public int StonesFlying => _stones.Count;
 
     Vector3 OnGround(double x, double z, float above) =>
         new((float)(x - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, x, z), -0.5f) + above, (float)(z - _view.OriginZ));

@@ -287,8 +287,6 @@ public static class VeinRules
 
     // ---------------------------------------------------------------- hashing
 
-    static long FloorDiv(long a, long b) => a >= 0 ? a / b : -((-a + b - 1) / b);
-
     static double Unit(ulong h) => (h >> 11) / (double)(1UL << 53);
 
     static ulong Hash(int seed, long x, long z, ulong salt)
@@ -308,8 +306,6 @@ public static class IronRules
 {
     public const string Ore = "item.iron_ore";
     public const string Bar = "item.iron_bar";
-    /// <summary>Highest share of a mine's loads that are ore.</summary>
-    public const double MaxShare = VeinRules.MaxShare;
 
     /// <summary>The iron share (0..MaxShare, whole percent) at (x, z); 0 on coal or where nothing lies.</summary>
     public static double Share(int seed, double x, double z)

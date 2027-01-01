@@ -16,9 +16,6 @@ public partial class SpawnShield : Node3D
     StandardMaterial3D _mat;
     float _left;
 
-    /// <summary>Seconds of protection still shown (tests).</summary>
-    public float Left => _left;
-
     /// <summary>Puts a fresh shield on the figure (replaces an old one).</summary>
     public static SpawnShield Attach(Node3D figure, float seconds = (float)RespawnRules.ProtectSeconds)
     {

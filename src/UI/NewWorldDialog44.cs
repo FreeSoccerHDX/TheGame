@@ -29,15 +29,4 @@ public partial class NewWorldDialog
         _speed44.ButtonPressed = true;
         _nightRest44.ButtonPressed = true;
     }
-
-    /// <summary>Tests: the two options of the row.</summary>
-    public (bool Speed, bool NightRest) GameOptions44
-    {
-        get => (_speed44.ButtonPressed, _nightRest44.ButtonPressed);
-        set
-        {
-            _speed44.ButtonPressed = value.Speed;
-            _nightRest44.ButtonPressed = value.NightRest;
-        }
-    }
 }

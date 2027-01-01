@@ -657,13 +657,6 @@ public partial class Minimap : Control
         }
     }
 
-    /// <summary>Tests: a click at a local map position (as the mouse would).</summary>
-    public void ClickAt(Vector2 local)
-    {
-        var (x, z) = WorldAt(local);
-        Clicked?.Invoke(x, z);
-    }
-
     /// <summary>The option "Minikarte anzeigen" was switched with the key (true = on).</summary>
     public event Action<bool> Toggled;
 

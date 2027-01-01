@@ -23,7 +23,7 @@ public partial class DroneView46 : Node3D
         public double T, DataT, Since;
         public double X0 = double.NaN, Z0, X1, Z1;
         public DronePhase Phase;
-        public float G0, G1, Ground = float.NaN, GroundTo, Yaw, Tilt, Lift;
+        public float G0, G1, Ground = float.NaN, GroundTo, Yaw, Tilt;
         public double GroundAt;
         public Vector3 Pos;
         public bool Placed, Visible;

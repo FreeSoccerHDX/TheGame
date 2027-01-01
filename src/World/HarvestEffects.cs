@@ -97,9 +97,6 @@ public partial class HarvestEffects : Node3D
 
     // ---------------------------------------------------------------- contract
 
-    /// <summary>Starts working on a node: proxy replaces the decoration instance.</summary>
-    public void Begin(ResourceNode node) => Begin(node, -1f);
-
     /// <summary>
     /// Like <see cref="Begin(ResourceNode)"/>; for a partly mined rock the proxy starts at
     /// <see cref="RockSize"/>(<paramref name="unitsLeftRatio"/>) (negative = last known size, else full).

@@ -320,12 +320,4 @@ public partial class MachineWindow : Control, INeedsMouse
     }
 
     // ---------------------------------------------------------------- test hooks (tour)
-
-    internal int OutputCount(string item)
-    {
-        var m = _session?.Buildings?.Get(BuildingId)?.Machine;
-        int n = 0;
-        if (m?.Output != null) foreach (var s in m.Output) if (s.Item == item) n += s.Count;
-        return n;
-    }
 }

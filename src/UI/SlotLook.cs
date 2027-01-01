@@ -75,9 +75,6 @@ public static class SlotLook
 
     /// <summary>The count shown in the slot ("" when hidden; tests).</summary>
     public static string CountText(Button btn) => btn.GetNodeOrNull<Label>(CountName) is { Visible: true } l ? l.Text : "";
-
-    /// <summary>The icon shown in the slot (null = empty; tests).</summary>
-    public static Texture2D IconOf(Button btn) => btn.GetNodeOrNull<TextureRect>(IconName)?.Texture;
 }
 
 /// <summary>0.15 (agent A): the small "Spielergebäude" / "Dorfgebäude" tag next to a building window's title.</summary>

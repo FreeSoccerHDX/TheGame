@@ -28,8 +28,6 @@ public partial class InventorySlot : Control
 
     public int Index { get; private set; }
     public ItemStack Stack { get; private set; } = ItemStack.Empty;
-    /// <summary>The count as displayed ("" when hidden).</summary>
-    public string CountText => _count.Visible ? _count.Text : "";
 
     public InventorySlot()
     {

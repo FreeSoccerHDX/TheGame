@@ -166,7 +166,7 @@ public sealed class Perlin2D
     }
 
     /// <summary>
-    /// 0.35: ridged multifractal like <see cref="Ridged"/>, with its partial derivatives; the octave weight saturates
+    /// 0.35: ridged multifractal with its partial derivatives; the octave weight saturates
     /// smoothly instead of being clamped, so the gradient has no jumps (the terrain levels measure distances with it).
     /// </summary>
     public double RidgedD(double x, double z, int octaves, out double dx, out double dz)
@@ -209,24 +209,6 @@ public sealed class Perlin2D
             norm += amp;
             amp *= gain;
             freq *= lacunarity;
-        }
-        return sum / norm;
-    }
-
-    /// <summary>Ridged multifractal in [0, 1]: sharp crests for mountain ranges.</summary>
-    public double Ridged(double x, double z, int octaves)
-    {
-        double sum = 0, amp = 0.5, norm = 0, freq = 1, weight = 1;
-        for (int i = 0; i < octaves; i++)
-        {
-            double n = 1.0 - Math.Abs(Noise(x * freq + i * 19.1, z * freq + i * 7.7));
-            n *= n;
-            n *= weight;
-            weight = Math.Clamp(n * 2.0, 0.0, 1.0);
-            sum += n * amp;
-            norm += amp;
-            amp *= 0.5;
-            freq *= 2.0;
         }
         return sum / norm;
     }

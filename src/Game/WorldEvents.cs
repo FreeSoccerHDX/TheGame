@@ -241,14 +241,6 @@ public static class EventDatabase
         }
         return w;
     }
-
-    /// <summary>No events (tests).</summary>
-    public static void Reset()
-    {
-        _data = new EventData();
-        _byId = new Dictionary<string, EventDef>(StringComparer.Ordinal);
-        Warnings.Clear();
-    }
 }
 
 /// <summary>What the conditions are checked against (filled by the authority; tests fill it by hand).</summary>

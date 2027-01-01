@@ -221,13 +221,6 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     /// <summary>Ground height under a footprint: the centre, but never below the water surface.</summary>
     float GroundOf(Footprint f) => Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, f.CenterX, f.CenterZ), 0f);
 
-    void Place(Node3D node, Footprint f, int rotation)
-    {
-        node.Position = new Vector3((float)(f.CenterX - _view.OriginX), GroundOf(f), (float)(f.CenterZ - _view.OriginZ));
-        // Quarter turns clockwise seen from above = negative yaw (0.36: 45° turns too).
-        node.Rotation = new Vector3(0f, -Mathf.DegToRad(BuildAngle.Degrees(rotation)), 0f);
-    }
-
     // ---------------------------------------------------------------- ghost
 
     /// <summary>Shows the build preview of <paramref name="def"/> at origin cell (x, z) with the rotation; green when <paramref name="ok"/>.</summary>

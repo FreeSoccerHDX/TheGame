@@ -7,7 +7,6 @@ namespace Gnomeworks.UI;
 /// <summary>Full-screen loading screen with progress; fades out when the world is ready.</summary>
 public partial class LoadingScreen : Control
 {
-    readonly Label _title;
     readonly Label _world;
     readonly ProgressBar _bar;
     readonly Label _status;

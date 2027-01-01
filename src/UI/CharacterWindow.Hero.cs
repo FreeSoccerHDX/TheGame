@@ -41,8 +41,6 @@ public partial class CharacterWindow
 
     /// <summary>The tab shown (TabRunes, TabEquipment, TabSkills).</summary>
     public int Tab => _tab;
-    /// <summary>"Stufe 3 · 45 / 141 EP · 1 Skillpunkt" as shown in the header (tests).</summary>
-    public string LevelText => _levelLabel?.Text ?? "";
 
     void BuildHeroTabs(VBoxContainer col, HBoxContainer header, Control body)
     {

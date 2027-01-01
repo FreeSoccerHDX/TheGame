@@ -170,7 +170,6 @@ public static class MilitaryRules
     public const string TextFed = "Die Truppen sind wieder versorgt";
     public const string TextNotYourTroops = "Diese Truppen gehören einem anderen Clan";
     public const string TextRallySet = "Sammelpunkt gesetzt";
-    public const string TextPvpOff = "Diese Einheit ist kein Gegner";
     public const string TextNoSiegeTarget = "Belagerungsgeräte greifen nur Gebäude von Gegnern an (Krieg und PvP)";
 
     /// <summary>Every troop kind in window order (0.44: data/troops.json).</summary>
@@ -454,9 +453,6 @@ public static class MilitaryRules
 
     // ---------------------------------------------------------------- texts
 
-    /// <summary>0.34: the stance name ("Angreifen"); the old stance 2 of a save reads "Angreifen" (it holds, see <see cref="Holds"/>).</summary>
-    public static string StanceText(TroopStance s) => StanceName(s);
-
     /// <summary>0.34: "Angreifen" or "Angreifen, hält Stellung" for a soldier.</summary>
     public static string StanceText(Unit u) => StanceName(StanceOf(u)) + (Holds(u) ? ", hält Stellung" : "");
 
@@ -484,9 +480,6 @@ public static class MilitaryRules
 
     /// <summary>"Krieger · Veteran (9 EP)" for the panel.</summary>
     public static string RankText(Unit u) => $"{RankName(RankOf(u?.Xp ?? 0))} ({u?.Xp ?? 0} EP)";
-
-    /// <summary>"40 Nahrung, 15 Holz, 10 Stein".</summary>
-    public static string CostText(TroopDef def) => VillageRules.CostText(def?.Cost);
 
     /// <summary>One line of numbers for the troop window ("80 Leben · 8 Schaden · Rüstung 2 · Reichweite 16 m").</summary>
     public static string StatsText(TroopDef def)

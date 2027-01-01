@@ -21,8 +21,6 @@ public static class DroneModels46
     };
     /// <summary>Where a carried load hangs (its top).</summary>
     public const float LoadTop = 0.2f;
-    /// <summary>Muzzle of the war drone.</summary>
-    public static readonly Vector3 Muzzle = new(0f, 0.3f, -0.66f);
 
     static readonly Color Brass = new(0.82f, 0.61f, 0.25f), BrassDark = new(0.6f, 0.43f, 0.17f), Copper = new(0.72f, 0.38f, 0.22f),
         Iron = new(0.28f, 0.29f, 0.32f), Wood = new(0.5f, 0.34f, 0.2f), Glow = new(0.5f, 0.95f, 1f), Blade = new(0.66f, 0.5f, 0.32f);
@@ -120,15 +118,5 @@ public static class DroneModels46
         b.Rod(0.04f, 0.05f, Copper, Vector3.Zero, null, 8);
         foreach (float side in new[] { -1f, 1f }) b.Box(0.27f, 0.015f, 0.07f, Blade, new Vector3(side * 0.16f, 0f, 0f), new Vector3(side * 0.25f, 0f, 0f));
         return _rotor = b.Done();
-    }
-
-    /// <summary>One drone as nodes ("Body", "Rotor0".."Rotor3").</summary>
-    public static Node3D Create(DroneLook look)
-    {
-        var root = new Node3D { Name = "Drone" };
-        root.AddChild(new MeshInstance3D { Name = "Body", Mesh = Body(look), MaterialOverride = Material() });
-        for (int i = 0; i < RotorSpots.Length; i++)
-            root.AddChild(new MeshInstance3D { Name = $"Rotor{i}", Mesh = Rotor(), MaterialOverride = Material(), Position = RotorSpots[i], Rotation = new Vector3(0f, i * 0.8f, 0f) });
-        return root;
     }
 }

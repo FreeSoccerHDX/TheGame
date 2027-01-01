@@ -114,7 +114,6 @@ public static class OccupantRules
     /// <summary>0.40: he does not go back into the same building by himself for this long (seconds; longer than the grace).</summary>
     public const double KickOutCooldown = 120;
     public const string TextTitle = "Bewohner";
-    public const string TextNone = "Gerade ist niemand im Gebäude.";
     public const string TextButton = "Rausholen";
     public const string TextTooltip = "Holt den Arbeiter aus dem Gebäude und wählt ihn aus.\nEr wartet dann auf deinen Befehl (Rechtsklick) und nimmt erst nach einer Minute wieder selbst Arbeit an.";
     public const string TextNotInside = "Der Arbeiter ist nicht (mehr) in diesem Gebäude";

@@ -268,24 +268,4 @@ public static class MineRules
         for (int d = 1; d <= FaceDepth + 3; d++) best = Math.Max(best, groundAt(f.CenterX - fx * (half + d), f.CenterZ - fz * (half + d)) - centre); // 0.36: up to the top edge
         return best;
     }
-
-    /// <summary>How far the ground rises above the footprint centre within <paramref name="range"/> m of the footprint (rings of 2 m).</summary>
-    public static double Rise(Footprint f, Func<double, double, float> groundAt, double range)
-    {
-        float baseH = groundAt(f.CenterX, f.CenterZ);
-        if (!float.IsFinite(baseH)) return 0;
-        double best = 0;
-        for (double r = 1; r <= range + 1e-9; r += 2)
-        {
-            int steps = Math.Max(12, (int)(r * 4));
-            for (int i = 0; i < steps; i++)
-            {
-                double a = i * Math.PI * 2 / steps;
-                double x = f.CenterX + Math.Sin(a) * (f.W * 0.5 + r), z = f.CenterZ - Math.Cos(a) * (f.D * 0.5 + r);
-                float h = groundAt(x, z);
-                if (float.IsFinite(h)) best = Math.Max(best, h - baseH);
-            }
-        }
-        return best;
-    }
 }

@@ -10,9 +10,6 @@ public partial class OptionsMenu
 {
     Button[] _preset;
 
-    /// <summary>The four preset buttons (tests).</summary>
-    internal Button[] PresetButtons => _preset;
-
     void AddPreset47(VBoxContainer box)
     {
         _preset = AddChoice(box, "Grafikstufe",

@@ -40,9 +40,6 @@ public partial class Main
         return b == null ? null : _session.Buildings.Get(b.Id);
     }
 
-    /// <summary>Screen point of a world point on the building (view space = world − origin).</summary>
-    Vector2 Screen38(double x, float y, double z) => _world.Rig.Camera.UnprojectPosition(new Vector3((float)(x - _world.OriginX), y, (float)(z - _world.OriginZ)));
-
     /// <summary>Looks at a building from the front (−Z side, the door), the hero beside the door.</summary>
     async Task LookAtFront38(Building b, float distance = 14f, float pitch = 30f)
     {

@@ -34,8 +34,6 @@ public partial class ConquestView : Node3D
 
     readonly Dictionary<int, Shown> _shown = new();
 
-    /// <summary>Camps built right now, their look stage, the text of their bar (tests).</summary>
-    public int ShownCount => _shown.Count;
     public int StageOf(int camp) => _shown.TryGetValue(camp, out var s) ? s.Stage : -1;
     public string BarText(int camp) => _shown.TryGetValue(camp, out var s) && s.Bar.Root.Visible ? s.Bar.Label.Text : null;
     /// <summary>Siege blows seen (tests).</summary>

@@ -594,9 +594,6 @@ public sealed partial class GameAuthority
     }
 
 
-    /// <summary>Workers on a node (gatherers prefer free nodes); the count is shared with the unit simulation (GameAuthority.UnitSim.cs, recounted four times a second).</summary>
-    int NodeClaims(ResourceId id) => NodeClaims(id, null);
-
     // ---------------------------------------------------------------- the board
 
     /// <summary>Called at the start of TickUnits: advances JobTime and every ScanInterval gives queued idle workers a job.</summary>

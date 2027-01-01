@@ -61,9 +61,6 @@ public partial class UnitView
     /// <summary>Texts of the labels shown in the last refresh (tests).</summary>
     public List<string> TargetLabelTexts { get; } = new();
 
-    /// <summary>The activity text of a unit as the target overlay shows it (tests).</summary>
-    public string TargetText(long id) => _targets.TryGetValue(id, out var t) ? t.Text : null;
-
     static readonly Color ColWood = new(0.55f, 0.95f, 0.45f), ColStone = new(0.75f, 0.8f, 0.9f), ColBuild = new(1f, 0.75f, 0.3f),
         ColWork = new(1f, 0.92f, 0.45f), ColCarry = new(0.5f, 0.8f, 1f), ColMove = new(0.95f, 0.95f, 0.95f), ColIdle = new(1f, 0.55f, 0.45f);
 

@@ -27,8 +27,6 @@ static partial class Look48
     readonly record struct Roof(float X, float Z, float W, float Base, float Rise, float Depth)
     {
         public float Ridge => Base + Rise;
-        /// <summary>Height of the roof plane at a Z.</summary>
-        public float Y(float z) => Base + Rise * (1f - Mathf.Abs(z - Z) / (Depth / 2));
         /// <summary>Z on the front slope at a height.</summary>
         public float FrontZ(float y) => Z - Depth / 2 * (1f - (y - Base) / Rise);
     }
@@ -92,13 +90,6 @@ static partial class Look48
         }
         foreach (int i in new[] { 0, 1 }) Box(face, r * 1.7f, r * 0.16f, 0.045f - i * 0.012f, metal, new Vector3(x, y, z), new Vector3(0, 0, 45 + i * 90));
         Cyl(face, r * 0.2f, r * 0.2f, -z + 0.09f, Iron, new Vector3(x, y, z / 2), new Vector3(90, 0, 0), 10);
-    }
-
-    static void LampPole(Node3D root, Vector3 foot, float h)
-    {
-        Cyl(root, 0.045f, 0.06f, h + 0.3f, WoodDark, foot + new Vector3(0, h / 2 - 0.15f, 0), null, 7);
-        Beam(root, foot + new Vector3(0, h - 0.06f, 0), foot + new Vector3(0, h - 0.06f, -0.26f), 0.06f, WoodDark);
-        Lantern(root, foot + new Vector3(0, h - 0.22f, -0.22f), 1.2f);
     }
 
     /// <summary>A crystal standing up, for portals.</summary>

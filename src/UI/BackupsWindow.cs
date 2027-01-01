@@ -153,7 +153,6 @@ public partial class BackupsWindow : Control
         kbox.AddChild(krow);
     }
 
-    public bool IsOpen => Visible;
     internal bool ConfirmOpen => _confirm.Visible;
     internal bool CorruptOpen => Visible && _corrupt.Visible;
     internal int RowCount => _backups.Count;

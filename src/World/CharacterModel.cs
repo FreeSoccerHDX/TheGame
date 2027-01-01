@@ -16,7 +16,6 @@ namespace Gnomeworks.World;
 public partial class CharacterModel : Node3D
 {
     static readonly Color Tunic = new(0.68f, 0.2f, 0.15f);
-    static readonly Color Leather = new(0.48f, 0.32f, 0.18f);
     static readonly Color LeatherDark = new(0.35f, 0.23f, 0.13f);
     static readonly Color Brass = new(0.8f, 0.7f, 0.4f);
     static readonly Color Wood = new(0.6f, 0.43f, 0.26f);
@@ -107,9 +106,6 @@ public partial class CharacterModel : Node3D
     }
 
     // ---------------------------------------------------------------- player colour
-
-    /// <summary>Palette index of the figure (Net.PlayerInfo.ColorIndex); 0 = the single-player red.</summary>
-    public int ColorIndex => _colorIndex;
 
     /// <summary>Tints the hat with a player colour (Net.PlayerPalette); 0 = the single-player look.</summary>
     public void SetColorIndex(int index)

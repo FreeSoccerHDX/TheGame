@@ -25,9 +25,7 @@ public sealed class MapTileCache
     /// <summary>Folder of this world's chunks (null = no disk cache, e.g. no save folder yet).</summary>
     public string Dir { get; }
 
-    int _hits, _misses, _writes, _failures;
-    public int Hits => _hits;
-    public int Misses => _misses;
+    int _writes, _failures;
     public int Writes => _writes;
     public int Failures => _failures;
 
@@ -108,10 +106,7 @@ public sealed class MapTileCache
         try
         {
             if (!File.Exists(file))
-            {
-                System.Threading.Interlocked.Increment(ref _misses);
                 return false;
-            }
             using var fs = File.OpenRead(file);
             using var br = new BinaryReader(fs);
             if (br.ReadUInt32() != Magic || br.ReadInt32() != px) throw new InvalidDataException("header");
@@ -119,7 +114,6 @@ public sealed class MapTileCache
             biome = ReadAll(z0, px * px * 3);
             res = ReadAll(z0, px * px * 4);
             ore = ReadAll(z0, px * px * 4);
-            System.Threading.Interlocked.Increment(ref _hits);
             return true;
         }
         catch (Exception)

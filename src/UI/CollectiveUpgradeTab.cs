@@ -139,7 +139,6 @@ public partial class CollectiveUpgradeTab : HBoxContainer
     public Button StartButton => _start;
     public Button CancelQueuedButton => _cancelAll;
     public string SumText => _sumTitle.Text + " | " + UiTables.PlainOf(_sum).Replace('\n', ' ');
-    public string HintText => _hint.Visible ? _hint.Text : "";
     public string RunningText => _runTitle.Text;
     public int RowCount => _byKey.Values.Count(r => r.Box.Visible);
     /// <summary>The row of a building type, line and level: title, cost, "reicht für", number and its buttons (null = not shown).</summary>

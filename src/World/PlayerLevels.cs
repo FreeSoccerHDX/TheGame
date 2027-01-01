@@ -152,8 +152,6 @@ public partial class PlayerCharacter
         return (hit.X + _view.OriginX, hit.Z + _view.OriginZ);
     }
 
-    void SetMoveTarget((double X, double Z) p) => SetMoveTarget(p.X, p.Z);
-
     /// <summary>Elevation while on a structure (true = handled; the ground rule otherwise).</summary>
     bool UpdateLevelElevation(float dt)
     {

@@ -49,8 +49,6 @@ public static class HudLayout
 
     /// <summary>Lower edge of the clock row: the minimap and the compass start below it.</summary>
     public static float ClockRowBottom { get; private set; } = 38f;
-    /// <summary>Where the clock row stands now (tests).</summary>
-    public static HudClockRow ClockRow => _row;
     /// <summary>Right edge and top of the hero's bars at the bottom left (abilities, vitals); 0 = none shown.</summary>
     public static float BarsRight { get; private set; }
     public static float BarsTop { get; private set; }

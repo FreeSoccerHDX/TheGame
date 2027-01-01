@@ -34,7 +34,6 @@ public static partial class CrashLog
     /// <summary>user data/crashes, or --crash-dir.</summary>
     public static string Folder { get; private set; } = "";
     public static bool Active => _marker != null;
-    public static string Session => _info?.Session ?? "";
 
     public static void Begin(CmdArgs args)
     {

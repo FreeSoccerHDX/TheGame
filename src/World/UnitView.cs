@@ -10,7 +10,7 @@ namespace Gnomeworks.World;
 /// Shows the worker units of the session (0.11; level of detail 0.12): every unit of the
 /// <see cref="UnitStore"/> is drawn where the authority says (on a client between two position
 /// updates: extrapolated along the reported velocity and smoothed), standing on the terrain.
-/// The <see cref="MaxFullModels"/> units nearest to the camera within <see cref="FullRadius"/>
+/// The units nearest to the camera (number and radius by the graphics quality, <see cref="UnitLod"/>)
 /// (and every selected one) get a full <see cref="WorkerModel"/> (pooled) with tool, load,
 /// animation, selection ring and "Zz" for idle ones; the others within
 /// <see cref="UnitLod.DrawRadius"/> are drawn as instances of a baked low-poly gnome
@@ -35,10 +35,6 @@ public partial class UnitView : Node3D
     const double MaxReportInterval = 1.2;
     /// <summary>0.44: game seconds per real second of the local simulation (game speed; 0 = paused). Set by Main each frame.</summary>
     public static double SimRate { get; set; } = 1;
-    /// <summary>Full models only within this distance of the camera's ground point (m).</summary>
-    public const float FullRadius = 45f;
-    /// <summary>Most full models at a time.</summary>
-    public const int MaxFullModels = 64;
 
     sealed class Shown
     {

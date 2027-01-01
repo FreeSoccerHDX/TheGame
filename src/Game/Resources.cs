@@ -267,10 +267,6 @@ public static class ResourceRules
         return list;
     }
 
-    /// <summary>Seconds one unit takes with a tool of the given power (power ≤ 0 counts as 1).</summary>
-    public static float SecondsPerUnit(ResourceDef def, float toolPower) =>
-        def == null ? 1f : def.SecondsPerUnit / (toolPower > 0f ? toolPower : 1f);
-
     static void AddMerged(List<ItemStack> into, string item, int count)
     {
         for (int i = 0; i < into.Count; i++)

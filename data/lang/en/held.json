@@ -264,8 +264,7 @@
     "Angelegt": "Equipped",
     "Abgelegt": "Unequipped",
     "Das kann der Held nicht anlegen": "The hero cannot equip this",
-    "Inventar voll – der Gegenstand bleibt angelegt": "Inventory full – the item stays equipped",
-    "Der Held kämpft mit der Waffe in seinem Waffenplatz.": "The hero fights with the weapon in their weapon slot."
+    "Inventar voll – der Gegenstand bleibt angelegt": "Inventory full – the item stays equipped"
   },
   "src/Game/FastForward51.cs": {
     "Vorspulen bis zum Morgen (5 Uhr)": "Fast-forwarding to the morning (5 AM)",
@@ -286,8 +285,7 @@
     "Feierabend an: Von 22 bis 5 Uhr ruhen die Arbeiter.": "Night rest on: workers rest from 10 PM to 5 AM.",
     "Feierabend aus: Die Arbeiter arbeiten auch nachts.": "Night rest off: workers also work at night.",
     "Von 22 bis 5 Uhr ruhen": "Rest from 10 PM to 5 AM",
-    "An: Von 22 bis 5 Uhr schlafen die Arbeiter (im Haus oder an Ort und Stelle).\nBaustellen, Brunnen und Wachen gehen weiter, ebenso jeder, den du selbst eingesetzt hast.\nAus: Alle arbeiten rund um die Uhr. Gilt für das ganze Dorf.": "On: workers sleep from 10 PM to 5 AM (in a house or on the spot).\nConstruction sites, wells and guards keep going, as does everyone you assigned yourself.\nOff: everyone works around the clock. Applies to the whole village.",
-    "Feierabend – geht nach Hause": "Night rest – going home"
+    "An: Von 22 bis 5 Uhr schlafen die Arbeiter (im Haus oder an Ort und Stelle).\nBaustellen, Brunnen und Wachen gehen weiter, ebenso jeder, den du selbst eingesetzt hast.\nAus: Alle arbeiten rund um die Uhr. Gilt für das ganze Dorf.": "On: workers sleep from 10 PM to 5 AM (in a house or on the spot).\nConstruction sites, wells and guards keep going, as does everyone you assigned yourself.\nOff: everyone works around the clock. Applies to the whole village."
   },
   "src/Game/GnomeNames49.cs": {
     "Moosbart": "Moosbart",
@@ -564,7 +562,6 @@
     "Zu lang (höchstens 60 m)": "Too long (60 m at most)",
     "Zu steil (höchstens 50 % Steigung) – länger ziehen": "Too steep (50% slope at most) – drag it longer",
     "Hier ist schon eine Rampe geplant": "A ramp is already planned here",
-    "Zu weit weg": "Too far away",
     "Rampen werden mit zwei Klicks gezogen": "Ramps are drawn with two clicks",
     "Zu steil (höchstens 70 % Steigung) – länger ziehen": "Too steep (70% slope at most) – drag it longer"
   },

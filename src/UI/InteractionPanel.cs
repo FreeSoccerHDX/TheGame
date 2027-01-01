@@ -135,8 +135,6 @@ public partial class InteractionPanel : Control
 
     /// <summary>0.36: the work bar stands above the sapling while the hero pulls one (else centred above the hotbar).</summary>
     public bool WorkAtPlace => _work.Visible && _workAtPlace;
-    /// <summary>0.36: the work bar's screen rectangle (tests).</summary>
-    public Rect2 WorkRect => _work.Visible ? _work.GetGlobalRect() : new Rect2();
 
     void PlaceWork()
     {

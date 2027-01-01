@@ -21,8 +21,6 @@ public partial class PlayerCharacter
 
     /// <summary>Main switches it off in the scripted runs, where the test steers the hero.</summary>
     public bool DefendAllowed { get; set; } = true;
-    /// <summary>He fights on his own account (tests).</summary>
-    public bool Defending => _defending && _attackId != 0;
     /// <summary>Fights he began by himself (tests).</summary>
     public int DefendsStarted { get; private set; }
     /// <summary>The red edge of the screen after a hit (tests).</summary>

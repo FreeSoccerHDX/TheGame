@@ -40,8 +40,6 @@ public partial class ModManagerWindow : Control
     List<SaveInfo> _worlds = new();
     bool _fixedScope;
 
-    public ModResolution Resolution => _resolution;
-    public string SelectedId => _selected;
     public int RowCount => _rows.GetChildCount();
     public string ScopeText => _fixedScope ? "Neue Welt" : _scope.Selected >= 0 ? _scope.GetItemText(_scope.Selected) : "";
     public string OrderText => _order.Text;

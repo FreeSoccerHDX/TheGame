@@ -221,9 +221,6 @@ public sealed class GameSettings
         if (Secrets.RememberPassword(host, port, password) is { } problem) GD.PushWarning($"[settings] {problem}");
     }
 
-    /// <summary>0.43: the secret key of this player for a server (made on the first join there).</summary>
-    public string KeyFor(string host, int port) => Secrets.KeyFor(host, port);
-
     /// <summary>
     /// A player name as it is stored and sent: one line (tabs and line breaks become spaces,
     /// other control characters are removed, runs of spaces collapse), trimmed, at most

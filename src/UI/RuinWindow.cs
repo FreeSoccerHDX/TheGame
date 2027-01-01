@@ -31,8 +31,6 @@ public partial class RuinWindow : PanelContainer, INeedsMouse
         return w;
     }
 
-    /// <summary>The ruin shown (0 = closed) and its text (tests).</summary>
-    public long Shown => Visible ? _id : 0;
     public string Text => Visible ? $"{_title.Text} / {_info.Text}" : "";
 
     public RuinWindow()

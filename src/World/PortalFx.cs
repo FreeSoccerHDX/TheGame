@@ -56,8 +56,6 @@ public partial class PortalFx : Node3D
     public int NearEnds { get; private set; }
     /// <summary>Ends whose warm-up drone plays (tests).</summary>
     public int Drones { get; private set; }
-    /// <summary>World position of the start (0) or target (1) beam (tests).</summary>
-    public (double X, double Z) EndAt(int i) => (_ends[i].X, _ends[i].Z);
 
     const string BeamCode = @"shader_type spatial;
 render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled, fog_disabled;

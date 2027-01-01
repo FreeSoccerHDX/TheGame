@@ -63,9 +63,6 @@ public partial class PickupFeed : Control
         AddChild(_list);
     }
 
-    /// <summary>Number of live rows (including rows hidden by MaxHeight).</summary>
-    public int RowCount => _rows.Count;
-
     /// <summary>
     /// Height available above the anchor point. Older rows that do not fit are hidden (they keep
     /// ageing and reappear if space returns), e.g. while the inventory window sits above the feed.

@@ -227,7 +227,6 @@ public partial class AudioManager : Node
     Voice[] _flat, _spatial;
     ulong _order, _lastStartMsec;
     AudioListener3D _listener;
-    ulong _listenerFrame;
     AudioStreamPlayer _music, _ambience;
     bool _musicLoaded, _musicWanted;
     float _fade, _fadeTarget;
@@ -402,7 +401,6 @@ public partial class AudioManager : Node
 
     void FollowCamera()
     {
-        if (_listenerFrame != 0 && Engine.GetProcessFrames() - _listenerFrame <= 1) return;
         var cam = GetViewport().GetCamera3D();
         if (cam == null) return;
         // 0.40: in first person the ears are at the eyes. Before, the listener stayed as high as the last zoom outside,

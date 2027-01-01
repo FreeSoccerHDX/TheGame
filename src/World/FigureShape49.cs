@@ -192,8 +192,6 @@ public sealed class FigureShape
         _i.Add(c);
     }
 
-    public int Triangles => _i.Count / 3;
-
     public ArrayMesh Build(Material material)
     {
         var arrays = new Godot.Collections.Array();

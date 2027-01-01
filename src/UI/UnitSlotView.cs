@@ -23,7 +23,6 @@ public partial class UnitSlotView : PanelContainer
 
     /// <summary>Item shown (null = empty), its wear (tools) and its words (tests).</summary>
     public string Item { get; private set; }
-    public int Wear => _box.Wear;
     public string Caption { get; private set; } = "";
 
     public UnitSlotView()

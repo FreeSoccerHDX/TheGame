@@ -33,7 +33,6 @@ public partial class ServerProbe : Node
     readonly List<Ask> _open = new();
 
     public event Action<Answer> Answered;
-    public bool Busy => _queue.Count > 0 || _open.Count > 0;
 
     /// <summary>Asks these addresses; one already being asked is not asked twice.</summary>
     public void Query(IEnumerable<(string Host, int Port)> servers)

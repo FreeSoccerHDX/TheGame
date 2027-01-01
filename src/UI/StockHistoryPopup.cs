@@ -34,8 +34,6 @@ public partial class StockHistoryPopup : PanelContainer
 
     /// <summary>The last series shown (tests).</summary>
     public IReadOnlyList<int> Values => _graph.Values;
-    /// <summary>The ware and window shown (tests).</summary>
-    public string Item => _item;
     public int Minutes => _minutes;
     /// <summary>Series received so far (tests).</summary>
     public int Received { get; private set; }

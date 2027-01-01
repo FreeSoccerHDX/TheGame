@@ -6,7 +6,7 @@ namespace Gnomeworks.World;
 /// <summary>0.49: the rider's horse and the gnome on it (pivots as in <see cref="RiderModel"/>: horse 1.0, neck, tail, legs, rider 0.42).</summary>
 public static class RiderParts49
 {
-    static readonly Color Coat = new(0.60f, 0.36f, 0.19f), Belly = new(0.70f, 0.47f, 0.28f), Dark = new(0.36f, 0.21f, 0.13f), Mane = new(0.22f, 0.14f, 0.10f), Hoof = new(0.25f, 0.21f, 0.19f),
+    static readonly Color Coat = new(0.60f, 0.36f, 0.19f), Dark = new(0.36f, 0.21f, 0.13f), Mane = new(0.22f, 0.14f, 0.10f), Hoof = new(0.25f, 0.21f, 0.19f),
         Blaze = new(0.95f, 0.91f, 0.84f), Shirt = new(0.20f, 0.36f, 0.58f);
 
     public static void Body(FigureShape s)

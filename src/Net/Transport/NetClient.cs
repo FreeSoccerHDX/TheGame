@@ -56,7 +56,6 @@ public partial class NetClient : Node, IPlayerDirectory
     string _key;
     string _password;
     int _resolveId = -1;
-    string _ip; // 0.49
     double _elapsed;
     WorldView _view;
     PlayerInfo _self;

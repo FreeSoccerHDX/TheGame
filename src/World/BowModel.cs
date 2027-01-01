@@ -18,7 +18,6 @@ public sealed partial class BowModel : Node3D
     MeshInstance3D _stave, _top, _bottom, _arrow;
     float _drawn = -1f;
 
-    public float Drawn => _drawn;
     public bool HasArrow => _arrow.Visible;
     /// <summary>The middle of the string.</summary>
     public Vector3 Nock => new(0f, NockY, Mathf.Lerp(LooseZ, FullZ, Mathf.Max(0f, _drawn)));

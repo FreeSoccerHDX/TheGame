@@ -18,7 +18,7 @@ namespace Gnomeworks.World;
 /// its cap (and WorkerModel merges the gnome's own parts per limb since 0.33). Far soldiers use crowd instances of
 /// their look (<see cref="Crowd"/>: body + team mesh, two draw calls per look for all of them).
 /// </para>
-/// Helper for other troop kinds (0.33 agent M: Reiter, Rammbock): <see cref="Register"/> a kind's style, or call
+/// Helper for other troop kinds (0.33 agent M: Reiter, Rammbock): call
 /// <see cref="Apply(WorkerModel, string, int, int)"/> on a gnome, or take <see cref="Meshes"/> for an own model.
 /// Unknown troop kinds get a style from their weapon (TroopDef.Tool: sword → Krieger, spear → Speerträger,
 /// bow → Bogenschütze, else a plain helmet and tunic).
@@ -37,21 +37,13 @@ public static class SoldierLook
     static readonly Color Metal = new(0.62f, 0.64f, 0.68f), Iron = new(0.36f, 0.38f, 0.42f), Leather = new(0.47f, 0.31f, 0.17f),
         LeatherDark = new(0.29f, 0.19f, 0.11f), Gold = new(0.96f, 0.78f, 0.22f), Feather = new(0.95f, 0.95f, 0.92f), Wood = new(0.62f, 0.45f, 0.27f);
 
-    static readonly Dictionary<string, Style> Styles = new();
     static readonly Dictionary<string, Gear> GearCache = new();
     static readonly Dictionary<Style, (ArrayMesh Body, ArrayMesh Team)> CrowdCache = new();
-
-    /// <summary>Gives a troop kind (also a new one) a style.</summary>
-    public static void Register(string kind, Style style)
-    {
-        if (!string.IsNullOrEmpty(kind)) Styles[kind] = style;
-    }
 
     /// <summary>The style of a unit kind (workers and unknown kinds: <see cref="Style.Worker"/>).</summary>
     public static Style StyleOf(string kind)
     {
         if (kind == null) return Style.Worker;
-        if (Styles.TryGetValue(kind, out var s)) return s;
         switch (kind)
         {
             case MilitaryRules.Warrior: return Style.Warrior;

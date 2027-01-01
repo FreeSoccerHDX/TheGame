@@ -216,12 +216,6 @@ public partial class ResearchWindow : Control, INeedsMouse
     void OnBuildingChanged(Building b) => _dirty = true;
     void OnInventoryChanged() => _dirty = true;
 
-    public void Toggle()
-    {
-        if (IsOpen) Close();
-        else Open();
-    }
-
     /// <summary>Opens the town centre's page (ages and general techs; the town centre window's "Forschung" button).</summary>
     public void Open() => OpenFor(VillageRules.TownCenter);
 
@@ -1052,8 +1046,6 @@ public partial class ResearchWindow : Control, INeedsMouse
         if (!done && tech.Cost.Count > 0) lines.Add("Kosten:\n" + UiTables.Rich(TableRules.CostRows(tech.Cost, i => StockOf(i) + HeroOf(i))));
         return string.Join("\n", lines.Where(l => !string.IsNullOrEmpty(l)));
     }
-
-    static string Signed(double v) => v.ToString("+0.##;-0.##;0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
 
     Control TechCard(TechDef tech, TechTeamData t)
     {

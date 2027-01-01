@@ -39,9 +39,6 @@ public partial class PowerView
     readonly List<Moving> _moving = new();
     bool _movingStale = true;
 
-    /// <summary>Machines and lamps in the list (tests).</summary>
-    public int MovingCount => _moving.Count;
-
     static Machine KindOf(string def) =>
         def == PowerRules.WaterWheel ? Machine.WaterWheel
         : def == PowerRules.SteamEngine ? Machine.Steam

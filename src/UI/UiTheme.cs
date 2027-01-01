@@ -118,8 +118,6 @@ public static class UiTheme
         return b;
     }
 
-    public static MarginContainer Margin(int all) => Margin(all, all, all, all);
-
     public static MarginContainer Margin(int left, int top, int right, int bottom)
     {
         var m = new MarginContainer();

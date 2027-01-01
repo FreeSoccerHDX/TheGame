@@ -33,7 +33,6 @@ public partial class StorageWindow : Control, INeedsMouse
     const float Chrome = 50;
     const int SlotGap = 6;
     const float Gap = 12;
-    const float ScreenMargin = 24;
     const string DragSlotKey = "storage_slot";
     const string DragOwnerKey = "storage_window";
 

@@ -183,9 +183,6 @@ public partial class InventoryWindow : Control, INeedsMouse
     const string HelpPut = HelpAlone + "\nUmschalt+Klick oder auf das Fenster ziehen: Stapel hineinlegen";
     const string HelpPutOne = HelpPut + "\nStrg+Klick: ein Stück hineinlegen";
 
-    /// <summary>0.54: the line below the slots (tests).</summary>
-    public string HintText => _storageHint.Text;
-
     // ---------------------------------------------------------------- public API
 
     public void Open(Inventory inventory)
@@ -319,9 +316,6 @@ public partial class InventoryWindow : Control, INeedsMouse
 
     /// <summary>0.36: the panel sits in the combined window (<see cref="SetDock"/>).</summary>
     public bool Docked { get; private set; }
-
-    /// <summary>0.36: width of the panel as laid out (for the combined window).</summary>
-    public float PanelWidth => IsInsideTree() ? InventoryAnchor.For(GetViewportRect().Size, _panel.GetCombinedMinimumSize()).Size.X : InventoryAnchor.Width;
 
     /// <summary>0.36: the "Held" button of the combined window: hidden (null) or showing whether the hero half is open.</summary>
     public void SetHeroButton(bool? heroShown)

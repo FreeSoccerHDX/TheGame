@@ -94,7 +94,6 @@ public partial class Main
 
     async Task CrossbowOutside52(string dir, PlayerCharacter p, CameraRig rig, Inventory inv, Action heal)
     {
-        int me = NetConst.HostNetId;
         var (sx, sz) = OpenGround(BuildingDatabase.Get(VillageRules.Storehouse), p.WorldX + 16, p.WorldZ, 12, 160, noUnits: true) ?? (p.WorldX, p.WorldZ);
         _world.TeleportPlayer(sx, sz);
         _authority.EnemyMode = EnemyMode.Normal;

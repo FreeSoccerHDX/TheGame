@@ -167,10 +167,10 @@ void fragment() {
 
     // ---------------------------------------------------------------- colours
 
-    static readonly Color RockA = new(0.50f, 0.47f, 0.43f), RockB = new(0.38f, 0.36f, 0.33f), RockC = new(0.60f, 0.57f, 0.52f);
-    static readonly Color Moss = new(0.33f, 0.45f, 0.21f), Grass = new(0.36f, 0.50f, 0.23f), Dirt = new(0.36f, 0.29f, 0.21f);
+    static readonly Color RockB = new(0.38f, 0.36f, 0.33f), RockC = new(0.60f, 0.57f, 0.52f);
+    static readonly Color Dirt = new(0.36f, 0.29f, 0.21f);
     static readonly Color Wood = new(0.52f, 0.36f, 0.20f), WoodDark = new(0.33f, 0.22f, 0.13f), WoodOld = new(0.42f, 0.33f, 0.24f);
-    static readonly Color Iron = new(0.22f, 0.22f, 0.24f), Rust = new(0.42f, 0.24f, 0.15f), Rope = new(0.62f, 0.53f, 0.36f);
+    static readonly Color Iron = new(0.22f, 0.22f, 0.24f);
     static readonly Color Spoil = new(0.47f, 0.42f, 0.36f), Stone = new(0.64f, 0.62f, 0.58f), Hewn = new(0.58f, 0.55f, 0.50f);
 
     static Color OreColor(VeinKind k) => k switch
@@ -373,15 +373,6 @@ void fragment() {
     {
         public List<float> Xs, Zs;
         public float[,] H;
-
-        /// <summary>Bilinear height at local (x, z); NaN outside the grid.</summary>
-        public float At(float x, float z)
-        {
-            int i = Xs.FindLastIndex(v => v <= x), j = Zs.FindLastIndex(v => v <= z);
-            if (i < 0 || j < 0 || i >= Xs.Count - 1 || j >= Zs.Count - 1) return float.NaN;
-            float fx = (x - Xs[i]) / (Xs[i + 1] - Xs[i]), fz = (z - Zs[j]) / (Zs[j + 1] - Zs[j]);
-            return Mathf.Lerp(Mathf.Lerp(H[i, j], H[i + 1, j], fx), Mathf.Lerp(H[i, j + 1], H[i + 1, j + 1], fx), fz);
-        }
     }
 
     /// <summary>0.49: the triangles of an exterior, not yet a node.</summary>

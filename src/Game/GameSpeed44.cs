@@ -53,11 +53,6 @@ public static class NightRestRules
     public const string TextOff = "Feierabend aus: Die Arbeiter arbeiten auch nachts.";
     public const string TextSwitch = "Von 22 bis 5 Uhr ruhen";
     public const string TipSwitch = "An: Von 22 bis 5 Uhr schlafen die Arbeiter (im Haus oder an Ort und Stelle).\nBaustellen, Brunnen und Wachen gehen weiter, ebenso jeder, den du selbst eingesetzt hast.\nAus: Alle arbeiten rund um die Uhr. Gilt für das ganze Dorf.";
-    /// <summary>Wait reason while he walks home for the night.</summary>
-    public const string TextGoingHome = "Feierabend – geht nach Hause";
-
-    /// <summary>Seconds (play time) between two looks of the authority for workers who should stop for the night.</summary>
-    public const double CheckSeconds = 1.0;
 
     /// <summary>Workplaces whose workers work on at night: the well (water) and every tower (guards).</summary>
     public static bool WorksAtNight(BuildingDef workplace) => VillageRules.IsWell(workplace) || DefenseRules.IsTower(workplace);

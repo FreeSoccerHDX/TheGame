@@ -25,9 +25,6 @@ public static class PortalModels
     static ShaderMaterial _gate;
     static MultiMesh _runes;
 
-    static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.9f) =>
-        slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough };
-
     static StandardMaterial3D Rune => _rune ??= new StandardMaterial3D
     {
         AlbedoColor = new Color(0.40f, 0.62f, 1.0f), EmissionEnabled = true, Emission = new Color(0.32f, 0.5f, 1.0f), EmissionEnergyMultiplier = 1.3f,

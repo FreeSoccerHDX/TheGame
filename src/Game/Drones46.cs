@@ -121,7 +121,6 @@ public static class DroneRules
     public const float Cruise = 11f, PadHeight = 0.62f;
 
     public const string TextNotLearned = "Drohnen brauchen die Forschung „Transportdrohnen“ (Labor)";
-    public const string TextNoStore = "Kein Lager in Reichweite";
 
     public static bool IsPort(BuildingDef def) => def?.Id == Port;
     public static bool IsPort(Building b) => b?.Def == Port;

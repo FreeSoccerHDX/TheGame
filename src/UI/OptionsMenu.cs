@@ -196,8 +196,6 @@ public partial class OptionsMenu : Control
         Closed?.Invoke();
     }
 
-    public int Section => _section;
-
     public void ShowSection(int index)
     {
         CancelCapture(quiet: true);

@@ -107,7 +107,6 @@ public static class ForestryRules
     public static string SaplingItem(bool conifer) => conifer ? SaplingConifer : SaplingBroadleaf;
 
     public const string TextNoSpot = "Hier ist kein Platz für einen Setzling";
-    public const string TextPlanted = "Setzling gepflanzt";
     public const string TextMoveArea = "Arbeitsbereich verschieben";
 
     public static bool IsSapling(string item) => item == SaplingBroadleaf || item == SaplingConifer;

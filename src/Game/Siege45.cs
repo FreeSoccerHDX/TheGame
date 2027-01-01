@@ -35,7 +35,6 @@ public static class CatapultRules
 
     /// <summary>A siege engine that throws (a Rammbock has no range).</summary>
     public static bool IsCatapult(TroopDef def) => def is { Siege: true, Ranged: true };
-    public static bool IsCatapult(Unit u) => IsCatapult(MilitaryRules.Get(u?.Kind));
 
     /// <summary>Flight time of a stone (the authority's damage and the clients' stone use the same).</summary>
     public static double FlightSeconds(double distance) => Math.Clamp(Math.Max(0, distance) / StoneSpeed, MinFlight, MaxFlight);

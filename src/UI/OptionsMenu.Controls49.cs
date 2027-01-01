@@ -22,7 +22,6 @@ public partial class OptionsMenu
     Control _fixedCaption, _fixedSpacer;
 
     internal Button[] LanguageButtons => _language;
-    internal Button[] MouseHoldButtons => _mouseHold;
     internal Button[] RenderScaleButtons => _renderScale;
     internal Button[] SmoothingButtons => _smoothing;
     internal Button DefaultsButton => _defaults;

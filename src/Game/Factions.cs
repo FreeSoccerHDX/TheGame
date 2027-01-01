@@ -152,9 +152,6 @@ public static class FactionDatabase
         _data = read;
     }
 
-    /// <summary>Back to the built-in defaults (tests).</summary>
-    public static void Reset() => _data = Defaults();
-
     public static FactionArchetype Archetype(string id) => _data.Archetypes.FirstOrDefault(a => a.Id == id) ?? _data.Archetypes.FirstOrDefault();
 
     static FactionData Defaults() => new()
@@ -522,12 +519,6 @@ public static class FactionRules
     {
         data ??= FactionDatabase.Data;
         return data.Levels.Count == 0 ? "" : data.Levels[Math.Clamp(level, 0, data.Levels.Count - 1)].Name;
-    }
-
-    public static FactionLevel LevelOf(FactionState s, FactionData data = null)
-    {
-        data ??= FactionDatabase.Data;
-        return data.Levels.Count == 0 ? new FactionLevel() : data.Levels[Math.Clamp(s?.Level ?? 0, 0, data.Levels.Count - 1)];
     }
 
     /// <summary>Most trades of an offer at the faction's level.</summary>

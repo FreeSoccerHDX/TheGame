@@ -28,7 +28,6 @@ public partial class WonderSection : PanelContainer, IBuildingWindowSection
 
     /// <summary>The section shown last (tests).</summary>
     public static WonderSection Last { get; private set; }
-    public string TitleText => _title.Text;
     public string DetailText => _detail.Text;
     public string SectionsText => UiTables.PlainOf(_sections);
     public string CostsText => UiTables.PlainOf(_costs);
@@ -161,7 +160,6 @@ public partial class WonderWindow : Control, INeedsMouse
     readonly GridContainer _rows;
 
     public bool IsOpen => Visible;
-    public string TitleText => _title.Text;
     public string RowsText => UiTables.PlainOf(_rows);
     public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
 

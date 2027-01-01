@@ -89,8 +89,6 @@ public static class FoodRules
     /// <summary>0.49: room in the field without which the farmer does not harvest (a mod's bigger yield waits for no more than the carriers clear).</summary>
     public static int RoomForHarvest(double factor) => Math.Min(HarvestRoom, HarvestYield(factor));
 
-    public static bool IsWorkplace(string def) => def != null && Workplaces.Contains(def);
-
     /// <summary>Growth stage of a field at game time <paramref name="now"/> (0 bare … 4 ripe).</summary>
     public static int FieldStage(FoodState s, double now)
     {

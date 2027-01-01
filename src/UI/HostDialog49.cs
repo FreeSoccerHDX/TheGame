@@ -44,7 +44,7 @@ public partial class HostDialog : Control
     public bool NoClipboard { get; set; }
     public string LastCopied { get; private set; } = "";
 
-    readonly Label _title, _intro, _lanHint, _netSteps, _error, _accessHint, _membersHint;
+    readonly Label _title, _intro, _lanHint, _netSteps, _accessHint, _membersHint;
     readonly VBoxContainer _lanRows;
     readonly LineEdit _public, _password;
     readonly Button _copyPublic, _open, _stop, _done;
@@ -126,9 +126,6 @@ public partial class HostDialog : Control
         _reopen = Check("Diese Welt beim Laden wieder für Mitspieler öffnen");
         body.AddChild(_reopen);
 
-        _error = Wrapped("", 15, UiTheme.Danger.Lightened(0.25f));
-        _error.Visible = false;
-        box.AddChild(_error);
         var buttons = UiTheme.HBox(12);
         box.AddChild(buttons);
         _stop = ConfirmPanel.Danger(UiTheme.Button("", 0, 44, 17));
@@ -234,7 +231,6 @@ public partial class HostDialog : Control
         _pvp.ButtonPressed = choices.Pvp;
         _reopen.ButtonPressed = choices.Reopen;
         _public.Text = choices.PublicAddress;
-        _error.Visible = false;
         _filling = false;
         _title.Text = running ? "Deine Welt ist offen" : "Für Mitspieler öffnen";
         _intro.Text = running
@@ -246,12 +242,6 @@ public partial class HostDialog : Control
         _stop.Text = "Für Mitspieler schließen";
         _done.Text = running ? "Fertig" : "Abbrechen";
         Update();
-    }
-
-    public void ShowError(string text)
-    {
-        _error.Text = text ?? "";
-        _error.Visible = _error.Text.Length > 0;
     }
 
     HostChoices Read() => new()

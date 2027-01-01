@@ -47,7 +47,6 @@ public partial class CaveMinimap : Control
     public bool ExitInside { get; private set; }
     public bool ExitDrawn { get; private set; }
     public int DrawnPlayers { get; private set; }
-    public Rect2 MapRect => Visible ? _view.GetGlobalRect() : new Rect2();
 
     public static CaveMinimap Find(Control hud) => hud?.GetNodeOrNull<CaveMinimap>("CaveMinimap");
 

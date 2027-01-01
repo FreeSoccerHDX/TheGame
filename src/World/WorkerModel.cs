@@ -453,8 +453,6 @@ public partial class WorkerModel : Node3D
     Node3D _piece;
     readonly Dictionary<string, Node3D> _pieces = new();
 
-    /// <summary>Share of the store handling pose (0..1; tests).</summary>
-    public float HandleAmount => _handle;
     /// <summary>A piece of the goods is in the hands (tests).</summary>
     public bool HoldsPiece => _piece?.Visible == true;
 
@@ -572,12 +570,6 @@ public partial class WorkerModel : Node3D
     public bool Striking => _strikeT >= 0f;
     /// <summary>0.33: blows started by the authority (UnitStrikeEvent; tests).</summary>
     public int StrikesShown { get; private set; }
-
-    /// <summary>
-    /// 0.33: one blow (bow: one draw and loose) that reaches its hit (<see cref="HitPhase"/>) after
-    /// <paramref name="windup"/> seconds, when the authority applies the damage (UnitStrikeEvent).
-    /// </summary>
-    public void StartStrike(float windup) => StartStrike(windup, 0f);
 
     /// <summary>0.37: a blow that started <paramref name="elapsed"/> s ago (the model came later).</summary>
     /// <param name="tick">0.37: simulation tick of the blow's UnitStrikeEvent (GameEvent.Tick; -1 = unknown).</param>

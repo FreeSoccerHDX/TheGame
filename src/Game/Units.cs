@@ -527,7 +527,6 @@ public sealed class UnitStore
     public int Count => _byId.Count;
     /// <summary>Changes whenever a unit is added or removed (0.12: the authority caches its unit list).</summary>
     public int Version { get; private set; }
-    public long NextId => _nextId;
     /// <summary>Problem of the last Load or Save (null = fine).</summary>
     public string LastError { get; private set; }
 

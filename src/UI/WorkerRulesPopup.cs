@@ -43,8 +43,6 @@ public partial class WorkerRulesPopup : PanelContainer, INeedsMouse
     public string Text => string.Join(" | ", new[] { _level.Text }.Concat(_rows.GetChildren().OfType<Control>().Select(RowText)));
     /// <summary>Screen rectangle of a named button ("AddStock", "AddWorkers", "AddSquad", "AddPause", "Own", "Preset_alarm", "Remove_0", "Close"), tests.</summary>
     public Rect2 ButtonRect(string name) => FindChild(name, true, false) is Control c && c.IsVisibleInTree() ? c.GetGlobalRect() : new Rect2();
-    /// <summary>Number of rule rows shown (tests).</summary>
-    public int RowCount => _rows.GetChildCount();
 
     public WorkerRulesPopup()
     {

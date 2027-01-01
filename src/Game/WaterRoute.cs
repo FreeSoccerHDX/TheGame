@@ -70,8 +70,6 @@ public sealed class WaterRoute
     public int Work { get; private set; }
     /// <summary>Length of the route in metres.</summary>
     public double Length { get; private set; }
-    public double GoalX => _gx;
-    public double GoalZ => _gz;
 
     public WaterRoute(WaterMap map, double sx, double sz, double gx, double gz, float minDepth, int budget = DefaultBudget)
     {
