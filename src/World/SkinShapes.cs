@@ -266,12 +266,11 @@ public sealed class SkinMesh
             var nor = new List<Vector3>();
             var idx = new List<int>();
             foreach (var (_, s) in group) Shade(s, pivot, pos, nor, idx);
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
+            var arrays = new SurfaceArrays();
             arrays[(int)Mesh.ArrayType.Vertex] = pos.ToArray();
             arrays[(int)Mesh.ArrayType.Normal] = nor.ToArray();
             arrays[(int)Mesh.ArrayType.Index] = idx.ToArray();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            mesh.AddTriangles(arrays);
             names.Add(group.Key);
         }
         return (mesh, names.ToArray());

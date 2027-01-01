@@ -147,14 +147,13 @@ public partial class CaveView
                 idx[t + 1] = part.Indices[t + 2];
                 idx[t + 2] = part.Indices[t + 1];
             }
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Godot.Mesh.ArrayType.Max);
+            var arrays = new SurfaceArrays();
             arrays[(int)Godot.Mesh.ArrayType.Vertex] = pos;
             arrays[(int)Godot.Mesh.ArrayType.Normal] = nrm;
             arrays[(int)Godot.Mesh.ArrayType.Color] = col;
             arrays[(int)Godot.Mesh.ArrayType.Index] = idx;
             var mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
+            mesh.AddTriangles(arrays);
             var mi = new MeshInstance3D
             {
                 Name = (part.Ceiling ? "Ceiling" : "Walls") + $"_{part.ChunkX}_{part.ChunkZ}", Mesh = mesh, MaterialOverride = ShellMat(),

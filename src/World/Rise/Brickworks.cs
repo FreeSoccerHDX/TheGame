@@ -201,13 +201,12 @@ static partial class Look48
                     n.Add(o);
                 }
             }
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
+        var arrays = new SurfaceArrays();
         Vector3[] vertices = v.ToArray(), normals = n.ToArray();
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         MeshShapes.Remember(mesh, vertices, normals);
         root.AddChild(new MeshInstance3D { Name = SteamModels.FireName, Mesh = mesh, MaterialOverride = SmeltModels.CoalMat });
     }

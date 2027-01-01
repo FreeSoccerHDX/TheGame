@@ -938,8 +938,7 @@ public partial class TerrainStreamer : Node3D
             return tile;
         }
 
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
+        var arrays = new SurfaceArrays();
         arrays[(int)Mesh.ArrayType.Vertex] = d.Vertices;
         arrays[(int)Mesh.ArrayType.Normal] = d.Normals;
         arrays[(int)Mesh.ArrayType.Color] = d.Weights0;
@@ -947,8 +946,7 @@ public partial class TerrainStreamer : Node3D
         arrays[(int)Mesh.ArrayType.TexUV2] = d.Weights2;
         arrays[(int)Mesh.ArrayType.Index] = d.Indices;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        arrays.Dispose();
+        mesh.AddTriangles(arrays);
         d.ReturnVertices();
         node.AddChild(new MeshInstance3D
         {

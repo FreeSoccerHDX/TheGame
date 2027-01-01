@@ -63,22 +63,20 @@ public static class WeaponMeshes52
                     for (int i = 0; i < shape.V.Length; i++) col.Add(color);
                     for (int i = 0; i < shape.T.Length; i += 3) idx.AddRange(new[] { at + shape.T[i], at + shape.T[i + 2], at + shape.T[i + 1] });
                 }
-                var arrays = new Godot.Collections.Array();
-                arrays.Resize((int)Mesh.ArrayType.Max);
+                var arrays = new SurfaceArrays();
                 arrays[(int)Mesh.ArrayType.Vertex] = pos.ToArray();
                 arrays[(int)Mesh.ArrayType.Normal] = nor.ToArray();
                 arrays[(int)Mesh.ArrayType.Color] = col.ToArray();
                 arrays[(int)Mesh.ArrayType.Index] = idx.ToArray();
-                Godot.Collections.Array<Godot.Collections.Array> blend = null;
+                SurfaceArrays blend = null;
                 if (bends)
                 {
-                    var shapes = new Godot.Collections.Array();
-                    shapes.Resize((int)Mesh.ArrayType.Max);
+                    var shapes = new SurfaceArrays();
                     shapes[(int)Mesh.ArrayType.Vertex] = pos1.ToArray();
                     shapes[(int)Mesh.ArrayType.Normal] = nor1.ToArray();
-                    blend = new() { shapes };
+                    blend = shapes;
                 }
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, blend);
+                mesh.AddTriangles(arrays, blend);
                 mesh.SurfaceSetName(mesh.GetSurfaceCount() - 1, group.Key ? "metal" : "matt");
             }
             return mesh;

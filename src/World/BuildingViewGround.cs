@@ -170,14 +170,13 @@ public partial class BuildingView
                 idx[n++] = a; idx[n++] = b; idx[n++] = c;
                 idx[n++] = b; idx[n++] = d; idx[n++] = c;
             }
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
+        var arrays = new SurfaceArrays();
         arrays[(int)Mesh.ArrayType.Vertex] = verts;
         arrays[(int)Mesh.ArrayType.TexUV] = uvs;
         arrays[(int)Mesh.ArrayType.TexUV2] = uv2;
         arrays[(int)Mesh.ArrayType.Index] = idx;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         return mesh;
     }
 

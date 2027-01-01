@@ -29,8 +29,16 @@ public static class FarMeshes
             var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
             if (indices == null || indices.Length < 3) return mesh;
             var im = new ImporterMesh();
-            im.AddSurface(Mesh.PrimitiveType.Triangles, arrays);
-            im.GenerateLods(25f, 60f, new Godot.Collections.Array());
+            // Everything the engine reads stays alive until it is done (MeshSurfaces.cs).
+            var noShapes = new Godot.Collections.Array<Godot.Collections.Array>();
+            var noLods = new Godot.Collections.Dictionary();
+            var noBones = new Godot.Collections.Array();
+            im.AddSurface(Mesh.PrimitiveType.Triangles, arrays, noShapes, noLods);
+            im.GenerateLods(25f, 60f, noBones);
+            System.GC.KeepAlive(arrays);
+            System.GC.KeepAlive(noShapes);
+            System.GC.KeepAlive(noLods);
+            System.GC.KeepAlive(noBones);
             int lods = im.GetSurfaceLodCount(0);
             int[] best = null;
             for (int i = 0; i < lods; i++)
@@ -40,9 +48,10 @@ public static class FarMeshes
                 if (lod.Length >= indices.Length * KeepShare) best = lod; // levels get coarser; keep the last one above the share
             }
             if (best == null || best.Length >= indices.Length) return mesh;
-            arrays[(int)Mesh.ArrayType.Index] = best;
+            var fewer = SurfaceArrays.From(arrays);
+            fewer[(int)Mesh.ArrayType.Index] = best;
             var far = new ArrayMesh();
-            far.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            far.AddTriangles(fewer);
             if (mesh.SurfaceGetMaterial(0) is { } mat) far.SurfaceSetMaterial(0, mat);
             if (indices.Length / 3 >= LastBefore) // the largest one (the body)
             {

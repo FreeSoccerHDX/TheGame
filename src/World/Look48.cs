@@ -126,13 +126,12 @@ static partial class Look48
             Tri(new Vector3(0, h, 0), t1, t0);
             Tri(new Vector3(0, -h, 0), b0, b1);
         }
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
+        var arrays = new SurfaceArrays();
         Vector3[] vertices = v.ToArray(), normals = n.ToArray();
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         MeshShapes.Remember(mesh, vertices, normals); // 0.49: baking needs them again
         return Add(parent, mesh, mat, pos);
     }

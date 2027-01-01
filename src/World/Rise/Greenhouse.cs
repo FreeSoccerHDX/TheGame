@@ -231,12 +231,11 @@ static partial class Look48
     {
         var normal = (c - a).Cross(b - a).Normalized();
         Vector3[] vertices = { a, b, c, a, c, d }, normals = { normal, normal, normal, normal, normal, normal };
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
+        var arrays = new SurfaceArrays();
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         MeshShapes.Remember(mesh, vertices, normals);
         Add(parent, mesh, GreenhouseGlass, Vector3.Zero);
     }

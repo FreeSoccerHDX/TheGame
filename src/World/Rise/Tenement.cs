@@ -36,13 +36,12 @@ static partial class Look48
             Quad(P(s, -1, -1), P(s, 1, -1), P(s, 1, 1), P(s, -1, 1));
             Quad(P(-1, -1, s), P(1, -1, s), P(1, 1, s), P(-1, 1, s));
         }
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
+        var arrays = new SurfaceArrays();
         Vector3[] vertices = v.ToArray(), normals = n.ToArray();
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         MeshShapes.Remember(mesh, vertices, normals);
         return Add(parent, mesh, mat, foot + new Vector3(0, rise / 2, 0));
     }

@@ -171,7 +171,9 @@ public static class ModAssets
             }
             else
             {
-                var wav = AudioStreamWav.LoadFromFile(file, new Godot.Collections.Dictionary());
+                var options = new Godot.Collections.Dictionary();
+                var wav = AudioStreamWav.LoadFromFile(file, options);
+                GC.KeepAlive(options); // the engine only gets a raw pointer (MeshSurfaces.cs)
                 if (wav != null && wav.GetLength() > 0) s = wav;
                 else s = AudioManager.ParseWav(File.ReadAllBytes(file));
             }

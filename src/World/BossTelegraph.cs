@@ -69,13 +69,12 @@ public partial class BossTelegraph : MeshInstance3D
                 int i = r * (cuts + 1) + c, n = i + cuts + 1;
                 index.AddRange(new[] { i, n, i + 1, i + 1, n, n + 1 });
             }
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Godot.Mesh.ArrayType.Max);
+        var arrays = new SurfaceArrays();
         arrays[(int)Godot.Mesh.ArrayType.Vertex] = verts.ToArray();
         arrays[(int)Godot.Mesh.ArrayType.TexUV] = uvs.ToArray();
         arrays[(int)Godot.Mesh.ArrayType.Index] = index.ToArray();
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         return mesh;
     }
 

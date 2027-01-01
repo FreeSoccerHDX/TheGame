@@ -143,7 +143,7 @@ public partial class SelectionHighlight : Node3D
     readonly float[] _heights = new float[HeightGrid * HeightGrid];
     long _hx0, _hz0;
     int _hn;
-    Godot.Collections.Array _ringArrays;
+    SurfaceArrays _ringArrays;
 
     public void Init(WorldView view)
     {
@@ -606,7 +606,7 @@ public partial class SelectionHighlight : Node3D
         _ringArrays[(int)Mesh.ArrayType.Vertex] = _ringVerts;
         _ringArrays[(int)Mesh.ArrayType.Index] = _ringIndices;
         r.Mesh.ClearSurfaces();
-        r.Mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, _ringArrays);
+        r.Mesh.AddTriangles(_ringArrays);
         r.X = cx;
         r.Z = cz;
         r.Ground = centre;
@@ -754,8 +754,7 @@ public partial class SelectionHighlight : Node3D
             }
         }
         _ringIndices = idx.ToArray();
-        _ringArrays = new Godot.Collections.Array();
-        _ringArrays.Resize((int)Mesh.ArrayType.Max);
+        _ringArrays = new SurfaceArrays();
     }
 
     /// <summary>
@@ -829,13 +828,12 @@ public partial class SelectionHighlight : Node3D
 
     internal static ArrayMesh WeldMesh((Vector3[] Vertices, Vector3[] Normals, int[] Indices) data)
     {
-        var outArrays = new Godot.Collections.Array();
-        outArrays.Resize((int)Mesh.ArrayType.Max);
+        var outArrays = new SurfaceArrays();
         outArrays[(int)Mesh.ArrayType.Vertex] = data.Vertices;
         outArrays[(int)Mesh.ArrayType.Normal] = data.Normals;
         outArrays[(int)Mesh.ArrayType.Index] = data.Indices;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, outArrays);
+        mesh.AddTriangles(outArrays);
         return mesh;
     }
 }

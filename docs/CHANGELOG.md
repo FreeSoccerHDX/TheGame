@@ -5,6 +5,14 @@ Die Texte beschreiben den Stand der jeweiligen Version; manches davon hat sich s
 
 <!-- tools/build_release.ps1 copies the section "## <version>" into the release notes. -->
 
+## 0.55.1
+
+**Behoben**
+
+- Selten stürzte das Spiel beim Laden einer Welt ab (Zugriffsfehler 0xC0000005): Die Speicherbereinigung konnte Modelldaten verschieben oder freigeben, während die Engine sie las. Meshes werden jetzt sicher übergeben.
+
+**Mehrspieler:** Protokoll 39 wie 0.55.0. Welten laden weiter.
+
 ## 0.55.0
 
 **Neu**

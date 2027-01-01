@@ -21,6 +21,7 @@ public static class Delivery49Tests
         add("delivery49: the quiet check runs once per day", CheckDue);
         add("delivery49: leftovers of an update go after the first start, one backup stays", CleanUp);
         add("delivery49: the update window swaps the program files all or none", SwapFiles);
+        add("delivery49: meshes get their arrays only through MeshSurfaces (safe beside the garbage collector)", MeshArraysKeptAlive);
         add("delivery49: the version in the Windows settings follows the update", ShownVersion);
         add("delivery49: the bug report hides user folder, addresses and ids", Report);
         add("delivery49: player builds ignore the test switches only", Switches);
@@ -92,6 +93,14 @@ public static class Delivery49Tests
         // The helpers of the updater really name the version that way.
         string updater = Read("src", "Core", "Updater.cs"), window = Read("src", "Core", "Updater.Window.cs");
         Assert.True(Regex.IsMatch(updater, @"\$NewVersion\s*= \{Ps\(") && window.Contains("NEW_VERSION='{"), "helper scripts");
+    }
+
+    /// <summary>A direct call lets the garbage collector move or free the arrays while the engine reads them: a rare crash nobody can trace.</summary>
+    static void MeshArraysKeptAlive()
+    {
+        foreach (string file in Directory.GetFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
+            Assert.True(Path.GetFileName(file) == "MeshSurfaces.cs" || !File.ReadAllText(file).Contains(".AddSurfaceFromArrays("),
+                $"{Path.GetFileName(file)}: use AddTriangles (MeshSurfaces.cs)");
     }
 
     /// <summary>The update window swaps the program files: all of them, or none when one is in use.</summary>

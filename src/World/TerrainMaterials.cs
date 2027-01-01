@@ -28,6 +28,7 @@ public static class TerrainMaterials
         foreach (var name in GroundFiles) images.Add(LoadImage(TextureDir + name + ".png"));
         var array = new Texture2DArray();
         var err = array.CreateFromImages(images);
+        System.GC.KeepAlive(images); // the engine only gets a raw pointer (MeshSurfaces.cs)
         if (err != Error.Ok) GD.PushError($"[terrain] Texture2DArray failed: {err}");
 
         var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/terrain.gdshader") };

@@ -248,8 +248,7 @@ public static class StaticBatch
                 shine.AddRange(Enumerable.Repeat(new Vector2(look.Roughness, look.Metallic), g.Vertices.Count));
                 specular.AddRange(Enumerable.Repeat(new Vector2(look.Specular, 0f), g.Vertices.Count));
             }
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
+            var arrays = new SurfaceArrays();
             arrays[(int)Mesh.ArrayType.Vertex] = all.Vertices.ToArray();
             arrays[(int)Mesh.ArrayType.Normal] = all.Normals.ToArray();
             arrays[(int)Mesh.ArrayType.Color] = all.Colors.ToArray();
@@ -259,7 +258,7 @@ public static class StaticBatch
                 arrays[(int)Mesh.ArrayType.TexUV] = shine.ToArray();
                 arrays[(int)Mesh.ArrayType.TexUV2] = specular.ToArray();
             }
-            target.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            target.AddTriangles(arrays);
             target.SurfaceSetMaterial(target.GetSurfaceCount() - 1, material);
         }
 

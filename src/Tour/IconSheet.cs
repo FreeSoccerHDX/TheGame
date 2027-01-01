@@ -244,8 +244,9 @@ public partial class IconSheet : Node
                     var p = toModel * verts[i];
                     verts[i] = back * new Vector3(p.X, height(p.Y), p.Z);
                 }
-                arrays[(int)Mesh.ArrayType.Vertex] = verts;
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                var changed = SurfaceArrays.From(arrays);
+                changed[(int)Mesh.ArrayType.Vertex] = verts;
+                mesh.AddTriangles(changed);
                 mesh.SurfaceSetMaterial(s, m.Mesh.SurfaceGetMaterial(s));
             }
             m.Mesh = mesh;

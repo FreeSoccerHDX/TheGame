@@ -346,13 +346,12 @@ void fragment() {
         public MeshInstance3D Commit(string name, Material mat, bool shadows = true)
         {
             if (_v.Count == 0) return null;
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
+            var arrays = new SurfaceArrays();
             arrays[(int)Mesh.ArrayType.Vertex] = _v.ToArray();
             arrays[(int)Mesh.ArrayType.Normal] = _n.ToArray();
             arrays[(int)Mesh.ArrayType.Color] = _c.ToArray();
             var mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            mesh.AddTriangles(arrays);
             return new MeshInstance3D
             {
                 Name = name, // named: StaticBatch leaves it alone (it would replace the vertex colours)

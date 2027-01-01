@@ -421,13 +421,12 @@ void fragment() {
 
         public ArrayMesh Commit(Material material)
         {
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
+            var arrays = new SurfaceArrays();
             arrays[(int)Mesh.ArrayType.Vertex] = _v.ToArray();
             arrays[(int)Mesh.ArrayType.Normal] = _n.ToArray();
             arrays[(int)Mesh.ArrayType.TexUV] = _uv.ToArray();
             var mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            mesh.AddTriangles(arrays);
             mesh.SurfaceSetMaterial(0, material);
             return mesh;
         }

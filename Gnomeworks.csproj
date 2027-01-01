@@ -4,6 +4,8 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>Gnomeworks</RootNamespace>
     <LangVersion>latest</LangVersion>
+    <!-- Only MeshSurfaces.cs: it pins what the engine reads. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>disable</Nullable>
     <!-- 0.42: no ICU (Linux needs no libicu, smaller runtime). German formats come from Game/GermanFormat.cs. -->
     <InvariantGlobalization>true</InvariantGlobalization>

@@ -36,11 +36,10 @@ public static class WaypointModels
         // Pennant: a triangle flying east from the top of the post, with a golden edge.
         var flag = new ArrayMesh();
         var verts = new[] { new Vector3(0.05f, 2.12f, 0), new Vector3(0.05f, 1.62f, 0), new Vector3(0.78f, 1.9f, 0) };
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
+        var arrays = new SurfaceArrays();
         arrays[(int)Mesh.ArrayType.Vertex] = verts;
         arrays[(int)Mesh.ArrayType.Normal] = new[] { Vector3.Back, Vector3.Back, Vector3.Back };
-        flag.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        flag.AddTriangles(arrays);
         Add(root, flag, Cloth, Vector3.Zero).Name = PennantName; // 0.33: tinted in the waypoint colour (WaypointLabels)
         Add(root, new BoxMesh { Size = new Vector3(0.03f, 0.52f, 0.025f) }, ClothEdge, new Vector3(0.065f, 1.87f, 0)).Name = "PennantEdge";
         return root;
