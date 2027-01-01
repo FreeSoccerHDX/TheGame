@@ -211,6 +211,12 @@ public partial class Main
             await Wait(0.3);
             await Shot(dir, "build49_remove_line");
             int shown = view.RemovalShown;
+            menu.SetMode(BuildMenu.Mode.None);
+            await Frames(3);
+            int left = view.RemovalShown;
+            menu.SetMode(BuildMenu.Mode.Remove);
+            await Frames(3);
+            GD.Print($"[auto] build49: red boxes {shown}, after leaving the tool {left}, back {view.RemovalShown} ok={shown > 0 && left == 0 && view.RemovalShown == shown}");
             menu.BeginMark(menu.PointerOverride.Value, false, true);
             menu.EndMark(menu.PointerOverride.Value);
             await Frames(3);

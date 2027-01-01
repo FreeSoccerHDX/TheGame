@@ -79,6 +79,7 @@ public sealed class WorldStats : IDisposable
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
+            SaveFile.MarkUnreadable(path);
             return new WorldStats();
         }
     }

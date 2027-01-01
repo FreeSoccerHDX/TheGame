@@ -147,6 +147,7 @@ public sealed class RuinStore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
             _ruins.Clear();
+            SaveFile.MarkUnreadable(path);
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
         }
     }

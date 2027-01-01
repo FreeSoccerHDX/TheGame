@@ -246,6 +246,7 @@ public sealed partial class TeamStore
             _data = new TeamsData { Pvp = pvp };
             _byPlayer.Clear();
             _founded.Clear();
+            SaveFile.MarkUnreadable(path);
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
         }
     }
@@ -341,7 +342,7 @@ public static class DiplomacyRules
     public static string CleanName(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return "";
-        var chars = name.Where(c => !char.IsControl(c)).ToArray();
+        var chars = name.Where(c => !GameJson.IsInvisible(c)).ToArray();
         string s = string.Join(' ', new string(chars).Split(' ', StringSplitOptions.RemoveEmptyEntries));
         return s.Length > MaxNameLength ? s[..MaxNameLength].TrimEnd() : s;
     }

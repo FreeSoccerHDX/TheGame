@@ -518,6 +518,7 @@ public sealed class TerrainEditStore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
             ReplaceAll(null);
+            SaveFile.MarkUnreadable(path);
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
         }
     }

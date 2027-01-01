@@ -157,6 +157,14 @@ public partial class Main
                 uw?.Close();
                 _hud.Storage.Close();
                 CloseWindows49(); // it opened beside the window
+                uw = UpgradeWindow.OpenFor(_hud, _session, prop.Id);
+                uw.NoReachLimit = () => true;
+                bool shownAgain = uw.IsOpen;
+                Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = true });
+                Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = false });
+                await Wait(0.3);
+                GD.Print($"[auto] perks: Esc closes the upgrade window, no pause ok={shownAgain && !uw.IsOpen && _state == State.Playing}");
+                uw.Close();
                 upgradeOk = far && open && started;
                 upgradeText = $"{udef.Id} far={far} window={open} started={started}";
             }

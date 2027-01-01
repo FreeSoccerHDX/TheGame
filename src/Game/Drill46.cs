@@ -221,6 +221,7 @@ public sealed class OreDug
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
             _dug.Clear();
+            SaveFile.MarkUnreadable(path);
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
         }
     }

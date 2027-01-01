@@ -179,6 +179,7 @@ public sealed class EntityStore
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
+            SaveFile.MarkUnreadable(path);
             LastError = $"{FileName}: unreadable, skipped ({ex.Message})";
         }
     }

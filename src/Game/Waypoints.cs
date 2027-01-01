@@ -147,6 +147,7 @@ public sealed class WaypointStore
         {
             _byId.Clear();
             _nextId = 1;
+            SaveFile.MarkUnreadable(path);
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
         }
     }
@@ -273,7 +274,7 @@ public static class WaypointRules
     public static string CleanName(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return "";
-        var chars = name.Select(c => char.IsControl(c) || char.IsSurrogate(c) || c is '​' or '‎' or '‏' or '‮' ? ' ' : c).ToArray();
+        var chars = name.Select(c => GameJson.IsInvisible(c) || char.IsSurrogate(c) ? ' ' : c).ToArray();
         string s = string.Join(' ', new string(chars).Split(' ', StringSplitOptions.RemoveEmptyEntries));
         return s.Length > MaxNameLength ? s[..MaxNameLength].TrimEnd() : s;
     }

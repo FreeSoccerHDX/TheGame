@@ -315,6 +315,7 @@ public sealed class HeroStore
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or NotSupportedException)
         {
+            SaveFile.MarkUnreadable(path);
             LastError = $"{FileName} unreadable: {e.Message}";
         }
     }

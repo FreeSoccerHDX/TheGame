@@ -66,6 +66,8 @@ public static class PortalTests42
     static void Names()
     {
         Assert.Equal("Waldsee", PortalRules.CleanName("  Waldsee \n"), "trimmed, no control characters");
+        Assert.Equal("Waldsee", PortalRules.CleanName("Wald\u202E\u200Bsee"), "no invisible characters");
+        Assert.Equal("Nordbund", DiplomacyRules.CleanName("\u2066Nord\u200Bbund\u202E"), "clan name: no invisible characters");
         Assert.Equal("Am Fluss", PortalRules.CleanName("Am    Fluss"), "one space");
         Assert.Equal(PortalRules.MaxNameLength, PortalRules.CleanName(new string('x', 60)).Length, "cut to the maximum");
         Assert.Equal("", PortalRules.CleanName("   "), "blank = no name");

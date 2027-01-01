@@ -44,6 +44,25 @@ public sealed class SaveFile
     public Action<string> Validate { get; }
     /// <summary>The existing file could not be read at load: keep it as "*.unreadable" before it is replaced.</summary>
     public bool KeepUnreadable { get; init; }
+    internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Unreadable = new();
+
+    /// <summary>
+    /// A store could not read its file at load and starts empty: keep the file as "*.unreadable" before the next save replaces it.
+    /// Copies at once; when that fails (file locked), <see cref="WriteTemp"/> tries again.
+    /// </summary>
+    public static void MarkUnreadable(string path)
+    {
+        try
+        {
+            File.Copy(path, path + ".unreadable", overwrite: true);
+            Unreadable.TryRemove(path, out _);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Unreadable[path] = true;
+        }
+    }
+
     /// <summary>Main thread, after the batch was committed.</summary>
     public Action Written { get; set; }
     /// <summary>Main thread, after the batch failed (nothing of it replaced).</summary>
@@ -356,7 +375,11 @@ public sealed class SaveWriter
     {
         string dir = Path.GetDirectoryName(f.Path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        if (f.KeepUnreadable && File.Exists(f.Path)) File.Copy(f.Path, f.Path + ".unreadable", overwrite: true);
+        if ((f.KeepUnreadable || SaveFile.Unreadable.ContainsKey(f.Path)) && File.Exists(f.Path))
+        {
+            File.Copy(f.Path, f.Path + ".unreadable", overwrite: true);
+            SaveFile.Unreadable.TryRemove(f.Path, out _);
+        }
         byte[] bytes = f.Content();
         string tmp = f.Path + ".tmp";
         try

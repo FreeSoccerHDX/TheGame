@@ -312,6 +312,7 @@ public sealed class OreExplored
         {
             _byTeam.Clear();
             _version.Clear();
+            SaveFile.MarkUnreadable(path);
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
         }
     }

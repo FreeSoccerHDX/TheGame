@@ -118,6 +118,7 @@ public sealed partial class GameAuthority
         PlayerRemovedVitals(netId, p);
         _players.Remove(netId);
         ForgetDodge49(netId); // 0.49
+        _pingLimit.Forget(netId);
         PlayerRemovedDiplomacy(netId); // 0.19: open trade offers end
     }
 

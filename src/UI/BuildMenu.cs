@@ -407,6 +407,7 @@ public partial class BuildMenu : Control, INeedsMouse
         if (mode != Mode.Place) _seriesOpen = false; // 0.13: the next placement starts a new series
         Current = mode;
         CancelMark(); // 0.39
+        if (mode != Mode.Remove) HideRemoveLine(); // the red boxes of the demolish tool go with it
         if (mode != Mode.Place) _hasCell = false;
         if (mode != Mode.Place || !WayRules.IsLine(_selected)) // 0.37: paths are drawn as lines too
         {

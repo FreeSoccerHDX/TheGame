@@ -466,7 +466,7 @@ public partial class Main : Node
         var changes = new WorldChanges(save.Config.Seed)
         {
             RegenMultiplier = balancing.RegenMultiplier,
-            Unlimited = string.Equals(balancing.ResourceMode, "unlimited", StringComparison.OrdinalIgnoreCase),
+            Unlimited = balancing.UnlimitedResources,
             Now = save.Meta.PlayTimeSeconds,
         };
         var piles = new PileStore();
@@ -1296,6 +1296,7 @@ public partial class Main : Node
             case State.Playing:
                 if (_hud.Build.IsOpen) _hud.Build.Close();
                 else if (WonderWindow.Find(_hud)?.IsOpen == true) WonderWindow.Find(_hud).Close(); // 0.46
+                else if (UpgradeWindow.Find(_hud)?.IsOpen == true) UpgradeWindow.Find(_hud).Close(); // mine, well
                 else if (_hud.Storage.IsOpen) _hud.Storage.Close();
                 else if (_hud.Crafting.IsOpen) _hud.Crafting.Close();
                 else if (VillageWindow.Find(_hud)?.IsOpen == true) VillageWindow.Find(_hud).Close(); // 0.49: may be open without the inventory

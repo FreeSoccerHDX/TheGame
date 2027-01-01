@@ -120,6 +120,9 @@ public static class UnitTests
         bad.Load(folder);
         Assert.Equal(0, bad.Count, "unreadable file: no units");
         Assert.True(bad.LastError != null, "unreadable file reported");
+        bad.Save(folder);
+        string kept = Path.Combine(folder, UnitStore.FileName + ".unreadable");
+        Assert.Equal("{ broken", File.Exists(kept) ? File.ReadAllText(kept) : null, "the next save keeps a copy of the unreadable file");
     }
 
     static void MirrorRoundTrip()

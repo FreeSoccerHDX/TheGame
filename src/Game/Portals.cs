@@ -273,7 +273,7 @@ public static class PortalRules
     public static string CleanName(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return "";
-        var s = new string(name.Where(ch => !char.IsControl(ch)).ToArray()).Trim();
+        var s = new string(name.Where(ch => !GameJson.IsInvisible(ch)).ToArray()).Trim();
         while (s.Contains("  ")) s = s.Replace("  ", " ");
         return s.Length > MaxNameLength ? s[..MaxNameLength].TrimEnd() : s;
     }

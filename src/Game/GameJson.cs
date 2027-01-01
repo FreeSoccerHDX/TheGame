@@ -85,6 +85,10 @@ internal static class GameJson
         return result;
     }
 
+    /// <summary>Control characters and invisible format characters (direction marks, zero width): not allowed in names, they would let a name imitate another one.</summary>
+    public static bool IsInvisible(char c) =>
+        char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format;
+
     /// <summary>Strips a UTF-8 byte order mark that survived decoding.</summary>
     public static string StripBom(string text) =>
         string.IsNullOrEmpty(text) || text[0] != '﻿' ? text ?? "" : text.Substring(1);

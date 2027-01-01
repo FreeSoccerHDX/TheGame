@@ -643,6 +643,7 @@ public sealed class UnitStore
         {
             _byId.Clear();
             _nextId = 1;
+            SaveFile.MarkUnreadable(path);
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
         }
     }

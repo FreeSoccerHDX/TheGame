@@ -328,6 +328,7 @@ public sealed class CaveStore
             Maps.Clear();
             Finds.Clear();
             Raids.Load(null, null);
+            SaveFile.MarkUnreadable(path);
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
         }
     }
